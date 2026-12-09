@@ -91,7 +91,9 @@ export default function KioskBoardSlots({
               options={rowOptions}
               value={board}
               onChange={(_event, nextBoard) => {
-                if (nextBoard) onSetSlot(index, nextBoard.uuid);
+                if (nextBoard) {
+                  onSetSlot(index, nextBoard.uuid);
+                }
               }}
               getOptionLabel={boardOptionLabel}
               isOptionEqualToValue={(option, selected) => option.uuid === selected.uuid}
@@ -145,7 +147,9 @@ export default function KioskBoardSlots({
                   aria-label={t('embed.boardButton')}
                   disabled={board === null || !board.isPublic}
                   onClick={() => {
-                    if (board) onEmbedBoard(board);
+                    if (board) {
+                      onEmbedBoard(board);
+                    }
                   }}
                 >
                   <CodeOutlined fontSize="small" />
@@ -179,7 +183,9 @@ export default function KioskBoardSlots({
           options={availableBoards}
           value={null}
           onChange={(_event, nextBoard) => {
-            if (nextBoard) onAddBoard(nextBoard.uuid);
+            if (nextBoard) {
+              onAddBoard(nextBoard.uuid);
+            }
           }}
           getOptionLabel={boardOptionLabel}
           isOptionEqualToValue={(option, selected) => option.uuid === selected.uuid}

@@ -34,7 +34,9 @@ const { resolveEmbeddedCommitTime } = requireFromMobile(MANIFEST_MODULE_PATH) as
 const temporaryRoots: string[] = [];
 
 afterAll(() => {
-  for (const root of temporaryRoots) rmSync(root, { recursive: true, force: true });
+  for (const root of temporaryRoots) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 function createTemporaryDir(): string {
@@ -112,8 +114,11 @@ describe('the patched expo-updates embedded commitTime', () => {
     try {
       expect(resolveEmbeddedCommitTime(outsideAnyRepo, now)).toBe(now);
     } finally {
-      if (previousCeiling === undefined) delete process.env.GIT_CEILING_DIRECTORIES;
-      else process.env.GIT_CEILING_DIRECTORIES = previousCeiling;
+      if (previousCeiling === undefined) {
+        delete process.env.GIT_CEILING_DIRECTORIES;
+      } else {
+        process.env.GIT_CEILING_DIRECTORIES = previousCeiling;
+      }
     }
   });
 

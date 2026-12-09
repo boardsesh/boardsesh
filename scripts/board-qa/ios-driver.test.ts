@@ -18,8 +18,12 @@ vi.mock('node:child_process', async () => {
       git.calls.push(String(executable));
       if (executable === 'git') {
         const argumentsArray = argumentsValue as string[];
-        if (argumentsArray[0] === 'rev-parse') return 'ee71b5903bbaba4f33c150e5e7c5b059f15f6f14\n';
-        if (argumentsArray[0] === 'status') return git.dirty ? ' M drivers/ios/WebDriverAgent/source\n' : '';
+        if (argumentsArray[0] === 'rev-parse') {
+          return 'ee71b5903bbaba4f33c150e5e7c5b059f15f6f14\n';
+        }
+        if (argumentsArray[0] === 'status') {
+          return git.dirty ? ' M drivers/ios/WebDriverAgent/source\n' : '';
+        }
         throw new Error('Unexpected git operation');
       }
       return Reflect.apply(original.execFileSync, undefined, argumentsList);
@@ -91,7 +95,7 @@ async function diagnosticDriver(reply: (url: URL, options?: RequestInit) => Prom
       const method = options?.method ?? 'GET';
       const body = typeof options?.body === 'string' ? (JSON.parse(options.body) as unknown) : undefined;
       calls.push({ method, path: url.pathname, body });
-      if (method === 'GET' && url.pathname === '/status')
+      if (method === 'GET' && url.pathname === '/status') {
         return Response.json({
           value: {
             ready: true,
@@ -103,8 +107,10 @@ async function diagnosticDriver(reply: (url: URL, options?: RequestInit) => Prom
             },
           },
         });
-      if (method === 'POST' && url.pathname === '/session')
+      }
+      if (method === 'POST' && url.pathname === '/session') {
         return Response.json({ value: { sessionId: 'owned-session' } });
+      }
       return reply(url, options);
     }),
   );
@@ -556,7 +562,9 @@ describe('fresh iPhone element-query retries', () => {
     vi.useFakeTimers();
     let queries = 0;
     const harness = await diagnosticDriver(async () => {
-      if (++queries === 1) return stale();
+      if (++queries === 1) {
+        return stale();
+      }
       vi.setSystemTime(Date.now() + 15000);
       return Response.json({ value: [] });
     });

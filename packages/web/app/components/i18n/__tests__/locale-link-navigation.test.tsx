@@ -26,7 +26,9 @@ function renderLink(documentLocale: Locale, props: ComponentProps<typeof LocaleL
     </DocumentLocaleProvider>,
   );
   const linkProps = vi.mocked(NextLink).mock.lastCall?.[0];
-  if (!linkProps?.onNavigate) throw new Error('Expected Next link navigation handler');
+  if (!linkProps?.onNavigate) {
+    throw new Error('Expected Next link navigation handler');
+  }
   return { html, prefetch: linkProps.prefetch, navigate: linkProps.onNavigate };
 }
 

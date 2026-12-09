@@ -23,7 +23,9 @@ function mappingEntry(source: string, key: string, indentation: number): string 
   let endIndex = lines.length;
   for (let lineIndex = startIndex + 1; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
-    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    if (!line.trim() || line.trimStart().startsWith('#')) {
+      continue;
+    }
     const lineIndentation = line.length - line.trimStart().length;
     if (lineIndentation <= indentation) {
       endIndex = lineIndex;
@@ -45,9 +47,13 @@ function stepWithId(jobSource: string, id: string): string {
     throw new Error(`missing step with id ${id}`);
   }
   let startIndex = idIndex;
-  while (startIndex > 0 && !lines[startIndex].startsWith('      - ')) startIndex -= 1;
+  while (startIndex > 0 && !lines[startIndex].startsWith('      - ')) {
+    startIndex -= 1;
+  }
   let endIndex = startIndex + 1;
-  while (endIndex < lines.length && !lines[endIndex].startsWith('      - ')) endIndex += 1;
+  while (endIndex < lines.length && !lines[endIndex].startsWith('      - ')) {
+    endIndex += 1;
+  }
   return lines.slice(startIndex, endIndex).join('\n');
 }
 

@@ -255,7 +255,9 @@ export async function generateMetadata({ params, searchParams }: SetterPageProps
   // `notFound()` rather than noindex metadata, because metadata built here is
   // discarded — the body 404s on the identical condition — and two readers of
   // one condition emitting different signals is how they drift apart.
-  if (isFrontDoorPageOutOfRange(resolvedSearchParams.page)) notFound();
+  if (isFrontDoorPageOutOfRange(resolvedSearchParams.page)) {
+    notFound();
+  }
 
   try {
     const page = parseFrontDoorPage(resolvedSearchParams.page);
@@ -389,7 +391,9 @@ export default async function SetterProfilePage({ params, searchParams }: Setter
   // Past the hard ceiling there is no page to render, and 404ing before the
   // query means a crawler walking made-up page numbers costs one not-found
   // rather than one deep `OFFSET` each.
-  if (isFrontDoorPageOutOfRange(resolvedSearchParams.page)) return notFound();
+  if (isFrontDoorPageOutOfRange(resolvedSearchParams.page)) {
+    return notFound();
+  }
 
   const page = parseFrontDoorPage(resolvedSearchParams.page);
   const locale = await getLocale();
@@ -407,7 +411,9 @@ export default async function SetterProfilePage({ params, searchParams }: Setter
   // A real 404, not a 200 shell. `getSetterPageData` returns null only when the
   // setter has no publicly visible climb at all — the same rule the metadata
   // above noindexes on, so the two surfaces cannot disagree.
-  if (!view) return notFound();
+  if (!view) {
+    return notFound();
+  }
   const setterData = view.data;
 
   // A `?page` inside the range but past this setter's climbs is a thin page
@@ -415,7 +421,9 @@ export default async function SetterProfilePage({ params, searchParams }: Setter
   // and the sitemap submits only the bare path. Across tens of thousands of
   // setter pages that is a duplicate-content farm on demand, so it 404s rather
   // than serving an indexable, self-canonical empty list.
-  if (page > 1 && setterData.climbs.length === 0) return notFound();
+  if (page > 1 && setterData.climbs.length === 0) {
+    return notFound();
+  }
 
   const links = view.links;
   const boardLinks = resolveSetterBoardLinks(setterData.boardTypes, setterData.climbs, links, (boardType) =>

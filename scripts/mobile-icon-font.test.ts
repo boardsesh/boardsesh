@@ -77,14 +77,18 @@ function postScriptNames(font: Buffer): string[] {
   const tableCount = font.readUInt16BE(4);
   for (let tableIndex = 0; tableIndex < tableCount; tableIndex++) {
     const tableStart = 12 + tableIndex * 16;
-    if (font.toString('ascii', tableStart, tableStart + 4) !== 'name') continue;
+    if (font.toString('ascii', tableStart, tableStart + 4) !== 'name') {
+      continue;
+    }
     const nameOffset = font.readUInt32BE(tableStart + 8);
     const recordCount = font.readUInt16BE(nameOffset + 2);
     const stringsOffset = nameOffset + font.readUInt16BE(nameOffset + 4);
     const names: string[] = [];
     for (let recordIndex = 0; recordIndex < recordCount; recordIndex++) {
       const recordStart = nameOffset + 6 + recordIndex * 12;
-      if (font.readUInt16BE(recordStart + 6) !== 6) continue;
+      if (font.readUInt16BE(recordStart + 6) !== 6) {
+        continue;
+      }
       const platform = font.readUInt16BE(recordStart);
       const length = font.readUInt16BE(recordStart + 8);
       const start = stringsOffset + font.readUInt16BE(recordStart + 10);
@@ -99,7 +103,9 @@ function postScriptNames(font: Buffer): string[] {
 }
 
 afterEach(() => {
-  for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of temporaryRoots.splice(0)) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe('native icon font', () => {

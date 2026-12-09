@@ -17,7 +17,9 @@ export interface FixtureOverlayReference {
 }
 const MAX_OVERLAY_BYTES = 8 * 1024 * 1024;
 export function validateFixtureOverlayReference(candidate: unknown): FixtureOverlayReference {
-  if (!candidate || typeof candidate !== 'object') throw new Error('Invalid fixture overlay reference');
+  if (!candidate || typeof candidate !== 'object') {
+    throw new Error('Invalid fixture overlay reference');
+  }
   const reference = candidate as Partial<FixtureOverlayReference>;
   if (
     typeof reference.sha256 !== 'string' ||
@@ -30,8 +32,9 @@ export function validateFixtureOverlayReference(candidate: unknown): FixtureOver
     !Number.isSafeInteger(reference.files) ||
     !reference.files ||
     reference.files < 1
-  )
+  ) {
     throw new Error('Invalid fixture overlay reference');
+  }
   return reference as FixtureOverlayReference;
 }
 
@@ -43,8 +46,9 @@ export function applyFixtureOverlay(
   reference: FixtureOverlayReference,
 ): Map<string, Buffer> {
   validateFixtureOverlayReference(reference);
-  if (bytes.length !== reference.bytes || createHash('sha256').update(bytes).digest('hex') !== reference.sha256)
+  if (bytes.length !== reference.bytes || createHash('sha256').update(bytes).digest('hex') !== reference.sha256) {
     throw new Error('Fixture overlay checksum or byte count differs');
+  }
   const parsed = JSON.parse(gunzipSync(bytes, { maxOutputLength: MAX_OVERLAY_BYTES }).toString()) as {
     version?: unknown;
     baseSha256?: unknown;
@@ -56,25 +60,32 @@ export function applyFixtureOverlay(
     !parsed.files ||
     typeof parsed.files !== 'object' ||
     Array.isArray(parsed.files)
-  )
+  ) {
     throw new Error('Fixture overlay baseline or format differs');
+  }
   const merged = new Map(base);
   for (const [path, encoded] of Object.entries(parsed.files)) {
     if (
       !/^(manifest\.json|(?:graphql|static)\/[\w./-]+)$/.test(path) ||
       path.split('/').some((part) => !part || part === '.' || part === '..') ||
       typeof encoded !== 'string'
-    )
+    ) {
       throw new Error('Invalid fixture overlay path or contents');
+    }
     const content = Buffer.from(encoded, 'base64');
-    if (content.toString('base64') !== encoded) throw new Error('Invalid fixture overlay encoding');
-    if (path !== 'manifest.json' && base.has(path))
+    if (content.toString('base64') !== encoded) {
+      throw new Error('Invalid fixture overlay encoding');
+    }
+    if (path !== 'manifest.json' && base.has(path)) {
       throw new Error('Fixture overlay cannot replace a recorded response');
+    }
     merged.set(path, content);
   }
   const oldManifest = validateScreenshotFixtureManifest(JSON.parse(base.get('manifest.json')!.toString()));
   const newManifest = validateScreenshotFixtureManifest(JSON.parse(merged.get('manifest.json')!.toString()));
-  if (!oldManifest.ok || !newManifest.ok) throw new Error('Fixture overlay manifest invalid');
+  if (!oldManifest.ok || !newManifest.ok) {
+    throw new Error('Fixture overlay manifest invalid');
+  }
   const previous = oldManifest.manifest,
     next = newManifest.manifest;
   if (
@@ -83,21 +94,26 @@ export function applyFixtureOverlay(
     previous.upstream !== next.upstream ||
     previous.flow !== next.flow ||
     Date.parse(next.frozenNow) < Date.parse(previous.frozenNow)
-  )
+  ) {
     throw new Error('Fixture overlay recording provenance differs');
+  }
   const entries = [...next.graphql, ...next.static];
   for (const entry of [...previous.graphql, ...previous.static]) {
-    if (!entries.some((candidate) => canonicalJson(candidate) === canonicalJson(entry)))
+    if (!entries.some((candidate) => canonicalJson(candidate) === canonicalJson(entry))) {
       throw new Error('Fixture overlay removed or changed archived provenance');
+    }
   }
   if (
     merged.size !== reference.files ||
     entries.length + 1 !== merged.size ||
     entries.some((entry) => !merged.has(entry.file))
-  )
+  ) {
     throw new Error('Incomplete fixture overlay');
+  }
   for (const entry of next.graphql) {
-    if (base.has(entry.file)) continue;
+    if (base.has(entry.file)) {
+      continue;
+    }
     const fixture = JSON.parse(merged.get(entry.file)!.toString()) as GraphqlFixtureFile;
     if (
       findSensitiveVariableKeys(fixture.variables).length ||
@@ -105,8 +121,9 @@ export function applyFixtureOverlay(
         ownUserId: next.accountUserId,
         approvedTestUserIds: next.approvedTestUserIds,
       }).length
-    )
+    ) {
       throw new Error('Fixture overlay includes unsanitized data');
+    }
   }
   return merged;
 }

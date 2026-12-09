@@ -142,11 +142,15 @@ export default async function DynamicResultsPage(props: {
   // further than `FRONT_DOOR_MAX_INDEXABLE_PAGE`, so `?page=5000` is a guess, not
   // a thin duplicate to consolidate. 404 before the query so a crawler walking
   // made-up page numbers costs one not-found, not one deep `OFFSET` each.
-  if (isFrontDoorPageOutOfRange(searchParams.page)) return notFound();
+  if (isFrontDoorPageOutOfRange(searchParams.page)) {
+    return notFound();
+  }
 
   const page = parseFrontDoorPage(searchParams.page);
   const listData = await fetchFrontDoorListPage(parsedParams, page);
-  if (!listData) return notFound();
+  if (!listData) {
+    return notFound();
+  }
   const { boardDetails, climbs, hasMore, preloadUrls } = listData;
 
   return (

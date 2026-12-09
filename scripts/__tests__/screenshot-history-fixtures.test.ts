@@ -118,7 +118,9 @@ describe('cross-board store history fixtures', () => {
       const climbsByGrade = new Map<number, Set<string>>();
       for (const tick of layoutTicks) {
         const grade = tick.effectiveDifficulty ?? tick.difficulty;
-        if (grade == null) continue;
+        if (grade == null) {
+          continue;
+        }
         const climbs = climbsByGrade.get(grade) ?? new Set<string>();
         climbs.add(tick.climbUuid);
         climbsByGrade.set(grade, climbs);
@@ -216,14 +218,18 @@ describe('cross-board store history fixtures', () => {
     for (const fixture of fixtures.filter((candidate) => candidate.operationName === 'GetSessionGroupedFeed')) {
       const sessions = fixture.response.data.sessionGroupedFeed!.sessions;
       for (const session of sessions) {
-        if (session.ownerUserId !== manifest.accountUserId) continue;
+        if (session.ownerUserId !== manifest.accountUserId) {
+          continue;
+        }
         const details = fixtures.find(
           (candidate) =>
             candidate.operationName === 'GetSessionDetail' && candidate.variables.sessionId === session.sessionId,
         )?.response.data.sessionDetail;
         const current = canonicalJson(Object.fromEntries(comparedFields.map((field) => [field, session[field]])));
         const prior = summaries.get(session.sessionId);
-        if (prior) expect(current, session.sessionId).toBe(prior);
+        if (prior) {
+          expect(current, session.sessionId).toBe(prior);
+        }
         if (details) {
           expect(current, session.sessionId).toBe(
             canonicalJson(Object.fromEntries(comparedFields.map((field) => [field, details[field]]))),
@@ -232,7 +238,9 @@ describe('cross-board store history fixtures', () => {
         expect(tickTime(session.lastTickAt) - tickTime(session.firstTickAt)).toBeGreaterThanOrEqual(0);
         summaries.set(session.sessionId, current);
       }
-      if (fixture.variables.input?.userId !== manifest.accountUserId) continue;
+      if (fixture.variables.input?.userId !== manifest.accountUserId) {
+        continue;
+      }
       expect(
         fixtures.some(
           (candidate) =>

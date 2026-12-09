@@ -210,7 +210,9 @@ export function aggregateRatings(perCountry: readonly StorefrontRating[]) {
 
 async function lookup(country: string): Promise<StorefrontRating> {
   const response = await fetch(`https://itunes.apple.com/lookup?id=${APP_STORE_ID}&country=${country}`);
-  if (!response.ok) throw new Error(`${country}: HTTP ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`${country}: HTTP ${response.status}`);
+  }
   const body = (await response.json()) as { results?: { averageUserRating?: number; userRatingCount?: number }[] };
   const result = body.results?.[0];
   return { country, rating: result?.averageUserRating ?? 0, count: result?.userRatingCount ?? 0 };

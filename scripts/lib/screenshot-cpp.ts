@@ -139,9 +139,12 @@ function isRecord(candidate: unknown): candidate is Record<string, unknown> {
 }
 export function readCppPage(target: CppTarget, manifestPath = CPP_MANIFEST_PATH): CppPage {
   const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  if (!isRecord(manifest) || manifest.version !== 1 || !isRecord(manifest.targets))
+  if (!isRecord(manifest) || manifest.version !== 1 || !isRecord(manifest.targets)) {
     throw new Error('Invalid CPP manifest');
-  if (!isRecord(manifest.sourcePhotos)) throw new Error('CPP manifest requires original photo provenance');
+  }
+  if (!isRecord(manifest.sourcePhotos)) {
+    throw new Error('CPP manifest requires original photo provenance');
+  }
   const hashes = new Set<string>();
   for (const photo of Object.values(manifest.sourcePhotos)) {
     if (
@@ -149,20 +152,29 @@ export function readCppPage(target: CppTarget, manifestPath = CPP_MANIFEST_PATH)
       typeof photo.path !== 'string' ||
       typeof photo.sha256 !== 'string' ||
       typeof photo.bytes !== 'number'
-    )
+    ) {
       throw new Error('Invalid CPP photo provenance');
+    }
     const bytes = readFileSync(resolve(fileURLToPath(new URL('../../', import.meta.url)), photo.path));
     const hash = createHash('sha256').update(bytes).digest('hex');
-    if (hash !== photo.sha256 || bytes.length !== photo.bytes || hashes.has(hash))
+    if (hash !== photo.sha256 || bytes.length !== photo.bytes || hashes.has(hash)) {
       throw new Error(`CPP photo integrity failed: ${photo.path}`);
+    }
     hashes.add(hash);
   }
   const page = manifest.targets[target];
-  if (!isRecord(page) || !Array.isArray(page.heroBoards) || !Array.isArray(page.otherBoards) || !isRecord(page.recipes))
+  if (
+    !isRecord(page) ||
+    !Array.isArray(page.heroBoards) ||
+    !Array.isArray(page.otherBoards) ||
+    !isRecord(page.recipes)
+  ) {
     throw new Error(`Incomplete CPP ${target}`);
+  }
   const boards = [...page.heroBoards, ...page.otherBoards];
-  if (page.heroBoards.length !== 3 || page.otherBoards.length !== 3)
+  if (page.heroBoards.length !== 3 || page.otherBoards.length !== 3) {
     throw new Error(`${target} needs two distinct board trios`);
+  }
   for (const board of boards) {
     if (
       !isRecord(board) ||
@@ -174,30 +186,37 @@ export function readCppPage(target: CppTarget, manifestPath = CPP_MANIFEST_PATH)
           !['layoutId', 'sizeId', 'angle'].every(
             (key) => typeof board[key] === 'number' && Number.isFinite(board[key]),
           ))
-    )
+    ) {
       throw new Error(`Invalid CPP board identity for ${target}`);
+    }
   }
-  if (new Set(boards.map((board) => (board as CppBoard).id)).size !== 6)
+  if (new Set(boards.map((board) => (board as CppBoard).id)).size !== 6) {
     throw new Error(`${target} requires six distinct boards`);
+  }
   if (
     page.heroBoards.some((board: CppBoard) => board.family !== target) ||
     page.otherBoards.some((board: CppBoard) => board.family === target)
-  )
+  ) {
     throw new Error(`${target} trios include the wrong board family`);
+  }
   if (
     !isRecord(page.primaryBoard) ||
     page.primaryBoard.family !== target ||
     !page.heroBoards.some((board: CppBoard) => board.id === (page.primaryBoard as Record<string, unknown>).id)
-  )
+  ) {
     throw new Error(`${target} primary board must be in its hero trio`);
+  }
   for (const device of ['phone', 'ipad']) {
     const captureNames = new Set(
       cppCaptureNames(page as unknown as CppPage, device === 'ipad' ? 'ipad-cpp' : 'phone-cpp'),
     );
     const recipes = page.recipes[device];
-    if (!Array.isArray(recipes) || recipes.length !== 9) throw new Error(`${target}/${device} requires nine recipes`);
-    if (new Set(recipes.map((recipe) => (recipe as ScreenshotRecipe).output)).size !== 9)
+    if (!Array.isArray(recipes) || recipes.length !== 9) {
+      throw new Error(`${target}/${device} requires nine recipes`);
+    }
+    if (new Set(recipes.map((recipe) => (recipe as ScreenshotRecipe).output)).size !== 9) {
       throw new Error(`${target}/${device} needs distinct outputs`);
+    }
     for (const recipe of recipes) {
       const fixtureRecipe =
         isRecord(recipe) &&
@@ -226,8 +245,9 @@ export function readCppPage(target: CppTarget, manifestPath = CPP_MANIFEST_PATH)
         (recipe.layout === 'store-live-activity' && !fixtureRecipe) ||
         (recipe.liveActivity !== undefined && !fixtureRecipe) ||
         recipe.sources.some((source) => typeof source !== 'string' || !captureNames.has(source))
-      )
+      ) {
         throw new Error(`Invalid CPP recipe for ${target}/${device}`);
+      }
       const boardLabels = validateScreenshotBoardLabels(
         recipe.boardLabels,
         recipe.layout as ScreenshotLayout,
@@ -236,12 +256,15 @@ export function readCppPage(target: CppTarget, manifestPath = CPP_MANIFEST_PATH)
       if (boardLabels) {
         const expectedLabels = recipe.sources.map((source: string) => {
           const sourceVariant = /^(hero|other)-([123])\.png$/.exec(source);
-          if (!sourceVariant) return undefined;
+          if (!sourceVariant) {
+            return undefined;
+          }
           const variants = (sourceVariant[1] === 'hero' ? page.heroBoards : page.otherBoards) as CppBoard[];
           return variants[Number(sourceVariant[2]) - 1].selector;
         });
-        if (boardLabels.some((label, index) => label !== expectedLabels[index]))
+        if (boardLabels.some((label, index) => label !== expectedLabels[index])) {
           throw new Error(`CPP board labels do not match variant source order for ${target}/${device}`);
+        }
       }
     }
   }
@@ -284,8 +307,9 @@ export function resolveCppRecipes(
   capturedNames: readonly string[],
 ): readonly ScreenshotRecipe[] {
   const expected = cppCaptureNames(page, device);
-  if (expected.join('\n') !== [...capturedNames].sort().join('\n'))
+  if (expected.join('\n') !== [...capturedNames].sort().join('\n')) {
     throw new Error(`Incomplete CPP capture: expected ${expected.join(', ')}; found ${capturedNames.join(', ')}`);
+  }
   return page.recipes[device.startsWith('ipad-') ? 'ipad' : 'phone'];
 }
 export function assertCppCaptureReady(
@@ -296,7 +320,9 @@ export function assertCppCaptureReady(
   fixturesDir?: string,
   verifyPhotoAssets = true,
 ): void {
-  if (!coverage || coverage.target !== target) throw new Error(`Missing verified CPP fixture coverage for ${target}`);
+  if (!coverage || coverage.target !== target) {
+    throw new Error(`Missing verified CPP fixture coverage for ${target}`);
+  }
   const accessory = coverage.accessoryClimb;
   if (
     accessory &&
@@ -311,37 +337,42 @@ export function assertCppCaptureReady(
         (!Number.isFinite(accessory.benchmarkDifficulty) ||
           accessory.benchmarkDifficulty <= 0 ||
           accessory.statsAngle !== recordedBoards.find((board) => board.uuid === accessory.boardId)?.angle)))
-  )
+  ) {
     throw new Error(`CPP ${target} requires a genuine distinct primary accessory climb`);
+  }
   const boards = [...page.heroBoards, ...page.otherBoards];
   if (
     coverage.boardIds &&
     (boards.some((board) => !coverage.boardIds?.[board.id]) ||
       new Set(boards.map((board) => coverage.boardIds?.[board.id])).size !== boards.length)
-  )
+  ) {
     throw new Error(`CPP ${target} requires six distinct explicit board UUIDs`);
+  }
   if (
     !coverage.boardNames ||
     Object.keys(coverage.boardNames).length !== boards.length ||
     boards.some((board) => typeof coverage.boardNames?.[board.id] !== 'string' || !coverage.boardNames[board.id].trim())
-  )
+  ) {
     throw new Error(`CPP ${target} requires six genuine recorded board names`);
+  }
   for (const [boardId, mode] of Object.entries(coverage.boardHeroModes ?? {})) {
     const board = boards.find((variant) => variant.id === boardId);
     if (
       !board ||
       !['climb', 'wall-editor'].includes(mode) ||
       (mode === 'wall-editor' && (board.family !== 'spray' || coverage.boardClimbCounts?.[boardId] !== 0))
-    )
+    ) {
       throw new Error(`CPP ${target} requires an explicit empty spray wall for ${boardId}`);
+    }
   }
   for (const board of boards) {
     const translatedGate = coverage.boardReadyTextByLocale?.[board.id];
     if (
       translatedGate &&
       ['en-US', 'es', 'fr', 'de'].some((locale) => !translatedGate[locale as keyof typeof translatedGate]?.trim())
-    )
+    ) {
       throw new Error(`CPP ${target} lacks localized board readiness for ${board.id}`);
+    }
     const matches = recordedBoards.filter((recorded) =>
       screenshotCppBoardMatches(recorded, board.selector, cppBoardIdentity(board, coverage)),
     );
@@ -360,8 +391,9 @@ export function assertCppCaptureReady(
           (!Number.isFinite(hero.benchmarkDifficulty) ||
             hero.benchmarkDifficulty <= 0 ||
             hero.statsAngle !== matches[0]?.angle)))
-    )
+    ) {
       throw new Error(`CPP ${target} lacks a genuine selected hero climb for ${board.id}`);
+    }
     if (board.family === 'spray') {
       const sourceHash = createHash('sha256')
         .update(readFileSync(resolve(fileURLToPath(new URL('../../', import.meta.url)), board.photo!)))
@@ -370,23 +402,26 @@ export function assertCppCaptureReady(
       if (
         verifyPhotoAssets &&
         (!fixturesDir || !asset || !/^static\/[\w.-]+$/.test(asset.file) || !/^[a-f0-9]{64}$/.test(asset.sha256))
-      )
+      ) {
         throw new Error(`CPP ${target} lacks recorded photo asset for ${board.id}`);
+      }
       if (verifyPhotoAssets && asset && fixturesDir) {
         const assetHash = createHash('sha256')
           .update(readFileSync(resolve(fixturesDir, asset.file)))
           .digest('hex');
-        if (assetHash !== asset.sha256)
+        if (assetHash !== asset.sha256) {
           throw new Error(`CPP ${target} recorded photo asset checksum differs for ${board.id}`);
+        }
       }
-      if (coverage.boardPhotoSha256?.[board.id] !== sourceHash)
+      if (coverage.boardPhotoSha256?.[board.id] !== sourceHash) {
         throw new Error(`CPP ${target} lacks verified source photo for ${board.id}`);
+      }
     }
     if (
       !matches.length ||
       new Set(matches.map((matched) => matched.uuid)).size !== 1 ||
       !coverage.boardReadyText[board.id]?.trim()
-    )
+    ) {
       throw new Error(
         `CPP ${target} lacks verified board capture ${board.id} (${board.selector}); ` +
           `expected ${JSON.stringify(cppBoardIdentity(board, coverage))}; ` +
@@ -404,16 +439,19 @@ export function assertCppCaptureReady(
               })),
           )}`,
       );
-    if (matches.some((matched) => matched.name !== coverage.boardNames?.[board.id]))
+    }
+    if (matches.some((matched) => matched.name !== coverage.boardNames?.[board.id])) {
       throw new Error(`CPP ${target} recorded board name differs for ${board.id} (${matches[0].uuid})`);
+    }
   }
   const photoBoards = boards.filter((board) => board.family === 'spray');
   if (
     verifyPhotoAssets &&
     (new Set(photoBoards.map((board) => coverage.boardPhotoAssets?.[board.id]?.sha256)).size !== photoBoards.length ||
       new Set(photoBoards.map((board) => coverage.boardPhotoAssets?.[board.id]?.file)).size !== photoBoards.length)
-  )
+  ) {
     throw new Error(`CPP ${target} requires distinct recorded wall photos`);
+  }
   const primary = recordedBoards.find((board) =>
     screenshotCppBoardMatches(board, page.primaryBoard.selector, cppBoardIdentity(page.primaryBoard, coverage)),
   );
@@ -427,23 +465,28 @@ export function assertCppCaptureReady(
       gradeFilter.minGradeId > gradeFilter.maxGradeId ||
       !Number.isSafeInteger(gradeFilter.expectedCount) ||
       gradeFilter.expectedCount < 1)
-  )
+  ) {
     throw new Error(`CPP ${target} lacks genuine grade-filter bounds/count`);
+  }
   for (const scene of ['search', 'logbook', 'led', 'queue', 'workout', 'status', 'island']) {
     const entry = coverage.scenes[scene];
-    if (scene === 'logbook' && !isCppAscentId(entry?.ascentId))
+    if (scene === 'logbook' && !isCppAscentId(entry?.ascentId)) {
       throw new Error(`CPP ${target} lacks a genuine logbook ascent UUID`);
-    if (scene === 'status' && target !== 'spray' && !isCppClimbId(entry?.climbId))
+    }
+    if (scene === 'status' && target !== 'spray' && !isCppClimbId(entry?.climbId)) {
       throw new Error(`CPP ${target} lacks a genuine status climb identifier`);
+    }
     if (
       entry?.readyTextByLocale &&
       ['en-US', 'es', 'fr', 'de'].some(
         (locale) => !entry.readyTextByLocale?.[locale as keyof typeof entry.readyTextByLocale]?.trim(),
       )
-    )
+    ) {
       throw new Error(`CPP ${target} lacks localized ${scene} readiness text`);
-    if (!entry?.readyText?.trim() || entry.boardId !== primary?.uuid || (scene === 'queue' && !entry.sessionId))
+    }
+    if (!entry?.readyText?.trim() || entry.boardId !== primary?.uuid || (scene === 'queue' && !entry.sessionId)) {
       throw new Error(`CPP ${target} lacks target-specific ${scene} fixture coverage`);
+    }
   }
 }
 
@@ -477,7 +520,9 @@ export function cppNavigationCommands(
   }
   const primary = page.primaryBoard;
   const index = boards.findIndex((board) => board.id === primary.id);
-  if (index < 0) throw new Error('CPP primary board must occur in the hero trio');
+  if (index < 0) {
+    throw new Error('CPP primary board must occur in the hero trio');
+  }
   const boardId = identityFor(primary).uuid;
   const routes: Record<string, string> = {
     ...(coverage.accessoryClimb
@@ -510,12 +555,13 @@ export function cppNavigationCommands(
           ? '/wall-display'
           : `/climbs?screenshotOpenFirst=1&screenshotBoardIndex=${index}`,
   };
-  for (const [scene, route] of Object.entries(routes))
+  for (const [scene, route] of Object.entries(routes)) {
     commands[scene] = {
       selector: primary.selector,
       identity: identityFor(primary),
       route: `${route}${route.includes('?') ? '&' : '?'}screenshotCppScene=${scene}`,
     };
+  }
   return commands;
 }
 

@@ -207,10 +207,14 @@ function buildMoonBoardConfigs(listedLayoutIds: Set<number>): PopularBoardConfig
 
   for (const layoutKey of MOONBOARD_LAYOUT_KEYS) {
     const layout = MOONBOARD_LAYOUTS[layoutKey];
-    if (!listedLayoutIds.has(layout.id)) continue;
+    if (!listedLayoutIds.has(layout.id)) {
+      continue;
+    }
 
     const renderBoard = getDefaultRenderBoard('moonboard', layout.id);
-    if (!renderBoard) continue;
+    if (!renderBoard) {
+      continue;
+    }
 
     configs.push({
       boardType: 'moonboard',
@@ -253,7 +257,9 @@ function withMoonBoardConfigs(
   const combined = [...listedConfigs, ...buildMoonBoardConfigs(moonBoardLayoutIds)];
   const seenMoonBoardLayouts = new Set<number>();
   for (const config of combined) {
-    if (config.boardType !== 'moonboard') continue;
+    if (config.boardType !== 'moonboard') {
+      continue;
+    }
     if (seenMoonBoardLayouts.has(config.layoutId)) {
       throw new Error(
         `[sitemap] two configs for moonboard layout ${config.layoutId}: the static MoonBoard config's climbCount is a presence flag and cannot be ranked against another candidate`,

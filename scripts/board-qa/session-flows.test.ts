@@ -58,10 +58,11 @@ describe('visible session leaf flow contracts', () => {
     expect(commands[2]).toEqual({ tapOn: variables.SESSION_EXIT_LABEL });
     expect(commands).toContainEqual({ tapOn: { id: 'sheet-top-bar-trailing' } });
     expect(commands.at(-1)).toEqual({ extendedWaitUntil: { visible: { id: 'session-start' }, timeout: 30000 } });
-    if (name === 'end-session')
+    if (name === 'end-session') {
       expect(commands).toContainEqual({
         extendedWaitUntil: { notVisible: { id: `session-presence-${sessionId}-[1-9][0-9]*` }, timeout: 30000 },
       });
+    }
   });
   it('keeps the global native visibility predicate and never asks metadata containers to prove visible session UI', () => {
     for (const name of ['start-session', 'join-session', 'open-roster', 'leave-session', 'end-session']) {
@@ -125,17 +126,25 @@ describe('visible session leaf flow contracts', () => {
         vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
           const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
           if (url.pathname.endsWith('/url')) {
-            if (!active && !closed) throw new Error('Record navigation occurred before the expected summary closed');
+            if (!active && !closed) {
+              throw new Error('Record navigation occurred before the expected summary closed');
+            }
             timeline.push('record');
             return Response.json({ value: null });
           }
           if (url.pathname.endsWith('/elements')) {
-            if (typeof init?.body !== 'string') throw new Error('Expected literal selector JSON');
+            if (typeof init?.body !== 'string') {
+              throw new Error('Expected literal selector JSON');
+            }
             const predicate = (JSON.parse(init.body) as { value: string }).value;
             const control = selectors.get(predicate);
-            if (!control) throw new Error('Unexpected native selector');
+            if (!control) {
+              throw new Error('Unexpected native selector');
+            }
             queries.push(control);
-            if (control === 'close' && !summary) throw new Error('Close was queried before the summary appeared');
+            if (control === 'close' && !summary) {
+              throw new Error('Close was queried before the summary appeared');
+            }
             const visible =
               control === 'active' || control === 'end'
                 ? active
@@ -147,23 +156,31 @@ describe('visible session leaf flow contracts', () => {
             return Response.json({ value: visible ? [{ ELEMENT: control }] : [] });
           }
           const control = url.pathname.match(/\/element\/([^/]+)\/click$/)?.[1];
-          if (!control) throw new Error('Unexpected native route');
+          if (!control) {
+            throw new Error('Unexpected native route');
+          }
           clicked.push(control);
           timeline.push(`click:${control}`);
-          if (control === 'end') confirmation = true;
-          else if (control === 'confirm') {
+          if (control === 'end') {
+            confirmation = true;
+          } else if (control === 'confirm') {
             active = false;
             confirmation = false;
-            if (summaryDelayMs !== null)
+            if (summaryDelayMs !== null) {
               setTimeout(() => {
                 summary = true;
                 timeline.push('summary-appeared');
               }, summaryDelayMs);
+            }
           } else if (control === 'close') {
-            if (!summary) throw new Error('Summary close ran before the summary appeared');
+            if (!summary) {
+              throw new Error('Summary close ran before the summary appeared');
+            }
             summary = false;
             closed = true;
-          } else throw new Error('Unexpected native mutation');
+          } else {
+            throw new Error('Unexpected native mutation');
+          }
           return Response.json({ value: null });
         }),
       );
@@ -236,11 +253,16 @@ it('fails closed when Close leaves the exact history panel present', async () =>
       const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
       if (url.pathname.endsWith('/elements')) {
         const requestBody = init?.body;
-        if (typeof requestBody !== 'string') throw new Error('Expected a JSON WDA request body');
+        if (typeof requestBody !== 'string') {
+          throw new Error('Expected a JSON WDA request body');
+        }
         const predicate = (JSON.parse(requestBody) as { value: string }).value;
-        if (predicate === selectorPredicate({ id: 'board-panel-expected-wall' }))
+        if (predicate === selectorPredicate({ id: 'board-panel-expected-wall' })) {
           return Response.json({ value: [{ ELEMENT: 'panel' }] });
-        if (predicate === selectorPredicate('Fermer')) return Response.json({ value: [{ ELEMENT: 'close' }] });
+        }
+        if (predicate === selectorPredicate('Fermer')) {
+          return Response.json({ value: [{ ELEMENT: 'close' }] });
+        }
         throw new Error('Unexpected selector');
       }
       if (url.pathname.endsWith('/element/close/click')) {

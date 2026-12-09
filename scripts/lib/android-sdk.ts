@@ -34,7 +34,9 @@ export function cmdlineToolsDownload(platform: NodeJS.Platform = process.platfor
   archiveName: string;
 } {
   const host = platform === 'darwin' ? 'mac' : platform === 'linux' ? 'linux' : null;
-  if (!host) throw new Error('Android SDK bootstrap supports macOS and Linux hosts');
+  if (!host) {
+    throw new Error('Android SDK bootstrap supports macOS and Linux hosts');
+  }
   return {
     url: `https://dl.google.com/android/repository/commandlinetools-${host}-${CMDLINE_TOOLS_VERSION}_latest.zip`,
     archiveName: `cmdline-tools-${host === 'linux' ? '' : `${host}-`}${CMDLINE_TOOLS_VERSION}.zip`,
@@ -112,7 +114,9 @@ export function emulatorPath(home: string): string {
 /** True if `javaHome` has a `bin/java` that reports itself as JDK 21. */
 function isJdk21(javaHome: string): boolean {
   const javaBin = join(javaHome, 'bin', 'java');
-  if (!existsSync(javaBin)) return false;
+  if (!existsSync(javaBin)) {
+    return false;
+  }
   const version = runCapture(javaBin, ['-version']);
   return /(version "21|openjdk 21|\b21\.\d)/.test(`${version.stderr}${version.stdout}`);
 }
@@ -123,19 +127,31 @@ function findJava21(): string | null {
   // of the other candidate roots below cover. Only accept it once it's proven to
   // be JDK 21 — never trust an arbitrary JAVA_HOME.
   const javaHomeEnv = process.env.JAVA_HOME;
-  if (javaHomeEnv && isJdk21(javaHomeEnv)) return javaHomeEnv;
+  if (javaHomeEnv && isJdk21(javaHomeEnv)) {
+    return javaHomeEnv;
+  }
 
   const override = process.env.JAVA21_HOME ?? process.env.JAVA_21_HOME;
-  if (override && existsSync(join(override, 'bin', 'java'))) return override;
-  if (existsSync(join(JDK21_HOME, 'bin', 'java'))) return JDK21_HOME;
+  if (override && existsSync(join(override, 'bin', 'java'))) {
+    return override;
+  }
+  if (existsSync(join(JDK21_HOME, 'bin', 'java'))) {
+    return JDK21_HOME;
+  }
 
   const searchDirs = ['/usr/lib/jvm', '/usr/java', join(homedir(), '.sdkman', 'candidates', 'java')];
   for (const dir of searchDirs) {
-    if (!existsSync(dir)) continue;
+    if (!existsSync(dir)) {
+      continue;
+    }
     for (const entry of readdirSync(dir)) {
-      if (!entry.includes('21')) continue;
+      if (!entry.includes('21')) {
+        continue;
+      }
       const javaHome = join(dir, entry);
-      if (isJdk21(javaHome)) return javaHome;
+      if (isJdk21(javaHome)) {
+        return javaHome;
+      }
     }
   }
   return null;
@@ -148,21 +164,31 @@ function downloadJava21(): string {
   mkdirSync(JDK21_HOME, { recursive: true });
   const tarball = join(CACHE_ROOT, 'jdk-21.tar.gz');
   const download = runCapture('curl', ['-fLs', '-o', tarball, ADOPTIUM_JDK21_URL]);
-  if (download.status !== 0) throw new Error(`Failed to download JDK 21: ${download.stderr || download.status}`);
+  if (download.status !== 0) {
+    throw new Error(`Failed to download JDK 21: ${download.stderr || download.status}`);
+  }
   // --strip-components=1 drops the tarball's top-level jdk-21.x dir so JDK21_HOME
   // directly contains bin/, lib/, ...
   const extract = runCapture('tar', ['-xzf', tarball, '-C', JDK21_HOME, '--strip-components=1']);
-  if (extract.status !== 0) throw new Error(`Failed to extract JDK 21: ${extract.stderr || extract.status}`);
+  if (extract.status !== 0) {
+    throw new Error(`Failed to extract JDK 21: ${extract.stderr || extract.status}`);
+  }
   rmSync(tarball, { force: true });
-  if (!existsSync(join(JDK21_HOME, 'bin', 'java'))) throw new Error('JDK 21 extracted but bin/java is missing');
+  if (!existsSync(join(JDK21_HOME, 'bin', 'java'))) {
+    throw new Error('JDK 21 extracted but bin/java is missing');
+  }
   return JDK21_HOME;
 }
 
 /** JDK 21 path, downloading a Temurin build into the cache when none is found. */
 export function resolveJava21(autoInstall = true): string | null {
   const found = findJava21();
-  if (found) return found;
-  if (!autoInstall) return null;
+  if (found) {
+    return found;
+  }
+  if (!autoInstall) {
+    return null;
+  }
   return downloadJava21();
 }
 
@@ -175,27 +201,37 @@ export function androidEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.Proces
     join(home, 'platform-tools'),
     join(home, 'emulator'),
   ];
-  if (java21) pathParts.unshift(join(java21, 'bin'));
+  if (java21) {
+    pathParts.unshift(join(java21, 'bin'));
+  }
   const env: NodeJS.ProcessEnv = {
     ...base,
     ANDROID_HOME: home,
     ANDROID_SDK_ROOT: home,
     PATH: `${pathParts.join(':')}:${base.PATH ?? ''}`,
   };
-  if (java21) env.JAVA_HOME = java21;
+  if (java21) {
+    env.JAVA_HOME = java21;
+  }
   return env;
 }
 
 function hasCurrentCmdlineTools(home: string): boolean {
-  if (!existsSync(sdkmanagerPath(home))) return false;
+  if (!existsSync(sdkmanagerPath(home))) {
+    return false;
+  }
   const propertiesPath = join(home, 'cmdline-tools', 'latest', 'source.properties');
-  if (!existsSync(propertiesPath)) return false;
+  if (!existsSync(propertiesPath)) {
+    return false;
+  }
   const revision = /^Pkg\.Revision\s*=\s*(\d+)/m.exec(readFileSync(propertiesPath, 'utf8'));
   return revision !== null && Number(revision[1]) >= CMDLINE_TOOLS_MAJOR_VERSION;
 }
 
 function ensureCmdlineTools(home: string): void {
-  if (hasCurrentCmdlineTools(home)) return;
+  if (hasCurrentCmdlineTools(home)) {
+    return;
+  }
   if (!commandExists('unzip')) {
     throw new Error('`unzip` is required to install the Android command-line tools but is not on PATH.');
   }
@@ -205,27 +241,36 @@ function ensureCmdlineTools(home: string): void {
   const zip = join(CACHE_ROOT, downloadSource.archiveName);
   if (!existsSync(zip)) {
     const download = runCapture('curl', ['-fLs', '-o', zip, downloadSource.url]);
-    if (download.status !== 0)
+    if (download.status !== 0) {
       throw new Error(`Failed to download cmdline-tools: ${download.stderr || download.status}`);
+    }
   }
   const tmp = join(home, 'cmdline-tools', '.unzip-tmp');
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
   const unzip = runCapture('unzip', ['-q', zip, '-d', tmp]);
-  if (unzip.status !== 0) throw new Error(`Failed to unzip cmdline-tools: ${unzip.stderr || unzip.status}`);
+  if (unzip.status !== 0) {
+    throw new Error(`Failed to unzip cmdline-tools: ${unzip.stderr || unzip.status}`);
+  }
   // The zip nests everything under a top-level `cmdline-tools/`; sdkmanager needs
   // the layout cmdline-tools/latest/bin/sdkmanager.
   const latest = join(home, 'cmdline-tools', 'latest');
   rmSync(latest, { recursive: true, force: true });
   renameSync(join(tmp, 'cmdline-tools'), latest);
   rmSync(tmp, { recursive: true, force: true });
-  if (!existsSync(sdkmanagerPath(home))) throw new Error('cmdline-tools installed but sdkmanager is missing');
+  if (!existsSync(sdkmanagerPath(home))) {
+    throw new Error('cmdline-tools installed but sdkmanager is missing');
+  }
 }
 
 /** Map an sdkmanager package id to the on-disk path that proves it's installed. */
 function packageInstallPath(home: string, pkg: string): string {
-  if (pkg === 'platform-tools') return join(home, 'platform-tools', 'adb');
-  if (pkg === 'emulator') return join(home, 'emulator', 'emulator');
+  if (pkg === 'platform-tools') {
+    return join(home, 'platform-tools', 'adb');
+  }
+  if (pkg === 'emulator') {
+    return join(home, 'emulator', 'emulator');
+  }
   // `a;b;c` -> a/b/c
   return join(home, ...pkg.split(';'));
 }
@@ -257,15 +302,21 @@ export function ensureAndroidSdk(options: EnsureSdkOptions = {}): AndroidToolcha
   // already-bootstrapped box needs no JDK, so don't pull one just to build the env.
   const java21 = needCmdlineTools || missing.length > 0 ? resolveJava21(true) : resolveJava21(false);
 
-  if (needCmdlineTools) ensureCmdlineTools(home);
+  if (needCmdlineTools) {
+    ensureCmdlineTools(home);
+  }
   const env = androidEnv(process.env);
-  if (java21) env.JAVA_HOME = java21;
+  if (java21) {
+    env.JAVA_HOME = java21;
+  }
 
   if (missing.length > 0) {
     acceptLicenses(home, env);
     console.log(`${LOG} Installing SDK packages: ${missing.join(', ')}`);
     const status = runInherit(sdkmanagerPath(home), [`--sdk_root=${home}`, ...missing], { env });
-    if (status !== 0) throw new Error(`sdkmanager failed installing: ${missing.join(', ')}`);
+    if (status !== 0) {
+      throw new Error(`sdkmanager failed installing: ${missing.join(', ')}`);
+    }
   } else {
     console.log(`${LOG} SDK packages already present.`);
   }

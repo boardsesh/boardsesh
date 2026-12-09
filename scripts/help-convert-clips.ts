@@ -70,7 +70,9 @@ async function captureFirstFrame(clip: ResolvedHelpClip): Promise<Buffer> {
     buildHelpClipPosterFrameArgs({ input: clip.input, trim: clip.entry.trim, poster: clip.entry.poster }),
     { encoding: 'buffer', maxBuffer: POSTER_FRAME_MAX_BYTES },
   );
-  if (!stdout.length) throw new Error(`No poster frame came out of ${clip.entry.source}.mov`);
+  if (!stdout.length) {
+    throw new Error(`No poster frame came out of ${clip.entry.source}.mov`);
+  }
   return stdout;
 }
 
@@ -160,20 +162,26 @@ async function main(): Promise<void> {
   // Throws naming every absent recording, before a single file is written,
   // unless the operator is still delivering and asked for a partial run.
   const { present, missing } = resolveHelpClipSet(inputDir, { only, allowPartial });
-  for (const filename of missing) console.log(`[help:convert-clips] not recorded yet: ${filename}`);
+  for (const filename of missing) {
+    console.log(`[help:convert-clips] not recorded yet: ${filename}`);
+  }
   if (!present.length) {
     console.log(`[help:convert-clips] nothing to convert in ${inputDir}`);
     return;
   }
   if (dryRun) {
-    for (const clip of present) console.log(`[help:convert-clips] would write ${clip.entry.name}.{mp4,webm,webp}`);
+    for (const clip of present) {
+      console.log(`[help:convert-clips] would write ${clip.entry.name}.{mp4,webm,webp}`);
+    }
     return;
   }
 
   mkdirSync(HELP_CLIP_VIDEO_DIR, { recursive: true });
   mkdirSync(HELP_CLIP_POSTER_DIR, { recursive: true });
   const converted: ConvertedHelpClip[] = [];
-  for (const clip of present) converted.push(await convertClip(clip));
+  for (const clip of present) {
+    converted.push(await convertClip(clip));
+  }
 
   printTable(converted);
   warnAboutBudgets(converted);

@@ -8,19 +8,24 @@ import { createNodeEnv } from '../mobile-patches-check';
 function exceptionReasonErrors(source: string): string[] {
   const swiftSource = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   const errors: string[] = [];
-  if (!/let customReason:\s*String\?/.test(swiftSource)) errors.push('missing stored customReason');
+  if (!/let customReason:\s*String\?/.test(swiftSource)) {
+    errors.push('missing stored customReason');
+  }
   if (!/open var reason:\s*String\s*\{\s*customReason \?\? "undefined reason"\s*\}/.test(swiftSource)) {
     errors.push('reason loses the supplied description');
   }
 
   const defaultInitializer = swiftSource.match(/public init\(file:[^{]*\{([^}]*)\}/)?.[1] ?? '';
-  if (!defaultInitializer.includes('self.customReason = nil'))
+  if (!defaultInitializer.includes('self.customReason = nil')) {
     errors.push('default initializer loses the nil fallback');
+  }
 
   const namedInitializer = swiftSource.match(/public init\(name:[^{]*\{([^}]*)\}/)?.[1] ?? '';
   const reasonAssignment = namedInitializer.indexOf('self.customReason = description');
   const nameAssignment = namedInitializer.indexOf('self.name = name');
-  if (reasonAssignment < 0) errors.push('named initializer drops the supplied description');
+  if (reasonAssignment < 0) {
+    errors.push('named initializer drops the supplied description');
+  }
   // name is an open lazy var: its dispatched setter cannot use self until the
   // class's stored properties have been initialized.
   if (nameAssignment < 0 || reasonAssignment < 0 || reasonAssignment > nameAssignment) {

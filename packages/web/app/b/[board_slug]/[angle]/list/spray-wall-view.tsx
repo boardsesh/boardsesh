@@ -129,12 +129,16 @@ export default async function SprayWallListPage({
   board: ResolvedBoard;
   wallParam: string | string[] | undefined;
 }) {
-  if (resolveSprayWallAccess(board, wallParam) === 'refuse') notFound();
+  if (resolveSprayWallAccess(board, wallParam) === 'refuse') {
+    notFound();
+  }
 
   const wallData = await fetchSprayWallPageData(board.uuid);
   // Null here is a wall the backend will not hand over — soft-deleted, or with
   // nothing published yet. Same answer as a refused capability.
-  if (!wallData) notFound();
+  if (!wallData) {
+    notFound();
+  }
   const art = await fetchSprayWallArtChoice(board.uuid, wallData.versionNumber);
 
   return (

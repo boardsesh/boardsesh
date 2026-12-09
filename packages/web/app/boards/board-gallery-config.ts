@@ -6,7 +6,9 @@ type CatalogBoardName = Exclude<BoardName, 'spray'>;
 
 export function getGalleryBoardMeasurements(size: ProductSizeData) {
   const { edgeLeft, edgeRight, edgeBottom, edgeTop } = size;
-  if (edgeLeft == null || edgeRight == null || edgeBottom == null || edgeTop == null) return null;
+  if (edgeLeft == null || edgeRight == null || edgeBottom == null || edgeTop == null) {
+    return null;
+  }
   return { physicalWidth: edgeRight - edgeLeft, physicalHeight: edgeTop - edgeBottom };
 }
 
@@ -24,7 +26,9 @@ export function getLargestGalleryBoardSize(boardName: CatalogBoardName, layoutId
     );
   });
   const largest = ranked[0];
-  if (!largest) throw new Error(`No gallery board size for ${boardName}/${layoutId}`);
+  if (!largest) {
+    throw new Error(`No gallery board size for ${boardName}/${layoutId}`);
+  }
   return largest.size;
 }
 

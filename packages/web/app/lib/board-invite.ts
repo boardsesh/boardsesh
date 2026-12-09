@@ -29,7 +29,9 @@ const INVITE_TOKEN_SHAPE = /^[A-Za-z0-9_-]{22}$/;
  * sent to the backend.
  */
 export function readBoardInviteToken(value: string | string[] | undefined | null): string | undefined {
-  if (typeof value !== 'string') return undefined;
+  if (typeof value !== 'string') {
+    return undefined;
+  }
   return INVITE_TOKEN_SHAPE.test(value) ? value : undefined;
 }
 

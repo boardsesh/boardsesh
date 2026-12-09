@@ -15,7 +15,9 @@ export async function getUserBetaLinks(userId: string, limit = 50): Promise<Rece
     );
     return result.userBetaLinks;
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) throw error;
+    if (error instanceof CredentialAuthorityUnavailable) {
+      throw error;
+    }
     return [];
   }
 }

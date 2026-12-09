@@ -47,7 +47,9 @@ function conditionExpression(condition?: string): string {
 function jobNeeds(jobName: string, source = workflowSource): string[] {
   const workflow = parse(source) as Workflow;
   const job = workflow.jobs[jobName];
-  if (!job) throw new Error(`ci.yml has no \`${jobName}\` job`);
+  if (!job) {
+    throw new Error(`ci.yml has no \`${jobName}\` job`);
+  }
   const needs = job.needs;
   return typeof needs === 'string' ? [needs] : (needs ?? []);
 }

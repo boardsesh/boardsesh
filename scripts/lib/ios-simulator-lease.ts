@@ -27,8 +27,9 @@ export function acquireSimulatorLease(
   directory = join(homedir(), 'Library', 'Caches', 'boardsesh', 'simulator-leases'),
   inheritedToken = process.env.BOARDSESH_SIMULATOR_LEASE_TOKEN,
 ): { owner: SimulatorLeaseOwner; release(): void } {
-  if (!/^[0-9a-f-]{36}$/i.test(udid))
+  if (!/^[0-9a-f-]{36}$/i.test(udid)) {
     throw new Error('A simulator lease requires an explicit UDID; "booted" is unsafe.');
+  }
   const leasePath = join(directory, `${udid.toUpperCase()}.lock`);
   mkdirSync(directory, { recursive: true });
   const owner: SimulatorLeaseOwner = {
@@ -68,7 +69,9 @@ export function acquireSimulatorLease(
     release() {
       try {
         const current = JSON.parse(readFileSync(join(leasePath, 'owner.json'), 'utf8')) as SimulatorLeaseOwner;
-        if (current.token === owner.token) rmSync(leasePath, { recursive: true });
+        if (current.token === owner.token) {
+          rmSync(leasePath, { recursive: true });
+        }
       } catch {
         /* Already released. */
       }
@@ -83,7 +86,9 @@ export function holdSimulatorLease(udid: string, worktree: string): void {
   if (selected && selected.toUpperCase() !== udid.toUpperCase()) {
     throw new Error(`Requested simulator ${udid} differs from selected simulator ${selected}.`);
   }
-  if (heldLeases.has(udid)) return;
+  if (heldLeases.has(udid)) {
+    return;
+  }
   const lease = acquireSimulatorLease(udid, worktree);
   heldLeases.set(udid, lease);
   process.once('exit', () => lease.release());
@@ -98,10 +103,16 @@ export function guardSimulatorCommand(command: string, args: readonly string[], 
     }
     return;
   }
-  if (command !== 'xcrun' || args[0] !== 'simctl') return;
-  if (['list', 'help', 'create'].includes(args[1])) return;
+  if (command !== 'xcrun' || args[0] !== 'simctl') {
+    return;
+  }
+  if (['list', 'help', 'create'].includes(args[1])) {
+    return;
+  }
   const device = args[2];
-  if (!device) throw new Error('Simulator action is missing its explicit UDID.');
+  if (!device) {
+    throw new Error('Simulator action is missing its explicit UDID.');
+  }
   holdSimulatorLease(device, worktree);
 }
 
@@ -121,8 +132,9 @@ export function selectSimulatorUdid(
   const matches = requested
     ? devices.filter((device) => device.udid.toUpperCase() === requested.toUpperCase() || device.name === requested)
     : devices.filter((device) => device.state === 'Booted');
-  if (matches.length !== 1)
+  if (matches.length !== 1) {
     throw new Error('Select exactly one simulator with BOARDSESH_IOS_SIMULATOR_UDID or --device.');
+  }
   return matches[0].udid;
 }
 

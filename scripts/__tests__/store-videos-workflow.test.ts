@@ -151,8 +151,9 @@ describe('store video workflow handoff', () => {
     expect(record.strategy?.['max-parallel']).toBe(3);
     for (const kind of STORE_SEARCH_VARIANTS) {
       const ordinary = storeSearchTakeIds(kind).filter((take) => take !== 'crew' && take !== 'lock-screen');
-      for (const takeId of ordinary)
+      for (const takeId of ordinary) {
         expect(SHOWCASE_TAKES.find((take) => take.id === takeId)?.privateSession).toBe(false);
+      }
     }
     expect(crew.needs).toEqual(['preflight', 'app', 'record']);
     const crewLoop = crew.steps?.find((step) => step.run?.includes('vp run video:record'));
@@ -183,8 +184,9 @@ describe('store video workflow handoff', () => {
     const plan = preflight.steps?.find((step) => step.name?.startsWith('Resolve the selected variants'));
     expect(plan?.env?.VARIANTS).toBe('${{ inputs.variants }}');
     expect(plan?.run).toContain('vp exec tsx scripts/store-videos-gate.ts plan "$VARIANTS"');
-    for (const output of ['variants', 'variants_csv', 'crew', 'live_activity', 'exports'])
+    for (const output of ['variants', 'variants_csv', 'crew', 'live_activity', 'exports']) {
       expect(preflight.outputs?.[output]).toBe(`\u0024{{ steps.plan.outputs.${output} }}`);
+    }
     expect(record.needs).toEqual(['preflight', 'app']);
     expect(record.strategy?.matrix.kind).toBe('${{ fromJSON(needs.preflight.outputs.variants) }}');
     expect(render.strategy?.matrix.kind).toBe('${{ fromJSON(needs.preflight.outputs.variants) }}');
@@ -210,8 +212,9 @@ describe('store video workflow handoff', () => {
       );
       const root = mkdtempSync(join(tmpdir(), 'store-video-preflight-'));
       try {
-        for (const directory of ['scripts', 'app-stores/apple/live-activity-captures', 'bin'])
+        for (const directory of ['scripts', 'app-stores/apple/live-activity-captures', 'bin']) {
           mkdirSync(join(root, directory), { recursive: true });
+        }
         writeFileSync(
           join(root, 'scripts/store-videos-gate.ts'),
           options.hasPlan ? "if (command === 'plan') {}" : "if (command === 'takes') {}",
@@ -319,13 +322,14 @@ describe('store video workflow handoff', () => {
       expect(result.status === 0, result.stderr).toBe(ok);
       const trace = downloads ? readFileSync(join(root, 'trace'), 'utf8').trim().split('\n') : [];
       expect(trace).toHaveLength(downloads);
-      if (variants === '["default"]')
+      if (variants === '["default"]') {
         expect(trace).toEqual([
           'store-video-default-en-US',
           'store-video-default-es',
           'store-video-default-fr',
           'store-video-default-de',
         ]);
+      }
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -378,7 +382,8 @@ describe('store video workflow handoff', () => {
     expect(gate.run).toContain('node --experimental-strip-types scripts/store-videos-gate.ts gate');
     expect(gate.run).toContain('--pinned-sha "$EXPECTED_SOURCE_SHA" --pinned-version "$EXPECTED_VERSION"');
     expect(gate.run).toContain('"$source_sha" != "$EXPECTED_SOURCE_SHA"');
-    for (const step of publish.steps!.slice(gateIndex + 1))
+    for (const step of publish.steps!.slice(gateIndex + 1)) {
       expect(step.if).toBe("steps.final-gate.outputs.open == 'true'");
+    }
   });
 });

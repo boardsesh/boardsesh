@@ -33,7 +33,9 @@ export default function GymSetup({ initialGym }: { initialGym: Gym | null }) {
     const nextGymUuid = initialGym?.uuid ?? null;
     // A server action can refresh the same gym while its editor has unsaved
     // changes. Only navigation to another gym should reset the current step.
-    if (nextGymUuid === currentGymUuidRef.current) return;
+    if (nextGymUuid === currentGymUuidRef.current) {
+      return;
+    }
     currentGymUuidRef.current = nextGymUuid;
     setGym(initialGym);
     setStep(initialGym ? 1 : 0);
@@ -73,7 +75,9 @@ export default function GymSetup({ initialGym }: { initialGym: Gym | null }) {
   );
 
   const handleAssociated = useCallback(async () => {
-    if (gym) await refreshDirectory(gym.uuid);
+    if (gym) {
+      await refreshDirectory(gym.uuid);
+    }
   }, [gym, refreshDirectory]);
 
   const gymHref = gym?.slug ? `/gym/${gym.slug}` : `/gym/${gym?.uuid ?? ''}/manage`;

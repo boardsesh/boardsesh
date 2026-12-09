@@ -16,7 +16,9 @@ async function replacementResponse(
   proofInput: WebCredentialProof,
 ) {
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) throw new AuthBackendUnavailableError();
+  if (!secret) {
+    throw new AuthBackendUnavailableError();
+  }
   const source = await decode({ token: credential, secret });
   const proof = webCredentialProofSchema.parse(proofInput);
   const sourceSessionId = source?.authSessionId ?? source?.jti;
@@ -30,22 +32,34 @@ async function replacementResponse(
       ? source.auth_time !== undefined
       : Date.parse(proof.authenticatedAt) !== (source.auth_time ?? 0) * 1000) ||
     proof.linkGuarded !== (source.link_guarded === true)
-  )
+  ) {
     throw new AuthBackendUnavailableError();
+  }
   const token = { ...source, gen: proof.generation, authSessionId: proof.authSessionId };
-  if (proof.authenticatedAt === null) delete token.auth_time;
-  else token.auth_time = Math.floor(Date.parse(proof.authenticatedAt) / 1000);
-  if (proof.linkGuarded && token.auth_time !== undefined) token.link_guarded = true;
-  else delete token.link_guarded;
+  if (proof.authenticatedAt === null) {
+    delete token.auth_time;
+  } else {
+    token.auth_time = Math.floor(Date.parse(proof.authenticatedAt) / 1000);
+  }
+  if (proof.linkGuarded && token.auth_time !== undefined) {
+    token.link_guarded = true;
+  } else {
+    delete token.link_guarded;
+  }
   const maxAge = Math.floor(source.exp - Date.now() / 1000);
-  if (maxAge <= 0) throw new AuthBackendUnavailableError();
+  if (maxAge <= 0) {
+    throw new AuthBackendUnavailableError();
+  }
   const encoded = await encode({ token, secret, maxAge });
   // NextAuth chooses its own later encoding clock. Never extend the signed cap.
   const replacement = await decode({ token: encoded, secret });
-  if (typeof replacement?.exp !== 'number' || replacement.exp > source.exp) throw new AuthBackendUnavailableError();
+  if (typeof replacement?.exp !== 'number' || replacement.exp > source.exp) {
+    throw new AuthBackendUnavailableError();
+  }
   // A later reset between backend commit and cookie emission cannot upgrade it.
-  if ((await admitPresentedWebCredential(encoded)) !== proof.userId)
+  if ((await admitPresentedWebCredential(encoded)) !== proof.userId) {
     return NextResponse.json({ error: 'reauthentication_required' }, { status: 403 });
+  }
   const response = NextResponse.json({ outcome: 'set' });
   const options = {
     httpOnly: true,
@@ -55,8 +69,9 @@ async function replacementResponse(
     ...(sessionCookieDomain() ? { domain: sessionCookieDomain() } : {}),
   };
   for (const cookie of request.cookies.getAll()) {
-    if (cookie.name === cookieName || cookie.name.startsWith(`${cookieName}.`))
+    if (cookie.name === cookieName || cookie.name.startsWith(`${cookieName}.`)) {
       response.cookies.set(cookie.name, '', { ...options, maxAge: 0 });
+    }
   }
   // Public NextAuth getToken reconstructs numbered chunks. Keep each serialized
   // cookie safely below browser limits, including the shared-domain attributes.
@@ -86,14 +101,21 @@ async function delegateForBrowserSession(
 ): Promise<NextResponse> {
   const { serverBrowserSession } = await import('./server-browser-session.server');
   const resolved = await serverBrowserSession({ method: 'POST' });
-  if (!resolved) throw new AuthBackendUnavailableError();
+  if (!resolved) {
+    throw new AuthBackendUnavailableError();
+  }
   // Known only by its legacy cookie: never acted on. Not "try again" either, as a
   // browser whose bridge never sets a cookie would never get past it: sign in again.
-  if (resolved.kind === 'legacy') return NextResponse.json({ error: 'reauthentication_required' }, { status: 403 });
-  if (resolved.kind === 'signed-out') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (resolved.kind === 'legacy') {
+    return NextResponse.json({ error: 'reauthentication_required' }, { status: 403 });
+  }
+  if (resolved.kind === 'signed-out') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   const { session } = resolved;
-  if (expected?.userId !== session.userId || expected.authSessionId !== session.authSessionId)
+  if (expected?.userId !== session.userId || expected.authSessionId !== session.authSessionId) {
     return NextResponse.json({ error: 'identity_changed', reload: 'root' }, { status: 409 });
+  }
   const reply = await createPasswordCommandClient().setPasswordForSession(
     { kind: 'canonical-token', token: resolved.presentedToken },
     password,
@@ -103,23 +125,30 @@ async function delegateForBrowserSession(
   );
   if (reply.outcome === 'set') {
     const proof = webCredentialProofSchema.parse(reply.credentialProof);
-    if (proof.userId !== session.userId || proof.authSessionId !== session.authSessionId)
+    if (proof.userId !== session.userId || proof.authSessionId !== session.authSessionId) {
       throw new AuthBackendUnavailableError();
+    }
     return NextResponse.json({ outcome: 'set' });
   }
-  if (reply.outcome === 'reauthentication_required')
+  if (reply.outcome === 'reauthentication_required') {
     return NextResponse.json({ error: reply.outcome }, { status: 403 });
-  if (reply.outcome === 'unauthenticated') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (reply.outcome === 'identity_changed')
+  }
+  if (reply.outcome === 'unauthenticated') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (reply.outcome === 'identity_changed') {
     return NextResponse.json({ error: reply.outcome, reload: 'root' }, { status: 409 });
+  }
   // A retry after a lost reply finds the password set: the card shows it done.
-  if (reply.outcome === 'already_set')
+  if (reply.outcome === 'already_set') {
     return NextResponse.json({ error: 'Password already set.', code: 'already_set' }, { status: 409 });
-  if (reply.outcome === 'error' && reply.code === 'rate_limited')
+  }
+  if (reply.outcome === 'error' && reply.code === 'rate_limited') {
     return NextResponse.json(
       { error: 'Too many requests. Please try again later.' },
       { status: 429, headers: { 'Retry-After': String(reply.retryAfterSeconds) } },
     );
+  }
   throw new AuthBackendUnavailableError();
 }
 
@@ -130,13 +159,22 @@ async function delegate(
   expected?: { userId: string; authSessionId: string },
 ): Promise<NextResponse | null> {
   const browserSession = browserSessionRouteMode();
-  if (browserSession.kind === 'unavailable') throw new AuthBackendUnavailableError();
-  if (browserSession.kind === 'better-auth') return delegateForBrowserSession(password, confirmPassword, expected);
-  if (setPasswordMode(process.env) === 'legacy') return null;
-  if (!expected?.userId || !expected.authSessionId)
+  if (browserSession.kind === 'unavailable') {
+    throw new AuthBackendUnavailableError();
+  }
+  if (browserSession.kind === 'better-auth') {
+    return delegateForBrowserSession(password, confirmPassword, expected);
+  }
+  if (setPasswordMode(process.env) === 'legacy') {
+    return null;
+  }
+  if (!expected?.userId || !expected.authSessionId) {
     return NextResponse.json({ error: 'identity_changed' }, { status: 409 });
+  }
   const presented = await capturePresentedWebCredential(request);
-  if (!presented) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!presented) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
   const reply = await createPasswordCommandClient().setPassword(
     presented.credential,
     password,
@@ -144,18 +182,27 @@ async function delegate(
     expected.userId,
     expected.authSessionId,
   );
-  if (reply.outcome === 'set')
+  if (reply.outcome === 'set') {
     return replacementResponse(request, presented.credential, presented.cookieName, reply.credentialProof);
-  if (reply.outcome === 'reauthentication_required')
+  }
+  if (reply.outcome === 'reauthentication_required') {
     return NextResponse.json({ error: reply.outcome }, { status: 403 });
-  if (reply.outcome === 'unauthenticated') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (reply.outcome === 'identity_changed') return NextResponse.json({ error: reply.outcome }, { status: 409 });
-  if (reply.outcome === 'already_set') return NextResponse.json({ error: 'Password already set.' }, { status: 409 });
-  if (reply.outcome === 'error' && reply.code === 'rate_limited')
+  }
+  if (reply.outcome === 'unauthenticated') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (reply.outcome === 'identity_changed') {
+    return NextResponse.json({ error: reply.outcome }, { status: 409 });
+  }
+  if (reply.outcome === 'already_set') {
+    return NextResponse.json({ error: 'Password already set.' }, { status: 409 });
+  }
+  if (reply.outcome === 'error' && reply.code === 'rate_limited') {
     return NextResponse.json(
       { error: 'Too many requests. Please try again later.' },
       { status: 429, headers: { 'Retry-After': String(reply.retryAfterSeconds) } },
     );
+  }
   throw new AuthBackendUnavailableError();
 }
 

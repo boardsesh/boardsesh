@@ -67,7 +67,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -110,7 +112,9 @@ beforeEach(() => {
   // Counts the private web-session commands www sends; every request still goes out.
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
-    if (url.pathname.startsWith(COMMAND_PREFIX)) commandsSent.push(url.pathname.slice(COMMAND_PREFIX.length));
+    if (url.pathname.startsWith(COMMAND_PREFIX)) {
+      commandsSent.push(url.pathname.slice(COMMAND_PREFIX.length));
+    }
     return realFetch(input, init);
   });
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -188,7 +192,9 @@ describe('server renders with the mode unset, empty or legacy (as on main)', () 
   it.each([undefined, '', 'legacy'])(
     'read the admitted legacy cookie and forward it as the bearer (mode %j)',
     async (mode) => {
-      if (mode !== undefined) vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+      if (mode !== undefined) {
+        vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+      }
       const climber = await createClimber(environment.database);
       const jar = new CookieJar();
       await login(jar, climber.email);
@@ -267,8 +273,9 @@ describe('server renders under better-auth', () => {
   it('answer as the session read does over the render budget: from the legacy cookie', async () => {
     const { climber, credential } = await legacyLogin();
     const clientAddress = randomClientAddress();
-    for (let count = 0; count < BRIDGES_PER_CLIENT; count += 1)
+    for (let count = 0; count < BRIDGES_PER_CLIENT; count += 1) {
       await renderPage(`${LEGACY}=${credential}`, clientAddress);
+    }
     const limited = await renderPage(`${LEGACY}=${credential}`, clientAddress);
     expect(limited.session?.user.id).toBe(climber.id);
     expect(limited.token).toBe(credential);
@@ -280,8 +287,9 @@ describe('server renders under better-auth', () => {
     const { climber, credential } = await legacyLogin();
     const clientAddress = randomClientAddress();
     const cookie = `${LOGIN}=not-a-signed-value; ${LEGACY}=${credential}`;
-    for (let count = 0; count < BRIDGES_PER_CLIENT + 5; count += 1)
+    for (let count = 0; count < BRIDGES_PER_CLIENT + 5; count += 1) {
       expect((await renderPage(cookie, clientAddress)).session?.user.id).toBe(climber.id);
+    }
   });
 
   it('see duplicate copies of the login cookie as signed out, in a render and in a route (#7798 review, H1)', async () => {
@@ -383,7 +391,9 @@ describe('the partner sign-in and consent pages under better-auth (#7798 review,
     const consent = await consentRead(cookie);
     expect(consent.status).toBe('signed-in');
     expect(page).toMatchObject({ account: climber.email, recentGuardedSignIn: true });
-    if (consent.status === 'signed-in') expect(consent.user.email).toBe(page?.account);
+    if (consent.status === 'signed-in') {
+      expect(consent.user.email).toBe(page?.account);
+    }
   });
 
   it('show no account when a stale login cookie sits beside a newer legacy login that cannot be bridged now', async () => {
@@ -399,12 +409,15 @@ describe('the partner sign-in and consent pages under better-auth (#7798 review,
     const clientAddress = randomClientAddress();
     // Use up this client's render bridges, so the newer login cannot be bridged now.
     const filler = await legacyLogin();
-    for (let count = 0; count < BRIDGES_PER_CLIENT; count += 1)
+    for (let count = 0; count < BRIDGES_PER_CLIENT; count += 1) {
       await renderPage(`${LEGACY}=${filler.credential}`, clientAddress);
+    }
     const cookie = `${LOGIN}=${jar.get(LOGIN, DOMAIN)}; ${LEGACY}=${newer.credential}`;
     expect(await render(cookie, () => readPartnerPageSession(), clientAddress)).toBeNull();
     // The consent endpoint follows the newer login, never A.
     const consent = await consentRead(cookie);
-    if (consent.status === 'signed-in') expect(consent.user.id).toBe(newer.climber.id);
+    if (consent.status === 'signed-in') {
+      expect(consent.user.id).toBe(newer.climber.id);
+    }
   });
 });

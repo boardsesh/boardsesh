@@ -112,11 +112,16 @@ export function appConfigDigest(source: string): string {
 
 /** Platforms whose runtime inputs differ between two snapshots of one target. */
 export function runtimeInputChanges(before: BaseSnapshot, after: BaseSnapshot): PreviewPlatform[] {
-  if (!before.readable || !after.readable) return [...PLATFORMS];
+  if (!before.readable || !after.readable) {
+    return [...PLATFORMS];
+  }
   const changed = new Set<PreviewPlatform>();
   for (const input of RUNTIME_INPUTS) {
-    if ((before.inputs[input.path] ?? '') !== (after.inputs[input.path] ?? ''))
-      for (const platform of input.platforms) changed.add(platform);
+    if ((before.inputs[input.path] ?? '') !== (after.inputs[input.path] ?? '')) {
+      for (const platform of input.platforms) {
+        changed.add(platform);
+      }
+    }
   }
   return PLATFORMS.filter((platform) => changed.has(platform));
 }
@@ -147,9 +152,13 @@ export function parsePreviewBases(payload: unknown): PreviewBases | null {
       return null;
     }
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return null;
+  }
   const bases = (parsed as Record<string, unknown>).otaPreviewBases;
-  if (typeof bases !== 'object' || bases === null || Array.isArray(bases)) return null;
+  if (typeof bases !== 'object' || bases === null || Array.isArray(bases)) {
+    return null;
+  }
   const record = bases as Record<string, unknown>;
   const { version, mainSha, trainSha, sourceBaseRef, sourceBaseSha, releaseTag, releaseSha, releaseRuntime } = record;
   const keys = version === 1 ? LEGACY_PREVIEW_BASE_KEYS : version === 3 ? RELEASE_PREVIEW_BASE_KEYS : PREVIEW_BASE_KEYS;
@@ -164,8 +173,9 @@ export function parsePreviewBases(payload: unknown): PreviewBases | null {
     sourceBaseRef.length === 0 ||
     typeof sourceBaseSha !== 'string' ||
     !FULL_SHA.test(sourceBaseSha)
-  )
+  ) {
     return null;
+  }
   if (
     version === 3 &&
     (typeof releaseTag !== 'string' ||
@@ -175,8 +185,9 @@ export function parsePreviewBases(payload: unknown): PreviewBases | null {
       typeof releaseRuntime !== 'string' ||
       !FULL_SHA.test(releaseRuntime) ||
       !releaseTag.endsWith(`-${releaseRuntime.slice(0, 12)}`))
-  )
+  ) {
     return null;
+  }
   return {
     version,
     mainSha,
@@ -251,12 +262,19 @@ const conservative = (reason: string): RefreshDecision => ({ dispatch: true, rea
  * costs one run per PR per 12 hours instead of one per base push.
  */
 function resetHold(record: Partial<PreviewStatus>, now: number): RefreshDecision | null {
-  if (record.status !== 'error' || record.statusDescription !== RESET_MARKER || !record.statusAt) return null;
+  if (record.status !== 'error' || record.statusDescription !== RESET_MARKER || !record.statusAt) {
+    return null;
+  }
   const age = now - Date.parse(record.statusAt);
-  if (!Number.isFinite(age)) return null;
-  if (age < REPUBLISH_IN_FLIGHT_MS)
+  if (!Number.isFinite(age)) {
+    return null;
+  }
+  if (age < REPUBLISH_IN_FLIGHT_MS) {
     return { dispatch: false, reason: 'reset less than 2 hours ago, republish in flight' };
-  if (age < CAPPED_RETRY_MS) return { dispatch: false, reason: 'reset did not republish; retrying 12 hours after it' };
+  }
+  if (age < CAPPED_RETRY_MS) {
+    return { dispatch: false, reason: 'reset did not republish; retrying 12 hours after it' };
+  }
   return conservative('reset did not republish within 12 hours, refreshing');
 }
 
@@ -277,39 +295,53 @@ export function decidePreviewRefresh(
   context: { headSha?: string; now?: number } = {},
 ): RefreshDecision {
   const now = context.now ?? Date.now();
-  if (record.kind === 'missing') return conservative('no preview record, refreshing');
-  if (record.kind === 'unreadable')
+  if (record.kind === 'missing') {
+    return conservative('no preview record, refreshing');
+  }
+  if (record.kind === 'unreadable') {
     return resetHold(record, now) ?? conservative(`unreadable preview record (${record.detail}), refreshing`);
+  }
   // A maintainer explicitly chose an approved binary. Main's next native bump
   // must not replace that preview with one its testers cannot install.
   // PR pushes preserve the target; an explicit dispatch can retry or clear it.
-  if (record.bases.version === 3)
+  if (record.bases.version === 3) {
     return { dispatch: false, reason: 'approved iOS release pinned; explicit preview dispatch controls refresh' };
-  if (!recorded) return conservative('recorded bases unavailable, refreshing');
-  if (record.bases.version === 1)
+  }
+  if (!recorded) {
+    return conservative('recorded bases unavailable, refreshing');
+  }
+  if (record.bases.version === 1) {
     return resetHold(record, now) ?? { dispatch: true, reason: 'legacy preview bases retired, refreshing' };
+  }
   const runtime = runtimeDecision(current, recorded);
-  if (runtime.dispatch) return runtime;
-  if (record.status === 'error')
+  if (runtime.dispatch) {
+    return runtime;
+  }
+  if (record.status === 'error') {
     return resetHold(record, now) ?? conservative('last preview ended in error, refreshing');
+  }
   if (record.status === 'failure') {
     const lastTwo = record.recent.slice(0, 2);
     const failedTwiceAtHead =
       lastTwo.length === 2 &&
       Boolean(context.headSha) &&
       lastTwo.every((attempt) => attempt.status === 'failure' && attempt.sha === context.headSha);
-    if (!failedTwiceAtHead) return conservative('last preview ended in failure, refreshing');
+    if (!failedTwiceAtHead) {
+      return conservative('last preview ended in failure, refreshing');
+    }
     const age = now - Date.parse(record.statusAt);
-    if (Number.isFinite(age) && age < CAPPED_RETRY_MS)
+    if (Number.isFinite(age) && age < CAPPED_RETRY_MS) {
       return { dispatch: false, reason: 'failed twice at this head; next PR push retries' };
+    }
     return conservative('failed twice at this head over 12 hours ago, retrying once');
   }
   if (NON_TERMINAL_STATUSES.has(record.status)) {
     const age = now - Date.parse(record.statusAt);
-    if (!Number.isFinite(age) || age > STUCK_ATTEMPT_MS)
+    if (!Number.isFinite(age) || age > STUCK_ATTEMPT_MS) {
       return conservative(
         `last preview stuck ${record.status ? `in ${record.status}` : 'without a status'} for over 6 hours, refreshing`,
       );
+    }
   }
   return runtime;
 }
@@ -317,8 +349,12 @@ export function decidePreviewRefresh(
 function runtimeDecision(current: BaseHeads, recorded: BaseHeads): RefreshDecision {
   const changes: string[] = [];
   const mainChanges = runtimeInputChanges(recorded.main, current.main);
-  if (mainChanges.length > 0) changes.push(`main ${mainChanges.join('+')}`);
-  if (changes.length > 0) return { dispatch: true, reason: `runtime inputs changed on ${changes.join(', ')}` };
+  if (mainChanges.length > 0) {
+    changes.push(`main ${mainChanges.join('+')}`);
+  }
+  if (changes.length > 0) {
+    return { dispatch: true, reason: `runtime inputs changed on ${changes.join(', ')}` };
+  }
   return { dispatch: false, reason: 'unchanged runtime, skipped' };
 }
 
@@ -357,15 +393,18 @@ export async function planPreviewRefresh(api: RefreshApi, repository: string, no
   const pulls = (await api.openPulls()).filter(
     (pull) => pull.headRepository === repository && pull.baseRef === 'main' && pull.headRef !== 'release/next',
   );
-  if (pulls.length === 0)
+  if (pulls.length === 0) {
     return {
       dispatch: [],
       lines: ['No open same-repository PRs target main.'],
       conservativeDispatches: 0,
     };
+  }
 
   const mainHead = await api.branchHead('main');
-  if (!mainHead) throw new Error('main has no readable head.');
+  if (!mainHead) {
+    throw new Error('main has no readable head.');
+  }
 
   const decided: Array<{ pull: number; decision: RefreshDecision }> = [];
   const pending: Array<{ pull: number; headSha: string; record: PreviewRecord }> = [];
@@ -395,7 +434,9 @@ export async function planPreviewRefresh(api: RefreshApi, repository: string, no
 
   const shas = new Set<string>([mainHead]);
   for (const { record } of pending) {
-    if (record.kind !== 'found') continue;
+    if (record.kind !== 'found') {
+      continue;
+    }
     shas.add(record.bases.mainSha);
   }
   const snapshots = await api.snapshots([...shas]);
@@ -403,7 +444,9 @@ export async function planPreviewRefresh(api: RefreshApi, repository: string, no
   const current: BaseHeads = { main: snapshot(mainHead) };
   // Without the current inputs every PR would look changed; fail visibly
   // instead of fanning out a dispatch per PR.
-  if (!current.main.readable) throw new Error('Could not read the runtime inputs of the current bases.');
+  if (!current.main.readable) {
+    throw new Error('Could not read the runtime inputs of the current bases.');
+  }
 
   for (const { pull, headSha, record } of pending) {
     const recorded =
@@ -417,10 +460,11 @@ export async function planPreviewRefresh(api: RefreshApi, repository: string, no
   decided.sort((left, right) => left.pull - right.pull);
   const conservativeDispatches = decided.filter(({ decision }) => decision.dispatch && decision.conservative).length;
   const lines = decided.map(({ pull, decision }) => `PR #${pull}: ${decision.reason}`);
-  if (conservativeDispatches > CONSERVATIVE_ALERT_THRESHOLD)
+  if (conservativeDispatches > CONSERVATIVE_ALERT_THRESHOLD) {
     lines.push(
       `${conservativeDispatches} PRs were dispatched for a missing, unreadable, failed or stuck record; previews may not be landing.`,
     );
+  }
   return {
     dispatch: decided.filter(({ decision }) => decision.dispatch).map(({ pull }) => pull),
     lines,
@@ -429,13 +473,16 @@ export async function planPreviewRefresh(api: RefreshApi, repository: string, no
 }
 
 function objectRecord(input: unknown, label: string): Record<string, unknown> {
-  if (typeof input !== 'object' || input === null || Array.isArray(input))
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     throw new Error(`${label} must be an object.`);
+  }
   return input as Record<string, unknown>;
 }
 
 function arrayOf(input: unknown, label: string): unknown[] {
-  if (!Array.isArray(input)) throw new Error(`${label} must be an array.`);
+  if (!Array.isArray(input)) {
+    throw new Error(`${label} must be an array.`);
+  }
   return input;
 }
 
@@ -445,7 +492,9 @@ const MAX_PAGES = 30;
 
 export function snapshotQuery(shas: readonly string[]): string {
   const fields = shas.flatMap((sha, shaIndex) => {
-    if (!FULL_SHA.test(sha)) throw new Error('Snapshot SHAs must be full commit SHAs.');
+    if (!FULL_SHA.test(sha)) {
+      throw new Error('Snapshot SHAs must be full commit SHAs.');
+    }
     return [
       `c${shaIndex}: object(oid: "${sha}") { oid }`,
       ...RUNTIME_INPUTS.map(({ path }, inputIndex) =>
@@ -475,7 +524,9 @@ export function parseSnapshots(shas: readonly string[], repositoryData: unknown)
         return;
       }
       const object = objectRecord(entry, `Snapshot ${path}`);
-      if (typeof object.oid !== 'string' || !object.oid) throw new Error(`Snapshot ${path} has no object id.`);
+      if (typeof object.oid !== 'string' || !object.oid) {
+        throw new Error(`Snapshot ${path} has no object id.`);
+      }
       inputs[path] = object.oid;
       if (path === APP_CONFIG && typeof object.text === 'string' && object.isTruncated === false) {
         inputs[path] = appConfigDigest(object.text);
@@ -494,7 +545,9 @@ export function createGitHubRefreshApi(options: {
   const { token, repository } = options;
   const fetchImpl = options.fetchImpl ?? fetch;
   const [owner, repo] = repository.split('/');
-  if (!owner || !repo) throw new Error('Expected an owner/repo repository.');
+  if (!owner || !repo) {
+    throw new Error('Expected an owner/repo repository.');
+  }
   const headers = {
     Authorization: `Bearer ${token}`,
     Accept: 'application/vnd.github+json',
@@ -505,8 +558,12 @@ export function createGitHubRefreshApi(options: {
       headers,
       signal: AbortSignal.timeout(30_000),
     });
-    if (allowMissing && response.status === 404) return null;
-    if (!response.ok) throw new Error(`GitHub ${path} returned HTTP ${response.status}.`);
+    if (allowMissing && response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error(`GitHub ${path} returned HTTP ${response.status}.`);
+    }
     return (await response.json()) as unknown;
   };
   const graphql = async (query: string, variables: Record<string, unknown>): Promise<Record<string, unknown>> => {
@@ -516,9 +573,13 @@ export function createGitHubRefreshApi(options: {
       body: JSON.stringify({ query, variables: { owner, repo, ...variables } }),
       signal: AbortSignal.timeout(30_000),
     });
-    if (!response.ok) throw new Error(`GitHub GraphQL returned HTTP ${response.status}.`);
+    if (!response.ok) {
+      throw new Error(`GitHub GraphQL returned HTTP ${response.status}.`);
+    }
     const body = objectRecord(await response.json(), 'GraphQL response');
-    if (Array.isArray(body.errors) && body.errors.length > 0) throw new Error('GitHub GraphQL returned errors.');
+    if (Array.isArray(body.errors) && body.errors.length > 0) {
+      throw new Error('GitHub GraphQL returned errors.');
+    }
     return objectRecord(body.data, 'GraphQL data');
   };
   const paged = async (path: string): Promise<unknown[]> => {
@@ -526,7 +587,9 @@ export function createGitHubRefreshApi(options: {
     for (let page = 1; page <= MAX_PAGES; page += 1) {
       const batch = arrayOf(await rest(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`), path);
       items.push(...batch);
-      if (batch.length < 100) return items;
+      if (batch.length < 100) {
+        return items;
+      }
     }
     throw new Error(`${path} exceeded ${MAX_PAGES} pages.`);
   };
@@ -542,8 +605,9 @@ export function createGitHubRefreshApi(options: {
           typeof head.ref !== 'string' ||
           typeof head.sha !== 'string' ||
           typeof base.ref !== 'string'
-        )
+        ) {
           throw new Error('Pull request is malformed.');
+        }
         return {
           number: pull.number as number,
           headRef: head.ref,
@@ -555,18 +619,26 @@ export function createGitHubRefreshApi(options: {
     },
     async pullFiles(pull) {
       const files = await paged(`/pulls/${pull}/files`);
-      if (files.length >= 3000) throw new Error('PR exceeds the complete changed-file listing limit.');
+      if (files.length >= 3000) {
+        throw new Error('PR exceeds the complete changed-file listing limit.');
+      }
       return files.flatMap((input) => {
         const file = objectRecord(input, 'Pull request file');
-        if (typeof file.filename !== 'string') throw new Error('Pull request file has no name.');
+        if (typeof file.filename !== 'string') {
+          throw new Error('Pull request file has no name.');
+        }
         return typeof file.previous_filename === 'string' ? [file.filename, file.previous_filename] : [file.filename];
       });
     },
     async branchHead(branch) {
       const result = await rest(`/branches/${encodeURIComponent(branch)}`, true);
-      if (result === null) return null;
+      if (result === null) {
+        return null;
+      }
       const sha = objectRecord(objectRecord(result, 'Branch').commit, 'Branch commit').sha;
-      if (typeof sha !== 'string' || !FULL_SHA.test(sha)) throw new Error(`${branch} has no full head SHA.`);
+      if (typeof sha !== 'string' || !FULL_SHA.test(sha)) {
+        throw new Error(`${branch} has no full head SHA.`);
+      }
       return sha;
     },
     async latestPreview(pull) {
@@ -575,7 +647,9 @@ export function createGitHubRefreshApi(options: {
         await rest(`/deployments?environment=pr-preview&task=${encodeURIComponent(task)}&per_page=3`),
         'Preview deployments',
       ).map((input) => objectRecord(input, 'Preview deployment'));
-      if (deployments.length === 0) return { kind: 'missing' };
+      if (deployments.length === 0) {
+        return { kind: 'missing' };
+      }
       const isPreview = (deployment: Record<string, unknown>) =>
         deployment.environment === 'pr-preview' &&
         deployment.task === task &&
@@ -591,10 +665,13 @@ export function createGitHubRefreshApi(options: {
           await rest(`/deployments/${deployment.id as number}/statuses?per_page=1`),
           'Preview deployment statuses',
         );
-        if (statuses.length === 0)
+        if (statuses.length === 0) {
           return { status: '', statusDescription: '', statusAt: deployment.created_at as string };
+        }
         const latest = objectRecord(statuses[0], 'Preview deployment status');
-        if (typeof latest.state !== 'string' || typeof latest.created_at !== 'string') return null;
+        if (typeof latest.state !== 'string' || typeof latest.created_at !== 'string') {
+          return null;
+        }
         return {
           status: latest.state,
           statusDescription: typeof latest.description === 'string' ? latest.description : '',
@@ -602,17 +679,25 @@ export function createGitHubRefreshApi(options: {
         };
       };
       const [deployment, previous] = deployments;
-      if (!isPreview(deployment)) return { kind: 'unreadable', detail: 'unexpected deployment identity' };
+      if (!isPreview(deployment)) {
+        return { kind: 'unreadable', detail: 'unexpected deployment identity' };
+      }
       const status = await latestStatus(deployment);
-      if (!status) return { kind: 'unreadable', detail: 'malformed deployment status' };
+      if (!status) {
+        return { kind: 'unreadable', detail: 'malformed deployment status' };
+      }
       // The status still matters for an unreadable payload: a reset marks it.
       const bases = parsePreviewBases(deployment.payload);
-      if (!bases) return { kind: 'unreadable', detail: 'no valid otaPreviewBases', ...status };
+      if (!bases) {
+        return { kind: 'unreadable', detail: 'no valid otaPreviewBases', ...status };
+      }
       const recent: PreviewAttempt[] = [{ sha: deployment.sha as string, status: status.status }];
       // The previous attempt only matters for the failed-twice cap.
       if (status.status === 'failure' && previous && isPreview(previous)) {
         const previousStatus = await latestStatus(previous);
-        if (previousStatus) recent.push({ sha: previous.sha as string, status: previousStatus.status });
+        if (previousStatus) {
+          recent.push({ sha: previous.sha as string, status: previousStatus.status });
+        }
       }
       return { kind: 'found', ...status, bases, recent };
     },
@@ -653,11 +738,17 @@ export function createGitHubRefreshApi(options: {
           'Preview deployment history',
         );
         const pageInfo = objectRecord(history.pageInfo, 'Preview deployment history page');
-        if (typeof pageInfo.hasPreviousPage !== 'boolean') throw new Error('Unreadable preview deployment history.');
+        if (typeof pageInfo.hasPreviousPage !== 'boolean') {
+          throw new Error('Unreadable preview deployment history.');
+        }
         const live = arrayOf(history.nodes, 'Preview deployment events').some((node) => {
-          if (typeof node !== 'object' || node === null) return false;
+          if (typeof node !== 'object' || node === null) {
+            return false;
+          }
           const deployment = (node as Record<string, unknown>).deployment;
-          if (typeof deployment !== 'object' || deployment === null) return false;
+          if (typeof deployment !== 'object' || deployment === null) {
+            return false;
+          }
           const { environment, description, latestStatus } = deployment as Record<string, unknown>;
           const state =
             typeof latestStatus === 'object' && latestStatus !== null
@@ -665,11 +756,16 @@ export function createGitHubRefreshApi(options: {
               : undefined;
           return environment === 'pr-preview' && description === `OTA preview pr-${pull}` && state !== 'INACTIVE';
         });
-        if (live) return true;
-        if (!pageInfo.hasPreviousPage) return false;
+        if (live) {
+          return true;
+        }
+        if (!pageInfo.hasPreviousPage) {
+          return false;
+        }
         const cursor = pageInfo.startCursor;
-        if (typeof cursor !== 'string' || !cursor || cursors.has(cursor))
+        if (typeof cursor !== 'string' || !cursor || cursors.has(cursor)) {
           throw new Error('Invalid preview deployment history cursor.');
+        }
         cursors.add(cursor);
         before = cursor;
       }
@@ -679,7 +775,9 @@ export function createGitHubRefreshApi(options: {
       for (let offset = 0; offset < shas.length; offset += SNAPSHOT_BATCH) {
         const batch = shas.slice(offset, offset + SNAPSHOT_BATCH);
         const data = await graphql(snapshotQuery(batch), {});
-        for (const [sha, snapshot] of parseSnapshots(batch, data.repository)) result.set(sha, snapshot);
+        for (const [sha, snapshot] of parseSnapshots(batch, data.repository)) {
+          result.set(sha, snapshot);
+        }
       }
       return result;
     },
@@ -689,19 +787,25 @@ export function createGitHubRefreshApi(options: {
 async function main() {
   const token = process.env.GH_TOKEN;
   const repository = process.env.GITHUB_REPOSITORY ?? '';
-  if (!token || !/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error('GH_TOKEN and GITHUB_REPOSITORY are required.');
+  if (!token || !/^[\w.-]+\/[\w.-]+$/.test(repository)) {
+    throw new Error('GH_TOKEN and GITHUB_REPOSITORY are required.');
+  }
   const plan = await planPreviewRefresh(createGitHubRefreshApi({ token, repository }), repository);
-  for (const line of plan.lines) console.log(line);
-  if (process.env.GITHUB_STEP_SUMMARY)
+  for (const line of plan.lines) {
+    console.log(line);
+  }
+  if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
       ['### Preview refresh', '', ...plan.lines.map((line) => `- ${line}`), ''].join('\n'),
     );
-  if (process.env.GITHUB_OUTPUT)
+  }
+  if (process.env.GITHUB_OUTPUT) {
     appendFileSync(
       process.env.GITHUB_OUTPUT,
       `dispatch=${JSON.stringify(plan.dispatch)}\nconservative=${plan.conservativeDispatches}\n`,
     );
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

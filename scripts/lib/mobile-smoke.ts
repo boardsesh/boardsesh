@@ -38,7 +38,9 @@ export type SmokePing =
 export function parseSmokePingLog(logText: string): SmokePing[] {
   const pings: SmokePing[] = [];
   for (const line of logText.split('\n')) {
-    if (!line.startsWith('/smoke')) continue;
+    if (!line.startsWith('/smoke')) {
+      continue;
+    }
     const query = new URL(line, 'http://localhost').searchParams;
     const route = query.get('route') ?? '';
     if (query.get('kind') === 'error') {
@@ -46,7 +48,9 @@ export function parseSmokePingLog(logText: string): SmokePing[] {
       continue;
     }
     const count = Number.parseInt(query.get('count') ?? '', 10);
-    if (query.get('kind') !== 'content' || route.length === 0 || !Number.isFinite(count)) continue;
+    if (query.get('kind') !== 'content' || route.length === 0 || !Number.isFinite(count)) {
+      continue;
+    }
     pings.push({ kind: 'content', route, count });
   }
   return pings;
@@ -56,7 +60,9 @@ export function parseSmokePingLog(logText: string): SmokePing[] {
 export function bestSmokeCounts(pings: readonly SmokePing[]): Map<string, number> {
   const counts = new Map<string, number>();
   for (const ping of pings) {
-    if (ping.kind !== 'content') continue;
+    if (ping.kind !== 'content') {
+      continue;
+    }
     counts.set(ping.route, Math.max(counts.get(ping.route) ?? 0, ping.count));
   }
   return counts;
@@ -67,7 +73,9 @@ export function bestSmokeCounts(pings: readonly SmokePing[]): Map<string, number
  * content, or the app has already said it crashed (nothing more is coming).
  */
 export function smokePingsSettled(pings: readonly SmokePing[], expectedRoutes: readonly string[]): boolean {
-  if (pings.some((ping) => ping.kind === 'error')) return true;
+  if (pings.some((ping) => ping.kind === 'error')) {
+    return true;
+  }
   const counts = bestSmokeCounts(pings);
   return expectedRoutes.every((route) => (counts.get(route) ?? 0) > 0);
 }
@@ -151,7 +159,9 @@ export function findAndroidNativeCrashes(logcat: string, packageId: string): Nat
 
   for (const line of logcat.split('\n')) {
     const match = line.match(LOGCAT_LINE);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const pid = match[7];
     const tag = match[10];
     const message = match[11];
@@ -163,7 +173,9 @@ export function findAndroidNativeCrashes(logcat: string, packageId: string): Nat
     }
 
     if (tag === 'DEBUG' && collectingFrames && BACKTRACE_FRAME.test(message)) {
-      if (collectingFrames.frames.length < MAX_FRAMES) collectingFrames.frames.push(message.trim());
+      if (collectingFrames.frames.length < MAX_FRAMES) {
+        collectingFrames.frames.push(message.trim());
+      }
       continue;
     }
 
@@ -171,7 +183,9 @@ export function findAndroidNativeCrashes(logcat: string, packageId: string): Nat
     const died =
       (ownPid && (FATAL_SIGNAL.test(message) || message.includes('FATAL EXCEPTION'))) ||
       (tag === 'DEBUG' && message.includes(dumperHeader));
-    if (!died) continue;
+    if (!died) {
+      continue;
+    }
 
     // The dumper header names the pid in its own text; a fatal-signal line is
     // logged by the dying process itself.
@@ -224,10 +238,14 @@ export function findIosNativeCrashes(logText: string): NativeCrash[] {
   const crashes: NativeCrash[] = [];
   for (const line of logText.split('\n')) {
     // `log stream` echoes the predicate on its first line.
-    if (line.startsWith('Filtering the log data')) continue;
+    if (line.startsWith('Filtering the log data')) {
+      continue;
+    }
     const exitSignal = line.match(IOS_PROCESS_EXIT_SIGNAL)?.[1];
     const died = exitSignal ? !IOS_DELIBERATE_EXIT_SIGNALS.has(exitSignal) : IOS_FATAL_LINE.test(line);
-    if (died) crashes.push({ headline: line.trim(), frames: [], secondsAfterStart: null });
+    if (died) {
+      crashes.push({ headline: line.trim(), frames: [], secondsAfterStart: null });
+    }
   }
   return crashes;
 }
@@ -309,12 +327,24 @@ export function classifySmokeFailure(evidence: SmokeEvidence): SmokeFailureClass
   if (evidence.nativeCrashes.length > 0) {
     return !evidence.reachedHome && evidence.backendProblems.length === 0 ? 'native-crash-at-launch' : 'native-crash';
   }
-  if (evidence.pingProblems.errors.length > 0) return 'js-error';
-  if (evidence.backendProblems.length > 0) return 'replay-miss';
-  if (!evidence.reachedHome) return 'no-home';
-  if (evidence.maestroStatus !== null && evidence.maestroStatus !== 0) return 'flow';
-  if (evidence.pingProblems.content.length > 0) return 'no-content';
-  if (evidence.captureLogProblems.length > 0) return 'capture-log';
+  if (evidence.pingProblems.errors.length > 0) {
+    return 'js-error';
+  }
+  if (evidence.backendProblems.length > 0) {
+    return 'replay-miss';
+  }
+  if (!evidence.reachedHome) {
+    return 'no-home';
+  }
+  if (evidence.maestroStatus !== null && evidence.maestroStatus !== 0) {
+    return 'flow';
+  }
+  if (evidence.pingProblems.content.length > 0) {
+    return 'no-content';
+  }
+  if (evidence.captureLogProblems.length > 0) {
+    return 'capture-log';
+  }
   return null;
 }
 
@@ -356,7 +386,9 @@ export interface SmokeResult {
  * crash does, and only once: a second one is evidence, not noise.
  */
 export function shouldRetrySmoke(attempts: readonly SmokeAttempt[]): boolean {
-  if (attempts.length !== 1) return false;
+  if (attempts.length !== 1) {
+    return false;
+  }
   return attempts[0].failureClass === 'native-crash-at-launch';
 }
 

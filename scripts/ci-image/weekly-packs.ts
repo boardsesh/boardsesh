@@ -160,8 +160,14 @@ export function latestHistoryTag(baselineDate: Date, asOf: Date, existingTags: R
  * syntax. See scripts/ci-image/generate-weekly-packs.ts for the caller.
  */
 export function packObjectsRevListInput(tip: string, excludeTip: string | null): string {
-  if (tip.length === 0) throw new Error('tip must not be empty');
-  if (excludeTip === null) return `${tip}\n`;
-  if (excludeTip.length === 0) throw new Error('excludeTip must not be empty when provided');
+  if (tip.length === 0) {
+    throw new Error('tip must not be empty');
+  }
+  if (excludeTip === null) {
+    return `${tip}\n`;
+  }
+  if (excludeTip.length === 0) {
+    throw new Error('excludeTip must not be empty when provided');
+  }
   return `${tip}\n^${excludeTip}\n`;
 }

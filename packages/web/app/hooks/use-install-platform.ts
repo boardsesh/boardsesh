@@ -59,7 +59,9 @@ export function useInstallPlatform(): InstallPlatformState {
     if (isCapacitorWebView()) {
       waitForCapacitor()
         .then((appeared) => {
-          if (cancelled) return;
+          if (cancelled) {
+            return;
+          }
           if (appeared && isNativeApp()) {
             setPlatform('native');
             setNativeStore(classifyNativeStore());
@@ -68,7 +70,9 @@ export function useInstallPlatform(): InstallPlatformState {
           }
         })
         .catch(() => {
-          if (!cancelled) setPlatform(classifyWeb());
+          if (!cancelled) {
+            setPlatform(classifyWeb());
+          }
         });
       return () => {
         cancelled = true;

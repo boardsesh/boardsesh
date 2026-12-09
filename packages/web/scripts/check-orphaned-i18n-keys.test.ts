@@ -69,14 +69,18 @@ function namespaceOrphans(
         target = new Set();
         usedKeys.set(namespace, target);
       }
-      for (const key of keys) target.add(key);
+      for (const key of keys) {
+        target.add(key);
+      }
     }
     for (const [namespace, patterns] of analysis.globs) {
       const target = globs.get(namespace) ?? [];
       target.push(...patterns);
       globs.set(namespace, target);
     }
-    for (const hint of analysis.keepHints) keepHints.add(hint);
+    for (const hint of analysis.keepHints) {
+      keepHints.add(hint);
+    }
   }
   return computeOrphans(catalogMap, usedKeys, globs, keepHints);
 }

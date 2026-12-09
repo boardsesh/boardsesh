@@ -40,14 +40,18 @@ export async function startRehearsalWorker(target: RuntimeFixture): Promise<Rehe
     readyReject(new RehearsalSafetyError('OWNED_WORKER_READY_TIMEOUT'));
   }, 20000);
   child.on('message', (candidate: unknown) => {
-    if (!candidate || typeof candidate !== 'object') return;
+    if (!candidate || typeof candidate !== 'object') {
+      return;
+    }
     const message = candidate as Record<string, unknown>;
     if (message.type === 'ready' && typeof message.port === 'number' && message.port >= 1024 && message.port <= 65535) {
       clearTimeout(readyTimer);
       readyResolve(message.port);
     } else if (message.type === 'result' && typeof message.sequence === 'number') {
       const deferred = pending.get(message.sequence);
-      if (!deferred) return;
+      if (!deferred) {
+        return;
+      }
       pending.delete(message.sequence);
       clearTimeout(deferred.timer);
       if (
@@ -55,9 +59,11 @@ export async function startRehearsalWorker(target: RuntimeFixture): Promise<Rehe
         !message.result ||
         typeof message.result !== 'object' ||
         typeof message.durationMs !== 'number'
-      )
+      ) {
         deferred.reject(new RehearsalSafetyError('OWNED_WORKER_COMMAND_FAILED'));
-      else deferred.resolve({ result: message.result as Record<string, unknown>, durationMs: message.durationMs });
+      } else {
+        deferred.resolve({ result: message.result as Record<string, unknown>, durationMs: message.durationMs });
+      }
     }
   });
   child.on('exit', () => {
@@ -94,7 +100,9 @@ export async function startRehearsalWorker(target: RuntimeFixture): Promise<Rehe
       try {
         await command('close');
       } finally {
-        if (child.exitCode === null) child.kill();
+        if (child.exitCode === null) {
+          child.kill();
+        }
       }
     },
   };

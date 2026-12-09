@@ -25,7 +25,9 @@ function buildGradeBars(gradeRows: Array<{ difficulty: number; count: number }>)
 
   for (const row of gradeRows) {
     const grade = DIFFICULTY_TO_GRADE[row.difficulty];
-    if (!grade) continue;
+    if (!grade) {
+      continue;
+    }
 
     const hex = FONT_GRADE_COLORS[grade.toLowerCase()];
     const color = hex ? getGradeColorWithOpacity(hex, 0.72) : 'rgba(209, 213, 219, 0.65)';

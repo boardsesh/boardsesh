@@ -225,7 +225,9 @@ export default function PlaylistDetailContent({
   // default to "All Boards" so multi-board playlists show all their climbs.
   // Incompatible climbs are blocked at add-time by useQueueAddValidator.
   useEffect(() => {
-    if (defaultBoardAppliedRef.current || boardsLoading || myBoards.length === 0) return;
+    if (defaultBoardAppliedRef.current || boardsLoading || myBoards.length === 0) {
+      return;
+    }
     if (!(boardSlug || boardConfig)) {
       defaultBoardAppliedRef.current = true;
       return;
@@ -238,10 +240,14 @@ export default function PlaylistDetailContent({
   }, [myBoards, boardsLoading, boardSlug, boardConfig]);
 
   const fetchPlaylist = useCallback(async () => {
-    if (tokenLoading) return;
+    if (tokenLoading) {
+      return;
+    }
 
     try {
-      if (!hasPlaylistDataRef.current) setLoading(true);
+      if (!hasPlaylistDataRef.current) {
+        setLoading(true);
+      }
       setError(null);
 
       const response = await executeGraphQL<GetPlaylistQueryResponse, GetPlaylistQueryVariables>(
@@ -259,7 +265,9 @@ export default function PlaylistDetailContent({
       setPlaylist(response.playlist);
     } catch (err) {
       // A reply for an earlier account: the fetch for the current one owns the state.
-      if (isSessionSuperseded(err)) return;
+      if (isSessionSuperseded(err)) {
+        return;
+      }
       console.error('Error fetching playlist:', err);
       // Keep the SSR-rendered content on screen if a background refetch
       // hits a transient network error — we'd rather show slightly stale
@@ -295,7 +303,9 @@ export default function PlaylistDetailContent({
   // "recently opened" when the user has nothing pinned. Records every load
   // (not just owners), since the recency list captures viewed playlists too.
   useEffect(() => {
-    if (!playlist) return;
+    if (!playlist) {
+      return;
+    }
     void recordPlaylistOpen({
       uuid: playlist.uuid,
       boardType: playlist.boardType,
@@ -315,7 +325,9 @@ export default function PlaylistDetailContent({
 
   // Specific-board mode when a board is selected; all-boards otherwise.
   const playlistClimbsBoardInput = useMemo<PlaylistClimbsBoardInput | undefined>(() => {
-    if (!selectedBoard) return undefined;
+    if (!selectedBoard) {
+      return undefined;
+    }
     return {
       boardName: selectedBoard.boardType,
       layoutId: selectedBoard.layoutId,
@@ -393,7 +405,9 @@ export default function PlaylistDetailContent({
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const handleDelete = useCallback(async () => {
-    if (!token || !playlist) return;
+    if (!token || !playlist) {
+      return;
+    }
     setMenuAnchor(null);
 
     try {
@@ -428,7 +442,9 @@ export default function PlaylistDetailContent({
   // so the icon swaps immediately; revert on failure. Same mutation as the
   // grid card pin button on /playlists.
   const handleTogglePin = useCallback(async () => {
-    if (!token || !playlist) return;
+    if (!token || !playlist) {
+      return;
+    }
     const nextPinned = !playlist.isPinnedByMe;
     setPlaylist({ ...playlist, isPinnedByMe: nextPinned });
     try {
@@ -458,7 +474,9 @@ export default function PlaylistDetailContent({
   // follow. The button flips at once and rolls back if the write fails.
   const savePendingRef = useRef(false);
   const handleToggleSave = useCallback(async () => {
-    if (!playlist || savePendingRef.current || tokenLoading) return;
+    if (!playlist || savePendingRef.current || tokenLoading) {
+      return;
+    }
     if (!token) {
       // Signed out: sign in, then come back to this page.
       const returnPath = `${window.location.pathname}${window.location.search}`;
@@ -503,7 +521,9 @@ export default function PlaylistDetailContent({
       });
     } catch (err) {
       // A reply for an earlier account: the refetch for the current one owns the state.
-      if (isSessionSuperseded(err)) return;
+      if (isSessionSuperseded(err)) {
+        return;
+      }
       console.error('Failed to toggle save:', err);
       setPlaylist((current) => (current ? { ...current, ...previous } : current));
       showMessage(t(nextSaved ? 'save.saveFailed' : 'save.unsaveFailed'), 'error');
@@ -552,8 +572,11 @@ export default function PlaylistDetailContent({
 
   const isSaved = Boolean(token) && (playlist.isSavedByMe ?? playlist.isPinnedByMe);
   let saveAriaLabel = t('save.saveAriaLabel');
-  if (!token && !tokenLoading) saveAriaLabel = t('save.signInToSave');
-  else if (isSaved) saveAriaLabel = t('save.unsaveAriaLabel');
+  if (!token && !tokenLoading) {
+    saveAriaLabel = t('save.signInToSave');
+  } else if (isSaved) {
+    saveAriaLabel = t('save.unsaveAriaLabel');
+  }
 
   const climbList = (
     <MultiboardClimbList

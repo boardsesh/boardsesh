@@ -8,15 +8,18 @@ import { objectRecord, sha256 } from './lib/mobile-profile-protocol';
 
 /** Supply actual generated provider/lock files; retain their hashes in build evidence. */
 export function validateGeneratedTelemetryInventories(paths: readonly string[]) {
-  if (!paths.length) throw new Error('Generated native module inventories are required');
+  if (!paths.length) {
+    throw new Error('Generated native module inventories are required');
+  }
   return paths.map((path) => {
     const contents = readFileSync(path);
     if (
       /ExpoObserve|ExpoAppMetrics|ObserveModule|AppMetricsModule|ObserveAppDelegateSubscriber|AppMetricsAppDelegateSubscriber|expo\.modules\.(observe|appmetrics)/.test(
         contents.toString(),
       )
-    )
+    ) {
       throw new Error(`Generated native telemetry module remains in inventory: ${path}`);
+    }
     return { path, sha256: sha256(contents), nativeTelemetryModulesAbsent: true };
   });
 }
@@ -44,14 +47,19 @@ export function validateProfileAutolinking(checkout: string) {
       },
     );
     const resolved = objectRecord(JSON.parse(bytes) as unknown);
-    if (!Array.isArray(resolved.modules)) throw new Error('Expo resolver module inventory missing');
+    if (!Array.isArray(resolved.modules)) {
+      throw new Error('Expo resolver module inventory missing');
+    }
     const moduleNames = resolved.modules.map((candidate) => objectRecord(candidate).packageName);
-    if (!moduleNames.includes('expo-modules-core')) throw new Error('Expo resolver is incomplete; core module absent');
+    if (!moduleNames.includes('expo-modules-core')) {
+      throw new Error('Expo resolver is incomplete; core module absent');
+    }
     if (
       moduleNames.some((name) => name === 'expo-observe' || name === 'expo-app-metrics') ||
       /ObserveModule|AppMetricsModule|ObserveAppDelegateSubscriber|AppMetricsAppDelegateSubscriber/.test(bytes)
-    )
+    ) {
       throw new Error(`Native telemetry autolinking remains enabled on ${platform}`);
+    }
     return {
       platform,
       moduleCount: moduleNames.length,
@@ -65,11 +73,14 @@ export function validateProfileAutolinking(checkout: string) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [runDirectory, ...inventories] = process.argv.slice(2);
-  if (!runDirectory)
+  if (!runDirectory) {
     throw new Error('Usage: vp exec tsx scripts/mobile-profile-validate-autolinking.ts <prepare-directory>');
+  }
   const directory = resolve(runDirectory);
   const prepared = objectRecord(JSON.parse(readFileSync(join(directory, 'prepare.json'), 'utf8')) as unknown);
-  if (typeof prepared.checkout !== 'string') throw new Error('Prepared checkout missing');
+  if (typeof prepared.checkout !== 'string') {
+    throw new Error('Prepared checkout missing');
+  }
   const proof = {
     ...validateProfileAutolinking(prepared.checkout),
     ...(inventories.length ? { generatedInventories: validateGeneratedTelemetryInventories(inventories) } : {}),

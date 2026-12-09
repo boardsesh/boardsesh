@@ -49,7 +49,9 @@ export function serializedRequestLimiter(rate: number): RequestStartLimiter {
 function responseStatus(response: unknown): number {
   if (response && typeof response === 'object' && '$metadata' in response) {
     const metadata = response.$metadata as { httpStatusCode?: unknown } | undefined;
-    if (typeof metadata?.httpStatusCode === 'number') return metadata.httpStatusCode;
+    if (typeof metadata?.httpStatusCode === 'number') {
+      return metadata.httpStatusCode;
+    }
   }
   return 0;
 }
@@ -72,7 +74,9 @@ export async function verifyExistingAssets(
     const stored = await client.send(new GetObjectCommand({ Bucket: bucket, Key: asset.objectKey }), {
       abortSignal: signal,
     });
-    if (!stored.Body) throw new Error('Existing asset body is missing');
+    if (!stored.Body) {
+      throw new Error('Existing asset body is missing');
+    }
     const contents = await readResponseBodyWithinLimit(
       new Response(stored.Body.transformToWebStream()),
       asset.bytes,
@@ -104,7 +108,9 @@ type BenchmarkOptions = {
 };
 
 export async function benchmarkNextStaticAssets(options: BenchmarkOptions): Promise<BenchmarkReport> {
-  if (!/^sha256:[0-9a-f]{64}$/.test(options.imageDigest)) throw new Error('An immutable image digest is required');
+  if (!/^sha256:[0-9a-f]{64}$/.test(options.imageDigest)) {
+    throw new Error('An immutable image digest is required');
+  }
   const createLimiter = options.createLimiter ?? serializedRequestLimiter;
   const report: BenchmarkReport = {
     imageDigest: options.imageDigest,
@@ -118,7 +124,9 @@ export async function benchmarkNextStaticAssets(options: BenchmarkOptions): Prom
   };
   let currentRound: BenchmarkRound | undefined;
   function count(operation: string, status: number): void {
-    if (!currentRound) return;
+    if (!currentRound) {
+      return;
+    }
     const key = `${operation}:${status}`;
     currentRound.requests[key] = (currentRound.requests[key] ?? 0) + 1;
   }
@@ -155,7 +163,9 @@ export async function benchmarkNextStaticAssets(options: BenchmarkOptions): Prom
   try {
     await options.onProgress?.(report);
     const assets = await discoverNextStaticAssets(options.directory);
-    if (assets.length > MAX_BENCHMARK_ASSETS) throw new Error('Asset set exceeds the bounded benchmark size');
+    if (assets.length > MAX_BENCHMARK_ASSETS) {
+      throw new Error('Asset set exceeds the bounded benchmark size');
+    }
     report.assets = assets.length;
     report.bytes = assets.reduce((total, asset) => total + asset.bytes, 0);
     await options.onProgress?.(report);
@@ -258,7 +268,9 @@ export async function main(arguments_: readonly string[] = process.argv.slice(2)
         ].join('\n'),
       );
     }
-    if (report.status !== 'passed') process.exitCode = 1;
+    if (report.status !== 'passed') {
+      process.exitCode = 1;
+    }
   } finally {
     client.destroy();
   }

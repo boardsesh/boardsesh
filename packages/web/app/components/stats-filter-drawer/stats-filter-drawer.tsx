@@ -63,7 +63,9 @@ export default function StatsFilterDrawer({
             size="small"
             value={selectedBoard}
             onChange={(_, val) => {
-              if (val) onBoardChange(val as string);
+              if (val) {
+                onBoardChange(val as string);
+              }
             }}
             fullWidth
           >
@@ -84,7 +86,9 @@ export default function StatsFilterDrawer({
             size="small"
             value={timeframe}
             onChange={(_, val) => {
-              if (val) onTimeframeChange(val as UnifiedTimeframeType);
+              if (val) {
+                onTimeframeChange(val as UnifiedTimeframeType);
+              }
             }}
             fullWidth
             sx={{ flexWrap: 'wrap' }}

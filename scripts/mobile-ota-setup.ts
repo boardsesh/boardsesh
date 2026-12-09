@@ -63,7 +63,9 @@ function fail(message: string): never {
 /** First whitespace-delimited token of each `gh secret/variable list` row (the name). */
 function ghListNames(args: string[]): string[] {
   const result = spawnSync('gh', args, { cwd: ROOT_DIR, encoding: 'utf-8' });
-  if (result.status !== 0 || typeof result.stdout !== 'string') return [];
+  if (result.status !== 0 || typeof result.stdout !== 'string') {
+    return [];
+  }
   return result.stdout
     .split(/\r?\n/)
     .map((line) => line.split(/\s+/)[0])
@@ -153,14 +155,20 @@ function setupChannel(): void {
 
 function parseUrlFlag(args: string[]): string | null {
   for (let index = 0; index < args.length; index++) {
-    if (args[index] === '--url') return args[index + 1] ?? null;
-    if (args[index].startsWith('--url=')) return args[index].slice('--url='.length);
+    if (args[index] === '--url') {
+      return args[index + 1] ?? null;
+    }
+    if (args[index].startsWith('--url=')) {
+      return args[index].slice('--url='.length);
+    }
   }
   return null;
 }
 
 function setupGithub(url: string | null): void {
-  if (!url) fail('github phase needs --url <BASE_URL>/manifest (e.g. https://updates.boardsesh.com/manifest).');
+  if (!url) {
+    fail('github phase needs --url <BASE_URL>/manifest (e.g. https://updates.boardsesh.com/manifest).');
+  }
   if (!/^https:\/\/.+\/manifest$/.test(url)) {
     fail(`--url must be an https URL ending in /manifest (got: ${url}).`);
   }
@@ -175,7 +183,9 @@ function setupGithub(url: string | null): void {
     cwd: ROOT_DIR,
     stdio: 'inherit',
   });
-  if (setVar.status !== 0) fail('gh variable set failed.');
+  if (setVar.status !== 0) {
+    fail('gh variable set failed.');
+  }
 
   // Repo-level publish key (also add it to the ota-preview environment for previews).
   if (ghListNames(['secret', 'list']).includes('EOO_TOKEN')) {
@@ -216,8 +226,11 @@ function setupGithub(url: string | null): void {
 function ghTry(args: string[], okMessage: string): void {
   log(`gh ${args.join(' ')}`);
   const result = spawnSync('gh', args, { cwd: ROOT_DIR, stdio: 'inherit' });
-  if (result.status === 0) log(`✓ ${okMessage}`);
-  else log('(non-zero exit — fine if it already exists, or do it manually)');
+  if (result.status === 0) {
+    log(`✓ ${okMessage}`);
+  } else {
+    log('(non-zero exit — fine if it already exists, or do it manually)');
+  }
 }
 
 function setupPreview(): void {

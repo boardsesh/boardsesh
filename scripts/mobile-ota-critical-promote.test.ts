@@ -20,7 +20,9 @@ const revertedIds = {
 };
 const temporaryPaths: string[] = [];
 afterEach(() => {
-  for (const path of temporaryPaths.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of temporaryPaths.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 
 function fixture() {
@@ -96,12 +98,16 @@ function fixture() {
     const details = [...Object.values(controls), ...Object.values(canaries)].find(
       (entry) => String(entry.updateId) === String(updateId),
     );
-    if (!details) throw new Error('Unexpected update details');
+    if (!details) {
+      throw new Error('Unexpected update details');
+    }
     return { ...details };
   });
   const revert = vi.fn(async (_branch: string, _runtimeVersion: string, updateId: string | number) => {
     const index = live.findIndex((rollout) => String(rollout.updateId) === String(updateId));
-    if (index < 0) throw new Error('Unexpected revert');
+    if (index < 0) {
+      throw new Error('Unexpected revert');
+    }
     const platform = live[index].platform as OtaPlatform;
     live.splice(index, 1);
     manifests[platform].id = revertedIds[platform];
@@ -179,7 +185,9 @@ describe('critical frozen publication', () => {
       expect(test.evidence().planned).toHaveLength(2);
       const platform = String(updateId) === '31' ? 'ios' : 'android';
       expect(test.evidence().platforms[platform]?.requested).toBe(true);
-      if (platform === 'android') expect(test.evidence().platforms.ios?.attestedUpdateId).toBe(revertedIds.ios);
+      if (platform === 'android') {
+        expect(test.evidence().platforms.ios?.attestedUpdateId).toBe(revertedIds.ios);
+      }
       expect(existsSync(join(test.stage, 'critical-receipt.json'))).toBe(false);
       await originalRevert(branch, runtimeVersion, updateId);
       // Server republish may reorder assets and move their URLs without changing bytes.
@@ -256,19 +264,39 @@ describe('critical frozen publication', () => {
   ])('refuses %s before any production mutation', async (scenario) => {
     const test = fixture();
     // Keep iOS valid so a second-platform problem must still prevent the first write.
-    if (scenario === 'foreign numeric ID') test.live[1].updateId = '99';
-    if (scenario === 'wrong checkpoint runtime')
+    if (scenario === 'foreign numeric ID') {
+      test.live[1].updateId = '99';
+    }
+    if (scenario === 'wrong checkpoint runtime') {
       test.state.active.candidate.receipt.platforms.android.runtimeVersion = '9'.repeat(40);
-    if (scenario === 'wrong commit') test.canaries.android.commitHash = '9'.repeat(40);
-    if (scenario === 'wrong canary platform') test.canaries.android.platform = 'ios';
-    if (scenario === 'wrong canary UUID') test.canaries.android.updateUUID = 'not-a-uuid';
-    if (scenario === 'wrong control UUID') test.controls.android.updateUUID = revertedIds.android;
-    if (scenario === 'wrong control platform') test.controls.android.platform = 'ios';
-    if (scenario === 'different staged control')
+    }
+    if (scenario === 'wrong commit') {
+      test.canaries.android.commitHash = '9'.repeat(40);
+    }
+    if (scenario === 'wrong canary platform') {
+      test.canaries.android.platform = 'ios';
+    }
+    if (scenario === 'wrong canary UUID') {
+      test.canaries.android.updateUUID = 'not-a-uuid';
+    }
+    if (scenario === 'wrong control UUID') {
+      test.controls.android.updateUUID = revertedIds.android;
+    }
+    if (scenario === 'wrong control platform') {
+      test.controls.android.platform = 'ios';
+    }
+    if (scenario === 'different staged control') {
       test.state.active.candidate.receipt.baselineProductionUpdateIds.android = revertedIds.android;
-    if (scenario === 'missing control') test.live[1].controlUpdateId = null;
-    if (scenario === 'reverting checkpoint') test.state.active.phase = 'reverting';
-    if (scenario === 'missing ownership') test.options.state = { ...test.state, active: null };
+    }
+    if (scenario === 'missing control') {
+      test.live[1].controlUpdateId = null;
+    }
+    if (scenario === 'reverting checkpoint') {
+      test.state.active.phase = 'reverting';
+    }
+    if (scenario === 'missing ownership') {
+      test.options.state = { ...test.state, active: null };
+    }
     await expect(promoteCriticalStagedOta(test.options)).rejects.toThrow();
     expect(test.revert).not.toHaveBeenCalled();
     expect(test.promote).not.toHaveBeenCalled();
@@ -282,14 +310,22 @@ describe('critical frozen publication', () => {
       const originalRevert = test.revert.getMockImplementation()!;
       test.revert.mockImplementation(async (branch, runtimeVersion, updateId) => {
         await originalRevert(branch, runtimeVersion, updateId);
-        if (scenario === 'runtime') test.manifests.ios.runtimeVersion = '9'.repeat(40);
-        if (scenario === 'launch hash') test.manifests.ios.launchAsset = { hash: 'A'.repeat(43) };
-        if (scenario === 'assets') test.manifests.ios.assets = [];
+        if (scenario === 'runtime') {
+          test.manifests.ios.runtimeVersion = '9'.repeat(40);
+        }
+        if (scenario === 'launch hash') {
+          test.manifests.ios.launchAsset = { hash: 'A'.repeat(43) };
+        }
+        if (scenario === 'assets') {
+          test.manifests.ios.assets = [];
+        }
         if (scenario === 'config') {
           const extra = test.manifests.ios.extra as Record<string, unknown>;
           extra.expoClient = { ...(extra.expoClient as Record<string, unknown>), name: 'foreign config' };
         }
-        if (scenario === 'branch') (test.manifests.ios.extra as Record<string, unknown>).branch = 'foreign';
+        if (scenario === 'branch') {
+          (test.manifests.ios.extra as Record<string, unknown>).branch = 'foreign';
+        }
       });
       await expect(promoteCriticalStagedOta(test.options)).rejects.toThrow();
       expect(test.revert).toHaveBeenCalledTimes(1);
@@ -307,7 +343,9 @@ describe('critical frozen publication', () => {
     const test = fixture();
     const originalRevert = test.revert.getMockImplementation()!;
     test.revert.mockImplementation(async (branch, runtimeVersion, updateId) => {
-      if (String(updateId) === '32') throw new Error('Android revert failed');
+      if (String(updateId) === '32') {
+        throw new Error('Android revert failed');
+      }
       await originalRevert(branch, runtimeVersion, updateId);
     });
     await expect(promoteCriticalStagedOta(test.options)).rejects.toThrow(/Android revert failed/);

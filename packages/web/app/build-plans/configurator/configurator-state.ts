@@ -388,7 +388,9 @@ export function setIdsFor(entry: CncCatalogEntry, includeKicker: boolean): strin
 
 /** Whether the entry supports a kicker, through separate sets or an explicit option. */
 export function supportsKicker(entry: CncCatalogEntry): boolean {
-  if (entry.boardName === 'kilter' && entry.layoutId === KILTER_ORIGINAL_LAYOUT_ID) return entry.kickerOptional;
+  if (entry.boardName === 'kilter' && entry.layoutId === KILTER_ORIGINAL_LAYOUT_ID) {
+    return entry.kickerOptional;
+  }
   return entry.setIds.split(',').some((segment) => CNC_KICKER_SET_IDS.includes(Number(segment.trim())));
 }
 
@@ -401,7 +403,9 @@ export function supportsKicker(entry: CncCatalogEntry): boolean {
  * named validation error than a silent `NaN` in a machining dimension.
  */
 export function coerceOptionValue(raw: string, valueType: string): string | number | boolean {
-  if (valueType === 'boolean') return raw === 'true';
+  if (valueType === 'boolean') {
+    return raw === 'true';
+  }
   if (valueType === 'number') {
     const parsed = Number(raw);
     return Number.isFinite(parsed) ? parsed : raw;
@@ -467,7 +471,9 @@ export function configKey(config: CncBoardConfigInput): string {
  * button that reads this says "Get a free preview" in that case anyway.
  */
 export function isPreviewStale(state: CncConfiguratorState, currentConfigKey: string): boolean {
-  if (state.previewConfigKey === null) return false;
+  if (state.previewConfigKey === null) {
+    return false;
+  }
   return state.previewConfigKey !== currentConfigKey;
 }
 
@@ -481,7 +487,9 @@ export function isPreviewStale(state: CncConfiguratorState, currentConfigKey: st
  * set, because the numbers come from controls with defaults.
  */
 export function isArtworkReady(item: CncArtworkDraft): boolean {
-  if (item.kind === 'text') return item.text.trim().length > 0;
+  if (item.kind === 'text') {
+    return item.text.trim().length > 0;
+  }
   return item.assetId !== null;
 }
 
@@ -528,8 +536,11 @@ export function artworkIssues(item: CncArtworkDraft, rules: CncArtworkRules): Cn
   const issues: CncArtworkIssue[] = [];
   if (item.kind === 'text') {
     const text = item.text.trim();
-    if (text.length === 0) issues.push('text');
-    else if (text.length > rules.maxTextChars) issues.push('textTooLong');
+    if (text.length === 0) {
+      issues.push('text');
+    } else if (text.length > rules.maxTextChars) {
+      issues.push('textTooLong');
+    }
   }
   if (!Number.isFinite(item.widthMm) || item.widthMm < rules.minWidthMm || item.widthMm > rules.maxWidthMm) {
     issues.push('width');
@@ -593,7 +604,9 @@ export function newArtworkItem({
 /** A list key. `crypto.randomUUID` where it exists, a counter where it does not (older Safari, jsdom). */
 let artworkIdCounter = 0;
 export function createArtworkId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
   artworkIdCounter += 1;
   return `artwork-${String(artworkIdCounter)}`;
 }
@@ -610,15 +623,21 @@ export type CncFinaliseBlocker = 'licenseeName' | 'licenseeEmail' | 'customerSit
 
 export function finaliseBlockers(state: CncConfiguratorState): CncFinaliseBlocker[] {
   const blockers: CncFinaliseBlocker[] = [];
-  if (state.licenseeName.trim().length === 0) blockers.push('licenseeName');
+  if (state.licenseeName.trim().length === 0) {
+    blockers.push('licenseeName');
+  }
   // Deliberately the loosest possible check — a local part, an @, a dot in the
   // domain. The address is confirmed by the pack landing in it, and a stricter
   // regex here only ever rejects somebody's real address.
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.licenseeEmail.trim())) blockers.push('licenseeEmail');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.licenseeEmail.trim())) {
+    blockers.push('licenseeEmail');
+  }
   if (state.tier === 'commercial_single' && state.customerSiteName.trim().length === 0) {
     blockers.push('customerSiteName');
   }
-  if (!state.licenceAccepted) blockers.push('licenceAccepted');
+  if (!state.licenceAccepted) {
+    blockers.push('licenceAccepted');
+  }
   return blockers;
 }
 
@@ -662,11 +681,15 @@ function readDraftKind(raw: unknown): CncArtworkKind {
 }
 
 function readDraftArtwork(raw: unknown): CncArtworkDraft[] {
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
 
   const items: CncArtworkDraft[] = [];
   for (const entry of raw) {
-    if (typeof entry !== 'object' || entry === null) continue;
+    if (typeof entry !== 'object' || entry === null) {
+      continue;
+    }
     const item = entry as Record<string, unknown>;
     const numbers = ['panelIndex', 'xMm', 'yMm', 'widthMm', 'rotationDeg'] as const;
     if (
@@ -685,7 +708,9 @@ function readDraftArtwork(raw: unknown): CncArtworkDraft[] {
     // and nothing honest to repair it to.
     const kind = readDraftKind(item.kind);
     const assetId = typeof item.assetId === 'string' && item.assetId.length > 0 ? item.assetId : null;
-    if (kind !== 'text' && assetId === null) continue;
+    if (kind !== 'text' && assetId === null) {
+      continue;
+    }
 
     items.push({
       // A stored id is only ever a React list key, so a draft missing one gets
@@ -725,7 +750,9 @@ function isRecordOfStrings(value: unknown): value is Record<string, string> {
  * stale board tuple discards the draft entirely.
  */
 export function fromDraft(raw: unknown, entries: readonly CncCatalogEntry[]): CncConfiguratorState | null {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return null;
+  }
   const draft = raw as Record<string, unknown>;
 
   if (
@@ -748,7 +775,9 @@ export function fromDraft(raw: unknown, entries: readonly CncCatalogEntry[]): Cn
       candidate.layoutId === draft.layoutId &&
       candidate.sizeId === draft.sizeId,
   );
-  if (!entry) return null;
+  if (!entry) {
+    return null;
+  }
 
   const options: Record<string, string> = {};
   for (const option of entry.manufacturingOptions) {
@@ -762,8 +791,9 @@ export function fromDraft(raw: unknown, entries: readonly CncCatalogEntry[]): Cn
     (options.tb2DimensionStandard !== draft.options.tb2DimensionStandard ||
       options.tb2Engraving !== draft.options.tb2Engraving ||
       entry.layoutId !== tb2LayoutIdForEngraving(options.tb2Engraving))
-  )
+  ) {
     return null;
+  }
 
   // All three or none. A licence id with no config key behind it would restore
   // a gallery the buyer cannot tell is stale, and an order id with no licence id
@@ -819,13 +849,20 @@ export function fromOwnedDraft(
   ownerId: string | null,
   authSessionId: string | null,
 ): CncConfiguratorState | null {
-  if (!raw || typeof raw !== 'object' || !('ownerId' in raw) || !('authSessionId' in raw) || !('draft' in raw))
+  if (!raw || typeof raw !== 'object' || !('ownerId' in raw) || !('authSessionId' in raw) || !('draft' in raw)) {
     return null;
+  }
   const sameLogin = raw.ownerId === ownerId && raw.authSessionId === authSessionId;
-  if (!sameLogin && raw.ownerId !== null) return null;
+  if (!sameLogin && raw.ownerId !== null) {
+    return null;
+  }
   const restored = fromDraft(raw.draft, entries);
-  if (!restored) return null;
-  if (raw.ownerId !== null) return restored;
+  if (!restored) {
+    return null;
+  }
+  if (raw.ownerId !== null) {
+    return restored;
+  }
   return {
     ...restored,
     licenseeName: '',

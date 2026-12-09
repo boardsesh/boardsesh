@@ -35,7 +35,9 @@ describe('React Native text-cache producer concurrency', () => {
   }, 35_000);
 
   afterAll(() => {
-    if (scratchDirectory) rmSync(scratchDirectory, { recursive: true, force: true });
+    if (scratchDirectory) {
+      rmSync(scratchDirectory, { recursive: true, force: true });
+    }
   });
 
   it.each([

@@ -12,7 +12,9 @@ export type ClimbConfigCompatibility = {
 const configsByLayout = new Map<string, readonly RenderBoardConfig[]>();
 
 function hasReadableRoute(boardName: BoardName, config: RenderBoardConfig): boolean {
-  if (config.setIds.length === 0) return false;
+  if (config.setIds.length === 0) {
+    return false;
+  }
   const setIds = config.setIds.join(',');
   const path = tryBuildReadableClimbListPath({ ...config, boardName, setIds, angle: 40 });
   const parsed = path && parseBoardListPath(path);
@@ -32,7 +34,9 @@ function hasReadableRoute(boardName: BoardName, config: RenderBoardConfig): bool
 function catalogConfigs(boardName: BoardName, layoutId: number): readonly RenderBoardConfig[] {
   const key = `${boardName}:${layoutId}`;
   const cached = configsByLayout.get(key);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const defaultConfig = getDefaultRenderBoard(boardName, layoutId);
   const otherSizes = getSizesForLayoutId(boardName, layoutId)
@@ -47,7 +51,9 @@ function catalogConfigs(boardName: BoardName, layoutId: number): readonly Render
     })),
   ].filter((config) => hasReadableRoute(boardName, config));
   // Only memoize known catalogue layouts. Missing request IDs cannot grow this map.
-  if (configs.length > 0) configsByLayout.set(key, configs);
+  if (configs.length > 0) {
+    configsByLayout.set(key, configs);
+  }
   return configs;
 }
 
@@ -58,10 +64,14 @@ export function resolveCanonicalClimbConfig(
   { compatibleSizeIds, requiredSetIds }: ClimbConfigCompatibility,
 ): RenderBoardConfig | undefined {
   // Woods sizes have distinct hold coordinates. Spray walls have per-wall slug identities.
-  if (boardName === 'woods' || boardName === 'spray') return undefined;
+  if (boardName === 'woods' || boardName === 'spray') {
+    return undefined;
+  }
   // The single-size MoonBoard layouts can render in full with all their sets.
   const fixedSize = boardName === 'moonboard';
-  if (!fixedSize && (!compatibleSizeIds?.length || requiredSetIds == null)) return undefined;
+  if (!fixedSize && (!compatibleSizeIds?.length || requiredSetIds == null)) {
+    return undefined;
+  }
 
   return catalogConfigs(boardName, layoutId).find(
     (config) =>

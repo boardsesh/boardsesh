@@ -39,13 +39,17 @@ export class AuroraBackendError extends Error {
     super(message);
     this.name = 'AuroraBackendError';
     this.status = status;
-    if (code) this.code = code;
+    if (code) {
+      this.code = code;
+    }
   }
 }
 
 export function resolveAuroraBackendTransport(authToken: string | null | undefined): AuroraBackendTransport | null {
   const backendUrl = getBackendHttpUrl();
-  if (!backendUrl || !authToken) return null;
+  if (!backendUrl || !authToken) {
+    return null;
+  }
   return { backendUrl, authToken };
 }
 

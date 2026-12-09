@@ -48,8 +48,9 @@ export function readIosCampaignPrimaryCapture(
         !board.setIds ||
         !/^\d+(,\d+)*$/.test(board.setIds),
     )
-  )
+  ) {
     throw new Error('Regular campaign primary board must have a genuine recorded Kilter identity');
+  }
   const identities = new Map(
     matches.map((board) => [
       JSON.stringify([
@@ -63,7 +64,9 @@ export function readIosCampaignPrimaryCapture(
       board,
     ]),
   );
-  if (identities.size !== 1) throw new Error('Regular campaign primary board identity is ambiguous');
+  if (identities.size !== 1) {
+    throw new Error('Regular campaign primary board identity is ambiguous');
+  }
   const recorded = [...identities.values()][0];
   const board = { ...recorded, setIds: recorded.setIds! };
   const expectedInput = toClimbSearchInput(
@@ -122,8 +125,9 @@ export function readIosCampaignPrimaryCapture(
         canonicalJson({ ...query, setIds: canonicalSets(query.setIds) }) !== canonicalJson(expectedInput) ||
         typeof fixture.query !== 'string' ||
         normalizeDocument(fixture.query) !== normalizeDocument(SEARCH_CLIMBS)
-      )
+      ) {
         return [];
+      }
       const key = graphqlFixtureKey({ ...fixture, query: fixture.query }, (text) =>
         createHash('sha256').update(text).digest('hex'),
       );
@@ -135,8 +139,9 @@ export function readIosCampaignPrimaryCapture(
         key.variablesHash !== entry.variablesHash ||
         key.documentHash !== fixture.documentHash ||
         key.variablesHash !== fixture.variablesHash
-      )
+      ) {
         throw new Error('Regular campaign primary seed response or index provenance is invalid');
+      }
       const climb = fixture.response?.data?.searchClimbs?.climbs?.[0];
       if (
         !climb?.uuid ||
@@ -147,12 +152,15 @@ export function readIosCampaignPrimaryCapture(
         climb.layoutId !== board.layoutId ||
         climb.angle !== board.angle ||
         (climb.compatibleSizeIds && !climb.compatibleSizeIds.includes(board.sizeId))
-      )
+      ) {
         throw new Error('Regular campaign primary wall seed is missing or belongs to another board');
+      }
       return [{ uuid: climb.uuid, name: climb.name, frames: climb.frames, angle: climb.angle }];
     });
   const uniqueSeeds = new Map(seeds.map((climb) => [JSON.stringify(climb), climb]));
-  if (uniqueSeeds.size !== 1) throw new Error('Regular campaign needs one unambiguous recorded primary wall seed');
+  if (uniqueSeeds.size !== 1) {
+    throw new Error('Regular campaign needs one unambiguous recorded primary wall seed');
+  }
   const climb = [...uniqueSeeds.values()][0];
   const paintedId = screenshotWallKioskPaintedTestId(
     true,
@@ -164,6 +172,8 @@ export function readIosCampaignPrimaryCapture(
       angle: climb.angle,
     },
   );
-  if (!paintedId) throw new Error('Regular campaign primary artwork identity is incomplete');
+  if (!paintedId) {
+    throw new Error('Regular campaign primary artwork identity is incomplete');
+  }
   return { board, climb, paintedId };
 }

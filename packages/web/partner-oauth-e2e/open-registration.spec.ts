@@ -70,7 +70,9 @@ test('open mode: an uninvited account proves its developer email, registers an a
   test.setTimeout(240_000);
   const stack = readStack(browser.browserType().name(), 'open-registration');
   const { mailDirectory } = stack;
-  if (!mailDirectory) throw new Error('The open run started no mail sink.');
+  if (!mailDirectory) {
+    throw new Error('The open run started no mail sink.');
+  }
   const appFetch = edgeFetch(stack.appEdgePort, stack.certificatePem, [API_HOST, WS_HOST, WWW_HOST]);
   const viaEdge = { [oauth.customFetch]: appFetch };
 
@@ -112,7 +114,9 @@ test('open mode: an uninvited account proves its developer email, registers an a
   const [proofMail] = readMailFor(mailDirectory, stack.developer.email);
   expect(proofMail.raw).toMatch(/^Subject: Verify your Boardsesh developer email$/m);
   const proofLink = PROOF_LINK.exec(plainTextOf(proofMail.raw))?.[0];
-  if (!proofLink) throw new Error('The proof email has no confirmation link.');
+  if (!proofLink) {
+    throw new Error('The proof email has no confirmation link.');
+  }
   // www's public origin, as production sends it; the token is a 32-byte base64url secret.
   expect(proofLink).toMatch(
     new RegExp(`^${WWW_ORIGIN.replace(/\./g, '\\.')}/developers/apps/verify-email#token=[A-Za-z0-9_-]{43}$`),
@@ -170,7 +174,9 @@ test('open mode: an uninvited account proves its developer email, registers an a
   };
   expect(createBody.errors).toBeUndefined();
   const created = createBody.data?.createOAuthClient;
-  if (!created) throw new Error('createOAuthClient returned no app.');
+  if (!created) {
+    throw new Error('createOAuthClient returned no app.');
+  }
   // A public app gets no secret; PKCE protects its code.
   expect(created.clientSecret).toBeNull();
   expect(created.client.publisherName).toBe(PUBLISHER_NAME);

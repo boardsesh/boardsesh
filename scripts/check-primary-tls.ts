@@ -76,7 +76,9 @@ function normaliseFingerprint(fingerprint: string): string {
 
 /** A distinguished-name field may legally repeat, so Node types it as string | string[]. */
 function firstName(value: string | string[] | undefined, fallback: string): string {
-  if (Array.isArray(value)) return value[0] ?? fallback;
+  if (Array.isArray(value)) {
+    return value[0] ?? fallback;
+  }
   return value ?? fallback;
 }
 
@@ -150,7 +152,9 @@ export async function probePostgresCertificate(
         socket.once('timeout', () => reject(new Error(`timed out during the TLS handshake with ${host}:${port}`)));
       });
       const peer = secured.getPeerCertificate();
-      if (!peer || Object.keys(peer).length === 0) throw new Error(`${host}:${port} presented no certificate`);
+      if (!peer || Object.keys(peer).length === 0) {
+        throw new Error(`${host}:${port} presented no certificate`);
+      }
       return describeCertificate(peer, now);
     } finally {
       secured.destroy();
@@ -163,7 +167,9 @@ export async function probePostgresCertificate(
 /** Whether a pending rollout is still inside its own deadline. */
 export function pendingRolloutIsCurrent(manifest: TlsManifest, now: number = Date.now()): boolean {
   const pending = manifest.pendingRollout;
-  if (pending === null) return false;
+  if (pending === null) {
+    return false;
+  }
   const deadline = Date.parse(`${pending.warnUntil}T23:59:59Z`);
   return !Number.isNaN(deadline) && now <= deadline;
 }
@@ -183,7 +189,9 @@ export function evaluateCertificate(
   const pendingStillAllowed = pendingMatches && pendingRolloutIsCurrent(manifest, now);
 
   for (const [fingerprint, reason] of Object.entries(manifest.rejectedFingerprints)) {
-    if (normaliseFingerprint(fingerprint) !== observedFingerprint) continue;
+    if (normaliseFingerprint(fingerprint) !== observedFingerprint) {
+      continue;
+    }
     const message = `the primary is serving a rejected certificate (${observed.subject}): ${reason}`;
     if (pendingStillAllowed && pending !== null) {
       warnings.push(`${message}\n    known and unresolved: ${pending.reason} (fails after ${pending.warnUntil})`);
@@ -270,13 +278,17 @@ async function main(): Promise<number> {
   const argv = process.argv.slice(2);
   const manifestFlag = argv.indexOf('--manifest');
   const manifestPath = manifestFlag === -1 ? 'docs/operations/pg-primary-tls.json' : argv[manifestFlag + 1];
-  if (!manifestPath) throw new Error('--manifest needs a path');
+  if (!manifestPath) {
+    throw new Error('--manifest needs a path');
+  }
 
   const manifest = readManifest(manifestPath);
 
   const manifestFailures = validateManifest(manifest);
   if (manifestFailures.length > 0) {
-    for (const failure of manifestFailures) console.error(annotate('error', failure));
+    for (const failure of manifestFailures) {
+      console.error(annotate('error', failure));
+    }
     return 1;
   }
 
@@ -306,11 +318,15 @@ async function main(): Promise<number> {
 
   const { failures, warnings } = evaluateCertificate(manifest, observed);
 
-  for (const warning of warnings) console.log(annotate('warning', warning));
+  for (const warning of warnings) {
+    console.log(annotate('warning', warning));
+  }
 
   if (failures.length > 0) {
     console.error('\n[primary-tls] the primary is not serving the declared certificate:\n');
-    for (const failure of failures) console.error(annotate('error', failure));
+    for (const failure of failures) {
+      console.error(annotate('error', failure));
+    }
     return 1;
   }
 

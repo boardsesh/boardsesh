@@ -57,7 +57,9 @@ const layoutNames: Record<string, string> = {
 };
 
 const getLayoutDisplayName = (boardType: string, layoutId: number | null): string => {
-  if (layoutId === null) return formatBoardDisplayName(boardType);
+  if (layoutId === null) {
+    return formatBoardDisplayName(boardType);
+  }
   const key = `${boardType}-${layoutId}`;
   return layoutNames[key] || formatBoardDisplayName(boardType);
 };
@@ -95,15 +97,25 @@ const getGroupStatusSummary = (
 };
 
 const getItemStatusColor = (status: string): 'success' | 'primary' | 'default' => {
-  if (status === 'flash') return 'success';
-  if (status === 'send') return 'primary';
+  if (status === 'flash') {
+    return 'success';
+  }
+  if (status === 'send') {
+    return 'primary';
+  }
   return 'default';
 };
 
 const getItemStatusLabel = (status: string, t: TFunction): string => {
-  if (status === 'flash') return t('ascents.statusFlash');
-  if (status === 'send') return t('ascents.statusSend');
-  if (status === 'attempt') return t('ascents.statusAttempt');
+  if (status === 'flash') {
+    return t('ascents.statusFlash');
+  }
+  if (status === 'send') {
+    return t('ascents.statusSend');
+  }
+  if (status === 'attempt') {
+    return t('ascents.statusAttempt');
+  }
   return status;
 };
 
@@ -280,7 +292,9 @@ export const AscentsFeed: React.FC<AscentsFeedProps> = ({ userId, pageSize = 10,
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage, _allPages, lastPageParam) => {
-      if (!lastPage.hasMore) return undefined;
+      if (!lastPage.hasMore) {
+        return undefined;
+      }
       return lastPageParam + lastPage.groups.length;
     },
     staleTime: 60 * 1000,

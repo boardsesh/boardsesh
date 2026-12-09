@@ -20,7 +20,9 @@ export function sourceStillOnMain(sourceVersion: string, mainVersion: string, co
 }
 
 export function parseVideoSource(input: unknown): VideoSource {
-  if (!input || typeof input !== 'object') throw new Error('Invalid draft video source');
+  if (!input || typeof input !== 'object') {
+    throw new Error('Invalid draft video source');
+  }
   const source = input as Partial<VideoSource>;
   if (
     source.sourceBranch !== 'main' ||
@@ -37,7 +39,9 @@ export function appleToken(env: NodeJS.ProcessEnv = process.env, now = Math.floo
   const keyId = env.APP_STORE_CONNECT_API_KEY_ID;
   const issuer = env.APP_STORE_CONNECT_ISSUER_ID;
   const encodedKey = env.APP_STORE_CONNECT_API_KEY_BASE64;
-  if (!keyId || !issuer || !encodedKey) throw new Error('Missing App Store Connect credentials');
+  if (!keyId || !issuer || !encodedKey) {
+    throw new Error('Missing App Store Connect credentials');
+  }
   const header = Buffer.from(JSON.stringify({ alg: 'ES256', kid: keyId, typ: 'JWT' })).toString('base64url');
   const payload = Buffer.from(
     JSON.stringify({ iss: issuer, iat: now, exp: now + 600, aud: 'appstoreconnect-v1' }),
@@ -57,18 +61,26 @@ export async function appleList(path: string, token: string, request: typeof fet
   let next: string | undefined = `https://api.appstoreconnect.apple.com${path}`;
   for (let page = 0; next && page < 100; page += 1) {
     const url = new URL(next);
-    if (url.origin !== 'https://api.appstoreconnect.apple.com') throw new Error('Unexpected Apple pagination origin');
+    if (url.origin !== 'https://api.appstoreconnect.apple.com') {
+      throw new Error('Unexpected Apple pagination origin');
+    }
     const response = await request(url, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(15_000),
     });
-    if (!response.ok) throw new Error(`Apple read failed (HTTP ${response.status})`);
+    if (!response.ok) {
+      throw new Error(`Apple read failed (HTTP ${response.status})`);
+    }
     const document = (await response.json()) as { data: AppleResource[]; links?: { next?: string } };
-    if (!Array.isArray(document.data)) throw new Error('Unexpected Apple list response');
+    if (!Array.isArray(document.data)) {
+      throw new Error('Unexpected Apple list response');
+    }
     resources.push(...document.data);
     next = document.links?.next;
   }
-  if (next) throw new Error('Apple pagination exceeded 100 pages');
+  if (next) {
+    throw new Error('Apple pagination exceeded 100 pages');
+  }
   return resources;
 }
 
@@ -79,7 +91,9 @@ export function editableVersion(versions: AppleResource[], marketingVersion: str
       version.attributes.versionString === marketingVersion &&
       editableStates.includes(String(version.attributes.appVersionState || version.attributes.appStoreState)),
   );
-  if (matches.length > 1) throw new Error('Multiple editable iOS versions match this release');
+  if (matches.length > 1) {
+    throw new Error('Multiple editable iOS versions match this release');
+  }
   return matches[0];
 }
 
@@ -89,7 +103,9 @@ export async function gate(
   pin?: { sourceSha: string; version: string },
 ): Promise<void> {
   const repository = process.env.GITHUB_REPOSITORY;
-  if (!repository) throw new Error('Missing GITHUB_REPOSITORY');
+  if (!repository) {
+    throw new Error('Missing GITHUB_REPOSITORY');
+  }
   const git = (...argumentsList: string[]) =>
     execFileSync('git', argumentsList, { encoding: 'utf8', timeout: 20_000 }).trim();
   execFileSync(
@@ -107,35 +123,45 @@ export async function gate(
   }
   const sourceSha = pin?.sourceSha ?? mainSha;
   const version = pin?.version ?? mainVersion;
-  if (!/^[a-f0-9]{40}$/.test(sourceSha) || !/^\d+\.\d+\.\d+$/.test(version))
+  if (!/^[a-f0-9]{40}$/.test(sourceSha) || !/^\d+\.\d+\.\d+$/.test(version)) {
     throw new Error('Invalid recording source pin');
-  if (version !== mainVersion) reason = 'Recording belongs to a different marketing version';
+  }
+  if (version !== mainVersion) {
+    reason = 'Recording belongs to a different marketing version';
+  }
   if (!reason && sourceSha !== mainSha) {
     const comparison = execFileSync(
       'gh',
       ['api', `repos/${repository}/compare/${sourceSha}...${mainSha}`, '--jq', '.status'],
       { encoding: 'utf8', timeout: 15_000 },
     ).trim();
-    if (!sourceStillOnMain(version, mainVersion, comparison))
+    if (!sourceStillOnMain(version, mainVersion, comparison)) {
       reason = 'Recording source is no longer part of this release';
-    else {
+    } else {
       execFileSync('git', ['fetch', '--depth=1', '--no-tags', '--quiet', 'origin', sourceSha], { timeout: 20_000 });
-      if (readMarketingVersion(git('show', `${sourceSha}:${APP_CONFIG_PATH}`)) !== version)
+      if (readMarketingVersion(git('show', `${sourceSha}:${APP_CONFIG_PATH}`)) !== version) {
         throw new Error('Recording source version does not match its pin');
+      }
     }
   }
   const versionParts = parseSemver(version);
   const anchors = git('ls-remote', '--tags', 'origin', 'refs/tags/release/ios-v*');
   const alreadyAccepted = anchors.split('\n').some((line) => {
     const tag = parseReleaseTag((line.split(/\s+/)[1] ?? '').replace(/^refs\/tags\//, '').replace(/\^\{\}$/, ''));
-    if (!tag || tag.platform !== 'ios') return false;
+    if (!tag || tag.platform !== 'ios') {
+      return false;
+    }
     const accepted = parseSemver(tag.version);
     for (let index = 0; index < 3; index++) {
-      if (accepted[index] !== versionParts[index]) return accepted[index]! > versionParts[index]!;
+      if (accepted[index] !== versionParts[index]) {
+        return accepted[index]! > versionParts[index]!;
+      }
     }
     return true;
   });
-  if (alreadyAccepted) reason = `v${version} is already accepted by Apple`;
+  if (alreadyAccepted) {
+    reason = `v${version} is already accepted by Apple`;
+  }
   if (!reason) {
     const reviews = JSON.parse(
       execFileSync(
@@ -157,25 +183,34 @@ export async function gate(
         { encoding: 'utf8', timeout: 15_000 },
       ),
     ) as { state: string }[];
-    if (reviews.some((review) => review.state === 'MERGED')) reason = `v${version} already has approved videos`;
-    else if (reviews.some((review) => review.state === 'CLOSED'))
+    if (reviews.some((review) => review.state === 'MERGED')) {
+      reason = `v${version} already has approved videos`;
+    } else if (reviews.some((review) => review.state === 'CLOSED')) {
       reason = `The v${version} review PR was closed; reopen it to regenerate`;
+    }
   }
   if (!reason && !sourceOnly) {
     const token = appleToken();
     const apps = await appleList('/v1/apps?filter[bundleId]=com.boardsesh.app&limit=2', token);
-    if (apps.length !== 1) throw new Error('Need exactly one Boardsesh App Store app');
+    if (apps.length !== 1) {
+      throw new Error('Need exactly one Boardsesh App Store app');
+    }
     const versions = await appleList(`/v1/apps/${apps[0].id}/appStoreVersions?filter[platform]=IOS&limit=200`, token);
-    if (!editableVersion(versions, version)) reason = `No editable iOS draft exists for v${version}`;
+    if (!editableVersion(versions, version)) {
+      reason = `No editable iOS draft exists for v${version}`;
+    }
   }
   const open = reason === '';
   const output = `open=${open}\nversion=${version}\nsource_sha=${sourceSha}\nbranch=store-videos/v${version}\n`;
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, output);
+  }
   console.log(
     open ? `Open release v${version} at ${sourceSha}${source ? ` (iOS build ${source.iosBuild})` : ''}` : reason,
   );
-  if (process.env.GITHUB_STEP_SUMMARY)
+  if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${open ? `Open release v${version}` : reason}\n`);
+  }
 }
 
 /** A dispatch's page selection, resolved against the recording source's storyboards. */
@@ -193,15 +228,24 @@ export interface StoreVideoSelection {
 /** Parse `all` or a comma list of page variants; reject unknown, empty and repeated names. */
 export function parseVariantSelection(input: string | undefined, known: readonly string[]): string[] {
   const requested = (input ?? '').trim();
-  if (requested === '' || requested === 'all') return [...known];
+  if (requested === '' || requested === 'all') {
+    return [...known];
+  }
   const names = requested.split(',').map((name) => name.trim());
   for (const name of names) {
-    if (!name) throw new Error('Empty variant in the variants list');
-    if (name === 'all') throw new Error('Pass all on its own, not inside a list');
-    if (!known.includes(name))
+    if (!name) {
+      throw new Error('Empty variant in the variants list');
+    }
+    if (name === 'all') {
+      throw new Error('Pass all on its own, not inside a list');
+    }
+    if (!known.includes(name)) {
       throw new Error(`Unknown variant ${name}; expected all or a comma list of ${known.join(', ')}`);
+    }
   }
-  if (new Set(names).size !== names.length) throw new Error('Repeated variant in the variants list');
+  if (new Set(names).size !== names.length) {
+    throw new Error('Repeated variant in the variants list');
+  }
   return known.filter((name) => names.includes(name));
 }
 
@@ -244,14 +288,21 @@ async function main(): Promise<void> {
     let pinnedVersion: string | undefined;
     let sourceOnly = false;
     for (let index = 0; index < args.length; index += 1) {
-      if (args[index] === '--source-only') sourceOnly = true;
-      else if (args[index] === '--pinned-sha') pinnedSha = args[++index];
-      else if (args[index] === '--pinned-version') pinnedVersion = args[++index];
-      else if (!args[index].startsWith('--') && !sourceFile) sourceFile = args[index];
-      else throw new Error(`Invalid gate argument ${args[index]}`);
+      if (args[index] === '--source-only') {
+        sourceOnly = true;
+      } else if (args[index] === '--pinned-sha') {
+        pinnedSha = args[++index];
+      } else if (args[index] === '--pinned-version') {
+        pinnedVersion = args[++index];
+      } else if (!args[index].startsWith('--') && !sourceFile) {
+        sourceFile = args[index];
+      } else {
+        throw new Error(`Invalid gate argument ${args[index]}`);
+      }
     }
-    if (Boolean(pinnedSha) !== Boolean(pinnedVersion) || (sourceFile && pinnedSha))
+    if (Boolean(pinnedSha) !== Boolean(pinnedVersion) || (sourceFile && pinnedSha)) {
       throw new Error('Supply either a draft source file or both recording pins');
+    }
     return gate(
       sourceFile,
       sourceOnly,
@@ -269,7 +320,9 @@ async function main(): Promise<void> {
     // This subcommand runs after dependency installation (the gate above does not).
     const { storeSearchTakeIds } = await import('./lib/showcase-video/store-search');
     const { SHOWCASE_VARIANT_KINDS } = await import('./lib/showcase-video/contract');
-    if (!(SHOWCASE_VARIANT_KINDS as readonly string[]).includes(argument)) throw new Error('Unknown variant');
+    if (!(SHOWCASE_VARIANT_KINDS as readonly string[]).includes(argument)) {
+      throw new Error('Unknown variant');
+    }
     const takes = storeSearchTakeIds(argument as (typeof SHOWCASE_VARIANT_KINDS)[number]).filter(
       (take) => take !== 'crew' && take !== 'lock-screen',
     );
@@ -287,10 +340,11 @@ async function main(): Promise<void> {
       JSON.parse(readFileSync('app-stores/apple/live-activity-captures/manifest.json', 'utf8')),
       selection.footage,
     );
-    if (missing.length)
+    if (missing.length) {
       throw new Error(
         `Missing reviewed retained ${missing.join(' and ')} footage; import one physical take before recording, or leave ${selection.liveActivity.filter((variant) => missing.includes(liveActivityFamily(variant))).join(', ')} out of variants.`,
       );
+    }
     const output = [
       `variants=${JSON.stringify(selection.variants)}`,
       `variants_csv=${selection.variants.join(',')}`,
@@ -299,7 +353,9 @@ async function main(): Promise<void> {
       `exports=${selection.variants.length * STORE_SEARCH_LOCALES.length}`,
       '',
     ].join('\n');
-    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
+    if (process.env.GITHUB_OUTPUT) {
+      appendFileSync(process.env.GITHUB_OUTPUT, output);
+    }
     console.log(
       `Recording ${selection.variants.join(', ')} (${selection.variants.length * STORE_SEARCH_LOCALES.length} videos); crew: ${selection.crew.join(', ') || 'none'}; physical footage: ${selection.footage.join(', ') || 'none'}`,
     );

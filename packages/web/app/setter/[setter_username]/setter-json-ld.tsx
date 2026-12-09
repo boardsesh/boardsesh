@@ -56,7 +56,9 @@ export default function SetterJsonLd({
 
   const listItems = climbs.flatMap((climb, index) => {
     const boardDetails = boardDetailsByClimb[climb.uuid];
-    if (!boardDetails || unlinkedClimbUuids.has(climb.uuid)) return [];
+    if (!boardDetails || unlinkedClimbUuids.has(climb.uuid)) {
+      return [];
+    }
     const climbName = resolveClimbDisplayName(climb.name, boardDetails.board_name);
 
     return [

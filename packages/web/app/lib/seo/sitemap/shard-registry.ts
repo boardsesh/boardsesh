@@ -675,7 +675,9 @@ async function withDeadline<T>(work: Promise<T>, ms: number, label: string): Pro
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -840,7 +842,9 @@ export async function buildSitemapIndexXml(): Promise<SitemapIndexResult> {
       return;
     }
     if (outcome.value === null) {
-      if (shard.warnWhenEmpty !== false) emptyShards.push(shard.id);
+      if (shard.warnWhenEmpty !== false) {
+        emptyShards.push(shard.id);
+      }
       return;
     }
     entries.push(outcome.value);

@@ -82,7 +82,9 @@ const currentSx = {
  */
 export function listRailAngles(boardName: BoardName, currentAngle: number): number[] {
   const tableAngles = ANGLES[boardName] ?? [];
-  if (tableAngles.includes(currentAngle)) return tableAngles;
+  if (tableAngles.includes(currentAngle)) {
+    return tableAngles;
+  }
   return [...tableAngles, currentAngle].sort((left, right) => left - right);
 }
 
@@ -100,7 +102,9 @@ export function listRailAngles(boardName: BoardName, currentAngle: number): numb
 export default async function ListAngleRail({ boardDetails, boardSlug, currentAngle, boardLabel }: ListAngleRailProps) {
   const { t } = await getServerTranslation('climbs');
   const angles = listRailAngles(boardDetails.board_name, currentAngle);
-  if (angles.length < 2) return null;
+  if (angles.length < 2) {
+    return null;
+  }
 
   return (
     <Box component="nav" aria-labelledby={RAIL_LABEL_ID}>

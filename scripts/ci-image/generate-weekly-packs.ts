@@ -58,7 +58,9 @@ function fail(message: string): never {
 
 function requireFlag(flags: Map<string, string>, name: string): string {
   const value = flags.get(name);
-  if (value === undefined) fail(`missing required --${name}`);
+  if (value === undefined) {
+    fail(`missing required --${name}`);
+  }
   return value;
 }
 
@@ -66,10 +68,14 @@ function parseFlags(argv: string[]): Map<string, string> {
   const flags = new Map<string, string>();
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (!arg.startsWith('--')) fail(`unexpected positional argument ${JSON.stringify(arg)}`);
+    if (!arg.startsWith('--')) {
+      fail(`unexpected positional argument ${JSON.stringify(arg)}`);
+    }
     const name = arg.slice(2);
     const value = argv[index + 1];
-    if (value === undefined || value.startsWith('--')) fail(`--${name} requires a value`);
+    if (value === undefined || value.startsWith('--')) {
+      fail(`--${name} requires a value`);
+    }
     flags.set(name, value);
     index += 1;
   }
@@ -124,7 +130,9 @@ function runResolveTip(flags: Map<string, string>): void {
     encoding: 'utf8',
   }).trim();
 
-  if (sha.length === 0) fail(`no commit on ${JSON.stringify(ref)} at or before ${cutoff}`);
+  if (sha.length === 0) {
+    fail(`no commit on ${JSON.stringify(ref)} at or before ${cutoff}`);
+  }
   console.log(sha);
 }
 
@@ -147,7 +155,9 @@ function runPack(flags: Map<string, string>): void {
   const name = requireFlag(flags, 'name');
   const repoRoot = resolve(flags.get('repo-root') ?? '.');
 
-  if (!existsSync(outDir)) fail(`--out-dir ${outDir} does not exist`);
+  if (!existsSync(outDir)) {
+    fail(`--out-dir ${outDir} does not exist`);
+  }
   // Fail loudly on a stale name collision rather than silently picking up a
   // leftover file from a previous run when we look for the SHA-suffixed
   // output below.

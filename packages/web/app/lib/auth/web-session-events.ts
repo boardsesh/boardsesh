@@ -26,8 +26,12 @@ export function beginWebSessionIntent(): number {
 }
 
 export function requestWebSessionRefresh(expectedEpoch?: number): void {
-  if (expectedEpoch !== undefined && expectedEpoch !== captureWebSessionEpoch()) return;
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(WEB_SESSION_REFRESH_EVENT));
+  if (expectedEpoch !== undefined && expectedEpoch !== captureWebSessionEpoch()) {
+    return;
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(WEB_SESSION_REFRESH_EVENT));
+  }
 }
 
 /** Own the intent before the public client starts any asynchronous work. */
@@ -49,11 +53,16 @@ export async function signInWithSessionIntent(
     return result;
   } finally {
     // A failed sign-in changed nothing here, so a change read now came from elsewhere.
-    if (signedIn) localChange.extend();
-    else localChange.cancel();
+    if (signedIn) {
+      localChange.extend();
+    } else {
+      localChange.cancel();
+    }
     requestWebSessionRefresh(epoch);
     // Public notification for already-open NextAuth pages. Its result is never
     // accepted as identity by the owned provider.
-    if (epoch === captureWebSessionEpoch()) void getSession().catch(() => {});
+    if (epoch === captureWebSessionEpoch()) {
+      void getSession().catch(() => {});
+    }
   }
 }

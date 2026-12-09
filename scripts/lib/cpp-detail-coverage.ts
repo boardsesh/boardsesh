@@ -48,10 +48,16 @@ export interface CppDetailRead {
 }
 
 function containsResponseCredentialKey(response: unknown): boolean {
-  if (findSensitiveVariableKeys(response).length > 0) return true;
+  if (findSensitiveVariableKeys(response).length > 0) {
+    return true;
+  }
   const walk = (contents: unknown): boolean => {
-    if (Array.isArray(contents)) return contents.some(walk);
-    if (!record(contents)) return false;
+    if (Array.isArray(contents)) {
+      return contents.some(walk);
+    }
+    if (!record(contents)) {
+      return false;
+    }
     return Object.entries(contents).some(
       ([key, field]) =>
         (/^(jwt|(?:access|refresh|auth|id|bearer)[_-]?tokens?)$/i.test(key) && field !== REDACTED_PER_RUN_VALUE) ||
@@ -86,26 +92,30 @@ function assertFixture(manifest: ScreenshotFixtureManifest, fixture: GraphqlFixt
     entries.length !== 1 ||
     entries[0].documentHash !== key.documentHash ||
     entries[0].file !== `graphql/${key.operationName}/${key.variablesHash.slice(0, STATIC_KEY_LENGTH)}.json`
-  )
+  ) {
     throw new Error('CPP detail source failed canonical response provenance');
+  }
 }
 
 function fields(fixture: GraphqlFixtureFile, field: string): Record<string, unknown> {
   const response = fixture.response;
-  if (!record(response) || !record(response.data) || !record(response.data[field]))
+  if (!record(response) || !record(response.data) || !record(response.data[field])) {
     throw new Error('CPP detail source response has an invalid shape');
+  }
   return response.data[field];
 }
 
 function sets(contents: unknown): number[] {
-  if (typeof contents !== 'string' || !/^\d+(,\d+)*$/.test(contents))
+  if (typeof contents !== 'string' || !/^\d+(,\d+)*$/.test(contents)) {
     throw new Error('CPP detail board sets are invalid');
+  }
   const ids = contents
     .split(',')
     .map(Number)
     .sort((left, right) => left - right);
-  if (ids.some((id) => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length)
+  if (ids.some((id) => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length) {
     throw new Error('CPP detail board sets are invalid');
+  }
   return ids;
 }
 
@@ -128,11 +138,13 @@ function ownedBoard(
   const rows = fixtures
     .filter((fixture) => fixture.operationName === 'GetMyBoards')
     .flatMap((fixture) => {
-      if (normalizeDocument(fixture.query) !== normalizeDocument(GET_MY_BOARDS))
+      if (normalizeDocument(fixture.query) !== normalizeDocument(GET_MY_BOARDS)) {
         throw new Error('CPP detail roster differs from the native document');
+      }
       const boards = fields(fixture, 'myBoards').boards;
-      if (!Array.isArray(boards) || boards.some((board) => !record(board)))
+      if (!Array.isArray(boards) || boards.some((board) => !record(board))) {
         throw new Error('CPP detail roster is invalid');
+      }
       return boards.filter(record).filter((board) => board.uuid === coverage.boardIds?.[variant.id]);
     });
   const board = rows[0];
@@ -161,8 +173,9 @@ function ownedBoard(
           coverage.boardHeroModes?.[variant.id] === 'wall-editor' &&
           (row.isPublic !== false || row.canEdit !== true)),
     )
-  )
+  ) {
     throw new Error('CPP detail identity lacks a unique recorded owner and geometry');
+  }
   return board;
 }
 
@@ -196,7 +209,9 @@ function editorListRead(board: Record<string, unknown>, fixtures: readonly Graph
       fixture.operationName === 'SearchClimbs' &&
       canonicalJson(fixture.variables) === canonicalJson({ input: seedInput }),
   );
-  if (!seed) throw new Error('CPP editor list lacks its genuine empty native seed search');
+  if (!seed) {
+    throw new Error('CPP editor list lacks its genuine empty native seed search');
+  }
   assertEmptyEditorSearch(seed);
   const request = {
     operationName: 'SearchClimbs',
@@ -208,8 +223,9 @@ function editorListRead(board: Record<string, unknown>, fixtures: readonly Graph
 
 function assertEmptyEditorSearch(fixture: GraphqlFixtureFile): void {
   const result = fields(fixture, 'searchClimbs');
-  if (!Array.isArray(result.climbs) || result.climbs.length !== 0 || result.hasMore !== false)
+  if (!Array.isArray(result.climbs) || result.climbs.length !== 0 || result.hasMore !== false) {
     throw new Error('CPP editor list must remain a genuinely empty spray wall');
+  }
 }
 
 function assertDetailResponse(fixture: GraphqlFixtureFile, expected: CppDetailRead): void {
@@ -217,12 +233,16 @@ function assertDetailResponse(fixture: GraphqlFixtureFile, expected: CppDetailRe
     normalizeDocument(fixture.query) !== normalizeDocument(expected.query) ||
     fixture.documentHash !== expected.documentHash ||
     canonicalJson(fixture.variables) !== canonicalJson(expected.variables)
-  )
+  ) {
     throw new Error('CPP detail fixture collides with the exact native request');
+  }
   const response = fixture.response;
-  if (!record(response) || !record(response.data) || response.errors !== undefined)
+  if (!record(response) || !record(response.data) || response.errors !== undefined) {
     throw new Error('CPP detail response is invalid');
-  if (expected.operationName === 'SearchClimbs') assertEmptyEditorSearch(fixture);
+  }
+  if (expected.operationName === 'SearchClimbs') {
+    assertEmptyEditorSearch(fixture);
+  }
   const contents = response.data;
   const input = record(expected.variables.input) ? expected.variables.input : expected.variables;
   const climbId = input.climbUuid;
@@ -278,8 +298,9 @@ function assertDetailResponse(fixture: GraphqlFixtureFile, expected: CppDetailRe
         !Number.isSafeInteger(contents.climbProposals.totalCount) ||
         Number(contents.climbProposals.totalCount) < 0 ||
         typeof contents.climbProposals.hasMore !== 'boolean'))
-  )
+  ) {
     throw new Error('CPP detail response is missing its native collection');
+  }
 }
 
 /** Only selected, genuine scene climbs can extend a CPP recording. */
@@ -299,9 +320,12 @@ export function resolveCppDetailReads(
     !isCppTarget(coverage.target) ||
     manifest.capture?.boards.length !== 6 ||
     fixtures.length !== manifest.graphql.length
-  )
+  ) {
     throw new Error('CPP detail coverage requires the complete recorded account and scenario');
-  for (const fixture of fixtures) assertFixture(manifest, fixture);
+  }
+  for (const fixture of fixtures) {
+    assertFixture(manifest, fixture);
+  }
   assertCppGradeCountProof(manifest, fixtures);
   if (
     fixtures.some(
@@ -309,32 +333,38 @@ export function resolveCppDetailReads(
         fixture.operationName === 'SearchClimbs' &&
         normalizeDocument(fixture.query) !== normalizeDocument(SEARCH_CLIMBS),
     )
-  )
+  ) {
     throw new Error('CPP detail search differs from the native document');
+  }
   const page = readCppPage(coverage.target);
   const variants = [...page.heroBoards, ...page.otherBoards];
-  if (Object.keys(coverage.heroClimbs ?? {}).some((id) => !variants.some((variant) => variant.id === id)))
+  if (Object.keys(coverage.heroClimbs ?? {}).some((id) => !variants.some((variant) => variant.id === id))) {
     throw new Error('CPP detail hero scope contains another board');
+  }
   if (
     coverage.accessoryClimb &&
     coverage.accessoryClimb.climbId === coverage.heroClimbs?.[page.primaryBoard.id]?.climbId
-  )
+  ) {
     throw new Error('CPP detail accessory must be distinct from the primary hero');
-  if (new Set(variants.map((variant) => coverage.boardIds?.[variant.id])).size !== 6)
+  }
+  if (new Set(variants.map((variant) => coverage.boardIds?.[variant.id])).size !== 6) {
     throw new Error('CPP detail coverage requires six distinct board identities');
+  }
   const reads = new Map<string, CppDetailRead>();
   for (const [index, variant] of variants.entries()) {
     const board = ownedBoard(manifest, fixtures, variant);
-    if (manifest.capture.boards[index] !== board.name)
+    if (manifest.capture.boards[index] !== board.name) {
       throw new Error('CPP detail board order differs from the captured scenario');
+    }
     if (coverage.boardHeroModes?.[variant.id] === 'wall-editor') {
       if (
         variant.family !== 'spray' ||
         coverage.boardClimbCounts?.[variant.id] !== 0 ||
         coverage.heroClimbs?.[variant.id] ||
         (variant.id === page.primaryBoard.id && coverage.accessoryClimb)
-      )
+      ) {
         throw new Error('CPP detail wall editor is not an explicitly empty spray wall');
+      }
       if (coverage.target === 'spray') {
         const request = editorListRead(board, fixtures);
         reads.set(`${request.operationName}\n${request.variablesHash}`, request);
@@ -362,17 +392,24 @@ export function resolveCppDetailReads(
         !isCppClimbId(climb.climbId) ||
         typeof climb.readyText !== 'string' ||
         !climb.readyText.trim()
-      )
+      ) {
         throw new Error('CPP detail climb is not bound to its recorded board');
+      }
       const searches = fixtures.filter((fixture) => fixture.operationName === 'SearchClimbs');
       const found = searches.some((fixture) => {
-        if (normalizeDocument(fixture.query) !== normalizeDocument(SEARCH_CLIMBS))
+        if (normalizeDocument(fixture.query) !== normalizeDocument(SEARCH_CLIMBS)) {
           throw new Error('CPP detail search differs from the native document');
-        if (!record(fixture.variables) || !record(fixture.variables.input))
+        }
+        if (!record(fixture.variables) || !record(fixture.variables.input)) {
           throw new Error('CPP detail search variables are invalid');
-        if (canonicalJson(geometry(fixture.variables.input)) !== canonicalJson(geometry(board))) return false;
+        }
+        if (canonicalJson(geometry(fixture.variables.input)) !== canonicalJson(geometry(board))) {
+          return false;
+        }
         const climbs = fields(fixture, 'searchClimbs').climbs;
-        if (!Array.isArray(climbs)) throw new Error('CPP detail search response is invalid');
+        if (!Array.isArray(climbs)) {
+          throw new Error('CPP detail search response is invalid');
+        }
         return climbs.some(
           (row) =>
             record(row) &&
@@ -383,12 +420,17 @@ export function resolveCppDetailReads(
             row.frames.length > 0,
         );
       });
-      if (!found) throw new Error('CPP detail climb lacks genuine native search evidence');
-      for (const request of detailReads(variant.boardType, climb.climbId))
+      if (!found) {
+        throw new Error('CPP detail climb lacks genuine native search evidence');
+      }
+      for (const request of detailReads(variant.boardType, climb.climbId)) {
         reads.set(`${request.operationName}\n${request.variablesHash}`, request);
+      }
     }
   }
-  if (!reads.size || reads.size > 24) throw new Error('CPP detail reads exceed the selected scene scope');
+  if (!reads.size || reads.size > 24) {
+    throw new Error('CPP detail reads exceed the selected scene scope');
+  }
   if (coverage.target !== 'spray') {
     const sessionId = manifest.capture.sharedSessionId;
     const queue = fixtures.find(
@@ -409,15 +451,18 @@ export function resolveCppDetailReads(
         manifest,
         fixtures,
       )
-    )
+    ) {
       throw new Error('CPP detail source lacks the genuine owned leader primary queue');
+    }
   }
   for (const expected of reads.values()) {
     const fixture = fixtures.find(
       (candidate) =>
         candidate.operationName === expected.operationName && candidate.variablesHash === expected.variablesHash,
     );
-    if (fixture) assertDetailResponse(fixture, expected);
+    if (fixture) {
+      assertDetailResponse(fixture, expected);
+    }
   }
   return [...reads.values()];
 }
@@ -428,10 +473,16 @@ function fileHashes(directory: string): Map<string, string> {
     for (const entry of readdirSync(join(directory, relative), { withFileTypes: true })) {
       const name = join(relative, entry.name);
       const stat = lstatSync(join(directory, name));
-      if (stat.isSymbolicLink()) throw new Error('CPP detail recording cannot contain symbolic links');
-      if (stat.isDirectory()) visit(name);
-      else if (stat.isFile()) hashes.set(name, sha256(readFileSync(join(directory, name))));
-      else throw new Error('CPP detail recording contains an unsupported file');
+      if (stat.isSymbolicLink()) {
+        throw new Error('CPP detail recording cannot contain symbolic links');
+      }
+      if (stat.isDirectory()) {
+        visit(name);
+      } else if (stat.isFile()) {
+        hashes.set(name, sha256(readFileSync(join(directory, name))));
+      } else {
+        throw new Error('CPP detail recording contains an unsupported file');
+      }
     }
   }
   visit();
@@ -460,10 +511,13 @@ function assertOriginalFiles(input: string, recording: string, originalHashes: R
   const sourceAfter = fileHashes(input);
   const recordedHashes = fileHashes(recording);
   for (const [file, hash] of originalHashes) {
-    if (sourceAfter.get(file) !== hash || (file !== 'manifest.json' && recordedHashes.get(file) !== hash))
+    if (sourceAfter.get(file) !== hash || (file !== 'manifest.json' && recordedHashes.get(file) !== hash)) {
       throw new Error('CPP detail recorder changed an original recording file');
+    }
   }
-  if (sourceAfter.size !== originalHashes.size) throw new Error('CPP detail recorder changed original recording files');
+  if (sourceAfter.size !== originalHashes.size) {
+    throw new Error('CPP detail recorder changed original recording files');
+  }
 }
 
 export interface CppDetailRecordingOptions {
@@ -483,19 +537,25 @@ export function resolveCppBetaThumbnailRequests(
 ): Map<string, GraphqlFixtureFile[]> {
   const requests = new Map<string, GraphqlFixtureFile[]>();
   for (const expected of resolveCppDetailReads(manifest, fixtures)) {
-    if (expected.operationName !== 'GetBetaLinks') continue;
+    if (expected.operationName !== 'GetBetaLinks') {
+      continue;
+    }
     const fixture = fixtures.find(
       (candidate) =>
         candidate.operationName === expected.operationName && candidate.variablesHash === expected.variablesHash,
     );
-    if (!fixture) continue;
+    if (!fixture) {
+      continue;
+    }
     assertDetailResponse(fixture, expected);
     const response = fixture.response as { data: { betaLinks: { thumbnail: string | null }[] } };
     for (const row of response.data.betaLinks) {
       const request = cppBetaThumbnailRequest(row.thumbnail);
       if (request !== null) {
         const sources = requests.get(request) ?? [];
-        if (!sources.includes(fixture)) sources.push(fixture);
+        if (!sources.includes(fixture)) {
+          sources.push(fixture);
+        }
         requests.set(request, sources);
       }
     }
@@ -512,12 +572,20 @@ async function assertRecordedThumbnailImages(
   const seen = new Set<string>();
   for (const entry of manifest.static) {
     const request = staticRequest(entry);
-    if (seen.has(request)) throw new Error('CPP detail static recording contains duplicate requests');
+    if (seen.has(request)) {
+      throw new Error('CPP detail static recording contains duplicate requests');
+    }
     seen.add(request);
-    if (!requests.has(request)) continue;
-    if (entry.response) throw new Error('CPP beta thumbnail must have a successful image response');
+    if (!requests.has(request)) {
+      continue;
+    }
+    if (entry.response) {
+      throw new Error('CPP beta thumbnail must have a successful image response');
+    }
     const bytes = readFileSync(join(directory, entry.file));
-    if (bytes.length !== entry.bytes) throw new Error('CPP beta thumbnail recorded size differs');
+    if (bytes.length !== entry.bytes) {
+      throw new Error('CPP beta thumbnail recorded size differs');
+    }
     await inspectCppThumbnailImage(bytes, entry.contentType);
   }
 }
@@ -539,7 +607,9 @@ export async function withCppDetailCoverage<T>(
 ): Promise<T> {
   const originalHashes = fileHashes(input);
   const manifest = readManifest(input);
-  if (!manifest) throw new Error('CPP detail recording manifest is missing');
+  if (!manifest) {
+    throw new Error('CPP detail recording manifest is missing');
+  }
   const fixtures = readFixtures(input, manifest);
   const detailReads = resolveCppDetailReads(manifest, fixtures);
   const logbookRead = resolveCppLogbookRead(manifest, fixtures);
@@ -552,12 +622,16 @@ export async function withCppDetailCoverage<T>(
       (fixture) =>
         fixture.operationName === logbookRead.operationName && fixture.variablesHash === logbookRead.variablesHash,
     );
-  if (existingLogbook) assertCppLogbookResponse(manifest, fixtures, existingLogbook);
-  if (manifest.static.some((entry) => lstatSync(join(input, entry.file)).size !== entry.bytes))
+  if (existingLogbook) {
+    assertCppLogbookResponse(manifest, fixtures, existingLogbook);
+  }
+  if (manifest.static.some((entry) => lstatSync(join(input, entry.file)).size !== entry.bytes)) {
     throw new Error('CPP detail source static bytes differ from their manifest');
+  }
   const upstream = resolveBootstrapUpstream(options.upstream);
-  if (upstream !== manifest.upstream || options.email !== manifest.accountEmail || !options.password)
+  if (upstream !== manifest.upstream || options.email !== manifest.accountEmail || !options.password) {
     throw new Error('CPP detail credentials and upstream must match the recorded account');
+  }
   const scenario = process.env.BOARDSESH_SCREENSHOT_CAPTURE_SCENARIO;
   if (scenario) {
     let parsedScenario: unknown;
@@ -566,8 +640,9 @@ export async function withCppDetailCoverage<T>(
     } catch {
       throw new Error('CPP detail recorder scenario is invalid');
     }
-    if (canonicalJson(parsedScenario) !== canonicalJson(manifest.capture))
+    if (canonicalJson(parsedScenario) !== canonicalJson(manifest.capture)) {
       throw new Error('CPP detail recorder scenario differs from the source recording');
+    }
   }
   const scratch = mkdtempSync(join(tmpdir(), 'boardsesh-cpp-details-'));
   const recording = join(scratch, 'recording');
@@ -588,8 +663,9 @@ export async function withCppDetailCoverage<T>(
       // A resumed complete candidate needs fresh owner verification, but no
       // duplicate recording should move its provenance clock or original bytes.
       const { accountUserId } = await authenticateDetails(upstream, options);
-      if (accountUserId !== manifest.accountUserId)
+      if (accountUserId !== manifest.accountUserId) {
         throw new Error('CPP detail authentication identifies another account');
+      }
       assertOriginalFiles(input, recording, originalHashes);
       return await prepare(recording);
     }
@@ -606,16 +682,18 @@ export async function withCppDetailCoverage<T>(
       pseudonymise: true,
       staticRecording: thumbnailRecording,
       log: (line) => {
-        if (line.includes('UPSTREAM-ERROR') || line.includes('REDACTED') || line.includes('MISS '))
+        if (line.includes('UPSTREAM-ERROR') || line.includes('REDACTED') || line.includes('MISS ')) {
           rejectedResponse = true;
+        }
         // The normal recorder emits bounded diagnostics, never response bodies or credentials.
         options.log?.(line);
       },
     });
     const port = await recorder.listen(0, '127.0.0.1');
     const { transport, accountUserId } = await authenticateDetails(`http://127.0.0.1:${port}`, options);
-    if (accountUserId !== manifest.accountUserId)
+    if (accountUserId !== manifest.accountUserId) {
       throw new Error('CPP detail authentication identifies another account');
+    }
     for (const expected of missing) {
       try {
         await transport.request(expected.query, expected.variables);
@@ -624,10 +702,15 @@ export async function withCppDetailCoverage<T>(
       }
     }
     const detailManifest = readManifest(recording);
-    if (!detailManifest) throw new Error('CPP detail recording manifest is missing after native reads');
+    if (!detailManifest) {
+      throw new Error('CPP detail recording manifest is missing after native reads');
+    }
     const thumbnailRequests = resolveCppBetaThumbnailRequests(detailManifest, readFixtures(recording, detailManifest));
-    for (const request of thumbnailRequests.keys())
-      if (!manifest.static.some((entry) => staticRequest(entry) === request)) allowedThumbnails.add(request);
+    for (const request of thumbnailRequests.keys()) {
+      if (!manifest.static.some((entry) => staticRequest(entry) === request)) {
+        allowedThumbnails.add(request);
+      }
+    }
     // Sequential requests keep the byte budget exact and avoid a CDN fan-out.
     for (const request of allowedThumbnails) {
       const response = await fetch(`http://127.0.0.1:${port}${request}`, { signal: AbortSignal.timeout(45_000) });
@@ -640,10 +723,13 @@ export async function withCppDetailCoverage<T>(
     const stats = recorder.stats();
     await recorder.close();
     recorder = undefined;
-    if (rejectedResponse || stats.misses || stats.redacted)
+    if (rejectedResponse || stats.misses || stats.redacted) {
       throw new Error('CPP detail recorder refused an upstream response');
+    }
     const completed = readManifest(recording);
-    if (!completed) throw new Error('CPP detail completed recording is missing');
+    if (!completed) {
+      throw new Error('CPP detail completed recording is missing');
+    }
     const completedFixtures = readFixtures(recording, completed);
     resolveCppDetailReads(completed, completedFixtures);
     for (const expected of reads) {
@@ -651,10 +737,14 @@ export async function withCppDetailCoverage<T>(
         (candidate) =>
           candidate.operationName === expected.operationName && candidate.variablesHash === expected.variablesHash,
       );
-      if (!fixture) throw new Error('CPP detail response was not recorded');
-      if (expected.operationName === 'GetUserGroupedAscentsFeed')
+      if (!fixture) {
+        throw new Error('CPP detail response was not recorded');
+      }
+      if (expected.operationName === 'GetUserGroupedAscentsFeed') {
         assertCppLogbookResponse(completed, completedFixtures, fixture);
-      else assertDetailResponse(fixture, expected);
+      } else {
+        assertDetailResponse(fixture, expected);
+      }
     }
     assertCppLogbookAttemptsReady(completed, completedFixtures);
     await assertRecordedThumbnailImages(recording, completed, thumbnailRequests);
@@ -670,8 +760,9 @@ export async function withCppDetailCoverage<T>(
       ) ||
       thumbnailRecording.proofs.length !== allowedThumbnails.size ||
       thumbnailRecording.proofs.some((proof) => !proof.recordedAt)
-    )
+    ) {
       throw new Error('CPP beta thumbnail recorder changed static scope or original metadata');
+    }
     const {
       graphql: _originalGraphql,
       static: _originalStatic,
@@ -699,7 +790,9 @@ export async function withCppDetailCoverage<T>(
           (request) =>
             request.operationName === fixture.operationName && request.variablesHash === fixture.variablesHash,
         );
-        if (expected) return false;
+        if (expected) {
+          return false;
+        }
         return (
           fixture.operationName !== 'CppBootstrapProfile' ||
           normalizeDocument(fixture.query) !== normalizeDocument(CPP_BOOTSTRAP_PROFILE_QUERY) ||
@@ -707,8 +800,9 @@ export async function withCppDetailCoverage<T>(
           fields(fixture, 'profile').id !== manifest.accountUserId
         );
       })
-    )
+    ) {
       throw new Error('CPP detail recorder added a request outside its native read scope');
+    }
     if (
       canonicalJson(originalMetadata) !== canonicalJson(completedMetadata) ||
       completed.frozenNow !==
@@ -718,8 +812,9 @@ export async function withCppDetailCoverage<T>(
         ]) ||
       !Number.isFinite(Date.parse(completed.recordedAt)) ||
       Date.parse(completed.recordedAt) > Date.parse(completed.frozenNow)
-    )
+    ) {
       throw new Error('CPP detail recorder changed source identity, scope or clock provenance');
+    }
     assertOriginalFiles(input, recording, originalHashes);
     for (const expected of detailReads.filter((request) => request.operationName === 'SearchClimbs')) {
       const entry = completed.graphql.find(
@@ -742,8 +837,9 @@ export async function withCppDetailCoverage<T>(
     }
     for (const proof of thumbnailRecording.proofs) {
       const entry = completed.static.find((candidate) => staticRequest(candidate) === proof.request)!;
-      if (sha256(readFileSync(join(recording, entry.file))) !== proof.sha256)
+      if (sha256(readFileSync(join(recording, entry.file))) !== proof.sha256) {
         throw new Error('CPP beta thumbnail bytes differ from the actual recorded response');
+      }
       const sourceFixtures = thumbnailRequests.get(proof.request)!.map((fixture) => {
         const source = completed.graphql.find(
           (candidate) =>

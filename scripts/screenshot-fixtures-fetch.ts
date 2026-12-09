@@ -12,10 +12,16 @@ async function main(): Promise<void> {
   for (let index = 0; index < args.length; index += 2) {
     const flag = args[index];
     const argument = args[index + 1];
-    if (!['--reference', '--reference-url'].includes(flag) || !argument || argument.startsWith('--') || flags.has(flag))
+    if (
+      !['--reference', '--reference-url'].includes(flag) ||
+      !argument ||
+      argument.startsWith('--') ||
+      flags.has(flag)
+    ) {
       throw new Error(
         'Usage: vp run mobile:screenshot-fixtures-fetch -- [--reference local-pin.json] [--reference-url public-https-json-url]',
       );
+    }
     flags.set(flag, argument);
   }
   const reference = flags.has('--reference') ? resolve(flags.get('--reference')!) : FIXTURE_SNAPSHOT_REFERENCE;

@@ -24,7 +24,9 @@ export const fetchGymBySlug = cache(async (slug: string, token: string | undefin
   } catch (error) {
     // A deadline is not a miss: null becomes notFound(), which would serve a
     // public, indexable gym page as a 404. Let it surface as a 5xx instead.
-    if (isDeadlineError(error)) throw error;
+    if (isDeadlineError(error)) {
+      throw error;
+    }
     console.error('fetchGymBySlug failed:', error);
     return null;
   }

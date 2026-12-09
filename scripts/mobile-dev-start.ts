@@ -33,7 +33,9 @@ function resolveExplicitMetroPort(args: string[]): number | null {
 }
 
 function withMetroPort(args: string[], port: number): string[] {
-  if (resolveExplicitMetroPort(args) !== null) return args;
+  if (resolveExplicitMetroPort(args) !== null) {
+    return args;
+  }
   return [...args, '--port', String(port)];
 }
 
@@ -55,10 +57,14 @@ async function isPortAvailable(port: number): Promise<boolean> {
 
 async function resolveMetroPort(args: string[]): Promise<number> {
   const explicitPort = resolveExplicitMetroPort(args);
-  if (explicitPort !== null) return explicitPort;
+  if (explicitPort !== null) {
+    return explicitPort;
+  }
 
   for (let port = METRO_DEFAULT_PORT; port <= METRO_MAX_PORT; port++) {
-    if (await isPortAvailable(port)) return port;
+    if (await isPortAvailable(port)) {
+      return port;
+    }
   }
 
   throw new Error(`No free Metro port found in ${METRO_DEFAULT_PORT}-${METRO_MAX_PORT}`);
@@ -76,7 +82,9 @@ function parseArgs(args: string[]): { qaNotesFilePath: string | null; passthroug
 
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
-    if (argument === '--') continue;
+    if (argument === '--') {
+      continue;
+    }
 
     if (argument === '--qa-notes-file' || argument === '--qa-plan-file') {
       const nextArgument = args[index + 1];
@@ -137,7 +145,9 @@ function resolveQaNotes(explicitPath: string | null): { contents: string | null;
       ? DEFAULT_QA_NOTES_PATH
       : null;
 
-  if (!resolvedPath) return { contents: null, filePath: null };
+  if (!resolvedPath) {
+    return { contents: null, filePath: null };
+  }
 
   try {
     const contents = readFileSync(resolvedPath, 'utf-8').trim();
@@ -187,10 +197,18 @@ async function main() {
   const logStream = createWriteStream(METRO_LOG_PATH, { flags: 'w' });
 
   const childEnv: NodeJS.ProcessEnv = { ...process.env };
-  if (branchName) childEnv.BOARDSESH_DEV_BRANCH_NAME = branchName;
-  if (commitSha) childEnv.BOARDSESH_DEV_COMMIT_SHA = commitSha;
-  if (qaNotes.contents) childEnv.BOARDSESH_DEV_QA_NOTES = qaNotes.contents;
-  if (qaNotes.filePath) childEnv.BOARDSESH_DEV_QA_NOTES_FILE = qaNotes.filePath;
+  if (branchName) {
+    childEnv.BOARDSESH_DEV_BRANCH_NAME = branchName;
+  }
+  if (commitSha) {
+    childEnv.BOARDSESH_DEV_COMMIT_SHA = commitSha;
+  }
+  if (qaNotes.contents) {
+    childEnv.BOARDSESH_DEV_QA_NOTES = qaNotes.contents;
+  }
+  if (qaNotes.filePath) {
+    childEnv.BOARDSESH_DEV_QA_NOTES_FILE = qaNotes.filePath;
+  }
   childEnv.BOARDSESH_DEV_ROOT_DIR = ROOT_DIR;
   childEnv.BOARDSESH_DEV_WORKTREE_LABEL = worktreeLabel;
   childEnv.BOARDSESH_DEV_STARTED_AT = startedAt;

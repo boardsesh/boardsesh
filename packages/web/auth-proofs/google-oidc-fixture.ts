@@ -45,7 +45,9 @@ export function signRs256(header: Record<string, unknown>, claims: Record<string
 
 async function readForm(request: IncomingMessage): Promise<URLSearchParams> {
   const chunks: Buffer[] = [];
-  for await (const chunk of request as AsyncIterable<Buffer>) chunks.push(chunk);
+  for await (const chunk of request as AsyncIterable<Buffer>) {
+    chunks.push(chunk);
+  }
   return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
 }
 
@@ -119,12 +121,20 @@ export async function startGoogleOidcFixture(clientId: string, { browserOrigin }
         const subject = form.get('fixture_subject') ?? '';
         const email = form.get('fixture_email') ?? '';
         const planId = randomUUID();
-        if (subject && email) plans.set(planId, { subject, email, authTimeSeconds: Math.floor(Date.now() / 1000) });
-        for (const [name, content] of form) if (!name.startsWith('fixture_')) url.searchParams.set(name, content);
+        if (subject && email) {
+          plans.set(planId, { subject, email, authTimeSeconds: Math.floor(Date.now() / 1000) });
+        }
+        for (const [name, content] of form) {
+          if (!name.startsWith('fixture_')) {
+            url.searchParams.set(name, content);
+          }
+        }
         url.searchParams.set('fixture_plan', planId);
       }
       if (url.pathname === '/authorize') {
-        if (request.method === 'GET') authorizations.push(url.searchParams);
+        if (request.method === 'GET') {
+          authorizations.push(url.searchParams);
+        }
         const identity = plans.get(url.searchParams.get('fixture_plan') ?? '');
         const redirectUri = url.searchParams.get('redirect_uri');
         const challenge = url.searchParams.get('code_challenge');
@@ -183,7 +193,9 @@ export async function startGoogleOidcFixture(clientId: string, { browserOrigin }
       }
       json(response, 404, { error: 'not_found' });
     })().catch(() => {
-      if (!response.headersSent) json(response, 500, { error: 'fixture_error' });
+      if (!response.headersSent) {
+        json(response, 500, { error: 'fixture_error' });
+      }
     });
   });
   server.on('connection', (socket) => {
@@ -209,11 +221,15 @@ export async function startGoogleOidcFixture(clientId: string, { browserOrigin }
       const response = await fetch(url, { redirect: 'manual' });
       plans.delete(planId);
       const location = response.headers.get('location');
-      if (response.status !== 302 || !location) throw new Error('Google fixture refused the authorization');
+      if (response.status !== 302 || !location) {
+        throw new Error('Google fixture refused the authorization');
+      }
       return location;
     },
     async close() {
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };

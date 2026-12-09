@@ -60,7 +60,9 @@ async function openSocketWithToken(page: Page, token: string): Promise<void> {
         const timer = setTimeout(() => reject(new Error('no connection_ack within 20 s')), 20_000);
         socket.onopen = () => socket.send(JSON.stringify({ type: 'connection_init', payload: { authToken } }));
         socket.onmessage = (event) => {
-          if ((JSON.parse(String(event.data)) as { type: string }).type !== 'connection_ack') return;
+          if ((JSON.parse(String(event.data)) as { type: string }).type !== 'connection_ack') {
+            return;
+          }
           clearTimeout(timer);
           resolve();
         };
@@ -91,7 +93,9 @@ test("@smoke a login as B on www gives A's token a 401, closes A's socket and re
   // A's 15-minute token, as the app holds it, works now.
   const tokenA = await fetchWsAuth(appPage);
   expect(tokenA).toMatchObject({ status: 200, authenticated: true, userId: accountA.userId });
-  if (!tokenA.token) throw new Error('ws-auth gave A no token.');
+  if (!tokenA.token) {
+    throw new Error('ws-auth gave A no token.');
+  }
   expect(await graphqlStatusWithToken(appPage, tokenA.token)).toBe(200);
   const probePage = await (await openContext()).newPage();
   await probePage.goto(`${WWW_ORIGIN}/auth/login`);
@@ -101,7 +105,9 @@ test("@smoke a login as B on www gives A's token a 401, closes A's socket and re
   // Every document the app tab loads from here on, to see the reload start from the root.
   const appDocuments: string[] = [];
   appPage.on('request', (request) => {
-    if (request.resourceType() === 'document') appDocuments.push(new URL(request.url()).pathname);
+    if (request.resourceType() === 'document') {
+      appDocuments.push(new URL(request.url()).pathname);
+    }
   });
   // B logs in on www in the same context, presenting A's cookie.
   await signInOverExistingSession(wwwPage, accountB);
@@ -131,7 +137,9 @@ test("@smoke a login as B on www gives A's token a 401, closes A's socket and re
   expect(await readViewer(appPage)).toMatchObject({ authenticated: true, userId: accountB.userId });
   const tokenB = await fetchWsAuth(appPage);
   expect(tokenB.userId).toBe(accountB.userId);
-  if (!tokenB.token) throw new Error('ws-auth gave B no token.');
+  if (!tokenB.token) {
+    throw new Error('ws-auth gave B no token.');
+  }
   expect(await graphqlStatusWithToken(appPage, tokenB.token)).toBe(200);
 });
 
@@ -144,7 +152,9 @@ test('a sign-out on www signs the app subdomain out at its next load', async ({ 
   await openApp(appPage);
   await expect(homeTab(appPage)).toBeVisible({ timeout: 120_000 });
   const token = await fetchWsAuth(appPage);
-  if (!token.token) throw new Error('ws-auth gave no token.');
+  if (!token.token) {
+    throw new Error('ws-auth gave no token.');
+  }
 
   await signOutOnWww(wwwPage);
   expect((await readViewer(wwwPage)).authenticated).toBe(false);
@@ -156,8 +166,9 @@ test('a sign-out on www signs the app subdomain out at its next load', async ({ 
   // the page. A reload that races that one is lost with the old document; the next load is the
   // app's own then, and what it shows is the same check.
   await appPage.reload().catch(async (error: unknown) => {
-    if (!(error instanceof Error) || !/Not attached to an active page|ERR_ABORTED|interrupted/i.test(error.message))
+    if (!(error instanceof Error) || !/Not attached to an active page|ERR_ABORTED|interrupted/i.test(error.message)) {
       throw error;
+    }
     await appPage.waitForLoadState('load');
   });
   await expect(emailField(appPage)).toBeVisible({ timeout: 120_000 });

@@ -55,7 +55,9 @@ export default function CommunitySettingsPanel() {
   );
 
   const fetchSettings = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
     try {
       const client = createGraphQLHttpClient(token);
       const result = await client.request<{ communitySettings: CommunitySettingType[] }>(GET_COMMUNITY_SETTINGS, {
@@ -87,7 +89,9 @@ export default function CommunitySettingsPanel() {
   });
 
   const handleSaveAll = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
     setSaving(true);
     try {
       const client = createGraphQLHttpClient(token);

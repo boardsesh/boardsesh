@@ -22,7 +22,9 @@ function archive(input: unknown, name = 'receipt.json'): Uint8Array {
     ],
     { input: JSON.stringify(input) },
   );
-  if (result.status !== 0) throw new Error('Could not create test ZIP');
+  if (result.status !== 0) {
+    throw new Error('Could not create test ZIP');
+  }
   return new Uint8Array(result.stdout);
 }
 function artifactFixture() {
@@ -38,7 +40,9 @@ function artifactFixture() {
   };
   const listing = { total_count: 1, artifacts: [artifact] };
   const fetchImpl = vi.fn<typeof fetch>(async (input) => {
-    if (requestHref(input).endsWith('/zip')) return new Response(new Uint8Array(zip));
+    if (requestHref(input).endsWith('/zip')) {
+      return new Response(new Uint8Array(zip));
+    }
     return Response.json(listing);
   });
   const run = () => downloadUnlockReceipt({ ...unlockExpected, proof: unlockProof, token: 'test-token', fetchImpl });
@@ -56,8 +60,9 @@ describe('trusted unlock receipt', () => {
       { requestId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
       { appId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' },
       { branch: 'pr-staging' },
-    ])
+    ]) {
       expect(() => validateUnlockReceipt({ ...unlockReceipt(), ...change }, unlockProof, unlockExpected)).toThrow();
+    }
     for (const change of [
       { runtimeVersion: 'c'.repeat(40) },
       { originalUpdateId: restoredIds.ios },
@@ -115,12 +120,24 @@ describe('trusted unlock receipt', () => {
       listing.artifacts.push({ ...artifact });
       listing.total_count = 2;
     }
-    if (failure === 'expired') artifact.expired = true;
-    if (failure === 'foreign-run') artifact.workflow_run.id = 99;
-    if (failure === 'foreign-sha') artifact.workflow_run.head_sha = 'c'.repeat(40);
-    if (failure === 'foreign-branch') artifact.workflow_run.head_branch = 'release/next';
-    if (failure === 'oversized') artifact.size_in_bytes = 65_537;
-    if (failure === 'incomplete') listing.total_count = 2;
+    if (failure === 'expired') {
+      artifact.expired = true;
+    }
+    if (failure === 'foreign-run') {
+      artifact.workflow_run.id = 99;
+    }
+    if (failure === 'foreign-sha') {
+      artifact.workflow_run.head_sha = 'c'.repeat(40);
+    }
+    if (failure === 'foreign-branch') {
+      artifact.workflow_run.head_branch = 'release/next';
+    }
+    if (failure === 'oversized') {
+      artifact.size_in_bytes = 65_537;
+    }
+    if (failure === 'incomplete') {
+      listing.total_count = 2;
+    }
     if (failure === 'too-many') {
       listing.artifacts.push(
         ...Array.from({ length: 100 }, (_, index) => ({ ...artifact, id: index + 100, name: `unrelated-${index}` })),

@@ -174,7 +174,9 @@ describe('cache boundary ordering', () => {
       expect(validateIndex, path).toBeLessThan(saveIndex);
       expect(steps[validateIndex].run, path).toContain('ios-screenshot-app-cache.ts validate');
       expect(steps[validateIndex].env?.APP_CACHE_KEY, path).toBe('${{ steps.appkey.outputs.key }}');
-      if (path.includes('measure')) expect(steps[validateIndex].if).toBeUndefined();
+      if (path.includes('measure')) {
+        expect(steps[validateIndex].if).toBeUndefined();
+      }
     }
   });
   it.each(['ios-screenshot-shard', 'ios-store-video-tools'])(
@@ -309,12 +311,13 @@ describe('historical application source with current cache tooling', () => {
       expect(readFileSync(output, 'utf8')).toContain(`key=${screenshotAppCacheKey(identity)}`);
       expect(runGit(source, ['rev-parse', 'HEAD'])).toBe(applicationHead);
       expect(runGit(source, ['status', '--porcelain'])).toBe('');
-      for (const [name, expectedHash] of Object.entries(sourceManifest.files))
+      for (const [name, expectedHash] of Object.entries(sourceManifest.files)) {
         expect(
           createHash('sha256')
             .update(readFileSync(join(source, name)))
             .digest('hex'),
         ).toBe(expectedHash);
+      }
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

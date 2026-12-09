@@ -61,7 +61,9 @@ function climb(overrides: Partial<SetterClimbRow> = {}): SetterClimbRow {
  */
 function renderedHref(links: ReturnType<typeof resolveSetterClimbLinks>, row: SetterClimbRow): string | null {
   const boardDetails = links.boardDetailsByClimb[row.uuid];
-  if (!boardDetails || links.unlinkedClimbUuids.has(row.uuid)) return null;
+  if (!boardDetails || links.unlinkedClimbUuids.has(row.uuid)) {
+    return null;
+  }
   return buildCanonicalClimbViewUrl(
     boardDetails,
     row.angle,
@@ -82,7 +84,9 @@ function sitemapHref(configs: PopularBoardConfig[], row: SetterClimbRow): string
   const group = resolveClimbSitemapGroups(configs).find(
     (candidate) => candidate.boardType === row.boardType && candidate.layoutId === row.layoutId,
   );
-  if (!group) return null;
+  if (!group) {
+    return null;
+  }
   const { items } = climbRowsToItems([row], group);
   return items[0]?.path ?? null;
 }

@@ -122,9 +122,12 @@ function fakeGithub(overrides: Record<string, unknown> = {}, artifactReceipt: un
     }
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer private-github-token');
     const path = url.pathname.replace('/repos/boardsesh/boardsesh', '');
-    if (path === '/actions/artifacts/20/zip')
+    if (path === '/actions/artifacts/20/zip') {
       return new Response(null, { status: 302, headers: { location: 'https://storage.example/receipt.zip' } });
-    if (!(path in answers)) throw new Error(`Unexpected request ${path}`);
+    }
+    if (!(path in answers)) {
+      throw new Error(`Unexpected request ${path}`);
+    }
     return Response.json(answers[path]);
   });
   return { token: 'private-github-token', fetchImpl, nowMs: () => NOW };

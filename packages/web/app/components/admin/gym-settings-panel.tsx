@@ -42,14 +42,18 @@ const MAX_DAILY_CAP = 1000;
  */
 function appliedDailyCap(stored: string | undefined): number {
   const trimmed = (stored ?? '').trim();
-  if (!/^-?\d+$/.test(trimmed)) return DEFAULT_DAILY_CAP;
+  if (!/^-?\d+$/.test(trimmed)) {
+    return DEFAULT_DAILY_CAP;
+  }
   return Math.max(0, Number.parseInt(trimmed, 10));
 }
 
 /** What the admin may save: a whole number from 0 to {@link MAX_DAILY_CAP}, or null. */
 function parseCapDraft(draft: string): number | null {
   const trimmed = draft.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
+  if (!/^\d+$/.test(trimmed)) {
+    return null;
+  }
   const cap = Number.parseInt(trimmed, 10);
   return cap <= MAX_DAILY_CAP ? cap : null;
 }
@@ -99,7 +103,9 @@ export default function GymSettingsPanel() {
 
   const setDailyCap = useMutation({
     mutationFn: async (next: number) => {
-      if (!token) throw new Error('Not authenticated');
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
       const client = createGraphQLHttpClient(token);
       await client.request(SET_COMMUNITY_SETTING, {
         input: { scope: SCOPE, scopeKey: SCOPE_KEY, key: DAILY_CAP_KEY, value: String(next) },
@@ -118,7 +124,9 @@ export default function GymSettingsPanel() {
       // The query is gated on `enabled: !!token`, but a mutation has no such
       // gate — a toggle fired after the session expired would otherwise hand a
       // null token to the client. Fail loudly into the error path instead.
-      if (!token) throw new Error('Not authenticated');
+      if (!token) {
+        throw new Error('Not authenticated');
+      }
       const client = createGraphQLHttpClient(token);
       await client.request(SET_COMMUNITY_SETTING, {
         input: { scope: SCOPE, scopeKey: SCOPE_KEY, key: AUTO_APPROVE_KEY, value: next ? '1' : '0' },
@@ -209,7 +217,9 @@ export default function GymSettingsPanel() {
           component="form"
           onSubmit={(event: React.FormEvent) => {
             event.preventDefault();
-            if (canSaveCap && draftValue !== null) setDailyCap.mutate(draftValue);
+            if (canSaveCap && draftValue !== null) {
+              setDailyCap.mutate(draftValue);
+            }
           }}
           sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, flexWrap: 'wrap', mt: 2.5 }}
         >

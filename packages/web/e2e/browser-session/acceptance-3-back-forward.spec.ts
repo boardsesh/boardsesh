@@ -43,7 +43,9 @@ async function backAfterSwitch(page: Page, other: Page, path: string, a: SeededA
   await markDocument(page);
   await page.evaluate(() => {
     window.addEventListener('pageshow', (event) => {
-      if (event.persisted) (window as unknown as { __restored?: boolean }).__restored = true;
+      if (event.persisted) {
+        (window as unknown as { __restored?: boolean }).__restored = true;
+      }
     });
   });
   await page.goto(`${WWW_ORIGIN}/about`);
@@ -51,7 +53,9 @@ async function backAfterSwitch(page: Page, other: Page, path: string, a: SeededA
   await expectSessionReadNames(other, b);
   const sessionReads: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/api/auth/session') sessionReads.push(request.method());
+    if (new URL(request.url()).pathname === '/api/auth/session') {
+      sessionReads.push(request.method());
+    }
   });
   await page.goBack({ waitUntil: 'commit' });
   const restored = await page

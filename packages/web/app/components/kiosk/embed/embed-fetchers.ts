@@ -61,13 +61,17 @@ async function fetchEmbedGraphQL<ResponseData, Entity>(
       signal: AbortSignal.timeout(SSR_BACKEND_FETCH_TIMEOUT_MS),
       next: { revalidate: EMBED_REVALIDATE_SECONDS },
     });
-    if (!response.ok) return { status: 'error' };
+    if (!response.ok) {
+      return { status: 'error' };
+    }
     const payload = (await response.json()) as { data?: ResponseData | null; errors?: unknown[] };
     if (payload.data === undefined || payload.data === null || (payload.errors?.length ?? 0) > 0) {
       return { status: 'error' };
     }
     const entity = readEntity(payload.data);
-    if (entity === undefined) return { status: 'error' };
+    if (entity === undefined) {
+      return { status: 'error' };
+    }
     return { status: 'ok', entity };
   } catch {
     return { status: 'error' };

@@ -40,7 +40,9 @@ export default function FollowingAscentsFeed({ onFindClimbers }: FollowingAscent
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage, _allPages, lastPageParam) => {
-      if (!lastPage.hasMore) return undefined;
+      if (!lastPage.hasMore) {
+        return undefined;
+      }
       return lastPageParam + lastPage.items.length;
     },
     enabled: isAuthenticated && !!token,

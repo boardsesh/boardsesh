@@ -27,8 +27,9 @@ function isRecord(candidate: unknown): candidate is Record<string, unknown> {
 }
 
 function assertPrivacyResponse(response: unknown): void {
-  if (!isRecord(response) || response.errors !== undefined || !isRecord(response.data))
+  if (!isRecord(response) || response.errors !== undefined || !isRecord(response.data)) {
     throw new Error('Invalid response');
+  }
   const settings = response.data.privacySettings;
   if (
     !isRecord(settings) ||
@@ -38,8 +39,9 @@ function assertPrivacyResponse(response: unknown): void {
     !Number.isSafeInteger(settings.privacyRevision) ||
     typeof settings.defaultSessionAudience !== 'string' ||
     !['public', 'followers', 'only_me', 'unlisted', 'invite_only'].includes(settings.defaultSessionAudience)
-  )
+  ) {
     throw new Error('Incomplete current privacy response');
+  }
 }
 
 export interface PrivacyRefreshOptions {
@@ -60,8 +62,9 @@ export async function recordIosCampaignPrivacy(
   try {
     const basePath = resolve(options.baseDirectory);
     const outputPath = resolve(options.outputDirectory);
-    if (outputPath === basePath || outputPath.startsWith(`${basePath}${sep}`))
+    if (outputPath === basePath || outputPath.startsWith(`${basePath}${sep}`)) {
       throw new Error('Output must be separate from the original campaign');
+    }
     const pinFiles = [IOS_CAMPAIGN_FIXTURE_REFERENCE, FIXTURE_SNAPSHOT_REFERENCE];
     const originalPins = pinFiles.map((filename) => readFileSync(filename));
     const originalManifest = readFileSync(join(options.baseDirectory, 'manifest.json'));
@@ -77,8 +80,9 @@ export async function recordIosCampaignPrivacy(
       !base.capture?.sharedSessionId ||
       base.capture.boards.length !== 7 ||
       base.capture.cpp
-    )
+    ) {
       throw new Error('Invalid base or account');
+    }
     createFixtureSnapshotArchive(options.baseDirectory);
     const originalFiles = new Map<string, Buffer>([['manifest.json', originalManifest]]);
     for (const entry of base.graphql) {
@@ -92,29 +96,38 @@ export async function recordIosCampaignPrivacy(
         key.documentHash !== entry.documentHash ||
         key.variablesHash !== entry.variablesHash ||
         fixture.status !== 200
-      )
+      ) {
         throw new Error('Original fixture identity is invalid');
+      }
       originalFiles.set(entry.file, bytes);
     }
     for (const entry of base.static) {
       const bytes = readFileSync(join(options.baseDirectory, entry.file));
-      if (bytes.length !== entry.bytes) throw new Error('Original static fixture is invalid');
+      if (bytes.length !== entry.bytes) {
+        throw new Error('Original static fixture is invalid');
+      }
       originalFiles.set(entry.file, bytes);
     }
     function assertOriginalsUnchanged(): void {
-      for (const [file, bytes] of originalFiles)
-        if (!readFileSync(join(options.baseDirectory, file)).equals(bytes))
+      for (const [file, bytes] of originalFiles) {
+        if (!readFileSync(join(options.baseDirectory, file)).equals(bytes)) {
           throw new Error('Original campaign changed');
-      for (const [index, filename] of pinFiles.entries())
-        if (!readFileSync(filename).equals(originalPins[index])) throw new Error('Committed fixture pin changed');
+        }
+      }
+      for (const [index, filename] of pinFiles.entries()) {
+        if (!readFileSync(filename).equals(originalPins[index])) {
+          throw new Error('Committed fixture pin changed');
+        }
+      }
     }
     const currentKey = graphqlFixtureKey(
       { operationName: OPERATION, query: GET_PRIVACY_SETTINGS, variables: {} },
       (text) => snapshotHash(Buffer.from(text)),
     );
     const originals = base.graphql.filter((entry) => entry.operationName === OPERATION);
-    if (originals.length !== 1 || originals[0].variablesHash !== currentKey.variablesHash)
+    if (originals.length !== 1 || originals[0].variablesHash !== currentKey.variablesHash) {
       throw new Error('Expected one recorded privacy response');
+    }
     const original = originals[0];
     const originalBytes = readFileSync(join(options.baseDirectory, original.file));
     const originalFixture = JSON.parse(originalBytes.toString('utf8')) as GraphqlFixtureFile;
@@ -153,8 +166,9 @@ export async function recordIosCampaignPrivacy(
         identity.accountEmail !== base.accountEmail ||
         identity.upstream !== base.upstream ||
         identity.flow !== base.flow
-      )
+      ) {
         throw new Error('Authentication did not verify the original account');
+      }
       stage = 'Record the genuine current PrivacySettings response';
       const response = await fetch(`${origin}/graphql`, {
         method: 'POST',
@@ -162,11 +176,14 @@ export async function recordIosCampaignPrivacy(
         body: JSON.stringify({ operationName: OPERATION, query: GET_PRIVACY_SETTINGS, variables: {} }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
-      if (!response.ok) throw new Error('Upstream failed');
+      if (!response.ok) {
+        throw new Error('Upstream failed');
+      }
       actualResponse = await response.json();
       assertPrivacyResponse(actualResponse);
-      if (recorder.stats().recorded !== 1 || recorder.stats().redacted !== 0)
+      if (recorder.stats().recorded !== 1 || recorder.stats().redacted !== 0) {
         throw new Error('Expected exactly one safe recorded response');
+      }
     } finally {
       await recorder.close();
     }
@@ -182,8 +199,9 @@ export async function recordIosCampaignPrivacy(
       extension.accountUserId !== base.accountUserId ||
       extension.accountEmail !== base.accountEmail ||
       extension.flow !== base.flow
-    )
+    ) {
       throw new Error('Unexpected recording coverage');
+    }
     const fresh = extension.graphql[0];
     const freshBytes = readFileSync(join(extensionDirectory, fresh.file));
     const freshFixture = JSON.parse(freshBytes.toString('utf8')) as GraphqlFixtureFile;
@@ -203,8 +221,9 @@ export async function recordIosCampaignPrivacy(
       !Number.isFinite(Date.parse(freshFixture.recordedAt)) ||
       !Number.isFinite(Date.parse(originalFixture.recordedAt)) ||
       Date.parse(freshFixture.recordedAt) <= Date.parse(originalFixture.recordedAt)
-    )
+    ) {
       throw new Error('Recording does not prove a genuine newer response');
+    }
     if (
       mergeRecordings([
         '--out',
@@ -214,8 +233,9 @@ export async function recordIosCampaignPrivacy(
         options.baseDirectory,
         extensionDirectory,
       ]) !== 0
-    )
+    ) {
       throw new Error('Merge failed');
+    }
     const candidate = readScreenshotFixtureManifest(mergedDirectory);
     if (
       !candidate ||
@@ -240,12 +260,16 @@ export async function recordIosCampaignPrivacy(
       Date.parse(candidate.frozenNow) < Date.parse(base.frozenNow) ||
       Date.parse(candidate.frozenNow) < Date.parse(freshFixture.recordedAt) ||
       !readFileSync(join(mergedDirectory, original.file)).equals(freshBytes)
-    )
+    ) {
       throw new Error('Candidate changed campaign provenance or failed to replace privacy');
+    }
     for (const entry of [...base.graphql, ...base.static]) {
-      if (entry.file === original.file) continue;
-      if (!originalFiles.get(entry.file)?.equals(readFileSync(join(mergedDirectory, entry.file))))
+      if (entry.file === original.file) {
+        continue;
+      }
+      if (!originalFiles.get(entry.file)?.equals(readFileSync(join(mergedDirectory, entry.file)))) {
         throw new Error('Candidate changed an unrelated recording');
+      }
     }
 
     stage = 'Validate current PrivacySettings replay and candidate integrity';
@@ -271,8 +295,9 @@ export async function recordIosCampaignPrivacy(
         canonicalJson(replayed) !== canonicalJson(actualResponse) ||
         replay.stats().hits !== 1 ||
         replay.stats().misses !== 0
-      )
+      ) {
         throw new Error('Current document did not replay its actual recorded response');
+      }
     } finally {
       await replay.close();
     }
@@ -316,10 +341,12 @@ export async function recordIosCampaignPrivacy(
 }
 
 export async function main(): Promise<void> {
-  if (process.argv.slice(2).length || !process.env.RUNNER_TEMP)
+  if (process.argv.slice(2).length || !process.env.RUNNER_TEMP) {
     throw new PrivacyRefreshError('This fixed CI helper accepts no arguments and requires RUNNER_TEMP.');
-  if (process.env.GITHUB_REF !== 'refs/heads/main')
+  }
+  if (process.env.GITHUB_REF !== 'refs/heads/main') {
     throw new PrivacyRefreshError('This fixed CI helper requires the protected main workflow.');
+  }
   let baseDirectory: string;
   try {
     baseDirectory = await ensureScreenshotFixtures(readFixtureSnapshotReference(IOS_CAMPAIGN_FIXTURE_REFERENCE));
@@ -335,7 +362,7 @@ export async function main(): Promise<void> {
   console.log(JSON.stringify(result.proof));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   void main().catch((error: unknown) => {
     console.error(
       error instanceof PrivacyRefreshError
@@ -344,3 +371,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
     );
     process.exitCode = 1;
   });
+}

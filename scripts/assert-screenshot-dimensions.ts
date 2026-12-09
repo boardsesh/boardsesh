@@ -107,10 +107,14 @@ export const ACCEPTED_SIZES_BY_FILENAME: Record<string, readonly FilenameSizeRul
 /** The sizes a file in `deviceSlug` may have, or a reason it has no valid size at all. */
 export function acceptedSizesForFile(deviceSlug: string, fileName: string): readonly Dimensions[] | string {
   const rules = ACCEPTED_SIZES_BY_FILENAME[deviceSlug];
-  if (!rules) return ACCEPTED_SIZES[deviceSlug] ?? `no accepted-size list for device "${deviceSlug}"`;
+  if (!rules) {
+    return ACCEPTED_SIZES[deviceSlug] ?? `no accepted-size list for device "${deviceSlug}"`;
+  }
   const baseName = fileName.slice(fileName.lastIndexOf('/') + 1);
   const matching = rules.filter((rule) => rule.pattern.test(baseName));
-  if (matching.length !== 1) return `matches ${matching.length} filename size rules for device "${deviceSlug}"`;
+  if (matching.length !== 1) {
+    return `matches ${matching.length} filename size rules for device "${deviceSlug}"`;
+  }
   return matching[0].sizes;
 }
 
@@ -271,7 +275,9 @@ export function findScreenshotTreeOffenders(tree: ScreenshotTree): Offender[] {
 
   for (const expectedLocale of EXPECTED_APP_STORE_LOCALES) {
     const devices = tree[expectedLocale];
-    if (!devices) continue;
+    if (!devices) {
+      continue;
+    }
     const deviceNames = sortedKeys(devices);
     if (deviceNames.length === 0) {
       offenders.push({ file: expectedLocale, reason: 'contains no device screenshot folders' });
@@ -391,7 +397,9 @@ function readAppleScreenshotTree(): { tree: ScreenshotTree; pngCount: number } |
 
 function validateAppleScreenshots(): number {
   const screenshotTree = readAppleScreenshotTree();
-  if (!screenshotTree) return 1;
+  if (!screenshotTree) {
+    return 1;
+  }
 
   if (screenshotTree.pngCount === 0) {
     console.error(`${LOG} FAILED: no screenshots found under ${APPLE_SHOTS_DIR}.`);
@@ -464,7 +472,9 @@ function main(argv: readonly string[] = process.argv.slice(2)): number {
   const platforms: Array<'ios' | 'android'> = platform === 'all' ? ['ios', 'android'] : [platform];
   for (const selectedPlatform of platforms) {
     const status = selectedPlatform === 'ios' ? validateAppleScreenshots() : validateGooglePlayScreenshots();
-    if (status !== 0) return status;
+    if (status !== 0) {
+      return status;
+    }
   }
   return 0;
 }

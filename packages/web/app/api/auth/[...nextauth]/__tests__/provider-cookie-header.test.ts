@@ -49,7 +49,9 @@ const providerCalls: ProviderCall[] = [
 
 function call({ method, path, route }: ProviderCall, cookie: string | null): Promise<Response> {
   const headers = new Headers();
-  if (cookie !== null) headers.set('Cookie', cookie);
+  if (cookie !== null) {
+    headers.set('Cookie', cookie);
+  }
   const isCallback = route[0] === 'callback';
   let url = `${origin}${path}`;
   let body: URLSearchParams | undefined;

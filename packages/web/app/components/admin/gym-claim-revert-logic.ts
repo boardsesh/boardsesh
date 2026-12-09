@@ -24,12 +24,16 @@ type GraphqlErrorLike = { extensions?: { code?: unknown } | null };
 
 /** The first `extensions.code` on a graphql-request error, read the way the queue above reads its own. */
 export function graphqlErrorCode(error: unknown): string | null {
-  if (!error || typeof error !== 'object') return null;
+  if (!error || typeof error !== 'object') {
+    return null;
+  }
   const response = (error as { response?: { errors?: GraphqlErrorLike[] } }).response;
   const graphqlErrors = Array.isArray(response?.errors) ? response.errors : [];
   for (const graphqlError of graphqlErrors) {
     const code = graphqlError.extensions?.code;
-    if (typeof code === 'string') return code;
+    if (typeof code === 'string') {
+      return code;
+    }
   }
   return null;
 }
@@ -44,7 +48,9 @@ export function revertRefusal(error: unknown): GymClaimRevertRefusal {
  * nothing. Anything else is ignored rather than sent to the server.
  */
 export function parseRevertParam(raw: string | string[] | undefined): string | null {
-  if (typeof raw !== 'string') return null;
+  if (typeof raw !== 'string') {
+    return null;
+  }
   const trimmed = raw.trim();
   return /^[1-9]\d{0,18}$/.test(trimmed) ? trimmed : null;
 }

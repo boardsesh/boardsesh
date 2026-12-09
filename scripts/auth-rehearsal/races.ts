@@ -7,7 +7,9 @@ import type { RehearsalWorker } from './processes';
 import { keyedReference, RehearsalSafetyError } from './target-guard';
 
 function ensure(condition: unknown, code: string): asserts condition {
-  if (!condition) throw new RehearsalSafetyError(code);
+  if (!condition) {
+    throw new RehearsalSafetyError(code);
+  }
 }
 async function socket(port: number, credential: string) {
   const connection = new WebSocket(`ws://127.0.0.1:${port}/graphql`, 'graphql-transport-ws');
@@ -20,21 +22,28 @@ async function socket(port: number, credential: string) {
   connection.on('message', (frame) => {
     const buffer = Array.isArray(frame) ? Buffer.concat(frame) : Buffer.isBuffer(frame) ? frame : Buffer.from(frame);
     const message: unknown = JSON.parse(buffer.toString('utf8'));
-    if (message && typeof message === 'object' && 'type' in message && message.type === 'connection_ack')
+    if (message && typeof message === 'object' && 'type' in message && message.type === 'connection_ack') {
       acknowledged = true;
+    }
   });
   const deadline = Date.now() + 5000;
-  while (connection.readyState === WebSocket.CONNECTING && Date.now() < deadline) await pause(10);
+  while (connection.readyState === WebSocket.CONNECTING && Date.now() < deadline) {
+    await pause(10);
+  }
   ensure(connection.readyState === WebSocket.OPEN, 'OWNED_WS_OPEN_FAILED');
   connection.send(JSON.stringify({ type: 'connection_init', payload: { authToken: credential } }));
   return {
     async admitted() {
-      while (!acknowledged && closedCode === undefined && Date.now() < deadline) await pause(10);
+      while (!acknowledged && closedCode === undefined && Date.now() < deadline) {
+        await pause(10);
+      }
       ensure(acknowledged, 'OWNED_WS_ACK_REQUIRED');
     },
     async denied() {
       const closeDeadline = Date.now() + 5000;
-      while (closedCode === undefined && Date.now() < closeDeadline) await pause(10);
+      while (closedCode === undefined && Date.now() < closeDeadline) {
+        await pause(10);
+      }
       ensure(closedCode === 4401, 'OWNED_WS_CUTOFF_REQUIRED');
     },
     close() {

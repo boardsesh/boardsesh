@@ -62,7 +62,9 @@ export function DirectoryPagination({
   labels,
 }: DirectoryPaginationProps) {
   const totalPages = Math.min(maxPages, Math.ceil(totalCount / pageSize));
-  if (totalPages <= 1) return null;
+  if (totalPages <= 1) {
+    return null;
+  }
 
   // The route validates its page before rendering, so controls match the URL.
   const pages = paginationWindow(currentPage, totalPages);

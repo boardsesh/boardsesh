@@ -149,7 +149,9 @@ export default function GymDirectoryNearMe({
     return () => window.removeEventListener('popstate', restoreView);
   }, []);
   useEffect(() => {
-    if (!revealMapRef.current) return;
+    if (!revealMapRef.current) {
+      return;
+    }
     revealMapRef.current = false;
     if (mapOpen) {
       mapContainerRef.current?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'auto' });
@@ -159,8 +161,11 @@ export default function GymDirectoryNearMe({
     const nextMapOpen = !mapOpen;
     revealMapRef.current = nextMapOpen;
     const nextUrl = new URL(window.location.href);
-    if (nextMapOpen) nextUrl.searchParams.set('view', 'map');
-    else nextUrl.searchParams.delete('view');
+    if (nextMapOpen) {
+      nextUrl.searchParams.set('view', 'map');
+    } else {
+      nextUrl.searchParams.delete('view');
+    }
     window.history.replaceState(window.history.state, '', nextUrl);
     setMapOpen(nextMapOpen);
   };
@@ -261,9 +266,13 @@ export default function GymDirectoryNearMe({
   const reportedSearchesRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!showingNearMeResults) return;
+    if (!showingNearMeResults) {
+      return;
+    }
     const signature = `${boardFilterKey}|${searchQuery.length}|${radiusKm}|${nearMeData.totalCount}`;
-    if (reportedSearchesRef.current.has(signature)) return;
+    if (reportedSearchesRef.current.has(signature)) {
+      return;
+    }
     reportedSearchesRef.current.add(signature);
 
     trackGymFunnelEvent(

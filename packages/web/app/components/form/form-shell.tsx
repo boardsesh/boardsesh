@@ -76,9 +76,13 @@ export function FormShell({ onSubmit, component = 'form', error, maxWidth = 640,
  * Returns the focused element, or `null` if nothing was invalid.
  */
 export function focusFirstInvalid(formEl: HTMLElement | null | undefined): HTMLElement | null {
-  if (!formEl) return null;
+  if (!formEl) {
+    return null;
+  }
   const invalid = formEl.querySelector<HTMLElement>('[aria-invalid="true"]');
-  if (!invalid) return null;
+  if (!invalid) {
+    return null;
+  }
   invalid.focus();
   if (typeof invalid.scrollIntoView === 'function') {
     invalid.scrollIntoView({ block: 'center' });
@@ -99,6 +103,8 @@ export function focusFirstInvalid(formEl: HTMLElement | null | undefined): HTMLE
  * lands — don't wrap validation errors in a transition.
  */
 export function focusFirstInvalidAfterRender(formId: string): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') {
+    return;
+  }
   requestAnimationFrame(() => focusFirstInvalid(document.getElementById(formId)));
 }

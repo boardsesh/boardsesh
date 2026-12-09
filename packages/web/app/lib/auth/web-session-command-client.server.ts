@@ -84,11 +84,15 @@ export function createWebSessionCommandClient(
         const command = { ...metadata(), operation: 'access' as const, payload: { presented } };
         const response = await transport.post(WEB_SESSION_COMMAND_PATHS.access, command);
         const reply = webSessionAccessReplySchema.parse(response.body);
-        if (reply.requestId !== command.requestId || webSessionReplyStatus(reply) !== response.status)
+        if (reply.requestId !== command.requestId || webSessionReplyStatus(reply) !== response.status) {
           throw new AuthBackendUnavailableError();
-        if (reply.outcome === 'active') return { status: 'active', grant: reply };
-        if (reply.outcome === 'unauthenticated')
+        }
+        if (reply.outcome === 'active') {
+          return { status: 'active', grant: reply };
+        }
+        if (reply.outcome === 'unauthenticated') {
           return { status: reply.reason === 'no_session' ? 'no-session' : 'bridge-required' };
+        }
         throw new AuthBackendUnavailableError();
       } catch {
         throw new AuthBackendUnavailableError();
@@ -99,10 +103,15 @@ export function createWebSessionCommandClient(
         const command = { ...metadata(), operation: 'bridge' as const, payload: { credential } };
         const response = await transport.post(WEB_SESSION_COMMAND_PATHS.bridge, command);
         const reply = webSessionBridgeReplySchema.parse(response.body);
-        if (reply.requestId !== command.requestId || webSessionReplyStatus(reply) !== response.status)
+        if (reply.requestId !== command.requestId || webSessionReplyStatus(reply) !== response.status) {
           throw new AuthBackendUnavailableError();
-        if (reply.outcome === 'bridged') return { status: 'bridged', session: reply };
-        if (reply.outcome === 'denied') return { status: 'denied' };
+        }
+        if (reply.outcome === 'bridged') {
+          return { status: 'bridged', session: reply };
+        }
+        if (reply.outcome === 'denied') {
+          return { status: 'denied' };
+        }
         throw new AuthBackendUnavailableError();
       } catch {
         throw new AuthBackendUnavailableError();
@@ -113,10 +122,15 @@ export function createWebSessionCommandClient(
         const command = { ...metadata(), operation: 'session' as const, payload: { presented } };
         const response = await transport.post(WEB_SESSION_COMMAND_PATHS.session, command);
         const reply = webSessionReadReplySchema.parse(response.body);
-        if (reply.requestId !== command.requestId || webSessionReplyStatus(reply) !== response.status)
+        if (reply.requestId !== command.requestId || webSessionReplyStatus(reply) !== response.status) {
           throw new AuthBackendUnavailableError();
-        if (reply.outcome === 'active') return { status: 'active', session: reply };
-        if (reply.outcome === 'unauthenticated') return { status: 'signed-out' };
+        }
+        if (reply.outcome === 'active') {
+          return { status: 'active', session: reply };
+        }
+        if (reply.outcome === 'unauthenticated') {
+          return { status: 'signed-out' };
+        }
         throw new AuthBackendUnavailableError();
       } catch {
         throw new AuthBackendUnavailableError();
@@ -131,9 +145,12 @@ export function createWebSessionCommandClient(
         };
         const response = await transport.post(WEB_SESSION_COMMAND_PATHS.signout, command);
         const reply = webSessionSignOutReplySchema.parse(response.body);
-        if (reply.requestId !== command.requestId || webSessionReplyStatus(reply) !== response.status)
+        if (reply.requestId !== command.requestId || webSessionReplyStatus(reply) !== response.status) {
           throw new AuthBackendUnavailableError();
-        if (reply.outcome === 'signed_out' || reply.outcome === 'identity_changed') return reply.outcome;
+        }
+        if (reply.outcome === 'signed_out' || reply.outcome === 'identity_changed') {
+          return reply.outcome;
+        }
         throw new AuthBackendUnavailableError();
       } catch {
         throw new AuthBackendUnavailableError();

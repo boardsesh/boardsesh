@@ -195,7 +195,9 @@ export class DiscordClient implements DiscordSource, DiscordWriter {
     // absurd value would otherwise stall the whole job on one header.
     if (response.headers.get('x-ratelimit-remaining') === '0') {
       const resetAfter = Number(response.headers.get('x-ratelimit-reset-after') ?? '0');
-      if (resetAfter > 0) await this.sleep(Math.min(resetAfter, MAX_RATE_LIMIT_SLEEP_SECONDS) * 1000);
+      if (resetAfter > 0) {
+        await this.sleep(Math.min(resetAfter, MAX_RATE_LIMIT_SLEEP_SECONDS) * 1000);
+      }
     }
 
     return response;
@@ -235,7 +237,9 @@ export class DiscordClient implements DiscordSource, DiscordWriter {
       const messages = await this.getJson<DiscordMessage[]>(
         `/channels/${channelId}/messages?limit=${PAGE_LIMIT}&after=${after}`,
       );
-      if (messages.length === 0) break;
+      if (messages.length === 0) {
+        break;
+      }
       collected.push(...messages);
 
       // Snowflakes sort lexically only at equal length, so compare numerically.
@@ -244,7 +248,9 @@ export class DiscordClient implements DiscordSource, DiscordWriter {
         after,
       );
 
-      if (messages.length < PAGE_LIMIT) break;
+      if (messages.length < PAGE_LIMIT) {
+        break;
+      }
       if (page === maxPages - 1) {
         this.logger.warn(
           `[discord-feedback] channel ${channelId} still full at page ${maxPages} — raise --max-pages if this recurs`,
@@ -415,7 +421,9 @@ export class GitHubIssueClient implements IssueSink {
       items?: Array<{ number: number; html_url: string }>;
     };
     const hit = payload.items?.[0];
-    if (!hit || (payload.total_count ?? 0) === 0) return null;
+    if (!hit || (payload.total_count ?? 0) === 0) {
+      return null;
+    }
     return { number: hit.number, htmlUrl: hit.html_url };
   }
 
@@ -427,7 +435,9 @@ export class GitHubIssueClient implements IssueSink {
    */
   async ensureLabels(labels: string[]): Promise<void> {
     for (const label of labels) {
-      if (this.ensuredLabels.has(label)) continue;
+      if (this.ensuredLabels.has(label)) {
+        continue;
+      }
       this.ensuredLabels.add(label);
       try {
         await this.githubFetch(`/repos/${this.owner}/${this.repository}/labels`, {
@@ -485,7 +495,9 @@ export class GitHubIssueClient implements IssueSink {
   }
 
   private async ensureAttachmentRelease(): Promise<number> {
-    if (this.releaseId != null) return this.releaseId;
+    if (this.releaseId != null) {
+      return this.releaseId;
+    }
     try {
       const response = await this.githubFetch(
         `/repos/${this.owner}/${this.repository}/releases/tags/${this.attachmentReleaseTag}`,
@@ -496,7 +508,9 @@ export class GitHubIssueClient implements IssueSink {
     } catch (error) {
       // Only "it isn't there yet" means create it. A 5xx or an auth failure must
       // surface as itself rather than being reported as a freshly created release.
-      if (!(error instanceof GitHubApiError && error.status === 404)) throw error;
+      if (!(error instanceof GitHubApiError && error.status === 404)) {
+        throw error;
+      }
 
       const response = await this.githubFetch(`/repos/${this.owner}/${this.repository}/releases`, {
         method: 'POST',
@@ -572,7 +586,9 @@ export async function collectFeedback(
     threadId: string | null,
     threadMessages: DiscordMessage[],
   ) => {
-    if (collected.has(message.id)) return;
+    if (collected.has(message.id)) {
+      return;
+    }
     if (collected.size >= options.maxMessages) {
       // Leave it unreacted so the next run picks it up; a backlog drains
       // gradually instead of dumping every issue at once.
@@ -593,8 +609,12 @@ export async function collectFeedback(
   };
 
   const usable = (message: DiscordMessage, cutoff: number): boolean => {
-    if (!isCollectableMessage(message, selfUserId)) return false;
-    if (hasReactionFromMe(message, options.processedEmoji)) return false;
+    if (!isCollectableMessage(message, selfUserId)) {
+      return false;
+    }
+    if (hasReactionFromMe(message, options.processedEmoji)) {
+      return false;
+    }
     const at = message.timestamp ? Date.parse(message.timestamp) : timestampFromSnowflake(message.id);
     return at >= cutoff;
   };
@@ -603,7 +623,9 @@ export async function collectFeedback(
     message: DiscordMessage,
   ): Promise<{ threadId: string | null; messages: DiscordMessage[] }> => {
     const threadId = message.thread?.id ?? null;
-    if (!threadId) return { threadId: null, messages: [] };
+    if (!threadId) {
+      return { threadId: null, messages: [] };
+    }
     try {
       const messages = await source.listThreadMessages(threadId, THREAD_MESSAGE_LIMIT);
       if (messages.length >= THREAD_MESSAGE_LIMIT) {
@@ -624,7 +646,9 @@ export async function collectFeedback(
     );
   }
   for (const channelId of options.feedbackChannelIds) {
-    if (excluded.has(channelId)) continue;
+    if (excluded.has(channelId)) {
+      continue;
+    }
     const messages = await source.listChannelMessages(
       channelId,
       snowflakeForTimestamp(feedbackCutoff),
@@ -632,9 +656,15 @@ export async function collectFeedback(
     );
     for (const message of messages) {
       seenCount += 1;
-      if (!message.content && (message.attachments ?? []).length === 0) emptyContentCount += 1;
-      if (!usable(message, feedbackCutoff)) continue;
-      if (isLikelyNoise(message.content ?? '')) continue;
+      if (!message.content && (message.attachments ?? []).length === 0) {
+        emptyContentCount += 1;
+      }
+      if (!usable(message, feedbackCutoff)) {
+        continue;
+      }
+      if (isLikelyNoise(message.content ?? '')) {
+        continue;
+      }
       const thread = await readThread(message);
       add(message, 'feedback-channel', thread.threadId, thread.messages);
     }
@@ -642,7 +672,9 @@ export async function collectFeedback(
 
   // Pass B — trigger reactions anywhere else the bot can see.
   for (const channel of channels) {
-    if (feedbackChannels.has(channel.id) || excluded.has(channel.id)) continue;
+    if (feedbackChannels.has(channel.id) || excluded.has(channel.id)) {
+      continue;
+    }
     let messages: DiscordMessage[];
     try {
       messages = await source.listChannelMessages(channel.id, snowflakeForTimestamp(reactionCutoff), options.maxPages);
@@ -656,9 +688,15 @@ export async function collectFeedback(
     }
     for (const message of messages) {
       seenCount += 1;
-      if (!message.content && (message.attachments ?? []).length === 0) emptyContentCount += 1;
-      if (!hasReactionByAnyone(message, options.triggerEmoji)) continue;
-      if (!usable(message, reactionCutoff)) continue;
+      if (!message.content && (message.attachments ?? []).length === 0) {
+        emptyContentCount += 1;
+      }
+      if (!hasReactionByAnyone(message, options.triggerEmoji)) {
+        continue;
+      }
+      if (!usable(message, reactionCutoff)) {
+        continue;
+      }
       // No isLikelyNoise() here on purpose: someone deliberately reacted, and
       // that human signal outranks a length heuristic.
       const thread = await readThread(message);
@@ -676,7 +714,9 @@ export async function collectFeedback(
     logger.warn(`[discord-feedback] could not list active threads, skipping the thread pass: ${String(error)}`);
   }
   for (const thread of threads) {
-    if (!thread.parent_id || excluded.has(thread.parent_id)) continue;
+    if (!thread.parent_id || excluded.has(thread.parent_id)) {
+      continue;
+    }
     let threadMessages: DiscordMessage[];
     try {
       threadMessages = await source.listThreadMessages(thread.id, THREAD_MESSAGE_LIMIT);
@@ -689,12 +729,20 @@ export async function collectFeedback(
     const triggered = threadMessages.some((message) =>
       containsTriggerKeyword(message.content ?? '', options.triggerKeywords),
     );
-    if (!triggered) continue;
+    if (!triggered) {
+      continue;
+    }
 
     const parent = await source.getMessage(thread.parent_id, thread.id);
-    if (!parent) continue;
-    if (!isCollectableMessage(parent, selfUserId)) continue;
-    if (hasReactionFromMe(parent, options.processedEmoji)) continue;
+    if (!parent) {
+      continue;
+    }
+    if (!isCollectableMessage(parent, selfUserId)) {
+      continue;
+    }
+    if (hasReactionFromMe(parent, options.processedEmoji)) {
+      continue;
+    }
     // No isLikelyNoise() on the parent here, deliberately. In a keyword thread
     // the report usually lives in the replies — the parent is often a screenshot
     // or a one-liner — so filtering on the parent would drop the very reports
@@ -753,14 +801,22 @@ async function downloadAttachments(
 ): Promise<string[]> {
   const urls: string[] = [];
   for (const attachment of message.attachments) {
-    if (attachment.size != null && attachment.size > MAX_ATTACHMENT_BYTES) continue;
+    if (attachment.size != null && attachment.size > MAX_ATTACHMENT_BYTES) {
+      continue;
+    }
     try {
       const response = await deps.fetcher(attachment.url);
-      if (!response.ok) continue;
+      if (!response.ok) {
+        continue;
+      }
       const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.byteLength > MAX_ATTACHMENT_BYTES) continue;
+      if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
+        continue;
+      }
       const hosted = await deps.issueSink.uploadAttachment(attachment.filename, bytes, attachment.contentType);
-      if (hosted) urls.push(hosted);
+      if (hosted) {
+        urls.push(hosted);
+      }
     } catch (error) {
       deps.logger.warn(`[discord-feedback] attachment ${attachment.filename} failed: ${String(error)}`);
     }
@@ -804,7 +860,9 @@ export async function applyTriage(
 
   for (const decision of ordered) {
     const message = byId.get(decision.messageId);
-    if (!message) continue;
+    if (!message) {
+      continue;
+    }
 
     if (options.dryRun) {
       deps.logger.log(`[discord-feedback] (dry run) ${decision.verdict}: ${decision.title || message.messageId}`);
@@ -813,7 +871,9 @@ export async function applyTriage(
 
     try {
       const outcome = await applyOne(decision, message, options, result, filedUrlByMessageId, deps);
-      if (outcome) filedUrlByMessageId.set(decision.messageId, outcome);
+      if (outcome) {
+        filedUrlByMessageId.set(decision.messageId, outcome);
+      }
     } catch (error) {
       deps.logger.error(`[discord-feedback] failed on message ${decision.messageId}: ${String(error)}`);
     }
@@ -853,7 +913,9 @@ async function applyOne(
     await react();
     // Belt to validateTriageResult's braces: this string becomes a clickable
     // link the bot posts into Discord, so it must be a GitHub issue or nothing.
-    if (isGitHubIssueUrl(issueUrl)) await reply(buildReplyMessage({ kind: 'duplicate', issueUrl }));
+    if (isGitHubIssueUrl(issueUrl)) {
+      await reply(buildReplyMessage({ kind: 'duplicate', issueUrl }));
+    }
     result.duplicates += 1;
     return null;
   }

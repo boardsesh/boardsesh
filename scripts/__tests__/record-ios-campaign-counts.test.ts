@@ -88,7 +88,7 @@ function buildSources(): void {
     sharedSessionId: '00000000-0000-4000-8000-000000000101',
     boards: ['Kilter', 'Tension', 'MoonBoard', 'Woods', 'Decoy', 'Grasshopper', 'Spraywall'],
   };
-  for (const scope of [...PUBLIC_SCOPES, SPRAY_SCOPE])
+  for (const scope of [...PUBLIC_SCOPES, SPRAY_SCOPE]) {
     addFixture(
       baseDirectory,
       base,
@@ -104,6 +104,7 @@ function buildSources(): void {
         },
       },
     );
+  }
   addFixture(baseDirectory, base, 'GetProfile', 'query GetProfile { profile { id } }', {}, { data: { profile: null } });
   mkdirSync(join(baseDirectory, 'static'));
   writeFileSync(join(baseDirectory, 'static/photo.jpg'), 'original-photo');
@@ -172,7 +173,9 @@ beforeEach(async () => {
   });
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
   const address = upstream.address();
-  if (!address || typeof address === 'string') throw new Error('No upstream socket');
+  if (!address || typeof address === 'string') {
+    throw new Error('No upstream socket');
+  }
   const origin = `http://127.0.0.1:${address.port}`;
   const originalFetch = globalThis.fetch;
   vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
@@ -214,9 +217,19 @@ describe('bounded public count extension with immutable private owner evidence',
       readFileSync(join(result.exportDirectory, `ios-campaign-${result.reference.sha256}.json.gz`)),
       result.reference,
     );
-    for (const [file, bytes] of originalFiles) if (file !== 'manifest.json') expect(decoded.get(file)).toEqual(bytes);
-    for (const [file, bytes] of privateFiles) if (file !== 'manifest.json') expect(decoded.get(file)).toEqual(bytes);
-    for (const [file, bytes] of pins) expect(readFileSync(file)).toEqual(bytes);
+    for (const [file, bytes] of originalFiles) {
+      if (file !== 'manifest.json') {
+        expect(decoded.get(file)).toEqual(bytes);
+      }
+    }
+    for (const [file, bytes] of privateFiles) {
+      if (file !== 'manifest.json') {
+        expect(decoded.get(file)).toEqual(bytes);
+      }
+    }
+    for (const [file, bytes] of pins) {
+      expect(readFileSync(file)).toEqual(bytes);
+    }
     expect(result.proof).toMatchObject({
       unchangedGraphqlFiles: 8,
       unchangedStaticFiles: 1,
@@ -246,9 +259,15 @@ describe('bounded public count extension with immutable private owner evidence',
   ])('rejects %s before any public request', async (failure) => {
     const base = readScreenshotFixtureManifest(baseDirectory)!;
     const spray = readScreenshotFixtureManifest(sprayDirectory)!;
-    if (failure === 'foreign-account') spray.accountUserId = 'foreign-account';
-    if (failure === 'foreign-upstream') base.upstream = 'https://unapproved.example';
-    if (failure === 'changed-filter') base.graphql.splice(0, 1);
+    if (failure === 'foreign-account') {
+      spray.accountUserId = 'foreign-account';
+    }
+    if (failure === 'foreign-upstream') {
+      base.upstream = 'https://unapproved.example';
+    }
+    if (failure === 'changed-filter') {
+      base.graphql.splice(0, 1);
+    }
     if (failure === 'changed-private-scope' || failure === 'changed-owner-count') {
       const fixture = JSON.parse(
         readFileSync(join(sprayDirectory, spray.graphql[0].file), 'utf8'),
@@ -257,10 +276,12 @@ describe('bounded public count extension with immutable private owner evidence',
         const variables = fixture.variables as { input: Record<string, unknown> };
         variables.input.minGrade = 15;
         fixture.variables = variables;
-      } else fixture.response = { data: { searchClimbs: { totalCount: 0 } } };
+      } else {
+        fixture.response = { data: { searchClimbs: { totalCount: 0 } } };
+      }
       writeFileSync(join(sprayDirectory, spray.graphql[0].file), JSON.stringify(fixture));
     }
-    if (failure === 'existing-count')
+    if (failure === 'existing-count') {
       addFixture(
         baseDirectory,
         base,
@@ -269,6 +290,7 @@ describe('bounded public count extension with immutable private owner evidence',
         { input: inputFor(PUBLIC_SCOPES[0]) },
         { data: { searchClimbs: { totalCount: 100 } } },
       );
+    }
     writeFileSync(join(baseDirectory, 'manifest.json'), JSON.stringify(base));
     writeFileSync(join(sprayDirectory, 'manifest.json'), JSON.stringify(spray));
     refreshSourceArchives();
@@ -356,7 +378,9 @@ describe('bounded public count extension with immutable private owner evidence',
   it.each(['http-error', 'graphql-error', 'extra-field'])(
     'rejects %s without exporting a candidate',
     async (failure) => {
-      if (failure === 'http-error') graphqlStatus = 503;
+      if (failure === 'http-error') {
+        graphqlStatus = 503;
+      }
       responseOverride =
         failure === 'graphql-error'
           ? { data: { searchClimbs: { totalCount: 100 } }, errors: [{ message: 'failed' }] }
@@ -386,9 +410,9 @@ describe('bounded public count extension with immutable private owner evidence',
     async (changed) => {
       const corruptingFactory: typeof createScreenshotBackend = (options) => {
         if (options.mode === 'replay') {
-          if (changed === 'original-file')
+          if (changed === 'original-file') {
             writeFileSync(join(options.fixturesDir, 'static/photo.jpg'), 'changed photo!');
-          else {
+          } else {
             const manifest = readScreenshotFixtureManifest(options.fixturesDir)!;
             manifest.accountUserId = 'foreign-account';
             writeFileSync(join(options.fixturesDir, 'manifest.json'), JSON.stringify(manifest));
@@ -414,14 +438,22 @@ describe('bounded public count extension with immutable private owner evidence',
     const baseReference = { ...baseArchive.reference, url: 'https://example.com/original-base.gz' };
     const sprayReference = { ...sprayArchive.reference, url: 'https://example.com/spray.gz' };
     vi.mocked(snapshots.readFixtureSnapshotReference).mockImplementation((filename) => {
-      if (filename === snapshots.IOS_CAMPAIGN_FIXTURE_REFERENCE) return activeCandidate.reference;
-      if (filename?.endsWith('/campaign-counts-base.json')) return baseReference;
-      if (filename?.endsWith('/spray.json')) return sprayReference;
+      if (filename === snapshots.IOS_CAMPAIGN_FIXTURE_REFERENCE) {
+        return activeCandidate.reference;
+      }
+      if (filename?.endsWith('/campaign-counts-base.json')) {
+        return baseReference;
+      }
+      if (filename?.endsWith('/spray.json')) {
+        return sprayReference;
+      }
       throw new Error('Unexpected reference');
     });
     const fetchedReferences: string[] = [];
     vi.spyOn(snapshots, 'ensureScreenshotFixtures').mockImplementation(async (reference) => {
-      if (!reference) throw new Error('Expected explicit immutable reference');
+      if (!reference) {
+        throw new Error('Expected explicit immutable reference');
+      }
       fetchedReferences.push(reference.sha256);
       const original = reference.sha256 === baseReference.sha256;
       const sourceDirectory = original ? baseDirectory : sprayDirectory;

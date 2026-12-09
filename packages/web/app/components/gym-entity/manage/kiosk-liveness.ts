@@ -35,17 +35,25 @@ export type KioskLiveness =
  * negative age. Unparseable or null input is `never`.
  */
 export function bucketKioskLiveness(lastSeenAt: string | null, nowMs: number): KioskLiveness {
-  if (lastSeenAt === null) return { status: 'never' };
+  if (lastSeenAt === null) {
+    return { status: 'never' };
+  }
 
   const lastSeenMs = Date.parse(lastSeenAt);
-  if (Number.isNaN(lastSeenMs)) return { status: 'never' };
+  if (Number.isNaN(lastSeenMs)) {
+    return { status: 'never' };
+  }
 
   const elapsedMs = nowMs - lastSeenMs;
-  if (elapsedMs < KIOSK_LIVE_THRESHOLD_MS) return { status: 'live' };
+  if (elapsedMs < KIOSK_LIVE_THRESHOLD_MS) {
+    return { status: 'live' };
+  }
 
   if (elapsedMs < KIOSK_STALE_THRESHOLD_MS) {
     const minutes = Math.floor(elapsedMs / MS_PER_MINUTE);
-    if (minutes < 60) return { status: 'recent', unit: 'minutes', count: minutes };
+    if (minutes < 60) {
+      return { status: 'recent', unit: 'minutes', count: minutes };
+    }
     return { status: 'recent', unit: 'hours', count: Math.floor(elapsedMs / MS_PER_HOUR) };
   }
 

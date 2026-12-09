@@ -81,14 +81,18 @@ export function useAutoplayVideo({
 
   React.useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video) {
+      return;
+    }
     if (typeof IntersectionObserver === 'undefined') {
       setInView(true);
       return;
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) setInView(entry.isIntersecting);
+        for (const entry of entries) {
+          setInView(entry.isIntersecting);
+        }
       },
       { rootMargin, threshold },
     );
@@ -98,7 +102,9 @@ export function useAutoplayVideo({
 
   React.useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video) {
+      return;
+    }
     const markPlaying = () => setIsShowingVideo(true);
     // Not 'pause' (the paused frame should stay visible) and not 'ended' (a
     // looping video never fires it). 'emptied' and 'error' cover a source swap
@@ -116,7 +122,9 @@ export function useAutoplayVideo({
 
   React.useEffect(() => {
     const video = videoRef.current;
-    if (!enabled || !video || prefersReducedMotion === null) return;
+    if (!enabled || !video || prefersReducedMotion === null) {
+      return;
+    }
     if (prefersReducedMotion || !inView || userPaused) {
       video.pause();
       return;

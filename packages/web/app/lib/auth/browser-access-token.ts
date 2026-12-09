@@ -101,7 +101,9 @@ export function wsAuthTokenLifetime(expiresIn: unknown): number | undefined {
 
 /** Wait before the next attempt after `failures` refreshes in a row failed: 30 s, doubling, at most 5 minutes. */
 export function accessTokenBackoff(failures: number): number {
-  if (failures <= 0) return 0;
+  if (failures <= 0) {
+    return 0;
+  }
   return Math.min(MIN_ACCESS_TOKEN_REFRESH_DELAY_MS * 2 ** (failures - 1), MAX_ACCESS_TOKEN_BACKOFF_MS);
 }
 
@@ -115,7 +117,9 @@ export function accessTokenStaleTime(token: string | null | undefined, lifetimeM
   const store = state();
   const jitter = token ? (store.jitters.get(token) ?? 0) : 0;
   const fresh = Math.max(MIN_ACCESS_TOKEN_REFRESH_DELAY_MS, lifetimeMs - ACCESS_TOKEN_REFRESH_LEAD_MS - jitter);
-  if (store.consecutiveFailures === 0) return fresh;
+  if (store.consecutiveFailures === 0) {
+    return fresh;
+  }
   return Math.max(fresh, store.lastFailureAt + accessTokenBackoff(store.consecutiveFailures) - receivedAt);
 }
 
@@ -145,24 +149,34 @@ function dropEveryToken(store: AccessTokenState): void {
 
 /** An account change or sign-out drops every token before anything else runs. */
 function watchGuard(store: AccessTokenState): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') {
+    return;
+  }
   const guard = browserSessionGuard();
-  if (store.watchedGuard === guard) return;
+  if (store.watchedGuard === guard) {
+    return;
+  }
   store.watchedGuard = guard;
   guard.setAccessTokenRefresher(refreshAfterRefusal, isBrowserAccessToken);
   guard.subscribe(() => {
     const viewer = guard.viewerKey();
-    if (store.current && store.current.viewerKey !== viewer) dropEveryToken(store);
+    if (store.current && store.current.viewerKey !== viewer) {
+      dropEveryToken(store);
+    }
   });
 }
 
 function listenForReturn(store: AccessTokenState): void {
-  if (store.listening || typeof window === 'undefined') return;
+  if (store.listening || typeof window === 'undefined') {
+    return;
+  }
   store.listening = true;
   // The back/forward cache restores a page with its old token; focus is React
   // Query's own refetch, which this mirrors for `pageshow`.
   window.addEventListener('pageshow', (event: PageTransitionEvent) => {
-    if (event.persisted && accessTokenNeedsRefresh()) void refreshAccessToken();
+    if (event.persisted && accessTokenNeedsRefresh()) {
+      void refreshAccessToken();
+    }
   });
 }
 
@@ -178,15 +192,21 @@ export function rememberBrowserAccessToken(
   receivedAt = Date.now(),
 ): void {
   const lifetimeMs = wsAuthTokenLifetime(expiresIn);
-  if (lifetimeMs === undefined) return;
+  if (lifetimeMs === undefined) {
+    return;
+  }
   const store = state();
   watchGuard(store);
   listenForReturn(store);
   const viewerKey = sessionViewerKey(viewer);
-  if (store.current && store.current.viewerKey !== viewerKey) dropEveryToken(store);
+  if (store.current && store.current.viewerKey !== viewerKey) {
+    dropEveryToken(store);
+  }
   store.current = { token, viewerKey, expiresAtMs: receivedAt + lifetimeMs };
   store.owners.set(token, viewerKey);
-  if (!store.jitters.has(token)) store.jitters.set(token, Math.random() * ACCESS_TOKEN_REFRESH_JITTER_MS);
+  if (!store.jitters.has(token)) {
+    store.jitters.set(token, Math.random() * ACCESS_TOKEN_REFRESH_JITTER_MS);
+  }
   if (store.owners.size > REMEMBERED_TOKEN_LIMIT) {
     // Keep the first token as the socket's stable handle and discard the oldest other token.
     const handle = store.socketHandles.get(viewerKey);
@@ -199,7 +219,9 @@ export function rememberBrowserAccessToken(
       store.socketSent.delete(oldest);
     }
   }
-  if (!store.socketHandles.has(viewerKey)) store.socketHandles.set(viewerKey, token);
+  if (!store.socketHandles.has(viewerKey)) {
+    store.socketHandles.set(viewerKey, token);
+  }
   store.consecutiveFailures = 0;
 }
 
@@ -242,13 +264,19 @@ export function accessTokenRefreshFailures(): number {
 /** One refresh at a time for the whole tab: every caller joins the one in flight. */
 export function refreshAccessToken(): Promise<void> {
   const store = state();
-  if (store.refreshing) return store.refreshing;
+  if (store.refreshing) {
+    return store.refreshing;
+  }
   const refresher = store.refreshers.values().next().value;
-  if (!refresher) return Promise.resolve();
+  if (!refresher) {
+    return Promise.resolve();
+  }
   const refreshing = refresher()
     .catch(() => {})
     .finally(() => {
-      if (store.refreshing === refreshing) store.refreshing = null;
+      if (store.refreshing === refreshing) {
+        store.refreshing = null;
+      }
     });
   store.refreshing = refreshing;
   return refreshing;
@@ -260,8 +288,12 @@ export function refreshAccessToken(): Promise<void> {
  */
 export function refreshAccessTokenAfterCredentialChange(): Promise<void> {
   const store = state();
-  if (!store.current) return Promise.resolve();
-  for (const token of store.owners.keys()) store.refusedOnce.add(token);
+  if (!store.current) {
+    return Promise.resolve();
+  }
+  for (const token of store.owners.keys()) {
+    store.refusedOnce.add(token);
+  }
   return refreshAccessToken();
 }
 
@@ -274,14 +306,21 @@ export function refreshAccessTokenAfterCredentialChange(): Promise<void> {
 export async function refreshAfterRefusal(refused: string): Promise<string | undefined> {
   const store = state();
   const owner = store.owners.get(refused);
-  if (owner === undefined) return undefined;
+  if (owner === undefined) {
+    return undefined;
+  }
   const current = store.current;
   // Someone already refreshed past this token: use theirs.
-  if (current && current.viewerKey === owner && current.token !== refused && !store.refusedOnce.has(current.token))
+  if (current && current.viewerKey === owner && current.token !== refused && !store.refusedOnce.has(current.token)) {
     return current.token;
+  }
   const pending = store.refusalRefreshes.get(refused);
-  if (pending) return pending;
-  if (store.refusedOnce.has(refused)) return undefined;
+  if (pending) {
+    return pending;
+  }
+  if (store.refusedOnce.has(refused)) {
+    return undefined;
+  }
   store.refusedOnce.add(refused);
   const replacement = refreshAccessToken()
     .then(() => {
@@ -289,7 +328,9 @@ export async function refreshAfterRefusal(refused: string): Promise<string | und
       return next && next.viewerKey === owner && next.token !== refused ? next.token : undefined;
     })
     .finally(() => {
-      if (store.refusalRefreshes.get(refused) === replacement) store.refusalRefreshes.delete(refused);
+      if (store.refusalRefreshes.get(refused) === replacement) {
+        store.refusalRefreshes.delete(refused);
+      }
     });
   store.refusalRefreshes.set(refused, replacement);
   return replacement;
@@ -297,7 +338,9 @@ export async function refreshAfterRefusal(refused: string): Promise<string | und
 
 /** What a socket is keyed and opened by: the viewer's first token, or the token itself outside `better-auth`. */
 export function socketCredentialHandle(token: string | null): string | null {
-  if (token === null) return null;
+  if (token === null) {
+    return null;
+  }
   const store = state();
   const owner = store.owners.get(token);
   return owner === undefined ? token : (store.socketHandles.get(owner) ?? token);
@@ -305,10 +348,14 @@ export function socketCredentialHandle(token: string | null): string | null {
 
 /** A socket opened with `handle` was closed with `code`; 4401 means the token it connected with was refused. */
 export function noteSocketClosed(handle: string, code: number | undefined): void {
-  if (code !== SOCKET_REFUSED_CLOSE_CODE) return;
+  if (code !== SOCKET_REFUSED_CLOSE_CODE) {
+    return;
+  }
   const store = state();
   const sent = store.socketSent.get(handle);
-  if (sent !== undefined && store.owners.has(sent)) store.socketRefused.add(sent);
+  if (sent !== undefined && store.owners.has(sent)) {
+    store.socketRefused.add(sent);
+  }
 }
 
 /**
@@ -321,9 +368,13 @@ export function noteSocketClosed(handle: string, code: number | undefined): void
 export async function socketConnectToken(handle: string): Promise<string> {
   const store = state();
   const owner = store.owners.get(handle);
-  if (owner === undefined) return handle;
+  if (owner === undefined) {
+    return handle;
+  }
   const current = store.current;
-  if (!current || current.viewerKey !== owner) return handle;
+  if (!current || current.viewerKey !== owner) {
+    return handle;
+  }
   let token = current.token;
   if (store.socketRefused.has(token)) {
     store.socketRefused.delete(token);
@@ -331,7 +382,9 @@ export async function socketConnectToken(handle: string): Promise<string> {
   } else if (accessTokenNeedsRefresh()) {
     await refreshAccessToken();
     const latest = store.current;
-    if (latest && latest.viewerKey === owner) token = latest.token;
+    if (latest && latest.viewerKey === owner) {
+      token = latest.token;
+    }
   }
   store.socketSent.set(handle, token);
   return token;

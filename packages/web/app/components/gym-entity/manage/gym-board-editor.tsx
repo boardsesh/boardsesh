@@ -61,14 +61,20 @@ export default function GymBoardEditor({ boardUuid, onBack, onSaved, onDirtyChan
     try {
       const client = createGraphQLHttpClient(activeToken);
       const response = await client.request<GetBoardQueryResponse, GetBoardQueryVariables>(GET_BOARD, { boardUuid });
-      if (requestGeneration !== requestGenerationRef.current) return;
+      if (requestGeneration !== requestGenerationRef.current) {
+        return;
+      }
       setLoadedBoard({ board: response.board ?? null, viewerUserId });
     } catch (error) {
-      if (requestGeneration !== requestGenerationRef.current) return;
+      if (requestGeneration !== requestGenerationRef.current) {
+        return;
+      }
       console.error('Failed to load board for editing:', error);
       setLoadFailed(true);
     } finally {
-      if (requestGeneration === requestGenerationRef.current) setIsLoading(false);
+      if (requestGeneration === requestGenerationRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [boardUuid, viewerUserId]);
 
@@ -103,8 +109,11 @@ export default function GymBoardEditor({ boardUuid, onBack, onSaved, onDirtyChan
         startIcon={<ArrowBackOutlined />}
         disabled={isSaving}
         onClick={() => {
-          if (isDirty) setDiscardOpen(true);
-          else onBack();
+          if (isDirty) {
+            setDiscardOpen(true);
+          } else {
+            onBack();
+          }
         }}
         sx={{ mb: 2, textTransform: 'none' }}
       >
@@ -128,7 +137,9 @@ export default function GymBoardEditor({ boardUuid, onBack, onSaved, onDirtyChan
           key={board.uuid}
           board={board}
           onSuccess={(updatedBoard) => {
-            if (!isMountedRef.current || viewerUserIdRef.current !== viewerUserId) return;
+            if (!isMountedRef.current || viewerUserIdRef.current !== viewerUserId) {
+              return;
+            }
             onSaved(updatedBoard);
             router.refresh();
           }}

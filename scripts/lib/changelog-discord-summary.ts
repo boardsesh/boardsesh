@@ -51,7 +51,9 @@ export function newlyAddedEntries<Entry extends Pick<ChangelogEntry, 'prNumber'>
  * test it with a simple `[ -s file ]`.
  */
 export function renderDiscordSummary(entries: MinimalEntry[]): string {
-  if (entries.length === 0) return '';
+  if (entries.length === 0) {
+    return '';
+  }
 
   // Drop any entry whose category isn't rendered before capping, so `overflow`
   // counts only entries that would have appeared. The union is exhaustive today,
@@ -65,13 +67,17 @@ export function renderDiscordSummary(entries: MinimalEntry[]): string {
   const blocks: string[] = [];
   for (const [category, label] of CATEGORY_DISPLAY) {
     const inCategory = shown.filter((entry) => entry.category === category);
-    if (inCategory.length === 0) continue;
+    if (inCategory.length === 0) {
+      continue;
+    }
     const bullets = inCategory.map((entry) => `• ${entry.title}`).join('\n');
     blocks.push(`${label}\n${bullets}`);
   }
 
   let summary = blocks.join('\n');
-  if (overflow > 0) summary += `\n…and ${overflow} more`;
+  if (overflow > 0) {
+    summary += `\n…and ${overflow} more`;
+  }
   return summary;
 }
 

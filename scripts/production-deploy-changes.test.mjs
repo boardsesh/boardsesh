@@ -76,8 +76,9 @@ void test('docs rebuilds for its shared content, brand, schema and dependency in
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
     'vite.config.ts',
-  ])
+  ]) {
     assert.equal(classifyChangedFiles([filePath]).docs, true, filePath);
+  }
 });
 
 function runsPayload(workflowRuns) {

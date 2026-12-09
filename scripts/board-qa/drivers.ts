@@ -26,7 +26,9 @@ export async function command(
   diagnostic = false,
   acceptedExitCodes: readonly number[] = [0],
 ): Promise<string> {
-  if (!diagnostic) requireRunning();
+  if (!diagnostic) {
+    requireRunning();
+  }
   return await new Promise((resolveResult, reject) => {
     const ownsGroup = process.platform !== 'win32';
     const child = spawn(executable, args, { env, detached: ownsGroup, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -39,14 +41,19 @@ export async function command(
     });
     const signal = (name: NodeJS.Signals) => {
       try {
-        if (ownsGroup && child.pid) process.kill(-child.pid, name);
-        else child.kill(name);
+        if (ownsGroup && child.pid) {
+          process.kill(-child.pid, name);
+        } else {
+          child.kill(name);
+        }
       } catch {
         /* The owned process may have exited between the deadline and signal. */
       }
     };
     const stop = (reason: 'timed out' | 'cancelled') => {
-      if (stopping) return;
+      if (stopping) {
+        return;
+      }
       stopping = reason;
       signal('SIGTERM');
       killTimer = setTimeout(() => {
@@ -62,7 +69,9 @@ export async function command(
     const timer = setTimeout(() => stop('timed out'), timeoutMs);
     const clearTimers = () => {
       clearTimeout(timer);
-      if (killTimer) clearTimeout(killTimer);
+      if (killTimer) {
+        clearTimeout(killTimer);
+      }
       ownedCommands.delete(owned);
       stopped();
     };
@@ -78,10 +87,15 @@ export async function command(
     });
     child.on('close', (code) => {
       clearTimers();
-      if (!diagnostic && runFailure()) reject(runFailure());
-      else if (stopping) reject(new QaFailure(`${executable} ${stopping}`, 'infrastructure'));
-      else if (code !== null && acceptedExitCodes.includes(code)) resolveResult(output);
-      else reject(new CommandExitFailure(`${executable} exited ${code}: ${output.slice(-2000)}`, 'infrastructure'));
+      if (!diagnostic && runFailure()) {
+        reject(runFailure());
+      } else if (stopping) {
+        reject(new QaFailure(`${executable} ${stopping}`, 'infrastructure'));
+      } else if (code !== null && acceptedExitCodes.includes(code)) {
+        resolveResult(output);
+      } else {
+        reject(new CommandExitFailure(`${executable} exited ${code}: ${output.slice(-2000)}`, 'infrastructure'));
+      }
     });
   });
 }
@@ -97,14 +111,20 @@ export function phoneLabels(phone: Phone): Record<string, string> {
   };
 }
 export function expand(candidate: unknown, variables: Record<string, string>): unknown {
-  if (typeof candidate === 'string')
+  if (typeof candidate === 'string') {
     return candidate.replace(/\$\{([A-Z][A-Z0-9_]*)\}/g, (_, key: string) => {
-      if (!(key in variables)) throw new Error(`Missing flow variable ${key}`);
+      if (!(key in variables)) {
+        throw new Error(`Missing flow variable ${key}`);
+      }
       return variables[key];
     });
-  if (Array.isArray(candidate)) return candidate.map((entry) => expand(entry, variables));
-  if (candidate && typeof candidate === 'object')
+  }
+  if (Array.isArray(candidate)) {
+    return candidate.map((entry) => expand(entry, variables));
+  }
+  if (candidate && typeof candidate === 'object') {
     return Object.fromEntries(Object.entries(candidate).map(([key, entry]) => [key, expand(entry, variables)]));
+  }
   return candidate;
 }
 const FLOW_ACTIONS = new Set([
@@ -138,33 +158,42 @@ function forbidResets(candidate: unknown): void {
     candidate.forEach(forbidResets);
     return;
   }
-  if (!candidate || typeof candidate !== 'object') return;
+  if (!candidate || typeof candidate !== 'object') {
+    return;
+  }
   for (const [key, contents] of Object.entries(candidate)) {
-    if (FORBIDDEN_KEYS.has(key)) throw new Error(`Hardware flows prohibit ${key}`);
+    if (FORBIDDEN_KEYS.has(key)) {
+      throw new Error(`Hardware flows prohibit ${key}`);
+    }
     forbidResets(contents);
   }
 }
 function keysOnly(contents: Record<string, unknown>, allowed: string[]): void {
-  if (Object.keys(contents).some((key) => !allowed.includes(key)))
+  if (Object.keys(contents).some((key) => !allowed.includes(key))) {
     throw new Error('Unsupported physical QA action fields');
+  }
 }
 function selector(candidate: unknown): void {
   const fields = typeof candidate === 'string' ? { text: candidate } : record(candidate);
   keysOnly(fields, ['id', 'text', 'index']);
-  if (fields.index !== undefined && (!Number.isInteger(fields.index) || Number(fields.index) < 0))
+  if (fields.index !== undefined && (!Number.isInteger(fields.index) || Number(fields.index) < 0)) {
     throw new Error('Invalid selector index');
+  }
   selectorPredicate(fields);
 }
 function condition(candidate: unknown): Record<string, unknown> {
   const when = record(candidate);
   keysOnly(when, ['visible', 'notVisible']);
-  if ('visible' in when === 'notVisible' in when) throw new Error('Require exactly one visibility condition');
+  if ('visible' in when === 'notVisible' in when) {
+    throw new Error('Require exactly one visibility condition');
+  }
   selector(when.visible ?? when.notVisible);
   return when;
 }
 function duration(candidate: unknown, maximum: number): void {
-  if (!Number.isFinite(candidate) || Number(candidate) < 0 || Number(candidate) > maximum)
+  if (!Number.isFinite(candidate) || Number(candidate) < 0 || Number(candidate) > maximum) {
     throw new Error('Flow deadline out of bounds');
+  }
 }
 
 /** Validate and inline every include before either physical driver performs any UI action. */
@@ -173,41 +202,60 @@ export function readFlow(filename: string, variables: Record<string, string>): F
   const stack = new Set<string>();
   let count = 0;
   const commands = (candidate: unknown, directory: string, depth: number): FlowStep[] => {
-    if (!Array.isArray(candidate) || depth > 32) throw new Error('Invalid or excessively nested flow commands');
+    if (!Array.isArray(candidate) || depth > 32) {
+      throw new Error('Invalid or excessively nested flow commands');
+    }
     return candidate.flatMap((entry): FlowStep[] => {
-      if (++count > 2000) throw new Error('Flow exceeds the command limit');
+      if (++count > 2000) {
+        throw new Error('Flow exceeds the command limit');
+      }
       const step = typeof entry === 'string' ? { [entry]: null } : record(entry);
       const entries = Object.entries(step);
-      if (entries.length !== 1) throw new Error('One action per flow step');
+      if (entries.length !== 1) {
+        throw new Error('One action per flow step');
+      }
       const [action, argument] = entries[0];
-      if (!FLOW_ACTIONS.has(action)) throw new Error(`Unsupported physical QA action ${action}`);
+      if (!FLOW_ACTIONS.has(action)) {
+        throw new Error(`Unsupported physical QA action ${action}`);
+      }
       if (action === 'runFlow') {
         const include = typeof argument === 'string' ? { file: argument } : record(argument);
         keysOnly(include, ['file', 'commands', 'when']);
-        if ('file' in include === 'commands' in include)
+        if ('file' in include === 'commands' in include) {
           throw new Error('Require exactly one included flow or command list');
+        }
         const when = include.when === undefined ? undefined : condition(include.when);
         let included: FlowStep[];
         if ('file' in include) {
           const path = string(include.file);
-          if (isAbsolute(path)) throw new Error('Included flows must use relative paths');
+          if (isAbsolute(path)) {
+            throw new Error('Included flows must use relative paths');
+          }
           included = file(resolve(directory, path), depth + 1);
-        } else included = commands(include.commands, directory, depth + 1);
+        } else {
+          included = commands(include.commands, directory, depth + 1);
+        }
         return when ? [{ runFlow: { when, commands: included } }] : included;
       }
-      if (['tapOn', 'longPressOn', 'assertVisible', 'assertNotVisible'].includes(action)) selector(argument);
-      else if (action === 'extendedWaitUntil') {
+      if (['tapOn', 'longPressOn', 'assertVisible', 'assertNotVisible'].includes(action)) {
+        selector(argument);
+      } else if (action === 'extendedWaitUntil') {
         const wait = record(argument);
         keysOnly(wait, ['visible', 'notVisible', 'timeout']);
         condition(Object.fromEntries(Object.entries(wait).filter(([key]) => key !== 'timeout')));
         duration(wait.timeout ?? 15_000, 60_000);
       } else if (action === 'launchApp') {
-        if (argument !== null && argument !== undefined) keysOnly(record(argument), []);
+        if (argument !== null && argument !== undefined) {
+          keysOnly(record(argument), []);
+        }
       } else if (action === 'pressKey') {
-        if (argument !== 'Home' && argument !== 'Back')
+        if (argument !== 'Home' && argument !== 'Back') {
           throw new Error('Only Home and Android Back keys are supported by physical QA flows');
+        }
       } else if (action === 'openNotifications') {
-        if (argument !== null && argument !== undefined) throw new Error('openNotifications takes no arguments');
+        if (argument !== null && argument !== undefined) {
+          throw new Error('openNotifications takes no arguments');
+        }
       } else if (action === 'swipe') {
         const gesture = record(argument);
         keysOnly(gesture, ['start', 'end', 'duration']);
@@ -222,8 +270,9 @@ export function readFlow(filename: string, variables: Record<string, string>): F
           argument !== null &&
           argument !== undefined &&
           (!Number.isInteger(argument) || Number(argument) < 1 || Number(argument) > 1000)
-        )
+        ) {
           throw new Error('Invalid eraseText count');
+        }
       } else if (action === 'waitForAnimationToEnd') {
         if (argument !== null && argument !== undefined) {
           const wait = record(argument);
@@ -235,26 +284,35 @@ export function readFlow(filename: string, variables: Record<string, string>): F
           const link = record(argument);
           keysOnly(link, ['link']);
           string(link.link);
-        } else string(argument);
-      } else string(argument);
+        } else {
+          string(argument);
+        }
+      } else {
+        string(argument);
+      }
       return [step];
     });
   };
   const file = (path: string, depth: number): FlowStep[] => {
     const canonical = realpathSync(path);
     const inside = relative(root, canonical);
-    if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside))
+    if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
       throw new Error('Included flow escapes its root');
-    if (stack.has(canonical)) throw new Error('Recursive flow include');
+    }
+    if (stack.has(canonical)) {
+      throw new Error('Recursive flow include');
+    }
     stack.add(canonical);
     try {
       const documents = parseAllDocuments(readFileSync(canonical, 'utf8'));
-      if (documents.length !== 2 || documents.some((document) => document.errors.length))
+      if (documents.length !== 2 || documents.some((document) => document.errors.length)) {
         throw new Error('Require a two-document Maestro flow');
+      }
       const header = record(expand(documents[0].toJSON(), variables));
       keysOnly(header, ['appId', 'name']);
-      if (variables.APP_ID !== undefined && header.appId !== variables.APP_ID)
+      if (variables.APP_ID !== undefined && header.appId !== variables.APP_ID) {
         throw new Error('Flow targets a different app');
+      }
       const expanded = expand(documents[1].toJSON(), variables);
       forbidResets(expanded);
       return commands(expanded, dirname(canonical), depth);
@@ -267,20 +325,29 @@ export function readFlow(filename: string, variables: Record<string, string>): F
 
 export function assertRecordedAndroidFlow(commands: FlowStep[]): void {
   for (const step of commands) {
-    if ('inputText' in step || 'eraseText' in step)
+    if ('inputText' in step || 'eraseText' in step) {
       throw new QaFailure(
         'Recorded Android flows cannot enter credentials or text; sign in manually before running QA',
         'blocked',
       );
-    if (step.runFlow) assertRecordedAndroidFlow(record(step.runFlow).commands as FlowStep[]);
+    }
+    if (step.runFlow) {
+      assertRecordedAndroidFlow(record(step.runFlow).commands as FlowStep[]);
+    }
   }
 }
 
 export function assertIosFlow(commands: FlowStep[]): void {
   for (const step of commands) {
-    if ('openNotifications' in step) throw new QaFailure('openNotifications is an Android-only QA action', 'blocked');
-    if (step.pressKey === 'Back') throw new QaFailure('Back is an Android-only QA action', 'blocked');
-    if (step.runFlow) assertIosFlow(record(step.runFlow).commands as FlowStep[]);
+    if ('openNotifications' in step) {
+      throw new QaFailure('openNotifications is an Android-only QA action', 'blocked');
+    }
+    if (step.pressKey === 'Back') {
+      throw new QaFailure('Back is an Android-only QA action', 'blocked');
+    }
+    if (step.runFlow) {
+      assertIosFlow(record(step.runFlow).commands as FlowStep[]);
+    }
   }
 }
 
@@ -296,8 +363,9 @@ export function assertRunnerProcess(candidate: unknown, expectedPid: number): vo
         process.executable.endsWith('/WebDriverAgentRunner-Runner.app/WebDriverAgentRunner-Runner')
       );
     })
-  )
+  ) {
     throw new QaFailure('WDA PID and runner executable do not match the selected physical iPhone', 'blocked');
+  }
 }
 export interface Driver {
   phone: Phone;
@@ -311,25 +379,34 @@ export interface Driver {
 }
 const FLOW_ROOT = resolve('packages/mobile/.maestro/board-qa');
 function flowFilename(name: string): string {
-  if (/\.ya?ml$/.test(name)) return resolve(name);
-  if (!/^[a-z][a-z0-9-]{0,79}$/.test(name)) throw new Error('Invalid physical flow name');
+  if (/\.ya?ml$/.test(name)) {
+    return resolve(name);
+  }
+  if (!/^[a-z][a-z0-9-]{0,79}$/.test(name)) {
+    throw new Error('Invalid physical flow name');
+  }
   return join(FLOW_ROOT, `${name}.yaml`);
 }
 type AndroidFlowGroup = { kind: 'link'; url: string } | { kind: 'maestro'; commands: FlowStep[] };
 function androidFlowGroups(commands: FlowStep[]): AndroidFlowGroup[] {
   const prohibitConditionalLinks = (nested: FlowStep[]) => {
     for (const step of nested) {
-      if ('openLink' in step)
+      if ('openLink' in step) {
         throw new QaFailure(
           'Conditional Android openLink is unsupported; use a top-level package-targeted link',
           'blocked',
         );
-      if (step.runFlow) prohibitConditionalLinks(record(step.runFlow).commands as FlowStep[]);
+      }
+      if (step.runFlow) {
+        prohibitConditionalLinks(record(step.runFlow).commands as FlowStep[]);
+      }
     }
   };
   const groups: AndroidFlowGroup[] = [];
   for (const step of commands) {
-    if (step.runFlow) prohibitConditionalLinks(record(step.runFlow).commands as FlowStep[]);
+    if (step.runFlow) {
+      prohibitConditionalLinks(record(step.runFlow).commands as FlowStep[]);
+    }
     if ('openLink' in step) {
       groups.push({
         kind: 'link',
@@ -337,8 +414,11 @@ function androidFlowGroups(commands: FlowStep[]): AndroidFlowGroup[] {
       });
     } else {
       const last = groups.at(-1);
-      if (last?.kind === 'maestro') last.commands.push(step);
-      else groups.push({ kind: 'maestro', commands: [step] });
+      if (last?.kind === 'maestro') {
+        last.commands.push(step);
+      } else {
+        groups.push({ kind: 'maestro', commands: [step] });
+      }
     }
   }
   return groups;
@@ -356,7 +436,9 @@ export class AndroidDriver implements Driver {
     private runCommand: typeof command = command,
   ) {}
   async flow(name: string, variables: Record<string, string> = {}, diagnostic = false): Promise<void> {
-    if (!diagnostic) requireRunning();
+    if (!diagnostic) {
+      requireRunning();
+    }
     const filename = flowFilename(name);
     // Expanded flow is owner-only, never carries credentials in process arguments.
     // Delete it even when Maestro dies. Console output is redacted before retention.
@@ -367,13 +449,16 @@ export class AndroidDriver implements Driver {
       ...variables,
     });
     assertRecordedAndroidFlow(expanded);
-    if (diagnostic && expanded.some((step) => Object.keys(step).length !== 1 || !('takeScreenshot' in step)))
+    if (diagnostic && expanded.some((step) => Object.keys(step).length !== 1 || !('takeScreenshot' in step))) {
       throw new Error('Only screenshot capture may run as a diagnostic flow');
+    }
     const groups = androidFlowGroups(expanded);
     const privateDirectory = mkdtempSync(join(tmpdir(), 'boardsesh-board-qa-flow-'));
     try {
       for (const group of groups) {
-        if (!diagnostic) requireRunning();
+        if (!diagnostic) {
+          requireRunning();
+        }
         if (group.kind === 'link') {
           const logs = await this.runCommand(this.adb, [
             '-s',
@@ -389,8 +474,9 @@ export class AndroidDriver implements Driver {
             '-p',
             androidShellArgument(this.phone.appId),
           ]);
-          if (/\bError:|unable to resolve Intent/i.test(logs))
+          if (/\bError:|unable to resolve Intent/i.test(logs)) {
             throw new QaFailure('Android deep link did not open the configured app', 'infrastructure');
+          }
           this.evidence.event('android-open-link', { name, packageId: this.phone.appId, logs });
           continue;
         }
@@ -412,11 +498,15 @@ export class AndroidDriver implements Driver {
           { ...process.env, PATH: `${dirname(this.adb)}:${process.env.PATH ?? ''}` },
           diagnostic,
         );
-        if (!diagnostic) requireRunning();
+        if (!diagnostic) {
+          requireRunning();
+        }
         this.evidence.event('android-flow', { name, logs });
       }
     } catch (error) {
-      if (!diagnostic) requireRunning();
+      if (!diagnostic) {
+        requireRunning();
+      }
       const kind =
         error instanceof CommandExitFailure &&
         /Assertion (?:is false|failed)|assert(?:Visible|NotVisible).*failed/i.test(error.message) &&
@@ -438,8 +528,9 @@ export class AndroidDriver implements Driver {
       process.env,
       true,
     );
-    if (!/<hierarchy\b/.test(hierarchy) || !hierarchy.includes('</hierarchy>'))
+    if (!/<hierarchy\b/.test(hierarchy) || !hierarchy.includes('</hierarchy>')) {
       throw new QaFailure('Android returned an invalid accessibility hierarchy', 'infrastructure');
+    }
     return hierarchy;
   }
   async background(): Promise<void> {
@@ -516,7 +607,9 @@ export class IosDriver implements Driver {
     const diagnostic =
       (method === 'GET' && /(?:^\/status$|\/source(?:\?|$)|\/screenshot$)/.test(path)) ||
       (method === 'DELETE' && path === this.path(''));
-    if (!diagnostic) requireRunning();
+    if (!diagnostic) {
+      requireRunning();
+    }
     const startedAt = Date.now();
     const safePath = path
       .split('?')[0]
@@ -537,7 +630,9 @@ export class IosDriver implements Driver {
       status = response.status;
       failureKind = response.ok ? 'invalid-response' : 'http';
       const payload = record(await response.json());
-      if (!diagnostic) requireRunning();
+      if (!diagnostic) {
+        requireRunning();
+      }
       if (
         payload.value &&
         typeof payload.value === 'object' &&
@@ -549,7 +644,9 @@ export class IosDriver implements Driver {
         failureKind = 'webdriver';
         throw new Error('WebDriver request rejected');
       }
-      if (!response.ok) throw new Error('HTTP request rejected');
+      if (!response.ok) {
+        throw new Error('HTTP request rejected');
+      }
       this.evidence.event('ios-request', {
         ...this.requestContext,
         method,
@@ -576,7 +673,9 @@ export class IosDriver implements Driver {
       const nativeName = cause instanceof Error ? cause.name : '';
       const timeoutCause =
         nativeName === 'TimeoutError' || (signal.aborted && (cause === signal.reason || nativeName === 'AbortError'));
-      if (failureKind !== 'http' && failureKind !== 'webdriver' && timeoutCause) failureKind = 'timeout';
+      if (failureKind !== 'http' && failureKind !== 'webdriver' && timeoutCause) {
+        failureKind = 'timeout';
+      }
       const errorName =
         failureKind === 'webdriver'
           ? 'WebDriverError'
@@ -615,9 +714,12 @@ export class IosDriver implements Driver {
       !Number.isSafeInteger(build.profileRunnerPid) ||
       Number(build.profileRunnerPid) <= 0 ||
       'simulatorVersion' in record(status.ios)
-    )
+    ) {
       throw new QaFailure('WDA is not the configured owned physical runner', 'blocked');
-    if (response.sessionId || status.sessionId) throw new QaFailure('WDA already has an active session', 'blocked');
+    }
+    if (response.sessionId || status.sessionId) {
+      throw new QaFailure('WDA already has an active session', 'blocked');
+    }
     // Bind the endpoint to the selected physical phone, not just an open TCP port.
     const privateDirectory = mkdtempSync(join(tmpdir(), 'boardsesh-board-qa-processes-'));
     const processesPath = join(privateDirectory, 'processes.json');
@@ -667,7 +769,9 @@ export class IosDriver implements Driver {
       },
       timeoutMs,
     );
-    if (!Array.isArray(response.value)) throw new QaFailure('Invalid WDA selector response', 'infrastructure');
+    if (!Array.isArray(response.value)) {
+      throw new QaFailure('Invalid WDA selector response', 'infrastructure');
+    }
     return response.value.map((entry) => {
       const element = record(entry);
       return string(element['element-6066-11e4-a52e-4f735466cecf'] ?? element.ELEMENT);
@@ -678,18 +782,26 @@ export class IosDriver implements Driver {
     for (let attempt = 1; Date.now() < deadline; attempt++) {
       requireRunning();
       const remainingMs = deadline - Date.now();
-      if (remainingMs <= 0) break;
+      if (remainingMs <= 0) {
+        break;
+      }
       try {
         const elements = await this.elements(selector, Math.min(15_000, remainingMs));
         requireRunning();
-        if (Date.now() > deadline) throw new QaFailure('Deadline exceeded: iPhone element query', 'infrastructure');
+        if (Date.now() > deadline) {
+          throw new QaFailure('Deadline exceeded: iPhone element query', 'infrastructure');
+        }
         return elements;
       } catch (error) {
         // A disappearing native view can go stale while WDA serializes its
         // find result. Only repeat this read; never replay an interaction.
-        if (!(error instanceof WdaRequestFailure) || error.webdriverError !== 'stale element reference') throw error;
+        if (!(error instanceof WdaRequestFailure) || error.webdriverError !== 'stale element reference') {
+          throw error;
+        }
         stale = error;
-        if (Date.now() >= deadline) break;
+        if (Date.now() >= deadline) {
+          break;
+        }
         this.evidence.event('ios-query-retry', {
           ...this.requestContext,
           reason: 'stale element reference',
@@ -711,7 +823,9 @@ export class IosDriver implements Driver {
     let answered = false;
     do {
       requireRunning();
-      if (Date.now() >= deadline) break;
+      if (Date.now() >= deadline) {
+        break;
+      }
       let elements: string[];
       try {
         elements = await this.freshElements(selector, deadline);
@@ -720,14 +834,22 @@ export class IosDriver implements Driver {
         // The final read can be shorter than the native query's normal cost.
         // Expiry is an assertion failure only after an answered query;
         // a transport that never answers remains infrastructure.
-        if (error instanceof WdaRequestFailure && error.failureKind === 'timeout' && Date.now() >= deadline) break;
+        if (error instanceof WdaRequestFailure && error.failureKind === 'timeout' && Date.now() >= deadline) {
+          break;
+        }
         throw error;
       }
       // Even a late successful response cannot satisfy an expired assertion.
-      if (Date.now() > deadline) break;
-      if (matches(elements)) return elements;
+      if (Date.now() > deadline) {
+        break;
+      }
+      if (matches(elements)) {
+        return elements;
+      }
       const remainingMs = deadline - Date.now();
-      if (remainingMs <= 0) break;
+      if (remainingMs <= 0) {
+        break;
+      }
       await new Promise((resume) => setTimeout(resume, Math.min(250, remainingMs)));
     } while (Date.now() < deadline);
     throw new QaFailure(`Deadline exceeded: ${label}`, answered ? 'failed' : 'infrastructure');
@@ -762,7 +884,9 @@ export class IosDriver implements Driver {
     for (const [index, step] of commands.entries()) {
       requireRunning();
       const entries = Object.entries(step);
-      if (entries.length !== 1) throw new Error('One action per flow step');
+      if (entries.length !== 1) {
+        throw new Error('One action per flow step');
+      }
       const [action, argument] = entries[0];
       const stepNumber = `${prefix}${index + 1}`;
       this.requestContext = { flow, step: stepNumber, action };
@@ -785,9 +909,9 @@ export class IosDriver implements Driver {
         );
       } else if (action === 'tapOn' || action === 'longPressOn') {
         const element = await this.element(argument);
-        if (action === 'tapOn')
+        if (action === 'tapOn') {
           await this.request(this.path(`/element/${encodeURIComponent(element)}/click`), 'POST', {});
-        else {
+        } else {
           const rectangle = record(
             (await this.request(this.path(`/element/${encodeURIComponent(element)}/rect`))).value,
           );
@@ -801,8 +925,9 @@ export class IosDriver implements Driver {
             ) ||
             Number(rectangle.width) <= 0 ||
             Number(rectangle.height) <= 0
-          )
+          ) {
             throw new QaFailure('Invalid selected iPhone control bounds', 'infrastructure');
+          }
           await this.request(this.path('/actions'), 'POST', {
             actions: [
               {
@@ -846,17 +971,26 @@ export class IosDriver implements Driver {
           if (
             Boolean((await this.freshElements(when.visible ?? when.notVisible, Date.now() + 15_000)).length) !==
             Boolean(when.visible)
-          )
+          ) {
             continue;
+          }
         }
-        if (Array.isArray(include.commands)) await this.execute(include.commands.map(record), flow, `${stepNumber}.`);
-        else throw new Error('Empty included flow');
+        if (Array.isArray(include.commands)) {
+          await this.execute(include.commands.map(record), flow, `${stepNumber}.`);
+        } else {
+          throw new Error('Empty included flow');
+        }
       } else if (action === 'takeScreenshot') {
         await this.screenshot(string(argument));
-      } else if (action === 'launchApp') await this.foreground();
-      else if (action === 'pressKey' && argument === 'Home') await this.background();
-      else if (action === 'waitForAnimationToEnd') await new Promise((resume) => setTimeout(resume, 500));
-      else throw new Error(`Unsupported physical QA action ${action}`);
+      } else if (action === 'launchApp') {
+        await this.foreground();
+      } else if (action === 'pressKey' && argument === 'Home') {
+        await this.background();
+      } else if (action === 'waitForAnimationToEnd') {
+        await new Promise((resume) => setTimeout(resume, 500));
+      } else {
+        throw new Error(`Unsupported physical QA action ${action}`);
+      }
     }
   }
   async hierarchy(): Promise<string> {

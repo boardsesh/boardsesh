@@ -113,15 +113,21 @@ function runDatabaseStep(
 /** The JSON a harness script printed after SEED_OUTPUT_PREFIX. */
 function printedResult<T>(output: string): T {
   const line = output.split('\n').find((candidate) => candidate.startsWith(SEED_OUTPUT_PREFIX));
-  if (!line) throw new Error('The database step printed no result.');
+  if (!line) {
+    throw new Error('The database step printed no result.');
+  }
   return JSON.parse(line.slice(SEED_OUTPUT_PREFIX.length)) as T;
 }
 
 /** `legacy` (unset) unless the caller asks for `better-auth`; anything else stops the run. */
 function readBrowserSessionMode(): 'legacy' | 'better-auth' {
   const requested = process.env.AUTH_BROWSER_SESSION_MODE ?? '';
-  if (requested === '' || requested === 'legacy') return 'legacy';
-  if (requested === 'better-auth') return requested;
+  if (requested === '' || requested === 'legacy') {
+    return 'legacy';
+  }
+  if (requested === 'better-auth') {
+    return requested;
+  }
   throw new Error('AUTH_BROWSER_SESSION_MODE must be legacy or better-auth for this run.');
 }
 
@@ -132,7 +138,9 @@ function readBrowserSessionMode(): 'legacy' | 'better-auth' {
  */
 function sweepStaleRunDirectories(runsDirectory: string): void {
   for (const entry of readdirSync(runsDirectory, { withFileTypes: true })) {
-    if (!entry.isDirectory() || !entry.name.startsWith('run-')) continue;
+    if (!entry.isDirectory() || !entry.name.startsWith('run-')) {
+      continue;
+    }
     const directory = join(runsDirectory, entry.name);
     if (Date.now() - statSync(directory).mtimeMs > STALE_RUN_DIRECTORY_MS) {
       rmSync(directory, { recursive: true, force: true });
@@ -182,7 +190,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const browserSessionMode = readBrowserSessionMode();
 
   mkdirSync(LOG_DIRECTORY, { recursive: true });
-  for (const name of ['backend.log', 'web.log']) rmSync(join(LOG_DIRECTORY, name), { force: true });
+  for (const name of ['backend.log', 'web.log']) {
+    rmSync(join(LOG_DIRECTORY, name), { force: true });
+  }
   const runsDirectory = resolve(REPO_ROOT, '.boardsesh/browser-session');
   mkdirSync(runsDirectory, { recursive: true });
   sweepStaleRunDirectories(runsDirectory);
@@ -215,10 +225,14 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
           }),
       ),
     );
-    if (accountBSeeded) runDatabaseStep(databaseUrl, ['cleanup', `${runAccountPrefix}%`]);
+    if (accountBSeeded) {
+      runDatabaseStep(databaseUrl, ['cleanup', `${runAccountPrefix}%`]);
+    }
     rmSync(workDirectory, { recursive: true, force: true });
     const overBudget = harnessRetryBudgetError();
-    if (overBudget) throw overBudget;
+    if (overBudget) {
+      throw overBudget;
+    }
   };
 
   try {
@@ -336,7 +350,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       assertLocalOnly('web server', webEnvironment);
     }
 
-    if (wwwMode === 'production') buildWww(webEnvironment.environment);
+    if (wwwMode === 'production') {
+      buildWww(webEnvironment.environment);
+    }
 
     const specs: ServerSpec[] = [
       {

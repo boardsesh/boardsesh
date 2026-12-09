@@ -14,7 +14,9 @@ vi.mock('next/cache', () => ({
   unstable_cache:
     <Arguments extends unknown[], Result>(execute: (...args: Arguments) => Promise<Result>) =>
     async (...args: Arguments): Promise<Result> => {
-      if (cacheState.serialized !== undefined) return JSON.parse(cacheState.serialized) as Result;
+      if (cacheState.serialized !== undefined) {
+        return JSON.parse(cacheState.serialized) as Result;
+      }
       const result = await execute(...args);
       // Match Next: a fresh sparse array reaches the caller, but its persisted
       // JSON representation returns null entries on the next request.
@@ -25,7 +27,9 @@ vi.mock('next/cache', () => ({
 vi.mock('@/app/lib/db/db', () => ({
   sql: Object.assign(vi.fn(), { unsafe: unsafeQuery }),
   rowsFromResult: <Row>(result: unknown): Row[] => {
-    if (!Array.isArray(result)) throw new TypeError('Expected row array');
+    if (!Array.isArray(result)) {
+      throw new TypeError('Expected row array');
+    }
     return result as Row[];
   },
 }));

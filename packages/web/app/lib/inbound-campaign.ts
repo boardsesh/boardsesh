@@ -53,7 +53,9 @@ export function parseInboundCampaign(search: string): InboundCampaign | null {
 
   for (const param of INBOUND_CAMPAIGN_PARAMS) {
     const paramValue = searchParams.get(param)?.trim().slice(0, MAX_INBOUND_CAMPAIGN_VALUE_LENGTH).trim();
-    if (!paramValue) continue;
+    if (!paramValue) {
+      continue;
+    }
     campaign[param] = paramValue;
     hasAnyParam = true;
   }
@@ -84,7 +86,9 @@ let sessionInboundCampaign: InboundCampaign | null | undefined;
  * `useInboundCampaign` hand it to `useSyncExternalStore` as a snapshot.
  */
 export function getSessionInboundCampaign(): InboundCampaign | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined') {
+    return null;
+  }
   if (sessionInboundCampaign === undefined) {
     sessionInboundCampaign = parseInboundCampaign(window.location.search);
   }

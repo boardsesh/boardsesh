@@ -97,7 +97,9 @@ describe('supported boards public entry', () => {
       const figure = document.querySelector(`img[src="${resolveStaticAssetUrl(image.src)}"]`)?.closest('figure');
       const href = figure?.querySelector('figcaption a')?.getAttribute('href');
       expect(href, image.layoutName).toBeTruthy();
-      if (!href) throw new Error(`Missing climb list for ${image.layoutName}`);
+      if (!href) {
+        throw new Error(`Missing climb list for ${image.layoutName}`);
+      }
       const [, boardName, layoutSlug, sizeSlug, setSlug, angle, surface] = href.split('/');
       expect(surface).toBe('list');
       const parsed = await parseBoardRouteParamsWithSlugs({

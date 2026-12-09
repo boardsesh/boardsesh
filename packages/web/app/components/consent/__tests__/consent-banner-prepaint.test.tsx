@@ -56,8 +56,11 @@ describe('explicit privacy choices with production pre-paint hiding', () => {
       refreshWebConsent();
       runInNewContext(CONSENT_PREPAINT_SCRIPT, { document });
       expect(document.documentElement.dataset.consent).toBe(previousChoice);
-      if (download === 'pending') dialog.load.mockImplementation(() => new Promise(() => {}));
-      else dialog.load.mockRejectedValue(new Error('offline'));
+      if (download === 'pending') {
+        dialog.load.mockImplementation(() => new Promise(() => {}));
+      } else {
+        dialog.load.mockRejectedValue(new Error('offline'));
+      }
       render(
         <ConsentStateProvider auth={{ accountId: null, status: 'unauthenticated', token: null }}>
           <PrivacyChoicesTrigger />

@@ -28,20 +28,30 @@ function overrideEnv(key: string, value: string): void {
 
 function applyGeneratedDevDbEnv(): void {
   const envFile = join(rootDirectory, '.boardsesh', 'dev-db.env');
-  if (!existsSync(envFile)) return;
+  if (!existsSync(envFile)) {
+    return;
+  }
 
   const inheritedKeys = new Set(Object.keys(process.env));
   const lines = readFileSync(envFile, 'utf8').split(/\r?\n/);
   for (const line of lines) {
     const trimmedLine = line.trim();
-    if (!trimmedLine || trimmedLine.startsWith('#')) continue;
+    if (!trimmedLine || trimmedLine.startsWith('#')) {
+      continue;
+    }
 
     const separatorIndex = trimmedLine.indexOf('=');
-    if (separatorIndex <= 0) continue;
+    if (separatorIndex <= 0) {
+      continue;
+    }
 
     const key = trimmedLine.slice(0, separatorIndex);
-    if (!/^[A-Z0-9_]+$/.test(key)) continue;
-    if (inheritedKeys.has(key)) continue;
+    if (!/^[A-Z0-9_]+$/.test(key)) {
+      continue;
+    }
+    if (inheritedKeys.has(key)) {
+      continue;
+    }
 
     process.env[key] = trimmedLine.slice(separatorIndex + 1);
   }

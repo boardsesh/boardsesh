@@ -30,7 +30,9 @@ export function setupWakeLockMock() {
     released: false,
     release: releaseFn,
     addEventListener: vi.fn((event: string, handler: () => void) => {
-      if (event === 'release') releaseHandler = handler;
+      if (event === 'release') {
+        releaseHandler = handler;
+      }
     }),
     removeEventListener: vi.fn(),
     type: 'screen' as WakeLockType,
@@ -100,7 +102,9 @@ export function setupPermissionsApiMock(initialState: PermissionState = 'prompt'
       return currentState;
     },
     addEventListener: vi.fn((event: string, handler: () => void) => {
-      if (event === 'change') changeHandler = handler;
+      if (event === 'change') {
+        changeHandler = handler;
+      }
     }),
     removeEventListener: vi.fn(),
     onchange: null,

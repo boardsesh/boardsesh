@@ -70,8 +70,9 @@ export function createFirstPasswordCommandClient(
           reply.operation !== command.operation ||
           firstPasswordReplyStatus(reply) !== response.status ||
           reply.outcome === 'unavailable'
-        )
+        ) {
           throw new AuthBackendUnavailableError();
+        }
         return reply;
       } catch {
         throw new AuthBackendUnavailableError();

@@ -98,8 +98,9 @@ describe('owned user-reference proof input and source boundary', () => {
       'NODE_PATH',
       'PGHOST',
       'DATABASE_URL',
-    ])
+    ]) {
       assert.throws(() => requireCatalogInvocation(root, ['PATH', name], ['--import', 'tsx'], root), /rejected/);
+    }
     // Proxy variables are normal in remote sessions; the Node side makes no proxied calls.
     requireCatalogInvocation(root, ['PATH', 'HTTPS_PROXY', 'NO_PROXY'], ['--import', 'tsx'], root);
     assert.throws(() => requireCatalogInvocation(root, ['PATH'], ['--import', 'unbound-loader'], root), /rejected/);
@@ -160,8 +161,9 @@ describe('owned user-reference proof input and source boundary', () => {
       { ...empty, databaseOid: '16384' },
       { ...empty, systemIdentifier: 12345 },
       { ...empty, unexpected: 0 },
-    ])
+    ]) {
       assert.throws(() => readEmptyCatalogIdentity(invalid), /rejected/);
+    }
   });
 
   it('requires an explicit immutable local image and both source identities before execution', () => {
@@ -179,8 +181,9 @@ describe('owned user-reference proof input and source boundary', () => {
       validArguments.map((argument) => (argument === image ? 'postgres:18' : argument)),
       [...validArguments, '--database-url', 'postgresql://synthetic.invalid/never-contacted'],
       validArguments.map((argument) => (argument === '--source-head' ? '--harness-head' : argument)),
-    ])
+    ]) {
       assert.throws(() => parseCatalogOptions(rejected), /rejected/);
+    }
   });
 
   it('accepts only one task forwarding separator immediately after --run', () => {
@@ -194,8 +197,9 @@ describe('owned user-reference proof input and source boundary', () => {
       validArguments.map((argument, index) => (index === 2 ? '--' : argument)),
       forwardedArguments.map((argument, index) => (index === 3 ? '--' : argument)),
       ['--plan', '--'],
-    ])
+    ]) {
       assert.throws(() => parseCatalogOptions(rejected), /rejected/);
+    }
   });
 
   it('copies the actual helper body and rejects changed bootstrap literal contracts', () => {

@@ -5,8 +5,12 @@ import { LIST_PAGE_RETRY_DELAYS_MS, listRemoteStaticAssets } from '../upload-sta
 function mockListing(pages: (ListObjectsV2CommandOutput | Error)[]) {
   const send = vi.fn<(command: ListObjectsV2Command) => Promise<ListObjectsV2CommandOutput>>(async () => {
     const next = pages.shift();
-    if (!next) throw new Error('listed past the last page');
-    if (next instanceof Error) throw next;
+    if (!next) {
+      throw new Error('listed past the last page');
+    }
+    if (next instanceof Error) {
+      throw next;
+    }
     return next;
   });
   return { client: { send } as unknown as S3Client, send };

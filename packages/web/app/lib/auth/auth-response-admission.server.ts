@@ -26,20 +26,30 @@ async function emittedCredentials(response: Response, requestUrl: string): Promi
   for (const header of response.headers.getSetCookie()) {
     const pair = header.split(';', 1)[0] ?? '';
     const separator = pair.indexOf('=');
-    if (separator < 0) continue;
+    if (separator < 0) {
+      continue;
+    }
     const name = pair.slice(0, separator).trim();
-    if (!families.some((family) => name === family || name.startsWith(`${family}.`))) continue;
+    if (!families.some((family) => name === family || name.startsWith(`${family}.`))) {
+      continue;
+    }
     const content = pair.slice(separator + 1).trim();
     // Host-only migration clears may follow a new Domain-scoped cookie of the
     // same name. Keep fresh values separately instead of overwriting with ''.
-    if (!content) continue;
-    if (nonemptyChunks.has(name) && nonemptyChunks.get(name) !== content) throw new CredentialAuthorityUnavailable();
+    if (!content) {
+      continue;
+    }
+    if (nonemptyChunks.has(name) && nonemptyChunks.get(name) !== content) {
+      throw new CredentialAuthorityUnavailable();
+    }
     nonemptyChunks.set(name, content);
   }
   const credentials: string[] = [];
   for (const family of families) {
     const chunks = [...nonemptyChunks].filter(([name]) => name === family || name.startsWith(`${family}.`));
-    if (chunks.length === 0) continue;
+    if (chunks.length === 0) {
+      continue;
+    }
     const cookieHeader = chunks.map(([name, content]) => `${name}=${content}`).join('; ');
     const credential = await getToken({
       req: new NextRequest(requestUrl, { headers: { cookie: cookieHeader } }),
@@ -48,7 +58,9 @@ async function emittedCredentials(response: Response, requestUrl: string): Promi
       secret: process.env.NEXTAUTH_SECRET,
       raw: true,
     });
-    if (typeof credential !== 'string' || !credential.trim()) throw new CredentialAuthorityUnavailable();
+    if (typeof credential !== 'string' || !credential.trim()) {
+      throw new CredentialAuthorityUnavailable();
+    }
     credentials.push(credential);
   }
   return credentials;
@@ -71,14 +83,18 @@ export async function withAuthResponseAdmission(
     try {
       return !(await admitPresentedWebCredential(credential));
     } catch (error) {
-      if (action === 'signout' && error instanceof CredentialAuthorityUnavailable) return false;
+      if (action === 'signout' && error instanceof CredentialAuthorityUnavailable) {
+        return false;
+      }
       throw error;
     }
   };
   try {
     const captured = await capturePresentedWebCredential(request);
     if (captured && (action === 'session' || action === 'signout')) {
-      if (await isDenied(captured.credential)) return deniedAuthResponse(action);
+      if (await isDenied(captured.credential)) {
+        return deniedAuthResponse(action);
+      }
     }
 
     let acknowledgedSignOutResponse: Response | undefined;
@@ -88,8 +104,9 @@ export async function withAuthResponseAdmission(
         !captured ||
         credential !== captured.credential ||
         !responseClearsNextAuthSession(completedResponse)
-      )
+      ) {
         throw new CredentialAuthorityUnavailable();
+      }
       acknowledgedSignOutResponse = completedResponse;
     });
     const produced = await emittedCredentials(response, request.url);
@@ -97,8 +114,12 @@ export async function withAuthResponseAdmission(
       let admittedUserId: string | undefined;
       for (const credential of produced) {
         const userId = await admitPresentedWebCredential(credential);
-        if (!userId) return deniedAuthResponse(action);
-        if (admittedUserId !== undefined && admittedUserId !== userId) throw new CredentialAuthorityUnavailable();
+        if (!userId) {
+          return deniedAuthResponse(action);
+        }
+        if (admittedUserId !== undefined && admittedUserId !== userId) {
+          throw new CredentialAuthorityUnavailable();
+        }
         admittedUserId = userId;
       }
     } else if (captured && action !== 'signin' && action !== 'csrf' && action !== 'providers') {
@@ -107,12 +128,16 @@ export async function withAuthResponseAdmission(
       // every unacknowledged response retains the final deletion/revocation guard.
       const completedOwnSignOut =
         action === 'signout' && acknowledgedSignOutResponse === response && responseClearsNextAuthSession(response);
-      if (!completedOwnSignOut && (await isDenied(captured.credential))) return deniedAuthResponse(action);
+      if (!completedOwnSignOut && (await isDenied(captured.credential))) {
+        return deniedAuthResponse(action);
+      }
     }
     response.headers.set('Cache-Control', 'private, no-store');
     return response;
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) return unavailableCredentialResponse();
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return unavailableCredentialResponse();
+    }
     throw error;
   }
 }

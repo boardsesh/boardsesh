@@ -49,7 +49,9 @@ class WsAuthSessionEndedError extends Error {
 async function fetchWsAuthToken(): Promise<WsAuthResponse> {
   const response = await fetch('/api/internal/ws-auth');
   if (!response.ok) {
-    if (response.status === 401) throw new WsAuthSessionEndedError();
+    if (response.status === 401) {
+      throw new WsAuthSessionEndedError();
+    }
     throw new Error(`Failed to fetch auth token: ${response.status}`);
   }
   return response.json();
@@ -63,14 +65,18 @@ async function fetchWsAuthToken(): Promise<WsAuthResponse> {
  */
 function staleTimeOf(query: WsAuthQuery): number {
   const lifetimeMs = wsAuthTokenLifetime(query.state.data?.expiresIn);
-  if (lifetimeMs === undefined) return LEGACY_STALE_TIME_MS;
+  if (lifetimeMs === undefined) {
+    return LEGACY_STALE_TIME_MS;
+  }
   return accessTokenStaleTime(query.state.data?.token, lifetimeMs, query.state.dataUpdatedAt);
 }
 
 /** Only a browser token is refreshed on a timer: at its stale time, or after the backoff while refreshes fail. */
 function refetchIntervalOf(query: WsAuthQuery): number | false {
   const lifetimeMs = wsAuthTokenLifetime(query.state.data?.expiresIn);
-  if (lifetimeMs === undefined) return false;
+  if (lifetimeMs === undefined) {
+    return false;
+  }
   return accessTokenRefreshInterval(query.state.data?.token, lifetimeMs, query.state.dataUpdatedAt);
 }
 
@@ -111,8 +117,9 @@ export function useWsAuthToken(enabled = true) {
           guard.isRetiring() ||
           guard.capture() !== generation ||
           (currentViewer !== undefined && currentViewer !== expectedViewer)
-        )
+        ) {
           throw new SessionSupersededError();
+        }
       };
       assertCurrentLogin();
       let result: WsAuthResponse;
@@ -187,7 +194,9 @@ export function useWsAuthToken(enabled = true) {
   });
 
   useEffect(() => {
-    if (!enabled || status === 'loading') return;
+    if (!enabled || status === 'loading') {
+      return;
+    }
     const queryKey = ['wsAuthToken', status, sessionUserId, authSessionId];
     // The tab's one refresh: joins a fetch already in flight instead of cancelling it.
     return registerAccessTokenRefresher(() =>

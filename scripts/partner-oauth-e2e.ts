@@ -34,7 +34,9 @@ function main(): number {
       cwd: webDirectory,
       stdio: 'inherit',
     });
-    if (run.error) console.error(`[partner-oauth-e2e] ${mode} pass could not start: ${run.error.message}`);
+    if (run.error) {
+      console.error(`[partner-oauth-e2e] ${mode} pass could not start: ${run.error.message}`);
+    }
     return { mode, passed: run.status === 0, ended: run.signal ? `signal ${run.signal}` : `exit ${run.status}` };
   });
   console.info('\n[partner-oauth-e2e] summary');

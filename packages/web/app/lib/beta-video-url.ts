@@ -38,7 +38,9 @@ function withThumbnailSize(url: string): string {
 }
 
 function absolutizeThumbnail(thumbnail: string | null): string | null {
-  if (!thumbnail || !thumbnail.startsWith('/')) return thumbnail;
+  if (!thumbnail || !thumbnail.startsWith('/')) {
+    return thumbnail;
+  }
   // Use the *browser-reachable* backend origin, not `getBackendHttpUrl`. The
   // home page server-renders these <img src> values (the recent-beta rail is
   // above the fold and is the LCP element on mobile), so the SSR'd URL must be

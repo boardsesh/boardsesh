@@ -27,7 +27,9 @@ export type CncFinaliseResult = {
 
 /** Build a local order path from the identifier; never follow a server URL. */
 export function cncOrderPath(licenceId: unknown): string | null {
-  if (typeof licenceId !== 'string' || licenceId.length !== 13 || !/^BS-CNC-[A-Z0-9]{6}$/.test(licenceId)) return null;
+  if (typeof licenceId !== 'string' || licenceId.length !== 13 || !/^BS-CNC-[A-Z0-9]{6}$/.test(licenceId)) {
+    return null;
+  }
   return `/build-plans/orders/${licenceId}`;
 }
 
@@ -40,7 +42,9 @@ export function useCncFinalise(authToken: string | null): CncFinaliseResult {
   const finalise = useCallback(
     async (input: FinaliseCncOrderInput) => {
       const isCurrent = beginRequest();
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       setErrorKey(null);
       setIsFinalising(true);
       try {
@@ -49,7 +53,9 @@ export function useCncFinalise(authToken: string | null): CncFinaliseResult {
           FINALISE_CNC_ORDER,
           { input },
         );
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         const orderPath = cncOrderPath(response.finaliseCncOrder.licenceId);
         if (!orderPath) {
           // Preserve the draft when the response cannot safely be opened.
@@ -62,10 +68,16 @@ export function useCncFinalise(authToken: string | null): CncFinaliseResult {
         await removePreference(CNC_CONFIGURATOR_DRAFT_KEY);
         // Start a fresh document so the preview's React Query entry cannot
         // replace the newly queued/ready order fetched by the server.
-        if (isCurrent()) window.location.assign(applyLocale(orderPath, locale));
+        if (isCurrent()) {
+          window.location.assign(applyLocale(orderPath, locale));
+        }
       } catch (error) {
-        if (isCurrent()) setErrorKey(cncErrorKey(error));
-        if (isCurrent()) setIsFinalising(false);
+        if (isCurrent()) {
+          setErrorKey(cncErrorKey(error));
+        }
+        if (isCurrent()) {
+          setIsFinalising(false);
+        }
       }
     },
     [authToken, beginRequest, locale],

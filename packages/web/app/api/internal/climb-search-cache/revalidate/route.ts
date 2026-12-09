@@ -27,7 +27,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ revalidated: true });
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) return unavailableCredentialResponse();
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return unavailableCredentialResponse();
+    }
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid request data', details: error.issues }, { status: 400 });
     }

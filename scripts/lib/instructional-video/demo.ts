@@ -30,8 +30,9 @@ export function tutorialDemoEnvironment(
     portList.length !== 4 ||
     portList.some((port) => !Number.isInteger(port) || port < 1024 || port > 65535) ||
     new Set(portList).size !== 4
-  )
+  ) {
     throw new Error('Tutorial demo requires four distinct valid local ports');
+  }
   const environment: NodeJS.ProcessEnv = {};
   for (const [name, configured] of Object.entries(inherited)) {
     if (
@@ -48,8 +49,9 @@ export function tutorialDemoEnvironment(
         'FFMPEG_BIN',
         'FFPROBE_BIN',
       ].includes(name)
-    )
+    ) {
       environment[name] = configured;
+    }
   }
   return {
     ...environment,
@@ -117,7 +119,9 @@ export async function unusedPorts(count: number): Promise<number[]> {
     );
     return servers.map((server) => {
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('Cannot allocate tutorial port');
+      if (!address || typeof address === 'string') {
+        throw new Error('Cannot allocate tutorial port');
+      }
       return address.port;
     });
   } finally {
@@ -145,10 +149,14 @@ export async function runTutorialDemoCommand(
     let killTimeout: ReturnType<typeof setTimeout> | undefined;
     const clear = () => {
       signal?.removeEventListener('abort', abort);
-      if (killTimeout) clearTimeout(killTimeout);
+      if (killTimeout) {
+        clearTimeout(killTimeout);
+      }
     };
     const abort = () => {
-      if (!child.pid) return;
+      if (!child.pid) {
+        return;
+      }
       try {
         process.kill(-child.pid, 'SIGTERM');
       } catch (error: unknown) {
@@ -179,12 +187,18 @@ export async function runTutorialDemoCommand(
     });
     child.once('close', (code) => {
       clear();
-      if (signal?.aborted) reject(signal.reason);
-      else if (code === 0) accept();
-      else reject(new Error(`${command} ${args.join(' ')} failed (${code}); inspect ${logPath}`));
+      if (signal?.aborted) {
+        reject(signal.reason);
+      } else if (code === 0) {
+        accept();
+      } else {
+        reject(new Error(`${command} ${args.join(' ')} failed (${code}); inspect ${logPath}`));
+      }
     });
     signal?.addEventListener('abort', abort, { once: true });
-    if (signal?.aborted) abort();
+    if (signal?.aborted) {
+      abort();
+    }
   }).finally(() => log.end());
   return stdout;
 }
@@ -195,12 +209,14 @@ async function waitForHttp(url: string, child?: ChildProcess, signal?: AbortSign
   const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
     signal?.throwIfAborted();
-    if (child && (child.exitCode !== null || child.signalCode !== null))
+    if (child && (child.exitCode !== null || child.signalCode !== null)) {
       throw new Error('Tutorial backend exited before becoming ready');
+    }
     try {
       const deadlineSignal = AbortSignal.timeout(2000);
-      if ((await fetch(url, { signal: signal ? AbortSignal.any([signal, deadlineSignal]) : deadlineSignal })).ok)
+      if ((await fetch(url, { signal: signal ? AbortSignal.any([signal, deadlineSignal]) : deadlineSignal })).ok) {
         return;
+      }
     } catch {
       signal?.throwIfAborted();
       /* service still starting */
@@ -242,7 +258,9 @@ export async function startTutorialDemo(workRoot: string, signal?: AbortSignal):
   let startedInfrastructure = false;
   const backendLog = createWriteStream(logPath, { flags: 'a' });
   const stop = async (): Promise<void> => {
-    if (stopped) return;
+    if (stopped) {
+      return;
+    }
     stopped = true;
     try {
       try {
@@ -251,7 +269,9 @@ export async function startTutorialDemo(workRoot: string, signal?: AbortSignal):
           try {
             process.kill(-backend.pid, 'SIGTERM');
           } catch (error: unknown) {
-            if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) throw error;
+            if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH')) {
+              throw error;
+            }
           }
           await new Promise<void>((accept) => {
             const timeout = setTimeout(() => {
@@ -271,7 +291,9 @@ export async function startTutorialDemo(workRoot: string, signal?: AbortSignal):
           });
         }
       } finally {
-        if (startedInfrastructure) await run('docker', [...compose, 'stop'], env, logPath);
+        if (startedInfrastructure) {
+          await run('docker', [...compose, 'stop'], env, logPath);
+        }
       }
     } finally {
       backendLog.end();
@@ -313,7 +335,7 @@ export async function startTutorialDemo(workRoot: string, signal?: AbortSignal):
       logPath,
       signal,
     );
-    if (databaseExists.trim() !== '1')
+    if (databaseExists.trim() !== '1') {
       await run(
         'docker',
         [...compose, 'exec', '-T', 'postgres', 'createdb', '-U', 'postgres', '-T', 'main', 'boardsesh_tutorial'],
@@ -321,6 +343,7 @@ export async function startTutorialDemo(workRoot: string, signal?: AbortSignal):
         logPath,
         signal,
       );
+    }
     await run('vp', ['exec', 'tsx', 'packages/db/scripts/migrate-instructional-video.ts'], env, logPath, signal);
     const seedPath = resolve(demoRoot, 'seed.json');
     await run(
@@ -358,7 +381,9 @@ export async function startTutorialDemo(workRoot: string, signal?: AbortSignal):
       boards: { boardType: string; layoutId: number; sizeId: number; setIds: string }[];
     };
     const kilter = seed.boards.find((board) => board.boardType === 'kilter');
-    if (!kilter) throw new Error('Tutorial seed has no Kilter board');
+    if (!kilter) {
+      throw new Error('Tutorial seed has no Kilter board');
+    }
     env.TUTORIAL_BOARD_PATH = `kilter/${kilter.layoutId}/${kilter.sizeId}/${kilter.setIds}`;
     env.TUTORIAL_FIXTURE_FINGERPRINT = seed.fixtureFingerprint;
     signal?.throwIfAborted();
@@ -381,7 +406,9 @@ export async function startTutorialDemo(workRoot: string, signal?: AbortSignal):
     const backendUrl = `http://127.0.0.1:${ports.backend}`;
     await waitForHttp(`${backendUrl}/health`, backend, signal);
     await waitForHttp(`${backendUrl}/health/db`, backend, signal);
-    if (spawnError) throw spawnError;
+    if (spawnError) {
+      throw spawnError;
+    }
     signal?.throwIfAborted();
     return { backendUrl, env, stop };
   } catch (error) {

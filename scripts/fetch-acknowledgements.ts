@@ -84,7 +84,9 @@ type AuthorConnection = {
 type GraphQlResponse = { errors?: { message?: string }[] };
 
 function throwOnGraphQlErrors(response: GraphQlResponse): void {
-  if (!response.errors?.length) return;
+  if (!response.errors?.length) {
+    return;
+  }
   const messages = response.errors.map((error) => error.message ?? 'unknown GraphQL error').join('; ');
   throw new Error(`GitHub GraphQL query failed: ${messages}`);
 }
@@ -95,7 +97,9 @@ function fetchAuthors(query: string, connectionKey: 'pullRequests' | 'issues'): 
   // Hard page cap so a pagination bug can never loop forever.
   for (let page = 0; page < 200; page += 1) {
     const args = ['api', 'graphql', '-f', `query=${query}`, '-f', `owner=${REPO_OWNER}`, '-f', `name=${REPO_NAME}`];
-    if (cursor) args.push('-f', `cursor=${cursor}`);
+    if (cursor) {
+      args.push('-f', `cursor=${cursor}`);
+    }
     const response = JSON.parse(gh(args)) as GraphQlResponse & {
       data?: { repository?: Record<string, AuthorConnection> };
     };
@@ -116,7 +120,9 @@ function fetchAuthors(query: string, connectionKey: 'pullRequests' | 'issues'): 
         });
       }
     }
-    if (!connection.pageInfo.hasNextPage) return authors;
+    if (!connection.pageInfo.hasNextPage) {
+      return authors;
+    }
     if (!connection.pageInfo.endCursor) {
       throw new Error(`GitHub reported another ${connectionKey} page without a cursor.`);
     }
@@ -179,7 +185,9 @@ function fetchSponsorData(): { sponsors: Sponsor[] | null; privateCount: number 
     // Paginate fully — an org can have more than the 100-per-page maximum.
     for (let page = 0; page < 200; page += 1) {
       const args = ['api', 'graphql', '-f', `query=${PUBLIC_SPONSORS_QUERY}`, '-f', `login=${SPONSOR_ORG}`];
-      if (cursor) args.push('-f', `cursor=${cursor}`);
+      if (cursor) {
+        args.push('-f', `cursor=${cursor}`);
+      }
       const response = JSON.parse(gh(args)) as GraphQlResponse & {
         data?: { organization?: { sponsorshipsAsMaintainer?: PublicConnection } };
       };
@@ -189,8 +197,12 @@ function fetchSponsorData(): { sponsors: Sponsor[] | null; privateCount: number 
         throw new Error('GitHub did not return a valid public sponsors connection.');
       }
       publicCount = connection.totalCount ?? publicCount;
-      for (const node of connection.nodes) rawNodes.push(node);
-      if (!connection.pageInfo.hasNextPage) break;
+      for (const node of connection.nodes) {
+        rawNodes.push(node);
+      }
+      if (!connection.pageInfo.hasNextPage) {
+        break;
+      }
       if (!connection.pageInfo.endCursor) {
         throw new Error('GitHub reported another public sponsors page without a cursor.');
       }

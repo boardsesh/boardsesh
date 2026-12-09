@@ -55,7 +55,9 @@ export default function AdminPage() {
     void checkRole();
   }, [token]);
 
-  if (loading) return null;
+  if (loading) {
+    return null;
+  }
 
   if (!token) {
     return (

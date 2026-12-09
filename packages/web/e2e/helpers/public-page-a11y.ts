@@ -22,7 +22,9 @@ export async function auditPublicPage(page: Page, target?: Locator) {
     );
   });
   const targetHandle = target ? await target.elementHandle() : null;
-  if (target && !targetHandle) throw new Error('The audited target is unavailable');
+  if (target && !targetHandle) {
+    throw new Error('The audited target is unavailable');
+  }
   try {
     return await page.evaluate((targetElement) => {
       type Rgba = { red: number; green: number; blue: number; alpha: number };
@@ -30,7 +32,9 @@ export async function auditPublicPage(page: Page, target?: Locator) {
       canvas.width = 1;
       canvas.height = 1;
       const maybeContext = canvas.getContext('2d', { willReadFrequently: true });
-      if (!maybeContext) throw new Error('Canvas colour resolution is unavailable');
+      if (!maybeContext) {
+        throw new Error('Canvas colour resolution is unavailable');
+      }
       const context = maybeContext;
 
       function parseColor(color: string): Rgba {
@@ -78,8 +82,12 @@ export async function auditPublicPage(page: Page, target?: Locator) {
           const style = getComputedStyle(ancestor);
           // A colour-only calculation cannot prove text over imagery, gradients,
           // group opacity or filtered pixels. Keep these explicit in the report.
-          if (style.backgroundImage !== 'none') unresolved = 'background image or gradient';
-          if (Number(style.opacity) !== 1) unresolved = 'ancestor opacity';
+          if (style.backgroundImage !== 'none') {
+            unresolved = 'background image or gradient';
+          }
+          if (Number(style.opacity) !== 1) {
+            unresolved = 'ancestor opacity';
+          }
           if (style.filter !== 'none' || (style.backdropFilter && style.backdropFilter !== 'none')) {
             unresolved = 'filtered background';
           }
@@ -89,18 +97,28 @@ export async function auditPublicPage(page: Page, target?: Locator) {
       }
 
       function isVisible(element: Element): boolean {
-        if (element.getClientRects().length === 0) return false;
+        if (element.getClientRects().length === 0) {
+          return false;
+        }
         for (let ancestor: Element | null = element; ancestor; ancestor = ancestor.parentElement) {
           const style = getComputedStyle(ancestor);
-          if (style.visibility !== 'visible' || Number(style.opacity) === 0) return false;
+          if (style.visibility !== 'visible' || Number(style.opacity) === 0) {
+            return false;
+          }
         }
         return true;
       }
 
       function scopeFor(element: Element): string {
-        if (element.closest('[data-testid="marketing-header"]')) return 'header';
-        if (element.closest('[data-testid="site-footer"]')) return 'footer';
-        if (element.closest('[role="menuitem"]')) return 'menu';
+        if (element.closest('[data-testid="marketing-header"]')) {
+          return 'header';
+        }
+        if (element.closest('[data-testid="site-footer"]')) {
+          return 'footer';
+        }
+        if (element.closest('[role="menuitem"]')) {
+          return 'menu';
+        }
         return 'main';
       }
 
@@ -138,11 +156,17 @@ export async function auditPublicPage(page: Page, target?: Locator) {
         const node = walker.currentNode;
         const element = node.parentElement;
         const label = node.textContent?.trim();
-        if (!element || !label || !element.closest('main, header, footer, [role="menuitem"]')) continue;
-        if (element.closest('script, style, noscript, svg') || !isVisible(element)) continue;
+        if (!element || !label || !element.closest('main, header, footer, [role="menuitem"]')) {
+          continue;
+        }
+        if (element.closest('script, style, noscript, svg') || !isVisible(element)) {
+          continue;
+        }
         const range = document.createRange();
         range.selectNodeContents(node);
-        if (range.getBoundingClientRect().width === 0) continue;
+        if (range.getBoundingClientRect().width === 0) {
+          continue;
+        }
 
         const { background, unresolved } = effectiveBackground(element);
         const sample = {
@@ -153,7 +177,9 @@ export async function auditPublicPage(page: Page, target?: Locator) {
           unresolved,
         };
         text.push(sample);
-        if (targetElement?.contains(element)) targetText.push(sample);
+        if (targetElement?.contains(element)) {
+          targetText.push(sample);
+        }
       }
 
       type FocusOutline = {
@@ -174,7 +200,9 @@ export async function auditPublicPage(page: Page, target?: Locator) {
         const backdropElement = parseFloat(style.outlineOffset) < 0 ? targetElement : targetElement.parentElement;
         const { background, unresolved: backgroundUnresolved } = effectiveBackground(backdropElement);
         let unresolved = backgroundUnresolved;
-        if (Number(style.opacity) !== 1) unresolved = 'ancestor opacity';
+        if (Number(style.opacity) !== 1) {
+          unresolved = 'ancestor opacity';
+        }
         if (style.filter !== 'none' || (style.backdropFilter && style.backdropFilter !== 'none')) {
           unresolved = 'filtered background';
         }
@@ -183,9 +211,12 @@ export async function auditPublicPage(page: Page, target?: Locator) {
         const clip = { left: 0, top: 0, right: document.documentElement.clientWidth, bottom: innerHeight };
         for (let ancestor = targetElement.parentElement; ancestor; ancestor = ancestor.parentElement) {
           const ancestorStyle = getComputedStyle(ancestor);
-          if (ancestorStyle.clipPath !== 'none' || ancestorStyle.maskImage !== 'none')
+          if (ancestorStyle.clipPath !== 'none' || ancestorStyle.maskImage !== 'none') {
             unresolved = 'nonrectangular clip';
-          if (ancestorStyle.overflowX === 'visible' && ancestorStyle.overflowY === 'visible') continue;
+          }
+          if (ancestorStyle.overflowX === 'visible' && ancestorStyle.overflowY === 'visible') {
+            continue;
+          }
           const bounds = ancestor.getBoundingClientRect();
           const left = bounds.left + ancestor.clientLeft;
           const top = bounds.top + ancestor.clientTop;

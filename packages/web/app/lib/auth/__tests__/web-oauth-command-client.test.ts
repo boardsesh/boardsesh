@@ -61,7 +61,9 @@ async function bounded<Result>(pending: Promise<Result>, milliseconds = 2000): P
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -116,7 +118,9 @@ function resolvePayload(): WebOAuthResolveCommand['payload'] {
 }
 
 function intentReply(command: WebOAuthCommand): WebOAuthIntentReply {
-  if (command.operation !== 'intent') throw new Error('Owned fixture expected an intent');
+  if (command.operation !== 'intent') {
+    throw new Error('Owned fixture expected an intent');
+  }
   return {
     webOAuthProtocolVersion: 1,
     operation: 'intent',
@@ -128,7 +132,9 @@ function intentReply(command: WebOAuthCommand): WebOAuthIntentReply {
 }
 
 function resolveReply(command: WebOAuthCommand): Extract<WebOAuthResolveReply, { outcome: 'resolved' }> {
-  if (command.operation !== 'resolve') throw new Error('Owned fixture expected a resolve');
+  if (command.operation !== 'resolve') {
+    throw new Error('Owned fixture expected a resolve');
+  }
   return {
     webOAuthProtocolVersion: 1,
     operation: 'resolve',
@@ -154,7 +160,9 @@ function jsonReply(response: ServerResponse, body: unknown, status = 200) {
 
 function expectUnavailable(failure: unknown) {
   expect(failure).toBeInstanceOf(Error);
-  if (!(failure instanceof Error)) throw new Error('Expected a fixed unavailable error');
+  if (!(failure instanceof Error)) {
+    throw new Error('Expected a fixed unavailable error');
+  }
   expect(failure.message).toBe(AUTH_BACKEND_UNAVAILABLE);
   expect(failure.name).toBe('AuthBackendUnavailableError');
   expect(Object.hasOwn(failure, 'cause')).toBe(false);
@@ -182,7 +190,9 @@ function createOwnedServer(isAdmitted: () => boolean) {
       for await (const chunk of request) {
         const buffer = Buffer.from(chunk);
         length += buffer.length;
-        if (length > AUTH_COMMAND_REQUEST_BYTES) throw new Error('Owned request body cap');
+        if (length > AUTH_COMMAND_REQUEST_BYTES) {
+          throw new Error('Owned request body cap');
+        }
         chunks.push(buffer);
       }
       const command = webOAuthCommandSchema.parse(JSON.parse(Buffer.concat(chunks).toString('utf8')));
@@ -190,7 +200,9 @@ function createOwnedServer(isAdmitted: () => boolean) {
       await handler(request, response, command);
     })().catch(() => {
       fixtureFailures += 1;
-      if (!response.headersSent) response.writeHead(503, { 'Content-Type': 'application/json' });
+      if (!response.headersSent) {
+        response.writeHead(503, { 'Content-Type': 'application/json' });
+      }
       response.end('{"error":"owned_fixture_failed"}');
     });
     activeHandlers.add(pending);
@@ -220,9 +232,13 @@ async function allocateOwnedServer(firstPort = 0) {
         }),
       );
       const address = candidate.address();
-      if (!address || typeof address === 'string') throw new Error('Missing owned HTTP address');
+      if (!address || typeof address === 'string') {
+        throw new Error('Missing owned HTTP address');
+      }
       const candidateOrigin = `http://127.0.0.1:${address.port}`;
-      if (usedOrigins.has(candidateOrigin)) continue;
+      if (usedOrigins.has(candidateOrigin)) {
+        continue;
+      }
       admitted = true;
       selected = candidate;
       return { server: candidate, origin: candidateOrigin };
@@ -238,8 +254,11 @@ async function allocateOwnedServer(firstPort = 0) {
               new Promise<void>((resolve, reject) => {
                 candidate.closeAllConnections();
                 candidate.close((error) => {
-                  if (error && candidate.listening) reject(error);
-                  else resolve();
+                  if (error && candidate.listening) {
+                    reject(error);
+                  } else {
+                    resolve();
+                  }
                 });
               }),
           ),
@@ -258,7 +277,9 @@ async function closeOwnedServer() {
     });
   }
   owned?.closeAllConnections();
-  for (const socket of sockets) socket.destroy();
+  for (const socket of sockets) {
+    socket.destroy();
+  }
   try {
     await bounded(Promise.all([closing ?? Promise.resolve(), Promise.allSettled(activeHandlers)]), 3000);
   } catch (error) {
@@ -268,7 +289,9 @@ async function closeOwnedServer() {
 }
 
 beforeEach(async () => {
-  if (cleanupFailed || activeHandlers.size) throw new Error('Previous owned HTTP handlers did not settle');
+  if (cleanupFailed || activeHandlers.size) {
+    throw new Error('Previous owned HTTP handlers did not settle');
+  }
   accepting = true;
   captured.length = 0;
   fixtureFailures = 0;
@@ -278,13 +301,17 @@ beforeEach(async () => {
   };
   closing = undefined;
   ({ server, origin } = await allocateOwnedServer());
-  if (usedOrigins.has(origin)) throw new Error('Owned HTTP fixture reused a retired origin');
+  if (usedOrigins.has(origin)) {
+    throw new Error('Owned HTTP fixture reused a retired origin');
+  }
   usedOrigins.add(origin);
 });
 
 afterEach(async () => {
   accepting = false;
-  for (const timer of timers) clearTimeout(timer);
+  for (const timer of timers) {
+    clearTimeout(timer);
+  }
   timers.clear();
   await closeOwnedServer();
   expect(fixtureFailures).toBe(0);
@@ -293,7 +320,9 @@ afterEach(async () => {
 
 afterAll(async () => {
   accepting = false;
-  for (const timer of timers) clearTimeout(timer);
+  for (const timer of timers) {
+    clearTimeout(timer);
+  }
   await closeOwnedServer();
 });
 
@@ -303,7 +332,9 @@ describe('private web OAuth commands over actual owned HTTP', () => {
     try {
       await new Promise<void>((resolve) => denied.listen(0, '127.0.0.1', resolve));
       const address = denied.address();
-      if (!address || typeof address === 'string') throw new Error('Missing denied address');
+      if (!address || typeof address === 'string') {
+        throw new Error('Missing denied address');
+      }
       await expect(nativeFetch(`http://127.0.0.1:${address.port}`, { method: 'POST', body: '{}' })).rejects.toThrow();
       expect(captured).toHaveLength(0);
     } finally {
@@ -329,7 +360,9 @@ describe('private web OAuth commands over actual owned HTTP', () => {
     ) {
       calls += 1;
       observed.push(this);
-      if (calls === 2) throw new Error('injected-owned-allocation-failure');
+      if (calls === 2) {
+        throw new Error('injected-owned-allocation-failure');
+      }
       return Reflect.apply(originalListen, this, args) as ReturnType<typeof createServer>;
     });
     try {
@@ -358,7 +391,9 @@ describe('private web OAuth commands over actual owned HTTP', () => {
     accepting = true;
     ({ server, origin } = await allocateOwnedServer(retiredPort));
     expect(origin).not.toBe(retiredOrigin);
-    if (usedOrigins.has(origin)) throw new Error('Owned HTTP fixture reused a retired origin');
+    if (usedOrigins.has(origin)) {
+      throw new Error('Owned HTTP fixture reused a retired origin');
+    }
     usedOrigins.add(origin);
     await expect(ownedClient().intent(intentPayload())).resolves.toMatchObject({ outcome: 'recorded' });
     expect(captured).toHaveLength(1);

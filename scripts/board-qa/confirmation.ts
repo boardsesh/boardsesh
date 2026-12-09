@@ -24,8 +24,9 @@ export function requireTakeoverBaseline(
     current.sentByUserId !== expectedPeer ||
     current.angle !== angle ||
     current.mirrored !== false
-  )
+  ) {
     throw new QaFailure('Takeover requires the expected peer actively holding and lighting this same climb', 'blocked');
+  }
 }
 
 export function requireSessionIdentity(
@@ -40,8 +41,9 @@ export function requireSessionIdentity(
         user.username === expected.displayName &&
         (expected.avatarUrl === null || user.avatarUrl === expected.avatarUrl),
     )
-  )
+  ) {
     throw new QaFailure('Session roster lost the signed-in profile identity');
+  }
 }
 
 /** Check peripheral evidence before using any app/backend signal as success. */
@@ -57,18 +59,27 @@ export function requirePhysicalDelivery(
     after.sequence <= before.sequence ||
     after.updates <= before.updates ||
     after.writes <= before.writes
-  )
+  ) {
     throw new QaFailure('No fresh complete payload for the intended board');
-  if (canonical(after.commands) !== canonical(climb.commands))
+  }
+  if (canonical(after.commands) !== canonical(climb.commands)) {
     throw new QaFailure('Decoded physical payload differs from the selected climb');
-  if (after.rejected !== before.rejected || after.connections !== 1 || !after.handles.includes(after.connectionHandle))
+  }
+  if (
+    after.rejected !== before.rejected ||
+    after.connections !== 1 ||
+    !after.handles.includes(after.connectionHandle)
+  ) {
     throw new QaFailure('Unexpected parser rejection or physical writer ownership');
+  }
   if (
     newConnection
       ? after.connectionGeneration <= before.connectionGeneration
       : after.connectionGeneration !== before.connectionGeneration || after.connectionHandle !== before.connectionHandle
-  )
+  ) {
     throw new QaFailure('Confirmed command came from an unexpected BLE connection generation');
-  if (multiChunk && after.writes - before.writes < 2)
+  }
+  if (multiChunk && after.writes - before.writes < 2) {
     throw new QaFailure('Multi-chunk scenario delivered fewer than two physical writes');
+  }
 }

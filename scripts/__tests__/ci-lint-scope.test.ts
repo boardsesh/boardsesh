@@ -28,7 +28,9 @@ function mappingEntry(source: string, key: string, indentation: number): string 
   let endIndex = lines.length;
   for (let lineIndex = startIndex + 1; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
-    if (!line.trim() || line.trimStart().startsWith('#')) continue;
+    if (!line.trim() || line.trimStart().startsWith('#')) {
+      continue;
+    }
     const lineIndentation = line.length - line.trimStart().length;
     if (lineIndentation <= indentation) {
       endIndex = lineIndex;
@@ -50,10 +52,14 @@ function withoutComments(source: string): string {
 /** Read a single-level string-array literal out of a TS source by property name. */
 function stringArrayLiteral(source: string, property: string): string[] {
   const startIndex = source.indexOf(`${property}: [`);
-  if (startIndex < 0) throw new Error(`missing ${property} array`);
+  if (startIndex < 0) {
+    throw new Error(`missing ${property} array`);
+  }
   const openIndex = source.indexOf('[', startIndex);
   const closeIndex = source.indexOf(']', openIndex);
-  if (closeIndex < 0) throw new Error(`unterminated ${property} array`);
+  if (closeIndex < 0) {
+    throw new Error(`unterminated ${property} array`);
+  }
   return [...source.slice(openIndex + 1, closeIndex).matchAll(/'([^']*)'/g)].map((match) => match[1]);
 }
 

@@ -39,14 +39,19 @@ beforeAll(async () => {
         socket.send(JSON.stringify({ type: 'connection_ack' }));
       } else if (message.type === 'subscribe') {
         // As the backend does: an expired or revoked token is closed at its next operation.
-        if (token !== undefined && refusedTokens.has(token)) socket.close(4401, 'Unauthorized');
-        else socket.send(JSON.stringify({ type: 'next', id: message.id, payload: { data: { viewerToken: token } } }));
+        if (token !== undefined && refusedTokens.has(token)) {
+          socket.close(4401, 'Unauthorized');
+        } else {
+          socket.send(JSON.stringify({ type: 'next', id: message.id, payload: { data: { viewerToken: token } } }));
+        }
       }
     });
   });
 });
 afterAll(async () => {
-  for (const client of server.clients) client.terminate();
+  for (const client of server.clients) {
+    client.terminate();
+  }
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 beforeEach(() => {

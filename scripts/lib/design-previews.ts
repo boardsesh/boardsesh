@@ -31,15 +31,20 @@ export function designPreviewFiles(htmlFiles: readonly string[]): string[] {
   const previews = htmlFiles.flatMap((filename) =>
     DESIGN_PREVIEW_VIEWPORTS.map((viewport) => filename.replace(/\.html$/, `-${viewport.suffix}.png`)),
   );
-  for (const preview of previews) designPreviewPath(preview);
+  for (const preview of previews) {
+    designPreviewPath(preview);
+  }
   return previews;
 }
 
 function readPreviews(): Record<string, DesignPreview> {
-  if (!existsSync(MANIFEST_PATH)) return {};
+  if (!existsSync(MANIFEST_PATH)) {
+    return {};
+  }
   const parsed: unknown = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Invalid design preview manifest');
+  }
   const previews: Record<string, DesignPreview> = {};
   for (const [path, entry] of Object.entries(parsed)) {
     if (

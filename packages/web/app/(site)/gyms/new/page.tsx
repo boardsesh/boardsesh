@@ -27,7 +27,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function NewGymPage({ searchParams }: NewGymPageProps) {
   const { gym: gymUuid } = await searchParams;
-  if (gymUuid !== undefined && !isGymSetupUuid(gymUuid)) notFound();
+  if (gymUuid !== undefined && !isGymSetupUuid(gymUuid)) {
+    notFound();
+  }
   const { t, locale } = await getServerTranslation('gyms');
   const token = await getServerAuthToken();
   if (!token) {
@@ -36,7 +38,9 @@ export default async function NewGymPage({ searchParams }: NewGymPageProps) {
   }
 
   const gym = gymUuid ? await loadSetupGym(gymUuid, token) : null;
-  if (gymUuid && !gym) notFound();
+  if (gymUuid && !gym) {
+    notFound();
+  }
 
   return (
     <I18nProvider locale={locale} namespaces={['common', 'gyms', 'boards', 'kiosk']}>

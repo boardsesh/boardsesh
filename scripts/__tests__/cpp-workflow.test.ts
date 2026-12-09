@@ -36,7 +36,9 @@ function compute(overrides: NodeJS.ProcessEnv = {}) {
   const script = workflow.jobs.setup.steps.find(
     ({ name }) => name === 'Validate CPP selection and compute matrix',
   )?.run;
-  if (!script) throw new Error('CPP matrix step is missing');
+  if (!script) {
+    throw new Error('CPP matrix step is missing');
+  }
   const result = spawnSync('bash', ['-c', script], {
     encoding: 'utf8',
     env: {
@@ -92,16 +94,18 @@ describe('CPP workflow isolation and matrix', () => {
     });
     expect(result.status, result.stdout + result.stderr).toBe(0);
     expect(JSON.parse(readFileSync(result.output, 'utf8').trim().slice('matrix='.length)).include).toHaveLength(4);
-    for (const name of ['ios-build', 'cpp-bootstrap', 'cpp-capture'])
+    for (const name of ['ios-build', 'cpp-bootstrap', 'cpp-capture']) {
       expect(workflow.jobs[name].if).toContain("(inputs.cpp_record_run_id || '') == ''");
+    }
     const steps = workflow.jobs['cpp-prepare-record'].steps;
     const credentialIndex = steps.findIndex((step) => step.env?.SCREENSHOT_USER_PASSWORD !== undefined);
     for (const name of [
       'Verify and download retained native records before credentials',
       'Merge immutable CPP recording shards',
       'Validate retained newest merged source before credentials',
-    ])
+    ]) {
       expect(steps.findIndex((step) => step.name === name)).toBeLessThan(credentialIndex);
+    }
     expect(workflow.jobs['cpp-prepare-record'].if).toContain("needs.setup.result == 'success'");
     expect(workflow.jobs['cpp-prepare-record'].if).toContain("(inputs.cpp_record_run_id || '') != ''");
     expect(workflow.jobs['cpp-finalize'].if).toContain("needs.cpp-capture.result == 'success'");
@@ -155,7 +159,9 @@ describe('CPP workflow isolation and matrix', () => {
     mkdirSync(recordings);
     for (const name of ['find', 'sort', 'jq', 'mkdir']) {
       const binary = spawnSync('/bin/bash', ['-c', `command -v ${name}`], { encoding: 'utf8' });
-      if (binary.status !== 0) throw new Error(`Required discovery test dependency missing: ${name}`);
+      if (binary.status !== 0) {
+        throw new Error(`Required discovery test dependency missing: ${name}`);
+      }
       symlinkSync(binary.stdout.trim(), join(binaries, name));
     }
     const callsFile = join(directory, 'producer-calls');
@@ -177,7 +183,9 @@ describe('CPP workflow isolation and matrix', () => {
     const script = workflow.jobs['cpp-prepare-record'].steps.find(
       ({ name }) => name === 'Merge immutable CPP recording shards',
     )?.run;
-    if (!script) throw new Error('CPP preparation step missing');
+    if (!script) {
+      throw new Error('CPP preparation step missing');
+    }
     const env = {
       ...process.env,
       PATH: binaries,

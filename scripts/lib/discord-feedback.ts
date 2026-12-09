@@ -146,7 +146,9 @@ export function timestampFromSnowflake(id: string): number {
  * is the part that can't be spoofed by renaming.
  */
 export function matchesEmoji(emoji: DiscordEmoji | undefined, spec: string): boolean {
-  if (!emoji || !spec) return false;
+  if (!emoji || !spec) {
+    return false;
+  }
   const separator = spec.lastIndexOf(':');
   if (separator > 0) {
     const specId = spec.slice(separator + 1);
@@ -176,10 +178,14 @@ function escapeRegExp(value: string): string {
  * match here would sweep half of a dev channel into the tracker.
  */
 export function containsTriggerKeyword(text: string, keywords: readonly string[]): boolean {
-  if (!text) return false;
+  if (!text) {
+    return false;
+  }
   return keywords.some((keyword) => {
     const trimmed = keyword.trim();
-    if (!trimmed) return false;
+    if (!trimmed) {
+      return false;
+    }
     return new RegExp(`(?:^|\\W)${escapeRegExp(trimmed)}(?:\\W|$)`, 'i').test(text);
   });
 }
@@ -196,8 +202,12 @@ export function isLikelyNoise(content: string): boolean {
     .replace(/https?:\/\/\S+/g, '')
     .trim();
 
-  if (stripped.length < MIN_SIGNAL_LENGTH) return true;
-  if (!/\p{Letter}/u.test(stripped)) return true;
+  if (stripped.length < MIN_SIGNAL_LENGTH) {
+    return true;
+  }
+  if (!/\p{Letter}/u.test(stripped)) {
+    return true;
+  }
 
   const normalized = stripped
     .toLowerCase()
@@ -214,9 +224,15 @@ export function isLikelyNoise(content: string): boolean {
  * notifications, and system events.
  */
 export function isCollectableMessage(message: DiscordMessage, selfUserId: string | null): boolean {
-  if (message.webhook_id) return false;
-  if (message.author?.bot) return false;
-  if (selfUserId && message.author?.id === selfUserId) return false;
+  if (message.webhook_id) {
+    return false;
+  }
+  if (message.author?.bot) {
+    return false;
+  }
+  if (selfUserId && message.author?.id === selfUserId) {
+    return false;
+  }
   return COLLECTABLE_MESSAGE_TYPES.has(message.type ?? 0);
 }
 
@@ -243,7 +259,9 @@ export function sanitizeText(text: string): string {
 
 /** Truncate to Discord's per-message cap, leaving room for the ellipsis. */
 export function clampDiscordMessage(content: string): string {
-  if (content.length <= DISCORD_MESSAGE_LIMIT) return content;
+  if (content.length <= DISCORD_MESSAGE_LIMIT) {
+    return content;
+  }
   return `${content.slice(0, DISCORD_MESSAGE_LIMIT - 1)}…`;
 }
 

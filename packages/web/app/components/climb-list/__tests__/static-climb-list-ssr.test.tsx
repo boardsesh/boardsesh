@@ -164,8 +164,11 @@ describe('StaticClimbList server render', () => {
         ...(withInitialRect ? { initialRect: { width: 375, height: 812 } } : {}),
       });
       const count = virtualizer.getVirtualItems().length;
-      if (withInitialRect) withRect = count;
-      else withoutRect = count;
+      if (withInitialRect) {
+        withRect = count;
+      } else {
+        withoutRect = count;
+      }
       return null;
     }
 

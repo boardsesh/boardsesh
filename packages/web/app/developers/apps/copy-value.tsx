@@ -35,7 +35,9 @@ export default function CopyValue({ value, label, copyLabel, onCopyFailed }: Cop
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!copied) return undefined;
+    if (!copied) {
+      return undefined;
+    }
     const timer = window.setTimeout(() => setCopied(false), COPIED_RESET_MS);
     return () => window.clearTimeout(timer);
   }, [copied]);

@@ -59,7 +59,9 @@ function requests(
       expect(init?.method).toBe('POST');
       expect(init?.redirect).toBe('error');
       expect(headers.get('Project-Access-Token')).toBe(token);
-      if (typeof init?.body !== 'string') throw new Error('Expected a JSON GraphQL request');
+      if (typeof init?.body !== 'string') {
+        throw new Error('Expected a JSON GraphQL request');
+      }
       const body = JSON.parse(init.body) as { query: string; variables: Record<string, unknown> };
       expect(body.query.trim()).toMatch(/^query /);
       if (body.query.includes('ProjectTokenScopeForVerifiedRollback')) {
@@ -91,7 +93,9 @@ function requests(
     expect(init?.method).toBe('GET');
     expect(init?.credentials).toBe('omit');
     expect(init?.redirect).toBe('manual');
-    if (url.href === base + '/api/health') return Response.json(health, { headers: { 'cache-control': 'no-store' } });
+    if (url.href === base + '/api/health') {
+      return Response.json(health, { headers: { 'cache-control': 'no-store' } });
+    }
     if (url.origin === base && url.pathname === retainedPath) {
       return new Response(null, {
         status: 307,

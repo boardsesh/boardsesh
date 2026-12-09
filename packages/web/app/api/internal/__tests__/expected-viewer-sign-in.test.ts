@@ -135,7 +135,9 @@ async function signIn(shape: CookieShape = 'current'): Promise<void> {
     return;
   }
   const jwt = authOptions.callbacks?.jwt;
-  if (!jwt) throw new Error('auth-options has no jwt callback');
+  if (!jwt) {
+    throw new Error('auth-options has no jwt callback');
+  }
   const token = await jwt({
     token: { name: climber.name, email: climber.email, picture: null, sub: climber.id },
     user: { id: climber.id, email: climber.email, name: climber.name },
@@ -161,7 +163,9 @@ async function readClientSession(keepRewrittenCookie = true) {
     .getSetCookie()
     .map((header) => header.split(';')[0])
     .find((pair) => pair.startsWith(`${COOKIE_NAME}=`));
-  if (keepRewrittenCookie && rewritten) sessionCookie = rewritten.slice(COOKIE_NAME.length + 1);
+  if (keepRewrittenCookie && rewritten) {
+    sessionCookie = rewritten.slice(COOKIE_NAME.length + 1);
+  }
   return response.json();
 }
 
@@ -183,10 +187,18 @@ const send: typeof fetch = async (input, init) => {
   const request = browserRequest(input instanceof Request ? input.url : String(input), init);
   const { pathname } = request.nextUrl;
   return requestStorage.run(request, async () => {
-    if (pathname === '/api/internal/profile') return profileRoute.GET(request);
-    if (pathname === '/api/internal/set-password') return setPasswordRoute.POST(request);
-    if (request.method === 'POST') return controllersRoute.POST(request);
-    if (request.method === 'DELETE') return controllersRoute.DELETE(request);
+    if (pathname === '/api/internal/profile') {
+      return profileRoute.GET(request);
+    }
+    if (pathname === '/api/internal/set-password') {
+      return setPasswordRoute.POST(request);
+    }
+    if (request.method === 'POST') {
+      return controllersRoute.POST(request);
+    }
+    if (request.method === 'DELETE') {
+      return controllersRoute.DELETE(request);
+    }
     return controllersRoute.GET(request);
   });
 };

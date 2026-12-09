@@ -35,7 +35,9 @@ export default async function PartnerSignInPage({ searchParams }: PartnerSignInP
     nowMs: Date.now(),
   });
   // Back from a sign-in this page started: authorize decides again.
-  if (decision.kind === 'forward') redirect(decision.url);
+  if (decision.kind === 'forward') {
+    redirect(decision.url);
+  }
   const view =
     decision.kind === 'sign-in' ? { ...decision, returnPath: applyLocale(decision.returnPath, locale) } : decision;
 

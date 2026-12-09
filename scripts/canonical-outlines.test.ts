@@ -25,7 +25,9 @@ function discPlane(width: number, height: number, discs: Array<{ x: number; y: n
         const distance = Math.hypot(x - disc.x, y - disc.y);
         const value =
           distance <= disc.r ? 255 : distance >= disc.r + 2 ? 0 : Math.round(255 * (1 - (distance - disc.r) / 2));
-        if (value > best) best = value;
+        if (value > best) {
+          best = value;
+        }
       }
       data[y * width + x] = best;
     }
@@ -51,7 +53,9 @@ describe('rasterizeRing', () => {
     const box = { left: -12, top: -12, width: 24, height: 24 };
     const filled = rasterizeRing(square(8), box);
     let area = 0;
-    for (const value of filled) area += value;
+    for (const value of filled) {
+      area += value;
+    }
     // A 16x16 square filled at pixel centres.
     expect(area).toBe(256);
   });

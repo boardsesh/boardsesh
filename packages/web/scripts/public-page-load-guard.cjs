@@ -9,22 +9,30 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const REPORT_INTERVAL_MS = 30_000;
 
 function positiveInteger(raw, fallback, maximum) {
-  if (!/^\d+$/.test(String(raw ?? ''))) return fallback;
+  if (!/^\d+$/.test(String(raw ?? ''))) {
+    return fallback;
+  }
   const parsed = Number(raw);
   return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= maximum ? parsed : fallback;
 }
 
 /** Classify paths rather than headers: neither RSC nor a forged browser may bypass the budget. */
 function isPublicCatalogueRequest(method, requestUrl) {
-  if (method !== 'GET' && method !== 'HEAD') return false;
+  if (method !== 'GET' && method !== 'HEAD') {
+    return false;
+  }
   try {
     let pathname = new URL(requestUrl ?? '/', 'http://localhost').pathname;
     for (let decoding = 0; decoding < 2; decoding += 1) {
       // Next matches dynamic segments before decoding their values. Preserve
       // that shape too: an encoded slash in a setter/climb name is still one leaf.
-      if (matchesPublicCataloguePath(pathname)) return true;
+      if (matchesPublicCataloguePath(pathname)) {
+        return true;
+      }
       const decoded = decodeURIComponent(pathname);
-      if (decoded === pathname) break;
+      if (decoded === pathname) {
+        break;
+      }
       pathname = decoded;
     }
     return matchesPublicCataloguePath(pathname);
@@ -37,15 +45,24 @@ function isPublicCatalogueRequest(method, requestUrl) {
 function matchesPublicCataloguePath(pathname) {
   const segments = pathname.toLowerCase().replaceAll('\\', '/').split('/').filter(Boolean);
   // Accept every locale-shaped prefix so a newly added locale inherits protection.
-  if (/^[a-z]{2}(?:-[a-z]{2})?$/.test(segments[0] ?? '')) segments.shift();
+  if (/^[a-z]{2}(?:-[a-z]{2})?$/.test(segments[0] ?? '')) {
+    segments.shift();
+  }
   const [family] = segments;
   if (
     ['api', 'auth', 'admin', 'settings', 'app', '_next', 'assets', 'images', 'icons', 'fonts', 'brand'].includes(family)
-  )
+  ) {
     return false;
-  if (['setter', 'profile', 'gym'].includes(family)) return segments.length === 2;
-  if (family === 'playlists') return segments.length <= 2;
-  if (family === 'gyms') return segments.length === 1;
+  }
+  if (['setter', 'profile', 'gym'].includes(family)) {
+    return segments.length === 2;
+  }
+  if (family === 'playlists') {
+    return segments.length <= 2;
+  }
+  if (family === 'gyms') {
+    return segments.length === 1;
+  }
   if (family === 'b') {
     return (
       segments.length === 2 ||
@@ -57,13 +74,17 @@ function matchesPublicCataloguePath(pathname) {
 }
 
 function sendUnavailable(response) {
-  if (response.destroyed || response.writableEnded) return;
+  if (response.destroyed || response.writableEnded) {
+    return;
+  }
   if (response.headersSent) {
     response.destroy();
     return;
   }
   // Do not carry a middleware TTL, cookies, or a partial representation into this response.
-  for (const header of response.getHeaderNames()) response.removeHeader(header);
+  for (const header of response.getHeaderNames()) {
+    response.removeHeader(header);
+  }
   response.writeHead(503, {
     'Content-Type': 'text/plain; charset=utf-8',
     'Content-Length': '0',
@@ -141,12 +162,16 @@ function createPublicPageLoadGuard(options = {}) {
 
   function wrap(handler) {
     return function guardedRequestListener(request, response) {
-      if (!isPublicCatalogueRequest(request.method, request.url))
+      if (!isPublicCatalogueRequest(request.method, request.url)) {
         return Reflect.apply(handler, this, [request, response]);
+      }
       pressureState();
       if (pressure || counters.active >= maximum) {
-        if (pressure) counters.pressureRejected += 1;
-        else counters.capacity += 1;
+        if (pressure) {
+          counters.pressureRejected += 1;
+        } else {
+          counters.capacity += 1;
+        }
         sendUnavailable(response);
         return;
       }
@@ -159,7 +184,9 @@ function createPublicPageLoadGuard(options = {}) {
       let deadline;
 
       function release() {
-        if (released || !handlerSettled || !responseEnded) return;
+        if (released || !handlerSettled || !responseEnded) {
+          return;
+        }
         released = true;
         counters.active -= 1;
         counters.completed += 1;
@@ -202,7 +229,9 @@ function createPublicPageLoadGuard(options = {}) {
     report,
     getStats: () => ({ ...counters, pressure }),
     close: () => {
-      if (reporter) clearInterval(reporter);
+      if (reporter) {
+        clearInterval(reporter);
+      }
       loopDelay.disable();
     },
   };
@@ -210,12 +239,16 @@ function createPublicPageLoadGuard(options = {}) {
 
 /** Install before Next creates its server, without replacing its router or shutdown handling. */
 function installPublicPageLoadGuard() {
-  if (http[INSTALLED]) return http[INSTALLED];
+  if (http[INSTALLED]) {
+    return http[INSTALLED];
+  }
   const guard = createPublicPageLoadGuard();
   const originalCreateServer = http.createServer;
   http.createServer = function guardedCreateServer(...arguments_) {
     const last = arguments_.length - 1;
-    if (typeof arguments_[last] === 'function') arguments_[last] = guard.wrap(arguments_[last]);
+    if (typeof arguments_[last] === 'function') {
+      arguments_[last] = guard.wrap(arguments_[last]);
+    }
     return Reflect.apply(originalCreateServer, this, arguments_);
   };
   Object.defineProperty(http, INSTALLED, { value: guard });

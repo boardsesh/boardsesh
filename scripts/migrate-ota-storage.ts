@@ -94,7 +94,9 @@ function readEnv(name: string): string | undefined {
 
 function requireEnv(name: string): string {
   const value = readEnv(name);
-  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
   return value;
 }
 
@@ -143,7 +145,9 @@ async function railwayRequest<TData>(token: string, query: string, variables: Re
     const messages = envelope?.errors?.map(({ message }) => message).join('; ');
     throw new Error(`Railway API request failed (HTTP ${response.status})${messages ? `: ${messages}` : ''}.`);
   }
-  if (!envelope.data) throw new Error('Railway API returned no data.');
+  if (!envelope.data) {
+    throw new Error('Railway API returned no data.');
+  }
   return envelope.data;
 }
 
@@ -157,8 +161,12 @@ export async function fetchRailwayServiceVariables(
   const project = await railwayRequest<RailwayProjectResponse>(token, PROJECT_QUERY, { projectId });
   const environment = project.project.environments.edges.find(({ node }) => node.name === environmentName)?.node;
   const service = project.project.services.edges.find(({ node }) => node.name === serviceName)?.node;
-  if (!environment) throw new Error(`Railway environment not found: ${environmentName}`);
-  if (!service) throw new Error(`Railway service not found: ${serviceName}`);
+  if (!environment) {
+    throw new Error(`Railway environment not found: ${environmentName}`);
+  }
+  if (!service) {
+    throw new Error(`Railway service not found: ${serviceName}`);
+  }
 
   const result = await railwayRequest<{ variables: Record<string, string> }>(token, VARIABLES_QUERY, {
     projectId,
@@ -170,12 +178,16 @@ export async function fetchRailwayServiceVariables(
 
 function requireRailwayVariable(variables: Record<string, string>, name: string): string {
   const value = variables[name]?.trim();
-  if (!value) throw new Error(`The Railway OTA service is missing required variable ${name}.`);
+  if (!value) {
+    throw new Error(`The Railway OTA service is missing required variable ${name}.`);
+  }
   return value;
 }
 
 function maskForGitHubActions(value: string): void {
-  if (process.env.GITHUB_ACTIONS === 'true') console.log(`::add-mask::${value}`);
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    console.log(`::add-mask::${value}`);
+  }
 }
 
 export function parseMigrationOptions(argv: readonly string[]): {
@@ -188,20 +200,25 @@ export function parseMigrationOptions(argv: readonly string[]): {
   let concurrency = DEFAULT_CONCURRENCY;
   for (let index = 0; index < migrationArguments.length; index += 1) {
     const argument = migrationArguments[index];
-    if (!['--apply', '--verify-only', '--reverse', '--concurrency'].includes(argument))
+    if (!['--apply', '--verify-only', '--reverse', '--concurrency'].includes(argument)) {
       throw new Error(`Unknown argument: ${argument}`);
-    if (flags.has(argument)) throw new Error('Migration flags must not be repeated.');
+    }
+    if (flags.has(argument)) {
+      throw new Error('Migration flags must not be repeated.');
+    }
     flags.add(argument);
     if (argument === '--concurrency') {
       const requested = migrationArguments[index + 1];
-      if (!requested || !/^[1-9]\d*$/.test(requested) || Number(requested) > 64)
+      if (!requested || !/^[1-9]\d*$/.test(requested) || Number(requested) > 64) {
         throw new Error('--concurrency must be an integer from 1 to 64.');
+      }
       concurrency = Number(requested);
       index += 1;
     }
   }
-  if (flags.has('--apply') && flags.has('--verify-only'))
+  if (flags.has('--apply') && flags.has('--verify-only')) {
     throw new Error('--apply and --verify-only are mutually exclusive.');
+  }
   return {
     mode: flags.has('--apply') ? 'copy' : flags.has('--verify-only') ? 'verify' : 'inventory',
     reverse: flags.has('--reverse'),
@@ -242,9 +259,12 @@ export async function listAllObjects(target: BucketClient): Promise<ObjectInvent
       new ListObjectsV2Command({ Bucket: target.bucket, ContinuationToken: continuationToken }),
     );
     for (const object of response.Contents ?? []) {
-      if (!object.Key || object.Size === undefined || !Number.isSafeInteger(object.Size) || object.Size < 0)
+      if (!object.Key || object.Size === undefined || !Number.isSafeInteger(object.Size) || object.Size < 0) {
         throw new Error(`${target.label} listing contains an incomplete object.`);
-      if (seenKeys.has(object.Key)) throw new Error(`${target.label} listing contains a duplicate object key.`);
+      }
+      if (seenKeys.has(object.Key)) {
+        throw new Error(`${target.label} listing contains a duplicate object key.`);
+      }
       seenKeys.add(object.Key);
       objects.push({ key: object.Key, size: object.Size });
     }
@@ -253,7 +273,9 @@ export async function listAllObjects(target: BucketClient): Promise<ObjectInvent
     }
     continuationToken = response.IsTruncated ? response.NextContinuationToken : undefined;
     if (continuationToken) {
-      if (seenTokens.has(continuationToken)) throw new Error(`${target.label} listing repeated a continuation token.`);
+      if (seenTokens.has(continuationToken)) {
+        throw new Error(`${target.label} listing repeated a continuation token.`);
+      }
       seenTokens.add(continuationToken);
     }
   } while (continuationToken);
@@ -292,12 +314,16 @@ function normalizeMetadata(
 }
 
 function readableBody(response: GetObjectCommandOutput, key: string): Readable {
-  if (!response.Body) throw new Error(`Object has no body: ${key}`);
+  if (!response.Body) {
+    throw new Error(`Object has no body: ${key}`);
+  }
   return response.Body as Readable;
 }
 
 async function fingerprintObject(target: BucketClient, key: string): Promise<ObjectFingerprint> {
-  if (target.label === 'source') await assertSourceHasNoTags(target, key);
+  if (target.label === 'source') {
+    await assertSourceHasNoTags(target, key);
+  }
   const response = await target.client.send(new GetObjectCommand({ Bucket: target.bucket, Key: key }));
   const hash = createHash('sha256');
   let size = 0;
@@ -315,7 +341,9 @@ async function fingerprintObject(target: BucketClient, key: string): Promise<Obj
 async function assertSourceHasNoTags(source: BucketClient, key: string): Promise<void> {
   // R2 cannot store S3 tags and does not implement GetObjectTagging. Its
   // reverse-copy source is therefore tag-free; Tigris must still be checked.
-  if (source.provider === 'r2') return;
+  if (source.provider === 'r2') {
+    return;
+  }
   const response = await source.client.send(new GetObjectTaggingCommand({ Bucket: source.bucket, Key: key }));
   if ((response.TagSet?.length ?? 0) > 0) {
     throw new Error(`Source object has S3 tags Cloudflare R2 cannot preserve: ${key}`);
@@ -353,11 +381,15 @@ async function downloadSourceToFile(source: BucketClient, key: string, directory
 }
 
 function isTransientPutError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
   const candidate = error as { name?: string; code?: string; $metadata?: { httpStatusCode?: number } };
   const status = candidate.$metadata?.httpStatusCode;
   // A concrete client response wins over a misleading transport error name.
-  if (status !== undefined) return [408, 429, 500, 502, 503, 504].includes(status);
+  if (status !== undefined) {
+    return [408, 429, 500, 502, 503, 504].includes(status);
+  }
   return [
     'InternalError',
     'ServiceUnavailable',
@@ -377,14 +409,18 @@ function isTransientPutError(error: unknown): boolean {
 async function putDestination(destination: BucketClient, key: string, source: TemporarySource): Promise<void> {
   for (let attempt = 1; attempt <= MAX_PUT_ATTEMPTS; attempt += 1) {
     const file = await stat(source.path);
-    if (file.size !== source.fingerprint.size) throw new Error(`Staged object changed before upload: ${key}`);
+    if (file.size !== source.fingerprint.size) {
+      throw new Error(`Staged object changed before upload: ${key}`);
+    }
     // Reopen the staged bytes with their original checksum and create-only condition.
     // The attempt owns and awaits stream closure before another attempt can start.
     try {
       await putDestinationAttempt(destination, key, source);
       return;
     } catch (error) {
-      if (attempt === MAX_PUT_ATTEMPTS || !isTransientPutError(error)) throw error;
+      if (attempt === MAX_PUT_ATTEMPTS || !isTransientPutError(error)) {
+        throw error;
+      }
     }
     await delay((250 * 2 ** (attempt - 1) * randomInt(75, 126)) / 100);
   }
@@ -437,18 +473,26 @@ async function putDestinationAttempt(destination: BucketClient, key: string, sou
 
   // Keep the provider's original failure primary; surface a read failure only when
   // the client otherwise reported success, rather than leaving an unhandled error.
-  if (sendFailed) throw sendError;
-  if (bodyError) throw bodyError;
+  if (sendFailed) {
+    throw sendError;
+  }
+  if (bodyError) {
+    throw bodyError;
+  }
 }
 
 export function isNotFoundError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
   const candidate = error as { name?: string; $metadata?: { httpStatusCode?: number } };
   return candidate.name === 'NoSuchKey' || candidate.name === 'NotFound' || candidate.$metadata?.httpStatusCode === 404;
 }
 
 function isConditionalWriteCollision(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
   const candidate = error as { $metadata?: { httpStatusCode?: number } };
   return candidate.$metadata?.httpStatusCode === 412;
 }
@@ -487,7 +531,9 @@ async function preflightExistingDestinations(
         continue;
       }
       if (destinationResult.status === 'rejected') {
-        if (isNotFoundError(destinationResult.reason)) continue;
+        if (isNotFoundError(destinationResult.reason)) {
+          continue;
+        }
         stopped = true;
         firstError ??= destinationResult.reason;
         continue;
@@ -503,7 +549,9 @@ async function preflightExistingDestinations(
     }
   });
   await Promise.all(workers);
-  if (firstError) throw firstError;
+  if (firstError) {
+    throw firstError;
+  }
   return verifiedExistingKeys;
 }
 
@@ -548,14 +596,18 @@ async function copyAll(
         try {
           const staged = await downloadSourceToFile(source, object.key, directory);
           try {
-            if (stopped) continue;
+            if (stopped) {
+              continue;
+            }
             try {
               await putDestination(destination, object.key, staged);
               copied += 1;
             } catch (error) {
               // A 412 is the S3 conditional-create collision. Verify the complete
               // winner; all other provider failures remain fail-closed.
-              if (!isConditionalWriteCollision(error)) throw error;
+              if (!isConditionalWriteCollision(error)) {
+                throw error;
+              }
               const winner = await fingerprintObject(destination, object.key);
               if (!fingerprintsMatch(staged.fingerprint, winner)) {
                 throw new Error(
@@ -580,7 +632,9 @@ async function copyAll(
       }
     });
     await Promise.all(workers);
-    if (firstError) throw firstError;
+    if (firstError) {
+      throw firstError;
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -636,9 +690,13 @@ async function verify(
       sourceInventory,
       destinationInventory,
       (side, key) => {
-        if (side === 'destination') return fingerprintObject(destination, key);
+        if (side === 'destination') {
+          return fingerprintObject(destination, key);
+        }
         const fingerprint = sourceFingerprints.get(key);
-        if (!fingerprint) throw new Error(`Source fingerprint missing unexpectedly: ${key}`);
+        if (!fingerprint) {
+          throw new Error(`Source fingerprint missing unexpectedly: ${key}`);
+        }
         return Promise.resolve(fingerprint);
       },
       concurrency,
@@ -686,7 +744,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   maskForGitHubActions(sourceEndpoint);
   maskForGitHubActions(sourceAccessKeyId);
   maskForGitHubActions(sourceSecretAccessKey);
-  if (mode !== 'inventory') console.log(`Migration object concurrency: ${concurrency}.`);
+  if (mode !== 'inventory') {
+    console.log(`Migration object concurrency: ${concurrency}.`);
+  }
   const sourceProvider = classifyStorageEndpoint(sourceEndpoint);
   console.log(`Live Railway OTA storage provider: ${sourceProvider}.`);
   if (!reverse && sourceProvider === 'r2') {
@@ -707,8 +767,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
 
   const destinationPrefix = reverse ? 'OTA_LEGACY' : 'OTA_R2';
   const destinationEndpoint = requireEnv(`${destinationPrefix}_AWS_ENDPOINT_URL`);
-  if (classifyStorageEndpoint(destinationEndpoint) !== (reverse ? 'tigris' : 'r2'))
+  if (classifyStorageEndpoint(destinationEndpoint) !== (reverse ? 'tigris' : 'r2')) {
     throw new Error(`${destinationPrefix}_AWS_ENDPOINT_URL must be the expected HTTPS account endpoint.`);
+  }
 
   const source = createBucketClient(
     'source',

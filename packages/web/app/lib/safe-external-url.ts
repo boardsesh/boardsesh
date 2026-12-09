@@ -15,7 +15,9 @@
  * rather than URL#href so display text derived from it stays unchanged.
  */
 export function safeExternalHref(raw: string | null | undefined): string | null {
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   let parsed: URL;
   try {
     parsed = new URL(raw);

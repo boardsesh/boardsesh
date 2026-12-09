@@ -50,10 +50,18 @@ export function selectNativeNotesPullRequests(
 ): NativeNotesPullRequest[] {
   const selected = new Map<number, NativeNotesPullRequest>();
   for (const pullRequest of pullRequests) {
-    if (!pullRequest.labels.includes(NATIVE_LABEL)) continue;
-    if (pullRequest.headOwner === repositoryOwner && RELEASE_BRANCHES.includes(pullRequest.headRefName)) continue;
-    if (!pullRequest.mergeCommitOid) throw new Error(`PR #${pullRequest.number} has no readable merge commit.`);
-    if (!changedCommits.has(pullRequest.mergeCommitOid)) continue;
+    if (!pullRequest.labels.includes(NATIVE_LABEL)) {
+      continue;
+    }
+    if (pullRequest.headOwner === repositoryOwner && RELEASE_BRANCHES.includes(pullRequest.headRefName)) {
+      continue;
+    }
+    if (!pullRequest.mergeCommitOid) {
+      throw new Error(`PR #${pullRequest.number} has no readable merge commit.`);
+    }
+    if (!changedCommits.has(pullRequest.mergeCommitOid)) {
+      continue;
+    }
     selected.set(pullRequest.number, pullRequest);
   }
   return [...selected.values()];
@@ -102,10 +110,16 @@ export function hasIosNativeChange(
       commit.parents.length === 2 &&
       commit.parents[1] === pullRequest.headRefOid;
   }
-  if (!finalHead || !comment) return unproven('has no OTA compatibility comment for its final head');
+  if (!finalHead || !comment) {
+    return unproven('has no OTA compatibility comment for its final head');
+  }
   const iosRows = comment.body.split('\n').filter((line) => line.startsWith('| iOS |'));
-  if (iosRows.length === 1 && iosRows[0].startsWith('| iOS | ⚠️ Native change |')) return true;
-  if (iosRows.length === 1 && iosRows[0].startsWith('| iOS | ✅ Compatible |')) return false;
+  if (iosRows.length === 1 && iosRows[0].startsWith('| iOS | ⚠️ Native change |')) {
+    return true;
+  }
+  if (iosRows.length === 1 && iosRows[0].startsWith('| iOS | ✅ Compatible |')) {
+    return false;
+  }
   return unproven('has an unknown or unreadable iOS native verdict');
 }
 
@@ -123,7 +137,9 @@ export function nativeTestScenario(pullRequest: NativeNotesPullRequest): NativeT
     .filter((step) => !/^CI\s+green[.!]?$/i.test(plainText(step)) && !findDeveloperVoice(step))
     .map(plainText)
     .filter(Boolean);
-  if (steps.length === 0) return null;
+  if (steps.length === 0) {
+    return null;
+  }
   const releaseTitle = extractReleaseNotes(pullRequest.body)?.title;
   const title = plainText(releaseTitle ?? pullRequest.title.replace(/^[a-z]+(?:\([^)]*\))?!?:\s*/i, ''));
   return {
@@ -150,19 +166,25 @@ export function renderTestflightNotes(
   const signatures = new Set<string>();
   const unique = sorted.filter((scenario) => {
     const signature = scenario.steps.join('\n').toLocaleLowerCase('en-US');
-    if (signatures.has(signature)) return false;
+    if (signatures.has(signature)) {
+      return false;
+    }
     signatures.add(signature);
     return true;
   });
   const included: NativeTestScenario[] = [];
   const blocks: string[] = [];
   for (const scenario of unique) {
-    if (included.length === MAX_SCENARIOS) break;
+    if (included.length === MAX_SCENARIOS) {
+      break;
+    }
     const block = `${included.length + 1}. ${scenario.title} (#${scenario.prNumber})\n${scenario.steps.join('\n')}`;
     // Reserve a footer even before we know whether later scenarios fit.
     const footer = `\n\nMore native test plans: ${compareUrl}`;
     const proposed = `${[header, ...blocks, block].join('\n\n')}${footer}\n`;
-    if (Buffer.byteLength(proposed, 'utf8') > TESTFLIGHT_NOTES_MAX_BYTES) continue;
+    if (Buffer.byteLength(proposed, 'utf8') > TESTFLIGHT_NOTES_MAX_BYTES) {
+      continue;
+    }
     included.push(scenario);
     blocks.push(block);
   }
@@ -173,8 +195,9 @@ export function renderTestflightNotes(
       : 'Native test plans are linked below.';
   const footer = omittedCount > 0 ? `\n\nMore native test plans: ${compareUrl}` : '';
   const notes = `${[header, ...(blocks.length ? blocks : [empty])].join('\n\n')}${footer}\n`;
-  if (Buffer.byteLength(notes, 'utf8') > TESTFLIGHT_NOTES_MAX_BYTES)
+  if (Buffer.byteLength(notes, 'utf8') > TESTFLIGHT_NOTES_MAX_BYTES) {
     throw new Error('TestFlight notes exceed 4000 bytes.');
+  }
   return { notes, includedPrNumbers: included.map((scenario) => scenario.prNumber), omittedCount };
 }
 
@@ -231,7 +254,9 @@ export function fetchNativeNotesPullRequests(
         '-f',
         `base=${base}`,
       ];
-      if (cursor) arguments_.push('-f', `cursor=${cursor}`);
+      if (cursor) {
+        arguments_.push('-f', `cursor=${cursor}`);
+      }
       const response = JSON.parse(runner('gh', arguments_)) as {
         errors?: unknown[];
         data?: { repository?: { pullRequests?: PullRequestConnection } };
@@ -246,7 +271,9 @@ export function fetchNativeNotesPullRequests(
         throw new Error(`Could not read merged PRs on ${base}.`);
       }
       for (const node of connection.nodes) {
-        if (node.labels.pageInfo.hasNextPage) throw new Error(`PR #${node.number} has an incomplete label list.`);
+        if (node.labels.pageInfo.hasNextPage) {
+          throw new Error(`PR #${node.number} has an incomplete label list.`);
+        }
         collected.push({
           number: node.number,
           title: node.title,
@@ -259,10 +286,13 @@ export function fetchNativeNotesPullRequests(
           labels: node.labels.nodes.map((label) => label.name),
         });
       }
-      if (!connection.pageInfo.hasNextPage) break;
+      if (!connection.pageInfo.hasNextPage) {
+        break;
+      }
       const nextCursor = connection.pageInfo.endCursor;
-      if (!nextCursor || cursors.has(nextCursor) || page === 199)
+      if (!nextCursor || cursors.has(nextCursor) || page === 199) {
         throw new Error(`Incomplete PR pagination on ${base}.`);
+      }
       cursors.add(nextCursor);
       cursor = nextCursor;
     }
@@ -274,10 +304,13 @@ export function fetchOtaComments(runner: NotesCommandRunner, repository: string,
   const pages = JSON.parse(
     runner('gh', ['api', '--paginate', '--slurp', `repos/${repository}/issues/${prNumber}/comments?per_page=100`]),
   ) as unknown;
-  if (!Array.isArray(pages) || pages.some((page) => !Array.isArray(page)))
+  if (!Array.isArray(pages) || pages.some((page) => !Array.isArray(page))) {
     throw new Error(`Could not read comments for PR #${prNumber}.`);
+  }
   return (pages as unknown[][]).flat().map((comment: unknown) => {
-    if (!comment || typeof comment !== 'object') throw new Error(`Unreadable comment on PR #${prNumber}.`);
+    if (!comment || typeof comment !== 'object') {
+      throw new Error(`Unreadable comment on PR #${prNumber}.`);
+    }
     const fields = comment as { body?: unknown; updated_at?: unknown; user?: { login?: unknown; type?: unknown } };
     if (
       typeof fields.body !== 'string' ||
@@ -301,11 +334,14 @@ export function generateTestflightNotes(
   runner: NotesCommandRunner,
   repository: string,
 ) {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error('Invalid GitHub repository.');
-  if (!receipt.previousBuildSha || !receipt.previousBuildTag)
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    throw new Error('Invalid GitHub repository.');
+  }
+  if (!receipt.previousBuildSha || !receipt.previousBuildTag) {
     throw new Error(
       'No previous native iOS build baseline was recorded. Supply a build receipt with an explicit baseline.',
     );
+  }
   runner('git', ['merge-base', '--is-ancestor', receipt.previousBuildSha, receipt.sourceSha]);
   const changedCommits = new Set(
     runner('git', ['rev-list', receipt.sourceSha, '--not', receipt.previousBuildSha])
@@ -320,14 +356,17 @@ export function generateTestflightNotes(
   const nativePullRequests = candidates.filter((pullRequest) =>
     hasIosNativeChange(pullRequest, fetchOtaComments(runner, repository, pullRequest.number), (reportedSha) => {
       const commit: unknown = JSON.parse(runner('gh', ['api', `repos/${repository}/commits/${reportedSha}`]));
-      if (typeof commit !== 'object' || commit === null || !('sha' in commit) || !('parents' in commit))
+      if (typeof commit !== 'object' || commit === null || !('sha' in commit) || !('parents' in commit)) {
         throw new Error(`PR #${pullRequest.number} has unreadable historical OTA commit evidence.`);
+      }
       const fields = commit as { sha: unknown; parents: unknown };
-      if (typeof fields.sha !== 'string' || !Array.isArray(fields.parents))
+      if (typeof fields.sha !== 'string' || !Array.isArray(fields.parents)) {
         throw new Error(`PR #${pullRequest.number} has unreadable historical OTA commit evidence.`);
+      }
       const parents = fields.parents.map((parent: unknown) => {
-        if (typeof parent !== 'object' || parent === null || !('sha' in parent) || typeof parent.sha !== 'string')
+        if (typeof parent !== 'object' || parent === null || !('sha' in parent) || typeof parent.sha !== 'string') {
           throw new Error(`PR #${pullRequest.number} has unreadable historical OTA commit parents.`);
+        }
         return parent.sha;
       });
       return { sha: fields.sha, parents };

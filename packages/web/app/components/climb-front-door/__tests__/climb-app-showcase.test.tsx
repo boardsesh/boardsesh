@@ -83,7 +83,9 @@ describe('ClimbAppShowcase', () => {
       'frontDoor.app.logbook.title',
       'frontDoor.app.workouts.title',
     ]);
-    for (const card of cards) expect(card.querySelectorAll('p')).toHaveLength(1);
+    for (const card of cards) {
+      expect(card.querySelectorAll('p')).toHaveLength(1);
+    }
     // Nothing but the heading, the sentence and the logbook link is words.
     expect(cards.map((card) => card.textContent)).toEqual([
       'frontDoor.app.beta.titlefrontDoor.app.beta.body',

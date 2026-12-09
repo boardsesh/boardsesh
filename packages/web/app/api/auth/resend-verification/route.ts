@@ -94,7 +94,9 @@ export async function POST(request: NextRequest) {
 
     // Delete existing tokens and create new one atomically
     const issued = await db.transaction(async (tx) => {
-      if (!(await lockAccountEmailSnapshot(tx, account))) return false;
+      if (!(await lockAccountEmailSnapshot(tx, account))) {
+        return false;
+      }
       await tx.delete(schema.verificationTokens).where(eq(schema.verificationTokens.identifier, email));
 
       await tx.insert(schema.verificationTokens).values({

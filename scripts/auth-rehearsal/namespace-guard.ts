@@ -47,8 +47,9 @@ const receipts = new WeakSet<object>();
 export function attestIsolatedNamespace(expected: NamespaceExpectation, proof: NamespaceProof): IsolatedNamespace {
   assertLocalDockerIdentity(expected.identity);
   assertLocalDockerIdentity(proof.identity);
-  if (JSON.stringify(proof.identity) !== JSON.stringify(expected.identity))
+  if (JSON.stringify(proof.identity) !== JSON.stringify(expected.identity)) {
     throw new RehearsalSafetyError('DOCKER_IDENTITY_CHANGED');
+  }
   if (
     !/^[a-f0-9]{32}$/.test(expected.nonce) ||
     !/^[a-f0-9]{64}$/.test(expected.networkId) ||
@@ -57,8 +58,9 @@ export function attestIsolatedNamespace(expected: NamespaceExpectation, proof: N
     proof.networkNonce !== expected.nonce ||
     proof.networkMemberIds.length !== 1 ||
     proof.networkMemberIds[0] !== expected.postgres.id
-  )
+  ) {
     throw new RehearsalSafetyError('OWNED_INTERNAL_NAMESPACE_REQUIRED');
+  }
   for (const service of ['postgres', 'redis', 'runtime'] as const) {
     const resource = proof[service];
     const receipt = expected[service];
@@ -74,29 +76,42 @@ export function attestIsolatedNamespace(expected: NamespaceExpectation, proof: N
       resource.publishedBindings !== 0 ||
       resource.requestedBindings !== 0 ||
       resource.privileged
-    )
+    ) {
       throw new RehearsalSafetyError('OWNED_NAMESPACE_RESOURCE_REQUIRED');
-    if (resource.capAdd.length) throw new RehearsalSafetyError('OWNED_NAMESPACE_CAPABILITIES_REQUIRED');
-    if (service === 'runtime' && (!resource.readOnly || resource.capDrop.length !== 1 || resource.capDrop[0] !== 'ALL'))
+    }
+    if (resource.capAdd.length) {
       throw new RehearsalSafetyError('OWNED_NAMESPACE_CAPABILITIES_REQUIRED');
+    }
+    if (
+      service === 'runtime' &&
+      (!resource.readOnly || resource.capDrop.length !== 1 || resource.capDrop[0] !== 'ALL')
+    ) {
+      throw new RehearsalSafetyError('OWNED_NAMESPACE_CAPABILITIES_REQUIRED');
+    }
     if (service === 'postgres') {
-      if (resource.dns.length !== 1 || resource.dns[0] !== '127.0.0.1')
+      if (resource.dns.length !== 1 || resource.dns[0] !== '127.0.0.1') {
         throw new RehearsalSafetyError('OWNED_NAMESPACE_DNS_REQUIRED');
+      }
       if (
         resource.networkMode !== expected.networkId ||
         resource.networkIds.length !== 1 ||
         resource.networkIds[0] !== expected.networkId
-      )
+      ) {
         throw new RehearsalSafetyError('OWNED_INTERNAL_NAMESPACE_REQUIRED');
-    } else if (resource.networkMode !== `container:${expected.postgres.id}` || resource.networkIds.length !== 0)
+      }
+    } else if (resource.networkMode !== `container:${expected.postgres.id}` || resource.networkIds.length !== 0) {
       throw new RehearsalSafetyError('OWNED_SHARED_NAMESPACE_REQUIRED');
+    }
   }
-  if (!/^net:\[[0-9]+\]$/.test(proof.postgresNamespace) || proof.runtimeNamespace !== proof.postgresNamespace)
+  if (!/^net:\[[0-9]+\]$/.test(proof.postgresNamespace) || proof.runtimeNamespace !== proof.postgresNamespace) {
     throw new RehearsalSafetyError('OWNED_SHARED_NAMESPACE_REQUIRED');
+  }
   const receipt = Object.freeze({ runNonce: expected.nonce, networkNamespace: proof.runtimeNamespace });
   receipts.add(receipt);
   return receipt;
 }
 export function requireNamespaceReceipt(receipt: IsolatedNamespace): void {
-  if (!receipts.has(receipt)) throw new RehearsalSafetyError('OWNED_NAMESPACE_RECEIPT_REQUIRED');
+  if (!receipts.has(receipt)) {
+    throw new RehearsalSafetyError('OWNED_NAMESPACE_RECEIPT_REQUIRED');
+  }
 }

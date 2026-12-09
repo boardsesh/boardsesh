@@ -27,8 +27,9 @@ describe('isolated public startup comparison', () => {
     expect(workflow.on.workflow_dispatch.inputs.candidate_sha.required).toBe(true);
     expect(workflow.on.pull_request.paths).toContain('.github/workflows/public-page-startup.yml');
     expect(workflow.jobs.compare.if).toContain('github.event.pull_request.head.repo.full_name == github.repository');
-    for (const checkout of workflow.jobs.compare.steps.filter((step) => step.uses?.startsWith('actions/checkout@')))
+    for (const checkout of workflow.jobs.compare.steps.filter((step) => step.uses?.startsWith('actions/checkout@'))) {
       expect(checkout.with?.['persist-credentials']).toBe(false);
+    }
   });
 
   it('builds sequentially before measuring and keeps successful comparison evidence', () => {
@@ -40,8 +41,9 @@ describe('isolated public startup comparison', () => {
     expect(baselineBuild).toBeGreaterThanOrEqual(0);
     expect(candidateBuild).toBeGreaterThan(baselineBuild);
     expect(measurement).toBeGreaterThan(candidateBuild);
-    for (const buildIndex of [baselineBuild, candidateBuild])
+    for (const buildIndex of [baselineBuild, candidateBuild]) {
       expect(steps[buildIndex].run).toContain('vp run --no-cache --concurrency-limit 1 build:web');
+    }
     expect(steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'))?.if).toBe('always()');
     expect(JSON.stringify(workflow)).not.toContain('secrets.');
   });

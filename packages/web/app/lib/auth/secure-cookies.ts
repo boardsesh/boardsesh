@@ -56,7 +56,9 @@ export function sessionCookieNameCandidates(): readonly [string, string] {
 // AUTH_COOKIE_DOMAIN overrides everything for non-standard deployments.
 export function sessionCookieDomain(): string | undefined {
   const explicitDomain = process.env.AUTH_COOKIE_DOMAIN?.trim();
-  if (explicitDomain) return explicitDomain;
+  if (explicitDomain) {
+    return explicitDomain;
+  }
 
   const nextAuthUrl = process.env.NEXTAUTH_URL;
   if (nextAuthUrl) {
@@ -94,7 +96,9 @@ export function appendLegacyHostOnlySessionCookieClear(response: Response): void
   // with the same name + path — appending this clear would delete the login
   // that was just written. There is no legacy Domain-cookie migration to do in
   // those environments, so skipping is strictly correct.
-  if (sessionCookieDomain() === undefined) return;
+  if (sessionCookieDomain() === undefined) {
+    return;
+  }
   const secure = isSecureCookieContext();
   const clearedCookie = `${sessionCookieName()}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
   response.headers.append('Set-Cookie', clearedCookie);
@@ -141,12 +145,16 @@ export function appendSignOutSessionCookieClears(response: Response, requestCook
   // be guessed.
   for (const cookieName of requestCookieNames) {
     for (const baseName of [SECURE_SESSION_COOKIE_NAME, PLAIN_SESSION_COOKIE_NAME]) {
-      if (cookieName.startsWith(`${baseName}.`)) namesToClear.add(cookieName);
+      if (cookieName.startsWith(`${baseName}.`)) {
+        namesToClear.add(cookieName);
+      }
     }
   }
   for (const name of namesToClear) {
     response.headers.append('Set-Cookie', sessionCookieClear(name, undefined));
-    if (domain) response.headers.append('Set-Cookie', sessionCookieClear(name, domain));
+    if (domain) {
+      response.headers.append('Set-Cookie', sessionCookieClear(name, domain));
+    }
   }
 }
 
@@ -170,15 +178,21 @@ export function appendStaleLegacySessionCookieClears(response: Response, request
     const legacy = [SECURE_SESSION_COOKIE_NAME, PLAIN_SESSION_COOKIE_NAME].some(
       (baseName) => name === baseName || name.startsWith(`${baseName}.`),
     );
-    if (!legacy) continue;
+    if (!legacy) {
+      continue;
+    }
     if (written.has(name)) {
       // Written again in the Domain scope: a host-only copy (base or chunk) of
       // another login, left from before the shared domain, still goes.
-      if (domain) response.headers.append('Set-Cookie', sessionCookieClear(name, undefined));
+      if (domain) {
+        response.headers.append('Set-Cookie', sessionCookieClear(name, undefined));
+      }
       continue;
     }
     response.headers.append('Set-Cookie', sessionCookieClear(name, undefined));
-    if (domain) response.headers.append('Set-Cookie', sessionCookieClear(name, domain));
+    if (domain) {
+      response.headers.append('Set-Cookie', sessionCookieClear(name, domain));
+    }
   }
 }
 
@@ -198,7 +212,9 @@ export function responseSetsSessionCookie(response: Response): boolean {
   return setCookies.some((setCookie) => {
     const nameValuePair = setCookie.split(';', 1)[0] ?? '';
     const separatorIndex = nameValuePair.indexOf('=');
-    if (separatorIndex === -1) return false;
+    if (separatorIndex === -1) {
+      return false;
+    }
     const cookieName = nameValuePair.slice(0, separatorIndex).trim();
     const cookieValue = nameValuePair.slice(separatorIndex + 1).trim();
     const sessionChunk = cookieName.startsWith(`${name}.`) && /^\d+$/.test(cookieName.slice(name.length + 1));

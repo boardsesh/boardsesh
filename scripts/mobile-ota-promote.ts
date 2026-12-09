@@ -76,7 +76,9 @@ const SHA256 = /^[0-9a-f]{64}$/i;
 const BRANCH_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 function branchName(input: string): string {
-  if (!BRANCH_NAME.test(input)) throw new Error(`Invalid branch name: ${JSON.stringify(input)}.`);
+  if (!BRANCH_NAME.test(input)) {
+    throw new Error(`Invalid branch name: ${JSON.stringify(input)}.`);
+  }
   return input;
 }
 
@@ -103,7 +105,9 @@ const COMMIT_SHA = /^[0-9a-f]{40}$/i;
 export function parseStageReceipt(input: unknown): StageReceipt {
   const raw = object(input, 'Stage receipt');
   const commitHash = string(raw.commitHash, 'Stage commitHash');
-  if (!COMMIT_SHA.test(commitHash)) throw new Error('Stage commitHash must be a 40-character SHA.');
+  if (!COMMIT_SHA.test(commitHash)) {
+    throw new Error('Stage commitHash must be a 40-character SHA.');
+  }
   const message = string(raw.message, 'Stage message');
   const platforms = object(raw.platforms, 'Stage platforms');
   const parsedPlatforms = {} as StageReceipt['platforms'];
@@ -111,9 +115,12 @@ export function parseStageReceipt(input: unknown): StageReceipt {
     const entry = object(platforms[platform], `Stage ${platform}`);
     const runtimeVersion = string(entry.runtimeVersion, `${platform} runtimeVersion`);
     const bundleSha256 = string(entry.bundleSha256, `${platform} bundleSha256`);
-    if (!/^[0-9a-f]{40}$/i.test(runtimeVersion))
+    if (!/^[0-9a-f]{40}$/i.test(runtimeVersion)) {
       throw new Error(`${platform} runtimeVersion must be a fingerprint SHA.`);
-    if (!SHA256.test(bundleSha256)) throw new Error(`${platform} bundleSha256 must be a SHA-256 digest.`);
+    }
+    if (!SHA256.test(bundleSha256)) {
+      throw new Error(`${platform} bundleSha256 must be a SHA-256 digest.`);
+    }
     parsedPlatforms[platform] = { runtimeVersion, bundleSha256 };
   }
   const baseline = object(raw.baselineProductionUpdateIds, 'Stage baselineProductionUpdateIds');
@@ -141,13 +148,19 @@ export function parsePromoteArgs(argv: string[]): {
   const args: Record<string, string> = {};
   for (let index = 0; index < argv.length; index++) {
     const flag = argv[index];
-    if (flag === '--') continue;
-    if (flag === '--verify-empty-target') continue;
-    if (![...pathFlags, '--branch', '--rollout-percentage'].includes(flag))
+    if (flag === '--') {
+      continue;
+    }
+    if (flag === '--verify-empty-target') {
+      continue;
+    }
+    if (![...pathFlags, '--branch', '--rollout-percentage'].includes(flag)) {
       throw new Error(`Unknown argument: ${flag}.`);
+    }
     const argument = argv[++index];
-    if (!argument || argument.startsWith('--'))
+    if (!argument || argument.startsWith('--')) {
       throw new Error(`${flag} needs a ${pathFlags.includes(flag) ? 'path' : 'value'}.`);
+    }
     args[flag] = argument;
   }
   if (!args['--receipt'] || !args['--ios-export'] || !args['--android-export']) {
@@ -186,24 +199,37 @@ export function parseCaptureArgs(argv: string[]): {
   const args: Record<string, string> = {};
   for (let index = 0; index < argv.length; index++) {
     const flag = argv[index];
-    if (flag === '--capture-baseline') continue;
-    if (flag === '--verify-empty-target') continue;
+    if (flag === '--capture-baseline') {
+      continue;
+    }
+    if (flag === '--verify-empty-target') {
+      continue;
+    }
     if (!['--app-id', '--ios-runtime', '--android-runtime', '--out', '--branch'].includes(flag)) {
       throw new Error(`Unknown capture argument: ${flag}.`);
     }
     const argument = argv[++index];
-    if (!argument || argument.startsWith('--')) throw new Error(`${flag} needs a value.`);
+    if (!argument || argument.startsWith('--')) {
+      throw new Error(`${flag} needs a value.`);
+    }
     args[flag] = argument;
   }
   const appId = args['--app-id'];
   const iosRuntime = args['--ios-runtime'];
   const androidRuntime = args['--android-runtime'];
   const out = args['--out'];
-  if (!appId || !UUID.test(appId)) throw new Error('--app-id must be a UUID.');
-  if (!iosRuntime || !/^[0-9a-f]{40}$/i.test(iosRuntime)) throw new Error('--ios-runtime must be a fingerprint SHA.');
-  if (!androidRuntime || !/^[0-9a-f]{40}$/i.test(androidRuntime))
+  if (!appId || !UUID.test(appId)) {
+    throw new Error('--app-id must be a UUID.');
+  }
+  if (!iosRuntime || !/^[0-9a-f]{40}$/i.test(iosRuntime)) {
+    throw new Error('--ios-runtime must be a fingerprint SHA.');
+  }
+  if (!androidRuntime || !/^[0-9a-f]{40}$/i.test(androidRuntime)) {
     throw new Error('--android-runtime must be a fingerprint SHA.');
-  if (!out) throw new Error('--out is required.');
+  }
+  if (!out) {
+    throw new Error('--out is required.');
+  }
   return {
     appId,
     iosRuntime,
@@ -220,7 +246,9 @@ async function assertEmptyTargetRuntime(
   runtimeVersion: string,
 ): Promise<void> {
   const target = (await reader.getBranches()).find((entry) => entry.branchName === branch);
-  if (!target?.protected || target.branchId === null) throw new Error(`${branch} is not an existing protected branch.`);
+  if (!target?.protected || target.branchId === null) {
+    throw new Error(`${branch} is not an existing protected branch.`);
+  }
   const channel = (await reader.getChannels()).find((entry) => entry.releaseChannelName === DEFAULT_BRANCH);
   if (
     channel?.branchName !== DEFAULT_BRANCH ||
@@ -256,8 +284,9 @@ export async function readProductionManifest(
     }
     return null;
   }
-  if (manifest.runtimeVersion !== runtimeVersion)
+  if (manifest.runtimeVersion !== runtimeVersion) {
     throw new Error(`${platform} ${branch} runtimeVersion differs from staged runtime.`);
+  }
   const extra = object(manifest.extra, `${sentenceLabel(branch)} manifest extra`);
   if (extra.branch !== branch) {
     if (branch !== DEFAULT_BRANCH && extra.branch === DEFAULT_BRANCH && emptyBranchReader) {
@@ -298,9 +327,13 @@ async function productionUpdateId(
     branch,
     emptyBranchReader,
   );
-  if (manifest === null) return null;
+  if (manifest === null) {
+    return null;
+  }
   const id = string(manifest.id, `${platform} ${branch} update ID`);
-  if (!UPDATE_ID.test(id)) throw new Error(`${platform} ${branch} update ID must be a UUID-shaped ID.`);
+  if (!UPDATE_ID.test(id)) {
+    throw new Error(`${platform} ${branch} update ID must be a UUID-shaped ID.`);
+  }
   return id;
 }
 
@@ -313,14 +346,18 @@ export async function captureProductionBaseline(options: {
   emptyBranchReader?: EmptyBranchReader;
   fetchImpl?: typeof fetch;
 }): Promise<Record<OtaPlatform, string | null>> {
-  if (!UUID.test(options.appId)) throw new Error('Capture app ID must be a UUID.');
+  if (!UUID.test(options.appId)) {
+    throw new Error('Capture app ID must be a UUID.');
+  }
   uploadServerBase(options.manifestUrl);
   const fetchImpl = options.fetchImpl ?? fetch;
   const branch = branchName(options.branch ?? DEFAULT_BRANCH);
   const baseline = {} as Record<OtaPlatform, string | null>;
   for (const platform of ['ios', 'android'] as const) {
     const runtimeVersion = options.runtimeVersions[platform];
-    if (!/^[0-9a-f]{40}$/i.test(runtimeVersion)) throw new Error(`${platform} capture runtimeVersion is invalid.`);
+    if (!/^[0-9a-f]{40}$/i.test(runtimeVersion)) {
+      throw new Error(`${platform} capture runtimeVersion is invalid.`);
+    }
     baseline[platform] = await productionUpdateId(
       options.manifestUrl,
       platform,
@@ -350,22 +387,32 @@ export async function verifyServedExport(
     fetchImpl,
     branch,
   );
-  if (manifest === null) throw new Error(`${exportFiles.platform} ${branch} has no update after promotion.`);
+  if (manifest === null) {
+    throw new Error(`${exportFiles.platform} ${branch} has no update after promotion.`);
+  }
   const uuid = string(manifest.id, `${exportFiles.platform} ${branch} update ID`);
-  if (!UPDATE_ID.test(uuid)) throw new Error('Served update ID must be a UUID.');
-  if (expectedUUID !== undefined && uuid !== expectedUUID)
+  if (!UPDATE_ID.test(uuid)) {
+    throw new Error('Served update ID must be a UUID.');
+  }
+  if (expectedUUID !== undefined && uuid !== expectedUUID) {
     throw new Error(`${exportFiles.platform} ${branch} unchanged baseline UUID differs from stage.`);
+  }
   const extra = object(manifest.extra, `${sentenceLabel(branch)} manifest extra`);
   if (!isDeepStrictEqual(extra.expoClient, exportFiles.expoConfig)) {
     throw new Error(`${exportFiles.platform} ${branch} Expo config differs from stage.`);
   }
   const launchAsset = object(manifest.launchAsset, `${sentenceLabel(branch)} launchAsset`);
   const bundleFile = exportFiles.files.get(exportFiles.bundlePath);
-  if (!bundleFile) throw new Error(`${exportFiles.platform} export bundle disappeared.`);
+  if (!bundleFile) {
+    throw new Error(`${exportFiles.platform} export bundle disappeared.`);
+  }
   const bundleHash = createHash('sha256').update(readFileSync(bundleFile.absolutePath)).digest('base64url');
-  if (launchAsset.hash !== bundleHash)
+  if (launchAsset.hash !== bundleHash) {
     throw new Error(`${exportFiles.platform} ${branch} bundle hash differs from stage.`);
-  if (!Array.isArray(manifest.assets)) throw new Error(`${exportFiles.platform} ${branch} manifest has no asset list.`);
+  }
+  if (!Array.isArray(manifest.assets)) {
+    throw new Error(`${exportFiles.platform} ${branch} manifest has no asset list.`);
+  }
   const servedHashes = manifest.assets
     .map((assetInput: unknown) =>
       string(object(assetInput, `${sentenceLabel(branch)} asset`).hash, `${sentenceLabel(branch)} asset hash`),
@@ -374,7 +421,9 @@ export async function verifyServedExport(
   const stagedHashes = exportFiles.assetPaths
     .map((assetPath) => {
       const asset = exportFiles.files.get(assetPath);
-      if (!asset) throw new Error(`${exportFiles.platform} staged asset disappeared: ${assetPath}.`);
+      if (!asset) {
+        throw new Error(`${exportFiles.platform} staged asset disappeared: ${assetPath}.`);
+      }
       return createHash('sha256').update(readFileSync(asset.absolutePath)).digest('base64url');
     })
     .sort();
@@ -396,9 +445,12 @@ export async function verifyUnchangedPlatforms(options: {
 }): Promise<void> {
   for (const platform of ['ios', 'android'] as const) {
     const uuid = options.unchangedPlatforms[platform];
-    if (uuid === undefined) continue;
-    if (uuid !== options.receipt.baselineProductionUpdateIds[platform] || !UPDATE_ID.test(uuid))
+    if (uuid === undefined) {
+      continue;
+    }
+    if (uuid !== options.receipt.baselineProductionUpdateIds[platform] || !UPDATE_ID.test(uuid)) {
       throw new Error(`${platform} unchanged UUID is not the captured baseline.`);
+    }
     const exportFiles = validateExport(
       platform === 'ios' ? options.iosExport : options.androidExport,
       platform,
@@ -428,7 +480,9 @@ async function verifyServedExportWithRetry(
       await verifyServedExport(manifestUrl, exportFiles, runtimeVersion, fetchImpl, branch);
       return;
     } catch (error) {
-      if (attempt === delaysMs.length) throw error;
+      if (attempt === delaysMs.length) {
+        throw error;
+      }
       console.warn(`[ota-promote] ${exportFiles.platform}: ${branch} manifest not yet confirmed; retrying.`);
       await sleep(delaysMs[attempt]);
     }
@@ -455,27 +509,37 @@ interface RolloutRecord {
  */
 export function readRolloutReceipt(path: string, branch: string, receipt: StageReceipt): RolloutRecord {
   const record: RolloutRecord = { updateIds: {}, baselineUpdateIds: {}, unchangedPlatforms: {} };
-  if (!existsSync(path)) return record;
+  if (!existsSync(path)) {
+    return record;
+  }
   const receiptJson = object(JSON.parse(readFileSync(path, 'utf8')) as unknown, 'Rollout receipt');
-  if (receiptJson.branch !== branch || receiptJson.commitHash !== receipt.commitHash) return record;
+  if (receiptJson.branch !== branch || receiptJson.commitHash !== receipt.commitHash) {
+    return record;
+  }
   const updateIds = object(receiptJson.updateIds, 'Rollout receipt updateIds');
   const baselineUpdateIds = object(receiptJson.baselineUpdateIds, 'Rollout receipt baselineUpdateIds');
   const unchanged = object(
     receiptJson.unchangedPlatforms === undefined ? {} : receiptJson.unchangedPlatforms,
     'Unchanged platform UUIDs',
   );
-  if (Object.keys(unchanged).some((platform) => platform !== 'ios' && platform !== 'android'))
+  if (Object.keys(unchanged).some((platform) => platform !== 'ios' && platform !== 'android')) {
     throw new Error('Unknown unchanged platform.');
+  }
   for (const platform of ['ios', 'android'] as const) {
     if (unchanged[platform] !== undefined) {
       const uuid = string(unchanged[platform], 'Unchanged platform UUID');
-      if (!UPDATE_ID.test(uuid) || uuid !== receipt.baselineProductionUpdateIds[platform])
+      if (!UPDATE_ID.test(uuid) || uuid !== receipt.baselineProductionUpdateIds[platform]) {
         throw new Error(`${platform} unchanged UUID is not the captured baseline.`);
-      if (updateIds[platform] !== undefined) throw new Error(`${platform} cannot be both unchanged and leased.`);
+      }
+      if (updateIds[platform] !== undefined) {
+        throw new Error(`${platform} cannot be both unchanged and leased.`);
+      }
       record.unchangedPlatforms[platform] = uuid;
     }
     const updateId = updateIds[platform];
-    if (updateId === undefined) continue;
+    if (updateId === undefined) {
+      continue;
+    }
     if (typeof updateId !== 'string' || !/^\d+$/.test(updateId)) {
       throw new Error(`Rollout receipt ${platform} update id is not a numeric id.`);
     }
@@ -517,10 +581,13 @@ export async function promoteArchivedOta(options: {
   fetchImpl?: typeof fetch;
   verificationDelaysMs?: readonly number[];
 }): Promise<void> {
-  if (!options.token) throw new Error('EOO_TOKEN is required.');
+  if (!options.token) {
+    throw new Error('EOO_TOKEN is required.');
+  }
   const branch = branchName(options.branch ?? DEFAULT_BRANCH);
-  if (options.unlockAuthorization && (branch !== DEFAULT_BRANCH || options.rollout || options.emptyBranchReader))
+  if (options.unlockAuthorization && (branch !== DEFAULT_BRANCH || options.rollout || options.emptyBranchReader)) {
     throw new Error('Unlock authorization is only valid for immediate production promotion.');
+  }
   const rolloutPercentage = options.rollout?.percentage ?? null;
   if (
     rolloutPercentage !== null &&
@@ -534,8 +601,9 @@ export async function promoteArchivedOta(options: {
     ios: validateExport(options.iosExport, 'ios', receipt.platforms.ios.bundleSha256),
     android: validateExport(options.androidExport, 'android', receipt.platforms.android.bundleSha256),
   };
-  if (exports.ios.appId !== exports.android.appId)
+  if (exports.ios.appId !== exports.android.appId) {
     throw new Error('iOS and Android exports have different expo-app-id values.');
+  }
   const appId = exports.ios.appId;
   if (options.unlockAuthorization) {
     const authorization = validateUnlockReceipt(
@@ -573,7 +641,9 @@ export async function promoteArchivedOta(options: {
   const paceUpload = async (): Promise<void> => {
     // Match this repo's eoas --upload-rate 5 setting, including retry attempts.
     const remainingMs = lastUploadStart + 200 - Date.now();
-    if (remainingMs > 0) await sleep(remainingMs);
+    if (remainingMs > 0) {
+      await sleep(remainingMs);
+    }
     lastUploadStart = Date.now();
   };
 
@@ -611,10 +681,14 @@ export async function promoteArchivedOta(options: {
     }
   };
   const recordLease = (platform: OtaPlatform, updateId: string): void => {
-    if (!options.rollout) return;
+    if (!options.rollout) {
+      return;
+    }
     // The common lease parser also accepts safe integer numbers. Negative IDs
     // cannot be controller ownership; reject before poisoning its durable receipt.
-    if (!/^\d+$/.test(updateId)) throw new Error('Rollout lease update ID must be a numeric id.');
+    if (!/^\d+$/.test(updateId)) {
+      throw new Error('Rollout lease update ID must be a numeric id.');
+    }
     rolloutRecord.updateIds[platform] = updateId;
     // The lease is only requested after the baseline was confirmed unchanged, so
     // the staged baseline is the update this rollout is about to replace.
@@ -677,7 +751,9 @@ export async function promoteArchivedOta(options: {
     const runtimeVersion = receipt.platforms[platform].runtimeVersion;
     const rollout = await reader.getUpdateRollout(branch, runtimeVersion);
     const live = rollout.active ? rollout.updates.find((update) => update.platform === platform) : undefined;
-    if (!live) return false;
+    if (!live) {
+      return false;
+    }
     const expectedUpdateId = leaseUpdateId ?? rolloutRecord.updateIds[platform] ?? null;
     let own = expectedUpdateId !== null && sameId(live.updateId, expectedUpdateId);
     if (own && leaseUpdateId === null) {
@@ -691,7 +767,9 @@ export async function promoteArchivedOta(options: {
     }
     // With a lease in hand the baseline was checked against the manifest moments
     // ago, before the first upload. Without one this is the only baseline check.
-    if (leaseUpdateId === null) await assertRolloutReplacedBaseline(reader, platform, live);
+    if (leaseUpdateId === null) {
+      await assertRolloutReplacedBaseline(reader, platform, live);
+    }
     console.log(
       `[ota-promote] ${platform}: update ${live.updateId} is rolling out to ${live.percentage}% on ${branch}.`,
     );
@@ -704,7 +782,9 @@ export async function promoteArchivedOta(options: {
     leaseUpdateId: string,
   ): Promise<void> => {
     for (let attempt = 0; attempt <= verificationDelaysMs.length; attempt++) {
-      if (await ownRolloutIsLive(reader, platform, leaseUpdateId)) return;
+      if (await ownRolloutIsLive(reader, platform, leaseUpdateId)) {
+        return;
+      }
       if (attempt === verificationDelaysMs.length) {
         throw new Error(`${platform} ${branch} shows no rollout for update ${leaseUpdateId} after promotion.`);
       }
@@ -718,8 +798,9 @@ export async function promoteArchivedOta(options: {
   // Such a platform skips the manifest baseline check below on purpose, and gets
   // assertRolloutReplacedBaseline in its place: see there for why.
   for (const platform of ['ios', 'android'] as const) {
-    if (rolloutReader && (await ownRolloutIsLive(rolloutReader, platform, null))) leases[platform] = 'rolling';
-    else if (rolloutRecord.unchangedPlatforms[platform]) {
+    if (rolloutReader && (await ownRolloutIsLive(rolloutReader, platform, null))) {
+      leases[platform] = 'rolling';
+    } else if (rolloutRecord.unchangedPlatforms[platform]) {
       await verifyServedExport(
         options.manifestUrl,
         exports[platform],
@@ -735,12 +816,18 @@ export async function promoteArchivedOta(options: {
   // Both platforms must still match their pre-stage baseline before creating
   // either production upload lease. A no-update directive is an explicit null;
   // malformed responses and rollback directives are never treated as null.
-  if (leases.ios !== 'rolling') await assertBaselineUnchanged('ios');
-  if (leases.android !== 'rolling') await assertBaselineUnchanged('android');
+  if (leases.ios !== 'rolling') {
+    await assertBaselineUnchanged('ios');
+  }
+  if (leases.android !== 'rolling') {
+    await assertBaselineUnchanged('android');
+  }
 
   // Validate both server responses before sending any archived bytes.
   for (const platform of ['ios', 'android'] as const) {
-    if (leases[platform] === 'rolling' || rolloutRecord.unchangedPlatforms[platform]) continue;
+    if (leases[platform] === 'rolling' || rolloutRecord.unchangedPlatforms[platform]) {
+      continue;
+    }
     // The staged export carries the Hermes map eoas dumped next to the bundle.
     // Without it the promoted update still ships; xprem just cannot symbolicate
     // its errors, so say so and carry on.
@@ -772,8 +859,12 @@ export async function promoteArchivedOta(options: {
       await response.body?.cancel();
       if (rolloutReader || options.unlockAuthorization) {
         const uuid = receipt.baselineProductionUpdateIds[platform];
-        if (uuid === null) throw new Error(`${platform} unchanged platform has no stable baseline.`);
-        if (rolloutRecord.updateIds[platform]) throw new Error(`${platform} leased update cannot become unchanged.`);
+        if (uuid === null) {
+          throw new Error(`${platform} unchanged platform has no stable baseline.`);
+        }
+        if (rolloutRecord.updateIds[platform]) {
+          throw new Error(`${platform} leased update cannot become unchanged.`);
+        }
         await verifyServedExport(
           options.manifestUrl,
           exports[platform],
@@ -783,7 +874,9 @@ export async function promoteArchivedOta(options: {
           uuid,
         );
         // An unowned rollout starting after the first read must never be classified as unchanged.
-        if (rolloutReader) await ownRolloutIsLive(rolloutReader, platform, null);
+        if (rolloutReader) {
+          await ownRolloutIsLive(rolloutReader, platform, null);
+        }
         rolloutRecord.unchangedPlatforms[platform] = uuid;
         saveRolloutRecord();
       }
@@ -821,7 +914,9 @@ export async function promoteArchivedOta(options: {
       });
     }
     const lease = leases[platform];
-    if (lease === 'rolling') continue;
+    if (lease === 'rolling') {
+      continue;
+    }
     if (lease === null) {
       console.log(`[ota-promote] ${platform}: ${branch} already serves these files; verifying only.`);
     } else {
@@ -897,8 +992,9 @@ async function main(): Promise<void> {
       )
     : undefined;
   const unlockPath = process.env.OTA_UNLOCK_RECEIPT;
-  if (unlockPath && process.env.GITHUB_REF !== 'refs/heads/main')
+  if (unlockPath && process.env.GITHUB_REF !== 'refs/heads/main') {
     throw new Error('Unlock receipt publication requires the trusted main workflow.');
+  }
   await promoteArchivedOta({
     ...(unlockPath
       ? {

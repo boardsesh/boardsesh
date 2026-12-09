@@ -111,9 +111,13 @@ export const redirectRules = parseRedirectsFile(readConfigFile('_redirects'));
 export function effectiveHeaderValues(requestPath: string, headerName: string): string[] {
   const values: string[] = [];
   for (const block of headerBlocks) {
-    if (!pathMatchesPattern(block.path, requestPath)) continue;
+    if (!pathMatchesPattern(block.path, requestPath)) {
+      continue;
+    }
     for (const [name, blockValues] of block.headers) {
-      if (name.toLowerCase() === headerName.toLowerCase()) values.push(...blockValues);
+      if (name.toLowerCase() === headerName.toLowerCase()) {
+        values.push(...blockValues);
+      }
     }
   }
   return values;

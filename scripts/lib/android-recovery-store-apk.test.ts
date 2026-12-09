@@ -28,8 +28,9 @@ describe('Play APK recovery evidence', () => {
       {},
       { generatedApks: [] },
       { generatedApks: [{ generatedSplitApks: [{ moduleName: 'feature', downloadId: 'feature' }] }] },
-    ])
+    ]) {
       expect(() => selectGeneratedApkDownload(invalid)).toThrow();
+    }
   });
 
   it('uses bounded authenticated GETs for the exact versionCode without redirects or edits', async () => {
@@ -77,8 +78,9 @@ describe('Play APK recovery evidence', () => {
 
   it('rejects malformed identities before accessing Play', async () => {
     const fetchImpl = vi.fn<typeof fetch>();
-    for (const versionCode of ['0', '../other', '9007199254740992'])
+    for (const versionCode of ['0', '../other', '9007199254740992']) {
       await expect(readGeneratedPlayApk('token', versionCode, { fetchImpl })).rejects.toThrow(/versionCode/);
+    }
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 

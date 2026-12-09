@@ -56,14 +56,20 @@ export function boardConfigsToItems(configs: readonly PopularBoardConfig[]): Sit
 
   for (const config of configs) {
     const boardName = toBoardName(config.boardType);
-    if (!boardName || !supportsStaticBoardRender(boardName)) continue;
+    if (!boardName || !supportsStaticBoardRender(boardName)) {
+      continue;
+    }
 
     // Never submit a private board type for crawling (see `isIndexableBoardType`).
-    if (!isIndexableBoardType(config.boardType)) continue;
+    if (!isIndexableBoardType(config.boardType)) {
+      continue;
+    }
 
     // A config with no listed climbs is a thin page — it spends crawl budget the
     // climb shards (W-23) need and offers nothing to rank.
-    if (config.climbCount <= 0) continue;
+    if (config.climbCount <= 0) {
+      continue;
+    }
 
     for (const angle of ANGLES[boardName]) {
       items.push({

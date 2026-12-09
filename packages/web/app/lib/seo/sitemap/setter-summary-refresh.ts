@@ -35,16 +35,24 @@ let refreshInFlight: Promise<void> | null = null;
 
 /** Recover outside the index deadline. The backend owns every cache write. */
 export async function refreshSetterSummaryIfStale(): Promise<void> {
-  if (refreshInFlight) return refreshInFlight;
-  if (lastAttemptAt !== null && Date.now() - lastAttemptAt < RETRY_FLOOR_MS) return;
+  if (refreshInFlight) {
+    return refreshInFlight;
+  }
+  if (lastAttemptAt !== null && Date.now() - lastAttemptAt < RETRY_FLOOR_MS) {
+    return;
+  }
   lastAttemptAt = Date.now();
 
   const refresh = (async () => {
     try {
       const stored = await getStoredSetterSitemapSummary(dbz);
-      if (stored && Date.now() - stored.computedAt.getTime() < SETTER_SUMMARY_MAX_AGE_MS) return;
+      if (stored && Date.now() - stored.computedAt.getTime() < SETTER_SUMMARY_MAX_AGE_MS) {
+        return;
+      }
       const cronSecret = process.env.CRON_SECRET;
-      if (!cronSecret) throw new Error('CRON_SECRET is required to refresh the setters sitemap summary');
+      if (!cronSecret) {
+        throw new Error('CRON_SECRET is required to refresh the setters sitemap summary');
+      }
       const client = new GraphQLClient(getGraphQLHttpUrl(), {
         headers: { Authorization: `Bearer ${cronSecret}` },
         signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),

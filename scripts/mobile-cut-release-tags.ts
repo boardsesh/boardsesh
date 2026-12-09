@@ -85,7 +85,9 @@ function git(args: string[], options: { allowFail?: boolean } = {}): string {
       stdio: ['ignore', 'pipe', options.allowFail ? 'ignore' : 'inherit'],
     }).trim();
   } catch (error) {
-    if (options.allowFail) return '';
+    if (options.allowFail) {
+      return '';
+    }
     throw error;
   }
 }
@@ -106,14 +108,20 @@ export function assertAnchorTarget(existingCommit: string | null, acceptedCommit
 
 function emitOutput(name: string, value: string): void {
   const githubOutput = process.env['GITHUB_OUTPUT'];
-  if (githubOutput) appendFileSync(githubOutput, `${name}=${value}\n`);
+  if (githubOutput) {
+    appendFileSync(githubOutput, `${name}=${value}\n`);
+  }
   console.log(`output: ${name}=${value}`);
 }
 
 export function parseAcceptedBuilds(raw: string | undefined): AcceptedBuildReference[] {
-  if (!raw || raw.trim().length === 0) return [];
+  if (!raw || raw.trim().length === 0) {
+    return [];
+  }
   const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed)) throw new Error('ACCEPTED_BUILDS must be a JSON array');
+  if (!Array.isArray(parsed)) {
+    throw new Error('ACCEPTED_BUILDS must be a JSON array');
+  }
   return parsed.map((entry) => {
     if (typeof entry !== 'object' || entry === null) {
       throw new Error(`Bad accepted-build entry: ${JSON.stringify(entry)}`);
@@ -148,7 +156,9 @@ export function buildTagsInHistory(tags: readonly string[], isAncestor: (tagName
 export function buildTagsAsUploadedBuilds(tags: readonly string[], version: string): AcceptedBuildReference[] {
   return tags.flatMap((tagName) => {
     const tag = parseBuildTag(tagName);
-    if (!tag || tag.version !== version) return [];
+    if (!tag || tag.version !== version) {
+      return [];
+    }
     return [
       {
         platform: tag.platform,
@@ -169,22 +179,30 @@ export function selectUploadedPlatformBuild(
   const candidates = tags
     .map(parseBuildTag)
     .filter((build): build is BuildTag => build !== null && build.platform === platform && build.version === version);
-  if (candidates.length === 0) return null;
+  if (candidates.length === 0) {
+    return null;
+  }
   const highest = Math.max(...candidates.map((build) => build.buildNumber));
   return pickExactBuildTag(tags, platform, highest, version);
 }
 
 export function parseMarketingVersion(value: string, source: string): string {
-  if (!/^\d+\.\d+\.\d+$/.test(value)) throw new Error(`${source} must be x.y.z, got: ${value}`);
+  if (!/^\d+\.\d+\.\d+$/.test(value)) {
+    throw new Error(`${source} must be x.y.z, got: ${value}`);
+  }
   return value;
 }
 
 function readCurrentMarketingVersion(): string {
   const override = process.env['HEAD_VERSION'];
-  if (override !== undefined) return parseMarketingVersion(override, 'HEAD_VERSION');
+  if (override !== undefined) {
+    return parseMarketingVersion(override, 'HEAD_VERSION');
+  }
   const appConfigPath = join(ROOT_DIR, 'packages', 'mobile', 'app.config.ts');
   const match = readFileSync(appConfigPath, 'utf8').match(/version:\s*'(\d+\.\d+\.\d+)'/);
-  if (!match) throw new Error(`Could not find version field in ${appConfigPath}`);
+  if (!match) {
+    throw new Error(`Could not find version field in ${appConfigPath}`);
+  }
   return parseMarketingVersion(match[1], appConfigPath);
 }
 
@@ -194,13 +212,19 @@ function selectDataOnlyReleaseCandidate(
   releaseHead: string,
 ): ReleaseCandidate | null {
   const resolvedHead = git(['rev-parse', '--verify', `${releaseHead}^{commit}`], { allowFail: true });
-  if (!resolvedHead) return null;
+  if (!resolvedHead) {
+    return null;
+  }
   const version = readCurrentMarketingVersion();
   const equivalentTags = allTags.filter((tagName) => {
     const buildTag = parseBuildTag(tagName);
-    if (!buildTag || buildTag.version !== version) return false;
+    if (!buildTag || buildTag.version !== version) {
+      return false;
+    }
     const buildCommit = git(['rev-list', '-n', '1', tagName], { allowFail: true });
-    if (!buildCommit) return false;
+    if (!buildCommit) {
+      return false;
+    }
     try {
       execFileSync('git', ['diff', '--quiet', buildCommit, resolvedHead, '--', ...NATIVE_FINGERPRINT_INPUT_PATHS], {
         cwd: ROOT_DIR,
@@ -320,8 +344,12 @@ function main(): number {
   let allTags = git(['tag', '--list']).split('\n').filter(Boolean);
   const ancestorOf = process.env['CANDIDATE_ANCESTOR_OF'];
   if (ancestorOf) {
-    if (!executionMode.candidateOnly) throw new Error('CANDIDATE_ANCESTOR_OF requires CANDIDATE_ONLY=true');
-    if (!/^[0-9a-f]{40}$/.test(ancestorOf)) throw new Error('CANDIDATE_ANCESTOR_OF must be a full commit SHA');
+    if (!executionMode.candidateOnly) {
+      throw new Error('CANDIDATE_ANCESTOR_OF requires CANDIDATE_ONLY=true');
+    }
+    if (!/^[0-9a-f]{40}$/.test(ancestorOf)) {
+      throw new Error('CANDIDATE_ANCESTOR_OF must be a full commit SHA');
+    }
     allTags = buildTagsInHistory(allTags, (tagName) => {
       try {
         execFileSync('git', ['merge-base', '--is-ancestor', `${tagName}^{commit}`, ancestorOf], {
@@ -344,8 +372,9 @@ function main(): number {
       !executionMode.candidateOnly ||
       !uploadedOnly ||
       (candidatePlatform !== 'ios' && candidatePlatform !== 'android')
-    )
+    ) {
       throw new Error('CANDIDATE_PLATFORM requires an ios/android uploaded-only candidate selection');
+    }
     const candidate = selectUploadedPlatformBuild(allTags, candidatePlatform, readCurrentMarketingVersion());
     if (!candidate) {
       emitOutput('candidates_found', 'false');
@@ -413,7 +442,9 @@ function main(): number {
     } catch (error) {
       // A concurrent run may have pushed it between the check and here.
       const concurrentCommit = remoteTagCommit(releaseTag);
-      if (!concurrentCommit) throw error;
+      if (!concurrentCommit) {
+        throw error;
+      }
       assertAnchorTarget(concurrentCommit, commit, releaseTag);
     }
     if (createdByThisRun) {

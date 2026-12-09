@@ -43,8 +43,9 @@ export async function checkWebOriginCompatibility({
   if (expectedDeploymentId !== undefined && deploymentId !== expectedDeploymentId.toLowerCase()) {
     throw new Error('Serving deployment differs from the captured previous deployment ID');
   }
-  if (expectedRelease !== undefined && !RELEASE_SHA.test(expectedRelease))
+  if (expectedRelease !== undefined && !RELEASE_SHA.test(expectedRelease)) {
     throw new Error('Expected a full previous release SHA');
+  }
   let verified;
   try {
     verified = await checkRetainedNextAssets(origin, { deploymentId, release: expectedRelease }, fetchImpl);
@@ -52,10 +53,13 @@ export async function checkWebOriginCompatibility({
     // An invalid health body, redirect or header can contain private origin data.
     throw new Error('Serving web deployment failed its identity, capability or retained asset check');
   }
-  if (!RELEASE_SHA.test(verified.release)) throw new Error('Serving web release is not a full commit SHA');
+  if (!RELEASE_SHA.test(verified.release)) {
+    throw new Error('Serving web release is not a full commit SHA');
+  }
   const after = await readWebRollbackBaseline(options);
-  if (!isDeepStrictEqual(before, after))
+  if (!isDeepStrictEqual(before, after)) {
     throw new Error('Railway deployment state changed during the retained asset check');
+  }
   return verified;
 }
 

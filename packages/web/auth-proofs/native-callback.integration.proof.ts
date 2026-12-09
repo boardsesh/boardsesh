@@ -69,7 +69,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -130,7 +132,9 @@ async function nativeCallback(cookie: string, query = 'next=%2Fafter', clientAdd
 async function deepLink(response: Response) {
   const body = await response.text();
   const target = /window\.location\.href=("[^"]*")/.exec(body)?.[1];
-  if (!target) throw new Error('No deep link');
+  if (!target) {
+    throw new Error('No deep link');
+  }
   const url = new URL(JSON.parse(target) as string);
   const transferToken = url.searchParams.get('transferToken');
   const claims = transferToken
@@ -307,8 +311,9 @@ describe('the native callback under better-auth', () => {
     const { credential } = await legacyLogin();
     const clientAddress = randomClientAddress();
     let last = await nativeCallback(`${LEGACY}=${credential}`, 'next=%2Fafter', clientAddress);
-    for (let count = 0; count < BRIDGES_PER_CLIENT && (await deepLink(last.clone())).error === null; count += 1)
+    for (let count = 0; count < BRIDGES_PER_CLIENT && (await deepLink(last.clone())).error === null; count += 1) {
       last = await nativeCallback(`${LEGACY}=${credential}`, 'next=%2Fafter', clientAddress);
+    }
     expect((await deepLink(last)).error).toBe('session_unavailable');
   });
 
@@ -339,7 +344,9 @@ describe('the native callback under better-auth', () => {
     const jar = new CookieJar();
     await login(jar, climber.email);
     const twin = await decode({ token: jar.get(LEGACY, DOMAIN) ?? '', secret });
-    if (!twin?.authSessionId) throw new Error('No legacy twin');
+    if (!twin?.authSessionId) {
+      throw new Error('No legacy twin');
+    }
     const attemptId = randomBytes(16).toString('hex');
     const attempt = issueNativeOAuthAttempt({ attemptId, provider: 'google' });
     // The sign-in completes after the app's attempt started, as in a real flow.

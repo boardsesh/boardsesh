@@ -94,7 +94,9 @@ export default function BoardImportPrompt({ boardType, onImportComplete }: Board
   };
 
   useEffect(() => {
-    if (authTokenLoading) return;
+    if (authTokenLoading) {
+      return;
+    }
     setLoadingCredential(true);
     void fetchCredential();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -116,7 +118,9 @@ export default function BoardImportPrompt({ boardType, onImportComplete }: Board
     setIsSaving(true);
     try {
       const transport = resolveAuroraBackendTransport(authToken);
-      if (!transport) throw new Error(t('aurora.linkDialog.linkError'));
+      if (!transport) {
+        throw new Error(t('aurora.linkDialog.linkError'));
+      }
 
       await saveAuroraCredential(transport, {
         boardType,
@@ -139,7 +143,9 @@ export default function BoardImportPrompt({ boardType, onImportComplete }: Board
     setIsRemoving(true);
     try {
       const transport = resolveAuroraBackendTransport(authToken);
-      if (!transport) throw new Error(t('aurora.unlinkError'));
+      if (!transport) {
+        throw new Error(t('aurora.unlinkError'));
+      }
 
       const result = await deleteAuroraCredential(transport, boardType);
 
@@ -173,7 +179,9 @@ export default function BoardImportPrompt({ boardType, onImportComplete }: Board
 
   const handleFileSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
     const maxSizeBytes = 200 * 1024 * 1024;
     if (file.size > maxSizeBytes) {
@@ -207,7 +215,9 @@ export default function BoardImportPrompt({ boardType, onImportComplete }: Board
   };
 
   const handleImportConfirm = async () => {
-    if (!importRawData) return;
+    if (!importRawData) {
+      return;
+    }
 
     setImportPhase('importing');
     setImportProgress(null);
@@ -215,7 +225,9 @@ export default function BoardImportPrompt({ boardType, onImportComplete }: Board
 
     try {
       const transport = resolveAuroraBackendTransport(authToken);
-      if (!transport) throw new Error(t('aurora.import.failed'));
+      if (!transport) {
+        throw new Error(t('aurora.import.failed'));
+      }
 
       await streamImport(
         boardType,
@@ -277,7 +289,9 @@ export default function BoardImportPrompt({ boardType, onImportComplete }: Board
   };
 
   const handleImportDialogClose = () => {
-    if (importPhase === 'importing') return;
+    if (importPhase === 'importing') {
+      return;
+    }
     resetImportState();
   };
 
@@ -300,7 +314,9 @@ export default function BoardImportPrompt({ boardType, onImportComplete }: Board
     }
   };
 
-  if (loadingCredential) return null;
+  if (loadingCredential) {
+    return null;
+  }
 
   if (credentialLoadError) {
     return (
@@ -359,7 +375,9 @@ export default function BoardImportPrompt({ boardType, onImportComplete }: Board
             component="form"
             onSubmit={(e: React.FormEvent) => {
               e.preventDefault();
-              if (!formValues.username || !formValues.password) return;
+              if (!formValues.username || !formValues.password) {
+                return;
+              }
               void handleSaveCredentials(formValues);
             }}
             sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2 }}

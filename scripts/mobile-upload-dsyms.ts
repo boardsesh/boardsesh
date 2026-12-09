@@ -99,7 +99,9 @@ function assertRealDirectoryWithoutSymbolicLinks(candidatePath: string, label: s
  */
 function hasDwarfPayload(bundlePath: string): boolean {
   const dwarfDir = join(bundlePath, 'Contents', 'Resources', 'DWARF');
-  if (!existsSync(dwarfDir) || lstatSync(dwarfDir).isSymbolicLink() || !statSync(dwarfDir).isDirectory()) return false;
+  if (!existsSync(dwarfDir) || lstatSync(dwarfDir).isSymbolicLink() || !statSync(dwarfDir).isDirectory()) {
+    return false;
+  }
   return readdirSync(dwarfDir).some((entryName) => {
     const entryStats = lstatSync(join(dwarfDir, entryName));
     return entryStats.isFile() && entryStats.size > 0;
@@ -245,8 +247,12 @@ export function uploadArchiveDsyms(
   }
   // Echo stderr on stderr (and first) so a failure is the thing you see in the
   // CI log, not something buried under the upload listing.
-  if (uploadResult.stderr) console.error(uploadResult.stderr.trimEnd());
-  if (uploadResult.stdout) console.log(uploadResult.stdout.trimEnd());
+  if (uploadResult.stderr) {
+    console.error(uploadResult.stderr.trimEnd());
+  }
+  if (uploadResult.stdout) {
+    console.log(uploadResult.stdout.trimEnd());
+  }
   const output = `${uploadResult.stdout ?? ''}${uploadResult.stderr ?? ''}`;
   if (uploadResult.status !== 0) {
     throw new Error(`sentry-cli debug-files upload failed with exit code ${uploadResult.status ?? 'unknown'}.`);
@@ -287,7 +293,9 @@ export function parseUploadDsymsArgs(args: string[]): { archivePath: string } {
   let archivePath: string | null = null;
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
-    if (argument === '--') continue;
+    if (argument === '--') {
+      continue;
+    }
     if (argument === '--archive') {
       const nextArgument = args[++index];
       if (nextArgument === undefined) {

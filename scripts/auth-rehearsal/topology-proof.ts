@@ -7,7 +7,9 @@ import { RehearsalSafetyError } from './target-guard';
 
 /** Explicit pre-SQL developer proof, no target/image/URL inputs or activation override. */
 async function main() {
-  if (process.argv.length !== 2) throw new RehearsalSafetyError('TOPOLOGY_PROOF_ARGUMENTS_REFUSED');
+  if (process.argv.length !== 2) {
+    throw new RehearsalSafetyError('TOPOLOGY_PROOF_ARGUMENTS_REFUSED');
+  }
   const image = await buildRuntimeImage();
   const target = await createIsolatedTarget(image);
   let failure: unknown;
@@ -43,10 +45,14 @@ async function main() {
         reject(new RehearsalSafetyError('TOPOLOGY_PROBE_TIMEOUT'));
       }, 15000);
       child.stdout.on('data', (chunk: Buffer) => {
-        if (stdout.length < 1024) stdout += chunk.toString('utf8');
+        if (stdout.length < 1024) {
+          stdout += chunk.toString('utf8');
+        }
       });
       child.stderr.on('data', (chunk: Buffer) => {
-        if (stderr.length < 1024) stderr += chunk.toString('utf8');
+        if (stderr.length < 1024) {
+          stderr += chunk.toString('utf8');
+        }
       });
       child.on('error', () => {
         clearTimeout(timeout);
@@ -54,11 +60,13 @@ async function main() {
       });
       child.once('close', (code) => {
         clearTimeout(timeout);
-        if (code === 0 && stdout.trim() === 'ISOLATED_TOPOLOGY_PROBE_PASS') resolve();
-        else
+        if (code === 0 && stdout.trim() === 'ISOLATED_TOPOLOGY_PROBE_PASS') {
+          resolve();
+        } else {
           reject(
             new RehearsalSafetyError(/^[A-Z_]{1,100}$/.test(stderr.trim()) ? stderr.trim() : 'TOPOLOGY_PROBE_FAILED'),
           );
+        }
       });
       child.stdin.end(
         JSON.stringify({
@@ -72,7 +80,9 @@ async function main() {
     failure = error;
   }
   await target.dispose();
-  if (failure) throw failure;
+  if (failure) {
+    throw failure;
+  }
   console.log('ISOLATED_TOPOLOGY_PROBE_PASS');
 }
 void main().catch((error: unknown) => {

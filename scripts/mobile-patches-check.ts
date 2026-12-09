@@ -936,10 +936,13 @@ export function extractObjCMethodBody(source: string, methodName: string): strin
       let depth = 0;
       for (let index = openBrace; index < stripped.length; index += 1) {
         const character = stripped[index];
-        if (character === '{') depth += 1;
-        else if (character === '}') {
+        if (character === '{') {
+          depth += 1;
+        } else if (character === '}') {
           depth -= 1;
-          if (depth === 0) return stripped.slice(openBrace + 1, index);
+          if (depth === 0) {
+            return stripped.slice(openBrace + 1, index);
+          }
         }
       }
       return null;
@@ -1035,7 +1038,9 @@ export interface BuildFromSourceInput {
  */
 export function packageFromExternalDependency(dependency: string): string | null {
   const parts = dependency.split('/');
-  if (parts[0].startsWith('@')) return parts.length >= 3 ? `${parts[0]}/${parts[1]}` : null;
+  if (parts[0].startsWith('@')) {
+    return parts.length >= 3 ? `${parts[0]}/${parts[1]}` : null;
+  }
   return parts.length >= 2 ? parts[0] : null;
 }
 
@@ -1062,17 +1067,27 @@ export function sourceBuildChain(
       return pattern === pkg;
     }
   });
-  if (listed) return `${pkg} (buildFromSource)`;
-  if (visiting.has(pkg)) return null;
+  if (listed) {
+    return `${pkg} (buildFromSource)`;
+  }
+  if (visiting.has(pkg)) {
+    return null;
+  }
 
   const nextVisiting = new Set(visiting).add(pkg);
   for (const product of input.readSpmConfig(pkg)?.products ?? []) {
     for (const dependency of product.externalDependencies ?? []) {
-      if (typeof dependency !== 'string') continue;
+      if (typeof dependency !== 'string') {
+        continue;
+      }
       const dependencyPackage = packageFromExternalDependency(dependency);
-      if (!dependencyPackage || dependencyPackage === pkg) continue;
+      if (!dependencyPackage || dependencyPackage === pkg) {
+        continue;
+      }
       const chain = sourceBuildChain(dependencyPackage, input, nextVisiting);
-      if (chain) return `${pkg} → ${chain}`;
+      if (chain) {
+        return `${pkg} → ${chain}`;
+      }
     }
   }
   return null;
@@ -1087,9 +1102,13 @@ export function checkIosPatchesBuildFromSource(input: BuildFromSourceInput): str
   const errors: string[] = [];
   const seen = new Set<string>();
   for (const rule of input.rules) {
-    if (!rule.file.startsWith('ios/') || seen.has(rule.package)) continue;
+    if (!rule.file.startsWith('ios/') || seen.has(rule.package)) {
+      continue;
+    }
     seen.add(rule.package);
-    if (sourceBuildChain(rule.package, input)) continue;
+    if (sourceBuildChain(rule.package, input)) {
+      continue;
+    }
     errors.push(
       `${rule.package}: patch edits ${rule.file}, but nothing builds ${rule.package} from source. Expo's ` +
         `precompiled modules link its prebuilt xcframework instead, so the patch applies to node_modules and never ` +
@@ -1130,11 +1149,15 @@ export function checkExpoUiAndroidPatchesBuildFromSource(input: {
   const errors: string[] = [];
   const checkedProjects = new Set<string>();
   for (const rule of input.rules) {
-    if (rule.package !== '@expo/ui' || !rule.file.startsWith('android/')) continue;
+    if (rule.package !== '@expo/ui' || !rule.file.startsWith('android/')) {
+      continue;
+    }
     const androidConfig = input.readAndroidModuleConfig(rule.package)?.android;
     // Ordinary native libraries and Expo projects without publications already
     // compile from source; no additional source-list entry is needed.
-    if (!androidConfig) continue;
+    if (!androidConfig) {
+      continue;
+    }
     const defaultProjectName = rule.package.replace(/^@/g, '').replace(/\W+/g, '-');
     const projects = [
       {
@@ -1145,9 +1168,13 @@ export function checkExpoUiAndroidPatchesBuildFromSource(input: {
       ...(androidConfig.projects ?? []),
     ];
     for (const project of projects) {
-      if (!project.publication || !rule.file.startsWith(`${project.path}/`)) continue;
+      if (!project.publication || !rule.file.startsWith(`${project.path}/`)) {
+        continue;
+      }
       const projectKey = `${rule.package}:${project.name}`;
-      if (checkedProjects.has(projectKey)) continue;
+      if (checkedProjects.has(projectKey)) {
+        continue;
+      }
       checkedProjects.add(projectKey);
       const buildsFromSource = input.buildFromSource.some((pattern) => {
         try {
@@ -1156,7 +1183,9 @@ export function checkExpoUiAndroidPatchesBuildFromSource(input: {
           return false;
         }
       });
-      if (buildsFromSource) continue;
+      if (buildsFromSource) {
+        continue;
+      }
       errors.push(
         `${rule.package}: patch edits ${rule.file}, but Android project "${project.name}" can link a prebuilt AAR. ` +
           `Add "${project.name}" to expo.autolinking.buildFromSource in packages/mobile/package.json; ` +
@@ -1322,7 +1351,9 @@ export function createNodeEnv(
   const packageManifests = new Map<string, string>();
   const resolvePackageJson = (pkg: string): string => {
     const cached = packageManifests.get(pkg);
-    if (cached) return cached;
+    if (cached) {
+      return cached;
+    }
     let manifest: string;
     try {
       manifest = requireFromWorkspace.resolve(`${pkg}/package.json`);
@@ -1341,7 +1372,9 @@ export function createNodeEnv(
           }
         }
         const parent = dirname(directory);
-        if (parent === directory) throw new Error(`Cannot locate package.json for resolved package '${pkg}'`);
+        if (parent === directory) {
+          throw new Error(`Cannot locate package.json for resolved package '${pkg}'`);
+        }
         directory = parent;
       }
     }
@@ -1353,7 +1386,9 @@ export function createNodeEnv(
     workspace,
     readInstalledVersion(pkg) {
       const { version } = JSON.parse(readFileSync(resolvePackageJson(pkg), 'utf8')) as { version?: string };
-      if (!version) throw new Error(`no "version" field in ${pkg}/package.json`);
+      if (!version) {
+        throw new Error(`no "version" field in ${pkg}/package.json`);
+      }
       return version;
     },
     readInstalledFile(pkg, fileSubpath) {
@@ -1458,7 +1493,9 @@ export function main(): number {
 
   if (allErrors.length > 0) {
     console.error('[mobile-patches] FAILED — patch(es) not applied:');
-    for (const error of allErrors) console.error(`  ✗ ${error}`);
+    for (const error of allErrors) {
+      console.error(`  ✗ ${error}`);
+    }
     return 1;
   }
 

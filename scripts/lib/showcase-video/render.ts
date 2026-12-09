@@ -81,7 +81,9 @@ export function cutIntermediates(cutKey: string): Readonly<{ mezzanine: string; 
  * (a scratch copy to try a layout on).
  */
 export function renderWorkDirs(platform: ShowcasePlatform, workDir: string | null = null): ShowcaseWorkDirs {
-  if (!workDir) return showcaseWorkDirs(platform);
+  if (!workDir) {
+    return showcaseWorkDirs(platform);
+  }
   const root = resolve(workDir);
   return {
     raw: resolve(root, 'raw'),
@@ -368,12 +370,16 @@ export function anchorOnScreen(
   screen: Readonly<{ width: number; height: number }>,
   minVisible = 0.8,
 ): boolean {
-  if (!rect || rect.width <= 0 || rect.height <= 0) return false;
+  if (!rect || rect.width <= 0 || rect.height <= 0) {
+    return false;
+  }
   const left = Math.max(0, rect.x);
   const top = Math.max(0, rect.y);
   const right = Math.min(screen.width, rect.x + rect.width);
   const bottom = Math.min(screen.height, rect.y + rect.height);
-  if (right <= left || bottom <= top) return false;
+  if (right <= left || bottom <= top) {
+    return false;
+  }
   return ((right - left) * (bottom - top)) / (rect.width * rect.height) >= minVisible;
 }
 
@@ -779,7 +785,9 @@ export function resolveTakeEdit(
 
 /** The footage ranges a scene plays: its resolved edit, or one second in for the scene's length. */
 export function takeSegments(scene: ShowcaseScene, edit?: ResolvedTakeEdit): readonly FootageRange[] {
-  if (edit) return edit.segments;
+  if (edit) {
+    return edit.segments;
+  }
   return [[SHOWCASE_TAKE_LEAD_FRAMES, SHOWCASE_TAKE_LEAD_FRAMES + scene.endFrame - scene.startFrame]];
 }
 
@@ -791,11 +799,15 @@ export function takeSegments(scene: ShowcaseScene, edit?: ResolvedTakeEdit): rea
  */
 export function footageAt(segments: readonly FootageRange[], local: number, frameCount: number): number {
   const clamp = (value: number) => Math.max(0, Math.min(frameCount - 1, value));
-  if (local < 0 || segments.length === 0) return clamp((segments[0]?.[0] ?? 0) + local);
+  if (local < 0 || segments.length === 0) {
+    return clamp((segments[0]?.[0] ?? 0) + local);
+  }
   let offset = 0;
   for (const range of segments) {
     const [from, to] = range;
-    if (local < offset + rangeLength(range)) return clamp(Math.min(from + local - offset, to - 1));
+    if (local < offset + rangeLength(range)) {
+      return clamp(Math.min(from + local - offset, to - 1));
+    }
     offset += rangeLength(range);
   }
   const [, lastTo, lastHold = 0] = segments[segments.length - 1];
@@ -807,7 +819,9 @@ export function localAtFootage(segments: readonly FootageRange[], footage: numbe
   let offset = 0;
   for (const range of segments) {
     const [from, to] = range;
-    if (footage >= from && footage < to) return offset + footage - from;
+    if (footage >= from && footage < to) {
+      return offset + footage - from;
+    }
     offset += rangeLength(range);
   }
   return null;
@@ -825,7 +839,9 @@ export function applyAnchorShifts(
   samples: readonly ShowcaseAnchorSample[],
   shifts: ReadonlyArray<Readonly<{ from: number; dy: number }>>,
 ): ShowcaseAnchorSample[] {
-  if (shifts.length === 0 || samples.length === 0) return samples.slice();
+  if (shifts.length === 0 || samples.length === 0) {
+    return samples.slice();
+  }
   const sorted = sortAnchorSamples(samples);
   const times = [
     ...new Set([...sorted.map((sample) => sample.t), ...shifts.map((shift) => shift.from / SHOWCASE_FPS)]),
@@ -987,7 +1003,9 @@ export type ShowcaseCopyOverride = Partial<
 export function copyForPlatform(copy: ShowcaseCopy, platform: ShowcasePlatform): ShowcaseCopy {
   const { android, ...shared } = copy;
   const override = platform === 'android' ? android : undefined;
-  if (!override) return shared;
+  if (!override) {
+    return shared;
+  }
   const merged: Record<string, unknown> = { ...shared };
   for (const [sceneId, sceneOverride] of Object.entries(override) as [
     ShowcaseCopySceneId,
@@ -1038,8 +1056,12 @@ export function sceneVisibleText(
   }
   const labels = sceneCalloutCopy(copy, scene.id);
   const text = [copy[scene.id].headline, ...callouts.map((name) => labels[name] ?? '')];
-  if (scene.id === 'boards') text.push(...boardTakes.map(boardTakeLabel));
-  if (scene.id === 'workouts') text.push(...copy.workouts.rows.map((row) => row.name), copy.workouts.restLabel);
+  if (scene.id === 'boards') {
+    text.push(...boardTakes.map(boardTakeLabel));
+  }
+  if (scene.id === 'workouts') {
+    text.push(...copy.workouts.rows.map((row) => row.name), copy.workouts.restLabel);
+  }
   return text;
 }
 
@@ -1097,7 +1119,9 @@ export function calloutReadingReports(
   const timings = calloutTimings(scene, names, edit);
   return names.flatMap((name) => {
     const timing = timings[name];
-    if (!timing) return [];
+    if (!timing) {
+      return [];
+    }
     const words = countWords(labels[name] ?? '');
     const settledFrom = timing.enter + SHOWCASE_CALLOUT_SETTLE_FRAMES;
     const settledUntil = Math.min(
@@ -1204,8 +1228,11 @@ export function parseHeadline(headline: string): HeadlineWord[][] {
   return headline.split('\n').map((line) => {
     const words: HeadlineWord[] = [];
     for (const match of line.matchAll(/\*([^*]+)\*|(\S+)/g)) {
-      if (match[1]) words.push({ text: match[1], accent: true });
-      else if (match[2]) words.push({ text: match[2], accent: false });
+      if (match[1]) {
+        words.push({ text: match[1], accent: true });
+      } else if (match[2]) {
+        words.push({ text: match[2], accent: false });
+      }
     }
     return words;
   });
@@ -1279,7 +1306,9 @@ export function calloutLabelCssPx(format: ShowcaseFormat, viewerWidth = 390): nu
  * leaders stay short.
  */
 export function calloutSlots(count: number, meanBoxY = 540): number[] {
-  if (count <= 0) return [];
+  if (count <= 0) {
+    return [];
+  }
   const base = count === 1 ? [540] : count === 2 ? [420, 660] : [360, 540, 720].slice(0, count);
   const shift = Math.max(0, Math.min(180, meanBoxY - 540));
   return base.map((slot) => slot + shift);
@@ -1356,7 +1385,9 @@ function runHitsBox(fromX: number, toX: number, y: number, box: CanvasRect): boo
 }
 
 function permutations<T>(items: readonly T[]): T[][] {
-  if (items.length <= 1) return [items.slice()];
+  if (items.length <= 1) {
+    return [items.slice()];
+  }
   return items.flatMap((item, index) =>
     permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest]),
   );
@@ -1386,7 +1417,9 @@ export function planLeaders(
   );
   const topOfAll = Math.min(...boxes.map((box) => box.y));
   const lanes = boxes.map((box, index) => {
-    if (exits[index] !== 'top') return 0;
+    if (exits[index] !== 'top') {
+      return 0;
+    }
     const risersToTheRight = boxes.filter((other, otherIndex) => exits[otherIndex] === 'top' && other.x > box.x).length;
     return topOfAll - 22 - 18 * risersToTheRight;
   });
@@ -1408,7 +1441,13 @@ export function planLeaders(
       let crossings = 0;
       for (let first = 0; first < paths.length; first += 1) {
         for (let second = first + 1; second < paths.length; second += 1) {
-          for (const a of paths[first]) for (const b of paths[second]) if (segmentsCross(a, b)) crossings += 1;
+          for (const a of paths[first]) {
+            for (const b of paths[second]) {
+              if (segmentsCross(a, b)) {
+                crossings += 1;
+              }
+            }
+          }
         }
       }
       const slotDrift = slotOrder.reduce((sum, slot, index) => sum + Math.abs(slot - slots[index]), 0);
@@ -1504,7 +1543,9 @@ export function layoutPortraitPills(
     }
     let y = box.y + box.height / 2;
     for (const pill of placed) {
-      if (pill.side === side && Math.abs(pill.y - y) < minGap) y = pill.y + minGap;
+      if (pill.side === side && Math.abs(pill.y - y) < minGap) {
+        y = pill.y + minGap;
+      }
     }
     placed.push({ side, y: within(y), exit: 'side' });
   });
@@ -1694,12 +1735,15 @@ export function resolveSceneCallouts(
   for (const name of scene.callouts) {
     const samples = anchorsFile?.anchors[name];
     const rect = samples ? anchorAt(samples, timings[name]?.at ?? 0) : null;
-    if (!labels[name]) warnings.push(`${scene.id}: no copy for callout "${name}"; skipped`);
-    else if (!anchorsFile || !rect)
+    if (!labels[name]) {
+      warnings.push(`${scene.id}: no copy for callout "${name}"; skipped`);
+    } else if (!anchorsFile || !rect) {
       warnings.push(`${scene.id}: take "${take}" never reports anchor "${name}"; skipped`);
-    else if (!anchorOnScreen(rect, anchorsFile.screen))
+    } else if (!anchorOnScreen(rect, anchorsFile.screen)) {
       warnings.push(`${scene.id}: anchor "${name}" is off screen in take "${take}"; skipped`);
-    else callouts.push(name);
+    } else {
+      callouts.push(name);
+    }
   }
   return { callouts, warnings };
 }
@@ -1740,12 +1784,16 @@ export function layoutSceneCallouts(
   const timings = calloutTimings(scene, names, edit);
   const timing = (name: ShowcaseCalloutName) => {
     const found = timings[name];
-    if (!found) throw new Error(`No timing for callout ${name}`);
+    if (!found) {
+      throw new Error(`No timing for callout ${name}`);
+    }
     return found;
   };
   const boxes = names.map((name) => {
     const rect = anchorAt(anchorsFile.anchors[name] ?? [], timing(name).at);
-    if (!rect) throw new Error(`Anchor ${name} has no samples`);
+    if (!rect) {
+      throw new Error(`Anchor ${name} has no samples`);
+    }
     return screenToCanvas(rect, anchorsFile.screen, calloutPose, canvas, phoneGeometry);
   });
   const roles = names.map((_, index) => CALLOUT_ROLES[Math.min(index, CALLOUT_ROLES.length - 1)]);
@@ -1892,13 +1940,21 @@ export function planBoards(
   available: ReadonlySet<ShowcaseTakeId>,
 ): StageBoards {
   const arrival = arrivalOrder.filter((takeId) => available.has(takeId));
-  if (arrival.length === 0) throw new Error('The boards scene needs at least one board take with footage');
+  if (arrival.length === 0) {
+    throw new Error('The boards scene needs at least one board take with footage');
+  }
   const final = SHOWCASE_BOARDS_FINAL_ORDER.filter((takeId) => arrival.includes(takeId));
-  for (const takeId of arrival) if (!final.includes(takeId)) final.push(takeId);
+  for (const takeId of arrival) {
+    if (!final.includes(takeId)) {
+      final.push(takeId);
+    }
+  }
   const neatCount = Math.min(SHOWCASE_NEAT_BOARDS, arrival.length);
   const main = arrival.slice(0, neatCount).includes('boards-spray') ? 'boards-spray' : arrival[0];
   const labels: Partial<Record<ShowcaseTakeId, string>> = {};
-  for (const takeId of arrival) labels[takeId] = boardTakeLabel(takeId);
+  for (const takeId of arrival) {
+    labels[takeId] = boardTakeLabel(takeId);
+  }
   const arrivalFrames = pileupArrivalFrames(arrival.length, neatCount);
   return { arrival, final, main, neatCount, arrivalFrames, exitFromEnd: SHOWCASE_PILEUP.exitFromEnd, labels };
 }
@@ -1953,7 +2009,11 @@ export function stillFramesForScene(
     frames.push({ frame: scene.startFrame + local, label: callout.name });
   }
   const unique = new Map<number, StillFrame>();
-  for (const still of frames) if (!unique.has(still.frame)) unique.set(still.frame, still);
+  for (const still of frames) {
+    if (!unique.has(still.frame)) {
+      unique.set(still.frame, still);
+    }
+  }
   return [...unique.values()];
 }
 
@@ -1995,12 +2055,18 @@ export function webBitrateFor(maxBytes: number, seconds: number, headroom = 0.12
  * wide and fails the render on one.
  */
 export function isFlatFrame(luma: ArrayLike<number>, threshold = 3): boolean {
-  if (luma.length === 0) return true;
+  if (luma.length === 0) {
+    return true;
+  }
   let sum = 0;
-  for (let index = 0; index < luma.length; index += 1) sum += luma[index];
+  for (let index = 0; index < luma.length; index += 1) {
+    sum += luma[index];
+  }
   const mean = sum / luma.length;
   let variance = 0;
-  for (let index = 0; index < luma.length; index += 1) variance += (luma[index] - mean) ** 2;
+  for (let index = 0; index < luma.length; index += 1) {
+    variance += (luma[index] - mean) ** 2;
+  }
   return Math.sqrt(variance / luma.length) < threshold;
 }
 export const SHOWCASE_MASTER_CRF = 18;
@@ -2015,7 +2081,9 @@ export const webCutSeconds = (totalFrames = SHOWCASE_TOTAL_FRAMES): number => to
  * consecutive frames.
  */
 export function webRotation(start: number, size?: Readonly<{ width: number; height: number }>): string[] {
-  if (start <= 0) return ['-vf', toBt709(size)];
+  if (start <= 0) {
+    return ['-vf', toBt709(size)];
+  }
   return [
     '-filter_complex',
     `[0:v]split[head][tail];[head]trim=start_frame=${start},setpts=PTS-STARTPTS[a];` +
@@ -2091,7 +2159,9 @@ export type MasterAudio =
 
 /** ffmpeg inputs and outputs for the audio: `-an`, or a silent stereo track mapped beside the video. */
 function audioArgs(audio: MasterAudio): { inputs: string[]; outputs: string[] } {
-  if (audio.kind === 'none') return { inputs: [], outputs: ['-an'] };
+  if (audio.kind === 'none') {
+    return { inputs: [], outputs: ['-an'] };
+  }
   return {
     inputs: ['-f', 'lavfi', '-i', `anullsrc=channel_layout=stereo:sample_rate=${audio.sampleRate}`],
     outputs: [
@@ -2408,9 +2478,13 @@ export function pickPlaceholderClimbs(
       .split('/')
       .find((part) => /^V\d/.test(part.trim()))
       ?.trim();
-    if (!grade || !name || name.length > 18 || !climb.frames) continue;
+    if (!grade || !name || name.length > 18 || !climb.frames) {
+      continue;
+    }
     picked.push({ name, grade, setter: climb.setter_username, frames: climb.frames });
-    if (picked.length === count) break;
+    if (picked.length === count) {
+      break;
+    }
   }
   return picked;
 }
@@ -2666,7 +2740,9 @@ export function buildPlaceholderFootageArgs(
   const frames = String(Math.ceil(seconds * SHOWCASE_FPS));
   const { source } = take;
   if (source.kind === 'island') {
-    if (screens.length !== 2) throw new Error(`Take "${takeId}" needs its two island screens drawn first`);
+    if (screens.length !== 2) {
+      throw new Error(`Take "${takeId}" needs its two island screens drawn first`);
+    }
     const before = source.nextAt.toFixed(3);
     const after = (seconds - source.nextAt + 1).toFixed(3);
     return [
@@ -2700,9 +2776,12 @@ export function buildPlaceholderFootageArgs(
     input = ['-ss', String(source.at), '-i', resolve(HELP_CLIP_VIDEO_DIR, source.file)];
     // Keep only the first frame and repeat it.
     hold = 'trim=end_frame=1,loop=loop=-1:size=1:start=0,setpts=N/30/TB,';
-  } else if (source.kind === 'still') input = ['-loop', '1', '-i', resolve(SHOWCASE_STORE_STILL_DIR, source.file)];
-  else {
-    if (!screens[0]) throw new Error(`Take "${takeId}" is a generated placeholder; rasterise it first`);
+  } else if (source.kind === 'still') {
+    input = ['-loop', '1', '-i', resolve(SHOWCASE_STORE_STILL_DIR, source.file)];
+  } else {
+    if (!screens[0]) {
+      throw new Error(`Take "${takeId}" is a generated placeholder; rasterise it first`);
+    }
     input = ['-loop', '1', '-i', screens[0]];
   }
   return [
@@ -2801,14 +2880,23 @@ export function parseRenderArgs(argv: readonly string[]): RenderArgs {
   });
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
-    if (argument === '--') continue;
-    if (argument === '--help' || argument === '-h') return result(true);
-    if (argument === '--stills') stills = true;
-    else if (argument === '--measure') measure = true;
-    else if (argument === '--placeholder-footage') placeholderFootage = true;
-    else if (argument === '--skip-web') skipWeb = true;
-    else if (argument === '--no-donation-line') donationLine = false;
-    else if (
+    if (argument === '--') {
+      continue;
+    }
+    if (argument === '--help' || argument === '-h') {
+      return result(true);
+    }
+    if (argument === '--stills') {
+      stills = true;
+    } else if (argument === '--measure') {
+      measure = true;
+    } else if (argument === '--placeholder-footage') {
+      placeholderFootage = true;
+    } else if (argument === '--skip-web') {
+      skipWeb = true;
+    } else if (argument === '--no-donation-line') {
+      donationLine = false;
+    } else if (
       argument === '--from-frame' ||
       argument === '--format' ||
       argument === '--frame' ||
@@ -2821,24 +2909,35 @@ export function parseRenderArgs(argv: readonly string[]): RenderArgs {
       argument === '--locales'
     ) {
       const value = argv[index + 1];
-      if (!value || value.startsWith('--')) throw new Error(`${argument} needs a value`);
+      if (!value || value.startsWith('--')) {
+        throw new Error(`${argument} needs a value`);
+      }
       index += 1;
-      if (argument === '--from-frame') fromFrame = parseFrameNumber(argument, value);
-      else if (argument === '--frame') frame = parseFrameNumber(argument, value);
-      else if (argument === '--poster-frame') posterFrame = parseFrameNumber(argument, value);
-      else if (argument === '--target') targets.push(...value.split(','));
-      else if (argument === '--work-dir') workDir = value;
-      else if (argument === '--variant') {
-        if (!(STORE_SEARCH_VARIANTS as readonly string[]).includes(value))
+      if (argument === '--from-frame') {
+        fromFrame = parseFrameNumber(argument, value);
+      } else if (argument === '--frame') {
+        frame = parseFrameNumber(argument, value);
+      } else if (argument === '--poster-frame') {
+        posterFrame = parseFrameNumber(argument, value);
+      } else if (argument === '--target') {
+        targets.push(...value.split(','));
+      } else if (argument === '--work-dir') {
+        workDir = value;
+      } else if (argument === '--variant') {
+        if (!(STORE_SEARCH_VARIANTS as readonly string[]).includes(value)) {
           throw new Error(`--variant must be ${STORE_SEARCH_VARIANTS.join(', ')}`);
+        }
         variant = value as StoreSearchVariant;
       } else if (argument === '--locale' || argument === '--locales') {
         const requested = value === 'all' ? [...STORE_SEARCH_LOCALES] : value.split(',');
-        if (requested.some((locale) => !(STORE_SEARCH_LOCALES as readonly string[]).includes(locale)))
+        if (requested.some((locale) => !(STORE_SEARCH_LOCALES as readonly string[]).includes(locale))) {
           throw new Error(`--locale must be ${STORE_SEARCH_LOCALES.join(', ')} or all`);
+        }
         locales = [...new Set(requested)] as StoreSearchLocale[];
       } else if (argument === '--platform') {
-        if (!isShowcasePlatform(value)) throw new Error(`--platform must be one of ${SHOWCASE_PLATFORMS.join(', ')}`);
+        if (!isShowcasePlatform(value)) {
+          throw new Error(`--platform must be one of ${SHOWCASE_PLATFORMS.join(', ')}`);
+        }
         platform = value;
       } else {
         if (!(SHOWCASE_FORMATS as readonly string[]).includes(value)) {
@@ -2846,7 +2945,9 @@ export function parseRenderArgs(argv: readonly string[]): RenderArgs {
         }
         formats = [value as ShowcaseFormat];
       }
-    } else throw new Error(`Unknown option: ${argument}`);
+    } else {
+      throw new Error(`Unknown option: ${argument}`);
+    }
   }
   // Placeholders are iOS screens (help clips, App Store stills), written into the footage dir.
   if (placeholderFootage && platform !== 'ios') {

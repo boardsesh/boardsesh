@@ -63,7 +63,9 @@ export default function GymPlaceSearch({
   const router = useRouter();
   const searchInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (focusSearch) searchInput.current?.focus();
+    if (focusSearch) {
+      searchInput.current?.focus();
+    }
   }, [focusSearch]);
   const [input, setInput] = useState(query.place ?? query.query);
   const [edited, setEdited] = useState(false);
@@ -76,7 +78,9 @@ export default function GymPlaceSearch({
 
   useEffect(() => {
     const trimmed = input.trim();
-    if (!edited || !isPlaceSearchQuery(trimmed)) return;
+    if (!edited || !isPlaceSearchQuery(trimmed)) {
+      return;
+    }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -90,7 +94,9 @@ export default function GymPlaceSearch({
           setStatus('ready');
         }
       } catch {
-        if (!controller.signal.aborted) setStatus('error');
+        if (!controller.signal.aborted) {
+          setStatus('error');
+        }
       }
     }, PLACE_SEARCH_DEBOUNCE_MS);
     return () => {
@@ -155,14 +161,18 @@ export default function GymPlaceSearch({
           openText={t('places.open')}
           closeText={t('places.close')}
           onInputChange={(_event, next, reason) => {
-            if (reason !== 'input' && reason !== 'clear') return;
+            if (reason !== 'input' && reason !== 'clear') {
+              return;
+            }
             setEdited(true);
             setInput(next);
             setSuggestions([]);
             setStatus(isPlaceSearchQuery(next) ? 'loading' : 'idle');
           }}
           onChange={(_event, next) => {
-            if (next && typeof next !== 'string') selectPlace(next);
+            if (next && typeof next !== 'string') {
+              selectPlace(next);
+            }
           }}
           renderInput={(params) => (
             <TextField

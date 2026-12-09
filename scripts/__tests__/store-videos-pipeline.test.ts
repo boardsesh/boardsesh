@@ -247,7 +247,9 @@ describe('subset video review manifest', () => {
     current.variants.default.assets = [];
     current.variants.tension.assets = [];
     const rendered = renderedManifest();
-    for (const variant of ['kilter', 'tension', 'moonboard', 'spray']) rendered.variants[variant].assets = [];
+    for (const variant of ['kilter', 'tension', 'moonboard', 'spray']) {
+      rendered.variants[variant].assets = [];
+    }
     rendered.variants.default.assets[0].sha256 = 'f'.repeat(64);
     const merged = mergeVideoManifest(current, rendered, ['default']);
     expect(search(merged, 'default')).toHaveLength(4);
@@ -263,7 +265,9 @@ describe('subset video review manifest', () => {
   });
   it('carries only variants the open review branch changed against its merge-base', () => {
     const main = renderedManifest();
-    for (const configuration of Object.values(main.variants)) configuration.assets = [];
+    for (const configuration of Object.values(main.variants)) {
+      configuration.assets = [];
+    }
     const header = {
       ...renderedManifest().variants.spray.assets[0],
       placement: 'header' as const,
@@ -272,7 +276,9 @@ describe('subset video review manifest', () => {
     main.variants.spray.assets = [header];
     const base = structuredClone(main);
     const review = { ...renderedManifest(), marketingVersion: '2.7.0' };
-    for (const variant of ['kilter', 'tension', 'moonboard']) review.variants[variant].assets = [];
+    for (const variant of ['kilter', 'tension', 'moonboard']) {
+      review.variants[variant].assets = [];
+    }
     const { manifest, carried } = carryOpenReview(main, review, base, '2.7.0', ['kilter']);
     expect(carried).toEqual(['default', 'spray']);
     expect(manifest.variants.spray.assets[0]).toEqual(header);
@@ -286,11 +292,15 @@ describe('subset video review manifest', () => {
   it('never reverts a fix main made after the review branch was cut', () => {
     // The branch was cut when main had spray v1; main has since shipped a spray fix (v2).
     const base = renderedManifest();
-    for (const variant of ['default', 'kilter', 'tension', 'moonboard']) base.variants[variant].assets = [];
+    for (const variant of ['default', 'kilter', 'tension', 'moonboard']) {
+      base.variants[variant].assets = [];
+    }
     const review = { ...structuredClone(base), marketingVersion: '2.7.0' };
     review.variants.default.assets = renderedManifest().variants.default.assets;
     const main = structuredClone(base);
-    for (const asset of main.variants.spray.assets) asset.sha256 = 'f'.repeat(64);
+    for (const asset of main.variants.spray.assets) {
+      asset.sha256 = 'f'.repeat(64);
+    }
     const { manifest, carried } = carryOpenReview(main, review, base, '2.7.0', ['kilter']);
     expect(carried).toEqual(['default']);
     expect(search(manifest, 'spray').every((asset) => asset.sha256 === 'f'.repeat(64))).toBe(true);

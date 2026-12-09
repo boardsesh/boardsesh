@@ -21,7 +21,9 @@ const noteSx = { color: 'var(--neutral-400)' };
  */
 export default function SprayWallScanAgainNote({ text }: SprayWallScanAgainNoteProps) {
   const qrMedium = useQrLandingMedium('board');
-  if (!qrMedium) return null;
+  if (!qrMedium) {
+    return null;
+  }
   return (
     <Typography variant="body2" sx={noteSx}>
       {text}

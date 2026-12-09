@@ -37,7 +37,9 @@ function liveSite(files: Record<string, LiveFile>, requested: string[] = []): ty
     const pathname = requestedPath(input);
     requested.push(pathname);
     const file = files[pathname];
-    if (!file) return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+    if (!file) {
+      return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+    }
     return new Response(file.body, {
       status: file.status ?? 200,
       headers: { 'content-type': file.contentType ?? 'application/javascript' },
@@ -65,7 +67,9 @@ function withLatency(fetchImpl: typeof fetch, delayMs: number) {
 function withSlowPaths(fetchImpl: typeof fetch, slowPaths: Record<string, number>): typeof fetch {
   return async (input, init) => {
     const delayMs = slowPaths[requestedPath(input)];
-    if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    if (delayMs) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
     return fetchImpl(input, init);
   };
 }
@@ -234,7 +238,9 @@ describe('carryOverChunks', () => {
       [chunk('__expo-metro-runtime-n1')]: js('runtime'),
       [chunk('entry-n1')]: js(routeNames.map((name) => `load("${chunk(name)}")`).join(';')),
     };
-    for (const name of routeNames) files[chunk(name)] = js(name);
+    for (const name of routeNames) {
+      files[chunk(name)] = js(name);
+    }
     const { fetchImpl, stats } = withLatency(liveSite(files), 20);
 
     const result = await run(fetchImpl);
@@ -252,9 +258,13 @@ describe('carryOverChunks', () => {
       [chunk('route-one-day')]: js('one'),
     });
     const fetchImpl: typeof fetch = async (input, init) => {
-      if (requestedPath(input) !== '/chunk-carryover.json') return site(input, init);
+      if (requestedPath(input) !== '/chunk-carryover.json') {
+        return site(input, init);
+      }
       manifestRequests += 1;
-      if (manifestRequests === 1) return new Response('busy', { status: 503 });
+      if (manifestRequests === 1) {
+        return new Response('busy', { status: 503 });
+      }
       return new Response(
         JSON.stringify({
           version: 1,
@@ -377,7 +387,9 @@ describe('carryOverChunks', () => {
 
   it('stops at the time budget and still writes the manifest', async () => {
     const fetchImpl: typeof fetch = async (input, init) => {
-      if (requestedPath(input) === '/') return new Response(shell(chunk('entry-n1')));
+      if (requestedPath(input) === '/') {
+        return new Response(shell(chunk('entry-n1')));
+      }
       // Hang until the budget aborts the request.
       return new Promise<Response>((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));

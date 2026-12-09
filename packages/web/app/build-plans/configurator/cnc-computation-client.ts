@@ -40,7 +40,9 @@ export async function computeCnc(
   },
 ): Promise<Record<string, unknown>> {
   const assertCurrent = () => {
-    if (options.isCurrent && !options.isCurrent()) throw new Error('STALE_CNC_REQUEST');
+    if (options.isCurrent && !options.isCurrent()) {
+      throw new Error('STALE_CNC_REQUEST');
+    }
   };
   assertCurrent();
   const signal = AbortSignal.any([options.signal, AbortSignal.timeout(90_000)]);
@@ -64,10 +66,14 @@ export async function computeCnc(
     signal.throwIfAborted();
     assertCurrent();
     if (computation.status === 'ready') {
-      if (!computation.result) throw computationFailure();
+      if (!computation.result) {
+        throw computationFailure();
+      }
       return computation.result;
     }
-    if (computation.status === 'failed') throw computationFailure(computation.errorCode);
+    if (computation.status === 'failed') {
+      throw computationFailure(computation.errorCode);
+    }
     await delay(signal);
     const response = await client.request<{ cncComputation: CncComputationResult | null }>({
       document: GET_CNC_COMPUTATION,
@@ -75,7 +81,9 @@ export async function computeCnc(
       signal,
     });
     assertCurrent();
-    if (!response.cncComputation) throw computationFailure();
+    if (!response.cncComputation) {
+      throw computationFailure();
+    }
     computation = response.cncComputation;
   }
 }

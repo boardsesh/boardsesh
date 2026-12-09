@@ -53,7 +53,9 @@ function request(operation: 'forgot-password' | 'reset-password', body: unknown,
 }
 function backend(outcome: Record<string, unknown>, status = 200) {
   return vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-    if (typeof init?.body !== 'string') throw new Error('Expected serialized command');
+    if (typeof init?.body !== 'string') {
+      throw new Error('Expected serialized command');
+    }
     const command = JSON.parse(init.body) as { requestId: string; operation: string; protocolVersion: number };
     expect(command.protocolVersion).toBe(2);
     return Response.json(

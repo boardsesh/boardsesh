@@ -138,7 +138,9 @@ function databaseStep<T>(stack: BrowserSessionStack, args: string[]): T {
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const line = output.split('\n').find((candidate) => candidate.startsWith(SEED_OUTPUT_PREFIX));
-  if (!line) throw new Error(`database.ts ${args[0]} printed no result.`);
+  if (!line) {
+    throw new Error(`database.ts ${args[0]} printed no result.`);
+  }
   return JSON.parse(line.slice(SEED_OUTPUT_PREFIX.length)) as T;
 }
 
@@ -149,7 +151,9 @@ async function control<T>(stack: BrowserSessionStack, path: string, init?: Reque
     headers: { 'x-control-token': token, 'content-type': 'application/json' },
   });
   const body = (await response.json()) as T & { error?: string };
-  if (!response.ok) throw new Error(`control ${path} answered ${response.status}: ${body.error ?? 'no detail'}`);
+  if (!response.ok) {
+    throw new Error(`control ${path} answered ${response.status}: ${body.error ?? 'no detail'}`);
+  }
   return body;
 }
 
@@ -204,10 +208,16 @@ function retryWebKitInternalError(page: Page, stack: BrowserSessionStack): void 
   page.on('requestfailed', (request) => {
     const failure = request.failure()?.errorText ?? 'no detail';
     // A request the page itself cancelled (a navigation, an abort) is not a network failure.
-    if (/cancelled/i.test(failure)) return;
+    if (/cancelled/i.test(failure)) {
+      return;
+    }
     console.info(`[webkit] request failed: ${request.method()} ${request.url().slice(0, 200)} (${failure})`);
-    if (!WEBKIT_INTERNAL_ERROR.test(failure)) return;
-    if (['document', 'script'].includes(request.resourceType())) failedLoads.push(request.url());
+    if (!WEBKIT_INTERNAL_ERROR.test(failure)) {
+      return;
+    }
+    if (['document', 'script'].includes(request.resourceType())) {
+      failedLoads.push(request.url());
+    }
     void page
       .context()
       .cookies()
@@ -215,7 +225,9 @@ function retryWebKitInternalError(page: Page, stack: BrowserSessionStack): void 
         const consentKept = cookies.some((cookie) => cookie.name === CONSENT_COOKIE_NAME);
         console.info(`[webkit] after the failure the context holds ${cookies.length} cookies`);
         // One lost context counts once, however many of its pages see it.
-        if (consentKept || !firstLossOfContext(page.context())) return;
+        if (consentKept || !firstLossOfContext(page.context())) {
+          return;
+        }
         console.info(
           `${NETWORK_PROCESS_LOST_LOG_MARKER}: the context lost its cookies with ${request.url().slice(0, 200)}`,
         );
@@ -234,12 +246,16 @@ function retryWebKitInternalError(page: Page, stack: BrowserSessionStack): void 
       try {
         result = await navigate();
       } catch (error) {
-        if (!(error instanceof Error) || !WEBKIT_INTERNAL_ERROR.test(error.message)) throw error;
+        if (!(error instanceof Error) || !WEBKIT_INTERNAL_ERROR.test(error.message)) {
+          throw error;
+        }
         console.info(`[harness-retry] webkit-internal-error on ${page.url()}`);
         await control(stack, '/harness-retry', { method: 'POST', body: '{}' });
         return navigate();
       }
-      if (failedLoads.length === 0) return result;
+      if (failedLoads.length === 0) {
+        return result;
+      }
       console.info(`[harness-retry] webkit-internal-error loading ${failedLoads[0]?.slice(0, 200)}`);
       await control(stack, '/harness-retry', { method: 'POST', body: '{}' });
       failedLoads = [];
@@ -256,7 +272,9 @@ async function newProxiedContext(browser: Browser, stack: BrowserSessionStack): 
     ignoreHTTPSErrors: true,
     proxy: { server: stack.proxyServer },
   });
-  if (browser.browserType().name() === 'webkit') context.on('page', (page) => retryWebKitInternalError(page, stack));
+  if (browser.browserType().name() === 'webkit') {
+    context.on('page', (page) => retryWebKitInternalError(page, stack));
+  }
   // Analytics declined up front, so no consent banner sits over a form. A
   // Domain cookie on the parent, so every host under it sees the same answer.
   await context.addCookies([
@@ -347,7 +365,9 @@ export const test = base.extend<Fixtures>({
           sessionId,
           String(days),
         ]);
-        if (aged !== 1) throw new Error(`No session row ${sessionId} for ${account.userId}.`);
+        if (aged !== 1) {
+          throw new Error(`No session row ${sessionId} for ${account.userId}.`);
+        }
       },
       firstPasswordAccount: (account) => {
         const { email } = databaseStep<{ email: string }>(stack, ['first-password', account.userId]);
@@ -379,8 +399,12 @@ export const test = base.extend<Fixtures>({
             .map(({ text }) => /confirm-first-password#token=([A-Za-z0-9_-]{43})&operation=([a-f0-9]{64})/.exec(text))
             .filter((match): match is RegExpExecArray => match !== null);
           const newest = links.at(-1);
-          if (newest) return { token: newest[1], operation: newest[2] };
-          if (Date.now() > deadline) throw new Error(`No first-password email for ${email} within 20 s.`);
+          if (newest) {
+            return { token: newest[1], operation: newest[2] };
+          }
+          if (Date.now() > deadline) {
+            throw new Error(`No first-password email for ${email} within 20 s.`);
+          }
           await new Promise((settle) => setTimeout(settle, 250));
         }
       },
@@ -416,10 +440,15 @@ export const test = base.extend<Fixtures>({
             const deadline = Date.now() + timeoutMs;
             for (;;) {
               const { state } = await control<{ state: string }>(stack, `/holds/${id}`);
-              if (state === 'holding') return;
-              if (state === 'released') throw new Error('The hold was released before it held anything.');
-              if (Date.now() > deadline)
+              if (state === 'holding') {
+                return;
+              }
+              if (state === 'released') {
+                throw new Error('The hold was released before it held anything.');
+              }
+              if (Date.now() > deadline) {
                 throw new Error(`No ${rule.method} ${rule.host}${rule.path} response within ${timeoutMs} ms.`);
+              }
               await new Promise((settle) => setTimeout(settle, 100));
             }
           },
@@ -430,8 +459,9 @@ export const test = base.extend<Fixtures>({
       },
     });
     // No hold outlives its test.
-    for (const id of armed)
+    for (const id of armed) {
       await control(stack, `/holds/${id}/release`, { method: 'POST', body: '{}' }).catch(() => {});
+    }
   },
 
   restartStack: async ({ stack }, use) => {
@@ -442,8 +472,12 @@ export const test = base.extend<Fixtures>({
       });
       for (;;) {
         const { state, error } = await control<{ state: string; error?: string }>(stack, '/restart/status');
-        if (state === 'ready') return;
-        if (state === 'failed') throw new Error(`restartStack failed: ${error ?? 'no detail'}`);
+        if (state === 'ready') {
+          return;
+        }
+        if (state === 'failed') {
+          throw new Error(`restartStack failed: ${error ?? 'no detail'}`);
+        }
         await new Promise((done) => setTimeout(done, 1_000));
       }
     });

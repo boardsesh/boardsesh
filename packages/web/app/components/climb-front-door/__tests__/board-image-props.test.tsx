@@ -28,10 +28,14 @@ function clientProps(node: React.ReactNode, component: unknown): Record<string, 
   if (Array.isArray(node)) {
     for (const child of node) {
       const found = clientProps(child, component);
-      if (Object.keys(found).length) return found;
+      if (Object.keys(found).length) {
+        return found;
+      }
     }
   }
-  if (!React.isValidElement(node)) return {};
+  if (!React.isValidElement(node)) {
+    return {};
+  }
   const element = node as React.ReactElement<Record<string, unknown>>;
   return element.type === component ? element.props : clientProps(element.props.children as React.ReactNode, component);
 }

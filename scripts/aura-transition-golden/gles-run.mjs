@@ -91,7 +91,9 @@ if (!existsSync(path)) {
       'Physical offscreen EGL/GLES helper only; not a primary app/performance artifact, live-view/lifecycle proof, scanout or cadence measurement. All existing app data/settings and old evidence remain untouched; owned diagnostic files are retained.',
   };
   save(path, registration);
-} else registration = load(path);
+} else {
+  registration = load(path);
+}
 console.log(
   JSON.stringify({
     status: registration.status,
@@ -99,7 +101,9 @@ console.log(
     qualification: 'No phone action occurs without --execute yes and a reviewed frozen grant.',
   }),
 );
-if (options.get('--execute') !== 'yes') process.exit(0);
+if (options.get('--execute') !== 'yes') {
+  process.exit(0);
+}
 check(
   registration.status === 'APPROVED_FROZEN' && registration.rootPhaseGrant === true,
   'Phone execution has not been granted',
@@ -122,15 +126,18 @@ function admit() {
     'Prepared/build receipt changed',
   );
   verifyPrepared(work);
-  for (const [name, hash] of Object.entries(build.files))
+  for (const [name, hash] of Object.entries(build.files)) {
     check(fileSha256(join(work, name)) === hash, 'Compiled GLES input changed');
-  for (const [name, hash] of Object.entries(registration.helpers))
+  }
+  for (const [name, hash] of Object.entries(registration.helpers)) {
     check(fileSha256(join(here, name)) === hash, 'Host helper changed');
-  for (const [name, record] of Object.entries(registration.transport))
+  }
+  for (const [name, record] of Object.entries(registration.transport)) {
     check(
       statSync(join(work, name)).size === record.bytes && fileSha256(join(work, name)) === record.sha256,
       'Transfer input changed',
     );
+  }
 }
 const adb = (args, timeout = 30_000) => run(registration.adb, ['-s', registration.deviceSerial, ...args], { timeout });
 const shell = (...args) =>
@@ -182,14 +189,17 @@ function reapOwnedChild(stdout) {
   } catch {
     return { qualified: false, reason: 'No owned native PID acknowledgement' };
   }
-  if (start.phase !== 'starting' || !Number.isSafeInteger(start.processId) || start.processId <= 1)
+  if (start.phase !== 'starting' || !Number.isSafeInteger(start.processId) || start.processId <= 1) {
     return { qualified: false, reason: 'Invalid PID acknowledgement' };
+  }
   const pid = String(start.processId),
     expected = `${registration.remoteRoot}/gles-golden\0${registration.remoteRoot}\0`;
   const deadline = Date.now() + 15_000;
   const readState = () => {
     const remaining = deadline - Date.now();
-    if (remaining <= 0) return 'unknown';
+    if (remaining <= 0) {
+      return 'unknown';
+    }
     const result = spawnSync(
       registration.adb,
       ['-s', registration.deviceSerial, 'exec-out', 'cat', `/proc/${pid}/cmdline`],
@@ -199,20 +209,34 @@ function reapOwnedChild(stdout) {
   };
   const exited = (state) => state === 'gone' || state === 'different';
   let state = readState();
-  if (exited(state)) return { qualified: true, pid, state: 'Owned process already exited' };
-  if (state !== 'same') return { qualified: false, pid, reason: 'Cannot prove owned process state' };
+  if (exited(state)) {
+    return { qualified: true, pid, state: 'Owned process already exited' };
+  }
+  if (state !== 'same') {
+    return { qualified: false, pid, reason: 'Cannot prove owned process state' };
+  }
   adb(['shell', 'kill', '-TERM', pid], 1500);
   for (let attempt = 0; attempt < 3; attempt++) {
     state = readState();
-    if (exited(state)) return { qualified: true, pid, state: 'Exited after TERM' };
-    if (state !== 'same') return { qualified: false, pid, reason: 'Cannot prove state after TERM' };
+    if (exited(state)) {
+      return { qualified: true, pid, state: 'Exited after TERM' };
+    }
+    if (state !== 'same') {
+      return { qualified: false, pid, reason: 'Cannot prove state after TERM' };
+    }
   }
-  if (readState() !== 'same') return { qualified: false, pid, reason: 'Lost owned PID proof before KILL' };
+  if (readState() !== 'same') {
+    return { qualified: false, pid, reason: 'Lost owned PID proof before KILL' };
+  }
   adb(['shell', 'kill', '-KILL', pid], 1500);
   for (let attempt = 0; attempt < 3; attempt++) {
     state = readState();
-    if (exited(state)) return { qualified: true, pid, state: 'Exited after KILL' };
-    if (state !== 'same') break;
+    if (exited(state)) {
+      return { qualified: true, pid, state: 'Exited after KILL' };
+    }
+    if (state !== 'same') {
+      break;
+    }
   }
   return { qualified: false, pid, reason: 'Owned process could not be confirmed exited; stop later phone work' };
 }
@@ -290,8 +314,12 @@ try {
   );
 } catch (error) {
   const stdout = error.stdout ?? childStdout;
-  if (stdout) writeFileSync(join(work, 'gles-run.stdout'), stdout);
-  if (error.stderr) writeFileSync(join(work, 'gles-run.stderr'), error.stderr);
+  if (stdout) {
+    writeFileSync(join(work, 'gles-run.stdout'), stdout);
+  }
+  if (error.stderr) {
+    writeFileSync(join(work, 'gles-run.stderr'), error.stderr);
+  }
   let cleanup = { qualified: true, reason: 'No diagnostic process was started' };
   if (childAttempted) {
     try {

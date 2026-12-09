@@ -14,9 +14,15 @@ import {
 
 type Cell = string | number | boolean | null;
 function literal(content: Cell): string {
-  if (content === null) return 'NULL';
-  if (typeof content === 'boolean') return content ? 'true' : 'false';
-  if (typeof content === 'number') return String(content);
+  if (content === null) {
+    return 'NULL';
+  }
+  if (typeof content === 'boolean') {
+    return content ? 'true' : 'false';
+  }
+  if (typeof content === 'number') {
+    return String(content);
+  }
   return `'${content.replaceAll("'", "''")}'`;
 }
 function rows(columns: string[], records: Cell[][]): string {

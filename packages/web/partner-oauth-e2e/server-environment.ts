@@ -47,7 +47,9 @@ const INHERITED_PREFIXES = ['VP_', 'VITE_PLUS_'];
 export function inheritedEnvironment(source: NodeJS.ProcessEnv): Environment {
   const inherited: Environment = {};
   for (const [name, value] of Object.entries(source)) {
-    if (value === undefined) continue;
+    if (value === undefined) {
+      continue;
+    }
     if (INHERITED_NAMES.has(name) || INHERITED_PREFIXES.some((prefix) => name.startsWith(prefix))) {
       inherited[name] = value;
     }
@@ -77,13 +79,19 @@ export interface EnvironmentFile {
 }
 
 function parseEnvironmentFile(path: string): Record<string, string> {
-  if (!existsSync(path)) return {};
+  if (!existsSync(path)) {
+    return {};
+  }
   const values: Record<string, string> = {};
   for (const line of readFileSync(path, 'utf8').split(/\r?\n/)) {
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
+    if (!trimmed || trimmed.startsWith('#')) {
+      continue;
+    }
     const separator = trimmed.indexOf('=');
-    if (separator <= 0) continue;
+    if (separator <= 0) {
+      continue;
+    }
     const name = trimmed
       .slice(0, separator)
       .replace(/^export\s+/, '')
@@ -115,11 +123,16 @@ export function serverEnvironment(explicit: Environment, files: readonly Environ
     for (const [name, value] of Object.entries(parseEnvironmentFile(file.path))) {
       if (file.override) {
         // Wins over anything set here, so it is checked as the value the server will use.
-        if (CREDENTIAL_NAME.test(name) && value !== '') forcedCredentials.push(name);
-        else environment[name] = value;
+        if (CREDENTIAL_NAME.test(name) && value !== '') {
+          forcedCredentials.push(name);
+        } else {
+          environment[name] = value;
+        }
         continue;
       }
-      if (environment[name] !== undefined) continue;
+      if (environment[name] !== undefined) {
+        continue;
+      }
       environment[name] = CREDENTIAL_NAME.test(name) ? '' : value;
     }
   }
@@ -131,14 +144,22 @@ function isLocalHost(rawHost: string): boolean {
     .toLowerCase()
     .replace(/^\[|\]$/g, '')
     .replace(/\.$/, '');
-  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1') return true;
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1') {
+    return true;
+  }
   // `.test` is reserved (RFC 6761): it never resolves outside a machine that maps it
   // itself, as the browser-session e2e's proxy does.
-  if (host.endsWith('.test')) return true;
+  if (host.endsWith('.test')) {
+    return true;
+  }
   // A single label (`postgres`, `redis`) is a container or LAN name; `.local` and
   // Tailscale's `.ts.net` are the dev database's other homes.
-  if (!host.includes('.') && !isIP(host)) return true;
-  if (host.endsWith('.local') || host.endsWith('.ts.net')) return true;
+  if (!host.includes('.') && !isIP(host)) {
+    return true;
+  }
+  if (host.endsWith('.local') || host.endsWith('.ts.net')) {
+    return true;
+  }
   if (isIP(host) === 4) {
     const [first, second] = host.split('.').map(Number);
     return (
@@ -149,7 +170,9 @@ function isLocalHost(rawHost: string): boolean {
       (first === 100 && second >= 64 && second <= 127)
     );
   }
-  if (isIP(host) === 6) return host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80');
+  if (isIP(host) === 6) {
+    return host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80');
+  }
   return false;
 }
 
@@ -157,15 +180,21 @@ function isLocalHost(rawHost: string): boolean {
 function hostsIn(name: string, value: string): string[] {
   const hosts: string[] = [];
   for (const candidate of value.split(/[\s,]+/)) {
-    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)) continue;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)) {
+      continue;
+    }
     try {
       const { hostname } = new URL(candidate);
-      if (hostname) hosts.push(hostname);
+      if (hostname) {
+        hosts.push(hostname);
+      }
     } catch {
       hosts.push(candidate);
     }
   }
-  if (name.endsWith('_HOST') && value && hosts.length === 0) hosts.push(value);
+  if (name.endsWith('_HOST') && value && hosts.length === 0) {
+    hosts.push(value);
+  }
   return hosts;
 }
 
@@ -177,9 +206,15 @@ function hostsIn(name: string, value: string): string[] {
 export function assertLocalOnly(server: string, { environment, forcedCredentials }: ServerEnvironment): void {
   const problems = forcedCredentials.map((name) => `${name} (a credential an override file forces in)`);
   for (const [name, value] of Object.entries(environment)) {
-    if (!value) continue;
-    if (LINK_ONLY_NAMES.has(name) || INHERITED_NAMES.has(name)) continue;
-    if (hostsIn(name, value).some((host) => !isLocalHost(host))) problems.push(name);
+    if (!value) {
+      continue;
+    }
+    if (LINK_ONLY_NAMES.has(name) || INHERITED_NAMES.has(name)) {
+      continue;
+    }
+    if (hostsIn(name, value).some((host) => !isLocalHost(host))) {
+      problems.push(name);
+    }
   }
   if (problems.length > 0) {
     throw new Error(

@@ -95,28 +95,36 @@ export function parseReleaseLaunchArgs(args: readonly string[]): ReleaseLaunchOp
   for (let index = 0; index < args.length; index += 2) {
     const flag = args[index];
     const argument = args[index + 1];
-    if (!['--app', '--device', '--evidence-dir'].includes(flag) || !argument || argument.startsWith('--'))
+    if (!['--app', '--device', '--evidence-dir'].includes(flag) || !argument || argument.startsWith('--')) {
       throw new Error('Usage: --app <Release .app> --device <UDID> --evidence-dir <directory>');
-    if (options.has(flag)) throw new Error(`Duplicate argument: ${flag}`);
+    }
+    if (options.has(flag)) {
+      throw new Error(`Duplicate argument: ${flag}`);
+    }
     options.set(flag, argument);
   }
   const appPath = options.get('--app');
   const device = options.get('--device');
   const evidenceDir = options.get('--evidence-dir');
-  if (!appPath || !device || !evidenceDir)
+  if (!appPath || !device || !evidenceDir) {
     throw new Error('Usage: --app <Release .app> --device <UDID> --evidence-dir <directory>');
-  if (!simulatorUdidPattern.test(device)) throw new Error('--device requires an explicit simulator UDID.');
+  }
+  if (!simulatorUdidPattern.test(device)) {
+    throw new Error('--device requires an explicit simulator UDID.');
+  }
   return { appPath: resolve(appPath), device, evidenceDir: resolve(evidenceDir) };
 }
 
 export function parseLaunchedPid(output: string, bundleIdentifier: string): number {
   const lines = output.trim().split(/\r?\n/);
-  if (lines.length !== 1 || !lines[0].startsWith(`${bundleIdentifier}: `))
+  if (lines.length !== 1 || !lines[0].startsWith(`${bundleIdentifier}: `)) {
     throw new Error(`simctl launch did not return one PID for ${bundleIdentifier}: ${output.trim()}`);
+  }
   const pidText = lines[0].slice(bundleIdentifier.length + 2);
   const pid = Number(pidText);
-  if (!/^[1-9]\d*$/.test(pidText) || !Number.isSafeInteger(pid))
+  if (!/^[1-9]\d*$/.test(pidText) || !Number.isSafeInteger(pid)) {
     throw new Error(`simctl launch returned an invalid PID: ${output.trim()}`);
+  }
   return pid;
 }
 
@@ -154,18 +162,26 @@ export function reportMatchesReleaseLaunch(input: {
   const appName = reports.map((report) => report.procName ?? report.app_name);
   const legacyIdentifier = /^Identifier:\s+(\S+)\s*$/m.exec(input.contents)?.[1];
   const knownIdentifiers = [...bundle, legacyIdentifier].filter((identifier) => typeof identifier === 'string');
-  if (knownIdentifiers.length > 0 && !knownIdentifiers.includes(input.bundleIdentifier)) return false;
+  if (knownIdentifiers.length > 0 && !knownIdentifiers.includes(input.bundleIdentifier)) {
+    return false;
+  }
   const namesApp =
     bundle.includes(input.bundleIdentifier) ||
     appName.includes('Boardsesh') ||
     /^Process:\s+Boardsesh\s+\[\d+\]/m.test(input.contents) ||
     legacyIdentifier === input.bundleIdentifier;
-  if (!namesApp) return false;
+  if (!namesApp) {
+    return false;
+  }
   const reportPids = reports.map((report) => report.pid);
   const legacyPid = /^Process:\s+Boardsesh\s+\[(\d+)\]/m.exec(input.contents)?.[1];
-  if (reportPids.includes(input.pid) || Number(legacyPid) === input.pid) return true;
+  if (reportPids.includes(input.pid) || Number(legacyPid) === input.pid) {
+    return true;
+  }
   // A prior process's delayed report can arrive after this launch on the same simulator.
-  if (reportPids.some((reportPid) => typeof reportPid === 'number') || legacyPid !== undefined) return false;
+  if (reportPids.some((reportPid) => typeof reportPid === 'number') || legacyPid !== undefined) {
+    return false;
+  }
   // Simulator paths also appear in procPath/Path; a host report can describe another simulator.
   const devicePath = `/CoreSimulator/Devices/${input.device}/`.toLowerCase();
   return input.path.toLowerCase().includes(devicePath) || input.contents.toLowerCase().includes(devicePath);
@@ -222,26 +238,30 @@ export async function runReleaseLaunchSmoke(
   };
   const checked = (command: string, args: string[], timeoutMs: number): string => {
     const result = run(command, args, timeoutMs);
-    if (result.status !== 0 || result.error)
+    if (result.status !== 0 || result.error) {
       throw new Error(`${command} ${args.join(' ')} failed: ${result.error ?? result.stderr ?? result.status}`);
+    }
     return result.stdout.trim();
   };
   let lease: { release(): void } | undefined;
   let baseline: IosDiagnosticReport[] = [];
   let directories: string[] = [];
   try {
-    if (!simulatorUdidPattern.test(options.device))
+    if (!simulatorUdidPattern.test(options.device)) {
       throw new Error('A smoke test requires an explicit simulator UDID.');
-    if (!existsSync(join(options.appPath, 'main.jsbundle')))
+    }
+    if (!existsSync(join(options.appPath, 'main.jsbundle'))) {
       throw new Error('Release app is missing embedded main.jsbundle.');
+    }
     const bundleIdentifier = checked(
       'plutil',
       ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', join(options.appPath, 'Info.plist')],
       15_000,
     );
     summary.bundleIdentifier = bundleIdentifier;
-    if (!/^com\.boardsesh\.[A-Za-z0-9.-]+$/.test(bundleIdentifier))
+    if (!/^com\.boardsesh\.[A-Za-z0-9.-]+$/.test(bundleIdentifier)) {
       throw new Error(`Unexpected Boardsesh bundle identifier: ${bundleIdentifier}`);
+    }
     lease = dependencies.acquireLease(options.device);
     const listing = JSON.parse(checked('xcrun', ['simctl', 'list', 'devices', 'available', '--json'], 30_000)) as {
       devices: Record<string, { udid: string; state: string }[]>;
@@ -249,8 +269,12 @@ export async function runReleaseLaunchSmoke(
     const device = Object.values(listing.devices)
       .flat()
       .find((candidate) => candidate.udid.toUpperCase() === options.device.toUpperCase());
-    if (!device) throw new Error(`Selected simulator ${options.device} is unavailable.`);
-    if (device.state !== 'Booted') checked('xcrun', ['simctl', 'boot', options.device], 120_000);
+    if (!device) {
+      throw new Error(`Selected simulator ${options.device} is unavailable.`);
+    }
+    if (device.state !== 'Booted') {
+      checked('xcrun', ['simctl', 'boot', options.device], 120_000);
+    }
     checked('xcrun', ['simctl', 'bootstatus', options.device, '-b'], 180_000);
     checked('xcrun', ['simctl', 'install', options.device, options.appPath], installTimeoutMs);
     directories = dependencies.reportDirectories(options.device);
@@ -280,7 +304,9 @@ export async function runReleaseLaunchSmoke(
         .snapshotReports(directories)
         .filter((report) => {
           const existing = previous.get(report.path);
-          if (existing && existing.modifiedMs === report.modifiedMs && existing.bytes === report.bytes) return false;
+          if (existing && existing.modifiedMs === report.modifiedMs && existing.bytes === report.bytes) {
+            return false;
+          }
           return reportMatchesReleaseLaunch({
             path: report.path,
             contents: dependencies.readReport(report.path),
@@ -290,10 +316,15 @@ export async function runReleaseLaunchSmoke(
           });
         })
         .map((report) => report.path);
-      if (!alive) throw new Error(`Original app PID ${summary.pid} exited after ${elapsedMs}ms.`);
-      if (summary.crashReports.length > 0)
+      if (!alive) {
+        throw new Error(`Original app PID ${summary.pid} exited after ${elapsedMs}ms.`);
+      }
+      if (summary.crashReports.length > 0) {
         throw new Error(`Fresh crash report for this launch: ${summary.crashReports.join(', ')}`);
-      if (elapsedMs >= survivalWindowMs) break;
+      }
+      if (elapsedMs >= survivalWindowMs) {
+        break;
+      }
       await dependencies.sleep(Math.min(pollIntervalMs, survivalWindowMs - elapsedMs));
     }
     summary.status = 'passed';
@@ -341,8 +372,9 @@ export async function runReleaseLaunchSmoke(
           ]);
           writeFileSync(join(options.evidenceDir, 'device.log'), `${logs.stdout}\n${logs.stderr}`);
         }
-        if (diagnosticFailures.length > 0)
+        if (diagnosticFailures.length > 0) {
           summary.diagnosticWarnings = diagnosticFailures.map((failure) => `Diagnostic collection failed: ${failure}`);
+        }
       }
     } catch (error) {
       summary.status = 'failed';
@@ -350,8 +382,9 @@ export async function runReleaseLaunchSmoke(
     }
     writeSummary();
     try {
-      if (summary.pid !== undefined && summary.bundleIdentifier && dependencies.isProcessAlive(summary.pid))
+      if (summary.pid !== undefined && summary.bundleIdentifier && dependencies.isProcessAlive(summary.pid)) {
         checked('xcrun', ['simctl', 'terminate', options.device, summary.bundleIdentifier], 15_000);
+      }
     } catch (error) {
       summary.cleanupError = failureMessage(error);
     } finally {
@@ -363,8 +396,9 @@ export async function runReleaseLaunchSmoke(
       writeSummary();
     }
   }
-  if (summary.status !== 'passed')
+  if (summary.status !== 'passed') {
     throw new Error(summary.error ?? summary.cleanupError ?? 'Release launch smoke failed.');
+  }
   return summary;
 }
 
@@ -374,8 +408,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.log(
         `[ios-release-smoke] ${summary.bundleIdentifier} PID ${summary.pid} survived 20 seconds on ${summary.device}.`,
       );
-      for (const warning of summary.diagnosticWarnings ?? []) console.log(workflowWarning(warning));
-      if (summary.cleanupError) console.warn(`[ios-release-smoke] Cleanup: ${summary.cleanupError}`);
+      for (const warning of summary.diagnosticWarnings ?? []) {
+        console.log(workflowWarning(warning));
+      }
+      if (summary.cleanupError) {
+        console.warn(`[ios-release-smoke] Cleanup: ${summary.cleanupError}`);
+      }
     },
     (error: unknown) => {
       console.error(`[ios-release-smoke] ${failureMessage(error)}`);

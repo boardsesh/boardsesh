@@ -13,7 +13,9 @@ const WORKFLOW = readFileSync(join(__dirname, '..', '..', '.github', 'workflows'
 
 function pullRequestTypes(): string[] {
   const match = /pull_request:\n\s+types:\s*\[([^\]]+)\]/.exec(WORKFLOW);
-  if (!match) throw new Error('pr-test-plan.yml has no pull_request.types list');
+  if (!match) {
+    throw new Error('pr-test-plan.yml has no pull_request.types list');
+  }
   return match[1].split(',').map((type) => type.trim());
 }
 
@@ -83,17 +85,23 @@ function backendLabelDecision(): (paths: string[]) => boolean {
     jobs: { check: { steps: { name?: string; with?: { script?: string } }[] } };
   };
   const step = workflow.jobs.check.steps.find((entry) => entry.name === 'Label PRs that also need a backend deploy');
-  if (!step?.with?.script) throw new Error('pr-test-plan.yml has no backend-label step');
+  if (!step?.with?.script) {
+    throw new Error('pr-test-plan.yml has no backend-label step');
+  }
   const script = step.with.script;
 
   const prefixes = /const BACKEND_PREFIXES = \[[^\]]*\];/.exec(script);
-  if (!prefixes) throw new Error('backend-label step has no BACKEND_PREFIXES list');
+  if (!prefixes) {
+    throw new Error('backend-label step has no BACKEND_PREFIXES list');
+  }
   expect(script).toContain('isNativeAppAffecting: affectsMobilePreview');
   expect(script).toContain('scripts/lib/app-build-inputs.mjs');
 
   // The decision itself, verbatim — so the test cannot drift from the composition.
   const expression = /wanted =\s*([\s\S]*?);\n/.exec(script);
-  if (!expression) throw new Error('backend-label step has no `wanted` expression');
+  if (!expression) {
+    throw new Error('backend-label step has no `wanted` expression');
+  }
 
   // Running the workflow's own source is the whole point: a test that re-typed
   // the predicate would go green against a mutated workflow.

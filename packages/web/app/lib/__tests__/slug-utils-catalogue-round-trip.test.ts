@@ -122,7 +122,9 @@ describe('getSizeBySlug catalogue round-trip (the resolver a www URL actually go
     for (const layout of getAllLayouts(boardName)) {
       for (const size of getSizesForLayoutId(boardName, layout.id)) {
         const sets = getSetsForLayoutAndSize(boardName, layout.id, size.id);
-        if (sets.length === 0) continue;
+        if (sets.length === 0) {
+          continue;
+        }
 
         const setIds = sets.map((set) => set.id);
         const sortedSetIds = [...setIds].sort((a, b) => a - b);

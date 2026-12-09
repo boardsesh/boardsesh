@@ -52,18 +52,24 @@ export type CncLayoutSummary = {
 };
 
 export function readRecord(value: unknown): Record<string, unknown> | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
   return value as Record<string, unknown>;
 }
 
 export function readNumber(source: Record<string, unknown> | null, key: string): number | null {
-  if (!source) return null;
+  if (!source) {
+    return null;
+  }
   const value = source[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 export function readString(source: Record<string, unknown> | null, key: string): string | null {
-  if (!source) return null;
+  if (!source) {
+    return null;
+  }
   const value = source[key];
   return typeof value === 'string' && value.length > 0 ? value : null;
 }
@@ -76,12 +82,16 @@ export function readString(source: Record<string, unknown> | null, key: string):
  * the buyer never got to place.
  */
 export function readPanels(panels: unknown): CncLayoutPanel[] {
-  if (!Array.isArray(panels)) return [];
+  if (!Array.isArray(panels)) {
+    return [];
+  }
   const parsed: CncLayoutPanel[] = [];
   for (const entry of panels) {
     const panel = readRecord(entry);
     const index = readNumber(panel, 'index');
-    if (index === null) continue;
+    if (index === null) {
+      continue;
+    }
     parsed.push({
       index,
       id: readString(panel, 'id'),

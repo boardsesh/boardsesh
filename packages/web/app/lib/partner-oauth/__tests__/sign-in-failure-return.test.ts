@@ -17,7 +17,9 @@ const OTHER_SCOPE = 'b'.repeat(32);
 function redirect(location: string, setCookies: string[] = []): Response {
   const headers = new Headers({ Location: location });
   headers.append('Set-Cookie', 'next-auth.state=; Path=/; Max-Age=0');
-  for (const setCookie of setCookies) headers.append('Set-Cookie', setCookie);
+  for (const setCookie of setCookies) {
+    headers.append('Set-Cookie', setCookie);
+  }
   return new Response(null, { status: 302, headers });
 }
 

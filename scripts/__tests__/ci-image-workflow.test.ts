@@ -348,7 +348,9 @@ describe('ci-image.yml: the daily build passes every named context Dockerfile.ci
     const stageNames = new Set([...dockerfileSource.matchAll(/^FROM\s+\S+\s+AS\s+(\S+)/gm)].map((match) => match[1]));
 
     for (const contextName of namedContexts) {
-      if (stageNames.has(contextName)) continue;
+      if (stageNames.has(contextName)) {
+        continue;
+      }
       expect(workflowSource, `--build-context ${contextName}= missing from ci-image.yml`).toMatch(
         new RegExp(`--build-context "${contextName}=`),
       );
@@ -390,7 +392,9 @@ describe('ci-image.yml: build authority is main only', () => {
   it('every other job needs authorize-main, directly or transitively', () => {
     const blocks = jobBlocks(workflowSource);
     for (const [jobName, lines] of blocks) {
-      if (jobName === 'authorize-main') continue;
+      if (jobName === 'authorize-main') {
+        continue;
+      }
       const needsLine = lines.find((line) => line.trim().startsWith('needs:'));
       expect(needsLine, `job ${jobName} has no needs: line`).toBeDefined();
       expect(needsLine, `job ${jobName} does not need authorize-main`).toContain('authorize-main');
@@ -403,7 +407,9 @@ describe('ci-image.yml: build authority is main only', () => {
     expect(onIndex).toBeGreaterThan(-1);
     const onBlock: string[] = [];
     for (const line of lines.slice(onIndex + 1)) {
-      if (line.trim() && !line.startsWith(' ')) break;
+      if (line.trim() && !line.startsWith(' ')) {
+        break;
+      }
       onBlock.push(line);
     }
     const triggers = onBlock.filter((line) => /^  [a-z_]+:/.test(line)).map((line) => line.trim().replace(':', ''));

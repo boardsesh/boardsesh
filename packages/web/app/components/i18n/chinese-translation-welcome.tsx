@@ -25,9 +25,13 @@ function EligibleChineseTranslationWelcome({
     let mounted = true;
     void getPreference<boolean>(preferenceKey)
       .then(async (seen) => {
-        if (!mounted || seen === true || document.visibilityState !== 'visible') return;
+        if (!mounted || seen === true || document.visibilityState !== 'visible') {
+          return;
+        }
         const { default: LoadedDialog } = await loadChineseTranslationDialog();
-        if (mounted) setTranslationDialog(() => LoadedDialog);
+        if (mounted) {
+          setTranslationDialog(() => LoadedDialog);
+        }
       })
       .catch(() => {
         /* This optional welcome must not interrupt the page when offline. */

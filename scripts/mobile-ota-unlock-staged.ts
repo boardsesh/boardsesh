@@ -39,12 +39,15 @@ export async function unlockStagedControls(
   const inspect = async (platform: OtaPlatform) => {
     const status = await options.client.getUpdateRollout('production', options.runtimes[platform]);
     const matches = status.active ? status.updates.filter((entry) => entry.platform === platform) : [];
-    if (matches.length > 1) throw new Error(`${platform} has ambiguous active rollouts.`);
+    if (matches.length > 1) {
+      throw new Error(`${platform} has ambiguous active rollouts.`);
+    }
     return matches[0] ?? null;
   };
   const validateControl = async (platform: OtaPlatform, rollout: XpremRolloutUpdate) => {
-    if (options.baselines[platform] === null || rollout.controlUpdateId === null)
+    if (options.baselines[platform] === null || rollout.controlUpdateId === null) {
       throw new Error(`${platform} rollout has no control update.`);
+    }
     const control = await options.client.getUpdateDetails(
       'production',
       options.runtimes[platform],
@@ -54,16 +57,20 @@ export async function unlockStagedControls(
       !sameId(control.updateId, rollout.controlUpdateId) ||
       control.platform !== platform ||
       control.updateUUID !== options.baselines[platform]
-    )
+    ) {
       throw new Error(`${platform} live rollout does not replace the staged baseline.`);
+    }
   };
   // Both controls must be current before the first platform can be reverted.
   for (const platform of ['ios', 'android'] as const) {
     const rollout = await inspect(platform);
     const head = await options.readHead(platform);
-    if (head.updateId !== options.baselines[platform])
+    if (head.updateId !== options.baselines[platform]) {
       throw new Error(`${platform} production baseline changed before unlock.`);
-    if (rollout) await validateControl(platform, rollout);
+    }
+    if (rollout) {
+      await validateControl(platform, rollout);
+    }
     planned[platform] = { rollout, head };
   }
   const writtenRuntimes = new Set<string>();
@@ -71,7 +78,9 @@ export async function unlockStagedControls(
     const plan = planned[platform];
     const current = await inspect(platform);
     if (plan.rollout === null) {
-      if (current !== null) throw new Error(`${platform} rollout appeared during unlock.`);
+      if (current !== null) {
+        throw new Error(`${platform} rollout appeared during unlock.`);
+      }
       continue;
     }
     if (current === null && writtenRuntimes.has(options.runtimes[platform])) {
@@ -83,12 +92,14 @@ export async function unlockStagedControls(
       current === null ||
       !sameId(current.updateId, plan.rollout.updateId) ||
       !sameId(current.controlUpdateId ?? '', plan.rollout.controlUpdateId ?? '')
-    )
+    ) {
       throw new Error(`${platform} rollout changed during unlock.`);
+    }
     await validateControl(platform, current);
     const head = await options.readHead(platform);
-    if (head.updateId !== plan.head.updateId || head.contentSha256 !== plan.head.contentSha256)
+    if (head.updateId !== plan.head.updateId || head.contentSha256 !== plan.head.contentSha256) {
       throw new Error(`${platform} control changed during unlock.`);
+    }
     await options.client.revertUpdateRollout('production', options.runtimes[platform], current.updateId);
     writtenRuntimes.add(options.runtimes[platform]);
     options.onReverted?.(platform, current);
@@ -101,17 +112,23 @@ export async function unlockStagedControls(
     const plan = planned[platform];
     let head: ControlHead;
     for (;;) {
-      if (await inspect(platform)) throw new Error(`${platform} rollout remains active after unlock.`);
+      if (await inspect(platform)) {
+        throw new Error(`${platform} rollout remains active after unlock.`);
+      }
       head = await options.readHead(platform);
       if (
         head.contentSha256 !== plan.head.contentSha256 ||
         (plan.rollout === null && head.updateId !== plan.head.updateId) ||
         (plan.rollout !== null && head.updateId === null)
-      )
+      ) {
         throw new Error(`${platform} unlock did not preserve the staged control.`);
-      if (plan.rollout === null || head.updateId !== plan.head.updateId) break;
-      if (propagationAttempt === verificationDelaysMs.length)
+      }
+      if (plan.rollout === null || head.updateId !== plan.head.updateId) {
+        break;
+      }
+      if (propagationAttempt === verificationDelaysMs.length) {
         throw new Error(`${platform} restored control UUID did not become visible after unlock.`);
+      }
       await sleep(verificationDelaysMs[propagationAttempt++]);
     }
     platforms[platform] = {
@@ -134,10 +151,13 @@ async function main(): Promise<void> {
     process.env.GITHUB_REF !== 'refs/heads/main' ||
     process.env.GITHUB_RUN_ATTEMPT !== '1' ||
     process.env.OTA_BRANCH !== 'production'
-  )
+  ) {
     throw new Error('Staged unlock receipts require the first trusted main production attempt.');
+  }
   const output = process.argv[2];
-  if (!output || process.argv.length !== 3) throw new Error('Provide one unlock receipt output path.');
+  if (!output || process.argv.length !== 3) {
+    throw new Error('Provide one unlock receipt output path.');
+  }
   const expected: UnlockExpectations = {
     appId: process.env.STAGED_APP_ID ?? '',
     runtimes: { ios: process.env.IOS_RUNTIME_VERSION ?? '', android: process.env.ANDROID_RUNTIME_VERSION ?? '' },
@@ -154,7 +174,9 @@ async function main(): Promise<void> {
       ? parseDeploymentOutbox(JSON.parse(readFileSync(eventsPath, 'utf8')) as unknown)
       : emptyDeploymentOutbox();
   const saveEvents = () => {
-    if (!eventsPath) return;
+    if (!eventsPath) {
+      return;
+    }
     mkdirSync(dirname(resolve(eventsPath)), { recursive: true });
     writeFileSync(`${eventsPath}.tmp`, `${JSON.stringify(outbox, null, 2)}\n`);
     renameSync(`${eventsPath}.tmp`, eventsPath);
@@ -222,8 +244,9 @@ async function main(): Promise<void> {
     throw error;
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   });
+}

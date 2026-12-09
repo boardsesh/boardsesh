@@ -75,7 +75,9 @@ export default function AnalyticsContent({
   }, []);
 
   const handleDrawerTransitionEnd = useCallback((open: boolean) => {
-    if (!open) setDrawerRendered(false);
+    if (!open) {
+      setDrawerRendered(false);
+    }
   }, []);
 
   const hasActiveFilters = unifiedTimeframe !== 'all' || selectedBoard !== 'all';

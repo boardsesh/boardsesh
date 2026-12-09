@@ -29,8 +29,11 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {} });
 });
 afterEach(() => {
-  if (originalGeolocation) Object.defineProperty(navigator, 'geolocation', originalGeolocation);
-  else Reflect.deleteProperty(navigator, 'geolocation');
+  if (originalGeolocation) {
+    Object.defineProperty(navigator, 'geolocation', originalGeolocation);
+  } else {
+    Reflect.deleteProperty(navigator, 'geolocation');
+  }
 });
 
 describe('homepage near me', () => {

@@ -230,8 +230,12 @@ const CONTENT_TYPE_EXTENSIONS: Readonly<Record<string, string>> = {
 
 /** A ws frame as text. `RawData` is a Buffer, an ArrayBuffer, or a list of Buffers. */
 function rawFrameText(frame: RawData): string {
-  if (Array.isArray(frame)) return Buffer.concat(frame).toString('utf8');
-  if (Buffer.isBuffer(frame)) return frame.toString('utf8');
+  if (Array.isArray(frame)) {
+    return Buffer.concat(frame).toString('utf8');
+  }
+  if (Buffer.isBuffer(frame)) {
+    return frame.toString('utf8');
+  }
   return Buffer.from(frame).toString('utf8');
 }
 
@@ -254,10 +258,14 @@ function base64Url(text: string): string {
  */
 export function jwtSubject(token: string): string | null {
   const segments = token.split('.');
-  if (segments.length !== 3) return null;
+  if (segments.length !== 3) {
+    return null;
+  }
   try {
     const payload: unknown = JSON.parse(Buffer.from(segments[1], 'base64url').toString('utf8'));
-    if (typeof payload !== 'object' || payload === null) return null;
+    if (typeof payload !== 'object' || payload === null) {
+      return null;
+    }
     const subject = (payload as { sub?: unknown }).sub;
     return typeof subject === 'string' && subject.length > 0 ? subject : null;
   } catch {
@@ -273,9 +281,13 @@ function authenticatedRecordingProfile(
   responseBody: unknown,
   token: string | null,
 ): { id: string; email: string } | null {
-  if (!token || typeof responseBody !== 'object' || responseBody === null) return null;
+  if (!token || typeof responseBody !== 'object' || responseBody === null) {
+    return null;
+  }
   const response = responseBody as { errors?: unknown; data?: { profile?: { id?: unknown; email?: unknown } } };
-  if (response.errors !== undefined && (!Array.isArray(response.errors) || response.errors.length > 0)) return null;
+  if (response.errors !== undefined && (!Array.isArray(response.errors) || response.errors.length > 0)) {
+    return null;
+  }
   const profile = response.data?.profile;
   if (
     !profile ||
@@ -283,8 +295,9 @@ function authenticatedRecordingProfile(
     profile.id !== jwtSubject(token) ||
     typeof profile.email !== 'string' ||
     !profile.email.trim()
-  )
+  ) {
     return null;
+  }
   try {
     const document = parse(query);
     const operation = document.definitions[0];
@@ -294,8 +307,9 @@ function authenticatedRecordingProfile(
       operation.operation !== 'query' ||
       operation.name?.value !== 'GetProfile' ||
       operation.selectionSet.selections.length !== 1
-    )
+    ) {
       return null;
+    }
     const selection = operation.selectionSet.selections[0];
     if (
       selection.kind !== Kind.FIELD ||
@@ -308,8 +322,9 @@ function authenticatedRecordingProfile(
             field.kind === Kind.FIELD && field.name.value === fieldName && !field.alias && !field.arguments?.length,
         ),
       )
-    )
+    ) {
       return null;
+    }
     return { id: profile.id, email: profile.email };
   } catch {
     return null;
@@ -329,7 +344,9 @@ function readFixtureManifestSnapshot(
   fixturesDir: string,
 ): { manifest: ScreenshotFixtureManifest; sha256: string } | null {
   const manifestPath = join(fixturesDir, MANIFEST_FILENAME);
-  if (!existsSync(manifestPath)) return null;
+  if (!existsSync(manifestPath)) {
+    return null;
+  }
   const manifestBytes = readFileSync(manifestPath);
   let parsed: unknown;
   try {
@@ -339,7 +356,9 @@ function readFixtureManifestSnapshot(
     throw new Error(`${manifestPath} is not valid JSON: ${detail}`);
   }
   const validation = validateScreenshotFixtureManifest(parsed);
-  if (!validation.ok) throw new Error(`${manifestPath} is not a usable fixture manifest: ${validation.reason}`);
+  if (!validation.ok) {
+    throw new Error(`${manifestPath} is not a usable fixture manifest: ${validation.reason}`);
+  }
   return { manifest: validation.manifest, sha256: createHash('sha256').update(manifestBytes).digest('hex') };
 }
 
@@ -352,15 +371,21 @@ function writeJsonFile(filePath: string, value: unknown): void {
 
 async function readRequestBody(request: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(chunk as Buffer);
+  for await (const chunk of request) {
+    chunks.push(chunk as Buffer);
+  }
   return Buffer.concat(chunks);
 }
 
 function forwardableHeaders(headers: IncomingHttpHeaders): Record<string, string> {
   const forwarded: Record<string, string> = {};
   for (const [name, headerValue] of Object.entries(headers)) {
-    if (headerValue === undefined) continue;
-    if (UNFORWARDABLE_HEADERS.has(name.toLowerCase())) continue;
+    if (headerValue === undefined) {
+      continue;
+    }
+    if (UNFORWARDABLE_HEADERS.has(name.toLowerCase())) {
+      continue;
+    }
     forwarded[name] = Array.isArray(headerValue) ? headerValue.join(', ') : headerValue;
   }
   return forwarded;
@@ -399,7 +424,9 @@ function fixtureMissBody(operationName: string, hash12: string): unknown {
 
 function assetExtension(contentType: string, pathname: string): string {
   const baseType = contentType.split(';')[0].trim().toLowerCase();
-  if (Object.hasOwn(CONTENT_TYPE_EXTENSIONS, baseType)) return CONTENT_TYPE_EXTENSIONS[baseType];
+  if (Object.hasOwn(CONTENT_TYPE_EXTENSIONS, baseType)) {
+    return CONTENT_TYPE_EXTENSIONS[baseType];
+  }
   const fromPath = extname(pathname).replace('.', '');
   return fromPath.length > 0 ? fromPath.toLowerCase() : 'bin';
 }
@@ -435,7 +462,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
   // commit. `--no-pseudonymise` is the deliberate opt-out.
   const pseudonymise = options.pseudonymise ?? true;
   const upstreamUrl = isRecording ? (options.upstreamUrl ?? '').replace(/\/+$/, '') : null;
-  if (isRecording && !upstreamUrl) throw new Error('record mode needs an --upstream to record from');
+  if (isRecording && !upstreamUrl) {
+    throw new Error('record mode needs an --upstream to record from');
+  }
   if (!isRecording && options.upstreamUrl) {
     throw new Error('replay mode makes no outbound requests — drop --upstream');
   }
@@ -456,7 +485,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       }),
       capture: recordingScenario,
     });
-    if (!scenarioValidation.ok) throw new Error(`Invalid recording capture scenario: ${scenarioValidation.reason}`);
+    if (!scenarioValidation.ok) {
+      throw new Error(`Invalid recording capture scenario: ${scenarioValidation.reason}`);
+    }
   }
 
   const emit = (line: ScreenshotBackendLogLine): void => log(formatScreenshotBackendLine(line));
@@ -498,10 +529,13 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
   // (operationName, variablesHash) -> entry. The variables pick the fixture; the
   // recorded documentHash then says whether the app's query still matches.
   const graphqlIndex = new Map<string, GraphqlManifestEntry>();
-  for (const entry of manifest.graphql) graphqlIndex.set(`${entry.operationName}\n${entry.variablesHash}`, entry);
+  for (const entry of manifest.graphql) {
+    graphqlIndex.set(`${entry.operationName}\n${entry.variablesHash}`, entry);
+  }
   const staticIndex = new Map<string, StaticManifestEntry>();
-  for (const entry of manifest.static)
+  for (const entry of manifest.static) {
     staticIndex.set(entry.query ? `${entry.path}?${entry.query}` : entry.path, entry);
+  }
   assertCppNegativeFixtureFiles(manifest, (file) => readCppBackgroundFile(fixturesDir, file));
   const nativeBackgroundPlan =
     options.nativeJoinRecording || manifest.static.some((entry) => entry.response)
@@ -518,15 +552,16 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     (!isRecording ||
       !nativeBackgroundPlan ||
       JSON.stringify(options.nativeJoinRecording) !== JSON.stringify(nativeBackgroundPlan.nativeJoin))
-  )
+  ) {
     throw new Error('CPP native join recording is outside the exact verified preparation scope');
+  }
   const nativeBackgroundSources =
     nativeBackgroundPlan?.sourceFiles.map((file) => ({
       file,
       sha256: sha256Hex(readCppBackgroundFile(fixturesDir, file).toString('utf8')),
     })) ?? [];
-  for (const entry of manifest.static)
-    if (entry.response)
+  for (const entry of manifest.static) {
+    if (entry.response) {
       assertCppNegativeStaticEntry(
         entry,
         readCppBackgroundFile(fixturesDir, entry.file),
@@ -534,6 +569,8 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         nativeBackgroundSources,
         manifest.frozenNow,
       );
+    }
+  }
 
   const variantCounts = new Map<string, number>();
   for (const entry of manifest.graphql) {
@@ -551,8 +588,12 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
   // establishes manifest identity; the upstream auth/profile must do that.
   let observedRecordingSubject = manifest.accountUserId || null;
   const acceptRecordingSubject = (subject: string | null): boolean => {
-    if (!subject) return true;
-    if (observedRecordingSubject && observedRecordingSubject !== subject) return false;
+    if (!subject) {
+      return true;
+    }
+    if (observedRecordingSubject && observedRecordingSubject !== subject) {
+      return false;
+    }
     observedRecordingSubject = subject;
     return true;
   };
@@ -592,7 +633,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       // rather than the instant the recorder booted — a capture runs long
       // enough that a start stamp reads as older than most of what it names.
       for (const instant of recordedAtInstants) {
-        if (Date.parse(instant) > Date.parse(manifest.recordedAt)) manifest.recordedAt = instant;
+        if (Date.parse(instant) > Date.parse(manifest.recordedAt)) {
+          manifest.recordedAt = instant;
+        }
       }
     }
     writeJsonFile(join(fixturesDir, MANIFEST_FILENAME), sortManifestEntries(manifest));
@@ -605,7 +648,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     for (const token of sensitiveTokens) {
       // Short values would false-positive against ordinary content; a real jwt
       // or refresh token is far longer than this.
-      if (token.length >= 8 && serialized.includes(token)) return true;
+      if (token.length >= 8 && serialized.includes(token)) {
+        return true;
+      }
     }
     return false;
   };
@@ -626,7 +671,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     if (bearerToken) {
       sensitiveTokens.add(bearerToken);
       const payload = bearerToken.split('.')[1];
-      if (payload) sensitiveTokens.add(payload);
+      if (payload) {
+        sensitiveTokens.add(payload);
+      }
     }
     const bearerSubject = bearerToken ? jwtSubject(bearerToken) : null;
     if (
@@ -658,13 +705,18 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       status?: number,
       error?: unknown,
     ): void => {
-      if (diagnosticKey)
+      if (diagnosticKey) {
         log(formatCppUpstreamDiagnostic({ ...diagnosticKey, phase, elapsedMs: Date.now() - startedAt, status, error }));
+      }
     };
     const clientClosed = (): void => {
-      if (!response.writableFinished) diagnose('client-closed');
+      if (!response.writableFinished) {
+        diagnose('client-closed');
+      }
     };
-    if (diagnosticKey) response.on('close', clientClosed);
+    if (diagnosticKey) {
+      response.on('close', clientClosed);
+    }
     try {
       let upstreamResponse: Response;
       try {
@@ -694,7 +746,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       response.end(responseText);
       persistRecordedResponse(parsedBody, responseText, upstreamResponse.status, bearerToken);
     } finally {
-      if (diagnosticKey) response.off('close', clientClosed);
+      if (diagnosticKey) {
+        response.off('close', clientClosed);
+      }
     }
   };
 
@@ -814,8 +868,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
           if (
             graphqlIndex.has(indexKey) &&
             resolveCppGradeCountProof(manifest, countFixtures).totalCount !== proof.totalCount
-          )
+          ) {
             throw new Error('changed exact count');
+          }
         }
       } catch {
         cppGradeCountFailed = true;
@@ -914,8 +969,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     };
     manifest.graphql.push(entry);
     graphqlIndex.set(indexKey, entry);
-    if (exactCppGradeCount)
+    if (exactCppGradeCount) {
       manifest.capture = bindCppGradeCountProof(manifest, readCppCountFixtures(fixturesDir, manifest)).capture;
+    }
     recordedAtInstants.push(fixture.recordedAt);
     recorded += 1;
     emit({
@@ -947,11 +1003,14 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
               !manifest.accountUserId ||
               !manifest.capture?.sharedSessionId ||
               coverage.scenes.queue?.sessionId !== manifest.capture.sharedSessionId
-            )
+            ) {
               return null;
+            }
             const primary = readCppPage(coverage.target).primaryBoard;
             const boardUuid = coverage.boardIds?.[primary.id] ?? coverage.scenes.search?.boardId;
-            if (!boardUuid || coverage.scenes.queue.boardId !== boardUuid) return null;
+            if (!boardUuid || coverage.scenes.queue.boardId !== boardUuid) {
+              return null;
+            }
             return {
               accountUserId: manifest.accountUserId,
               sessionId: manifest.capture.sharedSessionId,
@@ -962,7 +1021,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
           authorizeToken: (token) => {
             sensitiveTokens.add(token);
             const payload = token.split('.')[1];
-            if (payload) sensitiveTokens.add(payload);
+            if (payload) {
+              sensitiveTokens.add(payload);
+            }
             const subject = jwtSubject(token);
             return Boolean(subject && acceptRecordingSubject(subject) && manifest.accountUserId === subject);
           },
@@ -1002,27 +1063,41 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     sha256Hex,
   ).documentHash;
   const countVariablesScope = (variables: unknown): string | null => {
-    if (typeof variables !== 'object' || variables === null || Array.isArray(variables)) return null;
+    if (typeof variables !== 'object' || variables === null || Array.isArray(variables)) {
+      return null;
+    }
     const input = (variables as Record<string, unknown>).input;
-    if (typeof input !== 'object' || input === null || Array.isArray(input)) return null;
+    if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+      return null;
+    }
     return canonicalJson({
       ...variables,
       input: Object.fromEntries(Object.entries(input).filter(([name]) => name !== 'page' && name !== 'pageSize')),
     });
   };
   const countEntryWithoutPagination = (documentHash: string, variables: unknown): GraphqlManifestEntry | null => {
-    if (documentHash !== countDocumentHash) return null;
+    if (documentHash !== countDocumentHash) {
+      return null;
+    }
     const requestedScope = countVariablesScope(variables);
-    if (requestedScope === null) return null;
+    if (requestedScope === null) {
+      return null;
+    }
     let scopes = countPaginationIndexes.get(documentHash);
     if (!scopes) {
       scopes = new Map();
       for (const entry of manifest.graphql) {
-        if (entry.operationName !== 'SearchClimbsCount' || entry.documentHash !== documentHash) continue;
-        if (!isFixtureFileWithinDirectory(fixturesDir, entry.file)) throw new Error('Invalid count fixture path');
+        if (entry.operationName !== 'SearchClimbsCount' || entry.documentHash !== documentHash) {
+          continue;
+        }
+        if (!isFixtureFileWithinDirectory(fixturesDir, entry.file)) {
+          throw new Error('Invalid count fixture path');
+        }
         const fixture = JSON.parse(readFileSync(join(fixturesDir, entry.file), 'utf8')) as GraphqlFixtureFile;
         const scope = countVariablesScope(fixture.variables);
-        if (scope === null) continue;
+        if (scope === null) {
+          continue;
+        }
         const fixtureKey = graphqlFixtureKey(fixture, sha256Hex);
         const response = fixture.response as {
           errors?: unknown;
@@ -1045,8 +1120,11 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
           continue;
         }
         const previous = scopes.get(scope);
-        if (previous === null || (previous && previous.count !== count)) scopes.set(scope, null);
-        else if (!previous) scopes.set(scope, { entry, count });
+        if (previous === null || (previous && previous.count !== count)) {
+          scopes.set(scope, null);
+        } else if (!previous) {
+          scopes.set(scope, { entry, count });
+        }
       }
       countPaginationIndexes.set(documentHash, scopes);
     }
@@ -1055,11 +1133,17 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
 
   const batchedIndexFor = (operationName: string, spec: BatchedOperationSpec): Map<string, BatchedScopeIndex> => {
     const cached = batchedIndexes.get(operationName);
-    if (cached) return cached;
+    if (cached) {
+      return cached;
+    }
     const scopes = new Map<string, BatchedScopeIndex>();
     for (const entry of manifest.graphql) {
-      if (entry.operationName !== operationName) continue;
-      if (!isFixtureFileWithinDirectory(fixturesDir, entry.file)) continue;
+      if (entry.operationName !== operationName) {
+        continue;
+      }
+      if (!isFixtureFileWithinDirectory(fixturesDir, entry.file)) {
+        continue;
+      }
       let fixture: GraphqlFixtureFile;
       try {
         fixture = JSON.parse(readFileSync(join(fixturesDir, entry.file), 'utf8')) as GraphqlFixtureFile;
@@ -1070,9 +1154,13 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         continue;
       }
       const recordedIds = batchRequestIds(spec, fixture.variables);
-      if (!recordedIds) continue;
+      if (!recordedIds) {
+        continue;
+      }
       const itemsById = indexBatchItemsById(spec, recordedIds, fixture.response);
-      if (!itemsById) continue;
+      if (!itemsById) {
+        continue;
+      }
       // The document hash is part of the scope: a fixture recorded against an
       // older selection set must not compose an answer to today's query.
       const scopeKey = `${entry.documentHash}\n${batchScopeKey(operationName, spec, fixture.variables)}`;
@@ -1084,7 +1172,11 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       // FIRST RECORDING WINS per id, matching the recorder's own duplicate
       // rule, so which fixture answers an id does not depend on manifest order
       // changing under a re-record.
-      for (const [id, items] of itemsById) if (!scope.itemsById.has(id)) scope.itemsById.set(id, items);
+      for (const [id, items] of itemsById) {
+        if (!scope.itemsById.has(id)) {
+          scope.itemsById.set(id, items);
+        }
+      }
     }
     batchedIndexes.set(operationName, scopes);
     return scopes;
@@ -1134,22 +1226,32 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     variables: unknown,
   ): boolean => {
     const spec = batchedOperationSpec(operationName);
-    if (!spec) return false;
+    if (!spec) {
+      return false;
+    }
     const requestedIds = batchRequestIds(spec, variables);
-    if (!requestedIds) return false;
+    if (!requestedIds) {
+      return false;
+    }
     const scopeKey = `${documentHash}\n${batchScopeKey(operationName, spec, variables)}`;
     const scope = batchedIndexFor(operationName, spec).get(scopeKey);
     // Nothing was recorded under these non-id variables (another board, another
     // entity type). That is an ordinary "nobody recorded this", not a partial
     // batch — composing across scopes would answer with the wrong board's rows.
-    if (!scope) return false;
+    if (!scope) {
+      return false;
+    }
 
     const { items, unrecordedIds, answeredIds } = collectBatchItems(scope.itemsById, requestedIds);
     const composed = composeBatchedResponse(spec, scope.templateResponse, items);
-    if (!composed.ok) return false;
+    if (!composed.ok) {
+      return false;
+    }
     // An answer with no recorded id behind it is not a hit; the capture's
     // problem scanner applies the same rule to the log.
-    if (answeredIds.length > 0) hits += 1;
+    if (answeredIds.length > 0) {
+      hits += 1;
+    }
     emit({
       event: 'hit',
       kind: 'graphql',
@@ -1208,7 +1310,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         const recordedFixtures = manifest.graphql
           .filter((item) => fixtureOperations.includes(item.operationName))
           .map((item) => {
-            if (!isFixtureFileWithinDirectory(fixturesDir, item.file)) throw new Error('Invalid fixture path');
+            if (!isFixtureFileWithinDirectory(fixturesDir, item.file)) {
+              throw new Error('Invalid fixture path');
+            }
             return JSON.parse(readFileSync(join(fixturesDir, item.file), 'utf8')) as GraphqlFixtureFile;
           });
         const crewFixtures = recordedFixtures.filter(
@@ -1278,8 +1382,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
             const fixture = JSON.parse(readFileSync(join(fixturesDir, legacyEntry.file), 'utf8')) as GraphqlFixtureFile;
             // Only replay the exact additive opt-in over the unchanged recorded
             // snapshot. Recording keys/hashes and real board UUIDs stay intact.
-            if (!fixture.query.includes('includeAurora') && replayCompatibleFixtureResponse(query, fixture))
+            if (!fixture.query.includes('includeAurora') && replayCompatibleFixtureResponse(query, fixture)) {
               entry = legacyEntry;
+            }
           } catch {
             missGraphql(operationName, 'unreadable-fixture');
             return;
@@ -1310,7 +1415,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     if (!entry && (manifest.flow === 'app-store-campaign' || cppReplayScope) && operationName === 'JoinSession') {
       for (const candidate of manifest.graphql.filter((item) => item.operationName === 'JoinSession')) {
         try {
-          if (!isFixtureFileWithinDirectory(fixturesDir, candidate.file)) throw new Error('Invalid fixture path');
+          if (!isFixtureFileWithinDirectory(fixturesDir, candidate.file)) {
+            throw new Error('Invalid fixture path');
+          }
           const fixture = JSON.parse(readFileSync(join(fixturesDir, candidate.file), 'utf8')) as GraphqlFixtureFile;
           campaignResponse = replayCampaignSessionResponse(query, parsedBody.variables, fixture);
           if (campaignResponse) {
@@ -1328,7 +1435,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       // own recorded bytes. Only a batch nobody recorded as a whole is composed
       // out of the recorded ones — see `BATCHED_OPERATIONS` for why membership,
       // not the exact id list, is the stable key for these.
-      if (replayComposedBatch(sendResponse, operationName, key.documentHash, hash12, parsedBody.variables)) return;
+      if (replayComposedBatch(sendResponse, operationName, key.documentHash, hash12, parsedBody.variables)) {
+        return;
+      }
       // A declared default answers only an operation the set holds NOTHING for.
       // Once it has a fixture, an unrecorded variables set is a real miss.
       const hasRecordedFixture = manifest.graphql.some((recorded) => recorded.operationName === operationName);
@@ -1360,7 +1469,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
           manifest.graphql
             .filter((recorded) => recorded.operationName === operationName)
             .map((recorded) => {
-              if (!isFixtureFileWithinDirectory(fixturesDir, recorded.file)) throw new Error('Invalid fixture path');
+              if (!isFixtureFileWithinDirectory(fixturesDir, recorded.file)) {
+                throw new Error('Invalid fixture path');
+              }
               return JSON.parse(readFileSync(join(fixturesDir, recorded.file), 'utf8')) as GraphqlFixtureFile;
             });
         const compatibility =
@@ -1383,7 +1494,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         // recorded session projections.
         serializedResponse = JSON.stringify(compatibility?.response ?? fixture.response);
         const boundAddress = httpServer.address();
-        if (!boundAddress || typeof boundAddress === 'string') throw new Error('Replay asset origin is unavailable');
+        if (!boundAddress || typeof boundAddress === 'string') {
+          throw new Error('Replay asset origin is unavailable');
+        }
         serializedResponse = bindFixtureAssetUrls(
           serializedResponse,
           `http://localhost:${boundAddress.port}`,
@@ -1438,14 +1551,17 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
           typeof request.headers.authorization === 'string'
             ? /^Bearer\s+(\S+)$/i.exec(request.headers.authorization)?.[1]
             : undefined;
-        if (token) await cppRecording.preparePreview(parsedBody as CppWsOperation, token);
+        if (token) {
+          await cppRecording.preparePreview(parsedBody as CppWsOperation, token);
+        }
       }
       await recordGraphql(request, response, rawBody, parsedBody as Record<string, unknown>);
-    } else
+    } else {
       replayGraphql(
         (serializedResponse) => sendRawJson(response, 200, serializedResponse),
         parsedBody as Record<string, unknown>,
       );
+    }
   };
 
   // -------------------------------------------------------------------------
@@ -1492,13 +1608,19 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     });
     response.end(responseText);
 
-    if (!upstreamResponse.ok) return;
+    if (!upstreamResponse.ok) {
+      return;
+    }
     const session = parseJsonBody(Buffer.from(responseText, 'utf8'));
-    if (typeof session !== 'object' || session === null) return;
+    if (typeof session !== 'object' || session === null) {
+      return;
+    }
     // Held in memory so no fixture can be written carrying them. NEVER persisted.
     for (const field of ['jwt', 'refreshToken'] as const) {
       const token = (session as Record<string, unknown>)[field];
-      if (typeof token === 'string' && token.length > 0) sensitiveTokens.add(token);
+      if (typeof token === 'string' && token.length > 0) {
+        sensitiveTokens.add(token);
+      }
     }
     const liveJwt = (session as Record<string, unknown>).jwt;
     const subject = typeof liveJwt === 'string' ? jwtSubject(liveJwt) : null;
@@ -1521,7 +1643,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       manifest.accountUserId = subject;
       manifestChanged = true;
     }
-    if (manifestChanged) rewriteManifest();
+    if (manifestChanged) {
+      rewriteManifest();
+    }
   };
 
   const replayCredentials = (response: ServerResponse, rawBody: Buffer): void => {
@@ -1562,8 +1686,12 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     }
     response.writeHead(status, { 'content-type': contentType, 'content-length': bytes.length });
     response.end(bytes);
-    if (status < 200 || status >= 300) return;
-    if (staticIndex.has(subject)) return;
+    if (status < 200 || status >= 300) {
+      return;
+    }
+    if (staticIndex.has(subject)) {
+      return;
+    }
 
     const key = staticFixtureKey(pathname, new URLSearchParams(query), sha256Hex);
     const relativeFile = `static/${key}.${assetExtension(contentType, pathname)}`;
@@ -1646,9 +1774,11 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     }
     if (method === 'POST' && (pathname === '/auth/native/credentials' || pathname === '/auth/native/refresh')) {
       const rawBody = await readRequestBody(request);
-      if (isRecording) await recordAuth(request, response, rawBody, pathname);
-      else if (pathname === '/auth/native/credentials') replayCredentials(response, rawBody);
-      else {
+      if (isRecording) {
+        await recordAuth(request, response, rawBody, pathname);
+      } else if (pathname === '/auth/native/credentials') {
+        replayCredentials(response, rawBody);
+      } else {
         hits += 1;
         emit({ event: 'hit', kind: 'auth', route: 'refresh' });
         sendJson(response, 200, syntheticSession());
@@ -1657,8 +1787,11 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     }
     if (method === 'GET' && (pathname.startsWith('/static/') || pathname === '/api/internal/board-render')) {
       const query = sortedQueryString(requestUrl.searchParams);
-      if (isRecording) await recordStatic(response, pathname, query);
-      else replayStatic(response, pathname, query);
+      if (isRecording) {
+        await recordStatic(response, pathname, query);
+      } else {
+        replayStatic(response, pathname, query);
+      }
       return;
     }
     if (method === 'GET' && (pathname === '/health' || pathname === '/health/db')) {
@@ -1677,7 +1810,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         return;
       }
       try {
-        if (cppGradeCountFailed) throw new Error('Count changed during recording');
+        if (cppGradeCountFailed) {
+          throw new Error('Count changed during recording');
+        }
         const fixtures = readCppCountFixtures(fixturesDir, manifest);
         assertCppGradeCountProof(manifest, fixtures);
         const proof = resolveCppGradeCountProof(manifest, fixtures);
@@ -1702,8 +1837,11 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
   const httpServer: Server = createServer((request, response) => {
     void route(request, response).catch((routeError: unknown) => {
       const detail = routeError instanceof Error ? routeError.message : String(routeError);
-      if (!response.headersSent) sendJson(response, 500, { error: `screenshot backend failed: ${detail}` });
-      else response.end();
+      if (!response.headersSent) {
+        sendJson(response, 500, { error: `screenshot backend failed: ${detail}` });
+      } else {
+        response.end();
+      }
     });
   });
 
@@ -1768,7 +1906,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         }
         initialized = true;
         const initPayload = (message as { payload?: { authToken?: unknown } }).payload;
-        if (typeof initPayload?.authToken === 'string') cppToken = initPayload.authToken;
+        if (typeof initPayload?.authToken === 'string') {
+          cppToken = initPayload.authToken;
+        }
         socket.send(JSON.stringify({ type: 'connection_ack' }));
         emit({ event: 'ws-ack' });
         return;
@@ -1826,7 +1966,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
                 operation as unknown as CppWsOperation,
                 cppToken,
                 (frame) => {
-                  if (!current()) return;
+                  if (!current()) {
+                    return;
+                  }
                   if (
                     options.nativeJoinRecording &&
                     frame.type === 'next' &&
@@ -1871,9 +2013,14 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
                 current,
               )
               .then((cleanup) => {
-                if (!cleanup) return;
-                if (!current()) cleanup();
-                else pending.cleanup = cleanup;
+                if (!cleanup) {
+                  return;
+                }
+                if (!current()) {
+                  cleanup();
+                } else {
+                  pending.cleanup = cleanup;
+                }
               })
               .catch(() => {
                 emit({ event: 'upstream-error', operationName, detail: 'cpp-owned-session-validation-failed' });
@@ -1898,25 +2045,31 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
           /^\s*(?:#[^\r\n]*(?:\r?\n|$)\s*)*subscription\b(?:\s+([A-Za-z_]\w*))?/,
         );
         const isSubscription = subscriptionDeclaration !== null;
-        if (isSubscription) subscriptionIds.add(id);
+        if (isSubscription) {
+          subscriptionIds.add(id);
+        }
         if (
           isSubscription &&
           subscriptionDeclaration[1] === operationName &&
           PASSIVE_SCREENSHOT_SUBSCRIPTIONS.has(operationName) &&
           !manifest.graphql.some((entry) => entry.operationName === operationName)
-        )
+        ) {
           return;
+        }
 
         replayGraphql((serializedResponse) => {
           socket.send(`{"id":${JSON.stringify(id)},"type":"next","payload":${serializedResponse}}`);
         }, operation);
-        if (!isSubscription) socket.send(JSON.stringify({ id, type: 'complete' }));
+        if (!isSubscription) {
+          socket.send(JSON.stringify({ id, type: 'complete' }));
+        }
         return;
       }
       if (messageType === 'complete') {
         const id = (message as { id?: unknown }).id;
-        if (typeof id !== 'string' || id.length === 0) invalidMessage();
-        else {
+        if (typeof id !== 'string' || id.length === 0) {
+          invalidMessage();
+        } else {
           subscriptionIds.delete(id);
           const pending = cppOperations.get(id);
           if (pending) {
@@ -1927,7 +2080,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         }
         return;
       }
-      if (messageType !== 'pong') invalidMessage();
+      if (messageType !== 'pong') {
+        invalidMessage();
+      }
     });
   });
 
@@ -1987,8 +2142,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
           );
         }
       }
-      if (!Object.hasOwn(recorded, 'response')) problems.push(`${label} has no recorded response`);
-      else {
+      if (!Object.hasOwn(recorded, 'response')) {
+        problems.push(`${label} has no recorded response`);
+      } else {
         try {
           bindFixtureAssetUrls(
             JSON.stringify(recorded.response),
@@ -2064,9 +2220,13 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       // The final rewrite is belt-and-braces: the manifest is already rewritten
       // after every new entry, so a SIGTERM mid-capture still leaves a manifest
       // that matches the files on disk.
-      if (isRecording) rewriteManifest();
+      if (isRecording) {
+        rewriteManifest();
+      }
       cppRecording?.close();
-      for (const socket of webSocketServer.clients) socket.terminate();
+      for (const socket of webSocketServer.clients) {
+        socket.terminate();
+      }
       return new Promise<void>((resolve) => {
         webSocketServer.close(() => {
           httpServer.close(() => resolve());
@@ -2083,11 +2243,16 @@ export function listFixtureFiles(fixturesDir: string): string[] {
   const files: string[] = [];
   const walk = (relativeDir: string): void => {
     const absoluteDir = join(fixturesDir, relativeDir);
-    if (!existsSync(absoluteDir)) return;
+    if (!existsSync(absoluteDir)) {
+      return;
+    }
     for (const entry of readdirSync(absoluteDir, { withFileTypes: true })) {
       const relativePath = relativeDir ? `${relativeDir}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) walk(relativePath);
-      else files.push(relativePath);
+      if (entry.isDirectory()) {
+        walk(relativePath);
+      } else {
+        files.push(relativePath);
+      }
     }
   };
   walk('');

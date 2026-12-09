@@ -46,12 +46,16 @@ function makeEnv(opts: {
     patchedDependencies: opts.patchedDependencies ?? { [KEY]: `patches/${KEY}.patch` },
     readInstalledVersion(pkg) {
       const version = opts.versions?.[pkg];
-      if (!version) throw new Error(`Cannot find module '${pkg}/package.json'`);
+      if (!version) {
+        throw new Error(`Cannot find module '${pkg}/package.json'`);
+      }
       return version;
     },
     readInstalledFile(pkg, fileSubpath) {
       const hit = opts.files?.[`${pkg}::${fileSubpath}`];
-      if (hit === undefined) throw new Error(`ENOENT: ${pkg}/${fileSubpath}`);
+      if (hit === undefined) {
+        throw new Error(`ENOENT: ${pkg}/${fileSubpath}`);
+      }
       return hit;
     },
   };
@@ -462,11 +466,15 @@ type ExpoImageUrlShape = {
 // patch. These cases mirror Expo's relative xcasset URL representation and the
 // absolute/hosted filesystem URLs that must bypass UIImage(named:).
 function modelPatchedLocalAssetName({ scheme, host, relativePath }: ExpoImageUrlShape): string | null {
-  if (scheme !== null && scheme !== 'file') return null;
+  if (scheme !== null && scheme !== 'file') {
+    return null;
+  }
 
   const hasFileHost = scheme === 'file' && host !== null && host.length > 0;
   const hasAbsoluteFilePath = scheme === 'file' && relativePath.startsWith('/');
-  if (hasFileHost || hasAbsoluteFilePath) return null;
+  if (hasFileHost || hasAbsoluteFilePath) {
+    return null;
+  }
 
   const assetName = relativePath.startsWith('/') ? relativePath.slice(1) : relativePath;
   return assetName.length > 0 ? assetName : null;
@@ -582,7 +590,9 @@ const close = hideSwallowingMissingNativeHandler;
   });
 
   it('goes red on the pre-#4108 patch that guarded only expand()/partialExpand()', () => {
-    if (!androidRule) throw new Error('no @expo/ui Android rule registered');
+    if (!androidRule) {
+      throw new Error('no @expo/ui Android rule registered');
+    }
     const env = makeEnv({
       patchedDependencies: { [androidRule.patchedKey]: SCOPED_PATCH_PATH },
       versions: { [androidRule.package]: versionFromKey(androidRule.patchedKey) },
@@ -597,7 +607,9 @@ const close = hideSwallowingMissingNativeHandler;
   });
 
   it('goes red when a missing sheet ref can short-circuit the JS cleanup', () => {
-    if (!androidRule) throw new Error('no @expo/ui Android rule registered');
+    if (!androidRule) {
+      throw new Error('no @expo/ui Android rule registered');
+    }
     const env = makeEnv({
       patchedDependencies: { [androidRule.patchedKey]: SCOPED_PATCH_PATH },
       versions: { [androidRule.package]: versionFromKey(androidRule.patchedKey) },
@@ -612,7 +624,9 @@ const close = hideSwallowingMissingNativeHandler;
   });
 
   it('goes red when only the hide rejection catch is removed', () => {
-    if (!androidRule) throw new Error('no @expo/ui Android rule registered');
+    if (!androidRule) {
+      throw new Error('no @expo/ui Android rule registered');
+    }
     const env = makeEnv({
       patchedDependencies: { [androidRule.patchedKey]: SCOPED_PATCH_PATH },
       versions: { [androidRule.package]: versionFromKey(androidRule.patchedKey) },
@@ -640,7 +654,9 @@ describe('the shipped @expo/ui iOS rule', () => {
   );
 
   function checkInstalledSource(source: string) {
-    if (!iosRule) throw new Error('no @expo/ui iOS rule registered');
+    if (!iosRule) {
+      throw new Error('no @expo/ui iOS rule registered');
+    }
     return checkPatchesApplied(
       [iosRule],
       makeEnv({
@@ -678,7 +694,9 @@ describe('the shipped @expo/ui shared native touch-handler leases', () => {
   );
 
   function checkSource(source: string) {
-    if (!helperRule) throw new Error('no @expo/ui native touch-handler rule registered');
+    if (!helperRule) {
+      throw new Error('no @expo/ui native touch-handler rule registered');
+    }
     return checkPatchesApplied(
       [helperRule],
       makeEnv({
@@ -692,7 +710,9 @@ describe('the shipped @expo/ui shared native touch-handler leases', () => {
   it('guards the installed native patch and ignores stale releases before changing leases', () => {
     expect(checkSource(installedSource).errors).toEqual([]);
     const releaseBody = extractObjCMethodBody(installedSource, 'detachTouchHandler');
-    if (releaseBody === null) throw new Error('native touch-handler release method missing');
+    if (releaseBody === null) {
+      throw new Error('native touch-handler release method missing');
+    }
     const viewGuard = releaseBody.indexOf('touchHandler.view != view');
     const readLease = releaseBody.indexOf('objc_getAssociatedObject');
     const decrementLease = releaseBody.indexOf('leaseCount.unsignedIntegerValue - 1');
@@ -768,7 +788,9 @@ describe('the shipped @expo/ui Android lazy-list bridge', () => {
 describe('the shipped @expo/ui opt-in sheet touch recovery and native cancellation rollback', () => {
   const nativeFile = 'android/src/main/java/expo/modules/ui/ModalBottomSheetView.kt';
   const recoveryRule = REAL_RULES.find((rule) => rule.package === SCOPED_PKG && rule.file === nativeFile);
-  if (!recoveryRule) throw new Error('no @expo/ui settled sheet touch recovery rule registered');
+  if (!recoveryRule) {
+    throw new Error('no @expo/ui settled sheet touch recovery rule registered');
+  }
   const nativeSource = readFileSync(
     resolve(import.meta.dirname, '../../packages/mobile/node_modules/@expo/ui', nativeFile),
     'utf8',
@@ -1696,7 +1718,9 @@ describe('the shipped RULES', () => {
 
   it('rejects the old post-normalization guard that leaks root-level file URLs', () => {
     const expoImageRule = REAL_RULES.find((rule) => rule.package === 'expo-image');
-    if (!expoImageRule) throw new Error('no expo-image rule registered');
+    if (!expoImageRule) {
+      throw new Error('no expo-image rule registered');
+    }
 
     const postNormalizationGuardSource = `
 // boardsesh/boardsesh#3928

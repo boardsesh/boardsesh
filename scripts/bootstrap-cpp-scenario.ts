@@ -191,7 +191,9 @@ export function selectCppHeroClimbs(
     requireBenchmark?: boolean;
   }[],
 ): Record<string, CppHeroClimb> | undefined {
-  if (sources.length > 3) throw new Error('CPP hero selection is bounded to one three-board trio');
+  if (sources.length > 3) {
+    throw new Error('CPP hero selection is bounded to one three-board trio');
+  }
   const choices = sources.map(({ board, climbs, requireBenchmark }) =>
     climbs.slice(0, 10).flatMap((climb): CppHeroClimb[] => {
       if (
@@ -204,14 +206,16 @@ export function selectCppHeroClimbs(
         (climb.compatibleSizeIds != null && !climb.compatibleSizeIds.includes(board.sizeId)) ||
         (climb.missingHoldCount != null && climb.missingHoldCount > 0) ||
         (board.boardType === 'kilter' && /^moon\s*landing$/i.test(climb.name.trim()))
-      )
+      ) {
         return [];
+      }
       const benchmark = climb.benchmark_difficulty == null ? undefined : Number(climb.benchmark_difficulty);
       if (
         requireBenchmark &&
         (benchmark === undefined || !Number.isFinite(benchmark) || benchmark <= 0 || climb.statsAngle !== board.angle)
-      )
+      ) {
         return [];
+      }
       return [
         {
           boardId: board.uuid,
@@ -238,7 +242,9 @@ export function selectCppHeroClimbs(
     }
     for (const candidate of choices[selected.length]) {
       const title = candidate.readyText.trim().toLocaleLowerCase('en-US').replace(/\s+/g, ' ');
-      if (names.has(title)) continue;
+      if (names.has(title)) {
+        continue;
+      }
       visit(
         [...selected, candidate],
         new Set([...names, title]),
@@ -260,7 +266,9 @@ export function selectCppAccessoryClimb(
   climbs: readonly BootstrapClimb[],
   wallClimbId: string,
 ): CppHeroClimb | undefined {
-  if (!isCppClimbId(wallClimbId)) return undefined;
+  if (!isCppClimbId(wallClimbId)) {
+    return undefined;
+  }
   return selectCppHeroClimbs([
     {
       variantId: 'accessory',
@@ -293,45 +301,54 @@ export function selectScreenshotCatalogueBoard(
   const boundId = explicitId ?? savedId;
   const bound = boundId ? candidates.find((board) => board.uuid === boundId) : undefined;
   const expectedName = options.checkpoint.boards[variant.id]?.expectedCatalogueName;
-  if (bound && expectedName && (bound.name !== expectedName || bound.isPublic !== false || bound.canEdit !== true))
+  if (bound && expectedName && (bound.name !== expectedName || bound.isPublic !== false || bound.canEdit !== true)) {
     return {
       sourcePublicBoardIds,
       problem:
         catalogueBoardProof(variant, bound, options.accountUserId) +
         `, nameMatchesExpected=${bound.name === expectedName}; pending QA creation failed fresh verification; original rows preserved`,
     };
-  if (boundId && !bound)
+  }
+  if (boundId && !bound) {
     return {
       sourcePublicBoardIds,
       problem: `${variant.id}: bound catalogue board is unavailable or has another owner/configuration`,
     };
-  if (bound && bound.isPublic === false && bound.canEdit === true) return { board: bound, sourcePublicBoardIds };
-  if (bound && (explicitId || bound.isPublic !== true || typeof bound.canEdit !== 'boolean'))
+  }
+  if (bound && bound.isPublic === false && bound.canEdit === true) {
+    return { board: bound, sourcePublicBoardIds };
+  }
+  if (bound && (explicitId || bound.isPublic !== true || typeof bound.canEdit !== 'boolean')) {
     return {
       sourcePublicBoardIds,
       problem:
         catalogueBoardProof(variant, bound, options.accountUserId) +
         '; binding requires an editable private board; source preserved',
     };
+  }
   const privateCandidates = candidates.filter((board) => board.isPublic === false && board.canEdit === true);
   const namedQa = privateCandidates.filter((board) => board.name === screenshotCatalogueName(variant));
   const matches = namedQa.length ? namedQa : privateCandidates;
-  if (matches.length === 1) return { board: matches[0], sourcePublicBoardIds };
-  if (matches.length > 1)
+  if (matches.length === 1) {
+    return { board: matches[0], sourcePublicBoardIds };
+  }
+  if (matches.length > 1) {
     return {
       sourcePublicBoardIds,
       problem: `${variant.id}: multiple editable private catalogue boards require an explicit UUID binding`,
     };
+  }
   const unverified = candidates.find(
     (board) => typeof board.isPublic !== 'boolean' || typeof board.canEdit !== 'boolean' || board.isPublic === false,
   );
-  if (unverified)
+  if (unverified) {
     return {
       sourcePublicBoardIds,
       problem:
         catalogueBoardProof(variant, unverified, options.accountUserId) +
         '; catalogue permissions cannot be verified; no QA board created',
     };
+  }
   return { sourcePublicBoardIds };
 }
 
@@ -341,17 +358,22 @@ export async function ensureScreenshotCatalogueName(
   board: BootstrapBoard,
   actions: string[],
 ): Promise<BootstrapBoard> {
-  if (variant.family === 'spray' || !/^test user(?:['’]s)?\b/i.test(board.name)) return board;
+  if (variant.family === 'spray' || !/^test user(?:['’]s)?\b/i.test(board.name)) {
+    return board;
+  }
   if (
     board.ownerId !== options.accountUserId ||
     !board.canEdit ||
     board.isPublic !== false ||
     !boardMatchesConfig(board, variant)
-  )
+  ) {
     throw new Error(`${variant.id}: generated QA board name is not an editable private owned configuration`);
+  }
   const name = screenshotCatalogueName(variant);
   actions.push(`${variant.id}: set own private QA board name to ${name}`);
-  if (!options.apply) return board;
+  if (!options.apply) {
+    return board;
+  }
   await options.transport.request(UPDATE_BOARD, { input: { boardUuid: board.uuid, name } });
   const after = (await listOwnedBoards(options)).find((candidate) => candidate.uuid === board.uuid);
   if (
@@ -365,10 +387,11 @@ export async function ensureScreenshotCatalogueName(
     after.sizeId !== board.sizeId ||
     after.angle !== board.angle ||
     after.setIds !== board.setIds
-  )
+  ) {
     throw new Error(
       `${variant.id}: name-only QA board update failed fresh ownership/configuration/privacy verification`,
     );
+  }
   return after;
 }
 
@@ -378,11 +401,16 @@ export async function ensureScreenshotProfileName(
 ): Promise<string | null> {
   type Profile = { id: string; displayName: string | null; avatarUrl: string | null };
   const before = (await options.transport.request<{ profile: Profile | null }>(CPP_BOOTSTRAP_PROFILE_QUERY)).profile;
-  if (!before || before.id !== options.accountUserId)
+  if (!before || before.id !== options.accountUserId) {
     return 'screenshot profile is not the authenticated checkpoint owner';
-  if (before.displayName === 'Liz') return null;
+  }
+  if (before.displayName === 'Liz') {
+    return null;
+  }
   actions.push('screenshot account: set own display name to Liz');
-  if (!options.apply) return 'screenshot display-name update requires --apply';
+  if (!options.apply) {
+    return 'screenshot display-name update requires --apply';
+  }
   const updated = await options.transport.request<{ updateProfile: Profile }>(UPDATE_PROFILE, {
     input: { displayName: 'Liz' },
   });
@@ -393,8 +421,9 @@ export async function ensureScreenshotProfileName(
     after.id !== before.id ||
     after.displayName !== 'Liz' ||
     after.avatarUrl !== before.avatarUrl
-  )
+  ) {
     return 'screenshot account display-name update failed fresh owner/name/avatar verification';
+  }
   return null;
 }
 
@@ -414,7 +443,9 @@ export function boardMatchesConfig(board: BootstrapBoard, variant: CppBoard): bo
 export function sessionPathMatchesBoard(path: string, board: BootstrapBoard): boolean {
   const segments = path.split('/').filter(Boolean);
   const named = parseNamedBoardPath(path);
-  if (named) return segments.length === 3 && named.slug === board.slug && named.angle === board.angle;
+  if (named) {
+    return segments.length === 3 && named.slug === board.slug && named.angle === board.angle;
+  }
   const tuple = parseBoardPath(path);
   const sortedSets = (sets: string) =>
     sets
@@ -435,7 +466,9 @@ export function sessionPathMatchesBoard(path: string, board: BootstrapBoard): bo
 
 /** A config tuple cannot distinguish two owned catalogue rows with the same geometry. */
 function namedSessionBoardPath(board: BootstrapBoard): string | undefined {
-  if (!board.slug || board.slug.trim() !== board.slug) return undefined;
+  if (!board.slug || board.slug.trim() !== board.slug) {
+    return undefined;
+  }
   const path = `/b/${board.slug}/${board.angle}`;
   const parsed = parseNamedBoardPath(path);
   return parsed &&
@@ -451,32 +484,42 @@ async function verifyNamedSessionBoard(
   board: BootstrapBoard,
   variant: CppBoard,
 ): Promise<string | null> {
-  if (!namedSessionBoardPath(board)) return 'PRIMARY_BOARD_SLUG_UNAVAILABLE';
+  if (!namedSessionBoardPath(board)) {
+    return 'PRIMARY_BOARD_SLUG_UNAVAILABLE';
+  }
   const result = await options.transport.request<{ boardBySlug: BootstrapBoard | null }>(GET_BOARD_BY_SLUG, {
     slug: board.slug,
   });
   const resolved = result.boardBySlug;
-  if (!resolved || resolved.uuid !== board.uuid || resolved.slug !== board.slug || resolved.boardId !== board.boardId)
+  if (!resolved || resolved.uuid !== board.uuid || resolved.slug !== board.slug || resolved.boardId !== board.boardId) {
     return 'PRIMARY_BOARD_SLUG_IDENTITY_MISMATCH';
-  if (resolved.ownerId !== options.accountUserId || resolved.canEdit !== true || resolved.isPublic !== false)
+  }
+  if (resolved.ownerId !== options.accountUserId || resolved.canEdit !== true || resolved.isPublic !== false) {
     return 'PRIMARY_BOARD_SLUG_NOT_PRIVATE_OWNED';
+  }
   const selectedConfigPath = `/${board.boardType}/${board.layoutId}/${board.sizeId}/${board.setIds}/${board.angle}`;
-  if (!boardMatchesConfig(resolved, variant) || !sessionPathMatchesBoard(selectedConfigPath, resolved))
+  if (!boardMatchesConfig(resolved, variant) || !sessionPathMatchesBoard(selectedConfigPath, resolved)) {
     return 'PRIMARY_BOARD_SLUG_CONFIGURATION_MISMATCH';
+  }
   return null;
 }
 
 function diagnosticSessionPath(path: string | undefined): string {
-  if (!path) return 'not_returned';
+  if (!path) {
+    return 'not_returned';
+  }
   const named = parseNamedBoardPath(path);
-  if (named) return `named_board/angle=${named.angle ?? 'missing'}`;
+  if (named) {
+    return `named_board/angle=${named.angle ?? 'missing'}`;
+  }
   const tuple = parseBoardPath(path);
   if (
     !tuple ||
     !['kilter', 'tension', 'moonboard', 'spray', 'woods'].includes(tuple.boardName) ||
     !/^\d+(,\d+)*$/.test(tuple.setIds)
-  )
+  ) {
     return 'unsupported_path';
+  }
   return `${tuple.boardName}/${tuple.layoutId}/${tuple.sizeId}/${tuple.setIds}/${tuple.angle ?? 'missing'}`;
 }
 
@@ -493,14 +536,30 @@ function sessionBindingProblem(
   options: BootstrapOptions,
   board: BootstrapBoard,
 ): string | null {
-  if (!session) return 'NOT_IN_OWNED_LIST';
-  if (session.createdByUserId !== options.accountUserId) return 'OWNER_MISMATCH';
-  if (!sessionPathMatchesBoard(session.boardPath, board)) return 'BOARD_CONFIGURATION_MISMATCH';
-  if (session.isPublic !== false) return 'SESSION_NOT_PRIVATE';
-  if (status === 'ended') return 'SESSION_ENDED';
-  if (status !== 'active') return 'SESSION_UNAVAILABLE';
-  if (session.isPermanent !== true) return 'SESSION_NOT_PERMANENT';
-  if (!parseNamedBoardPath(session.boardPath)) return 'SESSION_BOARD_IDENTITY_UNBOUND';
+  if (!session) {
+    return 'NOT_IN_OWNED_LIST';
+  }
+  if (session.createdByUserId !== options.accountUserId) {
+    return 'OWNER_MISMATCH';
+  }
+  if (!sessionPathMatchesBoard(session.boardPath, board)) {
+    return 'BOARD_CONFIGURATION_MISMATCH';
+  }
+  if (session.isPublic !== false) {
+    return 'SESSION_NOT_PRIVATE';
+  }
+  if (status === 'ended') {
+    return 'SESSION_ENDED';
+  }
+  if (status !== 'active') {
+    return 'SESSION_UNAVAILABLE';
+  }
+  if (session.isPermanent !== true) {
+    return 'SESSION_NOT_PERMANENT';
+  }
+  if (!parseNamedBoardPath(session.boardPath)) {
+    return 'SESSION_BOARD_IDENTITY_UNBOUND';
+  }
   return null;
 }
 
@@ -510,11 +569,18 @@ function sessionReplacementReason(
   binding: Awaited<ReturnType<typeof readSessionBinding>>,
   reason: string,
 ): 'ended-checkpoint' | 'nonpermanent' | 'board-identity' | undefined {
-  if (options.checkpoint.sessions[options.target] !== sessionId) return undefined;
-  if (binding.status === 'ended' && (reason === 'SESSION_ENDED' || reason === 'NOT_IN_OWNED_LIST'))
+  if (options.checkpoint.sessions[options.target] !== sessionId) {
+    return undefined;
+  }
+  if (binding.status === 'ended' && (reason === 'SESSION_ENDED' || reason === 'NOT_IN_OWNED_LIST')) {
     return 'ended-checkpoint';
-  if (reason === 'SESSION_NOT_PERMANENT') return 'nonpermanent';
-  if (reason === 'SESSION_BOARD_IDENTITY_UNBOUND') return 'board-identity';
+  }
+  if (reason === 'SESSION_NOT_PERMANENT') {
+    return 'nonpermanent';
+  }
+  if (reason === 'SESSION_BOARD_IDENTITY_UNBOUND') {
+    return 'board-identity';
+  }
   return undefined;
 }
 
@@ -552,12 +618,17 @@ export function selectCppLogbookAscent(
   const seen = new Set<string>();
   for (const group of groups) {
     for (const item of group.items) {
-      if (seen.has(item.uuid)) continue;
+      if (seen.has(item.uuid)) {
+        continue;
+      }
       seen.add(item.uuid);
       const key = `${item.climbUuid}|${item.angle}|${item.isMirror}`;
       const bucket = buckets.get(key);
-      if (bucket) bucket.push(item);
-      else buckets.set(key, [item]);
+      if (bucket) {
+        bucket.push(item);
+      } else {
+        buckets.set(key, [item]);
+      }
     }
   }
   // Native splits these supersets by LOCAL day before using the same picker.
@@ -626,16 +697,20 @@ export async function photosMatch(source: Buffer, stored: Buffer): Promise<boole
   const orientedSourceHeight = sourceDimensions.autoOrient?.height ?? sourceDimensions.height;
   const orientedStoredWidth = storedDimensions.autoOrient?.width ?? storedDimensions.width;
   const orientedStoredHeight = storedDimensions.autoOrient?.height ?? storedDimensions.height;
-  if (!orientedSourceWidth || !orientedSourceHeight || !orientedStoredWidth || !orientedStoredHeight) return false;
-  if (Math.abs(orientedSourceWidth / orientedSourceHeight - orientedStoredWidth / orientedStoredHeight) > 0.01)
+  if (!orientedSourceWidth || !orientedSourceHeight || !orientedStoredWidth || !orientedStoredHeight) {
     return false;
+  }
+  if (Math.abs(orientedSourceWidth / orientedSourceHeight - orientedStoredWidth / orientedStoredHeight) > 0.01) {
+    return false;
+  }
   const [sourcePixels, storedPixels] = await Promise.all([
     sourceImage.resize(256, 256, { fit: 'fill' }).removeAlpha().toColourspace('srgb').raw().toBuffer(),
     storedImage.resize(256, 256, { fit: 'fill' }).removeAlpha().toColourspace('srgb').raw().toBuffer(),
   ]);
   let absoluteDifference = 0;
-  for (let index = 0; index < sourcePixels.length; index++)
+  for (let index = 0; index < sourcePixels.length; index++) {
     absoluteDifference += Math.abs(sourcePixels[index] - storedPixels[index]);
+  }
   return sourcePixels.length === storedPixels.length && absoluteDifference / sourcePixels.length < 6;
 }
 
@@ -646,12 +721,14 @@ function localized(namespace: string, key: string): Record<(typeof LOCALES)[numb
         readFileSync(resolve(ROOT, 'packages/shared/i18n/locales', locale, `${namespace}.json`), 'utf8'),
       );
       for (const part of key.split('.')) {
-        if (!candidate || typeof candidate !== 'object')
+        if (!candidate || typeof candidate !== 'object') {
           throw new Error(`Missing readiness key ${locale}/${namespace}/${key}`);
+        }
         candidate = (candidate as Record<string, unknown>)[part];
       }
-      if (typeof candidate !== 'string' || !candidate.trim() || candidate.includes('{{'))
+      if (typeof candidate !== 'string' || !candidate.trim() || candidate.includes('{{')) {
         throw new Error(`Invalid readiness key ${locale}/${namespace}/${key}`);
+      }
       return [locale, candidate];
     }),
   ) as Record<(typeof LOCALES)[number], string>;
@@ -665,7 +742,9 @@ async function listOwnedBoards(options: BootstrapOptions): Promise<BootstrapBoar
       { input: { offset, limit: 50, includeUnfinishedSprayWalls: true } },
     );
     boards.push(...result.myBoards.boards.filter((board) => board.ownerId === options.accountUserId));
-    if (!result.myBoards.hasMore) return boards;
+    if (!result.myBoards.hasMore) {
+      return boards;
+    }
   }
   throw new Error('Screenshot account has over 1000 boards; refusing incomplete ownership discovery');
 }
@@ -680,13 +759,15 @@ export async function ensureSprayPhoto(
     uuid: initialWall.uuid,
   });
   const wall = refreshed.sprayWall;
-  if (!wall || wall.uuid !== initialWall.uuid || wall.board.ownerId !== options.accountUserId)
+  if (!wall || wall.uuid !== initialWall.uuid || wall.board.ownerId !== options.accountUserId) {
     return `${variant.id}: spray-wall ownership changed or wall became unavailable`;
+  }
   const source = readFileSync(resolve(ROOT, variant.photo!));
   const sourceSha256 = createHash('sha256').update(source).digest('hex');
   const saved = options.checkpoint.boards[variant.id];
-  if (saved?.sourceSha256 && saved.sourceSha256 !== sourceSha256)
+  if (saved?.sourceSha256 && saved.sourceSha256 !== sourceSha256) {
     return `${variant.id}: checkpoint source photo changed; retain the existing wall and reconcile its provenance`;
+  }
   if (wall.currentVersion?.photo) {
     const stored = await options.transport.bytes(wall.currentVersion.photo.url);
     const storedPhotoSha256 = createHash('sha256').update(stored).digest('hex');
@@ -697,9 +778,12 @@ export async function ensureSprayPhoto(
       options.acceptSourceBindings &&
       options.bindings?.[variant.id] === wall.uuid &&
       options.acceptedSourcePhotoSha256?.[variant.id] === storedPhotoSha256;
-    if (!pixelVerified && !previouslyAccepted && !explicitlyAccepted)
+    if (!pixelVerified && !previouslyAccepted && !explicitlyAccepted) {
       return `${variant.id}: published photo differs from original; visually verify this wall and use its explicit --bindings with --accept-source-bindings and --accepted-source-hashes`;
-    if (wall.holdCount <= 0) return `${variant.id}: published wall contains no real detected or manually placed holds`;
+    }
+    if (wall.holdCount <= 0) {
+      return `${variant.id}: published wall contains no real detected or manually placed holds`;
+    }
     if (options.apply) {
       options.checkpoint.boards[variant.id] = {
         uuid: wall.uuid,
@@ -720,8 +804,9 @@ export async function ensureSprayPhoto(
     uuid: wall.uuid,
   });
   let version = details.sprayWall.versions?.find((candidate) => candidate.status === 'DRAFT');
-  if (version && saved?.versionId !== version.id)
+  if (version && saved?.versionId !== version.id) {
     return `${variant.id}: existing draft is not in this bootstrap checkpoint; review it manually`;
+  }
   if (!version) {
     let photoId = saved?.photoId;
     if (!photoId) {
@@ -738,20 +823,22 @@ export async function ensureSprayPhoto(
     options.checkpoint.boards[variant.id] = { uuid: wall.uuid, sourceSha256, photoId, versionId: version.id };
     options.saveCheckpoint(options.checkpoint);
   }
-  if (!version.photo || !(await photosMatch(source, await options.transport.bytes(version.photo.url))))
+  if (!version.photo || !(await photosMatch(source, await options.transport.bytes(version.photo.url)))) {
     return `${variant.id}: draft photo differs from original`;
+  }
   let detection = (
     await options.transport.request<{ sprayWallDetectionForVersion: SprayDetectionView | null }>(GET_SPRAY_DETECTION, {
       wallUuid: wall.uuid,
       versionId: version.id,
     })
   ).sprayWallDetectionForVersion;
-  if (!detection)
+  if (!detection) {
     detection = (
       await options.transport.request<{ requestSprayWallDetection: SprayDetectionView }>(REQUEST_SPRAY_DETECTION, {
         input: { wallUuid: wall.uuid, versionId: version.id },
       })
     ).requestSprayWallDetection;
+  }
   const deadline = Date.now() + (options.detectionWaitMs ?? 15 * 60_000);
   while (['pending', 'running'].includes(detection.status) && Date.now() < deadline) {
     await (options.sleep ?? ((milliseconds) => new Promise((done) => setTimeout(done, milliseconds))))(5000);
@@ -759,13 +846,17 @@ export async function ensureSprayPhoto(
       GET_SPRAY_DETECTION,
       { wallUuid: wall.uuid, versionId: version.id },
     );
-    if (!status.sprayWallDetectionForVersion) return `${variant.id}: recognition job disappeared; checkpoint retained`;
+    if (!status.sprayWallDetectionForVersion) {
+      return `${variant.id}: recognition job disappeared; checkpoint retained`;
+    }
     detection = status.sprayWallDetectionForVersion;
   }
-  if (detection.status !== 'done' || !detection.result?.candidates.length)
+  if (detection.status !== 'done' || !detection.result?.candidates.length) {
     return `${variant.id}: recognition ${detection.status} (${detection.error ?? 'no result yet'}); checkpoint retained for resume`;
-  if (detection.result.width !== version.photo.width || detection.result.height !== version.photo.height)
+  }
+  if (detection.result.width !== version.photo.width || detection.result.height !== version.photo.height) {
     return `${variant.id}: detection and photo dimensions differ; refusing guessed geometry`;
+  }
   const render = await options.transport.request<{ sprayWallRenderData: { holds: Array<{ id: number }> } }>(
     GET_SPRAY_WALL_DRAFT_RENDER_DATA,
     { uuid: wall.uuid, version: version.number },
@@ -773,7 +864,9 @@ export async function ensureSprayPhoto(
   if (render.sprayWallRenderData.holds.length === 0) {
     const holds = detection.result.candidates.map((candidate) => {
       const mapped = mapPhotoHoldToCanonical(version!.homography, candidate);
-      if (!mapped) throw new Error(`${variant.id}: detector produced unusable canonical geometry`);
+      if (!mapped) {
+        throw new Error(`${variant.id}: detector produced unusable canonical geometry`);
+      }
       return { ...mapped, source: 'AUTO', confidence: candidate.confidence };
     });
     await options.transport.request(UPSERT_SPRAY_WALL_HOLDS, {
@@ -796,7 +889,9 @@ export async function ensureSprayBoardName(
   actions: string[],
 ): Promise<{ board: BootstrapBoard; problem: string | null }> {
   const photoProblem = await ensureSprayPhoto(options, variant, initialWall, actions);
-  if (photoProblem) return { board, problem: photoProblem };
+  if (photoProblem) {
+    return { board, problem: photoProblem };
+  }
   const before = (
     await options.transport.request<{ sprayWall: Wall | null }>(GET_SPRAY_WALL_WITH_VERSIONS, { uuid: board.uuid })
   ).sprayWall;
@@ -805,8 +900,9 @@ export async function ensureSprayBoardName(
     before.uuid !== board.uuid ||
     before.board.uuid !== board.uuid ||
     before.board.ownerId !== options.accountUserId
-  )
+  ) {
     return { board, problem: `${variant.id}: spray-wall ownership changed before name verification` };
+  }
   if (
     board.uuid !== initialWall.uuid ||
     board.ownerId !== options.accountUserId ||
@@ -814,23 +910,30 @@ export async function ensureSprayBoardName(
     !board.canEdit ||
     before.board.isPublic !== false ||
     !before.board.canEdit
-  )
+  ) {
     return { board, problem: `${variant.id}: renaming requires an owned, editable private spray wall` };
+  }
   // UserBoard returns null catalogue labels for Spray; its actual wall and
   // social-board names are the native labels. A missing field is not null.
-  if ([board.layoutName, board.sizeName].some((label) => label !== null && typeof label !== 'string'))
+  if ([board.layoutName, board.sizeName].some((label) => label !== null && typeof label !== 'string')) {
     return { board, problem: `${variant.id}: catalogue label readback is missing or malformed` };
+  }
   const catalogueLabelsMatch = (candidate: BootstrapBoard) =>
     [candidate.layoutName, candidate.sizeName].every((label) => label === null || label === variant.selector);
-  if (before.board.name === variant.selector && board.name === variant.selector && catalogueLabelsMatch(board))
+  if (before.board.name === variant.selector && board.name === variant.selector && catalogueLabelsMatch(board)) {
     return { board, problem: null };
+  }
   actions.push(`${variant.id}: rename verified private wall to ${variant.selector}`);
-  if (!options.apply) return { board, problem: `${variant.id}: wall-name update requires --apply` };
+  if (!options.apply) {
+    return { board, problem: `${variant.id}: wall-name update requires --apply` };
+  }
 
   // Publishing a newly imported wall leaves the original checkpoint at the draft stage.
   // Reverify its actual published bytes before any metadata update, as for existing walls.
   const publishedProblem = await ensureSprayPhoto(options, variant, before, actions);
-  if (publishedProblem) return { board, problem: publishedProblem };
+  if (publishedProblem) {
+    return { board, problem: publishedProblem };
+  }
   const verified = options.checkpoint.boards[variant.id];
   if (
     before.currentVersion?.status !== 'PUBLISHED' ||
@@ -842,8 +945,9 @@ export async function ensureSprayBoardName(
     createHash('sha256')
       .update(await options.transport.bytes(before.currentVersion.photo.url))
       .digest('hex') !== verified.storedPhotoSha256
-  )
+  ) {
     return { board, problem: `${variant.id}: published photo or version changed before renaming` };
+  }
 
   await options.transport.request(UPDATE_SPRAY_WALL, { input: { uuid: board.uuid, name: variant.selector } });
   let renamed = (await listOwnedBoards(options)).find((candidate) => candidate.uuid === board.uuid);
@@ -894,8 +998,9 @@ export async function ensureSprayBoardName(
     createHash('sha256')
       .update(await options.transport.bytes(after.currentVersion.photo.url))
       .digest('hex') !== verified.storedPhotoSha256
-  )
+  ) {
     return { board, problem: `${variant.id}: name update failed catalogue or unchanged photo/geometry verification` };
+  }
   return { board: renamed, problem: null };
 }
 
@@ -904,8 +1009,9 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
     options.checkpoint.version !== 1 ||
     options.checkpoint.accountUserId !== options.accountUserId ||
     options.checkpoint.upstream !== options.upstream
-  )
+  ) {
     throw new Error('CPP checkpoint belongs to another account or backend');
+  }
   const page = readCppPage(options.target);
   const variants = [...page.heroBoards, ...page.otherBoards];
   const actions: string[] = [];
@@ -921,7 +1027,9 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
       const boundId = options.bindings?.[variant.id] ?? options.checkpoint.boards[variant.id]?.uuid;
       // A supplied but unavailable binding is handled by the ordinary identity guard;
       // it never authorizes creating a replacement wall.
-      if (boundId) return false;
+      if (boundId) {
+        return false;
+      }
       return !owned.some((board) => boardMatchesConfig(board, variant) && board.name === variant.selector);
     });
     if (lifecycle.mySprayWalls.some((wall) => wall.archivedAt !== null && typeof wall.archivedAt !== 'string')) {
@@ -954,7 +1062,9 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
       const selectedCatalogue = selectScreenshotCatalogueBoard(options, variant, owned);
       return selectedCatalogue.problem ? [selectedCatalogue.problem] : [];
     });
-  if (catalogueProblems.length) return { target: options.target, boards: [], actions: [], blockers: catalogueProblems };
+  if (catalogueProblems.length) {
+    return { target: options.target, boards: [], actions: [], blockers: catalogueProblems };
+  }
   const primarySelection =
     page.primaryBoard.family !== 'spray'
       ? selectScreenshotCatalogueBoard(options, page.primaryBoard, owned).board
@@ -967,13 +1077,14 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
         );
   if (primarySelection) {
     const problem = await verifyNamedSessionBoard(options, primarySelection, page.primaryBoard);
-    if (problem)
+    if (problem) {
       return {
         target: options.target,
         boards: [],
         actions: [],
         blockers: [`${options.target}: ${problem}; no account metadata changed`],
       };
+    }
   }
   const savedSessionId = options.checkpoint.sessions[options.target];
   if (savedSessionId) {
@@ -987,7 +1098,7 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
       ? sessionBindingProblem(binding.session, binding.status, options, probe)
       : 'PRIMARY_BOARD_UNAVAILABLE';
     const absentEnded = !binding.session && binding.status === 'ended';
-    if (reason && !absentEnded && !sessionReplacementReason(options, savedSessionId, binding, reason))
+    if (reason && !absentEnded && !sessionReplacementReason(options, savedSessionId, binding, reason)) {
       return {
         target: options.target,
         boards: [],
@@ -996,9 +1107,12 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
           `${options.target}: saved session binding rejected (${describeSessionBinding(binding.session, binding.status, probe ? (namedSessionBoardPath(probe) ?? '') : '', reason)}); checkpoint retained and no replacement session created`,
         ],
       };
+    }
   }
   const profileProblem = await ensureScreenshotProfileName(options, actions);
-  if (profileProblem) return { target: options.target, boards: [], actions, blockers: [profileProblem] };
+  if (profileProblem) {
+    return { target: options.target, boards: [], actions, blockers: [profileProblem] };
+  }
   const selected = new Map<string, BootstrapBoard>();
   const boardReadyText: Record<string, string> = {};
   const boardPhotoSha256: Record<string, string> = {};
@@ -1019,10 +1133,14 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
       blockers.push(catalogueSelection.problem);
       continue;
     }
-    if (catalogueSelection) matches = catalogueSelection.board ? [catalogueSelection.board] : [];
+    if (catalogueSelection) {
+      matches = catalogueSelection.board ? [catalogueSelection.board] : [];
+    }
     if (variant.family === 'spray' && matches.length > 1) {
       const exactName = matches.filter((board) => board.name === variant.selector);
-      if (exactName.length === 1) matches = exactName;
+      if (exactName.length === 1) {
+        matches = exactName;
+      }
     }
     if (variant.family === 'spray' && (matches.length > 1 || (boundId && matches.length !== 1))) {
       blockers.push(`${variant.id}: binding is missing, ambiguous, or has another board configuration`);
@@ -1058,7 +1176,7 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
           },
         });
         options.checkpoint.boards[variant.id] = { uuid: created.createBoard.uuid, expectedCatalogueName: name };
-        if (catalogueSelection?.sourcePublicBoardIds.length)
+        if (catalogueSelection?.sourcePublicBoardIds.length) {
           options.checkpoint.catalogueSourceBoardIds = {
             ...options.checkpoint.catalogueSourceBoardIds,
             [variant.id]: [
@@ -1068,17 +1186,20 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
               ]),
             ],
           };
+        }
       }
       options.saveCheckpoint(options.checkpoint);
       owned = await listOwnedBoards(options);
       board = owned.find((candidate) => candidate.uuid === options.checkpoint.boards[variant.id].uuid)!;
-      if (!board || board.ownerId !== options.accountUserId || !boardMatchesConfig(board, variant))
+      if (!board || board.ownerId !== options.accountUserId || !boardMatchesConfig(board, variant)) {
         throw new Error(`${variant.id}: created board failed ownership/configuration verification`);
-      if (variant.family !== 'spray' && (board.canEdit !== true || board.isPublic !== false || board.name !== name))
+      }
+      if (variant.family !== 'spray' && (board.canEdit !== true || board.isPublic !== false || board.name !== name)) {
         throw new Error(
           catalogueBoardProof(variant, board, options.accountUserId) +
             `, nameMatchesExpected=${board.name === name}; newly created QA board failed private/editable/name verification`,
         );
+      }
       walls = (await options.transport.request<{ mySprayWalls: Wall[] }>(GET_MY_SPRAY_WALLS)).mySprayWalls;
     }
     if (variant.family !== 'spray' && options.apply) {
@@ -1087,13 +1208,15 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
       const previousSources = options.checkpoint.catalogueSourceBoardIds?.[variant.id] ?? [];
       const sources = [...new Set([...previousSources, ...(catalogueSelection?.sourcePublicBoardIds ?? [])])].sort();
       options.checkpoint.boards[variant.id] = { uuid: board.uuid };
-      if (sources.length)
+      if (sources.length) {
         options.checkpoint.catalogueSourceBoardIds = {
           ...options.checkpoint.catalogueSourceBoardIds,
           [variant.id]: sources,
         };
-      if (pendingName || previousId !== board.uuid || sources.join(',') !== previousSources.join(','))
+      }
+      if (pendingName || previousId !== board.uuid || sources.join(',') !== previousSources.join(',')) {
         options.saveCheckpoint(options.checkpoint);
+      }
     }
     if (variant.family === 'spray') {
       const wall = walls.find(
@@ -1148,7 +1271,9 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
       boardReadyText[variant.id] = labels['en-US'];
       boardReadyTextByLocale[variant.id] = labels;
       boardHeroModes[variant.id] = 'wall-editor';
-    } else blockers.push(`${variant.id}: no published, drawable real climb returned by SearchClimbs`);
+    } else {
+      blockers.push(`${variant.id}: no published, drawable real climb returned by SearchClimbs`);
+    }
   }
   const heroClimbs: Record<string, CppHeroClimb> = {};
   for (const trio of [page.heroBoards, page.otherBoards]) {
@@ -1165,9 +1290,11 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
           ]
         : [];
     });
-    if (!sources.length) continue;
+    if (!sources.length) {
+      continue;
+    }
     const chosen = selectCppHeroClimbs(sources);
-    if (!chosen)
+    if (!chosen) {
       blockers.push(
         sources.some(
           (source) =>
@@ -1179,27 +1306,31 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
           ? `${options.target}: primary first ten real climbs have no benchmark at the captured angle; benchmark marketing requires verified evidence`
           : `${options.target}: first ten real climbs do not contain distinct drawable trio titles; no hero selection invented`,
       );
-    else Object.assign(heroClimbs, chosen);
+    } else {
+      Object.assign(heroClimbs, chosen);
+    }
   }
   const primary = selected.get(page.primaryBoard.id);
   let scenario: ScreenshotCaptureScenario | undefined;
   if (primary) {
     const namedProblem = await verifyNamedSessionBoard(options, primary, page.primaryBoard);
-    if (namedProblem)
+    if (namedProblem) {
       return {
         target: options.target,
         boards: [],
         actions,
         blockers: [...blockers, `${options.target}: ${namedProblem}; session and logbook untouched`],
       };
+    }
   }
   if (primary && climbsByBoard.get(primary.uuid)?.length) {
     const climbs = climbsByBoard.get(primary.uuid)!;
     let logbook = await readCppLogbookAscent(options, primary);
     let ascent = logbook.ascent;
     const loadedDemoTick = options.checkpoint.demoTicks?.[options.target];
-    if (ascent && ascent.uuid === loadedDemoTick && !(await demoTickPrivacyVerified(options, loadedDemoTick)))
+    if (ascent && ascent.uuid === loadedDemoTick && !(await demoTickPrivacyVerified(options, loadedDemoTick))) {
       blockers.push(`${options.target}: private demo tick policy could not be verified; checkpoint retained`);
+    }
     if (!ascent && options.apply && options.seedDemoContent && logbook.primaryEntries.length === 0) {
       const privacy = await options.transport.request<{
         privacySettings?: { privacyRevision?: unknown } | null;
@@ -1212,9 +1343,9 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
         !Number.isSafeInteger(privacyRevision) ||
         privacyRevision < 0 ||
         privacyRevision > MAX_PRIVACY_REVISION
-      )
+      ) {
         blockers.push(`${options.target}: invalid privacy revision; no demo tick was saved`);
-      else {
+      } else {
         const previousDemoTick = options.checkpoint.demoTicks?.[options.target];
         const tickUuid = previousDemoTick ?? randomUUID();
         options.checkpoint.demoTicks = { ...options.checkpoint.demoTicks, [options.target]: tickUuid };
@@ -1238,9 +1369,9 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
             privacy: { audience: 'only_me', privacyRevision },
           },
         });
-        if (!(await demoTickPrivacyVerified(options, tickUuid)))
+        if (!(await demoTickPrivacyVerified(options, tickUuid))) {
           blockers.push(`${options.target}: private demo tick policy could not be verified; checkpoint retained`);
-        else {
+        } else {
           logbook = await readCppLogbookAscent(options, primary);
           ascent = logbook.ascent;
           actions.push(
@@ -1321,7 +1452,9 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
         actions.push(
           `${options.target}: replaced checkpoint ${replacement.reason} session ${replacement.sessionId} with private permanent session ${sessionId}; previous record unchanged`,
         );
-      } else actions.push(`${options.target}: created a real private permanent session ${sessionId}`);
+      } else {
+        actions.push(`${options.target}: created a real private permanent session ${sessionId}`);
+      }
       options.saveCheckpoint(options.checkpoint);
       // The HTTP create response echoes inputs; verify persisted values instead.
       const binding = await readSessionBinding(options, sessionId);
@@ -1359,17 +1492,21 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
           item.climb.layoutId === primary.layoutId &&
           item.climb.frames,
       );
-      if (!queued)
+      if (!queued) {
         blockers.push(
           `${options.target}: actual shared session queue has no drawable primary-board climb; unrelated queues were preserved`,
         );
-      else queueClimbName = queued.climb.name;
-    } else if (sessionId)
+      } else {
+        queueClimbName = queued.climb.name;
+      }
+    } else if (sessionId) {
       blockers.push(
         `${options.target}: persistent WebSocket queue verification requires --apply; read-only discovery does not change session membership`,
       );
-    if (!sessionId && !rejectedSession)
+    }
+    if (!sessionId && !rejectedSession) {
       blockers.push(`${options.target}: no self-hosted primary-board session; creation requires --apply`);
+    }
     const firstClimb = climbs[0].name;
     const makeScene = (
       readyText: string,
@@ -1416,9 +1553,9 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
           '',
         ),
       });
-      if (!Number.isSafeInteger(counted.searchClimbs.totalCount) || counted.searchClimbs.totalCount < 1)
+      if (!Number.isSafeInteger(counted.searchClimbs.totalCount) || counted.searchClimbs.totalCount < 1) {
         blockers.push(`${options.target}: selected real grade rail bounds have no verified positive API count`);
-      else
+      } else {
         scenes.search.gradeFilter = {
           minLabel: lower.label,
           ...(upper !== lower ? { maxLabel: upper.label } : {}),
@@ -1426,7 +1563,10 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
           maxGradeId: upper.maxGradeId,
           expectedCount: counted.searchClimbs.totalCount,
         };
-    } else blockers.push(`${options.target}: genuine primary climb grades do not match available grade rail stops`);
+      }
+    } else {
+      blockers.push(`${options.target}: genuine primary climb grades do not match available grade rail stops`);
+    }
     if (options.target === 'spray') {
       const projects = await options.transport.request<{ smartPlaylist: { climbs: ClimbInput[] } }>(
         GET_SMART_PLAYLIST,
@@ -1446,7 +1586,9 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
       const project = projects.smartPlaylist.climbs.find(
         (climb) => climb.name?.trim() && climb.layoutId === primary.layoutId && climb.boardType === primary.boardType,
       );
-      if (!project) blockers.push('spray: no real project in the primary-wall smart playlist');
+      if (!project) {
+        blockers.push('spray: no real project in the primary-wall smart playlist');
+      }
       const settingLabels = localized('climbs', 'mobile.create.header.newClimb');
       scenes.led = makeScene(settingLabels['en-US'], settingLabels);
       scenes.status = { ...makeScene(project?.name ?? ''), ...(project ? { climbId: project.uuid } : {}) };
@@ -1454,11 +1596,12 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
       scenes.island = makeScene(holdLabels['en-US'], holdLabels);
     }
     const accessoryClimb = selectCppAccessoryClimb(primary, climbs, scenes.status.climbId!);
-    if (!accessoryClimb)
+    if (!accessoryClimb) {
       blockers.push(
         `${options.target}: first ten genuine primary-board climbs contain no different drawable accessory preview; no selection invented`,
       );
-    if (!blockers.length && sessionId)
+    }
+    if (!blockers.length && sessionId) {
       scenario = {
         sharedSessionId: sessionId,
         boards: variants.map((variant) => selected.get(variant.id)!.name),
@@ -1476,6 +1619,7 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
           boardReadyTextByLocale,
         },
       };
+    }
   }
   return {
     target: options.target,
@@ -1521,8 +1665,9 @@ export function queueClimb(climb: ClimbInput): ClimbInput {
       (field) => typeof field !== 'string',
     ) ||
     ![angle, ascensionist_count, stars].every(Number.isFinite)
-  )
+  ) {
     throw new Error('Catalogue climb cannot satisfy the actual ClimbInput contract; refusing invented fields');
+  }
   return {
     uuid,
     name,
@@ -1568,11 +1713,18 @@ export function classifyBootstrapGraphqlError(error: BootstrapGraphqlError): str
     'INTERNAL_SERVER_ERROR',
     'RATE_LIMITED',
   ]);
-  if (error.extensions?.code && knownCodes.has(error.extensions.code)) return error.extensions.code;
-  if (error.message === 'Authentication required to perform this operation') return 'AUTHENTICATION_REQUIRED';
-  if (/^Invalid (?:input|createSession input):/.test(error.message ?? '')) return 'INVALID_INPUT';
-  if (/^(?:Cannot query field|Unknown argument|Unknown type|Variable .* got invalid value)/.test(error.message ?? ''))
+  if (error.extensions?.code && knownCodes.has(error.extensions.code)) {
+    return error.extensions.code;
+  }
+  if (error.message === 'Authentication required to perform this operation') {
+    return 'AUTHENTICATION_REQUIRED';
+  }
+  if (/^Invalid (?:input|createSession input):/.test(error.message ?? '')) {
+    return 'INVALID_INPUT';
+  }
+  if (/^(?:Cannot query field|Unknown argument|Unknown type|Variable .* got invalid value)/.test(error.message ?? '')) {
     return 'GRAPHQL_VALIDATION_FAILED';
+  }
   return 'GRAPHQL_ERROR';
 }
 
@@ -1589,11 +1741,17 @@ export async function createTransport(
     body: JSON.stringify({ email, password }),
     signal: AbortSignal.timeout(30_000),
   });
-  if (!auth.ok) throw new Error(`Screenshot-account authentication failed (HTTP ${auth.status})`);
+  if (!auth.ok) {
+    throw new Error(`Screenshot-account authentication failed (HTTP ${auth.status})`);
+  }
   const authenticated = (await auth.json()) as { jwt?: string };
-  if (!authenticated.jwt) throw new Error('Native login did not return a JWT');
+  if (!authenticated.jwt) {
+    throw new Error('Native login did not return a JWT');
+  }
   const claims = JSON.parse(Buffer.from(authenticated.jwt.split('.')[1], 'base64url').toString()) as { sub?: string };
-  if (!claims.sub) throw new Error('Native login did not identify the screenshot account');
+  if (!claims.sub) {
+    throw new Error('Native login did not identify the screenshot account');
+  }
   const jwt = authenticated.jwt;
   const transport: BootstrapTransport = {
     async request<T>(query: string, variables = {}): Promise<T> {
@@ -1605,10 +1763,11 @@ export async function createTransport(
         signal: AbortSignal.timeout(60_000),
       });
       const body = (await response.json()) as { data?: T; errors?: BootstrapGraphqlError[] };
-      if (!response.ok || body.errors?.length || !body.data)
+      if (!response.ok || body.errors?.length || !body.data) {
         throw new Error(
           `CPP bootstrap ${operationName} failed (${response.status}, ${body.errors?.map(classifyBootstrapGraphqlError).join(',') ?? 'missing data'}); no credentials or server payload logged`,
         );
+      }
       return body.data;
     },
     async upload(wallUuid, bytes, filename) {
@@ -1622,13 +1781,16 @@ export async function createTransport(
         signal: AbortSignal.timeout(120_000),
       });
       const uploaded = (await response.json()) as { success?: boolean; photoId?: string };
-      if (!response.ok || !uploaded.success || !uploaded.photoId)
+      if (!response.ok || !uploaded.success || !uploaded.photoId) {
         throw new Error(`CPP original-photo upload failed (HTTP ${response.status})`);
+      }
       return { photoId: uploaded.photoId };
     },
     async bytes(url) {
       const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-      if (!response.ok) throw new Error(`CPP real wall photo unavailable (HTTP ${response.status})`);
+      if (!response.ok) {
+        throw new Error(`CPP real wall photo unavailable (HTTP ${response.status})`);
+      }
       return Buffer.from(await response.arrayBuffer());
     },
     async join(variables) {
@@ -1672,14 +1834,15 @@ export async function createTransport(
                   payload: { query: JOIN_SESSION, variables: joinIdentity },
                 }),
               );
-            } else if (message.type === 'ping') socket.send(JSON.stringify({ type: 'pong' }));
-            else if (message.type === 'error' || message.payload?.errors?.length) {
+            } else if (message.type === 'ping') {
+              socket.send(JSON.stringify({ type: 'pong' }));
+            } else if (message.type === 'error' || message.payload?.errors?.length) {
               clearTimeout(timer);
               socket.close();
               reject(new Error('CPP real session operation failed'));
-            } else if (message.type === 'next')
+            } else if (message.type === 'next') {
               snapshot = message.payload?.data?.joinSession?.queueState ?? message.payload?.data?.setQueue;
-            else if (message.type === 'complete' && message.id === phase) {
+            } else if (message.type === 'complete' && message.id === phase) {
               if (!snapshot) {
                 clearTimeout(timer);
                 socket.close();
@@ -1720,10 +1883,11 @@ export async function createTransport(
     },
   };
   const authenticatedProfile = await transport.request<{ profile: { id: string } | null }>(CPP_BOOTSTRAP_PROFILE_QUERY);
-  if (!authenticatedProfile.profile || authenticatedProfile.profile.id !== claims.sub)
+  if (!authenticatedProfile.profile || authenticatedProfile.profile.id !== claims.sub) {
     throw new Error(
       'CPP bootstrap HTTP_AUTHENTICATION_FAILED: native login succeeded, but the authenticated GraphQL profile does not identify that same account',
     );
+  }
   return { transport, accountUserId: claims.sub };
 }
 
@@ -1747,8 +1911,9 @@ export function resolveBootstrapUpstream(upstreamOverride?: string): string {
     parsedUpstream.pathname !== '/' ||
     !['https:', 'http:'].includes(parsedUpstream.protocol) ||
     (parsedUpstream.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(parsedUpstream.hostname))
-  )
+  ) {
     throw new Error(invalidOrigin);
+  }
   return parsedUpstream.origin;
 }
 
@@ -1768,7 +1933,9 @@ async function main(): Promise<void> {
       continue;
     }
     if (args[index] === '--apply') {
-      if (apply) throw new Error('Duplicate --apply');
+      if (apply) {
+        throw new Error('Duplicate --apply');
+      }
       apply = true;
       continue;
     }
@@ -1779,23 +1946,28 @@ async function main(): Promise<void> {
       !argument ||
       argument.startsWith('--') ||
       flags.has(flag)
-    )
+    ) {
       throw new Error(
         'Usage: vp exec tsx scripts/bootstrap-cpp-scenario.ts --target kilter|tension|moonboard|spray [--apply] [--upstream https://backend] [--out scenario.json] [--checkpoint state.json] [--bindings board-id-to-uuid.json]',
       );
+    }
     flags.set(flag, argument);
   }
-  if ((seedDemoContent || acceptSourceBindings) && !apply)
+  if ((seedDemoContent || acceptSourceBindings) && !apply) {
     throw new Error('Demo writes and accepted source binding require --apply');
+  }
   const target = flags.get('--target');
-  if (!isCppTarget(target)) throw new Error('--target must identify exactly one CPP');
+  if (!isCppTarget(target)) {
+    throw new Error('--target must identify exactly one CPP');
+  }
   const upstream = resolveBootstrapUpstream(flags.get('--upstream'));
   const email = process.env.SCREENSHOT_USER_EMAIL;
   const password = process.env.SCREENSHOT_USER_PASSWORD;
-  if (!email || !password)
+  if (!email || !password) {
     throw new Error(
       'SCREENSHOT_USER_EMAIL and SCREENSHOT_USER_PASSWORD must identify the dedicated screenshot account',
     );
+  }
   const { transport, accountUserId } = await createTransport(upstream, email, password);
   const checkpointPath = resolve(flags.get('--checkpoint') ?? '.boardsesh/cpp-seed-state.json');
   const checkpoint: BootstrapCheckpoint = existsSync(checkpointPath)
@@ -1807,8 +1979,9 @@ async function main(): Promise<void> {
   const acceptedSourcePhotoSha256 = flags.has('--accepted-source-hashes')
     ? (JSON.parse(readFileSync(resolve(flags.get('--accepted-source-hashes')!), 'utf8')) as Record<string, string>)
     : undefined;
-  if (acceptSourceBindings && (!bindings || !acceptedSourcePhotoSha256))
+  if (acceptSourceBindings && (!bindings || !acceptedSourcePhotoSha256)) {
     throw new Error('--accept-source-bindings requires explicit --bindings and --accepted-source-hashes');
+  }
   const result = await bootstrapCppScenario({
     target,
     upstream,
@@ -1846,11 +2019,14 @@ async function main(): Promise<void> {
     writeFileSync(output, `${JSON.stringify(result.scenario, null, 2)}\n`);
     console.log(`[cpp-bootstrap] Real scenario written: ${output}`);
   }
-  if (result.blockers.length) process.exitCode = 1;
+  if (result.blockers.length) {
+    process.exitCode = 1;
+  }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   void main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : 'CPP bootstrap failed');
     process.exitCode = 1;
   });
+}

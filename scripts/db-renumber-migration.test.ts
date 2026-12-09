@@ -222,7 +222,9 @@ describe('parseArgs', () => {
 function sliceWorkflowJob(workflowSource: string, jobName: string): string {
   const jobMarker = `\n  ${jobName}:\n`;
   const jobStart = workflowSource.indexOf(jobMarker);
-  if (jobStart === -1) return '';
+  if (jobStart === -1) {
+    return '';
+  }
 
   const jobContentStart = jobStart + jobMarker.length;
   const nextSiblingOffset = workflowSource.slice(jobContentStart).search(/\n  [A-Za-z_][A-Za-z0-9_-]*:\n/);
@@ -248,7 +250,9 @@ const PROOF_STEP_NAMES = [
 function sliceWorkflowStep(jobSource: string, stepName: string): string {
   const stepMarker = `\n      - name: ${stepName}\n`;
   const stepStart = jobSource.indexOf(stepMarker);
-  if (stepStart === -1) return '';
+  if (stepStart === -1) {
+    return '';
+  }
 
   const stepContentStart = stepStart + stepMarker.length;
   const nextStepOffset = jobSource.slice(stepContentStart).search(/\n      - /);
@@ -262,7 +266,9 @@ function normalizedWorkflowConditions(workflowSource: string, indentation: numbe
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const conditionMatch = lines[lineIndex]?.match(/^( *)(?:if|'if'|"if"):\s*(.*)$/);
-    if (!conditionMatch || conditionMatch[1]?.length !== indentation) continue;
+    if (!conditionMatch || conditionMatch[1]?.length !== indentation) {
+      continue;
+    }
 
     const rawCondition = conditionMatch[2]?.trim() ?? '';
     if (!/^[>|][+-]?$/.test(rawCondition)) {
@@ -274,7 +280,9 @@ function normalizedWorkflowConditions(workflowSource: string, indentation: numbe
     for (let foldedLineIndex = lineIndex + 1; foldedLineIndex < lines.length; foldedLineIndex += 1) {
       const foldedLine = lines[foldedLineIndex] ?? '';
       const foldedIndentation = foldedLine.match(/^ */)?.[0].length ?? 0;
-      if (foldedLine.trim().length > 0 && foldedIndentation <= indentation) break;
+      if (foldedLine.trim().length > 0 && foldedIndentation <= indentation) {
+        break;
+      }
       foldedLines.push(foldedLine.trim());
       lineIndex = foldedLineIndex;
     }
@@ -290,7 +298,9 @@ const CONTINUE_ON_ERROR = /^\s*(?:continue-on-error|'continue-on-error'|"continu
 function renumberJobContractViolations(renumberJobSource: string): string[] {
   const violations: string[] = [];
   const bundleStepStart = renumberJobSource.indexOf(`\n      - name: ${BUNDLE_STEP_NAME}\n`);
-  if (bundleStepStart === -1) violations.push('bundle step is missing');
+  if (bundleStepStart === -1) {
+    violations.push('bundle step is missing');
+  }
 
   for (const proofStepName of PROOF_STEP_NAMES) {
     const proofStepStart = renumberJobSource.indexOf(`\n      - name: ${proofStepName}\n`);
@@ -306,9 +316,13 @@ function renumberJobContractViolations(renumberJobSource: string): string[] {
     if (proofConditions.length !== 1 || proofConditions[0] !== EXPECTED_PROOF_STEP_CONDITION) {
       violations.push(`${proofStepName} condition changed`);
     }
-    if (CONTINUE_ON_ERROR.test(proofStep)) violations.push(`${proofStepName} permits continue-on-error`);
+    if (CONTINUE_ON_ERROR.test(proofStep)) {
+      violations.push(`${proofStepName} permits continue-on-error`);
+    }
   }
-  if (CONTINUE_ON_ERROR.test(renumberJobSource)) violations.push('renumber job permits continue-on-error');
+  if (CONTINUE_ON_ERROR.test(renumberJobSource)) {
+    violations.push('renumber job permits continue-on-error');
+  }
   if (/secrets\.|create-github-app-token|GH_APP_TOKEN|git push/.test(renumberJobSource)) {
     violations.push('renumber job can reach a secret or push');
   }
@@ -331,11 +345,14 @@ function pushJobContractViolations(pushJobSource: string): string[] {
     violations.push('force-push condition changed');
   }
   const recheckStart = pushJobSource.indexOf(`\n      - name: ${RECHECK_STEP_NAME}\n`);
-  if (recheckStart === -1) violations.push(`${RECHECK_STEP_NAME} is missing`);
-  else if (pushStepStart !== -1 && recheckStart >= pushStepStart) {
+  if (recheckStart === -1) {
+    violations.push(`${RECHECK_STEP_NAME} is missing`);
+  } else if (pushStepStart !== -1 && recheckStart >= pushStepStart) {
     violations.push(`${RECHECK_STEP_NAME} does not precede force-push`);
   }
-  if (CONTINUE_ON_ERROR.test(pushJobSource)) violations.push('push job permits continue-on-error');
+  if (CONTINUE_ON_ERROR.test(pushJobSource)) {
+    violations.push('push job permits continue-on-error');
+  }
   // Nothing PR-controlled may execute on the runner that holds the App token.
   if (
     /vp install|vp exec|vp run|node --import|setup-vp|ref: \$\{\{ needs\.gate\.outputs\.branch \}\}/.test(pushJobSource)
@@ -415,7 +432,9 @@ describe('workflow trust boundaries', () => {
   it('pins every action on the token-bearing push runner to a commit SHA', () => {
     const uses = [...pushJob.matchAll(/uses: (\S+)/g)].map(([, action]) => action);
     expect(uses.length).toBeGreaterThan(3);
-    for (const action of uses) expect(action).toMatch(/@[0-9a-f]{40}$/);
+    for (const action of uses) {
+      expect(action).toMatch(/@[0-9a-f]{40}$/);
+    }
   });
 
   it('accepts only a positive PR number', () => {

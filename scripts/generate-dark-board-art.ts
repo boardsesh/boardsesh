@@ -164,7 +164,9 @@ const ART_GROUPS: readonly ArtGroup[] = [
 /** Insert a `thumbs/` segment before the filename, matching manifestKeyForVariant(). */
 function thumbSibling(relativePath: string): string {
   const lastSlash = relativePath.lastIndexOf('/');
-  if (lastSlash < 0) return `thumbs/${relativePath}`;
+  if (lastSlash < 0) {
+    return `thumbs/${relativePath}`;
+  }
   return `${relativePath.slice(0, lastSlash)}/thumbs/${relativePath.slice(lastSlash + 1)}`;
 }
 
@@ -174,7 +176,9 @@ function expandSources(sources: readonly string[]): string[] {
   for (const source of sources) {
     expanded.push(source);
     const thumb = thumbSibling(source);
-    if (existsSync(path.join(IMAGES_DIR, thumb))) expanded.push(thumb);
+    if (existsSync(path.join(IMAGES_DIR, thumb))) {
+      expanded.push(thumb);
+    }
   }
   return expanded;
 }
@@ -205,7 +209,9 @@ async function renderDarkVariant(absoluteSource: string, transform: Transform): 
         };
 
   for (let offset = 0; offset < data.length; offset += 4) {
-    if (data[offset + 3] === 0) continue;
+    if (data[offset + 3] === 0) {
+      continue;
+    }
     data[offset] = mapChannel(data[offset]);
     data[offset + 1] = mapChannel(data[offset + 1]);
     data[offset + 2] = mapChannel(data[offset + 2]);
@@ -233,7 +239,9 @@ async function main(): Promise<void> {
       const rendered = await renderDarkVariant(absoluteSource, group.transform);
 
       const existing = existsSync(absoluteTarget) ? await readFile(absoluteTarget) : null;
-      if (existing?.equals(rendered)) continue;
+      if (existing?.equals(rendered)) {
+        continue;
+      }
 
       if (checkOnly) {
         stale.push(relativeTarget);

@@ -159,7 +159,9 @@ const OPEN_H1_TAG = /<h1[\s>]/i;
 function expectJsonBody(response: SmokeResponse): { payload: Record<string, unknown> } | string {
   try {
     const parsed: unknown = JSON.parse(response.body);
-    if (typeof parsed !== 'object' || parsed === null) return `payload is not a JSON object: ${typeof parsed}`;
+    if (typeof parsed !== 'object' || parsed === null) {
+      return `payload is not a JSON object: ${typeof parsed}`;
+    }
     return { payload: parsed as Record<string, unknown> };
   } catch {
     return `payload is not valid JSON: ${response.body.slice(0, 120)}`;
@@ -233,7 +235,9 @@ function expectClimbShardCacheControl(response: SmokeResponse): string | null {
   const names = cacheControlDirectives(header);
 
   const missing = REQUIRED_CLIMB_CACHE_DIRECTIVES.filter((directive) => !names.includes(directive));
-  if (missing.length > 0) return `expected cache-control to carry ${missing.join(' and ')}, got "${header}"`;
+  if (missing.length > 0) {
+    return `expected cache-control to carry ${missing.join(' and ')}, got "${header}"`;
+  }
 
   const unexpected = names.filter((name) => !(REQUIRED_CLIMB_CACHE_DIRECTIVES as readonly string[]).includes(name));
   return unexpected.length === 0
@@ -401,9 +405,13 @@ export const WWW_CHECKS: SmokeCheck[] = [
     stopSuiteOnFailure: true,
     assert: (response, env) => {
       const failure = firstFailure(expectStatus(response, 200), expectContentType(response, 'application/json'));
-      if (failure) return failure;
+      if (failure) {
+        return failure;
+      }
       const parsed = expectJsonBody(response);
-      if (typeof parsed === 'string') return parsed;
+      if (typeof parsed === 'string') {
+        return parsed;
+      }
 
       const expectedDeploymentId = env?.SMOKE_EXPECTED_DEPLOYMENT_ID?.trim();
       if (!expectedDeploymentId) {
@@ -483,7 +491,9 @@ export const WWW_CHECKS: SmokeCheck[] = [
         expectContentType(response, 'xml'),
         expectBodyContains(response, '<sitemapindex', '<sitemapindex> root element'),
       );
-      if (structural) return structural;
+      if (structural) {
+        return structural;
+      }
 
       const declared = declaredDegradedShards(response);
       // A climbs entry with no source header is the half-enabled shape: the
@@ -496,7 +506,9 @@ export const WWW_CHECKS: SmokeCheck[] = [
         climbsPublished && !declared.includes('climbs') && !response.headers[SITEMAP_CLIMBS_SOURCE_HEADER]
           ? `index published ${CLIMB_SITEMAP_PATH_PREFIX} entries without a ${SITEMAP_CLIMBS_SOURCE_HEADER} header`
           : null;
-      if (sourceFailure) return sourceFailure;
+      if (sourceFailure) {
+        return sourceFailure;
+      }
 
       const unexcused = missingRequiredShards(response).filter(
         (shard) => !shard.degradable || !declared.includes(shard.id),
@@ -617,9 +629,13 @@ export const WWW_CHECKS: SmokeCheck[] = [
     // waves through.
     assert: (response) => {
       const failure = firstFailure(expectStatus(response, 200), expectContentType(response, 'application/json'));
-      if (failure) return failure;
+      if (failure) {
+        return failure;
+      }
       const parsed = expectJsonBody(response);
-      if (typeof parsed === 'string') return parsed;
+      if (typeof parsed === 'string') {
+        return parsed;
+      }
       return 'error' in parsed.payload ? `session endpoint returned an error: ${String(parsed.payload.error)}` : null;
     },
   },
@@ -631,9 +647,13 @@ export const WWW_CHECKS: SmokeCheck[] = [
     // watching a kiosk to report it.
     assert: (response) => {
       const failure = firstFailure(expectStatus(response, 200), expectContentType(response, 'application/json'));
-      if (failure) return failure;
+      if (failure) {
+        return failure;
+      }
       const parsed = expectJsonBody(response);
-      if (typeof parsed === 'string') return parsed;
+      if (typeof parsed === 'string') {
+        return parsed;
+      }
       return 'authenticated' in parsed.payload ? null : 'payload has no `authenticated` field';
     },
   },
@@ -659,9 +679,13 @@ export const FIXTURE_PATHS: Record<string, (value: string) => string> = {
 };
 
 function resolvePath(check: SmokeCheck, env: NodeJS.ProcessEnv): string | null {
-  if (!check.fixtureEnvVar) return check.path;
+  if (!check.fixtureEnvVar) {
+    return check.path;
+  }
   const fixtureValue = env[check.fixtureEnvVar];
-  if (!fixtureValue) return null;
+  if (!fixtureValue) {
+    return null;
+  }
   const buildPath = FIXTURE_PATHS[check.fixtureEnvVar];
   return buildPath ? buildPath(fixtureValue) : null;
 }
@@ -758,7 +782,9 @@ async function runCheck(check: SmokeCheck, baseUrl: string, env: NodeJS.ProcessE
         });
       if (failure === null) {
         const degradation = check.degradation?.(response) ?? null;
-        if (degradation === null) return { name: check.name, state: 'pass', detail: path };
+        if (degradation === null) {
+          return { name: check.name, state: 'pass', detail: path };
+        }
         lastDegradation = degradation;
         attempts.push('degraded');
         detail = degradation;
@@ -786,9 +812,13 @@ async function runCheck(check: SmokeCheck, baseUrl: string, env: NodeJS.ProcessE
 /** `--base` is the only override — one documented way to point this elsewhere. */
 export function parseBaseUrl(argv: string[]): string {
   const flagIndex = argv.indexOf('--base');
-  if (flagIndex === -1) return DEFAULT_BASE_URL;
+  if (flagIndex === -1) {
+    return DEFAULT_BASE_URL;
+  }
   const value = argv[flagIndex + 1];
-  if (!value) throw new Error('--base needs a URL');
+  if (!value) {
+    throw new Error('--base needs a URL');
+  }
   // Validate here rather than letting a typo surface three retries deep as a
   // fetch error that reads like the site is down.
   try {
@@ -835,7 +865,9 @@ async function main(): Promise<void> {
   for (const failure of failures) {
     console.log(`::error::production smoke failed: ${failure.name} — ${failure.detail}`);
   }
-  if (failures.length > 0) process.exit(1);
+  if (failures.length > 0) {
+    process.exit(1);
+  }
 }
 
 // Only run when invoked directly, so the test can import the check table.

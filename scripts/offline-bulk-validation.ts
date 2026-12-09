@@ -87,19 +87,26 @@ export type BulkValidationInput = {
 };
 
 function record(input: unknown, location: string, allowedKeys: readonly string[]): Record<string, unknown> {
-  if (input === null || typeof input !== 'object' || Array.isArray(input))
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error(`${location}: expected object`);
+  }
   for (const key of Object.keys(input)) {
-    if (!allowedKeys.includes(key)) throw new Error(`${location}.${key}: unexpected field`);
+    if (!allowedKeys.includes(key)) {
+      throw new Error(`${location}.${key}: unexpected field`);
+    }
   }
   return input as Record<string, unknown>;
 }
 function string(input: unknown, location: string): string {
-  if (typeof input !== 'string' || input.trim() === '') throw new Error(`${location}: expected nonempty string`);
+  if (typeof input !== 'string' || input.trim() === '') {
+    throw new Error(`${location}: expected nonempty string`);
+  }
   return input;
 }
 function boolean(input: unknown, location: string): boolean {
-  if (typeof input !== 'boolean') throw new Error(`${location}: expected boolean`);
+  if (typeof input !== 'boolean') {
+    throw new Error(`${location}: expected boolean`);
+  }
   return input;
 }
 function integer(input: unknown, location: string): number {
@@ -127,11 +134,15 @@ function enumeration<const Options extends readonly string[]>(
   location: string,
 ): Options[number] {
   const text = string(input, location);
-  if (!options.includes(text)) throw new Error(`${location}: expected ${options.join(', ')}`);
+  if (!options.includes(text)) {
+    throw new Error(`${location}: expected ${options.join(', ')}`);
+  }
   return text;
 }
 function array<T>(input: unknown, location: string, parse: (entry: unknown, location: string) => T): T[] {
-  if (!Array.isArray(input)) throw new Error(`${location}: expected array`);
+  if (!Array.isArray(input)) {
+    throw new Error(`${location}: expected array`);
+  }
   return input.map((entry: unknown, index: number) => parse(entry, `${location}[${index}]`));
 }
 const strings = (input: unknown, location: string): string[] => array(input, location, string);
@@ -153,7 +164,9 @@ export function parseOfflineBulkValidation(input: unknown): BulkValidationInput 
     'devices',
     'dependencies',
   ]);
-  if (root.schemaVersion !== 1) throw new Error('input.schemaVersion: expected 1');
+  if (root.schemaVersion !== 1) {
+    throw new Error('input.schemaVersion: expected 1');
+  }
   const triggers = [...AUTOMATIC_TRIGGERS, 'download-all'] as const;
   return {
     schemaVersion: 1,
@@ -332,8 +345,12 @@ export function exactBinomialLowerBound(successes: number, trials: number, alpha
   ) {
     throw new Error('Invalid binomial confidence inputs');
   }
-  if (successes === 0 || trials === 0) return 0;
-  if (successes === trials) return alpha ** (1 / trials);
+  if (successes === 0 || trials === 0) {
+    return 0;
+  }
+  if (successes === trials) {
+    return alpha ** (1 / trials);
+  }
   let logCombination = 0;
   for (let index = 1; index <= Math.min(successes, trials - successes); index++) {
     logCombination += Math.log(trials - index + 1) - Math.log(index);
@@ -352,8 +369,11 @@ export function exactBinomialLowerBound(successes: number, trials: number, alpha
   let upper = successes / trials;
   for (let iteration = 0; iteration < 70; iteration++) {
     const midpoint = (lower + upper) / 2;
-    if (upperTail(midpoint) < alpha) lower = midpoint;
-    else upper = midpoint;
+    if (upperTail(midpoint) < alpha) {
+      lower = midpoint;
+    } else {
+      upper = midpoint;
+    }
   }
   return (lower + upper) / 2;
 }
@@ -376,14 +396,18 @@ function completesInTime(
   observedThrough: number,
   releases: ReadonlyMap<string, Release>,
 ): boolean {
-  if (request.completedAt === undefined || !lifecycleReleaseMatches(request, request.completedReleaseId, releases))
+  if (request.completedAt === undefined || !lifecycleReleaseMatches(request, request.completedReleaseId, releases)) {
     return false;
-  if (request.outcome !== 'completed' && request.outcome !== 'already_available') return false;
+  }
+  if (request.outcome !== 'completed' && request.outcome !== 'already_available') {
+    return false;
+  }
   if (
     request.outcome === 'completed' &&
     (request.startedAt === undefined || !lifecycleReleaseMatches(request, request.startedReleaseId, releases))
-  )
+  ) {
     return false;
+  }
   const completed = Date.parse(request.completedAt);
   const requested = Date.parse(request.requestedAt);
   return (
@@ -395,8 +419,9 @@ function completesInTime(
 }
 function expectedRequests(requests: BulkValidationRequest[]): number {
   const batches = new Map<string, number>();
-  for (const request of requests)
+  for (const request of requests) {
     batches.set(request.batchId, Math.max(batches.get(request.batchId) ?? 0, request.requestedScopeCount));
+  }
   return [...batches.values()].reduce((total, count) => total + count, 0);
 }
 function cohortSummary(
@@ -515,16 +540,32 @@ export function evaluateOfflineBulkValidation(rawInput: unknown) {
   const start = Date.parse(input.enrollmentStart);
   const end = Date.parse(input.enrollmentEnd);
   const observedThrough = Date.parse(input.observedThrough);
-  if (input.evidenceType === 'synthetic') blockers.push('Synthetic evidence cannot authorize GO.');
-  if (Date.parse(input.preregisteredAt) >= start) blockers.push('Protocol must be preregistered before enrollment.');
-  if (start >= end) blockers.push('Enrollment window must have positive duration.');
-  if (observedThrough < end + FOLLOW_UP_MS) blockers.push('Seven-day follow-up after enrollment closes is incomplete.');
-  if (!input.sourceFiltersVerified) blockers.push('Production/native/internal-test/OTA source filters are unverified.');
-  if (!input.consentDeliveryCoverageDocumented) blockers.push('Consent and event-delivery coverage are undocumented.');
-  if (input.queryEvidence.length === 0) blockers.push('Exact query evidence is missing.');
+  if (input.evidenceType === 'synthetic') {
+    blockers.push('Synthetic evidence cannot authorize GO.');
+  }
+  if (Date.parse(input.preregisteredAt) >= start) {
+    blockers.push('Protocol must be preregistered before enrollment.');
+  }
+  if (start >= end) {
+    blockers.push('Enrollment window must have positive duration.');
+  }
+  if (observedThrough < end + FOLLOW_UP_MS) {
+    blockers.push('Seven-day follow-up after enrollment closes is incomplete.');
+  }
+  if (!input.sourceFiltersVerified) {
+    blockers.push('Production/native/internal-test/OTA source filters are unverified.');
+  }
+  if (!input.consentDeliveryCoverageDocumented) {
+    blockers.push('Consent and event-delivery coverage are undocumented.');
+  }
+  if (input.queryEvidence.length === 0) {
+    blockers.push('Exact query evidence is missing.');
+  }
   const releases = new Map<string, Release>();
   for (const release of input.releases) {
-    if (releases.has(release.id)) blockers.push(`Duplicate eligible release: ${release.id}.`);
+    if (releases.has(release.id)) {
+      blockers.push(`Duplicate eligible release: ${release.id}.`);
+    }
     releases.set(release.id, release);
   }
   const unique = new Map<string, BulkValidationRequest>();
@@ -532,7 +573,9 @@ export function evaluateOfflineBulkValidation(rawInput: unknown) {
     const earlier = unique.get(request.requestId);
     if (earlier !== undefined && JSON.stringify(earlier) !== JSON.stringify(request)) {
       blockers.push(`Conflicting observations for request ${request.requestId}.`);
-    } else unique.set(request.requestId, request);
+    } else {
+      unique.set(request.requestId, request);
+    }
   }
   const requested = [...unique.values()];
   const eligible: BulkValidationRequest[] = [];
@@ -548,21 +591,30 @@ export function evaluateOfflineBulkValidation(rawInput: unknown) {
       excludedUnknownRelease++;
       continue;
     }
-    if (request.requestedScopeCount === 0)
+    if (request.requestedScopeCount === 0) {
       blockers.push(`Request ${request.requestId}: requestedScopeCount must be positive.`);
+    }
     for (const [stage, at, executingReleaseId] of [
       ['started', request.startedAt, request.startedReleaseId],
       ['completed', request.completedAt, request.completedReleaseId],
     ] as const) {
-      if (at !== undefined && !lifecycleReleaseMatches(request, executingReleaseId, releases))
+      if (at !== undefined && !lifecycleReleaseMatches(request, executingReleaseId, releases)) {
         blockers.push(`Request ${request.requestId}: ${stage} release is missing, ineligible or on another platform.`);
+      }
     }
-    if (request.completedAt !== undefined && request.outcome !== 'completed' && request.outcome !== 'already_available')
+    if (
+      request.completedAt !== undefined &&
+      request.outcome !== 'completed' &&
+      request.outcome !== 'already_available'
+    ) {
       blockers.push(`Request ${request.requestId}: completed timestamp requires an explicit completion outcome.`);
-    if (request.outcome === 'completed' && request.startedAt === undefined)
+    }
+    if (request.outcome === 'completed' && request.startedAt === undefined) {
       blockers.push(`Request ${request.requestId}: fresh completion lacks Started coverage.`);
-    if (request.outcome === 'cancelled' && request.cancelledAt === undefined)
+    }
+    if (request.outcome === 'cancelled' && request.cancelledAt === undefined) {
       blockers.push(`Request ${request.requestId}: cancelled outcome lacks timestamp.`);
+    }
     for (const [stage, at] of [
       ['started', request.startedAt],
       ['completed', request.completedAt],
@@ -594,8 +646,9 @@ export function evaluateOfflineBulkValidation(rawInput: unknown) {
     ) {
       blockers.push(`Batch ${request.batchId}: inconsistent person, release or trigger.`);
     }
-    if (earlier.some((sibling) => sibling.scopeKey === request.scopeKey))
+    if (earlier.some((sibling) => sibling.scopeKey === request.scopeKey)) {
       blockers.push(`Batch ${request.batchId}: repeated scope with different request IDs.`);
+    }
     earlier.push(request);
     batches.set(request.batchId, earlier);
   }
@@ -603,8 +656,9 @@ export function evaluateOfflineBulkValidation(rawInput: unknown) {
     const counts = new Set(members.map((request) => request.requestedScopeCount));
     const expected = members[0].requestedScopeCount;
     const observed = new Set(members.map((request) => request.scopeKey)).size;
-    if (counts.size !== 1 || expected !== observed)
+    if (counts.size !== 1 || expected !== observed) {
       blockers.push(`Batch ${batchId}: requested-scope count disagrees with observed unique members.`);
+    }
   }
   for (const release of releases.values()) {
     if (
@@ -614,20 +668,24 @@ export function evaluateOfflineBulkValidation(rawInput: unknown) {
           request.trigger !== 'download-all' &&
           request.outcome !== 'already_available',
       )
-    )
+    ) {
       blockers.push(`Release ${release.id}: fresh automatic production evidence missing.`);
+    }
     if (
       !input.devices.some(
         (device) => device.releaseId === release.id && device.trigger !== 'download-all' && device.freshDownload,
       )
-    )
+    ) {
       blockers.push(`Release ${release.id}: fresh automatic device evidence missing.`);
+    }
   }
-  if (excludedUnknownRelease > 0)
+  if (excludedUnknownRelease > 0) {
     blockers.push(`${excludedUnknownRelease} enrolled requests lack eligible release attribution.`);
+  }
   const cohorts = PLATFORMS.flatMap((platform) => {
-    if (![...releases.values()].some((release) => release.platform === platform))
+    if (![...releases.values()].some((release) => release.platform === platform)) {
       blockers.push(`${platform}: eligible runtime and bundle identity missing.`);
+    }
     const platformRequests = eligible.filter((request) => releases.get(request.releaseId)?.platform === platform);
     return (['automatic', 'deliberate'] as const).map((cohort) => {
       const subset = platformRequests.filter((request) =>
@@ -636,19 +694,28 @@ export function evaluateOfflineBulkValidation(rawInput: unknown) {
       const summary = cohortSummary(subset, observedThrough, releases);
       const label = `${platform}/${cohort}`;
       if (cohort === 'automatic') {
-        if (summary.requested === 0) blockers.push(`${label}: no eligible requested scopes.`);
-        if (summary.immature > 0) blockers.push(`${label}: requests have insufficient follow-up.`);
-        if (summary.completionRate < OFFLINE_BULK_TARGETS.scopeCompletion)
+        if (summary.requested === 0) {
+          blockers.push(`${label}: no eligible requested scopes.`);
+        }
+        if (summary.immature > 0) {
+          blockers.push(`${label}: requests have insufficient follow-up.`);
+        }
+        if (summary.completionRate < OFFLINE_BULK_TARGETS.scopeCompletion) {
           blockers.push(`${label}: scope completion below 99%.`);
-        if (summary.allCompletedPeopleRate < OFFLINE_BULK_TARGETS.personCompletion)
+        }
+        if (summary.allCompletedPeopleRate < OFFLINE_BULK_TARGETS.personCompletion) {
           blockers.push(`${label}: every-scope person completion below 95%.`);
-        if (summary.scopeConfidenceLower < OFFLINE_BULK_TARGETS.scopeCompletion)
+        }
+        if (summary.scopeConfidenceLower < OFFLINE_BULK_TARGETS.scopeCompletion) {
           blockers.push(`${label}: scope confidence lower bound below 99%.`);
-        if (summary.personConfidenceLower < OFFLINE_BULK_TARGETS.personCompletion)
+        }
+        if (summary.personConfidenceLower < OFFLINE_BULK_TARGETS.personCompletion) {
           blockers.push(`${label}: person confidence lower bound below 95%.`);
+        }
         for (const trigger of AUTOMATIC_TRIGGERS) {
-          if (!subset.some((request) => request.trigger === trigger && request.outcome !== 'already_available'))
+          if (!subset.some((request) => request.trigger === trigger && request.outcome !== 'already_available')) {
             blockers.push(`${platform}: missing fresh production ${trigger} requests.`);
+          }
         }
         const batchScopes = new Map<string, Set<string>>();
         for (const request of subset) {
@@ -673,53 +740,72 @@ export function evaluateOfflineBulkValidation(rawInput: unknown) {
   for (const platform of PLATFORMS) {
     const devices = input.devices.filter((device) => releases.get(device.releaseId)?.platform === platform);
     for (const trigger of [...AUTOMATIC_TRIGGERS, 'download-all']) {
-      if (!devices.some((device) => device.trigger === trigger && (trigger === 'download-all' || device.freshDownload)))
+      if (
+        !devices.some((device) => device.trigger === trigger && (trigger === 'download-all' || device.freshDownload))
+      ) {
         blockers.push(`${platform}: missing ${trigger} device evidence.`);
+      }
     }
     const automatic = devices.filter((device) => device.trigger !== 'download-all');
-    if (!automatic.some((device) => device.heavyKilter && device.freshDownload && device.requestedScopeCount > 1))
+    if (!automatic.some((device) => device.heavyKilter && device.freshDownload && device.requestedScopeCount > 1)) {
       blockers.push(`${platform}: heavy Kilter bulk device evidence missing.`);
+    }
     if (!automatic.some((device) => device.cellular && device.freshDownload && device.requestedScopeCount > 1)) {
       blockers.push(`${platform}: fresh automatic bulk cellular evidence missing.`);
     }
     for (const scenario of ['foreground', 'background', 'relaunch', 'cellular'] as const) {
-      if (!automatic.some((device) => device.freshDownload && device[scenario]))
+      if (!automatic.some((device) => device.freshDownload && device[scenario])) {
         blockers.push(`${platform}: automatic ${scenario} device coverage missing.`);
+      }
     }
   }
   const deviceBatchIds = new Set<string>();
   for (const device of input.devices) {
-    if (deviceBatchIds.has(device.batchId))
+    if (deviceBatchIds.has(device.batchId)) {
       blockers.push(`Device batch ${device.batchId}: duplicate batch resource measurements.`);
+    }
     deviceBatchIds.add(device.batchId);
     const label = `Device batch ${device.batchId}`;
-    if (!releases.has(device.releaseId)) blockers.push(`${label}: unknown release.`);
-    if (device.completedScopeCount !== device.requestedScopeCount || device.offlineAvailableAfterRelaunch !== true)
+    if (!releases.has(device.releaseId)) {
+      blockers.push(`${label}: unknown release.`);
+    }
+    if (device.completedScopeCount !== device.requestedScopeCount || device.offlineAvailableAfterRelaunch !== true) {
       blockers.push(`${label}: every requested scope must complete and remain available offline after relaunch.`);
-    if (device.requestedScopeCount === 0) blockers.push(`${label}: no requested scopes.`);
-    if (device.cellular && device.freshDownload && device.cellularBytes === 0)
+    }
+    if (device.requestedScopeCount === 0) {
+      blockers.push(`${label}: no requested scopes.`);
+    }
+    if (device.cellular && device.freshDownload && device.cellularBytes === 0) {
       blockers.push(`${label}: fresh cellular download has no measured traffic.`);
-    if (device.evidence.length === 0) blockers.push(`${label}: raw measurement evidence missing.`);
-    if (!device.includesAllStorage || !device.includesRetries)
+    }
+    if (device.evidence.length === 0) {
+      blockers.push(`${label}: raw measurement evidence missing.`);
+    }
+    if (!device.includesAllStorage || !device.includesRetries) {
       blockers.push(`${label}: storage components or retry traffic omitted.`);
-    if (device.retainedBytes === null || device.retainedBytes > OFFLINE_BULK_TARGETS.retainedBytes)
+    }
+    if (device.retainedBytes === null || device.retainedBytes > OFFLINE_BULK_TARGETS.retainedBytes) {
       blockers.push(`${label}: retained storage unknown or above 2 GiB.`);
+    }
     if (
       device.peakBytes === null ||
       device.peakBytes > OFFLINE_BULK_TARGETS.peakBytes ||
       device.peakCoverage !== 'complete' ||
       device.peakSampleIntervalMs === null ||
       device.peakSampleIntervalMs <= 0
-    )
+    ) {
       blockers.push(`${label}: peak storage unknown, incompletely observed, or above 4 GiB.`);
-    if (device.peakBytes !== null && device.retainedBytes !== null && device.peakBytes < device.retainedBytes)
+    }
+    if (device.peakBytes !== null && device.retainedBytes !== null && device.peakBytes < device.retainedBytes) {
       blockers.push(`${label}: peak storage is below retained storage.`);
+    }
     if (
       device.cellular &&
       (device.cellularBytes === null ||
         (device.trigger !== 'download-all' && device.cellularBytes > OFFLINE_BULK_TARGETS.cellularBytes))
-    )
+    ) {
       blockers.push(`${label}: automatic cellular traffic unknown or above 500 MiB.`);
+    }
   }
   for (const issue of REQUIRED_DEPENDENCIES) {
     const dispositions = input.dependencies.filter((dependency) => dependency.issue === issue);
@@ -727,8 +813,9 @@ export function evaluateOfflineBulkValidation(rawInput: unknown) {
       dispositions.length !== 1 ||
       dispositions[0].disposition === 'unresolved' ||
       dispositions[0].evidence.length === 0
-    )
+    ) {
       blockers.push(`#${issue}: release-specific disposition and evidence required.`);
+    }
   }
   return {
     schemaVersion: 1,
@@ -762,8 +849,9 @@ export function evaluateOfflineBulkValidation(rawInput: unknown) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const [inputPath, outputPath, ...extra] = process.argv.slice(2);
-    if (!inputPath || !outputPath || extra.length > 0)
+    if (!inputPath || !outputPath || extra.length > 0) {
       throw new Error('Usage: vp exec tsx scripts/offline-bulk-validation.ts INPUT.json OUTPUT.json');
+    }
     const report = evaluateOfflineBulkValidation(JSON.parse(readFileSync(inputPath, 'utf8')) as unknown);
     writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`, { flag: 'wx' });
     process.stdout.write(`${report.decision}: ${report.blockers.length} blockers. Report: ${outputPath}\n`);

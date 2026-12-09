@@ -39,7 +39,9 @@ export function boardChips(summaries: readonly GymBoardSummary[] | null | undefi
     // advertises something a visitor cannot turn up and climb on. Ordering alone
     // would still render it (an unranked type sorts to the end, it does not
     // disappear).
-    if (!isCatalogueBoardType(boardType)) continue;
+    if (!isCatalogueBoardType(boardType)) {
+      continue;
+    }
     const angle = Number.isFinite(summary.angle) ? Math.round(summary.angle) : 0;
     const key = `${boardType}-${angle}`;
     if (!unique.has(key)) {
@@ -53,7 +55,9 @@ export function boardChips(summaries: readonly GymBoardSummary[] | null | undefi
     // Unknown board types sort last rather than to the front on `-1`.
     const leftOrder = leftRank === -1 ? BOARD_TYPE_ORDER.length : leftRank;
     const rightOrder = rightRank === -1 ? BOARD_TYPE_ORDER.length : rightRank;
-    if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+    if (leftOrder !== rightOrder) {
+      return leftOrder - rightOrder;
+    }
     return left.angle - right.angle;
   });
 }
@@ -111,8 +115,12 @@ export function distanceChipKm(
   origin: { latitude: number; longitude: number } | null,
   location: CardLocation,
 ): number | null {
-  if (!origin || location?.kind !== 'address') return null;
-  if (typeof gym.latitude !== 'number' || typeof gym.longitude !== 'number') return null;
+  if (!origin || location?.kind !== 'address') {
+    return null;
+  }
+  if (typeof gym.latitude !== 'number' || typeof gym.longitude !== 'number') {
+    return null;
+  }
   return distanceKm(origin, { latitude: gym.latitude, longitude: gym.longitude });
 }
 
@@ -136,7 +144,9 @@ const numberFormatCache = new Map<string, Intl.NumberFormat>();
 
 export function numberFormatFor(locale: string): Intl.NumberFormat {
   const cached = numberFormatCache.get(locale);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const created = new Intl.NumberFormat(locale);
   numberFormatCache.set(locale, created);
   return created;

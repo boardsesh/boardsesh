@@ -61,8 +61,12 @@ function getMoonBoardSetsBySlug(layoutKey: MoonBoardLayoutKey, setSlug: string):
   const slugParts = new Set(setSlug.split('_'));
 
   const selectedSets = sets.filter((set) => slugParts.has(generateSetNameSlug(set.name)));
-  if (selectedSets.length === 0) return [];
-  if (generateSetSlug(selectedSets.map((set) => set.name)) !== setSlug) return [];
+  if (selectedSets.length === 0) {
+    return [];
+  }
+  if (generateSetSlug(selectedSets.map((set) => set.name)) !== setSlug) {
+    return [];
+  }
 
   return selectedSets.map((set) => ({ id: set.id, name: set.name }));
 }

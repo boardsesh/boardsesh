@@ -133,7 +133,9 @@ export function validateExpoRunIosArgs(args: readonly string[]): void {
 }
 
 export function ensureIosProject(paths: MobileIosCachePaths, fs: FileSystemOps, runner: Runner): void {
-  if (fs.exists(paths.iosDir)) return;
+  if (fs.exists(paths.iosDir)) {
+    return;
+  }
 
   console.log('[mobile:ios] packages/mobile/ios missing; running Expo prebuild for iOS...');
   const status = runner.run('vp', ['exec', 'expo', 'prebuild', '--platform', 'ios'], {
@@ -218,7 +220,9 @@ export function acquireBuildLock(paths: MobileIosCachePaths, fs: FileSystemOps, 
   return {
     path: paths.lockPath,
     release() {
-      if (fs.exists(ownerPath) && fs.readFile(ownerPath) === ownerContents) fs.rm(paths.lockPath);
+      if (fs.exists(ownerPath) && fs.readFile(ownerPath) === ownerContents) {
+        fs.rm(paths.lockPath);
+      }
     },
   };
 }
@@ -230,10 +234,15 @@ export function extractIosDeviceArgs(args: readonly string[]): { requested: stri
     const argument = args[index];
     if (argument === '--device' || argument === '-d') {
       const candidate = args[++index];
-      if (!candidate || candidate.startsWith('-')) throw new Error('Pass an explicit device name or UDID.');
+      if (!candidate || candidate.startsWith('-')) {
+        throw new Error('Pass an explicit device name or UDID.');
+      }
       requested = candidate;
-    } else if (argument.startsWith('--device=')) requested = argument.slice('--device='.length);
-    else remaining.push(argument);
+    } else if (argument.startsWith('--device=')) {
+      requested = argument.slice('--device='.length);
+    } else {
+      remaining.push(argument);
+    }
   }
   return { requested, remaining };
 }
@@ -258,7 +267,9 @@ export function main(): number {
       simulator = leaseEnvironment(udid, ROOT_DIR);
       remaining.push('--device', udid);
     } catch (error) {
-      if (!requested || !isPhysicalDevice(requested)) throw error;
+      if (!requested || !isPhysicalDevice(requested)) {
+        throw error;
+      }
       // Physical iPhone builds cannot interfere with a simulator lease.
       simulator = { env: { ...process.env }, release() {} };
       remaining.push('--device', requested);
@@ -299,7 +310,9 @@ export function main(): number {
 function isEmptyDirectory(path: string, fs: FileSystemOps): boolean {
   try {
     const stats = fs.lstat(path);
-    if (!stats.isDirectory() || stats.isSymbolicLink()) return false;
+    if (!stats.isDirectory() || stats.isSymbolicLink()) {
+      return false;
+    }
     return fs.readdir(path).length === 0;
   } catch {
     return false;

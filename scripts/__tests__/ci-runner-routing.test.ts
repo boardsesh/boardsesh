@@ -153,7 +153,9 @@ describe('self-hosted runner routing', () => {
 
     for (const path of githubYamlPaths()) {
       for (const line of withoutCommentLines(readFileSync(path, 'utf8'))) {
-        if (!isRoutedRunsOn(line)) continue;
+        if (!isRoutedRunsOn(line)) {
+          continue;
+        }
         const expression = line.trim().slice('runs-on:'.length).trim();
         variants.set(expression, [...(variants.get(expression) ?? []), path]);
       }
@@ -208,11 +210,17 @@ describe('ci.yml `guards` job', () => {
   /** One step's lines, from its `- ` line to the next step at the same indent. */
   function stepWithId(id: string): string[] {
     const idIndex = guards.findIndex((line) => line.trim() === `id: ${id}`);
-    if (idIndex < 0) return [];
+    if (idIndex < 0) {
+      return [];
+    }
     let start = idIndex;
-    while (start > 0 && !guards[start].startsWith('      - ')) start -= 1;
+    while (start > 0 && !guards[start].startsWith('      - ')) {
+      start -= 1;
+    }
     let end = start + 1;
-    while (end < guards.length && !guards[end].startsWith('      - ')) end += 1;
+    while (end < guards.length && !guards[end].startsWith('      - ')) {
+      end += 1;
+    }
     return guards.slice(start, end);
   }
 
@@ -280,10 +288,14 @@ describe('routed jobs must not save a dependency cache on the fleet', () => {
 
     while (pending.length > 0) {
       const match = localAction.exec(pending.shift() ?? '');
-      if (!match) continue;
+      if (!match) {
+        continue;
+      }
 
       const actionDir = match[1];
-      if (visited.has(actionDir)) continue;
+      if (visited.has(actionDir)) {
+        continue;
+      }
       visited.add(actionDir);
 
       // action.yml or action.yaml, whichever exists.
@@ -302,7 +314,9 @@ describe('routed jobs must not save a dependency cache on the fleet', () => {
 
   for (const workflowPath of githubYamlPaths()) {
     const source = readFileSync(workflowPath, 'utf8');
-    if (!isWorkflow(source)) continue;
+    if (!isWorkflow(source)) {
+      continue;
+    }
 
     const blocks = jobBlocks(source);
     for (const jobName of routedJobNames(source)) {

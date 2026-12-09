@@ -83,7 +83,9 @@ type CliArguments = {
 /** `<boardName>/<layoutId>-<sizeId>`, the same shape as a board-art-geometry shard key. */
 function parseBoardArgument(raw: string): LabBoard {
   const match = /^([a-z]+)\/(\d+)-(\d+)$/.exec(raw);
-  if (!match) throw new Error(`--board must look like kilter/8-25, got ${raw}`);
+  if (!match) {
+    throw new Error(`--board must look like kilter/8-25, got ${raw}`);
+  }
   return { boardName: match[1] as BoardName, layoutId: Number(match[2]), sizeId: Number(match[3]) };
 }
 
@@ -100,22 +102,30 @@ function parseCliArguments(): CliArguments {
   let climbName = 'custom';
   let holdShape: 'silhouette' | 'circle' = 'silhouette';
   for (let index = 0; index < cliArguments.length; index += 1) {
-    if (cliArguments[index] === '--variants') variantsPath = cliArguments[++index];
-    else if (cliArguments[index] === '--out') outDir = path.resolve(cliArguments[++index]);
-    else if (cliArguments[index] === '--board') board = parseBoardArgument(cliArguments[++index]);
-    else if (cliArguments[index] === '--frames') frames = cliArguments[++index];
-    else if (cliArguments[index] === '--climb-name') climbName = cliArguments[++index];
-    else if (cliArguments[index] === '--hold-shape') {
+    if (cliArguments[index] === '--variants') {
+      variantsPath = cliArguments[++index];
+    } else if (cliArguments[index] === '--out') {
+      outDir = path.resolve(cliArguments[++index]);
+    } else if (cliArguments[index] === '--board') {
+      board = parseBoardArgument(cliArguments[++index]);
+    } else if (cliArguments[index] === '--frames') {
+      frames = cliArguments[++index];
+    } else if (cliArguments[index] === '--climb-name') {
+      climbName = cliArguments[++index];
+    } else if (cliArguments[index] === '--hold-shape') {
       const raw = cliArguments[++index];
-      if (raw !== 'silhouette' && raw !== 'circle')
+      if (raw !== 'silhouette' && raw !== 'circle') {
         throw new Error(`--hold-shape must be silhouette|circle, got ${raw}`);
+      }
       holdShape = raw;
     } else if (cliArguments[index] === '--scale') {
       renderScale = Number(cliArguments[++index]);
       if (!Number.isInteger(renderScale) || renderScale < 1 || renderScale > 4) {
         throw new Error('--scale must be an integer 1..4');
       }
-    } else throw new Error(`unknown argument ${cliArguments[index]}`);
+    } else {
+      throw new Error(`unknown argument ${cliArguments[index]}`);
+    }
   }
   if (frames !== null && !/^(p\d+r\d+)+$/.test(frames)) {
     throw new Error(`--frames must be a single frame like p1234r43p1235r42, got ${frames}`);
@@ -125,7 +135,9 @@ function parseCliArguments(): CliArguments {
 
 function loadVariants(variantsPath: string | null): GlowVariant[] {
   const baseline: GlowVariant = { name: 'baseline', overrides: {} };
-  if (!variantsPath) return [baseline];
+  if (!variantsPath) {
+    return [baseline];
+  }
   const parsed = JSON.parse(fs.readFileSync(variantsPath, 'utf8')) as GlowVariant[];
   for (const variant of parsed) {
     if (!variant.name || typeof variant.overrides !== 'object') {
@@ -185,7 +197,9 @@ function cropCenterForClimb(
 ): { cx: number; cy: number } {
   const litIds = new Set([...frames.matchAll(/p(\d+)r\d+/g)].map((match) => Number(match[1])));
   const litHolds = holds.filter((hold) => litIds.has(hold.id));
-  if (litHolds.length === 0) return { cx: 0, cy: 0 };
+  if (litHolds.length === 0) {
+    return { cx: 0, cy: 0 };
+  }
   let best = litHolds[0];
   let bestScore = Number.POSITIVE_INFINITY;
   for (const candidate of litHolds) {
@@ -225,7 +239,9 @@ async function main(): Promise<void> {
   const catalogueEntry = listCatalogueEntries().find(
     (entry) => entry.boardName === boardName && entry.layoutId === layoutId && entry.sizeId === sizeId,
   );
-  if (!catalogueEntry) throw new Error(`no catalogue entry for ${boardName}/${layoutId}-${sizeId}`);
+  if (!catalogueEntry) {
+    throw new Error(`no catalogue entry for ${boardName}/${layoutId}-${sizeId}`);
+  }
 
   const boardDetails = getBoardDetailsForBoard({
     board_name: boardName,
@@ -234,7 +250,9 @@ async function main(): Promise<void> {
     set_ids: catalogueEntry.setIds,
   });
   const geometry = loadBoardArtGeometry(labBoard);
-  if (!geometry) throw new Error(`no board-art-geometry shard for ${boardName}/${layoutId}-${sizeId}`);
+  if (!geometry) {
+    throw new Error(`no board-art-geometry shard for ${boardName}/${layoutId}-${sizeId}`);
+  }
   const wallLightness = getWallLightness(labBoard);
 
   // Board art composite, built once: dark play field, then every art layer.

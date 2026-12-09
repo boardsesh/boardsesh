@@ -183,7 +183,9 @@ export function decideProbeScopeFromOptions(options: CliOptions, changedFiles: r
 }
 
 function readChangedFiles(path: string): string[] {
-  if (!existsSync(path)) return [];
+  if (!existsSync(path)) {
+    return [];
+  }
   return readFileSync(path, 'utf8')
     .split('\n')
     .map((line) => line.trim())
@@ -201,14 +203,20 @@ export function parseProbeScopeArguments(argv: readonly string[]): CliOptions {
   for (let index = 0; index < args.length; index += 2) {
     const flag = args[index];
     const value = args[index + 1];
-    if (!flag.startsWith('--')) throw new Error(`Unknown argument: ${flag}`);
-    if (value === undefined || value.startsWith('--')) throw new Error(`${flag} requires a value`);
+    if (!flag.startsWith('--')) {
+      throw new Error(`Unknown argument: ${flag}`);
+    }
+    if (value === undefined || value.startsWith('--')) {
+      throw new Error(`${flag} requires a value`);
+    }
     values.set(flag, value);
   }
 
   const known = ['--changed-files-file', '--unreachable-baseline'];
   for (const flag of values.keys()) {
-    if (!known.includes(flag)) throw new Error(`Unknown argument: ${flag}`);
+    if (!known.includes(flag)) {
+      throw new Error(`Unknown argument: ${flag}`);
+    }
   }
 
   const changedFilesFile = values.get('--changed-files-file') ?? null;
@@ -240,7 +248,9 @@ function main(argv: readonly string[]): number {
   console.log(`${LOG} force_full=${decision.forceFull}: ${decision.reason}`);
 
   const githubOutput = process.env.GITHUB_OUTPUT;
-  if (githubOutput) writeGithubOutput(githubOutput, decision);
+  if (githubOutput) {
+    writeGithubOutput(githubOutput, decision);
+  }
 
   const stepSummary = process.env.GITHUB_STEP_SUMMARY;
   if (stepSummary) {

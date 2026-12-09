@@ -483,7 +483,9 @@ class GitHubIssueClient implements IssueSink {
     const encodedLabel = encodeURIComponent(label);
     const labelUrl = this.githubUrl(`/repos/${this.owner}/${this.repository}/labels/${encodedLabel}`);
     const response = await this.fetcher(labelUrl, this.requestInit({ method: 'GET' }));
-    if (response.ok) return;
+    if (response.ok) {
+      return;
+    }
     if (response.status !== 404) {
       await readJsonResponse<unknown>(response, `GET label ${label}`);
       return;
@@ -524,9 +526,13 @@ class GitHubIssueClient implements IssueSink {
 }
 
 function isOlderThan(value: string | null, since: Date): boolean {
-  if (!value) return false;
+  if (!value) {
+    return false;
+  }
   const timestamp = Date.parse(value);
-  if (Number.isNaN(timestamp)) return false;
+  if (Number.isNaN(timestamp)) {
+    return false;
+  }
   return timestamp < since.getTime();
 }
 
@@ -541,7 +547,9 @@ function nullableNumber(value: number | undefined): number | null {
 function mapIncludedBuilds(included: JsonApiIncludedResource[]): Map<string, BuildInfo> {
   const builds = new Map<string, BuildInfo>();
   for (const resource of included) {
-    if (!isBuildResource(resource)) continue;
+    if (!isBuildResource(resource)) {
+      continue;
+    }
     builds.set(resource.id, {
       id: resource.id,
       uploadedDate: nullableString(resource.attributes?.uploadedDate),
@@ -706,12 +714,16 @@ function buildIssueTitle(prefix: string, feedback: TestFlightFeedback): string {
 }
 
 function truncateTitle(title: string): string {
-  if (title.length <= 120) return title;
+  if (title.length <= 120) {
+    return title;
+  }
   return `${title.slice(0, 117).trimEnd()}...`;
 }
 
 function formatComment(comment: string | null): string {
-  if (!comment) return '## Tester Comment\n\n_No comment provided._';
+  if (!comment) {
+    return '## Tester Comment\n\n_No comment provided._';
+  }
   return `## Tester Comment\n\n${redactSensitiveText(comment)}`;
 }
 
@@ -775,7 +787,9 @@ function formatScreenshots(screenshots: BetaFeedbackScreenshotImage[]): string {
 }
 
 function formatMilliseconds(value: number | null): string | null {
-  if (value === null) return null;
+  if (value === null) {
+    return null;
+  }
   const seconds = Math.round(value / 1000);
   return `${seconds}s`;
 }
@@ -785,17 +799,23 @@ function formatPercent(value: number | null): string | null {
 }
 
 function formatScreenSize(width: number | null, height: number | null): string | null {
-  if (width === null || height === null) return null;
+  if (width === null || height === null) {
+    return null;
+  }
   return `${width} x ${height} pt`;
 }
 
 function formatImageSize(width: number | undefined, height: number | undefined): string {
-  if (typeof width !== 'number' || typeof height !== 'number') return 'unknown';
+  if (typeof width !== 'number' || typeof height !== 'number') {
+    return 'unknown';
+  }
   return `${width} x ${height}`;
 }
 
 function formatBytes(value: number | null): string | null {
-  if (value === null) return null;
+  if (value === null) {
+    return null;
+  }
   const gibibytes = value / 1024 / 1024 / 1024;
   return `${gibibytes.toFixed(2)} GiB`;
 }
@@ -813,7 +833,9 @@ function formatCodeBlock(value: string): string {
 }
 
 export function chunkText(text: string, maxLength: number): string[] {
-  if (text.length <= maxLength) return [text];
+  if (text.length <= maxLength) {
+    return [text];
+  }
   const chunks: string[] = [];
   let offset = 0;
   while (offset < text.length) {
@@ -901,7 +923,9 @@ function parseCliOptions(argv: string[], env: NodeJS.ProcessEnv = process.env): 
 
   for (let argumentIndex = 0; argumentIndex < argv.length; argumentIndex++) {
     const argument = argv[argumentIndex];
-    if (argument === '--') continue;
+    if (argument === '--') {
+      continue;
+    }
 
     if (argument === '--dry-run') {
       options.dryRun = true;

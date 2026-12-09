@@ -47,13 +47,25 @@ type Link = { token: string; operation: string };
 /** The view a non-success answer leads to. */
 function viewOf(answer: AccountSecurityAnswer): View {
   const status = answerStatus(answer);
-  if (status === 'other_browser') return 'otherBrowser';
-  if (status === 'other_account') return 'otherAccount';
-  if (answer.httpStatus === 401) return 'signedOut';
+  if (status === 'other_browser') {
+    return 'otherBrowser';
+  }
+  if (status === 'other_account') {
+    return 'otherAccount';
+  }
+  if (answer.httpStatus === 401) {
+    return 'signedOut';
+  }
   const code = refusalOf(answer)?.code;
-  if (code === 'expired' || code === 'replayed') return 'expired';
-  if (code === 'already_set' || code === 'not_eligible') return 'alreadySet';
-  if (refusalOf(answer)?.outcome === 'identity_changed') return 'otherAccount';
+  if (code === 'expired' || code === 'replayed') {
+    return 'expired';
+  }
+  if (code === 'already_set' || code === 'not_eligible') {
+    return 'alreadySet';
+  }
+  if (refusalOf(answer)?.outcome === 'identity_changed') {
+    return 'otherAccount';
+  }
   return 'tryAgainSoon';
 }
 
@@ -81,7 +93,9 @@ export default function ConfirmFirstPasswordContent() {
   const linkTaken = useRef(false);
   const resultRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (linkTaken.current) return;
+    if (linkTaken.current) {
+      return;
+    }
     linkTaken.current = true;
     const taken = takeLinkFromFragment();
     if (!taken) {
@@ -102,22 +116,35 @@ export default function ConfirmFirstPasswordContent() {
       setView('done');
       return;
     }
-    if (status === 'invalid_password') return setFieldError(t('confirmFirstPassword.tooShort'));
-    if (status === 'password_mismatch') return setFieldError(t('confirmFirstPassword.mismatch'));
+    if (status === 'invalid_password') {
+      return setFieldError(t('confirmFirstPassword.tooShort'));
+    }
+    if (status === 'password_mismatch') {
+      return setFieldError(t('confirmFirstPassword.mismatch'));
+    }
     if (status === 'unavailable' && !recovering && link)
-      // A lost reply may have committed: ask once.
+    // A lost reply may have committed: ask once.
+    {
       return finish(await postAccountSecurity(`${FIRST_PASSWORD_PATH}/recover`, { operation: link.operation }), true);
+    }
     // Nothing to recover (the step itself did not go through): keep the form for another try.
-    if (recovering && (status === 'unavailable' || refusalOf(answer)?.code === 'invalid_proof'))
+    if (recovering && (status === 'unavailable' || refusalOf(answer)?.code === 'invalid_proof')) {
       return setFieldError(t('confirmFirstPassword.views.tryAgainSoon'));
+    }
     setView(viewOf(answer));
   }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!link || pending) return;
-    if (password.length < 8 || password.length > 128) return setFieldError(t('confirmFirstPassword.tooShort'));
-    if (password !== confirmPassword) return setFieldError(t('confirmFirstPassword.mismatch'));
+    if (!link || pending) {
+      return;
+    }
+    if (password.length < 8 || password.length > 128) {
+      return setFieldError(t('confirmFirstPassword.tooShort'));
+    }
+    if (password !== confirmPassword) {
+      return setFieldError(t('confirmFirstPassword.mismatch'));
+    }
     setFieldError(null);
     setPending(true);
     try {
@@ -133,7 +160,9 @@ export default function ConfirmFirstPasswordContent() {
     view === 'checking' || view === 'form' || view === 'done' ? undefined : t(`confirmFirstPassword.views.${view}`);
   // When a result replaces the form, move focus to it so a screen reader hears it.
   useEffect(() => {
-    if (view !== 'checking' && view !== 'form') resultRef.current?.focus();
+    if (view !== 'checking' && view !== 'form') {
+      resultRef.current?.focus();
+    }
   }, [view]);
   return (
     <Box component="main" sx={{ padding: '24px', display: 'flex', justifyContent: 'center', paddingTop: '48px' }}>

@@ -54,7 +54,9 @@ import { GymBusyTimesCard } from './gym-busy-times';
 let reconnectAt = 0;
 function subscribeOnline(onChange: () => void) {
   return onlineManager.subscribe((online) => {
-    if (online) reconnectAt = Date.now();
+    if (online) {
+      reconnectAt = Date.now();
+    }
     onChange();
   });
 }
@@ -220,7 +222,9 @@ function InsightsReport({
   );
 
   useEffect(() => {
-    if (state !== 'denied') return;
+    if (state !== 'denied') {
+      return;
+    }
     const queryKey = gymReportingQueryKey(viewer, gymUuid, boardUuid, period);
     queryClient.getQueryCache().find({ queryKey, exact: true })?.setState({ data: undefined, dataUpdatedAt: 0 });
     queryClient.removeQueries({ queryKey: gymReportingQueryPrefix(viewer, gymUuid), type: 'inactive' });
@@ -238,7 +242,9 @@ function InsightsReport({
         input: { gymUuid: stats?.gymUuid ?? gymUuid, timeZone },
       });
     } catch (error) {
-      if (isGymReportingAccessError(error)) void retireReport();
+      if (isGymReportingAccessError(error)) {
+        void retireReport();
+      }
       throw error;
     }
     await refresh();
@@ -250,7 +256,9 @@ function InsightsReport({
         input: { gymUuid: stats?.gymUuid ?? gymUuid, boardUuid: sourceUuid, rootBoardUuid },
       });
     } catch (error) {
-      if (isGymReportingAccessError(error)) void retireReport();
+      if (isGymReportingAccessError(error)) {
+        void retireReport();
+      }
       throw error;
     }
     setBoardUuid(null);
@@ -269,7 +277,9 @@ function InsightsReport({
           size="small"
           aria-label={t('gymReporting.range')}
           onChange={(_event, next: GymStatsPeriod | null) => {
-            if (next) setPeriod(next);
+            if (next) {
+              setPeriod(next);
+            }
           }}
         >
           {GYM_REPORTING_PERIODS.map(({ key, days }) => (
@@ -353,7 +363,9 @@ function InsightsViewer({ viewer, gymUuid, token }: ReportingViewer) {
   const [week, setWeek] = useState<string | null>(null);
   const [metric, setMetric] = useState<GymTrendMetric>('climbers');
   const chooseBoard = (next: string | null) => {
-    if (next !== boardUuid) setWeek(null);
+    if (next !== boardUuid) {
+      setWeek(null);
+    }
     setBoardUuid(next);
   };
   const focused = useSyncExternalStore(
@@ -361,7 +373,9 @@ function InsightsViewer({ viewer, gymUuid, token }: ReportingViewer) {
     () => focusManager.isFocused(),
     () => true,
   );
-  if (!focused) return null;
+  if (!focused) {
+    return null;
+  }
   return (
     <InsightsReport
       viewer={viewer}

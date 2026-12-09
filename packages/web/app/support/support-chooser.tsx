@@ -70,7 +70,9 @@ export default function SupportChooser({ options, src }: SupportChooserProps) {
             value={cadence}
             aria-label={t('support.chooser.cadenceLabel')}
             onChange={(_event, next: Cadence | null) => {
-              if (next) setPreferredCadence(next);
+              if (next) {
+                setPreferredCadence(next);
+              }
             }}
           >
             <ToggleButton value="monthly" sx={TOGGLE_SX}>
@@ -90,7 +92,9 @@ export default function SupportChooser({ options, src }: SupportChooserProps) {
             value={currency}
             aria-label={t('support.chooser.currencyLabel')}
             onChange={(_event, next: SupportCurrency | null) => {
-              if (next) setCurrency(next);
+              if (next) {
+                setCurrency(next);
+              }
             }}
           >
             {options.currencies.map((code) => (

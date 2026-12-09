@@ -46,7 +46,9 @@ const hourGrid = {
 } as const;
 
 function Detail({ cell }: { cell: GymBusyTimesCell | undefined }) {
-  if (!cell) return null;
+  if (!cell) {
+    return null;
+  }
   return (
     <Box aria-live="polite">
       <Typography variant="body2">{cell.detail}</Typography>
@@ -98,7 +100,9 @@ function BusyCharts({
   const activeHour = selection.hourlyCell ?? 0;
   const selectHour = (event: KeyboardEvent<HTMLButtonElement>, current: number) => {
     const next = nextGymBusyHour(current, event.key);
-    if (next == null) return;
+    if (next == null) {
+      return;
+    }
     event.preventDefault();
     grid.current?.querySelector<HTMLButtonElement>(`[data-busy-hour="${next}"]`)?.focus();
   };
@@ -318,8 +322,12 @@ export function GymBusyTimesCard({ report, timeZone, scope }: BusyTimesProps) {
     [report, timeZone, locale, t],
   );
   const [remembered, setRemembered] = useState<GymBusyTimesSelection | null>(null);
-  if (scope && remembered?.scope !== scope) setRemembered(defaultGymBusyTimesSelection(scope));
-  if (!model || !remembered || remembered.scope !== scope) return null;
+  if (scope && remembered?.scope !== scope) {
+    setRemembered(defaultGymBusyTimesSelection(scope));
+  }
+  if (!model || !remembered || remembered.scope !== scope) {
+    return null;
+  }
   const update = (patch: Partial<GymBusyTimesSelection>) =>
     setRemembered((current) => (current && current.scope === scope ? { ...current, ...patch } : current));
   const hasCalendar = report?.status === 'ready' || report?.status === 'historyUnavailable';
@@ -371,7 +379,9 @@ export function GymBusyTimesCard({ report, timeZone, scope }: BusyTimesProps) {
             aria-label={t('gymBusyTimes.view')}
             value={remembered.view}
             onChange={(_event, view: GymBusyTimesView | null) => {
-              if (view) update({ view });
+              if (view) {
+                update({ view });
+              }
             }}
           >
             <ToggleButton value="charts" sx={{ gap: 0.5 }}>

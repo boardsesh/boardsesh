@@ -28,20 +28,23 @@ function assertCountFixtureIndex(manifest: ScreenshotFixtureManifest, fixture: G
     entry.documentHash !== key.documentHash ||
     fixture.documentHash !== key.documentHash ||
     fixture.variablesHash !== key.variablesHash
-  )
+  ) {
     throw new Error('CPP count fixture index failed canonical provenance verification');
+  }
 }
 
 /** The exact native count wire input, bound to the recorded owned primary UUID. */
 export function cppGradeCountKey(manifest: ScreenshotFixtureManifest, fixtures: readonly GraphqlFixtureFile[]) {
   const coverage = manifest.capture?.cpp;
   const grade = coverage?.scenes.search?.gradeFilter;
-  if (manifest.flow !== 'app-store-cpp' || !coverage || !grade || !manifest.accountUserId)
+  if (manifest.flow !== 'app-store-cpp' || !coverage || !grade || !manifest.accountUserId) {
     throw new Error('CPP grade count lacks its recorded account and selection');
+  }
   const primaryId = coverage.scenes.search.boardId;
   const variant = readCppPage(coverage.target).primaryBoard;
-  if (coverage.boardIds?.[variant.id] !== primaryId)
+  if (coverage.boardIds?.[variant.id] !== primaryId) {
     throw new Error('CPP grade count primary UUID differs from capture boards');
+  }
   const rows = fixtures
     .filter((fixture) => fixture.operationName === 'GetMyBoards')
     .flatMap((fixture) => {
@@ -52,8 +55,9 @@ export function cppGradeCountKey(manifest: ScreenshotFixtureManifest, fixtures: 
         key.documentHash !== fixture.documentHash ||
         key.variablesHash !== fixture.variablesHash ||
         (fixture.response as { errors?: unknown })?.errors !== undefined
-      )
+      ) {
         throw new Error('CPP grade count roster failed provenance verification');
+      }
       const response = fixture.response as {
         data?: {
           myBoards?: {
@@ -93,8 +97,9 @@ export function cppGradeCountKey(manifest: ScreenshotFixtureManifest, fixtures: 
     board.sizeId < 1 ||
     !Number.isFinite(board.angle) ||
     typeof board.setIds !== 'string'
-  )
+  ) {
     throw new Error('CPP grade count lacks unique owned primary geometry');
+  }
   const sets = board.setIds
     .split(',')
     .map(Number)
@@ -107,10 +112,16 @@ export function cppGradeCountKey(manifest: ScreenshotFixtureManifest, fixtures: 
     sets.some((set) => !Number.isSafeInteger(set) || set < 1) ||
     (variant.setIds !== undefined &&
       canonicalJson(sets) !== canonicalJson([...variant.setIds].sort((left, right) => left - right)))
-  )
+  ) {
     throw new Error('CPP grade count primary configuration differs from target');
-  if (!Number.isInteger(grade.minGradeId) || !Number.isInteger(grade.maxGradeId) || grade.minGradeId > grade.maxGradeId)
+  }
+  if (
+    !Number.isInteger(grade.minGradeId) ||
+    !Number.isInteger(grade.maxGradeId) ||
+    grade.minGradeId > grade.maxGradeId
+  ) {
     throw new Error('CPP grade count has invalid real grade bounds');
+  }
   const variables = {
     input: buildCountPreviewInput(
       { ...DEFAULT_FILTERS, minGrade: grade.minGradeId, maxGrade: grade.maxGradeId },
@@ -139,7 +150,9 @@ export function resolveCppGradeCountProof(
   const matches = fixtures.filter(
     (fixture) => fixture.operationName === key.operationName && fixture.variablesHash === key.variablesHash,
   );
-  if (matches.length !== 1) throw new Error('CPP exact grade count recording is missing or ambiguous');
+  if (matches.length !== 1) {
+    throw new Error('CPP exact grade count recording is missing or ambiguous');
+  }
   const fixture = matches[0];
   assertCountFixtureIndex(manifest, fixture);
   const actualKey = graphqlFixtureKey(fixture, sha256);
@@ -157,8 +170,9 @@ export function resolveCppGradeCountProof(
     totalCount < 1 ||
     !Number.isFinite(Date.parse(fixture.recordedAt)) ||
     fixture.upstream !== manifest.upstream
-  )
+  ) {
     throw new Error('CPP exact grade count response failed provenance verification');
+  }
   return {
     file: `graphql/${key.operationName}/${key.variablesHash.slice(0, STATIC_KEY_LENGTH)}.json`,
     documentHash: key.documentHash,
@@ -196,26 +210,32 @@ export function assertCppGradeCountProof(
   manifest: ScreenshotFixtureManifest,
   fixtures: readonly GraphqlFixtureFile[],
 ): void {
-  if (!manifest.capture?.cpp?.scenes.search?.gradeFilter) return;
+  if (!manifest.capture?.cpp?.scenes.search?.gradeFilter) {
+    return;
+  }
   const actual = resolveCppGradeCountProof(manifest, fixtures);
   const grade = manifest.capture.cpp.scenes.search.gradeFilter;
   if (
     grade.expectedCount !== actual.totalCount ||
     (grade.proof && canonicalJson(grade.proof) !== canonicalJson(actual))
-  )
+  ) {
     throw new Error('CPP grade count metadata differs from its exact recorded response');
+  }
 }
 
 /** One locale-formatted, API-proven number, never a count wildcard. */
 export function cppRecordedCountSelector(count: number, locale: string): string {
-  if (!locales.includes(locale as CountLocale) || !Number.isSafeInteger(count) || count < 1)
+  if (!locales.includes(locale as CountLocale) || !Number.isSafeInteger(count) || count < 1) {
     throw new Error('Invalid CPP count locale or value');
+  }
   const catalog = JSON.parse(
     readFileSync(new URL(`../../packages/shared/i18n/locales/${locale}/climbs.json`, import.meta.url), 'utf8'),
   ) as { mobile: { filter: Record<string, string> } };
   const plural = new Intl.PluralRules(locale).select(count);
   const template = catalog.mobile.filter[`matchingCount_${plural}`] ?? catalog.mobile.filter.matchingCount;
-  if (!template) throw new Error('CPP count translation is missing');
+  if (!template) {
+    throw new Error('CPP count translation is missing');
+  }
   const label = template.replace(/\{\{count(?:,\s*number)?\}\}/g, new Intl.NumberFormat(locale).format(count));
   return `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
 }
@@ -224,15 +244,17 @@ export function readCppCountFixtures(directory: string, manifest: ScreenshotFixt
   return manifest.graphql
     .filter((entry) => ['GetMyBoards', 'SearchClimbsCount'].includes(entry.operationName))
     .map((entry) => {
-      if (!/^graphql\/[A-Za-z_]\w*\/[a-f0-9]+\.json$/.test(entry.file))
+      if (!/^graphql\/[A-Za-z_]\w*\/[a-f0-9]+\.json$/.test(entry.file)) {
         throw new Error('Invalid CPP count fixture path');
+      }
       const fixture = JSON.parse(readFileSync(join(directory, entry.file), 'utf8')) as GraphqlFixtureFile;
       if (
         fixture.operationName !== entry.operationName ||
         fixture.variablesHash !== entry.variablesHash ||
         fixture.documentHash !== entry.documentHash
-      )
+      ) {
         throw new Error('CPP count fixture index differs from actual recording');
+      }
       assertCountFixtureIndex(manifest, fixture);
       return fixture;
     });

@@ -11,7 +11,9 @@ import { createAuthCommandTransport, AuthBackendUnavailableError } from './auth-
 /** A confirmed denial precedes cookie clearing; RPC failures never fall back. */
 export async function forwardWebSignOut(credential: string): Promise<void> {
   try {
-    if (!requiresWebSignOutForwarding(process.env)) return;
+    if (!requiresWebSignOutForwarding(process.env)) {
+      return;
+    }
     const requestId = randomUUID();
     const transport = createAuthCommandTransport({ environment: process.env, paths: [AUTH_COMMAND_PATHS.signout] });
     const response = await transport.post(AUTH_COMMAND_PATHS.signout, {
@@ -22,8 +24,9 @@ export async function forwardWebSignOut(credential: string): Promise<void> {
       payload: { credential },
     });
     const reply = webSignOutReplySchema.parse(response.body);
-    if (response.status !== 200 || reply.requestId !== requestId || reply.outcome !== 'signed_out')
+    if (response.status !== 200 || reply.requestId !== requestId || reply.outcome !== 'signed_out') {
       throw new AuthBackendUnavailableError();
+    }
   } catch {
     throw new AuthBackendUnavailableError();
   }

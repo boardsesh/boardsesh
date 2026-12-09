@@ -42,13 +42,16 @@ function publicHttpsUrl(input: string): URL {
     hostname.endsWith('.internal') ||
     hostname.startsWith('[') ||
     /^\d+\.\d+\.\d+\.\d+$/.test(hostname)
-  )
+  ) {
     throw new Error('Fixture snapshot URL must use public HTTPS without credentials');
+  }
   return url;
 }
 
 export function validateFixtureSnapshotReference(parsed: unknown): FixtureSnapshotReference {
-  if (!parsed || typeof parsed !== 'object') throw new Error('Invalid fixture snapshot reference');
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Invalid fixture snapshot reference');
+  }
   const reference = parsed as Partial<FixtureSnapshotReference>;
   if (
     reference.version !== 1 ||
@@ -67,7 +70,9 @@ export function validateFixtureSnapshotReference(parsed: unknown): FixtureSnapsh
     throw new Error('Invalid fixture snapshot reference');
   }
   publicHttpsUrl(reference.url);
-  if (reference.overlay !== undefined) validateFixtureOverlayReference(reference.overlay);
+  if (reference.overlay !== undefined) {
+    validateFixtureOverlayReference(reference.overlay);
+  }
   return reference as FixtureSnapshotReference;
 }
 
@@ -82,13 +87,19 @@ export async function fetchFixtureSnapshotReference(
 ): Promise<FixtureSnapshotReference> {
   publicHttpsUrl(url);
   const response = await request(url, { signal: AbortSignal.timeout(30_000) });
-  if (!response.ok || !response.body) throw new Error(`Fixture snapshot reference returned HTTP ${response.status}`);
-  if (response.url) publicHttpsUrl(response.url);
+  if (!response.ok || !response.body) {
+    throw new Error(`Fixture snapshot reference returned HTTP ${response.status}`);
+  }
+  if (response.url) {
+    publicHttpsUrl(response.url);
+  }
   const chunks: Uint8Array[] = [];
   let received = 0;
   for await (const chunk of response.body) {
     received += chunk.length;
-    if (received > 16 * 1024) throw new Error('Fixture snapshot reference exceeds 16 KiB');
+    if (received > 16 * 1024) {
+      throw new Error('Fixture snapshot reference exceeds 16 KiB');
+    }
     chunks.push(chunk);
   }
   return validateFixtureSnapshotReference(JSON.parse(Buffer.concat(chunks).toString('utf8')));
@@ -107,7 +118,9 @@ export function decodeFixtureSnapshot(bytes: Buffer, reference: FixtureSnapshotR
     throw new Error('Invalid screenshot fixture snapshot');
   }
   const encoded = parsed.files;
-  if (!encoded || typeof encoded !== 'object' || Array.isArray(encoded)) throw new Error('Invalid snapshot files');
+  if (!encoded || typeof encoded !== 'object' || Array.isArray(encoded)) {
+    throw new Error('Invalid snapshot files');
+  }
   const files = new Map<string, Buffer>();
   for (const [path, content] of Object.entries(encoded)) {
     if (
@@ -118,13 +131,19 @@ export function decodeFixtureSnapshot(bytes: Buffer, reference: FixtureSnapshotR
       throw new Error(`Invalid screenshot fixture snapshot path: ${path}`);
     }
     const decoded = Buffer.from(content, 'base64');
-    if (decoded.toString('base64') !== content) throw new Error(`Invalid snapshot encoding: ${path}`);
+    if (decoded.toString('base64') !== content) {
+      throw new Error(`Invalid snapshot encoding: ${path}`);
+    }
     files.set(path, decoded);
   }
-  if (!files.has('manifest.json') || files.size !== reference.files) throw new Error('Incomplete fixture snapshot');
+  if (!files.has('manifest.json') || files.size !== reference.files) {
+    throw new Error('Incomplete fixture snapshot');
+  }
   assertCppNegativeFixtureFiles(JSON.parse(files.get('manifest.json')!.toString('utf8')), (file) => {
     const contents = files.get(file);
-    if (!contents) throw new Error('Missing native background fixture source');
+    if (!contents) {
+      throw new Error('Missing native background fixture source');
+    }
     return contents;
   });
   return files;
@@ -160,12 +179,16 @@ export async function ensureScreenshotFixtures(
   let compressed = existsSync(archive) ? readFileSync(archive) : null;
   if (!compressed || compressed.length !== reference.bytes || snapshotHash(compressed) !== reference.sha256) {
     const response = await request(reference.url, { signal: AbortSignal.timeout(30_000) });
-    if (!response.ok || !response.body) throw new Error(`Fixture snapshot download failed: HTTP ${response.status}`);
+    if (!response.ok || !response.body) {
+      throw new Error(`Fixture snapshot download failed: HTTP ${response.status}`);
+    }
     const chunks: Uint8Array[] = [];
     let received = 0;
     for await (const chunk of response.body) {
       received += chunk.length;
-      if (received > reference.bytes) throw new Error('Fixture snapshot download exceeds the pinned byte count');
+      if (received > reference.bytes) {
+        throw new Error('Fixture snapshot download exceeds the pinned byte count');
+      }
       chunks.push(chunk);
     }
     compressed = Buffer.concat(chunks);
@@ -185,7 +208,9 @@ export async function ensureScreenshotFixtures(
   const directory = fixtureSnapshotDirectory(reference, cacheRoot);
   for (const [path, bytes] of files) {
     const filename = join(directory, path);
-    if (!existsSync(filename) || !readFileSync(filename).equals(bytes)) writeAtomic(filename, bytes);
+    if (!existsSync(filename) || !readFileSync(filename).equals(bytes)) {
+      writeAtomic(filename, bytes);
+    }
   }
   return directory;
 }

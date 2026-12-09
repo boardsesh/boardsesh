@@ -99,15 +99,33 @@ const ANY_CTX: NsContext = { primary: ANY_NAMESPACE, bound: [ANY_NAMESPACE] };
 function isExcluded(absolutePath: string, root: string = repoRoot): boolean {
   const relativePath = relative(root, absolutePath);
   const normalized = `/${relativePath.split(sep).join('/')}`;
-  if (normalized.includes('/node_modules/')) return true;
-  if (normalized.includes('/.next/')) return true;
-  if (normalized.includes('/dist/')) return true;
-  if (normalized.includes('/generated/')) return true;
-  if (normalized.includes('/__tests__/')) return true;
-  if (normalized.endsWith('.d.ts')) return true;
-  if (normalized.endsWith('.test.tsx') || normalized.endsWith('.test.ts')) return true;
-  if (normalized.endsWith('.spec.tsx') || normalized.endsWith('.spec.ts')) return true;
-  if (normalized.endsWith('.stories.tsx') || normalized.endsWith('.stories.ts')) return true;
+  if (normalized.includes('/node_modules/')) {
+    return true;
+  }
+  if (normalized.includes('/.next/')) {
+    return true;
+  }
+  if (normalized.includes('/dist/')) {
+    return true;
+  }
+  if (normalized.includes('/generated/')) {
+    return true;
+  }
+  if (normalized.includes('/__tests__/')) {
+    return true;
+  }
+  if (normalized.endsWith('.d.ts')) {
+    return true;
+  }
+  if (normalized.endsWith('.test.tsx') || normalized.endsWith('.test.ts')) {
+    return true;
+  }
+  if (normalized.endsWith('.spec.tsx') || normalized.endsWith('.spec.ts')) {
+    return true;
+  }
+  if (normalized.endsWith('.stories.tsx') || normalized.endsWith('.stories.ts')) {
+    return true;
+  }
   return false;
 }
 
@@ -117,9 +135,13 @@ function discoverFiles(roots: string[]): string[] {
     const entries = readdirSync(root, { recursive: true });
     for (const entry of entries) {
       const relativeEntry = typeof entry === 'string' ? entry : entry.toString();
-      if (!relativeEntry.endsWith('.ts') && !relativeEntry.endsWith('.tsx')) continue;
+      if (!relativeEntry.endsWith('.ts') && !relativeEntry.endsWith('.tsx')) {
+        continue;
+      }
       const full = join(root, relativeEntry);
-      if (isExcluded(full)) continue;
+      if (isExcluded(full)) {
+        continue;
+      }
       files.push(full);
     }
   }
@@ -129,7 +151,9 @@ function discoverFiles(roots: string[]): string[] {
 function discoverNamespaces(): string[] {
   const namespaces: string[] = [];
   for (const entry of readdirSync(catalogRoot)) {
-    if (!entry.endsWith('.json')) continue;
+    if (!entry.endsWith('.json')) {
+      continue;
+    }
     namespaces.push(entry.slice(0, -'.json'.length));
   }
   return namespaces.sort();
@@ -137,7 +161,9 @@ function discoverNamespaces(): string[] {
 
 function flattenCatalog(value: unknown, prefix: string, into: Set<string>): void {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    if (prefix) into.add(prefix);
+    if (prefix) {
+      into.add(prefix);
+    }
     return;
   }
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
@@ -179,20 +205,28 @@ function findEnclosingScope(node: ts.Node): ts.Node {
 function isAncestor(possibleAncestor: ts.Node, node: ts.Node): boolean {
   let cur: ts.Node | undefined = node;
   while (cur) {
-    if (cur === possibleAncestor) return true;
+    if (cur === possibleAncestor) {
+      return true;
+    }
     cur = cur.parent;
   }
   return false;
 }
 
 function getTAliasName(name: ts.BindingName): string | undefined {
-  if (!ts.isObjectBindingPattern(name)) return undefined;
+  if (!ts.isObjectBindingPattern(name)) {
+    return undefined;
+  }
   for (const element of name.elements) {
-    if (!ts.isBindingElement(element)) continue;
+    if (!ts.isBindingElement(element)) {
+      continue;
+    }
     const propertyName = element.propertyName;
     const target = element.name;
     if (propertyName === undefined) {
-      if (ts.isIdentifier(target) && target.text === 't') return 't';
+      if (ts.isIdentifier(target) && target.text === 't') {
+        return 't';
+      }
     } else if (ts.isIdentifier(propertyName) && propertyName.text === 't' && ts.isIdentifier(target)) {
       return target.text;
     }
@@ -217,7 +251,9 @@ function extractNsArg(callNode: ts.CallExpression, argumentIndex = 0): NsContext
         return undefined;
       }
     }
-    if (items.length === 0) return undefined;
+    if (items.length === 0) {
+      return undefined;
+    }
     return { primary: items[0], bound: items };
   }
   return undefined;
@@ -225,7 +261,9 @@ function extractNsArg(callNode: ts.CallExpression, argumentIndex = 0): NsContext
 
 function isI18nDestructureCall(initializer: ts.Expression): NsContext | undefined {
   const inner = ts.isAwaitExpression(initializer) ? initializer.expression : initializer;
-  if (ts.isParenthesizedExpression(inner)) return isI18nDestructureCall(inner.expression);
+  if (ts.isParenthesizedExpression(inner)) {
+    return isI18nDestructureCall(inner.expression);
+  }
   if (ts.isConditionalExpression(inner)) {
     const explicitContext = isI18nDestructureCall(inner.whenTrue);
     const fallbackContext = isI18nDestructureCall(inner.whenFalse);
@@ -236,7 +274,9 @@ function isI18nDestructureCall(initializer: ts.Expression): NsContext | undefine
       ? explicitContext
       : undefined;
   }
-  if (!ts.isCallExpression(inner)) return undefined;
+  if (!ts.isCallExpression(inner)) {
+    return undefined;
+  }
   const callee = inner.expression;
   let fnName: string | undefined;
   if (ts.isIdentifier(callee)) {
@@ -244,21 +284,29 @@ function isI18nDestructureCall(initializer: ts.Expression): NsContext | undefine
   } else if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.name)) {
     fnName = callee.name.text;
   }
-  if (fnName === 'getServerTranslationForLocale') return extractNsArg(inner, 1);
-  if (fnName !== 'useTranslation' && fnName !== 'getServerTranslation') return undefined;
+  if (fnName === 'getServerTranslationForLocale') {
+    return extractNsArg(inner, 1);
+  }
+  if (fnName !== 'useTranslation' && fnName !== 'getServerTranslation') {
+    return undefined;
+  }
   return extractNsArg(inner);
 }
 
 function tFunctionParamContext(parameter: ts.ParameterDeclaration): NsContext | undefined {
   const typeNode = parameter.type;
-  if (!typeNode || !ts.isTypeReferenceNode(typeNode)) return undefined;
+  if (!typeNode || !ts.isTypeReferenceNode(typeNode)) {
+    return undefined;
+  }
   const typeName = typeNode.typeName;
   const name = ts.isIdentifier(typeName)
     ? typeName.text
     : ts.isQualifiedName(typeName) && ts.isIdentifier(typeName.right)
       ? typeName.right.text
       : undefined;
-  if (name !== 'TFunction') return undefined;
+  if (name !== 'TFunction') {
+    return undefined;
+  }
   const args = typeNode.typeArguments;
   if (!args || args.length === 0) {
     // Bare `TFunction` with no namespace info — treat as "any namespace".
@@ -286,7 +334,9 @@ function tFunctionParamContext(parameter: ts.ParameterDeclaration): NsContext | 
 function findEnclosingJsxOpening(node: ts.Node): ts.JsxOpeningElement | ts.JsxSelfClosingElement | undefined {
   let cur: ts.Node | undefined = node.parent;
   while (cur) {
-    if (ts.isJsxOpeningElement(cur) || ts.isJsxSelfClosingElement(cur)) return cur;
+    if (ts.isJsxOpeningElement(cur) || ts.isJsxSelfClosingElement(cur)) {
+      return cur;
+    }
     cur = cur.parent;
   }
   return undefined;
@@ -317,18 +367,26 @@ function buildGlobFromTemplate(template: ts.TemplateExpression): GlobPattern {
 
 function globMatchesKey(pattern: GlobPattern, key: string): boolean {
   const keySegments = key.split('.');
-  if (keySegments.length !== pattern.segments.length) return false;
+  if (keySegments.length !== pattern.segments.length) {
+    return false;
+  }
   for (let i = 0; i < pattern.segments.length; i++) {
     const patternSegment = pattern.segments[i];
-    if (typeof patternSegment === 'object') continue;
-    if (patternSegment !== keySegments[i]) return false;
+    if (typeof patternSegment === 'object') {
+      continue;
+    }
+    if (patternSegment !== keySegments[i]) {
+      return false;
+    }
   }
   return true;
 }
 
 function pluralBaseKey(key: string): string | undefined {
   for (const suffix of PLURAL_SUFFIXES) {
-    if (key.endsWith(suffix)) return key.slice(0, -suffix.length);
+    if (key.endsWith(suffix)) {
+      return key.slice(0, -suffix.length);
+    }
   }
   return undefined;
 }
@@ -366,7 +424,9 @@ function analyzeFile(filePath: string, sourceOverride?: string): FileAnalysis {
       usedKeys.set(ns, set);
     }
     set.add(key);
-    if (ns !== ANY_NAMESPACE) referencedNamespaces.add(ns);
+    if (ns !== ANY_NAMESPACE) {
+      referencedNamespaces.add(ns);
+    }
   }
 
   function recordGlob(ns: string, pattern: GlobPattern) {
@@ -376,7 +436,9 @@ function analyzeFile(filePath: string, sourceOverride?: string): FileAnalysis {
       globs.set(ns, arr);
     }
     arr.push(pattern);
-    if (ns !== ANY_NAMESPACE) referencedNamespaces.add(ns);
+    if (ns !== ANY_NAMESPACE) {
+      referencedNamespaces.add(ns);
+    }
   }
 
   function recordReference(namespaces: readonly string[], key: string, node: ts.Node) {
@@ -389,9 +451,15 @@ function analyzeFile(filePath: string, sourceOverride?: string): FileAnalysis {
     let bestStart = -1;
     const callStart = callNode.getStart(sourceFile);
     for (const binding of bindings) {
-      if (binding.aliasName !== identifierName) continue;
-      if (binding.start > callStart) continue;
-      if (!isAncestor(binding.scope, callNode)) continue;
+      if (binding.aliasName !== identifierName) {
+        continue;
+      }
+      if (binding.start > callStart) {
+        continue;
+      }
+      if (!isAncestor(binding.scope, callNode)) {
+        continue;
+      }
       if (binding.start > bestStart) {
         bestStart = binding.start;
         best = binding.ctx;
@@ -580,8 +648,12 @@ function analyzeFile(filePath: string, sourceOverride?: string): FileAnalysis {
         let tName = 't';
         if (opening) {
           for (const attr of opening.attributes.properties) {
-            if (!ts.isJsxAttribute(attr)) continue;
-            if (jsxAttributeName(attr) !== 't') continue;
+            if (!ts.isJsxAttribute(attr)) {
+              continue;
+            }
+            if (jsxAttributeName(attr) !== 't') {
+              continue;
+            }
             const init = attr.initializer;
             if (init && ts.isJsxExpression(init) && init.expression && ts.isIdentifier(init.expression)) {
               tName = init.expression.text;
@@ -600,11 +672,17 @@ function analyzeFile(filePath: string, sourceOverride?: string): FileAnalysis {
 
   for (const line of source.split('\n')) {
     const idx = line.indexOf(KEEP_MARKER);
-    if (idx === -1) continue;
+    if (idx === -1) {
+      continue;
+    }
     const after = line.slice(idx + KEEP_MARKER.length).trim();
-    if (!after) continue;
+    if (!after) {
+      continue;
+    }
     const token = after.split(/\s/)[0];
-    if (token) keepHints.add(token);
+    if (token) {
+      keepHints.add(token);
+    }
   }
 
   return { usedKeys, globs, references, referencedNamespaces, unanalyzable, keepHints };
@@ -620,12 +698,18 @@ function isReferenced(
   anyUsed: Set<string>,
   anyGlobs: GlobPattern[],
 ): boolean {
-  if (used.has(key) || anyUsed.has(key)) return true;
+  if (used.has(key) || anyUsed.has(key)) {
+    return true;
+  }
   for (const pattern of patterns) {
-    if (globMatchesKey(pattern, key)) return true;
+    if (globMatchesKey(pattern, key)) {
+      return true;
+    }
   }
   for (const pattern of anyGlobs) {
-    if (globMatchesKey(pattern, key)) return true;
+    if (globMatchesKey(pattern, key)) {
+      return true;
+    }
   }
   return false;
 }
@@ -645,19 +729,27 @@ function computeOrphans(
     const namespaceGlobs = globs.get(namespace) ?? [];
 
     for (const key of keys) {
-      if (keepHints.has(`${namespace}.${key}`) || keepHints.has(`${namespace}:${key}`)) continue;
-      if (isReferenced(namespace, key, used, namespaceGlobs, anyUsed, anyGlobs)) continue;
+      if (keepHints.has(`${namespace}.${key}`) || keepHints.has(`${namespace}:${key}`)) {
+        continue;
+      }
+      if (isReferenced(namespace, key, used, namespaceGlobs, anyUsed, anyGlobs)) {
+        continue;
+      }
 
       // Plural variants: `<base>_one`, `<base>_other`, etc. count as
       // referenced when the base key is referenced.
       const base = pluralBaseKey(key);
-      if (base && isReferenced(namespace, base, used, namespaceGlobs, anyUsed, anyGlobs)) continue;
+      if (base && isReferenced(namespace, base, used, namespaceGlobs, anyUsed, anyGlobs)) {
+        continue;
+      }
 
       orphans.push({ namespace, key });
     }
   }
   orphans.sort((a, b) => {
-    if (a.namespace !== b.namespace) return a.namespace.localeCompare(b.namespace);
+    if (a.namespace !== b.namespace) {
+      return a.namespace.localeCompare(b.namespace);
+    }
     return a.key.localeCompare(b.key);
   });
   return orphans;
@@ -680,11 +772,19 @@ function isMobileFile(filePath: string): boolean {
  */
 function catalogHasKey(catalog: Map<string, Set<string>>, namespace: string, key: string): boolean {
   const keys = catalog.get(namespace);
-  if (!keys) return false;
-  if (keys.has(key)) return true;
+  if (!keys) {
+    return false;
+  }
+  if (keys.has(key)) {
+    return true;
+  }
   for (const suffix of PLURAL_SUFFIXES) {
-    if (keys.has(`${key}${suffix}`)) return true;
-    if (keys.has(`${key}_ordinal${suffix}`)) return true;
+    if (keys.has(`${key}${suffix}`)) {
+      return true;
+    }
+    if (keys.has(`${key}_ordinal${suffix}`)) {
+      return true;
+    }
   }
   return false;
 }
@@ -710,11 +810,15 @@ function computeMissingKeys(catalog: Map<string, Set<string>>, references: reado
     const anyNamespace = reference.namespaces.includes(ANY_NAMESPACE);
     const candidates = anyNamespace ? [...catalog.keys()] : reference.namespaces;
     const defined = candidates.some((namespace) => catalogHasKey(catalog, namespace, reference.key));
-    if (defined) continue;
+    if (defined) {
+      continue;
+    }
 
     const namespaces = anyNamespace ? [ANY_NAMESPACE] : reference.namespaces;
     const dedupeKey = `${namespaces.join(',')}|${reference.key}|${reference.file}|${reference.line}|${reference.column}`;
-    if (seen.has(dedupeKey)) continue;
+    if (seen.has(dedupeKey)) {
+      continue;
+    }
     seen.add(dedupeKey);
     missing.push({
       namespaces,
@@ -726,8 +830,12 @@ function computeMissingKeys(catalog: Map<string, Set<string>>, references: reado
   }
 
   missing.sort((a, b) => {
-    if (a.file !== b.file) return a.file.localeCompare(b.file);
-    if (a.line !== b.line) return a.line - b.line;
+    if (a.file !== b.file) {
+      return a.file.localeCompare(b.file);
+    }
+    if (a.line !== b.line) {
+      return a.line - b.line;
+    }
     return a.key.localeCompare(b.key);
   });
   return missing;
@@ -744,14 +852,20 @@ function computeForeignMobileNamespaces(
   const foreign: ForeignMobileNamespace[] = [];
   const mobileNamespaces = new Set<string>(MOBILE_NAMESPACES);
   for (const [file, namespaces] of namespacesByFile) {
-    if (!isMobileFile(file)) continue;
+    if (!isMobileFile(file)) {
+      continue;
+    }
     for (const namespace of namespaces) {
-      if (mobileNamespaces.has(namespace)) continue;
+      if (mobileNamespaces.has(namespace)) {
+        continue;
+      }
       foreign.push({ namespace, file });
     }
   }
   foreign.sort((a, b) => {
-    if (a.file !== b.file) return a.file.localeCompare(b.file);
+    if (a.file !== b.file) {
+      return a.file.localeCompare(b.file);
+    }
     return a.namespace.localeCompare(b.namespace);
   });
   return foreign;
@@ -800,7 +914,9 @@ function run(): Report {
         target = new Set();
         usedKeys.set(ns, target);
       }
-      for (const key of keys) target.add(key);
+      for (const key of keys) {
+        target.add(key);
+      }
     }
     for (const [ns, patterns] of analysis.globs) {
       let target = globs.get(ns);
@@ -811,11 +927,15 @@ function run(): Report {
       target.push(...patterns);
     }
     unanalyzable.push(...analysis.unanalyzable);
-    for (const hint of analysis.keepHints) keepHints.add(hint);
+    for (const hint of analysis.keepHints) {
+      keepHints.add(hint);
+    }
   }
 
   let totalKeys = 0;
-  for (const keys of catalog.values()) totalKeys += keys.size;
+  for (const keys of catalog.values()) {
+    totalKeys += keys.size;
+  }
 
   const orphans = computeOrphans(catalog, usedKeys, globs, keepHints);
   const missing = computeMissingKeys(catalog, references);
@@ -832,8 +952,12 @@ function run(): Report {
 }
 
 function describeNamespaces(namespaces: readonly string[]): string {
-  if (namespaces.includes(ANY_NAMESPACE)) return 'any namespace';
-  if (namespaces.length === 1) return namespaces[0];
+  if (namespaces.includes(ANY_NAMESPACE)) {
+    return 'any namespace';
+  }
+  if (namespaces.length === 1) {
+    return namespaces[0];
+  }
   return namespaces.join(' | ');
 }
 
@@ -857,11 +981,15 @@ function formatReport(report: Report): { exitCode: 0 | 1; lines: string[] } {
   }
 
   if (hasOrphans) {
-    if (hasUnanalyzable) lines.push('');
+    if (hasUnanalyzable) {
+      lines.push('');
+    }
     let lastNamespace = '';
     for (const orphan of report.orphans) {
       if (orphan.namespace !== lastNamespace) {
-        if (lastNamespace !== '') lines.push('');
+        if (lastNamespace !== '') {
+          lines.push('');
+        }
         lines.push(`packages/shared/i18n/locales/en-US/${orphan.namespace}.json`);
         lastNamespace = orphan.namespace;
       }
@@ -877,7 +1005,9 @@ function formatReport(report: Report): { exitCode: 0 | 1; lines: string[] } {
   }
 
   if (hasMissing) {
-    if (hasUnanalyzable || hasOrphans) lines.push('');
+    if (hasUnanalyzable || hasOrphans) {
+      lines.push('');
+    }
     for (const entry of report.missing) {
       const rel = relative(repoRoot, entry.file);
       lines.push(
@@ -892,7 +1022,9 @@ function formatReport(report: Report): { exitCode: 0 | 1; lines: string[] } {
   }
 
   if (hasForeignMobileNamespaces) {
-    if (hasUnanalyzable || hasOrphans || hasMissing) lines.push('');
+    if (hasUnanalyzable || hasOrphans || hasMissing) {
+      lines.push('');
+    }
     for (const entry of report.foreignMobileNamespaces) {
       const rel = relative(repoRoot, entry.file);
       lines.push(`${rel}  reads namespace '${entry.namespace}', which is not bundled on mobile`);
@@ -920,13 +1052,17 @@ function main(): never {
   const report = run();
   const formatted = formatReport(report);
   const stream = formatted.exitCode === 0 ? console.info : console.error;
-  for (const line of formatted.lines) stream(line);
+  for (const line of formatted.lines) {
+    stream(line);
+  }
   process.exit(formatted.exitCode);
 }
 
 function isEntryPoint(): boolean {
   const entryPath = process.argv[1];
-  if (!entryPath) return false;
+  if (!entryPath) {
+    return false;
+  }
   try {
     return realpathSync(entryPath) === realpathSync(fileURLToPath(import.meta.url));
   } catch {

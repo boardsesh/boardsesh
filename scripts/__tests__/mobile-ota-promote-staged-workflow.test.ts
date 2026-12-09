@@ -31,7 +31,9 @@ const workflow = parse(source) as {
 const job = workflow.jobs.promote;
 const step = (name: string) => {
   const entry = job.steps.find((candidate) => candidate.name === name);
-  if (!entry) throw new Error(`Missing workflow step ${name}`);
+  if (!entry) {
+    throw new Error(`Missing workflow step ${name}`);
+  }
   return entry;
 };
 it('requires a pinned source and trusted main controller without dependency installs', () => {
@@ -45,7 +47,11 @@ it('requires a pinned source and trusted main controller without dependency inst
     'persist-credentials': false,
   });
   expect(source).not.toMatch(/\b(?:vp|npm|pnpm|yarn)\s+(?:install|exec|ci|dlx)\b/);
-  for (const entry of job.steps) if (entry.uses) expect(entry.uses).toMatch(/@[a-f0-9]{40}$/);
+  for (const entry of job.steps) {
+    if (entry.uses) {
+      expect(entry.uses).toMatch(/@[a-f0-9]{40}$/);
+    }
+  }
   expect(step('Restore pinned trusted staging artifact').run).toContain('source --run-id "$SOURCE_RUN_ID"');
 });
 it('holds the production lane through readiness, unlock and promotion with narrow permissions', () => {
@@ -86,7 +92,11 @@ it('scopes the token to the archived full production publisher and reports parti
     OTA_UNLOCK_REQUEST_ID: '${{ steps.unlock.outputs.request_id }}',
     OTA_UNLOCK_HEAD_SHA: '${{ steps.unlock.outputs.head_sha }}',
   });
-  for (const entry of job.steps) if (entry !== publishing) expect(entry.env?.EOO_TOKEN).toBeUndefined();
+  for (const entry of job.steps) {
+    if (entry !== publishing) {
+      expect(entry.env?.EOO_TOKEN).toBeUndefined();
+    }
+  }
   expect(publishing.run).toContain('--receipt ota-stage/receipt.json');
   expect(publishing.run).not.toMatch(/--rollout|--branch|--capture-baseline|expo export/);
   const report = step('Report each platform even after a partial promotion');

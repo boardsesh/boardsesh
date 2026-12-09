@@ -80,13 +80,17 @@ describe('installErrorResponseCdnCacheGuard', () => {
 
   it.each(climbPaths)('enforces private storage policy at the final write for %s', async (path) => {
     server = await startServer((response) => {
-      for (const name of cacheHeaders) response.setHeader(name, 'public, max-age=86400');
+      for (const name of cacheHeaders) {
+        response.setHeader(name, 'public, max-age=86400');
+      }
       response.setHeader('X-Kept', 'yes');
       response.end('owned climb fixture');
     });
     const { headers } = await fetchResponse(server, 'GET', { path, headers: { rsc: '1' } });
     expect(headers['cache-control']).toBe('private, no-store');
-    for (const name of cacheHeaders.slice(1)) expect(headers[name]).toBe('no-store');
+    for (const name of cacheHeaders.slice(1)) {
+      expect(headers[name]).toBe('no-store');
+    }
     expect(headers['x-kept']).toBe('yes');
   });
 
@@ -112,7 +116,9 @@ describe('installErrorResponseCdnCacheGuard', () => {
         headers: { rsc: '1', 'next-router-prefetch': '1' },
       });
       expect(headers['cache-control']).toBe('private, no-store');
-      for (const name of cacheHeaders.slice(1)) expect(headers[name]).toBe('no-store');
+      for (const name of cacheHeaders.slice(1)) {
+        expect(headers[name]).toBe('no-store');
+      }
       expect(headers['x-kept']).toBe('yes');
       expect(headers['set-cookie']).toEqual(['owned=fixture; HttpOnly']);
     },
@@ -125,7 +131,9 @@ describe('installErrorResponseCdnCacheGuard', () => {
     });
     const { headers } = await fetchResponse(server, 'GET', { path: '/kilter/1/10/1,20/40/view/climb' });
     expect(headers['cache-control']).toBe('private, no-store');
-    for (const name of cacheHeaders.slice(1)) expect(headers[name]).toBe('no-store');
+    for (const name of cacheHeaders.slice(1)) {
+      expect(headers[name]).toBe('no-store');
+    }
   });
 
   it.each([404, 410, 500, 503])('turns the middleware TTL into no-store on a %i', async (statusCode) => {
@@ -299,8 +307,11 @@ describe('marketing final-response cache guard', () => {
         'CDN-Cache-Control': MARKETING_CDN_CACHE_CONTROL,
         'Set-Cookie': 'private=yes',
       };
-      if (form === 'object') response.writeHead(200, headers);
-      else response.writeHead(200, Object.entries(headers).flat());
+      if (form === 'object') {
+        response.writeHead(200, headers);
+      } else {
+        response.writeHead(200, Object.entries(headers).flat());
+      }
       response.end();
     });
     const { headers } = await fetchResponse(server);
@@ -316,8 +327,11 @@ describe('marketing document eligibility at the final write', () => {
       server = await startServer((response) => {
         response.setHeader('Cache-Control', MARKETING_CACHE_CONTROL);
         response.setHeader('CDN-Cache-Control', MARKETING_CDN_CACHE_CONTROL);
-        if (contentType) response.setHeader('Content-Type', contentType);
-        else response.removeHeader('Content-Type');
+        if (contentType) {
+          response.setHeader('Content-Type', contentType);
+        } else {
+          response.removeHeader('Content-Type');
+        }
         response.end();
       });
       const { headers } = await fetchResponse(server);
@@ -330,8 +344,11 @@ describe('marketing document eligibility at the final write', () => {
     server = await startServer((response) => {
       response.setHeader('Cache-Control', MARKETING_CACHE_CONTROL);
       response.setHeader('CDN-Cache-Control', MARKETING_CDN_CACHE_CONTROL);
-      if (form === 'object') response.writeHead(200, { 'Content-Type': 'text/x-component' });
-      else response.writeHead(200, ['Content-Type', 'text/x-component']);
+      if (form === 'object') {
+        response.writeHead(200, { 'Content-Type': 'text/x-component' });
+      } else {
+        response.writeHead(200, ['Content-Type', 'text/x-component']);
+      }
       response.end();
     });
     const { headers } = await fetchResponse(server);
@@ -368,8 +385,11 @@ describe('marketing final Vary preservation', () => {
       server = await startServer((response) => {
         response.setHeader('CDN-Cache-Control', MARKETING_CDN_CACHE_CONTROL);
         response.setHeader('Vary', 'rsc, Accept-Encoding');
-        if (form === 'object') response.writeHead(200, { Vary: 'Next-Router-State-Tree, X-Custom' });
-        else if (form === 'array') response.writeHead(200, ['vArY', 'Next-Router-State-Tree, X-Custom']);
+        if (form === 'object') {
+          response.writeHead(200, { Vary: 'Next-Router-State-Tree, X-Custom' });
+        } else if (form === 'array') {
+          response.writeHead(200, ['vArY', 'Next-Router-State-Tree, X-Custom']);
+        }
         response.end();
       });
       const { headers } = await fetchResponse(server);
@@ -386,7 +406,9 @@ describe('marketing final Vary preservation', () => {
       expect(fields).toContain('next-router-state-tree');
       expect(fields).toContain('next-router-prefetch');
       expect(fields).toContain('next-router-segment-prefetch');
-      if (form !== 'implicit') expect(fields).toContain('x-custom');
+      if (form !== 'implicit') {
+        expect(fields).toContain('x-custom');
+      }
     },
   );
   it('preserves Vary wildcard semantics', async () => {

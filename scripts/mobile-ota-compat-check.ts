@@ -138,7 +138,9 @@ export interface CommentContext {
 
 /** PURE: a single platform verdict from the PR and baseline fingerprints. */
 export function deriveVerdict(prFingerprint: string | null, baseFingerprint: string | null): Verdict {
-  if (!prFingerprint || !baseFingerprint) return 'unknown';
+  if (!prFingerprint || !baseFingerprint) {
+    return 'unknown';
+  }
   return prFingerprint === baseFingerprint ? 'ota-compatible' : 'native-change-required';
 }
 
@@ -149,9 +151,15 @@ export function deriveVerdict(prFingerprint: string | null, baseFingerprint: str
  * "unknown" downgrades an otherwise-compatible headline to honest uncertainty.
  */
 export function deriveOverall(results: readonly PlatformResult[]): Verdict {
-  if (results.length === 0) return 'unknown';
-  if (results.some((entry) => entry.verdict === 'native-change-required')) return 'native-change-required';
-  if (results.some((entry) => entry.verdict === 'unknown')) return 'unknown';
+  if (results.length === 0) {
+    return 'unknown';
+  }
+  if (results.some((entry) => entry.verdict === 'native-change-required')) {
+    return 'native-change-required';
+  }
+  if (results.some((entry) => entry.verdict === 'unknown')) {
+    return 'unknown';
+  }
   return 'ota-compatible';
 }
 
@@ -211,8 +219,12 @@ export function confirmComparison(
     previousBase = baseFingerprint;
     const pr = resolvePr();
     const base = resolveBase();
-    if (pr) prFingerprint = pr;
-    if (base) baseFingerprint = base;
+    if (pr) {
+      prFingerprint = pr;
+    }
+    if (base) {
+      baseFingerprint = base;
+    }
   }
   return { prFingerprint, baseFingerprint };
 }
@@ -239,7 +251,9 @@ const HEADLINE: Record<Verdict, string> = {
 
 /** Explain where the replacement build comes from for native changes on either release branch. */
 export function enforcementNote(input: EnforcementInput): string | null {
-  if (input.overall !== 'native-change-required') return null;
+  if (input.overall !== 'native-change-required') {
+    return null;
+  }
   if (input.baseBranch === 'main') {
     return (
       'Merging into `main` starts TestFlight and Play tester builds. They keep the open marketing version while it ' +
@@ -324,13 +338,17 @@ export function renderSummary(result: OtaCompatResult): string {
 /** Pull the fingerprint hash out of `expo-updates runtimeversion:resolve` stdout. */
 export function parseRuntimeVersion(stdout: string): string | null {
   const trimmed = stdout.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
   const candidates = [trimmed, trimmed.match(/\{[\s\S]*\}/)?.[0]].filter((value): value is string => Boolean(value));
   for (const candidate of candidates) {
     try {
       const parsed = JSON.parse(candidate) as { runtimeVersion?: unknown };
       const value = parsed.runtimeVersion;
-      if (typeof value === 'string' && FINGERPRINT_RE.test(value)) return value;
+      if (typeof value === 'string' && FINGERPRINT_RE.test(value)) {
+        return value;
+      }
     } catch {
       // Try the next candidate.
     }
@@ -355,7 +373,9 @@ function writeEnv(mobileDir: string): void {
  */
 function resolveFingerprint(mobileDir: string, platform: Platform): string | null {
   const childEnv = { ...process.env };
-  if (platform === 'ios') delete childEnv.GOOGLE_MAPS_API_KEY;
+  if (platform === 'ios') {
+    delete childEnv.GOOGLE_MAPS_API_KEY;
+  }
   try {
     const stdout = execFileSync('vp', ['exec', 'expo-updates', 'runtimeversion:resolve', '--platform', platform], {
       cwd: mobileDir,
@@ -419,7 +439,9 @@ export function parseArgs(argv: readonly string[], repoRoot: string): Options {
     const flag = argv[index];
     const next = (): string => {
       const value = argv[index + 1];
-      if (value === undefined) throw new Error(`missing value for ${flag}`);
+      if (value === undefined) {
+        throw new Error(`missing value for ${flag}`);
+      }
       index += 1;
       return value;
     };
@@ -459,7 +481,9 @@ export function parseArgs(argv: readonly string[], repoRoot: string): Options {
         // workflow's own platform input uses.
         const requested = next();
         if (requested && requested !== 'all') {
-          if (requested !== 'ios' && requested !== 'android') throw new Error(`unknown platform: ${requested}`);
+          if (requested !== 'ios' && requested !== 'android') {
+            throw new Error(`unknown platform: ${requested}`);
+          }
           options.platforms = [requested];
         }
         break;
@@ -509,7 +533,9 @@ function emitGithubOutputs(result: OtaCompatResult, ctx: CommentContext): void {
     );
   }
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
-  if (summaryPath) appendFileSync(summaryPath, `${renderSummary(result)}\n`);
+  if (summaryPath) {
+    appendFileSync(summaryPath, `${renderSummary(result)}\n`);
+  }
 }
 
 /** Wire the real filesystem / subprocesses and run the check. Returns the exit code. */
@@ -519,7 +545,9 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
 
   if (options.writeEnvFiles) {
     writeEnv(options.prMobileDir);
-    if (options.baseMobileDir) writeEnv(options.baseMobileDir);
+    if (options.baseMobileDir) {
+      writeEnv(options.baseMobileDir);
+    }
   }
 
   const results: PlatformResult[] = options.platforms.map((platform) => {

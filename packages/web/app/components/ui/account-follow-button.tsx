@@ -62,7 +62,9 @@ export function AccountFollowButton({
   const toggle = useMutation({
     mutationFn: async () => {
       const current = relationship.data;
-      if (!current || !token) throw new Error('Follow state is not available');
+      if (!current || !token) {
+        throw new Error('Follow state is not available');
+      }
       const client = createGraphQLHttpClient(token);
       if (current.requestPending) {
         await client.request(CANCEL_FOLLOW_REQUEST, { userId });
@@ -76,17 +78,22 @@ export function AccountFollowButton({
       return response.requestFollow.isFollowing;
     },
     onSuccess: async (isFollowing) => {
-      if (isFollowing !== relationship.data?.isFollowing) onFollowChange?.(isFollowing);
+      if (isFollowing !== relationship.data?.isFollowing) {
+        onFollowChange?.(isFollowing);
+      }
       await revokeWebPrivacySnapshots(queryClient);
     },
   });
-  if (!isAuthenticated) return null;
+  if (!isAuthenticated) {
+    return null;
+  }
   const current = relationship.data;
   if (
     settings.isError ||
     (settings.data?.enabled === false && current && !current.isPrivate && !current.requestPending)
-  )
+  ) {
     return fallback;
+  }
   const label = current?.requestPending
     ? t('privacy.cancelRequest')
     : current?.isFollowing

@@ -24,16 +24,19 @@ type GoogleStandIn = { authorize: (url: string, identity: GoogleIdentity) => Pro
  * same two migrations the backend's provider-security fixture applies.
  */
 export async function addProviderSecurityTables(client: { unsafe: (query: string) => PromiseLike<unknown> }) {
-  for (const filename of ['0312_browser_binding_selection.sql', '0313_provider_security_receipts.sql'])
+  for (const filename of ['0312_browser_binding_selection.sql', '0313_provider_security_receipts.sql']) {
     await client.unsafe(readFileSync(new URL(`../../db/drizzle/${filename}`, import.meta.url), 'utf8'));
+  }
 }
 
 /** HARD RULE 2: a provider-security reply sets and clears no session cookie of any name. */
 export function expectNoSessionCookie(response: Response): void {
   expect(sessionCookieNamesIn(response)).toEqual([]);
-  for (const header of setCookies(response))
-    for (const name of [LOGIN, BRIDGED, LEGACY, 'next-auth.session-token'])
+  for (const header of setCookies(response)) {
+    for (const name of [LOGIN, BRIDGED, LEGACY, 'next-auth.session-token']) {
       expect(header.startsWith(`${name}=`) || header.startsWith(`${name}.`)).toBe(false);
+    }
+  }
 }
 
 export function providerSecuritySteps(route: StepRoute, authRoute: AuthRoute, google: GoogleStandIn) {
@@ -53,9 +56,13 @@ export function providerSecuritySteps(route: StepRoute, authRoute: AuthRoute, go
     const headers = new Headers({ 'x-forwarded-for': randomClientAddress(), ...options.headers });
     headers.set('cookie', options.cookie ?? jar.header());
     if (method === 'POST') {
-      if (options.origin !== null) headers.set('origin', options.origin ?? ORIGIN);
+      if (options.origin !== null) {
+        headers.set('origin', options.origin ?? ORIGIN);
+      }
       headers.set('content-type', 'application/json');
-      if (options.viewer) headers.set(EXPECTED_VIEWER_HEADER, options.viewer);
+      if (options.viewer) {
+        headers.set(EXPECTED_VIEWER_HEADER, options.viewer);
+      }
     }
     const request = new NextRequest(url, {
       method,
@@ -75,7 +82,9 @@ export function providerSecuritySteps(route: StepRoute, authRoute: AuthRoute, go
       headers: { 'x-forwarded-for': randomClientAddress() },
     });
     const session = (await response.json()) as { user?: { id?: string }; authSessionId?: string };
-    if (!session.user?.id || !session.authSessionId) throw new Error('The jar is not signed in');
+    if (!session.user?.id || !session.authSessionId) {
+      throw new Error('The jar is not signed in');
+    }
     return `${session.user.id}:${session.authSessionId}`;
   }
 

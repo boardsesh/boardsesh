@@ -109,9 +109,15 @@ export async function getFrontDoorRelatedContent(
     >(PUBLIC_CLIMB_RELATED_CONTENT, { input });
 
     const sectionError = new Error('Backend section unavailable');
-    if (content.similarStatus === 'unavailable') reportFrontDoorOutage('similar-climbs', input, sectionError);
-    if (content.nearbyStatus === 'unavailable') reportFrontDoorOutage('nearby-climbs', input, sectionError);
-    if (content.betaStatus === 'unavailable') reportFrontDoorOutage('beta-links', input, sectionError);
+    if (content.similarStatus === 'unavailable') {
+      reportFrontDoorOutage('similar-climbs', input, sectionError);
+    }
+    if (content.nearbyStatus === 'unavailable') {
+      reportFrontDoorOutage('nearby-climbs', input, sectionError);
+    }
+    if (content.betaStatus === 'unavailable') {
+      reportFrontDoorOutage('beta-links', input, sectionError);
+    }
     const nearby =
       content.nearbyStatus == null
         ? undefined

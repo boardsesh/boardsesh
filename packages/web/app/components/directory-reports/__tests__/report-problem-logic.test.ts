@@ -42,7 +42,9 @@ const runGym: ReportGymSubject = { ...unclaimedGym, listingState: 'RUN_BY_GYM', 
 const kilterLayout = getBoardLayouts('kilter').find(
   (layout) => getBoardSizesForLayoutId('kilter', layout.id).length >= 2,
 );
-if (!kilterLayout) throw new Error('Expected a Kilter layout with two sizes');
+if (!kilterLayout) {
+  throw new Error('Expected a Kilter layout with two sizes');
+}
 const [kilterSize, otherKilterSize] = getBoardSizesForLayoutId('kilter', kilterLayout.id);
 const kilterSetIds = getBoardSetsForLayoutAndSize('kilter', kilterLayout.id, kilterSize.id).map((set) => set.id);
 
@@ -291,7 +293,9 @@ describe('the setup fields', () => {
     expect(canSendReport(wrongSetup)).toBe(true);
     expect(canSendReport(wrongSetup, kilterSetup)).toBe(false);
     const selection = draftSetupSelection(wrongSetup, kilterSetup);
-    if (!selection) throw new Error('Expected a selection');
+    if (!selection) {
+      throw new Error('Expected a selection');
+    }
     const changed: ReportDraft = {
       ...wrongSetup,
       setup: setupSelectionReducer(selection, { type: 'selectSize', sizeId: otherKilterSize.id }),
@@ -307,7 +311,9 @@ describe('the setup fields', () => {
 
   it('send the picked setup, sets in canonical order, no angle on a board that tilts', () => {
     const selection = draftSetupSelection(wrongSetup, kilterSetup);
-    if (!selection) throw new Error('Expected a selection');
+    if (!selection) {
+      throw new Error('Expected a selection');
+    }
     const setup = setupSelectionReducer(selection, { type: 'selectSize', sizeId: otherKilterSize.id });
     const input = buildReportBoardInput('board-1', { ...wrongSetup, setup, note: ' 7x10 now ' }, kilterSetup);
     expect(input).toEqual({
@@ -329,7 +335,9 @@ describe('the setup fields', () => {
   it('send the angle of a board that does not tilt', () => {
     const fixed: ReportBoardSetup = { ...kilterSetup, isAngleAdjustable: false };
     const selection = draftSetupSelection(wrongSetup, fixed);
-    if (!selection) throw new Error('Expected a selection');
+    if (!selection) {
+      throw new Error('Expected a selection');
+    }
     const setup = setupSelectionReducer(selection, { type: 'selectAngle', angle: 45 });
     expect(buildReportBoardInput('board-1', { ...wrongSetup, setup }, fixed)?.suggestedSetup?.angle).toBe(45);
   });

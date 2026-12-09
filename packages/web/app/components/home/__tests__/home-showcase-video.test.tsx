@@ -30,13 +30,17 @@ let canPlayTypeSpy: ReturnType<typeof vi.spyOn>;
 
 function getVideo(): HTMLVideoElement {
   const video = document.querySelector('video');
-  if (!video) throw new Error('no video rendered');
+  if (!video) {
+    throw new Error('no video rendered');
+  }
   return video;
 }
 
 function runIdleCallbacks() {
   act(() => {
-    for (const callback of idleCallbacks.splice(0)) callback();
+    for (const callback of idleCallbacks.splice(0)) {
+      callback();
+    }
   });
 }
 

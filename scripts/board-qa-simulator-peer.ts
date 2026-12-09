@@ -12,8 +12,12 @@ import { Fixture } from './board-qa/fixture';
 import { SimulatorPeerSuite, SIMULATOR_PEER_UNRUN } from './board-qa/fallback-suite';
 
 export function simulatorConfig(config: QaConfig, peer: string, appId?: string): QaConfig {
-  if (!/^emulator-\d+$/.test(peer)) throw new QaFailure('Select an explicit Android emulator serial', 'blocked');
-  if (appId && !/^[A-Za-z][A-Za-z0-9_.]+$/.test(appId)) throw new Error('Invalid emulator app ID');
+  if (!/^emulator-\d+$/.test(peer)) {
+    throw new QaFailure('Select an explicit Android emulator serial', 'blocked');
+  }
+  if (appId && !/^[A-Za-z][A-Za-z0-9_.]+$/.test(appId)) {
+    throw new Error('Invalid emulator app ID');
+  }
   return {
     ...config,
     phones: {
@@ -30,17 +34,21 @@ export function requireEmulator(devices: string, serial: string, qemu: string): 
       const fields = line.trim().split(/\s+/);
       return fields[0] === serial && fields[1] === 'device' && !fields.some((field) => field.startsWith('usb:'));
     })
-  )
+  ) {
     throw new QaFailure('Configured peer is not the exact ready Android emulator', 'blocked');
+  }
 }
 export function requireNormalMetro(environment: string): void {
   for (const name of ['EXPO_PUBLIC_SCREENSHOT_MODE', 'EXPO_PUBLIC_SCREENSHOT_FAKE_BLE']) {
     const flag = environment.match(new RegExp(`(?:^|\\s)${name}=([^\\s]*)`))?.[1];
-    if (flag !== '0') throw new QaFailure(`Peer Metro must explicitly set ${name}=0`, 'blocked');
+    if (flag !== '0') {
+      throw new QaFailure(`Peer Metro must explicitly set ${name}=0`, 'blocked');
+    }
   }
   const backend = environment.match(/(?:^|\s)EXPO_PUBLIC_BACKEND_URL=([^\s]*)/)?.[1];
-  if (backend !== 'https://ws.boardsesh.com')
+  if (backend !== 'https://ws.boardsesh.com') {
     throw new QaFailure('Peer Metro must use the production backend', 'blocked');
+  }
 }
 export function fallbackCoverage(config: QaConfig, peerEnabled = true) {
   return {
@@ -92,17 +100,21 @@ export async function bindSimulatorMetro(
     !/^[a-z][a-z0-9+.-]*$/i.test(peer.scheme) ||
     !/^[1-9]\d{0,4}$/.test(port) ||
     Number(port) > 65535
-  )
+  ) {
     throw new QaFailure('Invalid exact emulator Metro binding', 'blocked');
+  }
   const mapping = `tcp:${port}`;
   const existing = (await runCommand(config.adb, ['-s', peer.id, 'reverse', '--list']))
     .trim()
     .split('\n')
     .map((line) => line.trim().split(/\s+/))
     .filter((fields) => fields.at(-2) === mapping);
-  if (existing.some((fields) => fields.at(-1) !== mapping))
+  if (existing.some((fields) => fields.at(-1) !== mapping)) {
     throw new QaFailure('Emulator Metro port already forwards to another destination', 'blocked');
-  if (!existing.length) await runCommand(config.adb, ['-s', peer.id, 'reverse', '--no-rebind', mapping, mapping]);
+  }
+  if (!existing.length) {
+    await runCommand(config.adb, ['-s', peer.id, 'reverse', '--no-rebind', mapping, mapping]);
+  }
   // Only restart the remote emulator, preserving its signed-in data. The
   // fresh development-client intent binds this process to inspected Metro.
   await runCommand(config.adb, ['-s', peer.id, 'shell', 'am', 'force-stop', peer.appId]);
@@ -123,8 +135,9 @@ export async function bindSimulatorMetro(
     `'${peer.appId}'`,
   ]);
   const activityPackage = launched.match(/^\s*Activity:\s*([^/\s]+)\//m)?.[1];
-  if (!/\bStatus:\s*ok\b/.test(launched) || /\bError:/.test(launched) || activityPackage !== peer.appId)
+  if (!/\bStatus:\s*ok\b/.test(launched) || /\bError:/.test(launched) || activityPackage !== peer.appId) {
     throw new QaFailure('Emulator development-client did not accept the exact Metro launch', 'blocked');
+  }
   return bundleOrigin;
 }
 
@@ -134,8 +147,9 @@ export async function verifySimulatorPeer(suite: Pick<SimulatorPeerSuite, 'ident
     // content before sending the account URI; never replace this with a delay.
     await peer.flow('wait-app-ready');
   } catch (error) {
-    if (error instanceof QaFailure && error.kind === 'failed')
+    if (error instanceof QaFailure && error.kind === 'failed') {
       throw new QaFailure('Normal simulator app navigation did not become ready', 'blocked');
+    }
     throw error;
   }
   await suite.identity('android');
@@ -163,14 +177,19 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   const action = positionals[0] ?? 'doctor';
-  if (positionals.length > 1 || !['doctor', 'run'].includes(action)) throw new Error('Choose doctor or run');
-  if (process.env.CI) throw new QaFailure('Simulator-peer hardware QA is local only', 'blocked');
+  if (positionals.length > 1 || !['doctor', 'run'].includes(action)) {
+    throw new Error('Choose doctor or run');
+  }
+  if (process.env.CI) {
+    throw new QaFailure('Simulator-peer hardware QA is local only', 'blocked');
+  }
   const peerEnabled = !values['holder-only'];
   const baseConfig = loadConfig(resolve(values.config!));
   const config = peerEnabled ? simulatorConfig(baseConfig, values.peer ?? '', values['peer-app-id']) : baseConfig;
   const metroPid = Number(values['metro-pid']);
-  if (peerEnabled && (!Number.isSafeInteger(metroPid) || metroPid <= 0))
+  if (peerEnabled && (!Number.isSafeInteger(metroPid) || metroPid <= 0)) {
     throw new Error('Select the actual listening Metro PID');
+  }
   const metro = peerEnabled ? new URL(values['metro-url']!) : undefined;
   if (
     metro &&
@@ -181,8 +200,9 @@ export async function main(argv: string[]): Promise<number> {
       metro.pathname !== '/' ||
       metro.search ||
       metro.hash)
-  )
+  ) {
     throw new Error('Use the dedicated peer Metro loopback origin');
+  }
   const runId = randomUUID();
   const evidence = new Evidence(resolve(values.output ?? join('.boardsesh/board-qa-runs', runId)));
   const coverage = fallbackCoverage(config, peerEnabled);
@@ -252,8 +272,9 @@ export async function main(argv: string[]): Promise<number> {
               connection.state === 'connected'
             );
           })
-        )
+        ) {
           throw new QaFailure('Physical iPhone holder must be trusted and USB-connected', 'blocked');
+        }
         let androidMetadata: string | undefined;
         if (metro) {
           // Read privately, parse allowlisted fields, and never retain the process command/environment.
@@ -265,14 +286,18 @@ export async function main(argv: string[]): Promise<number> {
             false,
             [0, 1],
           );
-          if (!listeners.trim().split(/\s+/).includes(String(metroPid)))
+          if (!listeners.trim().split(/\s+/).includes(String(metroPid))) {
             throw new QaFailure('Selected PID does not own the peer Metro listener', 'blocked');
+          }
           requireNormalMetro(await command('ps', ['eww', '-p', String(metroPid), '-o', 'command=']));
           const response = await fetch(new URL('/_boardsesh/metro-info', metro), { signal: AbortSignal.timeout(5000) });
-          if (!response.ok) throw new QaFailure('Dedicated peer Metro metadata unavailable', 'blocked');
+          if (!response.ok) {
+            throw new QaFailure('Dedicated peer Metro metadata unavailable', 'blocked');
+          }
           const metadata = record(await response.json());
-          if (typeof metadata.rootDir !== 'string' || realpathSync(metadata.rootDir) !== realpathSync(process.cwd()))
+          if (typeof metadata.rootDir !== 'string' || realpathSync(metadata.rootDir) !== realpathSync(process.cwd())) {
             throw new QaFailure('Peer Metro serves another checkout', 'blocked');
+          }
           evidence.save('peer-metro.json', {
             pid: metroPid,
             origin: metro.origin,
@@ -290,7 +315,9 @@ export async function main(argv: string[]): Promise<number> {
             false,
             [0, 1],
           );
-          if (!androidApp.includes('package:')) throw new QaFailure('Normal emulator app is not installed', 'blocked');
+          if (!androidApp.includes('package:')) {
+            throw new QaFailure('Normal emulator app is not installed', 'blocked');
+          }
           androidMetadata = await command(config.adb, [
             '-s',
             config.phones.android.id,
@@ -314,8 +341,9 @@ export async function main(argv: string[]): Promise<number> {
           iosAppPath,
         ]);
         const iosApps = record(record(JSON.parse(readFileSync(iosAppPath, 'utf8')) as unknown).result).apps;
-        if (!Array.isArray(iosApps) || iosApps.length !== 1)
+        if (!Array.isArray(iosApps) || iosApps.length !== 1) {
           throw new QaFailure('Unique physical iPhone app is missing', 'blocked');
+        }
         const iosApp = record(iosApps[0]);
         evidence.save('native-versions.json', {
           holder: {
@@ -340,9 +368,12 @@ export async function main(argv: string[]): Promise<number> {
       },
     );
     await evidence.scenario('fallback/preflight/accounts-and-catalog', [], async () => {
-      for (const phone of Object.values(phones)) await backend.signIn(phone.phone.email, passwords[phone.phone.email]);
-      if (new Set(backend.users.values()).size !== (peerEnabled ? 2 : 1))
+      for (const phone of Object.values(phones)) {
+        await backend.signIn(phone.phone.email, passwords[phone.phone.email]);
+      }
+      if (new Set(backend.users.values()).size !== (peerEnabled ? 2 : 1)) {
         throw new QaFailure('Distinct QA account IDs are required for all enabled participants', 'blocked');
+      }
     });
     const boards = await backend.catalog();
     suite = new SimulatorPeerSuite(config, phones, fixture, backend, boards, evidence, peerEnabled);
@@ -360,7 +391,9 @@ export async function main(argv: string[]): Promise<number> {
       await (phones.ios as IosDriver).attach();
       await suite!.identity('ios');
       if (peerEnabled) {
-        if (!phones.android) throw new Error('Enabled peer driver is absent');
+        if (!phones.android) {
+          throw new Error('Enabled peer driver is absent');
+        }
         await verifySimulatorPeer(suite!, phones.android);
         verifiedPeer = true;
       }
@@ -372,15 +405,18 @@ export async function main(argv: string[]): Promise<number> {
         status.runId ||
         status.boards.some((board) => board.connections) ||
         boards.some((board) => !status.boards.some((candidate) => candidate.uuid === board.uuid))
-      )
+      ) {
         throw new QaFailure('Fixture is busy or does not contain all exact saved walls', 'blocked');
+      }
     });
     if (action === 'run') {
       await backend.observe(boards);
       await evidence.scenario('fallback/prepare/real-history-dwell', [], () => suite!.prepare());
       await suite.solo();
       await suite.isolation();
-      if (peerEnabled) await suite.sessions();
+      if (peerEnabled) {
+        await suite.sessions();
+      }
       completedScope = true;
     }
   } catch (error) {
@@ -409,12 +445,13 @@ export async function main(argv: string[]): Promise<number> {
       evidence.event('cleanup-failed', { target: 'fixture' });
     }
     backend.close();
-    for (const phone of Object.values(phones))
+    for (const phone of Object.values(phones)) {
       try {
         await phone.close();
       } catch {
         evidence.event('cleanup-failed', { target: 'driver' });
       }
+    }
     process.removeListener('SIGINT', interrupted);
     process.removeListener('SIGTERM', interrupted);
     release?.();
@@ -434,10 +471,11 @@ export async function main(argv: string[]): Promise<number> {
     action,
     exitCode,
   });
-  if (exitCode === 0)
+  if (exitCode === 0) {
     console.log(
       `[qa:boards:simulator-peer] ${action === 'doctor' ? 'Fallback prerequisites passed' : peerEnabled ? 'Selected iPhone/simulator scope passed' : 'Selected six iPhone-only cases passed'}. ${peerEnabled ? '' : 'All peer and crew coverage, '}physical Android, takeover and background coverage remain UNRUN. Evidence: ${evidence.directory}`,
     );
+  }
   return exitCode;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

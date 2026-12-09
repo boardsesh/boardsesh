@@ -30,11 +30,16 @@ vi.mock('@/app/lib/board-image-details', async () => ({
     const boardName = boardType as import('@/app/lib/types').BoardName;
     const effectiveLayoutId =
       layoutId ?? (boardType === 'moonboard' ? 100 : boardType === 'kilter' ? 1 : boardType === 'tension' ? 2 : null);
-    if (!effectiveLayoutId) return null;
-    if (boardType === 'moonboard')
+    if (!effectiveLayoutId) {
+      return null;
+    }
+    if (boardType === 'moonboard') {
       return { board_name: boardName, layout_id: effectiveLayoutId, size_id: 1, set_ids: [1] };
+    }
     const sizes = getSizesForLayoutId(boardName, effectiveLayoutId).filter(hasProductSizeEdges);
-    if (sizes.length === 0) return null;
+    if (sizes.length === 0) {
+      return null;
+    }
     const largest = sizes.reduce((best, size) =>
       (size.edgeRight - size.edgeLeft) * (size.edgeTop - size.edgeBottom) >
       (best.edgeRight - best.edgeLeft) * (best.edgeTop - best.edgeBottom)
@@ -42,7 +47,9 @@ vi.mock('@/app/lib/board-image-details', async () => ({
         : best,
     );
     const sets = getSetsForLayoutAndSize(boardName, effectiveLayoutId, largest.id);
-    if (sets.length === 0) return null;
+    if (sets.length === 0) {
+      return null;
+    }
     return {
       board_name: boardName,
       layout_id: effectiveLayoutId,
@@ -222,9 +229,15 @@ describe('resolveBoardDetailsForClimb', () => {
       // Exact session → fails fit. Smaller size is filtered out by area.
       // Mid-size is the first larger candidate and wins.
       mockGetBoardDetails.mockImplementation(({ size_id }) => {
-        if (size_id === 10) return sessionDetails;
-        if (size_id === 11) return smallerDetails;
-        if (size_id === 12) return midDetails;
+        if (size_id === 10) {
+          return sessionDetails;
+        }
+        if (size_id === 11) {
+          return smallerDetails;
+        }
+        if (size_id === 12) {
+          return midDetails;
+        }
         return largeDetails;
       });
 
@@ -236,14 +249,20 @@ describe('resolveBoardDetailsForClimb', () => {
       ]);
       // Mid-size publishes the session sets, so the resolver should prefer them.
       mockGetSets.mockImplementation((_board, _layout, sizeId) => {
-        if (sizeId === 12) return [makeSet(1), makeSet(2)];
-        if (sizeId === 13) return [makeSet(1), makeSet(2), makeSet(3)];
+        if (sizeId === 12) {
+          return [makeSet(1), makeSet(2)];
+        }
+        if (sizeId === 13) {
+          return [makeSet(1), makeSet(2), makeSet(3)];
+        }
         return [makeSet(1)];
       });
 
       // Session board fails, mid-size board passes.
       mockCanAdd.mockImplementation((_climb, target) => {
-        if (target === midDetails) return { ok: true };
+        if (target === midDetails) {
+          return { ok: true };
+        }
         return { ok: false, reason: 'holds_out_of_range' };
       });
 
@@ -267,7 +286,9 @@ describe('resolveBoardDetailsForClimb', () => {
       const biggerDetails = makeDetails({ size_id: 20, edge_right: 140, edge_top: 140 });
 
       mockGetBoardDetails.mockImplementation(({ size_id, set_ids }) => {
-        if (size_id === 10) return sessionDetails;
+        if (size_id === 10) {
+          return sessionDetails;
+        }
         // Expect all published sets on the bigger size, not the session ones.
         expect(set_ids).toEqual([9, 10, 11]);
         return biggerDetails;
@@ -275,12 +296,16 @@ describe('resolveBoardDetailsForClimb', () => {
 
       mockGetSizes.mockReturnValue([makeSize(10, 100, 100), makeSize(20, 140, 140)]);
       mockGetSets.mockImplementation((_board, _layout, sizeId) => {
-        if (sizeId === 20) return [makeSet(9), makeSet(10), makeSet(11)];
+        if (sizeId === 20) {
+          return [makeSet(9), makeSet(10), makeSet(11)];
+        }
         return [makeSet(1), makeSet(2)];
       });
 
       mockCanAdd.mockImplementation((_climb, target) => {
-        if (target === biggerDetails) return { ok: true };
+        if (target === biggerDetails) {
+          return { ok: true };
+        }
         return { ok: false, reason: 'holds_out_of_range' };
       });
 
@@ -322,7 +347,9 @@ describe('resolveBoardDetailsForClimb', () => {
       const biggerDetails = makeDetails({ size_id: 11, edge_right: 140, edge_top: 140 });
 
       mockGetBoardDetails.mockImplementation(({ size_id }) => {
-        if (size_id === 10) return sessionDetails;
+        if (size_id === 10) {
+          return sessionDetails;
+        }
         return biggerDetails;
       });
 

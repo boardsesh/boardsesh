@@ -91,9 +91,13 @@ afterEach(() => {
 /** Materialise a complete (or deliberately holed) capture tree on disk. */
 function writeTree(root: string, skip?: { locale?: string; deviceSlug?: string }): string {
   for (const locale of EXPECTED_APP_STORE_LOCALES) {
-    if (locale === skip?.locale) continue;
+    if (locale === skip?.locale) {
+      continue;
+    }
     for (const deviceSlug of EXPECTED_APP_STORE_DEVICE_SLUGS) {
-      if (deviceSlug === skip?.deviceSlug) continue;
+      if (deviceSlug === skip?.deviceSlug) {
+        continue;
+      }
       const shardDir = join(root, locale, deviceSlug);
       mkdirSync(shardDir, { recursive: true });
       writeFileSync(join(shardDir, '01-discover.png'), `${locale}/${deviceSlug}/01`);

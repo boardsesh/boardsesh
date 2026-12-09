@@ -52,8 +52,12 @@ const ROLE_BOARD_TYPES = BOARD_DISPLAY_ORDER.filter(isCatalogueBoardType);
 // the cool info slate, community leaders as brand primary. Returns a scheme-aware
 // CSS custom property so the chip stays readable in dark mode.
 function roleChipColor(role: CommunityRoleType): string {
-  if (role === 'admin') return 'var(--color-error)';
-  if (role === 'tester') return 'var(--color-info)';
+  if (role === 'admin') {
+    return 'var(--color-error)';
+  }
+  if (role === 'tester') {
+    return 'var(--color-info)';
+  }
   return 'var(--color-primary)';
 }
 
@@ -73,7 +77,9 @@ export default function RoleManagement() {
   const searchTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const fetchRoles = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
     try {
       const client = createGraphQLHttpClient(token);
       const result = await client.request<{ communityRoles: CommunityRoleAssignment[] }>(GET_COMMUNITY_ROLES);
@@ -116,7 +122,9 @@ export default function RoleManagement() {
   }, [token, searchQuery]);
 
   const handleGrant = useCallback(async () => {
-    if (!token || !selectedUser) return;
+    if (!token || !selectedUser) {
+      return;
+    }
     try {
       const client = createGraphQLHttpClient(token);
       await client.request(GRANT_ROLE, {
@@ -141,7 +149,9 @@ export default function RoleManagement() {
 
   const handleRevoke = useCallback(
     async (role: CommunityRoleAssignment) => {
-      if (!token) return;
+      if (!token) {
+        return;
+      }
       try {
         const client = createGraphQLHttpClient(token);
         await client.request(REVOKE_ROLE, {
@@ -340,7 +350,9 @@ export default function RoleManagement() {
                   setGrantRole(nextRole);
                   // Tester is a global-only capability; clear any board scope so the
                   // grant lands as a global role.
-                  if (nextRole === 'tester') setGrantBoardType('');
+                  if (nextRole === 'tester') {
+                    setGrantBoardType('');
+                  }
                 }}
               >
                 <MenuItem value="community_leader">{t('roles.dialog.roleOptions.communityLeader')}</MenuItem>

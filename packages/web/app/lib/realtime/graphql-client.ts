@@ -44,7 +44,9 @@ class SafeWebSocket extends WebSocket {
     super(url, protocols);
     const id = ++safeWsCounter;
     this.addEventListener('error', (event) => {
-      if (DEBUG) console.info(`[GraphQL] SafeWebSocket #${id} native error suppressed`, event);
+      if (DEBUG) {
+        console.info(`[GraphQL] SafeWebSocket #${id} native error suppressed`, event);
+      }
     });
   }
 }
@@ -104,7 +106,9 @@ export function createGraphQLClient(
         ? retryingRefusedToken(SafeWebSocket, () => noteSocketClosed(socketHandle, SOCKET_REFUSED_CLOSE_CODE))
         : SafeWebSocket,
     onClientCreated: (client) => {
-      if (typeof window === 'undefined') return;
+      if (typeof window === 'undefined') {
+        return;
+      }
       // graphql-ws dispose() is async and can reject with a raw DOM Event (ErrorEvent)
       // when the WebSocket was mid-connection or retrying at teardown time. All call
       // sites use fire-and-forget (no await), so an unhandled rejection with a DOM
@@ -123,7 +127,9 @@ const REFRESH_AND_RETRY_CLOSE_CODE = 4403;
 function prototypeAccessor(prototype: object | null, property: string): PropertyDescriptor | undefined {
   for (let level = prototype; level; level = Object.getPrototypeOf(level)) {
     const descriptor = Object.getOwnPropertyDescriptor(level, property);
-    if (descriptor) return descriptor;
+    if (descriptor) {
+      return descriptor;
+    }
   }
   return undefined;
 }
@@ -150,7 +156,9 @@ function retryingRefusedToken(base: typeof WebSocket, onRefused: () => void): ty
             handler === null
               ? null
               : (event: CloseEvent) => {
-                  if (event.code !== SOCKET_REFUSED_CLOSE_CODE) return handler.call(this, event);
+                  if (event.code !== SOCKET_REFUSED_CLOSE_CODE) {
+                    return handler.call(this, event);
+                  }
                   onRefused();
                   const retryable = {
                     code: REFRESH_AND_RETRY_CLOSE_CODE,
@@ -173,7 +181,9 @@ let watchingSessionGeneration = false;
 /** An account change closes the shared socket at once; holders reacquire with their new token. */
 function closeSupersededRealtimeClient(): void {
   const entry = sharedRealtimeClient;
-  if (!entry || browserSessionGuard().isCurrent(entry.generation)) return;
+  if (!entry || browserSessionGuard().isCurrent(entry.generation)) {
+    return;
+  }
   sharedRealtimeClient = null;
   void entry.client.dispose();
 }
@@ -211,11 +221,17 @@ export function acquireRealtimeClient({ url, authToken }: { url: string; authTok
   return {
     client: entry.client,
     release: () => {
-      if (released) return;
+      if (released) {
+        return;
+      }
       released = true;
       entry.holders -= 1;
-      if (entry.holders > 0) return;
-      if (sharedRealtimeClient === entry) sharedRealtimeClient = null;
+      if (entry.holders > 0) {
+        return;
+      }
+      if (sharedRealtimeClient === entry) {
+        sharedRealtimeClient = null;
+      }
       void entry.client.dispose();
     },
   };

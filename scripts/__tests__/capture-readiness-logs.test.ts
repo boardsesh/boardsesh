@@ -12,7 +12,9 @@ let paths: string[];
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'capture-readiness-'));
   paths = [join(directory, 'metro.log'), join(directory, 'native.log')];
-  for (const path of paths) writeFileSync(path, '');
+  for (const path of paths) {
+    writeFileSync(path, '');
+  }
 });
 afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
@@ -32,7 +34,9 @@ it('excludes late old-process pings during termination but accepts a new native 
     snapshot: () => snapshotCaptureLogs(paths),
     launch: () => {
       launches++;
-      if (launches === 3) appendFileSync(paths[1], ready);
+      if (launches === 3) {
+        appendFileSync(paths[1], ready);
+      }
       return true;
     },
     terminate: () => {

@@ -147,7 +147,9 @@ function AppLinks({ details, appName }: { details: ConsentDetails; appName: stri
     { href: safeAppLink(details.client.privacyPolicyUrl), label: t('consent.links.privacy') },
     { href: safeAppLink(details.client.termsUrl), label: t('consent.links.terms') },
   ].filter((link): link is { href: string; label: string } => link.href !== null);
-  if (links.length === 0) return null;
+  if (links.length === 0) {
+    return null;
+  }
   return (
     <Box component="nav" aria-label={t('consent.links.label', { app: appName })}>
       <Box
@@ -477,8 +479,11 @@ function PartnerConsentFlow({ view }: { view: ConsentFormView }) {
 
   const loadDetails = useCallback(async () => {
     const outcome = await fetchConsentDetails(view.signedQuery);
-    if (outcome.kind === 'ready') moveTo({ kind: 'ready', details: outcome.details, sending: null });
-    else moveTo({ kind: 'problem', problem: outcome.problem, appName: null, retry: { kind: 'details' } });
+    if (outcome.kind === 'ready') {
+      moveTo({ kind: 'ready', details: outcome.details, sending: null });
+    } else {
+      moveTo({ kind: 'problem', problem: outcome.problem, appName: null, retry: { kind: 'details' } });
+    }
   }, [view.signedQuery, moveTo]);
 
   useEffect(() => {
@@ -505,7 +510,9 @@ function PartnerConsentFlow({ view }: { view: ConsentFormView }) {
   );
 
   const retryHandler = (action: RetryAction | null, problem: ConsentProblem): (() => void) | null => {
-    if (!action || !RETRYABLE_PROBLEMS.has(problem)) return null;
+    if (!action || !RETRYABLE_PROBLEMS.has(problem)) {
+      return null;
+    }
     if (action.kind === 'details') {
       return () => {
         setPhase({ kind: 'loading' });

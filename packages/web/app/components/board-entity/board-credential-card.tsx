@@ -128,7 +128,9 @@ export function BoardCredentialCard({
     variant === 'kilterAurora' ? t('aurora.card.kilterAuroraTitle') : `${boardName} ${t('aurora.card.boardSuffix')}`;
 
   const getSyncStatusTag = () => {
-    if (!credential) return null;
+    if (!credential) {
+      return null;
+    }
 
     switch (credential.syncStatus) {
       case 'active':
@@ -145,7 +147,9 @@ export function BoardCredentialCard({
   };
 
   const formatLastSync = (dateString: string | null) => {
-    if (!dateString) return t('aurora.card.never');
+    if (!dateString) {
+      return t('aurora.card.never');
+    }
     const date = new Date(dateString);
     return date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
   };

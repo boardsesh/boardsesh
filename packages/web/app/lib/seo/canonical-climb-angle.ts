@@ -35,7 +35,9 @@ const routableAngleSetsByBoard = new Map<BoardName, ReadonlySet<number>>();
 
 function routableAngleSetFor(boardName: BoardName): ReadonlySet<number> {
   const cached = routableAngleSetsByBoard.get(boardName);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const built: ReadonlySet<number> = new Set(getRoutableBoardAngles(boardName));
   routableAngleSetsByBoard.set(boardName, built);
@@ -64,18 +66,28 @@ export function selectCanonicalClimbAngle({
 
   eligibleStats.sort((leftStats, rightStats) => {
     const countDifference = ascentCount(rightStats) - ascentCount(leftStats);
-    if (countDifference !== 0) return countDifference;
+    if (countDifference !== 0) {
+      return countDifference;
+    }
 
     const leftMatchesCatalog = leftStats.angle === catalogAngle;
     const rightMatchesCatalog = rightStats.angle === catalogAngle;
-    if (leftMatchesCatalog !== rightMatchesCatalog) return leftMatchesCatalog ? -1 : 1;
+    if (leftMatchesCatalog !== rightMatchesCatalog) {
+      return leftMatchesCatalog ? -1 : 1;
+    }
 
     return leftStats.angle - rightStats.angle;
   });
 
   const chosenStats = eligibleStats[0];
-  if (chosenStats) return chosenStats.angle;
-  if (catalogAngle != null && routableAngleSet.has(catalogAngle)) return catalogAngle;
-  if (routableAngleSet.has(STATLESS_FALLBACK_ANGLE)) return STATLESS_FALLBACK_ANGLE;
+  if (chosenStats) {
+    return chosenStats.angle;
+  }
+  if (catalogAngle != null && routableAngleSet.has(catalogAngle)) {
+    return catalogAngle;
+  }
+  if (routableAngleSet.has(STATLESS_FALLBACK_ANGLE)) {
+    return STATLESS_FALLBACK_ANGLE;
+  }
   return routableAngles[0] ?? STATLESS_FALLBACK_ANGLE;
 }

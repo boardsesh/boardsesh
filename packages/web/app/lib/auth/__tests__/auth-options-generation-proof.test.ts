@@ -27,7 +27,9 @@ import { authOptions } from '../auth-options';
 type JwtParameters = Parameters<NonNullable<NonNullable<typeof authOptions.callbacks>['jwt']>>[0];
 const jwt = (parameters: Partial<JwtParameters>) => {
   const callback = authOptions.callbacks?.jwt;
-  if (!callback) throw new Error('auth-options has no jwt callback');
+  if (!callback) {
+    throw new Error('auth-options has no jwt callback');
+  }
   return callback(parameters as JwtParameters);
 };
 const passwordSignIn = (): Partial<JwtParameters> => ({
@@ -53,7 +55,9 @@ describe('the sign-in generation without a backend proof', () => {
   );
 
   it.each([undefined, '', 'legacy'])('is read and stamped as before with the mode %j', async (mode) => {
-    if (mode !== undefined) vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    if (mode !== undefined) {
+      vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    }
     vi.stubEnv('CURRENT_STORE_WEB_CREDENTIAL_PROOF_MODE', 'off');
     const claims = await jwt(passwordSignIn());
     expect(claims.gen).toBe(0);

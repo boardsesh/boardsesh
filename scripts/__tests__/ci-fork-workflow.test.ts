@@ -36,7 +36,9 @@ const { parseStringPromise } = require('xml2js') as {
 
 function publisherStep(idOrName: string): WorkflowStep {
   const step = publisher.jobs.publish.steps.find((entry) => entry.id === idOrName || entry.name === idOrName);
-  if (!step) throw new Error(`Missing publisher step ${idOrName}`);
+  if (!step) {
+    throw new Error(`Missing publisher step ${idOrName}`);
+  }
   return step;
 }
 
@@ -85,7 +87,9 @@ function fixture(headRepository = 'contributor/boardsesh') {
 
 async function executeScript(id: string, inputs: ReturnType<typeof fixture>): Promise<void> {
   const script = publisherStep(id).with?.script;
-  if (typeof script !== 'string') throw new Error(`No script for ${id}`);
+  if (typeof script !== 'string') {
+    throw new Error(`No script for ${id}`);
+  }
   // Execute the actual workflow code against GitHub mocks, so regressions in
   // its fork lookup and stale-head predicates change these results.
   // oxlint-disable-next-line no-implied-eval
@@ -132,11 +136,21 @@ describe('fork-safe CI reporting', () => {
 
   it.each(['sha', 'ref', 'repository', 'closed', 'base'])('rejects a PR with mismatched %s', async (mismatch) => {
     const inputs = fixture();
-    if (mismatch === 'sha') inputs.pullRequest.head.sha = 'new-head';
-    if (mismatch === 'ref') inputs.pullRequest.head.ref = 'other-branch';
-    if (mismatch === 'repository') inputs.pullRequest.head.repo.full_name = 'other/boardsesh';
-    if (mismatch === 'closed') inputs.pullRequest.state = 'closed';
-    if (mismatch === 'base') inputs.pullRequest.base.repo.full_name = 'other/boardsesh';
+    if (mismatch === 'sha') {
+      inputs.pullRequest.head.sha = 'new-head';
+    }
+    if (mismatch === 'ref') {
+      inputs.pullRequest.head.ref = 'other-branch';
+    }
+    if (mismatch === 'repository') {
+      inputs.pullRequest.head.repo.full_name = 'other/boardsesh';
+    }
+    if (mismatch === 'closed') {
+      inputs.pullRequest.state = 'closed';
+    }
+    if (mismatch === 'base') {
+      inputs.pullRequest.base.repo.full_name = 'other/boardsesh';
+    }
     await executeScript('inspect', inputs);
     expect(inputs.outputs.size).toBe(0);
     expect(inputs.github.paginate).toHaveBeenCalledTimes(1);
@@ -144,16 +158,22 @@ describe('fork-safe CI reporting', () => {
 
   it.each(['none', 'ambiguous'])('does not guess when matching PRs are %s', async (matching) => {
     const inputs = fixture();
-    if (matching === 'none') inputs.associated.length = 0;
-    else inputs.associated.push({ ...inputs.pullRequest, number: 6256 });
+    if (matching === 'none') {
+      inputs.associated.length = 0;
+    } else {
+      inputs.associated.push({ ...inputs.pullRequest, number: 6256 });
+    }
     await executeScript('inspect', inputs);
     expect(inputs.outputs.size).toBe(0);
   });
 
   it.each(['foreign repository', 'different report commit'])('rejects %s before querying GitHub', async (mismatch) => {
     const inputs = fixture();
-    if (mismatch === 'foreign repository') inputs.run.repository.full_name = 'other/boardsesh';
-    else inputs.run.head_commit.id = 'other-commit';
+    if (mismatch === 'foreign repository') {
+      inputs.run.repository.full_name = 'other/boardsesh';
+    } else {
+      inputs.run.head_commit.id = 'other-commit';
+    }
     await executeScript('inspect', inputs);
     expect(inputs.outputs.size).toBe(0);
     expect(inputs.github.paginate).not.toHaveBeenCalled();
@@ -161,8 +181,12 @@ describe('fork-safe CI reporting', () => {
 
   it.each(['absent', 'unrelated'])('skips %s test artifacts', async (artifactCase) => {
     const inputs = fixture();
-    if (artifactCase === 'absent') inputs.artifacts.length = 0;
-    if (artifactCase === 'unrelated') inputs.artifacts[0].name = 'build-output';
+    if (artifactCase === 'absent') {
+      inputs.artifacts.length = 0;
+    }
+    if (artifactCase === 'unrelated') {
+      inputs.artifacts[0].name = 'build-output';
+    }
     await executeScript('inspect', inputs);
     expect(inputs.outputs.size).toBe(0);
   });
@@ -178,7 +202,9 @@ describe('fork-safe CI reporting', () => {
         { id: 16025763647, name: 'test-results-backend-1', expired: false, created_at: '2026-12-07T03:27:38Z' },
         { id: 103, name: 'test-results-default-1', expired: false, created_at: '2026-12-07T02:00:00Z' },
       );
-      if (reversed) inputs.artifacts.reverse();
+      if (reversed) {
+        inputs.artifacts.reverse();
+      }
       await executeScript('inspect', inputs);
       expect(inputs.outputs.get('artifact-ids')).toBe('16025763647,103');
       expect(inputs.outputs.get('pr-number')).toBe(6255);
@@ -214,8 +240,9 @@ describe('fork-safe CI reporting', () => {
     async (older) => {
       const inputs = fixture();
       inputs.artifacts[0].expired = true;
-      if (older)
+      if (older) {
         inputs.artifacts.push({ ...inputs.artifacts[0], id: 99, expired: false, created_at: '2026-12-07T01:00:00Z' });
+      }
       await expect(executeScript('inspect', inputs)).rejects.toThrow(/expired/);
       expect(inputs.outputs.size).toBe(0);
     },
@@ -226,10 +253,18 @@ describe('fork-safe CI reporting', () => {
     async (state) => {
       const inputs = fixture();
       vi.stubEnv('PR_NUMBER', '6255');
-      if (state === 'closed') inputs.pullRequest.state = 'closed';
-      if (state === 'advanced') inputs.pullRequest.head.sha = 'new-head';
-      if (state === 'other repository') inputs.pullRequest.head.repo.full_name = 'other/boardsesh';
-      if (state === 'other branch') inputs.pullRequest.head.ref = 'other-branch';
+      if (state === 'closed') {
+        inputs.pullRequest.state = 'closed';
+      }
+      if (state === 'advanced') {
+        inputs.pullRequest.head.sha = 'new-head';
+      }
+      if (state === 'other repository') {
+        inputs.pullRequest.head.repo.full_name = 'other/boardsesh';
+      }
+      if (state === 'other branch') {
+        inputs.pullRequest.head.ref = 'other-branch';
+      }
       await executeScript('current', inputs);
       expect(inputs.outputs.get('publish')).toBe(state === 'open');
       expect(inputs.github.rest.pulls.get).toHaveBeenCalledWith({
@@ -281,7 +316,9 @@ describe('fork-safe CI reporting', () => {
 type ArchiveMember = { name: string; contents: string; mode?: number };
 const artifactScratch: string[] = [];
 afterEach(() => {
-  for (const directory of artifactScratch.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of artifactScratch.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function downloadFixture(archives: Record<string, ArchiveMember[]>, ids: string) {
@@ -311,7 +348,9 @@ for artifact_id, members in json.loads(sys.argv[2]).items():
     ],
     { encoding: 'utf8' },
   );
-  if (created.status !== 0) throw new Error(created.stderr);
+  if (created.status !== 0) {
+    throw new Error(created.stderr);
+  }
   const gh = join(bin, 'gh');
   writeFileSync(
     gh,
@@ -516,11 +555,21 @@ describe('completed test report publication', () => {
     'skips a PR that became %s while parsing reports',
     async (state) => {
       const inputs = reports();
-      if (state === 'closed') inputs.pullRequest.state = 'closed';
-      if (state === 'advanced') inputs.pullRequest.head.sha = 'new-head';
-      if (state === 'other repository') inputs.pullRequest.head.repo.full_name = 'other/boardsesh';
-      if (state === 'other branch') inputs.pullRequest.head.ref = 'other';
-      if (state === 'other base') inputs.pullRequest.base.repo.full_name = 'other/boardsesh';
+      if (state === 'closed') {
+        inputs.pullRequest.state = 'closed';
+      }
+      if (state === 'advanced') {
+        inputs.pullRequest.head.sha = 'new-head';
+      }
+      if (state === 'other repository') {
+        inputs.pullRequest.head.repo.full_name = 'other/boardsesh';
+      }
+      if (state === 'other branch') {
+        inputs.pullRequest.head.ref = 'other';
+      }
+      if (state === 'other base') {
+        inputs.pullRequest.base.repo.full_name = 'other/boardsesh';
+      }
       await executeScript('publish', inputs);
       expect(inputs.github.rest.checks.create).not.toHaveBeenCalled();
       expect(inputs.outputs.size).toBe(0);
@@ -636,7 +685,9 @@ describe('CI contribution gates', () => {
     const status = ci.jobs['ci-status'];
     expect(status.needs).toContain(failedJob);
     const run = status.steps[0].run;
-    if (!run) throw new Error('No ci-status shell');
+    if (!run) {
+      throw new Error('No ci-status shell');
+    }
     const results = Object.fromEntries(
       (status.needs ?? []).map((job) => [job, { result: job === failedJob ? 'failure' : 'success' }]),
     );

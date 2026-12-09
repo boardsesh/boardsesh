@@ -47,24 +47,37 @@ export function parseTutorialArguments(argv: readonly string[]): TutorialArgumen
     'source-ref',
   ]);
   for (let index = 0; index < argv.length; index++) {
-    if (argv[index] === '--') continue;
+    if (argv[index] === '--') {
+      continue;
+    }
     const name = argv[index].replace(/^--/, '');
-    if (!argv[index].startsWith('--') || (!flags.has(name) && !values.has(name)))
+    if (!argv[index].startsWith('--') || (!flags.has(name) && !values.has(name))) {
       throw new Error(`Unknown tutorial argument ${argv[index]}. Use --help.`);
-    if (switches.has(name) || argumentsMap.has(name)) throw new Error(`Repeated argument --${name}.`);
-    if (flags.has(name)) switches.add(name);
-    else {
+    }
+    if (switches.has(name) || argumentsMap.has(name)) {
+      throw new Error(`Repeated argument --${name}.`);
+    }
+    if (flags.has(name)) {
+      switches.add(name);
+    } else {
       const argument = argv[++index];
-      if (!argument || argument.startsWith('--')) throw new Error(`--${name} requires a value.`);
+      if (!argument || argument.startsWith('--')) {
+        throw new Error(`--${name} requires a value.`);
+      }
       argumentsMap.set(name, argument);
     }
   }
   const platform = argumentsMap.get('platform') ?? 'android';
-  if (platform !== 'android' && platform !== 'ios') throw new Error('--platform must be android or ios.');
-  if (switches.has('record-only') && switches.has('render-only'))
+  if (platform !== 'android' && platform !== 'ios') {
+    throw new Error('--platform must be android or ios.');
+  }
+  if (switches.has('record-only') && switches.has('render-only')) {
     throw new Error('Choose --record-only or --render-only.');
+  }
   const only = argumentsMap.get('only')?.split(',');
-  if (only?.some((id) => !id)) throw new Error('--only needs comma-separated chapter IDs.');
+  if (only?.some((id) => !id)) {
+    throw new Error('--only needs comma-separated chapter IDs.');
+  }
   return {
     episode: argumentsMap.get('episode') ?? 'evergreen',
     platform,
@@ -97,7 +110,9 @@ async function main(): Promise<void> {
   selectedChapters(episode, options.only);
   const packDirectory = writeTutorialRecordingPack(episode, options.workRoot);
   console.log(`Human recording pack: ${resolve(packDirectory, 'recording-pack.md')}`);
-  if (options.recordingPack) return;
+  if (options.recordingPack) {
+    return;
+  }
   if (options.dryRun) {
     console.log(
       JSON.stringify(
@@ -130,24 +145,27 @@ async function main(): Promise<void> {
         encoding: 'utf8',
       }).trim()
     : undefined;
-  if (episode.releaseVersion && !sourceRef)
+  if (episode.releaseVersion && !sourceRef) {
     throw new Error('Release video requires --source-ref. Complete its reviewed capture recipe first (#6335).');
+  }
   if (episode.releaseVersion) {
     const missingFlows = episode.takes
       .filter((take) => !options.only || options.only.includes(take.chapterId))
       .flatMap((take) => [take.flow, ...(take.setupFlows ?? [])])
       .filter((flow) => !existsSync(resolve(TUTORIAL_REPO_ROOT, flow)));
-    if (missingFlows.length)
+    if (missingFlows.length) {
       throw new Error(
         `Release ${episode.releaseVersion} capture recipe is incomplete (#6335). Add the reviewed flows first: ${missingFlows.join(', ')}.`,
       );
+    }
   }
   if (
     sourceRef &&
     !options.renderOnly &&
     execFileSync('git', ['rev-parse', 'HEAD'], { cwd: TUTORIAL_REPO_ROOT, encoding: 'utf8' }).trim() !== sourceRef
-  )
+  ) {
     throw new Error('Capture must run from the worktree at --source-ref.');
+  }
   if (episode.releaseVersion && !options.renderOnly && sourceRef) {
     assertTutorialReleaseClean(tutorialModifiedSourcePaths(TUTORIAL_REPO_ROOT, sourceRef));
   }
@@ -160,7 +178,9 @@ async function main(): Promise<void> {
     );
     const controller = new AbortController();
     const interrupt = (signal: 'SIGINT' | 'SIGTERM') => {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        return;
+      }
       process.exitCode = signal === 'SIGINT' ? 130 : 143;
       controller.abort(new Error(`Tutorial capture interrupted by ${signal}.`));
     };
@@ -195,14 +215,18 @@ async function main(): Promise<void> {
     }
     controller.signal.throwIfAborted();
   }
-  if (!options.recordOnly)
+  if (!options.recordOnly) {
     console.log(
       `Review outputs: ${await renderTutorial({ episode, platform: options.platform, workRoot: options.workRoot, chapterIds: options.only, draft: options.draft, audioDir: options.audioDir, music: options.music, sourceRef })}`,
     );
+  }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : String(error));
-    if (process.exitCode !== 130 && process.exitCode !== 143) process.exitCode = 1;
+    if (process.exitCode !== 130 && process.exitCode !== 143) {
+      process.exitCode = 1;
+    }
   });
+}

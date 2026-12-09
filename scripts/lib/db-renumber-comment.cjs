@@ -25,8 +25,12 @@ function heldBody(context, detail) {
 }
 
 function failedStepState(outcome) {
-  if (outcome === 'failure') return 'failed';
-  if (outcome === 'skipped' || !outcome) return 'was skipped';
+  if (outcome === 'failure') {
+    return 'failed';
+  }
+  if (outcome === 'skipped' || !outcome) {
+    return 'was skipped';
+  }
   return `did not succeed (step outcome: ${outcome})`;
 }
 

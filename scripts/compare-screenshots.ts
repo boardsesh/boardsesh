@@ -103,7 +103,9 @@ interface RawImage {
 
 /** Every `*.png` under `root`, as paths relative to it, sorted. Missing root = []. */
 function listPngFiles(root: string): string[] {
-  if (!existsSync(root) || !statSync(root).isDirectory()) return [];
+  if (!existsSync(root) || !statSync(root).isDirectory()) {
+    return [];
+  }
   const found: string[] = [];
   const walk = (directory: string): void => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -112,7 +114,9 @@ function listPngFiles(root: string): string[] {
         walk(entryPath);
         continue;
       }
-      if (entry.name.toLowerCase().endsWith('.png')) found.push(relative(root, entryPath));
+      if (entry.name.toLowerCase().endsWith('.png')) {
+        found.push(relative(root, entryPath));
+      }
     }
   };
   walk(root);
@@ -237,7 +241,9 @@ export async function compareScreenshotSets(options: CompareScreenshotSetsOption
 
     const differing = findDifferingPixels(baseline, candidate, channelTolerance);
     let differingCount = 0;
-    for (const marked of differing) differingCount += marked;
+    for (const marked of differing) {
+      differingCount += marked;
+    }
     const differingRatio = differingCount / (candidate.width * candidate.height);
     const status: ScreenshotFileStatus = differingRatio > maxDiffRatio ? 'changed' : 'same';
     files.push({ name, status, differingRatio, width: candidate.width, height: candidate.height });
@@ -288,7 +294,9 @@ interface CliOptions {
 
 function readNumericEnvironment(name: string, fallback: number): number {
   const raw = process.env[name];
-  if (raw === undefined || raw.trim() === '') return fallback;
+  if (raw === undefined || raw.trim() === '') {
+    return fallback;
+  }
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 0) {
     throw new Error(`${name} must be a non-negative number (got "${raw}")`);
@@ -302,26 +310,40 @@ export function parseCompareArguments(argv: readonly string[]): CliOptions {
   for (let index = 0; index < args.length; index += 2) {
     const flag = args[index];
     const value = args[index + 1];
-    if (!flag.startsWith('--')) throw new Error(`Unknown argument: ${flag}`);
-    if (value === undefined || value.startsWith('--')) throw new Error(`${flag} requires a value`);
+    if (!flag.startsWith('--')) {
+      throw new Error(`Unknown argument: ${flag}`);
+    }
+    if (value === undefined || value.startsWith('--')) {
+      throw new Error(`${flag} requires a value`);
+    }
     values.set(flag, value);
   }
 
   const known = ['--baseline', '--candidate', '--summary', '--diff-out', '--channel-tolerance', '--max-diff-ratio'];
   for (const flag of values.keys()) {
-    if (!known.includes(flag)) throw new Error(`Unknown argument: ${flag}`);
+    if (!known.includes(flag)) {
+      throw new Error(`Unknown argument: ${flag}`);
+    }
   }
 
   const baselineDir = values.get('--baseline');
   const candidateDir = values.get('--candidate');
-  if (!baselineDir) throw new Error('--baseline is required');
-  if (!candidateDir) throw new Error('--candidate is required');
+  if (!baselineDir) {
+    throw new Error('--baseline is required');
+  }
+  if (!candidateDir) {
+    throw new Error('--candidate is required');
+  }
 
   const parseNumber = (flag: string, fallback: number): number => {
     const raw = values.get(flag);
-    if (raw === undefined) return fallback;
+    if (raw === undefined) {
+      return fallback;
+    }
     const parsed = Number(raw);
-    if (!Number.isFinite(parsed) || parsed < 0) throw new Error(`${flag} must be a non-negative number (got "${raw}")`);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      throw new Error(`${flag} must be a non-negative number (got "${raw}")`);
+    }
     return parsed;
   };
 
@@ -370,10 +392,14 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const githubOutput = process.env.GITHUB_OUTPUT;
-  if (githubOutput) writeGithubOutput(githubOutput, comparison);
+  if (githubOutput) {
+    writeGithubOutput(githubOutput, comparison);
+  }
 
   const stepSummary = process.env.GITHUB_STEP_SUMMARY;
-  if (stepSummary) appendFileSync(stepSummary, renderMarkdownSummary(comparison));
+  if (stepSummary) {
+    appendFileSync(stepSummary, renderMarkdownSummary(comparison));
+  }
 
   const names = changedFileNames(comparison);
   console.log(

@@ -60,7 +60,9 @@ export function resolveClaimCtaVariant({
       return 'hidden';
     case 'CLIMBER_LISTED':
     case 'UNCLAIMED':
-      if (serverHasSession) return serverCanClaim ? 'signed-in' : 'hidden';
+      if (serverHasSession) {
+        return serverCanClaim ? 'signed-in' : 'hidden';
+      }
       return 'signed-out';
   }
 }
@@ -109,9 +111,15 @@ export function resolveClaimSurface({
   /** Whether `gym.myPendingClaim` came back non-null for this viewer. */
   hasPendingClaim: boolean;
 }): GymClaimSurface {
-  if (!gymIsPublic) return { kind: 'none' };
-  if (variant === 'hidden') return { kind: 'none' };
-  if (variant === 'signed-in' && hasPendingClaim) return { kind: 'pending' };
+  if (!gymIsPublic) {
+    return { kind: 'none' };
+  }
+  if (variant === 'hidden') {
+    return { kind: 'none' };
+  }
+  if (variant === 'signed-in' && hasPendingClaim) {
+    return { kind: 'pending' };
+  }
   return { kind: 'cta', viewerState: variant };
 }
 

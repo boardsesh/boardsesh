@@ -15,7 +15,9 @@ let origin: string;
 const received: { url?: string; headers: IncomingMessage['headers']; body: Record<string, unknown> }[] = [];
 const server = createServer(async (request, response) => {
   const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(Buffer.from(chunk));
+  for await (const chunk of request) {
+    chunks.push(Buffer.from(chunk));
+  }
   const body = JSON.parse(Buffer.concat(chunks).toString()) as Record<string, unknown>;
   received.push({ url: request.url, headers: request.headers, body });
   handle(request, response, body);
@@ -34,7 +36,9 @@ function reply(response: ServerResponse, body: Record<string, unknown>, status =
 beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Missing fixture address');
+  if (!address || typeof address === 'string') {
+    throw new Error('Missing fixture address');
+  }
   origin = `http://127.0.0.1:${address.port}`;
 });
 afterAll(async () => {
@@ -171,8 +175,12 @@ describe('server-only password command transport', () => {
           requestId: command.requestId,
           outcome: 'invalid_credentials',
         };
-        if (fault === 'wrong-id') body.requestId = '40b5df4e-ad28-4ce1-a8da-a5580f7d8a99';
-        if (fault === 'wrong-operation') body.operation = 'register';
+        if (fault === 'wrong-id') {
+          body.requestId = '40b5df4e-ad28-4ce1-a8da-a5580f7d8a99';
+        }
+        if (fault === 'wrong-operation') {
+          body.operation = 'register';
+        }
         if (fault === 'malformed-json' || fault === 'wrong-content-type') {
           response.writeHead(200, {
             'Content-Type': fault === 'wrong-content-type' ? 'text/plain' : 'application/json',
@@ -262,12 +270,13 @@ describe('server-only password command transport', () => {
           outcome: operation === 'verify-email' ? 'verified' : 'accepted',
         });
       const client = createPasswordCommandClient({ environment: environment() });
-      if (operation === 'verify-email')
+      if (operation === 'verify-email') {
         await expect(client.verifyEmail(`ev1_${'A'.repeat(43)}`)).resolves.toMatchObject({ outcome: 'verified' });
-      else
+      } else {
         await expect(client.resendVerification({ email: 'Climber@example.com' })).resolves.toMatchObject({
           outcome: 'accepted',
         });
+      }
       expect(received).toHaveLength(1);
       expect(received[0].url).toBe(`/api/internal/auth/current-store/${operation}`);
       expect(received[0].body).toMatchObject({ protocolVersion: 2, operation });

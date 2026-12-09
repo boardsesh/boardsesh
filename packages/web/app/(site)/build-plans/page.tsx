@@ -28,7 +28,9 @@ import styles from '@/app/build-plans/build-plans.module.css';
 export async function generateMetadata(): Promise<Metadata> {
   // Same gate as the page body, via the same helper. While the flag is off the
   // route 404s, so its metadata says nothing about what lives here.
-  if (!(await isCncPacksEnabled())) return CNC_FLAG_OFF_METADATA;
+  if (!(await isCncPacksEnabled())) {
+    return CNC_FLAG_OFF_METADATA;
+  }
 
   const { t, locale } = await getServerTranslation('cnc');
   return createNoIndexMetadata({

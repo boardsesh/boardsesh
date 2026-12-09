@@ -13,7 +13,9 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/lib/i18n/server', () => ({
   getServerTranslation: vi.fn(async () => ({
     t: (key: string, options?: Record<string, unknown>) => {
-      if (!options) return key;
+      if (!options) {
+        return key;
+      }
       const flat = Object.entries(options)
         .map(([name, option]) => `${name}=${String(option)}`)
         .join(',');

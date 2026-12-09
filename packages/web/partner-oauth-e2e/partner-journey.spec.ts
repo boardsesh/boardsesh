@@ -197,9 +197,13 @@ test('an app registers, connects a climber on www, syncs the logbook, refreshes 
     const readChanges = async (cursor?: string): Promise<LogbookPage> => {
       for (let attempt = 0; attempt < 20; attempt += 1) {
         const query = new URLSearchParams({ limit: '100' });
-        if (cursor) query.set('cursor', cursor);
+        if (cursor) {
+          query.set('cursor', cursor);
+        }
         const response = await callApi(`/v1/logbook/changes?${query}`);
-        if (response.status === 200) return (await response.json()) as LogbookPage;
+        if (response.status === 200) {
+          return (await response.json()) as LogbookPage;
+        }
         // A snapshot being built answers 503 with Retry-After; a real client waits.
         if (response.status === 503) {
           const waitSeconds = Math.min(Number(response.headers.get('retry-after')) || 1, 2);
@@ -214,14 +218,20 @@ test('an app registers, connects a climber on www, syncs the logbook, refreshes 
     const mirror = new Map<string, NonNullable<LogbookPage['changes'][number]['tick']>>();
     const apply = (page: LogbookPage) => {
       for (const change of page.changes) {
-        if (change.type === 'tick' && change.tick) mirror.set(change.tick.id, change.tick);
-        if (change.type === 'tick.deleted' && change.id) mirror.delete(change.id);
+        if (change.type === 'tick' && change.tick) {
+          mirror.set(change.tick.id, change.tick);
+        }
+        if (change.type === 'tick.deleted' && change.id) {
+          mirror.delete(change.id);
+        }
       }
     };
     let snapshotPage = await readChanges();
     apply(snapshotPage);
     for (let pages = 1; snapshotPage.hasMore; pages += 1) {
-      if (pages > 50) throw new Error('The bootstrap never finished.');
+      if (pages > 50) {
+        throw new Error('The bootstrap never finished.');
+      }
       snapshotPage = await readChanges(snapshotPage.cursor);
       apply(snapshotPage);
     }
@@ -257,7 +267,9 @@ test('an app registers, connects a climber on www, syncs the logbook, refreshes 
     });
     expect(saved.body.errors).toBeUndefined();
     const savedTick = saved.body.data?.saveTick as { uuid: string } | undefined;
-    if (!savedTick) throw new Error('saveTick returned no tick.');
+    if (!savedTick) {
+      throw new Error('saveTick returned no tick.');
+    }
     const newTickId = savedTick.uuid;
 
     // The feed serves a change once every write that started before it has

@@ -23,7 +23,9 @@ export default function VerifyDeveloperEmail() {
   const [challenge, setChallenge] = useState<string | null>(null);
   const [result, setResult] = useState<'idle' | 'working' | 'verified' | 'failed' | 'banned'>('idle');
   useEffect(() => {
-    if (captured.current) return;
+    if (captured.current) {
+      return;
+    }
     captured.current = true;
     const emailToken = new URLSearchParams(window.location.hash.slice(1)).get('token');
     setChallenge(emailToken);
@@ -31,7 +33,9 @@ export default function VerifyDeveloperEmail() {
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
   }, []);
   const confirm = async () => {
-    if (!challenge || !authToken) return;
+    if (!challenge || !authToken) {
+      return;
+    }
     setResult('working');
     try {
       const response = await createGraphQLHttpClient(authToken).request<{ confirmPartnerDeveloperEmail: boolean }>(
@@ -39,7 +43,9 @@ export default function VerifyDeveloperEmail() {
         { token: challenge },
       );
       setResult(response.confirmPartnerDeveloperEmail ? 'verified' : 'failed');
-      if (response.confirmPartnerDeveloperEmail) setChallenge(null);
+      if (response.confirmPartnerDeveloperEmail) {
+        setChallenge(null);
+      }
     } catch (error) {
       setResult(classifyConsoleError(error).kind === 'banned' ? 'banned' : 'failed');
     }

@@ -67,7 +67,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -100,7 +102,9 @@ beforeAll(async () => {
   });
   patchNextRequestIo();
   const provider = authOptions.providers.find((configured) => configured.id === 'apple');
-  if (!provider || provider.type !== 'oauth' || !provider.options) throw new Error('No Apple provider configured');
+  if (!provider || provider.type !== 'oauth' || !provider.options) {
+    throw new Error('No Apple provider configured');
+  }
   Object.assign(provider.options, { wellKnown: apple.discoveryUrl });
   // This proof never takes a Google round trip.
   steps = providerSecuritySteps(providerSecurityRoute, authRoute, {
@@ -140,7 +144,9 @@ async function signedInClimber() {
 
 async function liveSession(jar: CookieJar) {
   const read = await readFirstPartySession(environment.database, { kind: 'canonical-token', token: loginToken(jar) });
-  if (read.status !== 'admitted') throw new Error('The login cookie does not read as live');
+  if (read.status !== 'admitted') {
+    throw new Error('The login cookie does not read as live');
+  }
   return read.session;
 }
 
@@ -172,7 +178,9 @@ async function linkUpToApple(jar: CookieJar): Promise<URL> {
   expect(started.status).toBe(200);
   const flowCookie = flowCookieOf(started) ?? '';
   // Apple answers cross-site, so the flow cookie is SameSite=None, still host-only, Secure and HttpOnly.
-  for (const attribute of [/HttpOnly/i, /Secure/i, /SameSite=None/i, /Path=\//i]) expect(flowCookie).toMatch(attribute);
+  for (const attribute of [/HttpOnly/i, /Secure/i, /SameSite=None/i, /Path=\//i]) {
+    expect(flowCookie).toMatch(attribute);
+  }
   expect(flowCookie).not.toMatch(/Domain=/i);
   const proved = await steps.post('reauthenticate/password', jar, { password: PASSWORD });
   expect(proved.status).toBe(200);
@@ -217,7 +225,9 @@ describe('Apple link under better-auth', () => {
     const sealedBefore = jar.get(FLOW_COOKIE);
     const { cookie, response: held } = await postAppleForm(jar, formPost.fields);
     expect(cookie).toContain(`${FLOW_COOKIE}=`);
-    for (const name of [LOGIN, BRIDGED, LEGACY, MARKER]) expect(cookie).not.toContain(`${name}=`);
+    for (const name of [LOGIN, BRIDGED, LEGACY, MARKER]) {
+      expect(cookie).not.toContain(`${name}=`);
+    }
     expect(held.status).toBe(303);
     const resume = new URL(held.headers.get('location') ?? '');
     expect(`${resume.pathname}${resume.search}`).toBe(`${CALLBACK_PATH}?resume=1`);

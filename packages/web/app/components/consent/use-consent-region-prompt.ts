@@ -42,29 +42,39 @@ export function useConsentRegionPromptState(enabled: boolean): ConsentRegionProm
   const regionCheckNeeded = enabled && (needsPrompt(snapshot.record) || isRegionDefaultConsent(snapshot.record));
 
   useEffect(() => {
-    if (!regionCheckNeeded) return;
+    if (!regionCheckNeeded) {
+      return;
+    }
     let cancelled = false;
     const checkRegion = () => {
       const answer = lookUpConsentRegion();
       void answer
         .then(({ promptRequired, globalPrivacyControl }) => {
-          if (cancelled || !isConsentRegionLookupCurrent(answer)) return;
+          if (cancelled || !isConsentRegionLookupCurrent(answer)) {
+            return;
+          }
           setRegionChecked(true);
           const current = getWebConsentRecord();
           const regionDefaultAllowed = promptRequired === false && !globalPrivacyControl;
           setConsentRegionConfirmed(regionDefaultAllowed);
           if (regionDefaultAllowed) {
-            if (needsPrompt(current)) writeWebConsent(createRegionDefaultConsent('web'));
+            if (needsPrompt(current)) {
+              writeWebConsent(createRegionDefaultConsent('web'));
+            }
             return;
           }
           if (promptRequired === false) {
             // Global Privacy Control: the browser already said no.
-            if (isRegionDefaultConsent(current)) writeWebConsent(null);
+            if (isRegionDefaultConsent(current)) {
+              writeWebConsent(null);
+            }
             return;
           }
           // Only a positive "this region asks" drops a region default; an unknown
           // region keeps it (the banner stays hidden behind the cookie either way).
-          if (promptRequired === true && isRegionDefaultConsent(current)) writeWebConsent(null);
+          if (promptRequired === true && isRegionDefaultConsent(current)) {
+            writeWebConsent(null);
+          }
           setPromptRegion(true);
         })
         .catch(() => {
@@ -77,8 +87,12 @@ export function useConsentRegionPromptState(enabled: boolean): ConsentRegionProm
     };
     const refresh = () => {
       const current = getWebConsentRecord();
-      if (document.visibilityState === 'hidden' || (!isRegionDefaultConsent(current) && !needsPrompt(current))) return;
-      if (!expireConsentRegionLookup()) return;
+      if (document.visibilityState === 'hidden' || (!isRegionDefaultConsent(current) && !needsPrompt(current))) {
+        return;
+      }
+      if (!expireConsentRegionLookup()) {
+        return;
+      }
       setRegionChecked(false);
       // Revoke capture synchronously, before the fresh request or React effects.
       setConsentRegionConfirmed(false);

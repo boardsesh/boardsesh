@@ -15,7 +15,9 @@ export function resolvePlaylistGradeBand(
   boardType: string,
   gradeSummary: PlaylistGradeBandSummary | null | undefined,
 ): { low: string; high: string } | null {
-  if (!gradeSummary) return null;
+  if (!gradeSummary) {
+    return null;
+  }
   const grades = getBoulderGradesForBoard(boardType);
   const low = grades.find((grade) => grade.difficulty_id === gradeSummary.p10Difficulty);
   const high = grades.find((grade) => grade.difficulty_id === gradeSummary.p90Difficulty);

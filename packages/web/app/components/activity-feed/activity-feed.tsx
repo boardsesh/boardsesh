@@ -70,7 +70,9 @@ export default function ActivityFeed({
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => {
-      if (!lastPage.hasMore) return undefined;
+      if (!lastPage.hasMore) {
+        return undefined;
+      }
       return lastPage.cursor ?? undefined;
     },
     enabled: isAuthenticated ? !!token : true,

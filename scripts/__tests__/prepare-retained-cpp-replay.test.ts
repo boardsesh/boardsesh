@@ -153,7 +153,7 @@ function sample() {
     completed_at: '2026-10-14T00:05:00Z',
   }));
   const artifacts: Array<Record<string, unknown>> = [];
-  for (const locale of ['en-US', 'es', 'fr', 'de'])
+  for (const locale of ['en-US', 'es', 'fr', 'de']) {
     for (const [name, slug] of records.RETAINED_CPP_DEVICES) {
       jobs.push({ ...jobs[0], id: jobs.length + 1, name: `cpp-capture (${target}, ${locale}, ${name}, ${slug})` });
       artifacts.push({
@@ -165,6 +165,7 @@ function sample() {
         workflow_run: { id: runId, head_sha: producerSha },
       });
     }
+  }
   const client: ReplayClient = {
     json: (path) =>
       path.includes('/workflows/') ? { id: 7, path: '.github/workflows/mobile-screenshots-ios.yml' } : run,
@@ -221,10 +222,13 @@ function retrySource(attempts = 2) {
   }
   const latestArtifact = source.artifacts.at(-1)!;
   latestArtifact.created_at = timestamp(attempts, 4);
-  for (let attempt = 1; attempt < attempts; attempt++)
+  for (let attempt = 1; attempt < attempts; attempt++) {
     source.artifacts.push({ ...latestArtifact, id: 1000 + attempt, created_at: timestamp(attempt, 4) });
+  }
   source.client.pages = (path, field) => {
-    if (field === 'artifacts') return source.artifacts;
+    if (field === 'artifacts') {
+      return source.artifacts;
+    }
     const attempt = Number(path.match(/\/attempts\/(\d+)\/jobs/)?.[1]);
     return histories.get(attempt) ?? [];
   };
@@ -371,7 +375,9 @@ describe('original native replay provenance', () => {
     ];
     source.client.files = (commit) => [...trackedPaths, ...(commit === producerSha ? [] : importerPaths)];
     expect(verifyReplayProducer(source.options, source.client).artifacts).toHaveLength(16);
-    for (const path of importerPaths) expect(isReplayCapturePath(path)).toBe(false);
+    for (const path of importerPaths) {
+      expect(isReplayCapturePath(path)).toBe(false);
+    }
   });
   it('rejects an added or removed capture gate file', () => {
     const source = sample();
@@ -383,7 +389,9 @@ describe('original native replay provenance', () => {
     const source = sample();
     const originalProof = verifyReplayProducer(source.options, source.client);
     source.options.repoRoot = directory();
-    for (const path of trackedPaths) put(source.options.repoRoot, path, readFileSync(join(ROOT, path)));
+    for (const path of trackedPaths) {
+      put(source.options.repoRoot, path, readFileSync(join(ROOT, path)));
+    }
     const files = paths.sort().map((path) => {
       const original = readFileSync(join(ROOT, path));
       const changed = Buffer.concat([original, Buffer.from('\n// reviewed runtime change\n')]);
@@ -455,8 +463,9 @@ describe('original native replay provenance', () => {
     const archives = client.files(commit).filter((path) => isReplayCapturePath(path) && path.endsWith('.a'));
     const large = archives.filter((path) => readFileSync(join(ROOT, path)).length > 4 * 1024 * 1024);
     expect(large.length).toBeGreaterThan(0);
-    for (const path of large)
+    for (const path of large) {
       expect(replayHash(client.source(commit, path))).toBe(replayHash(readFileSync(join(ROOT, path))));
+    }
   });
   it('compares every capture path against the explicit ancestor pin, preserving the v1 contract digest', () => {
     const source = sample();
@@ -486,11 +495,21 @@ describe('original native replay provenance', () => {
     const source = sample();
     const pin = 'b'.repeat(40);
     source.options.captureContractRef = pin;
-    if (kind === 'short') source.options.captureContractRef = 'b'.repeat(7);
-    if (kind === 'uppercase') source.options.captureContractRef = 'B'.repeat(40);
-    if (kind === 'tag object') source.client.isCommit = () => false;
-    if (kind === 'nonancestor pin') source.client.isAncestor = (ancestor) => ancestor !== pin;
-    if (kind === 'producer after pin') source.client.isAncestor = (ancestor) => ancestor !== producerSha;
+    if (kind === 'short') {
+      source.options.captureContractRef = 'b'.repeat(7);
+    }
+    if (kind === 'uppercase') {
+      source.options.captureContractRef = 'B'.repeat(40);
+    }
+    if (kind === 'tag object') {
+      source.client.isCommit = () => false;
+    }
+    if (kind === 'nonancestor pin') {
+      source.client.isAncestor = (ancestor) => ancestor !== pin;
+    }
+    if (kind === 'producer after pin') {
+      source.client.isAncestor = (ancestor) => ancestor !== producerSha;
+    }
     const changed =
       kind === 'manifest'
         ? 'app-stores/apple/custom-product-pages.json'
@@ -504,12 +523,14 @@ describe('original native replay provenance', () => {
       commit === pin && path === changed
         ? Buffer.from(kind === 'workflow' ? 'jobs: {}' : `${original(commit, path).toString()}\n`)
         : original(commit, path);
-    if (kind === 'file addition')
+    if (kind === 'file addition') {
       source.client.files = (commit) =>
         commit === pin ? [...trackedPaths, 'scripts/lib/unreviewed.ts'] : trackedPaths;
-    if (kind === 'file removal')
+    }
+    if (kind === 'file removal') {
       source.client.files = (commit) =>
         commit === pin ? trackedPaths.filter((path) => path !== 'scripts/mobile-screenshots.ts') : trackedPaths;
+    }
     expect(() => verifyReplayProducer(source.options, source.client)).toThrow();
   });
   it('rejects source checkout changes in the producer workflow', () => {
@@ -538,13 +559,16 @@ describe('explicit presence and exact compatibility approval', () => {
     const originalProof = verifyReplayProducer(source.options, source.client);
     source.client.files = (commit) => (commit === producerSha ? priorPaths : trackedPaths);
     source.options.repoRoot = directory();
-    for (const path of trackedPaths) put(source.options.repoRoot, path, readFileSync(join(ROOT, path)));
-    for (const path of following)
+    for (const path of trackedPaths) {
+      put(source.options.repoRoot, path, readFileSync(join(ROOT, path)));
+    }
+    for (const path of following) {
       put(
         source.options.repoRoot,
         path,
         Buffer.concat([readFileSync(join(ROOT, path)), Buffer.from('\n// reviewed\n')]),
       );
+    }
     const drift = {
       version: 2,
       producerSha,
@@ -563,7 +587,9 @@ describe('explicit presence and exact compatibility approval', () => {
     const source = followingSource();
     const originalSource = source.client.source.bind(source.client);
     source.client.source = (commit, path) => {
-      if (path === added) throw new Error('Absent producer file must never be fetched or fabricated');
+      if (path === added) {
+        throw new Error('Absent producer file must never be fetched or fabricated');
+      }
       return originalSource(commit, path);
     };
     const proof = verifyReplayProducer(source.options, source.client);
@@ -575,7 +601,9 @@ describe('explicit presence and exact compatibility approval', () => {
     'rejects %s approval of the new runtime helper',
     (kind) => {
       const source = followingSource();
-      if (kind === 'missing') source.options.approvedRuntimeDrift = undefined;
+      if (kind === 'missing') {
+        source.options.approvedRuntimeDrift = undefined;
+      }
       if (kind === 'v1') {
         const drift = {
           version: 1,
@@ -596,7 +624,9 @@ describe('explicit presence and exact compatibility approval', () => {
         source.drift.files = source.drift.files.filter((entry) => entry.path !== added);
         source.options.approvedRuntimeDrift = replayHash(`${canonicalJson(source.drift)}\n`);
       }
-      if (kind === 'later-bytes') put(source.options.repoRoot, added, 'another version after approval');
+      if (kind === 'later-bytes') {
+        put(source.options.repoRoot, added, 'another version after approval');
+      }
       expect(() => verifyReplayProducer(source.options, source.client)).toThrow();
     },
   );
@@ -607,10 +637,18 @@ describe('explicit presence and exact compatibility approval', () => {
       const original = source.client.files.bind(source.client);
       source.client.files = (commit) => {
         const paths = original(commit);
-        if (commit === producerSha) return paths;
-        if (kind === 'addition') return [...paths, 'scripts/lib/new-capture.ts'];
-        if (kind === 'deletion') return paths.filter((path) => path !== following[0]);
-        if (kind === 'rename') return paths.filter((path) => path !== added).concat(`${added}.renamed.ts`);
+        if (commit === producerSha) {
+          return paths;
+        }
+        if (kind === 'addition') {
+          return [...paths, 'scripts/lib/new-capture.ts'];
+        }
+        if (kind === 'deletion') {
+          return paths.filter((path) => path !== following[0]);
+        }
+        if (kind === 'rename') {
+          return paths.filter((path) => path !== added).concat(`${added}.renamed.ts`);
+        }
         return [...paths, added];
       };
       expect(() => verifyReplayProducer(source.options, source.client)).toThrow();
@@ -721,9 +759,13 @@ describe('explicit presence and exact compatibility approval', () => {
     const originals = offlineDrainSources();
     source.client.source = (_commit, path) => originals.get(path) ?? readFileSync(join(ROOT, path));
     source.options.repoRoot = directory();
-    for (const path of trackedPaths) put(source.options.repoRoot, path, source.client.source(producerSha, path));
+    for (const path of trackedPaths) {
+      put(source.options.repoRoot, path, source.client.source(producerSha, path));
+    }
     const originalProof = verifyReplayProducer(source.options, source.client);
-    for (const [path, bytes] of offlineDrainSources('current')) put(source.options.repoRoot, path, bytes);
+    for (const [path, bytes] of offlineDrainSources('current')) {
+      put(source.options.repoRoot, path, bytes);
+    }
     const files: Array<{
       path: string;
       producerPresent: boolean;
@@ -770,8 +812,12 @@ describe('explicit presence and exact compatibility approval', () => {
     'rejects %s approval despite exact reviewed offline-drain bytes',
     (kind) => {
       const source = offlineDrainSource();
-      if (kind === 'missing') source.options.approvedRuntimeDrift = undefined;
-      if (kind === 'wrong') source.options.approvedRuntimeDrift = '0'.repeat(64);
+      if (kind === 'missing') {
+        source.options.approvedRuntimeDrift = undefined;
+      }
+      if (kind === 'wrong') {
+        source.options.approvedRuntimeDrift = '0'.repeat(64);
+      }
       if (kind === 'v1') {
         source.options.approvedRuntimeDrift = replayHash(
           `${canonicalJson({
@@ -786,8 +832,11 @@ describe('explicit presence and exact compatibility approval', () => {
         );
       }
       if (kind === 'false-presence' || kind === 'omitted-pair') {
-        if (kind === 'false-presence') source.drift.files[0].producerPresent = false;
-        else source.drift.files.pop();
+        if (kind === 'false-presence') {
+          source.drift.files[0].producerPresent = false;
+        } else {
+          source.drift.files.pop();
+        }
         source.options.approvedRuntimeDrift = replayHash(`${canonicalJson(source.drift)}\n`);
       }
       expect(() => verifyReplayProducer(source.options, source.client)).toThrow();
@@ -798,8 +847,12 @@ describe('explicit presence and exact compatibility approval', () => {
     (kind) => {
       const source = offlineDrainSource();
       const entry = source.drift.files[1];
-      if (kind === 'wrong-old') source.originals.set(entry.path, Buffer.from('different old implementation'));
-      if (kind === 'wrong-new') put(source.options.repoRoot, entry.path, 'future implementation');
+      if (kind === 'wrong-old') {
+        source.originals.set(entry.path, Buffer.from('different old implementation'));
+      }
+      if (kind === 'wrong-new') {
+        put(source.options.repoRoot, entry.path, 'future implementation');
+      }
       if (kind === 'reverse') {
         put(source.options.repoRoot, entry.path, source.originals.get(entry.path)!);
         source.originals.set(entry.path, offlineDrainSources('current').get(entry.path)!);
@@ -825,8 +878,10 @@ describe('explicit presence and exact compatibility approval', () => {
     const oldApproval = source.options.approvedRuntimeDrift;
     const originals = offlineDrainSources();
     source.client.source = (_commit, path) => originals.get(path) ?? readFileSync(join(ROOT, path));
-    for (const [path, bytes] of offlineDrainSources('current')) put(source.options.repoRoot, path, bytes);
-    for (const [path, prior, current] of offlineDrainPairs)
+    for (const [path, bytes] of offlineDrainSources('current')) {
+      put(source.options.repoRoot, path, bytes);
+    }
+    for (const [path, prior, current] of offlineDrainPairs) {
       source.drift.files.push({
         path,
         producerPresent: true,
@@ -834,6 +889,7 @@ describe('explicit presence and exact compatibility approval', () => {
         currentPresent: true,
         currentSha256: current,
       });
+    }
     source.drift.files.sort((left, right) => (left.path < right.path ? -1 : 1));
     expect(() => verifyReplayProducer(source.options, source.client)).toThrow();
     source.options.approvedRuntimeDrift = replayHash(`${canonicalJson(source.drift)}\n`);
@@ -902,9 +958,12 @@ describe('manufacturer-only publication source approval', () => {
   function publicationSource(selectedTarget: ReplayOptions['target']) {
     const source = sample();
     source.options.target = selectedTarget;
-    for (const job of source.jobs) job.name = job.name.replace('(moonboard,', `(${selectedTarget},`);
-    for (const artifact of source.artifacts)
+    for (const job of source.jobs) {
+      job.name = job.name.replace('(moonboard,', `(${selectedTarget},`);
+    }
+    for (const artifact of source.artifacts) {
       artifact.name = String(artifact.name).replace('ios-cpp-moonboard-', `ios-cpp-${selectedTarget}-`);
+    }
     const path = 'packages/shared/privacy/src/index.ts';
     const original = readFileSync(join(fixtureRoot, 'privacy.producer.txt'));
     const current = readFileSync(join(fixtureRoot, 'privacy.current.txt'));
@@ -914,8 +973,9 @@ describe('manufacturer-only publication source approval', () => {
     source.client.source = (_commit, candidate) =>
       candidate === path ? original : readFileSync(join(ROOT, candidate));
     source.options.repoRoot = directory();
-    for (const candidate of trackedPaths)
+    for (const candidate of trackedPaths) {
       put(source.options.repoRoot, candidate, source.client.source(producerSha, candidate));
+    }
     const originalProof = verifyReplayProducer(source.options, source.client);
     put(source.options.repoRoot, path, current);
     const drift = {
@@ -948,7 +1008,9 @@ describe('manufacturer-only publication source approval', () => {
     'rejects %s despite a known manufacturer publication path',
     (kind) => {
       const source = publicationSource('kilter');
-      if (kind === 'missing') source.options.approvedRuntimeDrift = undefined;
+      if (kind === 'missing') {
+        source.options.approvedRuntimeDrift = undefined;
+      }
       if (kind === 'v1') {
         source.options.approvedRuntimeDrift = replayHash(
           `${canonicalJson({
@@ -967,7 +1029,9 @@ describe('manufacturer-only publication source approval', () => {
         source.drift.files[0].currentSha256 = replayHash('future shared code');
         source.options.approvedRuntimeDrift = replayHash(`${canonicalJson(source.drift)}\n`);
       }
-      if (kind === 'failed-native') source.jobs.at(-1)!.conclusion = 'failure';
+      if (kind === 'failed-native') {
+        source.jobs.at(-1)!.conclusion = 'failure';
+      }
       expect(() => verifyReplayProducer(source.options, source.client)).toThrow();
     },
   );
@@ -1183,7 +1247,9 @@ function writeShard(root: string, artifact: ReplayArtifact): void {
       `${raw}/cpp-capture.json`,
       JSON.stringify({ target, verified: true, fixtureSha256: fixture.sha256, coverage: manifest.capture!.cpp }),
     );
-    for (const [name, bytes] of Object.entries(sources)) put(root, `${raw}/${name}`, bytes);
+    for (const [name, bytes] of Object.entries(sources)) {
+      put(root, `${raw}/${name}`, bytes);
+    }
     const files: Record<string, unknown> = {};
     for (const recipe of recipes) {
       const bytes = png(artifact.device, recipe.output);
@@ -1238,13 +1304,25 @@ describe('replay pixels and reviewed byte binding', () => {
       const locale = kind === 'spanish' ? 'es-ES' : 'en-US';
       const capturePath = join(root, 'raw-screenshots', locale, artifact.device, 'cpp-capture.json');
       const capture = JSON.parse(readFileSync(capturePath, 'utf8')) as Record<string, unknown>;
-      if (kind === 'record') capture.verified = false;
-      if (kind === 'fixture') capture.fixtureSha256 = 'e'.repeat(64);
-      if (kind === 'coverage') capture.coverage = { target: 'kilter' };
+      if (kind === 'record') {
+        capture.verified = false;
+      }
+      if (kind === 'fixture') {
+        capture.fixtureSha256 = 'e'.repeat(64);
+      }
+      if (kind === 'coverage') {
+        capture.coverage = { target: 'kilter' };
+      }
       writeFileSync(capturePath, JSON.stringify(capture));
-      if (kind === 'extra') put(root, 'screenshots/other.png', 'extra');
-      if (kind === 'missing') rmSync(capturePath);
-      if (kind === 'spanish') writeFileSync(capturePath, JSON.stringify(capture, null, 2));
+      if (kind === 'extra') {
+        put(root, 'screenshots/other.png', 'extra');
+      }
+      if (kind === 'missing') {
+        rmSync(capturePath);
+      }
+      if (kind === 'spanish') {
+        writeFileSync(capturePath, JSON.stringify(capture, null, 2));
+      }
       expect(() => verifyReplayShard(root, artifact, target, fixture, manifest)).toThrow();
     },
   );
@@ -1260,8 +1338,9 @@ describe('replay pixels and reviewed byte binding', () => {
     source.options.repoRoot = root;
     source.options.receipt = join(root, 'receipt.json');
     source.options.fixtureSnapshot = 'https://example.test/reference.json';
-    for (const path of ['.github/workflows/mobile-screenshots-ios.yml', ...trackedPaths.filter(isReplayCapturePath)])
+    for (const path of ['.github/workflows/mobile-screenshots-ios.yml', ...trackedPaths.filter(isReplayCapturePath)]) {
       put(root, path, readFileSync(join(ROOT, path)));
+    }
     const fixtureRoot = join(root, 'fixtures');
     put(fixtureRoot, 'manifest.json', JSON.stringify(manifest));
     vi.spyOn(snapshots, 'fetchFixtureSnapshotReference').mockResolvedValue(fixture);
@@ -1273,7 +1352,9 @@ describe('replay pixels and reviewed byte binding', () => {
     vi.spyOn(readiness, 'assertCppCaptureReady').mockImplementation(() => {});
     for (const artifact of source.artifacts) {
       const archive = archives.get(Number(artifact.id));
-      if (archive) artifact.digest = `sha256:${replayHash(archive)}`;
+      if (archive) {
+        artifact.digest = `sha256:${replayHash(archive)}`;
+      }
     }
     source.client.bytes = (path) => archives.get(Number(path.split('/').at(-2)))!;
     return source;
@@ -1293,10 +1374,11 @@ describe('replay pixels and reviewed byte binding', () => {
     expect(parsed.version).toBe(1);
     expect(parsed).not.toHaveProperty('captureSource');
     expect(parsed).not.toHaveProperty('verifierSha');
-    for (const [path, proof] of Object.entries(parsed.inventory))
+    for (const [path, proof] of Object.entries(parsed.inventory)) {
       expect(replayHash(readFileSync(join(first.options.repoRoot, 'app-stores/apple/cpp', target, path)))).toBe(
         proof.sha256,
       );
+    }
     const second = preparedSource();
     second.options.stage = true;
     second.options.expectedReceipt = digest;
@@ -1379,7 +1461,9 @@ describe('replay pixels and reviewed byte binding', () => {
     let runReads = 0;
     const original = late.client.json.bind(late.client);
     late.client.json = (path) => {
-      if (path.endsWith(`/runs/${runId}`) && ++runReads > 1) return { ...late.run, run_attempt: 2 };
+      if (path.endsWith(`/runs/${runId}`) && ++runReads > 1) {
+        return { ...late.run, run_attempt: 2 };
+      }
       return original(path);
     };
     await expect(prepareRetainedReplay(late.options, late.client)).rejects.toThrow();
@@ -1389,12 +1473,16 @@ describe('replay pixels and reviewed byte binding', () => {
     const source = preparedSource();
     const reference = join(source.options.repoRoot, 'app-stores/apple/cpp-fixtures/moonboard.json');
     const prior = '{"unchanged":"original bytes"}\n';
-    if (existing) put(source.options.repoRoot, 'app-stores/apple/cpp-fixtures/moonboard.json', prior);
+    if (existing) {
+      put(source.options.repoRoot, 'app-stores/apple/cpp-fixtures/moonboard.json', prior);
+    }
     source.options.stage = true;
     source.options.expectedReceipt = 'f'.repeat(64);
     await expect(prepareRetainedReplay(source.options, source.client)).rejects.toThrow();
     expect(existsSync(reference)).toBe(existing);
-    if (existing) expect(readFileSync(reference, 'utf8')).toBe(prior);
+    if (existing) {
+      expect(readFileSync(reference, 'utf8')).toBe(prior);
+    }
   });
   it('requires every native detail response, including the twenty-first', () => {
     const source = preparedSource();
@@ -1410,7 +1498,9 @@ describe('replay pixels and reviewed byte binding', () => {
       ...manifest,
       graphql: reads.slice(0, 20).map((read, index) => ({ ...read, file: `graphql/${index}.json` })),
     };
-    for (const entry of completeManifest.graphql) put(fixtureRoot, entry.file, JSON.stringify(entry));
+    for (const entry of completeManifest.graphql) {
+      put(fixtureRoot, entry.file, JSON.stringify(entry));
+    }
     vi.spyOn(records, 'verifyRetainedCppSource').mockReturnValue(completeManifest);
     vi.spyOn(detailCoverage, 'resolveCppDetailReads').mockReturnValue(reads);
     expect(() => verifyReplayFixture(fixtureRoot, target)).toThrow('failed source, native replay');
@@ -1460,7 +1550,9 @@ describe('workflow isolation', () => {
     };
     expect(workflow.concurrency.group).toContain("inputs.mode == 'stage-assets' && 'mobile-screenshots-ios'");
     expect(workflow.concurrency['cancel-in-progress']).toBe(false);
-    for (const name of ['verify', 'stage']) expect(workflow.jobs[name].if).toContain("github.ref == 'refs/heads/main'");
+    for (const name of ['verify', 'stage']) {
+      expect(workflow.jobs[name].if).toContain("github.ref == 'refs/heads/main'");
+    }
     expect(JSON.stringify(workflow.jobs.verify)).not.toContain('secrets.');
     expect(workflow.jobs.verify.environment).toBeUndefined();
     expect(JSON.stringify(workflow.jobs.validate)).not.toContain('secrets.');
@@ -1494,7 +1586,8 @@ describe('workflow isolation', () => {
       'retained-receipt-sha256',
       'retained-replay-run-id',
       'capture-contract-ref',
-    ])
+    ]) {
       expect(action.inputs[name].default).toBe('');
+    }
   });
 });

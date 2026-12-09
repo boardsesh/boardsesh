@@ -46,7 +46,9 @@ export async function POST(request: NextRequest) {
       route: '/api/internal/set-password',
       missing: 'reject',
     });
-    if (viewerChanged) return viewerChanged;
+    if (viewerChanged) {
+      return viewerChanged;
+    }
 
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -99,7 +101,9 @@ export async function POST(request: NextRequest) {
         ? { userId: expectedUserId, authSessionId: expectedAuthSessionId }
         : undefined,
     );
-    if (delegated) return delegated;
+    if (delegated) {
+      return delegated;
+    }
     const db = getDb();
 
     // Check if credentials already exist
@@ -143,12 +147,15 @@ export async function POST(request: NextRequest) {
       message: 'Password set successfully. You can now log in with your email and password.',
     });
   } catch (error) {
-    if (error instanceof AuthBackendUnavailableError)
+    if (error instanceof AuthBackendUnavailableError) {
       return NextResponse.json(
         { error: 'Service temporarily unavailable' },
         { status: 503, headers: { 'Retry-After': '1' } },
       );
-    if (error instanceof CredentialAuthorityUnavailable) return unavailableCredentialResponse();
+    }
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return unavailableCredentialResponse();
+    }
     console.error('Set password error:', error);
     return NextResponse.json({ error: 'An error occurred while setting the password' }, { status: 500 });
   }

@@ -511,7 +511,9 @@ function androidVariant<Name extends ShowcaseAndroidTargetName>(
   source: ShowcaseTarget,
   summary: string,
 ): ShowcaseTarget<Name> {
-  if (source.layout !== 'motion') throw new Error(`${source.name} has no Android variant`);
+  if (source.layout !== 'motion') {
+    throw new Error(`${source.name} has no Android variant`);
+  }
   return {
     ...source,
     name,
@@ -559,9 +561,12 @@ export const targetSeconds = (target: AnyShowcaseTarget): number => targetFrames
 /** Every file a target writes. */
 export function targetOutputs(target: AnyShowcaseTarget): string[] {
   return target.renditions.flatMap(({ deliverable }) => {
-    if (deliverable.kind === 'web-lite') return [deliverable.webm, deliverable.mp4, deliverable.poster];
-    if (deliverable.kind === 'master')
+    if (deliverable.kind === 'web-lite') {
+      return [deliverable.webm, deliverable.mp4, deliverable.poster];
+    }
+    if (deliverable.kind === 'master') {
       return [deliverable.video, deliverable.still, ...(deliverable.shareCopy ? [deliverable.shareCopy] : [])];
+    }
     return [...deliverable.videos, deliverable.still];
   });
 }
@@ -596,11 +601,17 @@ export function resolveTargetNames(
   platform: ShowcasePlatform = 'ios',
 ): AnyShowcaseTargetName[] {
   const { names, defaults } = TARGET_REGISTRIES[platform];
-  if (values.length === 0) return [...defaults];
-  if (values.includes('all')) return [...names];
+  if (values.length === 0) {
+    return [...defaults];
+  }
+  if (values.includes('all')) {
+    return [...names];
+  }
   const other = platform === 'ios' ? 'android' : 'ios';
   for (const value of values) {
-    if ((names as readonly string[]).includes(value)) continue;
+    if ((names as readonly string[]).includes(value)) {
+      continue;
+    }
     const hint = (TARGET_REGISTRIES[other].names as readonly string[]).includes(value)
       ? ` ("${value}" cuts the ${other} recording: add --platform ${other})`
       : '';
@@ -650,15 +661,18 @@ export function selectTargets(
     if (target.writesPublic && args.skipWeb) {
       const flag = args.donationLine ? '--skip-web' : '--no-donation-line';
       const reason = args.donationLine ? 'leaves out the web files' : 'its files always carry the donation line';
-      if (named.has(name)) throw new Error(`--target ${name} can't render with ${flag}: ${reason}`);
+      if (named.has(name)) {
+        throw new Error(`--target ${name} can't render with ${flag}: ${reason}`);
+      }
       notes.push(`${name} left out (${flag}: ${reason})`);
       continue;
     }
     const renditions = target.renditions.filter((rendition) => args.formats.includes(rendition.format));
     if (renditions.length === 0) {
       const has = target.renditions.map((rendition) => rendition.format).join(', ');
-      if (named.has(name))
+      if (named.has(name)) {
         throw new Error(`--target ${name} has no ${args.formats.join('/')} rendition (it renders ${has})`);
+      }
       notes.push(`${name} left out (--format ${args.formats.join('/')}; it renders ${has})`);
       continue;
     }
@@ -770,17 +784,25 @@ function appleVideoProblems(
 ): string[] {
   const problems: string[] = [];
   const { video } = media;
-  if (!video) return ['no video stream'];
-  if (video.codec !== 'h264') problems.push(`video codec ${video.codec}, not h264`);
-  if (video.profile.toLowerCase() !== 'high') problems.push(`H.264 profile ${video.profile}, not High`);
-  if (video.width !== size.width || video.height !== size.height)
+  if (!video) {
+    return ['no video stream'];
+  }
+  if (video.codec !== 'h264') {
+    problems.push(`video codec ${video.codec}, not h264`);
+  }
+  if (video.profile.toLowerCase() !== 'high') {
+    problems.push(`H.264 profile ${video.profile}, not High`);
+  }
+  if (video.width !== size.width || video.height !== size.height) {
     problems.push(`${video.width}x${video.height}, not ${size.width}x${size.height}`);
+  }
   if (
     !Number.isFinite(media.durationSeconds) ||
     media.durationSeconds < minSeconds ||
     media.durationSeconds > maxSeconds
-  )
+  ) {
     problems.push(`${media.durationSeconds.toFixed(2)} s, outside ${minSeconds}–${maxSeconds} s`);
+  }
   return problems;
 }
 
@@ -789,10 +811,16 @@ export function creativeVideoProblems(media: ProbedMedia): string[] {
   const spec = APPLE_CREATIVE_SPEC;
   const problems = appleVideoProblems(media, spec.search, spec.minSeconds, spec.maxSeconds);
   if (media.video) {
-    if (media.video.level < spec.h264.minLevel) problems.push(`H.264 level ${media.video.level / 10}, below 5.0`);
-    if (Math.abs(media.video.fps - spec.fps) > 0.001) problems.push(`${media.video.fps} fps, not ${spec.fps}`);
+    if (media.video.level < spec.h264.minLevel) {
+      problems.push(`H.264 level ${media.video.level / 10}, below 5.0`);
+    }
+    if (Math.abs(media.video.fps - spec.fps) > 0.001) {
+      problems.push(`${media.video.fps} fps, not ${spec.fps}`);
+    }
   }
-  if (media.audio) problems.push('search creative must have no audio track');
+  if (media.audio) {
+    problems.push('search creative must have no audio track');
+  }
   return problems;
 }
 
@@ -804,18 +832,31 @@ export function appPreviewProblems(media: ProbedMedia, size: Readonly<{ width: n
   const spec = APPLE_APP_PREVIEW_SPEC;
   const problems = appleVideoProblems(media, size, spec.minSeconds, spec.maxSeconds);
   const { video, audio } = media;
-  if (!video) return ['no video stream'];
-  if (video.level > 40) problems.push(`H.264 level ${video.level / 10}, above ${spec.h264.level}`);
-  if (video.fps > spec.maxFps || video.fps <= 0) problems.push(`${video.fps} fps, above ${spec.maxFps}`);
+  if (!video) {
+    return ['no video stream'];
+  }
+  if (video.level > 40) {
+    problems.push(`H.264 level ${video.level / 10}, above ${spec.h264.level}`);
+  }
+  if (video.fps > spec.maxFps || video.fps <= 0) {
+    problems.push(`${video.fps} fps, above ${spec.maxFps}`);
+  }
   // x264's CBR lands a little either side of its target: allow 3% past the window.
   if (video.kbps < spec.videoKbps.min * 0.97 || video.kbps > spec.videoKbps.max * 1.03) {
     problems.push(`video ${Math.round(video.kbps)} kbit/s, outside ${spec.videoKbps.min}–${spec.videoKbps.max}`);
   }
-  if (media.sizeBytes > spec.maxBytes) problems.push(`${media.sizeBytes} bytes, over ${spec.maxBytes}`);
-  if (!audio) problems.push('no audio track (Apple requires stereo AAC)');
-  else {
-    if (audio.codec !== spec.audio.codec) problems.push(`audio codec ${audio.codec}, not AAC`);
-    if (audio.channels !== spec.audio.channels) problems.push(`${audio.channels} audio channels, not stereo`);
+  if (media.sizeBytes > spec.maxBytes) {
+    problems.push(`${media.sizeBytes} bytes, over ${spec.maxBytes}`);
+  }
+  if (!audio) {
+    problems.push('no audio track (Apple requires stereo AAC)');
+  } else {
+    if (audio.codec !== spec.audio.codec) {
+      problems.push(`audio codec ${audio.codec}, not AAC`);
+    }
+    if (audio.channels !== spec.audio.channels) {
+      problems.push(`${audio.channels} audio channels, not stereo`);
+    }
     if (!(spec.audio.sampleRates as readonly number[]).includes(audio.sampleRate)) {
       problems.push(`audio at ${audio.sampleRate} Hz, not 44.1 or 48 kHz`);
     }

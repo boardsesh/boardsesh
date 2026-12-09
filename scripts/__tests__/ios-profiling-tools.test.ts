@@ -23,7 +23,9 @@ function directory(): string {
   return path;
 }
 afterEach(() => {
-  for (const path of scratch.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of scratch.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 
 describe('Metro host resolution', () => {
@@ -323,7 +325,9 @@ describe('Debug attribution and navigation integrity', () => {
   it('accepts all complete in-scenario native samples as an explicit React fallback', () => {
     const recorded = debugCapture();
     recorded.capability.react = { available: false, complete: false };
-    for (const observation of recorded.navigation) observation.nativeSampleComplete = true;
+    for (const observation of recorded.navigation) {
+      observation.nativeSampleComplete = true;
+    }
     expect(() => validateCaptureFiles(recorded, debugVerdict)).not.toThrow();
   });
   it.each([false, undefined, 'true'])('rejects an unconfirmed destination %j', (routeConfirmed) => {
@@ -353,7 +357,9 @@ describe('Debug attribution and navigation integrity', () => {
   it('rejects one incomplete scenario when React attribution is unavailable', () => {
     const recorded = debugCapture();
     recorded.capability.react = { available: false, complete: false };
-    for (const observation of recorded.navigation) observation.nativeSampleComplete = true;
+    for (const observation of recorded.navigation) {
+      observation.nativeSampleComplete = true;
+    }
     recorded.navigation[12].nativeSampleComplete = false;
     expect(() => validateCaptureFiles(recorded, debugVerdict)).toThrow(/neither complete React/);
   });

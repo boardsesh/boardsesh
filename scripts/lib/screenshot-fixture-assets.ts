@@ -55,8 +55,12 @@ export async function captureFixturePhoto(
     } catch {
       throw new Error('Could not download the authorized spray photo');
     }
-    if (!response.ok || !response.body) throw new Error('Spray photo download failed');
-    if (Number(response.headers.get('content-length')) > MAX_PHOTO_BYTES) throw new Error('Spray photo exceeds 20 MiB');
+    if (!response.ok || !response.body) {
+      throw new Error('Spray photo download failed');
+    }
+    if (Number(response.headers.get('content-length')) > MAX_PHOTO_BYTES) {
+      throw new Error('Spray photo exceeds 20 MiB');
+    }
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
     let length = 0;
@@ -67,7 +71,9 @@ export async function captureFixturePhoto(
       } catch {
         throw new Error('Spray photo download body failed');
       }
-      if (chunk.done) break;
+      if (chunk.done) {
+        break;
+      }
       length += chunk.value.byteLength;
       if (length > MAX_PHOTO_BYTES) {
         await reader.cancel();
@@ -82,8 +88,9 @@ export async function captureFixturePhoto(
     } catch {
       throw new Error('Spray photo bytes are not a supported image');
     }
-    if (!format || !['jpeg', 'png', 'webp'].includes(format))
+    if (!format || !['jpeg', 'png', 'webp'].includes(format)) {
       throw new Error('Spray photo bytes are not a supported image');
+    }
     const hash = createHash('sha256').update(bytes).digest('hex');
     const extension = format === 'jpeg' ? 'jpg' : format;
     // The native draft classifier compares immutable photo object keys, not bytes.
@@ -105,7 +112,9 @@ export function bindFixtureAssetUrls(
   origin: string,
   staticPaths: readonly string[],
 ): string {
-  if (!serializedResponse.includes(SCREENSHOT_FIXTURE_ASSET_ORIGIN)) return serializedResponse;
+  if (!serializedResponse.includes(SCREENSHOT_FIXTURE_ASSET_ORIGIN)) {
+    return serializedResponse;
+  }
   const root: unknown = JSON.parse(serializedResponse);
   function bind(node: unknown): unknown {
     if (typeof node === 'string' && node.startsWith(SCREENSHOT_FIXTURE_ASSET_ORIGIN)) {
@@ -118,13 +127,17 @@ export function bindFixtureAssetUrls(
       ) {
         throw new Error('Invalid reserved screenshot asset reference');
       }
-      if (!staticPaths.includes(parsed.pathname))
+      if (!staticPaths.includes(parsed.pathname)) {
         throw new Error('Reserved screenshot asset is missing from manifest.static');
+      }
       return `${origin}${parsed.pathname}`;
     }
-    if (Array.isArray(node)) return node.map(bind);
-    if (node && typeof node === 'object')
+    if (Array.isArray(node)) {
+      return node.map(bind);
+    }
+    if (node && typeof node === 'object') {
       return Object.fromEntries(Object.entries(node).map(([key, child]) => [key, bind(child)]));
+    }
     return node;
   }
   return JSON.stringify(bind(root));

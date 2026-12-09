@@ -23,8 +23,9 @@ export function main(
   const receiptPath = options.get('--receipt');
   const outputPath = options.get('--output');
   const plansPath = options.get('--plans-output');
-  if (!receiptPath || !outputPath || !plansPath)
+  if (!receiptPath || !outputPath || !plansPath) {
     throw new Error('Receipt, notes output, and full-plans output paths are required.');
+  }
   const receipt = parseTestflightBuildReceipt(JSON.parse(readFileSync(receiptPath, 'utf8')) as unknown);
   const generated = generateTestflightNotes(receipt, runner, process.env.GITHUB_REPOSITORY ?? 'boardsesh/boardsesh');
   mkdirSync(dirname(resolve(outputPath)), { recursive: true });

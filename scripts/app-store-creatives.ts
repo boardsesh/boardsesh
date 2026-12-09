@@ -51,31 +51,39 @@ export async function renderStoreCreatives(options: StoreCreativeOptions): Promi
     'app-stores/apple/screenshots',
     ...CPP_TARGETS.map((target) => `app-stores/apple/cpp/${target}/screenshots`),
   ];
-  if (input === outputRoot || outputRoot.startsWith(`${input}${sep}`) || input.startsWith(`${outputRoot}${sep}`))
+  if (input === outputRoot || outputRoot.startsWith(`${input}${sep}`) || input.startsWith(`${outputRoot}${sep}`)) {
     throw new Error('Raw captures and creative assets need separate, non-nested directories');
-  if (screenshotRoots.some((root) => outputRoot === resolve(root) || outputRoot.startsWith(`${resolve(root)}${sep}`)))
+  }
+  if (screenshotRoots.some((root) => outputRoot === resolve(root) || outputRoot.startsWith(`${resolve(root)}${sep}`))) {
     throw new Error('Header and Search Results assets must not enter the screenshot upload tree');
+  }
   const page = variant === 'default' ? undefined : readCppPage(variant);
   const opening = page?.recipes.phone.find(
     (recipe) => recipe.layout === 'store-boards' && recipe.sources.every((name) => /^hero-[1-3]\.png$/.test(name)),
   );
-  if (page && (!opening || opening.sources.length !== 3))
+  if (page && (!opening || opening.sources.length !== 3)) {
     throw new Error('CPP needs its own three-board opening recipe');
+  }
   const sourceNames = opening?.sources ?? OPENING_SOURCES;
   const captures = sourceNames.map((name) => ({ name, buffer: readFileSync(join(input, name)) }));
   const fanCaptures = page
     ? []
     : DEFAULT_HEADER_SOURCES.map((name) => ({ name, buffer: readFileSync(join(input, name)) }));
   const photoPath = variant === 'spray' ? page?.primaryBoard.photo : undefined;
-  if (variant === 'spray' && photoPath !== 'app-stores/apple/cpp-source-photos/lizfinal.JPG')
+  if (variant === 'spray' && photoPath !== 'app-stores/apple/cpp-source-photos/lizfinal.JPG') {
     throw new Error('Spray Header requires the permitted original lizfinal.JPG');
+  }
   const sprayPhoto = photoPath ? readFileSync(resolve(photoPath)) : undefined;
   const allCaptures = [...captures, ...fanCaptures.filter(({ name }) => !sourceNames.includes(name))];
   const offenders = findOffenders(options.device, allCaptures);
   for (const capture of allCaptures) {
-    if (capture.buffer.length < 61_440) offenders.push({ file: capture.name, reason: 'Raw capture is likely blank' });
+    if (capture.buffer.length < 61_440) {
+      offenders.push({ file: capture.name, reason: 'Raw capture is likely blank' });
+    }
   }
-  if (offenders.length) throw new Error(offenders.map(({ file, reason }) => `${file}: ${reason}`).join('\n'));
+  if (offenders.length) {
+    throw new Error(offenders.map(({ file, reason }) => `${file}: ${reason}`).join('\n'));
+  }
   const catalog = readCaptionCatalog(options.locale);
   const caption = opening ? catalog[opening.caption] : catalog.storeBoards;
   // The native Liz Wall overlaps its permitted photograph in the foreground.
@@ -103,7 +111,9 @@ export async function renderStoreCreatives(options: StoreCreativeOptions): Promi
   }
   // Complete both renders before publishing either, so a bad localized caption leaves old exports intact.
   mkdirSync(output, { recursive: true });
-  for (const asset of assets) writeFileSync(join(output, asset.file), asset.buffer);
+  for (const asset of assets) {
+    writeFileSync(join(output, asset.file), asset.buffer);
+  }
   writeFileSync(
     join(output, 'creative-assets.json'),
     `${JSON.stringify(
@@ -169,8 +179,9 @@ export function parseCreativeArguments(argv: readonly string[]): StoreCreativeOp
       !argument ||
       argument.startsWith('--') ||
       flags.has(flag)
-    )
+    ) {
       throw new Error(`Invalid creative asset argument: ${flag}`);
+    }
     flags.set(flag, argument);
   }
   const input = flags.get('--input');
@@ -184,17 +195,20 @@ export function parseCreativeArguments(argv: readonly string[]): StoreCreativeOp
     (device !== 'iphone-16-pro' && device !== 'iphone-16-pro-max') ||
     !CAPTION_LOCALES.some((supported) => supported === locale) ||
     (variant !== 'default' && !isCppTarget(variant))
-  )
+  ) {
     throw new Error(
       'Usage: store:creatives --input <native captures> --output <creative root> --device iphone-16-pro|iphone-16-pro-max --locale en-US|es|fr|de [--variant default|kilter|tension|moonboard|spray]',
     );
+  }
   return { input, output, device, locale: locale as CaptionLocale, variant: variant as StoreCreativeVariant };
 }
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   try {
     const files = await renderStoreCreatives(parseCreativeArguments(argv));
-    for (const filename of files) console.log(`[store:creatives] ${filename}`);
+    for (const filename of files) {
+      console.log(`[store:creatives] ${filename}`);
+    }
     return 0;
   } catch (error) {
     console.error(`[store:creatives] ${error instanceof Error ? error.message : String(error)}`);
@@ -202,7 +216,8 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   void main().then((status) => {
     process.exitCode = status;
   });
+}

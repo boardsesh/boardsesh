@@ -33,16 +33,22 @@ export function sealCookieValue(secret: string, label: string, name: string, pla
   const sealed = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final(), cipher.getAuthTag()]);
   const value = Buffer.concat([iv, sealed]).toString('base64url');
   // What the reader would refuse is never written (#7805 review, L1).
-  if (value.length > MAX_SEALED_LENGTH) throw new SealedCookieTooLarge();
+  if (value.length > MAX_SEALED_LENGTH) {
+    throw new SealedCookieTooLarge();
+  }
   return value;
 }
 
 /** The plaintext, or undefined when the value does not open under this key, label and name. */
 export function openCookieValue(secret: string, label: string, name: string, value: string): string | undefined {
-  if (!value || value.length > MAX_SEALED_LENGTH) return undefined;
+  if (!value || value.length > MAX_SEALED_LENGTH) {
+    return undefined;
+  }
   try {
     const bytes = Buffer.from(value, 'base64url');
-    if (bytes.length <= IV_BYTES + TAG_BYTES) return undefined;
+    if (bytes.length <= IV_BYTES + TAG_BYTES) {
+      return undefined;
+    }
     const decipher = createDecipheriv('aes-256-gcm', sealingKey(secret, label), bytes.subarray(0, IV_BYTES));
     decipher.setAAD(Buffer.from(name, 'utf8'));
     decipher.setAuthTag(bytes.subarray(bytes.length - TAG_BYTES));

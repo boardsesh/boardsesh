@@ -70,10 +70,16 @@ export function addBoardSlot(state: KioskEditorState, boardUuid: string): KioskE
  * replaced board widens to all boards (the old board is no longer on screen).
  */
 export function setSlotBoard(state: KioskEditorState, index: number, boardUuid: string): KioskEditorState {
-  if (index < 0 || index >= state.boardUuids.length) return state;
+  if (index < 0 || index >= state.boardUuids.length) {
+    return state;
+  }
   const previousUuid = state.boardUuids[index];
-  if (previousUuid === boardUuid) return state;
-  if (state.boardUuids.includes(boardUuid)) return state;
+  if (previousUuid === boardUuid) {
+    return state;
+  }
+  if (state.boardUuids.includes(boardUuid)) {
+    return state;
+  }
 
   const boardUuids = state.boardUuids.slice();
   boardUuids[index] = boardUuid;
@@ -90,8 +96,12 @@ export function setSlotBoard(state: KioskEditorState, index: number, boardUuid: 
  */
 export function moveBoardSlot(state: KioskEditorState, index: number, direction: -1 | 1): KioskEditorState {
   const targetIndex = index + direction;
-  if (index < 0 || index >= state.boardUuids.length) return state;
-  if (targetIndex < 0 || targetIndex >= state.boardUuids.length) return state;
+  if (index < 0 || index >= state.boardUuids.length) {
+    return state;
+  }
+  if (targetIndex < 0 || targetIndex >= state.boardUuids.length) {
+    return state;
+  }
 
   const boardUuids = state.boardUuids.slice();
   [boardUuids[index], boardUuids[targetIndex]] = [boardUuids[targetIndex], boardUuids[index]];
@@ -104,7 +114,9 @@ export function moveBoardSlot(state: KioskEditorState, index: number, direction:
  * never leaves a rail enabled with zero boards).
  */
 export function removeBoardSlot(state: KioskEditorState, index: number): KioskEditorState {
-  if (index < 0 || index >= state.boardUuids.length) return state;
+  if (index < 0 || index >= state.boardUuids.length) {
+    return state;
+  }
   const boardUuids = state.boardUuids.filter((_, slotIndex) => slotIndex !== index);
   if (boardUuids.length === 0) {
     return { ...state, boardUuids, leaderboard: null };
@@ -126,33 +138,47 @@ export function setLeaderboardEnabled(state: KioskEditorState, enabled: boolean)
   if (!enabled) {
     return state.leaderboard === null ? state : { ...state, leaderboard: null };
   }
-  if (state.leaderboard !== null) return state;
-  if (state.boardUuids.length === 0) return state;
+  if (state.leaderboard !== null) {
+    return state;
+  }
+  if (state.boardUuids.length === 0) {
+    return state;
+  }
   return { ...state, leaderboard: { boardUuid: null, period: KIOSK_DEFAULT_LEADERBOARD_PERIOD } };
 }
 
 /** Scope the rail to one assigned board (uuid) or all boards (null). No-op when the rail is off or the board isn't assigned. */
 export function setLeaderboardScope(state: KioskEditorState, boardUuid: string | null): KioskEditorState {
-  if (state.leaderboard === null) return state;
-  if (boardUuid !== null && !state.boardUuids.includes(boardUuid)) return state;
+  if (state.leaderboard === null) {
+    return state;
+  }
+  if (boardUuid !== null && !state.boardUuids.includes(boardUuid)) {
+    return state;
+  }
   return { ...state, leaderboard: { ...state.leaderboard, boardUuid } };
 }
 
 /** Set the rail's ranking window. No-op when the rail is off. */
 export function setLeaderboardPeriod(state: KioskEditorState, period: KioskLeaderboardPeriod): KioskEditorState {
-  if (state.leaderboard === null) return state;
+  if (state.leaderboard === null) {
+    return state;
+  }
   return { ...state, leaderboard: { ...state.leaderboard, period } };
 }
 
 /** Toggle the per-board install QR. Independent of board count and the rail. */
 export function setInstallQrEnabled(state: KioskEditorState, enabled: boolean): KioskEditorState {
-  if (state.showInstallQr === enabled) return state;
+  if (state.showInstallQr === enabled) {
+    return state;
+  }
   return { ...state, showInstallQr: enabled };
 }
 
 /** Change this kiosk's appearance without touching its boards or leaderboard. */
 export function setKioskTheme(state: KioskEditorState, theme: KioskTheme): KioskEditorState {
-  if (state.theme === theme) return state;
+  if (state.theme === theme) {
+    return state;
+  }
   return { ...state, theme };
 }
 
@@ -169,10 +195,18 @@ export function serializeKioskLayout(state: KioskEditorState): KioskLayout {
 
 /** Structural equality — drives the editor's dirty flag. */
 export function editorStatesEqual(first: KioskEditorState, second: KioskEditorState): boolean {
-  if (first.boardUuids.length !== second.boardUuids.length) return false;
-  if (first.boardUuids.some((uuid, index) => uuid !== second.boardUuids[index])) return false;
-  if (first.showInstallQr !== second.showInstallQr) return false;
-  if (first.theme !== second.theme) return false;
+  if (first.boardUuids.length !== second.boardUuids.length) {
+    return false;
+  }
+  if (first.boardUuids.some((uuid, index) => uuid !== second.boardUuids[index])) {
+    return false;
+  }
+  if (first.showInstallQr !== second.showInstallQr) {
+    return false;
+  }
+  if (first.theme !== second.theme) {
+    return false;
+  }
   if (first.leaderboard === null || second.leaderboard === null) {
     return first.leaderboard === second.leaderboard;
   }
@@ -186,7 +220,11 @@ function widenScopeIfDangling(
   leaderboard: KioskEditorLeaderboard | null,
   boardUuids: string[],
 ): KioskEditorLeaderboard | null {
-  if (leaderboard === null || leaderboard.boardUuid === null) return leaderboard;
-  if (boardUuids.includes(leaderboard.boardUuid)) return leaderboard;
+  if (leaderboard === null || leaderboard.boardUuid === null) {
+    return leaderboard;
+  }
+  if (boardUuids.includes(leaderboard.boardUuid)) {
+    return leaderboard;
+  }
   return { ...leaderboard, boardUuid: null };
 }

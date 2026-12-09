@@ -26,10 +26,14 @@ export function trackSummaries(input: unknown, track: PlayTrack) {
   const response = record(input);
   // Empty protobuf repeated fields are omitted by Google.
   const releases = response['releases'] ?? [];
-  if (!Array.isArray(releases)) throw new Error('Google Play returned invalid releases');
+  if (!Array.isArray(releases)) {
+    throw new Error('Google Play returned invalid releases');
+  }
   for (const release of releases) {
     const releaseTrack = record(release)['track'];
-    if (releaseTrack !== undefined && releaseTrack !== track) throw new Error('Google Play returned the wrong track');
+    if (releaseTrack !== undefined && releaseTrack !== track) {
+      throw new Error('Google Play returned the wrong track');
+    }
   }
   return parseGoogleProductionReleasesResponse({ releases });
 }
@@ -37,16 +41,22 @@ export function trackSummaries(input: unknown, track: PlayTrack) {
 /** Releases from an edit's `tracks/{track}` read, with validated versionCodes. */
 export function editReleases(input: unknown, track: PlayTrack): JsonRecord[] {
   const response = record(input);
-  if (response['track'] !== track) throw new Error('Google Play edit returned the wrong track');
+  if (response['track'] !== track) {
+    throw new Error('Google Play edit returned the wrong track');
+  }
   const releases = response['releases'] ?? [];
-  if (!Array.isArray(releases)) throw new Error('Google Play edit returned invalid releases');
+  if (!Array.isArray(releases)) {
+    throw new Error('Google Play edit returned invalid releases');
+  }
   return releases.map((release) => {
     const parsed = record(release);
     if (!Array.isArray(parsed['versionCodes']) || parsed['versionCodes'].length === 0) {
       throw new Error('Google Play edit returned invalid versionCodes');
     }
     for (const code of parsed['versionCodes']) {
-      if (typeof code !== 'string') throw new Error('Google Play edit returned invalid versionCode');
+      if (typeof code !== 'string') {
+        throw new Error('Google Play edit returned invalid versionCode');
+      }
       parseExpectedVersionCode(code);
     }
     return parsed;
@@ -68,11 +78,15 @@ export function hasNewerVersionCode(release: JsonRecord, versionCode: number): b
 export function releaseIdentity(source: JsonRecord): JsonRecord {
   const identity: JsonRecord = {};
   if (source['name'] !== undefined) {
-    if (typeof source['name'] !== 'string') throw new Error('Google Play edit returned invalid release name');
+    if (typeof source['name'] !== 'string') {
+      throw new Error('Google Play edit returned invalid release name');
+    }
     identity['name'] = source['name'];
   }
   if (source['releaseNotes'] !== undefined) {
-    if (!Array.isArray(source['releaseNotes'])) throw new Error('Google Play edit returned invalid release notes');
+    if (!Array.isArray(source['releaseNotes'])) {
+      throw new Error('Google Play edit returned invalid release notes');
+    }
     identity['releaseNotes'] = source['releaseNotes'].map((note) => {
       const parsed = record(note);
       if (typeof parsed['language'] !== 'string' || typeof parsed['text'] !== 'string') {
@@ -124,11 +138,17 @@ export function playErrorDetail(body: string, accessToken: string): string | nul
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null) return null;
+  if (typeof parsed !== 'object' || parsed === null) {
+    return null;
+  }
   const envelope = (parsed as JsonRecord)['error'];
-  if (typeof envelope !== 'object' || envelope === null) return null;
+  if (typeof envelope !== 'object' || envelope === null) {
+    return null;
+  }
   const { status, message } = envelope as JsonRecord;
-  if (typeof message !== 'string' || message.trim() === '') return null;
+  if (typeof message !== 'string' || message.trim() === '') {
+    return null;
+  }
   let scrubbed = accessToken.length >= 8 ? message.split(accessToken).join('[redacted token]') : message;
   scrubbed = scrubbed
     .replace(/-----BEGIN[\s\S]*?(-----END[^-]*-----|$)/g, '[redacted key]')
@@ -139,7 +159,9 @@ export function playErrorDetail(body: string, accessToken: string): string | nul
     .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[redacted email]')
     .replace(/\s+/g, ' ')
     .trim();
-  if (scrubbed.length > PLAY_ERROR_MESSAGE_LIMIT) scrubbed = `${scrubbed.slice(0, PLAY_ERROR_MESSAGE_LIMIT)}…`;
+  if (scrubbed.length > PLAY_ERROR_MESSAGE_LIMIT) {
+    scrubbed = `${scrubbed.slice(0, PLAY_ERROR_MESSAGE_LIMIT)}…`;
+  }
   const prefix = typeof status === 'string' && /^[A-Z_]{1,64}$/.test(status) ? `${status}: ` : '';
   return `${prefix}${scrubbed}`;
 }
@@ -178,7 +200,9 @@ export function createPlayRequest(accessToken: string, label: string): PlayReque
       return { releases: [] };
     }
     // edits.delete answers 204 with no body.
-    if (response.status === 204 && method === 'DELETE') return {};
+    if (response.status === 204 && method === 'DELETE') {
+      return {};
+    }
     try {
       return await response.json();
     } catch {

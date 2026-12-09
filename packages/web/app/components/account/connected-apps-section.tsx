@@ -132,7 +132,9 @@ export default function ConnectedAppsSection() {
     [openId, isAuthenticated, list.data, translate, formatters],
   );
 
-  if (section.kind === 'hidden') return null;
+  if (section.kind === 'hidden') {
+    return null;
+  }
   const shownApp = detail?.kind === 'app' ? detail : null;
   const prompt = shownApp ? connectedAppDisconnectPrompt({ name: shownApp.row.name }, translate) : null;
 

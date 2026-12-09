@@ -46,7 +46,9 @@ export async function openApp(page: Page): Promise<void> {
   // errors go to the run log so the next one says why.
   page.on('pageerror', (error) => console.info(`[app-tab] page error: ${error.name}: ${error.message}`));
   page.on('console', (message) => {
-    if (message.type() === 'error') console.info(`[app-tab] console error: ${message.text().slice(0, 300)}`);
+    if (message.type() === 'error') {
+      console.info(`[app-tab] console error: ${message.text().slice(0, 300)}`);
+    }
   });
   await page.goto(`${APP_ORIGIN}/`);
 }
@@ -142,8 +144,9 @@ export async function expectSessionReadNames(page: Page, account: SeededAccount)
       // viewer marker, or focus); that read is lost with its document, so ask again.
       async () =>
         readSession(page).catch((error: unknown) => {
-          if (error instanceof Error && /Execution context was destroyed|navigation/i.test(error.message))
+          if (error instanceof Error && /Execution context was destroyed|navigation/i.test(error.message)) {
             return { status: 0, userId: null, authSessionId: null };
+          }
           throw error;
         }),
       { timeout: 20_000, message: 'www session read (GET /api/auth/session)' },
@@ -188,7 +191,9 @@ const WWW_HOME_PAGE = '/about';
  * login form left open in another tab; this sends that form's request.
  */
 export async function signInOverExistingSession(page: Page, account: SeededAccount): Promise<void> {
-  if (!page.url().startsWith(WWW_ORIGIN)) await page.goto(`${WWW_ORIGIN}${WWW_HOME_PAGE}`);
+  if (!page.url().startsWith(WWW_ORIGIN)) {
+    await page.goto(`${WWW_ORIGIN}${WWW_HOME_PAGE}`);
+  }
   expect(await postCredentialsLogin(page, account)).toBe(200);
   // The tab's own guard may already be reloading it for the new account, which aborts a navigation
   // started at the same moment; that reload is the design, so go to /settings once it is done.
@@ -197,7 +202,9 @@ export async function signInOverExistingSession(page: Page, account: SeededAccou
       await page.goto(`${WWW_ORIGIN}/settings`);
       return;
     } catch (error) {
-      if (attempt >= 2 || !(error instanceof Error) || !error.message.includes('ERR_ABORTED')) throw error;
+      if (attempt >= 2 || !(error instanceof Error) || !error.message.includes('ERR_ABORTED')) {
+        throw error;
+      }
       await page.waitForLoadState('load');
     }
   }
@@ -248,7 +255,9 @@ async function openProviderSignIn(page: Page, provider: 'apple' | 'google', call
       .getByRole('button', { name: provider === 'apple' ? 'Continue with Apple' : 'Continue with Google' })
       .click();
   } else {
-    if (!page.url().startsWith(WWW_ORIGIN)) await page.goto(`${WWW_ORIGIN}${WWW_HOME_PAGE}`);
+    if (!page.url().startsWith(WWW_ORIGIN)) {
+      await page.goto(`${WWW_ORIGIN}${WWW_HOME_PAGE}`);
+    }
     const authorizationUrl = await page.evaluate(
       async ({ provider, callbackUrl }) => {
         const include = { credentials: 'include' as const, cache: 'no-store' as const };

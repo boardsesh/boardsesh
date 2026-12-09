@@ -45,7 +45,9 @@ function fixture(): BulkValidationInput {
   );
   for (const platform of ['ios', 'android']) {
     const first = requests.find((request) => request.requestId === `${platform}-automatic-0`);
-    if (!first) throw new Error('Fixture missing first request');
+    if (!first) {
+      throw new Error('Fixture missing first request');
+    }
     first.requestedScopeCount = 2;
     requests.push({
       ...first,
@@ -101,7 +103,9 @@ function fixture(): BulkValidationInput {
 
 function automaticIos(report: ReturnType<typeof evaluateOfflineBulkValidation>) {
   const cohort = report.cohorts.find((entry) => entry.platform === 'ios' && entry.cohort === 'automatic');
-  if (!cohort) throw new Error('Missing iOS automatic cohort');
+  if (!cohort) {
+    throw new Error('Missing iOS automatic cohort');
+  }
   return cohort;
 }
 
@@ -277,7 +281,9 @@ describe('request-based lifecycle accounting', () => {
   it('holds when siblings disagree about the original requested scope count', () => {
     const input = fixture();
     const sibling = input.requests.find((request) => request.requestId === 'ios-automatic-0-second-scope');
-    if (!sibling) throw new Error('Fixture missing sibling');
+    if (!sibling) {
+      throw new Error('Fixture missing sibling');
+    }
     sibling.requestedScopeCount = 3;
     expect(evaluateOfflineBulkValidation(input).blockers).toContain(
       'Batch ios-automatic-batch-0: requested-scope count disagrees with observed unique members.',
@@ -407,7 +413,9 @@ describe('device costs and integrity disposition', () => {
   it('does not use a cached heavy Kilter case as fresh heavy-transfer coverage', () => {
     const input = fixture();
     for (const device of input.devices) {
-      if (device.releaseId !== 'ios-candidate' || device.trigger === 'download-all') continue;
+      if (device.releaseId !== 'ios-candidate' || device.trigger === 'download-all') {
+        continue;
+      }
       device.heavyKilter = device.trigger === 'auto-download-all';
       device.freshDownload = device.trigger !== 'auto-download-all';
     }
@@ -438,7 +446,9 @@ describe('device costs and integrity disposition', () => {
 describe('additional evidence invariants', () => {
   it('requires fresh bulk cellular traffic rather than counting a cached board as a network test', () => {
     const input = fixture();
-    for (const device of input.devices) device.freshDownload = false;
+    for (const device of input.devices) {
+      device.freshDownload = false;
+    }
     expect(evaluateOfflineBulkValidation(input).blockers).toContain(
       'ios: fresh automatic bulk cellular evidence missing.',
     );
@@ -493,7 +503,9 @@ describe('additional evidence invariants', () => {
       delete request.startedReleaseId;
     }
     for (const device of input.devices) {
-      if (device.trigger === 'adopt-auto') device.freshDownload = false;
+      if (device.trigger === 'adopt-auto') {
+        device.freshDownload = false;
+      }
     }
     const report = evaluateOfflineBulkValidation(input);
     expect(report.decision).toBe('HOLD');

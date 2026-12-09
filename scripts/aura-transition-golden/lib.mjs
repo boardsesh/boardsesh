@@ -4,7 +4,9 @@ import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 export const requireCondition = (condition, message) => {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 };
 export const load = (path) => JSON.parse(readFileSync(path, 'utf8'));
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -45,11 +47,13 @@ export const requiredPath = (options, name) => {
   return resolve(options.get(name));
 };
 export function ownedProcessState(result, pid, expectedCommand) {
-  if (!result.error && result.status === 0)
+  if (!result.error && result.status === 0) {
     return result.stdout.toString('utf8') === expectedCommand ? 'same' : 'different';
+  }
   const error = result.stderr?.toString('utf8') ?? '';
-  if (!result.error && result.status === 1 && error.includes(`/proc/${pid}/cmdline`) && /No such file/.test(error))
+  if (!result.error && result.status === 1 && error.includes(`/proc/${pid}/cmdline`) && /No such file/.test(error)) {
     return 'gone';
+  }
   return 'unknown';
 }
 /**
@@ -134,13 +138,26 @@ export function validateControls(controls) {
     );
   }
   const expectedNames = [];
-  for (const mirror of [0, 1])
-    for (const direction of ['forward', 'reverse'])
-      for (let index = 0; index < 5; index++) expectedNames.push(`${direction}-${index}-m${mirror}`);
-  for (const mirror of [0, 1]) for (let index = 0; index < 3; index++) expectedNames.push(`editor-${index}-m${mirror}`);
-  for (const mirror of [0, 1])
-    for (let index = 0; index < 2; index++) expectedNames.push(`previous-${index}-m${mirror}`);
-  for (const [name] of SWAP_CONTROLS) expectedNames.push(name);
+  for (const mirror of [0, 1]) {
+    for (const direction of ['forward', 'reverse']) {
+      for (let index = 0; index < 5; index++) {
+        expectedNames.push(`${direction}-${index}-m${mirror}`);
+      }
+    }
+  }
+  for (const mirror of [0, 1]) {
+    for (let index = 0; index < 3; index++) {
+      expectedNames.push(`editor-${index}-m${mirror}`);
+    }
+  }
+  for (const mirror of [0, 1]) {
+    for (let index = 0; index < 2; index++) {
+      expectedNames.push(`previous-${index}-m${mirror}`);
+    }
+  }
+  for (const [name] of SWAP_CONTROLS) {
+    expectedNames.push(name);
+  }
   requireCondition(
     JSON.stringify(controls.samples.map((sample) => sample.name)) === JSON.stringify(expectedNames),
     'Fixed sample ordering changed',
@@ -216,8 +233,12 @@ export function imageDifference(reference, actual) {
       squaredError += error * error;
     }
     maxChannelError = Math.max(maxChannelError, maximum);
-    if (maximum > 1) pixelsOverOne++;
-    if (maximum > 0) changedPixels++;
+    if (maximum > 1) {
+      pixelsOverOne++;
+    }
+    if (maximum > 0) {
+      changedPixels++;
+    }
   }
   return { maxChannelError, pixelsOverOne, changedPixels, rmse: Math.sqrt(squaredError / reference.length) };
 }

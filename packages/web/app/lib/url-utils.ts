@@ -42,8 +42,12 @@ export const DEFAULT_ZONE_MODE: ZoneMatchMode = 'allHolds';
  */
 export function parseQueryParamBoolean(params: URLSearchParams, key: string): boolean | undefined {
   const val = params.get(key);
-  if (val === '1' || val === 'true') return true;
-  if (val === '0' || val === 'false') return false;
+  if (val === '1' || val === 'true') {
+    return true;
+  }
+  if (val === '0' || val === 'false') {
+    return false;
+  }
   return undefined;
 }
 
@@ -52,7 +56,9 @@ export function parseQueryParamBoolean(params: URLSearchParams, key: string): bo
  */
 export function parseQueryParamInt(params: URLSearchParams, key: string): number | undefined {
   const val = params.get(key);
-  if (val === null) return undefined;
+  if (val === null) {
+    return undefined;
+  }
   const num = parseInt(val, 10);
   return Number.isFinite(num) ? num : undefined;
 }
@@ -293,7 +299,9 @@ const HOLD_FILTER_TYPES = new Set<HoldFilterType>(['STARTING', 'HAND', 'FINISH',
 function parseSingleEntry(raw: string): HoldFilterEntry {
   const entry: HoldFilterEntry = {};
   for (const part of raw.split(',')) {
-    if (!part) continue;
+    if (!part) {
+      continue;
+    }
     const [typeRaw, modeRaw] = part.split(':');
     if (modeRaw === 'include' || modeRaw === 'exclude') {
       if (HOLD_FILTER_TYPES.has(typeRaw as HoldFilterType)) {
@@ -314,7 +322,9 @@ function parseSingleEntry(raw: string): HoldFilterEntry {
 function parseHoldsFilterFromUrl(urlParams: URLSearchParams): HoldsFilter {
   const result: HoldsFilter = {};
   for (const [key, value] of urlParams.entries()) {
-    if (!key.startsWith('hold_')) continue;
+    if (!key.startsWith('hold_')) {
+      continue;
+    }
     // Hold ids in board_climb_holds are non-negative integers — 0 included, since
     // Woods numbers its holds from 0 — so reject only negatives, NaN and floats.
     // Floats like `hold_1.5` would silently miss every climb in the SQL
@@ -322,7 +332,9 @@ function parseHoldsFilterFromUrl(urlParams: URLSearchParams): HoldsFilter {
     // `Number('')` is 0 and would let a lone `hold_` through as hold 0.
     const holdKey = key.slice('hold_'.length);
     const holdId = Number(holdKey);
-    if (!/^\d+$/.test(holdKey) || !Number.isSafeInteger(holdId)) continue;
+    if (!/^\d+$/.test(holdKey) || !Number.isSafeInteger(holdId)) {
+      continue;
+    }
     const entry = parseSingleEntry(value);
     if (Object.keys(entry).length > 0) {
       result[holdId] = entry;
@@ -442,8 +454,12 @@ export const parsedRouteSearchParamsToSearchParams = (urlParams: SearchRequestPa
 
 const readQueryString = (record: Record<string, unknown>, key: string): string | undefined => {
   const value = record[key];
-  if (typeof value === 'string') return value;
-  if (Array.isArray(value) && typeof value[0] === 'string') return value[0];
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (Array.isArray(value) && typeof value[0] === 'string') {
+    return value[0];
+  }
   return undefined;
 };
 
@@ -896,10 +912,14 @@ export const constructBoardSlugPlaylistsUrl = (slug: string, angle: number) =>
 
 const getBoardSlugRouteContext = (pathname: string): { slug: string; angle: number } | null => {
   const match = pathname.match(/^\/b\/([^/]+)\/(-?\d+)(?:\/|$)/);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
 
   const angle = Number(match[2]);
-  if (Number.isNaN(angle)) return null;
+  if (Number.isNaN(angle)) {
+    return null;
+  }
 
   return { slug: match[1], angle };
 };
@@ -933,7 +953,9 @@ export const buildCanonicalClimbViewUrl = (
     climbUuid,
     climbName,
   );
-  if (slugUrl) return slugUrl;
+  if (slugUrl) {
+    return slugUrl;
+  }
 
   // Names are the fallback for a board the static tables don't carry (a DB-only
   // layout), where the ids resolve to nothing to slugify.
@@ -984,7 +1006,9 @@ export const buildCanonicalClimbListUrl = (boardDetails: BoardRouteIdentity, ang
     boardDetails.set_ids,
     angle,
   );
-  if (slugUrl) return slugUrl;
+  if (slugUrl) {
+    return slugUrl;
+  }
 
   if (boardDetails.layout_name && boardDetails.size_name && boardDetails.set_names) {
     return constructClimbListWithSlugs(

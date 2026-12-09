@@ -13,7 +13,9 @@ function parseCspDirectives(csp: string): Map<string, string[]> {
   const directives = new Map<string, string[]>();
   for (const directive of csp.split(';')) {
     const [name, ...sources] = directive.trim().split(/\s+/);
-    if (name) directives.set(name.toLowerCase(), sources);
+    if (name) {
+      directives.set(name.toLowerCase(), sources);
+    }
   }
   return directives;
 }
@@ -44,7 +46,9 @@ function inlineScriptBlockReason(csp: string, requiredHashes: readonly string[])
   // then script-src, then default-src.
   const scriptSources =
     directives.get('script-src-elem') ?? directives.get('script-src') ?? directives.get('default-src');
-  if (!scriptSources) return null;
+  if (!scriptSources) {
+    return null;
+  }
   const usesHashOrNonce = scriptSources.some((source) => /^'(sha256|sha384|sha512|nonce)-/.test(source));
   if (usesHashOrNonce) {
     const missing = requiredHashes.filter((hash) => !scriptSources.includes(hash));
@@ -70,11 +74,15 @@ describe('deploy/app-subdomain/_headers', () => {
   it('never restricts script sources without unsafe-eval AND wasm-unsafe-eval', () => {
     for (const block of headerBlocks) {
       for (const [name, values] of block.headers) {
-        if (name.toLowerCase() !== 'content-security-policy') continue;
+        if (name.toLowerCase() !== 'content-security-policy') {
+          continue;
+        }
         for (const csp of values) {
           const directives = parseCspDirectives(csp);
           const scriptSources = directives.get('script-src') ?? directives.get('default-src');
-          if (!scriptSources) continue;
+          if (!scriptSources) {
+            continue;
+          }
 
           const context = `${block.path} sets a CSP ("${csp}") restricting script sources`;
           expect(
@@ -97,7 +105,9 @@ describe('deploy/app-subdomain/_headers', () => {
     expect(inlineScriptHashes.length, 'the shell should carry the inline recovery script').toBeGreaterThan(0);
     for (const block of headerBlocks) {
       for (const [name, values] of block.headers) {
-        if (name.toLowerCase() !== 'content-security-policy') continue;
+        if (name.toLowerCase() !== 'content-security-policy') {
+          continue;
+        }
         for (const csp of values) {
           const reason = inlineScriptBlockReason(csp, inlineScriptHashes);
           expect(

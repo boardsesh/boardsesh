@@ -27,14 +27,18 @@ function readinessTransport() {
           },
         };
       }
-      if (name === 'fs') return {};
+      if (name === 'fs') {
+        return {};
+      }
       throw new Error(`Unexpected readiness dependency ${name}`);
     },
   });
   return (url: string, remoteAddress = '127.0.0.1') => {
     let status = 0;
     let body = '';
-    if (!handleRequest) throw new Error('Readiness child did not register a request handler');
+    if (!handleRequest) {
+      throw new Error('Readiness child did not register a request handler');
+    }
     handleRequest(
       { url, socket: { remoteAddress } },
       {
@@ -158,8 +162,9 @@ describe('campaign Duo readiness commands', () => {
       'campaign-duo-climbs-1.5',
       'campaign-duo-climbs-01',
       'campaign-duo-climbs-0-extra',
-    ])
+    ]) {
       expect(request(`/cpp/set?scene=${scene}`).status).toBe(400);
+    }
     expect(request('/cpp/set?scene=campaign-duo-climbs-1', '192.0.2.1').status).toBe(403);
     expect(request('/cpp/command').body).toBe(active.body);
   });
