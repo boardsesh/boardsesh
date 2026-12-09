@@ -7,7 +7,7 @@ import reviewedProviderRelationShapes from './credential-writer-private-provider
 import reviewedFirstPasswordRelationShapes from './credential-writer-private-first-password-v1';
 import reviewedBrowserRenewalRelationShapes from './credential-writer-private-browser-renewal-v1';
 import reviewedSessionSyncRelationShapes from './credential-writer-partner-session-sync';
-import reviewedUsers0369RelationShapes from './credential-writer-users-0369';
+import reviewedUsers0370RelationShapes from './credential-writer-users-0370';
 
 export const CREDENTIAL_WRITER_ROLE = 'boardsesh_identity_writer';
 export type CredentialWriterContract =
@@ -185,7 +185,7 @@ const byRelationName = (left: ReviewedRelationShape, right: ReviewedRelationShap
 // from the reviewed later receipt instead of the historical0312 web receipt.
 const relationsReplacedByCanonicalReceipts = new Set([
   'auth_security_mutation_events', // 0313 nine-kind CHECK (provider receipt)
-  'users', // 0369 email key and CHECK (users-0369 receipt)
+  'users', // 0370 email key and CHECK (users-0370 receipt)
 ]);
 
 /**
@@ -214,7 +214,7 @@ export function reviewedCredentialWriterRelationShapes(
     ),
     ...reviewedPartnerLifecycleShapes,
     ...reviewedSessionSyncRelationShapes,
-    ...reviewedUsers0369RelationShapes,
+    ...reviewedUsers0370RelationShapes,
     ...(firstPassword ? reviewedFirstPasswordRelationShapes : []),
     ...(contract === 'private-browser-renewal-v1' ? reviewedBrowserRenewalRelationShapes : []),
   ].sort(byRelationName);

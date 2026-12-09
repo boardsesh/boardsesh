@@ -8,7 +8,7 @@ import {
   addUsersEmailKey,
   dropUsersEmailCheck,
   dropUsersEmailKey,
-} from './fixtures/users-email-0369-ddl';
+} from './fixtures/users-email-0370-ddl';
 
 let environment: Awaited<ReturnType<typeof createCredentialWriterEnvironment>>;
 const qualify = () =>
@@ -51,7 +51,7 @@ describe('owned full-schema dedicated credential LOGIN qualification', () => {
       ).resolves.toEqual(receipt);
     });
   });
-  it('keeps the historical0312 users shape and refuses the canonical0369 email key and CHECK', async () => {
+  it('keeps the historical0312 users shape and refuses the canonical0370 email key and CHECK', async () => {
     const [catalog] = await environment.owner<{ emailObjects: number }[]>`
       SELECT (SELECT count(*) FROM pg_index WHERE indrelid='public.users'::regclass AND indexrelid::regclass::text='users_email_lower_key')::integer
         + (SELECT count(*) FROM pg_constraint WHERE conrelid='public.users'::regclass AND conname='users_email_normalized')::integer AS "emailObjects"`;

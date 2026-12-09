@@ -26,7 +26,7 @@ import {
   addUsersEmailKey,
   dropUsersEmailCheck,
   dropUsersEmailKey,
-} from '../../../auth/authority/__tests__/fixtures/users-email-0369-ddl';
+} from '../../../auth/authority/__tests__/fixtures/users-email-0370-ddl';
 import { prepareProjectionUnderUsersTableLock } from '../../../auth/current-store/email-reservations';
 import { CURRENT_EMAIL_NORMALIZER_VERSION } from '../../../auth/current-store/foundation-context';
 import {
@@ -81,7 +81,7 @@ vi.mock('../../../auth/authority/activation-gates', async (importOriginal) => {
  * any other proof connects, because a template copy needs the source to be idle.
  *
  * The canonical import uses normalized, distinct addresses after BA-02 cleanup.
- * A separate pre-cleanup control removes the exact 0369 guards only in this
+ * A separate pre-cleanup control removes the exact 0370 guards only in this
  * owned copy, proves activation and writer qualification refuse, then restores
  * the guards and requalifies before any import runs.
  */

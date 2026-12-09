@@ -27,7 +27,7 @@ import {
   dropUsersEmailKey,
   addUsersEmailCheck,
   dropUsersEmailCheck,
-} from './fixtures/users-email-0369-ddl';
+} from './fixtures/users-email-0370-ddl';
 import { authenticatePasswordBeforeEnforcement } from '../../current-store/password-login-family';
 import { getCredentialDatabase, closeCredentialDatabase } from '../../credential-database';
 import { prepareProjectionUnderUsersTableLock } from '../../current-store/email-reservations';

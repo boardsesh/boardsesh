@@ -19,7 +19,7 @@ import {
 import { reconcileWebRuntimeAcl, quoteIdentifier } from '@boardsesh/db/auth-web-acl';
 import { runAuthAuthority } from '../../auth-authority';
 import { grantOwnedCredentialWriterCapabilities } from '../../../auth/authority/__tests__/fixtures/credential-writer-environment';
-import { addUsersEmailKey, dropUsersEmailKey } from '../../../auth/authority/__tests__/fixtures/users-email-0369-ddl';
+import { addUsersEmailKey, dropUsersEmailKey } from '../../../auth/authority/__tests__/fixtures/users-email-0370-ddl';
 
 const WRITER_ROLE = 'boardsesh_identity_writer';
 // The current canonical journal's reviewed credential profile (CI's provider proofs use it too).
@@ -669,7 +669,7 @@ ${triggers}`);
         indisunique AND indisvalid AND indisready AND indislive AS usable
       FROM pg_index WHERE indexrelid=to_regclass('public.users_email_lower_key')`;
     // This database is suite-owned. Model the pre-cleanup state explicitly;
-    // canonical 0369 databases already prevent this collision at insertion.
+    // canonical 0370 databases already prevent this collision at insertion.
     if (index) {
       expect(index).toEqual({ definition: addUsersEmailKey, usable: true });
       await owner.unsafe(dropUsersEmailKey);

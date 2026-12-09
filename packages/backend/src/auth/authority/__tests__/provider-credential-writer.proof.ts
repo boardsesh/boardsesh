@@ -33,7 +33,7 @@ import {
   addUsersEmailKey,
   dropUsersEmailCheck,
   dropUsersEmailKey,
-} from './fixtures/users-email-0369-ddl';
+} from './fixtures/users-email-0370-ddl';
 
 let environment: Awaited<ReturnType<typeof createCredentialWriterEnvironment>>;
 const digest = () => randomBytes(32).toString('hex');
@@ -316,7 +316,7 @@ describe('private-provider-v1 on the actual restricted credential LOGIN', () => 
     );
   });
 
-  it('pins the 0369 users email key and CHECK, refusing the 0312 users shape and unreviewed variants', async () => {
+  it('pins the 0370 users email key and CHECK, refusing the 0312 users shape and unreviewed variants', async () => {
     const [catalog] = await environment.owner<{ keyUsable: boolean; checkValidated: boolean }[]>`
       SELECT (SELECT indisunique AND indisvalid FROM pg_index WHERE indexrelid='public.users_email_lower_key'::regclass) AS "keyUsable",
         (SELECT convalidated FROM pg_constraint WHERE conrelid='public.users'::regclass AND conname='users_email_normalized') AS "checkValidated"`;

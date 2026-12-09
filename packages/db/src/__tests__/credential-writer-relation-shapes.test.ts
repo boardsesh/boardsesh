@@ -7,7 +7,7 @@ import {
 } from '../credential-writer-acl';
 import reviewedPrivateWebRelationShapes from '../credential-writer-private-web-v1';
 import reviewedProviderRelationShapes from '../credential-writer-private-provider-v1';
-import reviewedUsers0369RelationShapes from '../credential-writer-users-0369';
+import reviewedUsers0370RelationShapes from '../credential-writer-users-0370';
 
 const historicalContracts = ['private-web-v1', 'private-browser-v1'] as const;
 const canonicalContracts = [
@@ -36,7 +36,7 @@ void test('every contract lists each relation once, in catalog order', () => {
   }
 });
 
-void test('historical0312 profiles keep the pre-0369 users shape', () => {
+void test('historical0312 profiles keep the pre-0370 users shape', () => {
   const historicalUsers = shapeOf(reviewedPrivateWebRelationShapes, 'users');
   assert.deepEqual(historicalUsers.indexes, ['CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)']);
   assert.deepEqual(historicalUsers.constraints, ['PRIMARY KEY (id)']);
@@ -44,8 +44,8 @@ void test('historical0312 profiles keep the pre-0369 users shape', () => {
     assert.equal(shapeOf(reviewedCredentialWriterRelationShapes(contract), 'users'), historicalUsers, contract);
 });
 
-void test('canonical profiles take the reviewed 0369 users and 0313 security-event shapes', () => {
-  const canonicalUsers = shapeOf(reviewedUsers0369RelationShapes, 'users');
+void test('canonical profiles take the reviewed 0370 users and 0313 security-event shapes', () => {
+  const canonicalUsers = shapeOf(reviewedUsers0370RelationShapes, 'users');
   const canonicalEvents = shapeOf(reviewedProviderRelationShapes, 'auth_security_mutation_events');
   for (const contract of canonicalContracts) {
     const shapes = reviewedCredentialWriterRelationShapes(contract);
@@ -54,8 +54,8 @@ void test('canonical profiles take the reviewed 0369 users and 0313 security-eve
   }
 });
 
-void test('the 0369 users receipt pins a unique lower(email) key and the JavaScript trim set', () => {
-  const { indexes, constraints } = shapeOf(reviewedUsers0369RelationShapes, 'users');
+void test('the 0370 users receipt pins a unique lower(email) key and the JavaScript trim set', () => {
+  const { indexes, constraints } = shapeOf(reviewedUsers0370RelationShapes, 'users');
   assert.deepEqual(indexes, [
     'CREATE UNIQUE INDEX users_email_lower_key ON public.users USING btree (lower(email))',
     'CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)',

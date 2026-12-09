@@ -31,7 +31,7 @@ The private commands still need their existing transport authentication, command
 no direct partner OAuth DML or `partner_revoke_user` EXECUTE. It independently
 reviews the current lifecycle/session trigger closure, including sinks the LOGIN
 cannot access. Registration and provider profiles share the reviewed normalized-email
-`users` shape in `packages/db/src/credential-writer-users-0369.ts`. The historical
+`users` shape in `packages/db/src/credential-writer-users-0370.ts`. The historical
 private-web/browser profiles still pin their 0312 catalog. A native refresh INSERT
 is still outside this credential profile: default native registration retains
 its existing backend transaction while sharing the registration insertion seam.

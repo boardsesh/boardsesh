@@ -1,4 +1,4 @@
-// Exact canonical0369 users relation: 0369_account_email_uniqueness adds the
+// Exact canonical0370 users relation: 0370_account_email_uniqueness adds the
 // case-insensitive unique key and the validated stored-form email CHECK (the 25
 // JavaScript trim code points, which PostgreSQL prints as raw characters).
 // Reviewed static source receipt; never a runtime catalog attestation.
