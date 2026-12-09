@@ -158,8 +158,12 @@ describe('people readers in screenshot mode', () => {
   it('pages followers, following and search past the first page', async () => {
     vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
     requestMock.mockImplementation((query: unknown, variables: { input: { offset: number } }) => {
-      if (query === GET_FOLLOWERS) return Promise.resolve({ followers: makeFollowConnection(variables.input.offset) });
-      if (query === GET_FOLLOWING) return Promise.resolve({ following: makeFollowConnection(variables.input.offset) });
+      if (query === GET_FOLLOWERS) {
+        return Promise.resolve({ followers: makeFollowConnection(variables.input.offset) });
+      }
+      if (query === GET_FOLLOWING) {
+        return Promise.resolve({ following: makeFollowConnection(variables.input.offset) });
+      }
       return Promise.resolve({ searchUsers: makeSearchConnection(variables.input.offset) });
     });
     const { Wrapper } = makeWrapper();
@@ -174,14 +178,18 @@ describe('people readers in screenshot mode', () => {
     );
 
     await waitFor(() => {
-      for (const reader of Object.values(result.current)) expect(reader.hasNextPage).toBe(true);
+      for (const reader of Object.values(result.current)) {
+        expect(reader.hasNextPage).toBe(true);
+      }
     });
     await act(async () => {
       await Promise.all(Object.values(result.current).map((reader) => reader.fetchNextPage()));
     });
 
     await waitFor(() => {
-      for (const reader of Object.values(result.current)) expect(reader.data?.pages).toHaveLength(2);
+      for (const reader of Object.values(result.current)) {
+        expect(reader.data?.pages).toHaveLength(2);
+      }
     });
     for (const document of [GET_FOLLOWERS, GET_FOLLOWING, SEARCH_USERS]) {
       const offsets = (requestMock.mock.calls as [unknown, { input: { offset: number } }][])

@@ -27,9 +27,15 @@ export function deriveSwitchRowState(input: {
   updatesUsable: boolean;
 }): SwitchRowState {
   const { target, activeTarget, switchingTarget, updatesUsable } = input;
-  if (switchingTarget === target) return 'switching';
-  if (target === activeTarget) return 'active';
-  if (switchingTarget !== null) return 'disabled';
+  if (switchingTarget === target) {
+    return 'switching';
+  }
+  if (target === activeTarget) {
+    return 'active';
+  }
+  if (switchingTarget !== null) {
+    return 'disabled';
+  }
   return updatesUsable ? 'pressable' : 'inert';
 }
 

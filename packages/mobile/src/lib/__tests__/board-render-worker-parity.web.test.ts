@@ -23,10 +23,14 @@ function resolveWorkerPath(): string {
   let directory = process.cwd();
   for (let depth = 0; depth < 8; depth++) {
     for (const candidate of [join(directory, fromRepoRoot), join(directory, fromMobile)]) {
-      if (existsSync(candidate)) return candidate;
+      if (existsSync(candidate)) {
+        return candidate;
+      }
     }
     const parent = dirname(directory);
-    if (parent === directory) break;
+    if (parent === directory) {
+      break;
+    }
     directory = parent;
   }
   throw new Error('Could not locate packages/mobile/public/wasm/board-render.worker.js from the working directory');

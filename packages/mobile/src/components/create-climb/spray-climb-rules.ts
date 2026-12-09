@@ -32,9 +32,13 @@ import { getSprayWall, SPRAY_BOARD_NAME } from '../../lib/spray/spray-wall-regis
 
 /** A published, live wall this account may maintain, or no entry point. */
 export function editableSprayWallUuidFor(boardName: string, layoutId: number): string | undefined {
-  if (boardName !== SPRAY_BOARD_NAME) return undefined;
+  if (boardName !== SPRAY_BOARD_NAME) {
+    return undefined;
+  }
   const wall = getSprayWall(layoutId);
-  if (!wall || wall.draft || !wall.viewerCanEdit || wall.archive.archivedAt != null) return undefined;
+  if (!wall || wall.draft || !wall.viewerCanEdit || wall.archive.archivedAt != null) {
+    return undefined;
+  }
   return wall.wallUuid;
 }
 
@@ -89,7 +93,9 @@ export function offersBoardLightbulb(boardName: string, sprayLedsEnabled = false
 /** Does the working frame mark any foot holds? */
 export function hasFootHolds(litUpHoldsMap: LitUpHoldsMap): boolean {
   for (const hold of Object.values(litUpHoldsMap)) {
-    if (hold.state === 'FOOT') return true;
+    if (hold.state === 'FOOT') {
+      return true;
+    }
   }
   return false;
 }
@@ -114,9 +120,15 @@ export function nextAnyFeetForFeetChange(
   // "Campus" is the strictest answer to the same question — no feet at all — and
   // it is the one the setter chose explicitly. Clearing the marked feet off a
   // campus climb must not reopen them.
-  if (campus) return currentAnyFeet;
-  if (previousHasFeet === null) return currentAnyFeet;
-  if (previousHasFeet === hasFeet) return currentAnyFeet;
+  if (campus) {
+    return currentAnyFeet;
+  }
+  if (previousHasFeet === null) {
+    return currentAnyFeet;
+  }
+  if (previousHasFeet === hasFeet) {
+    return currentAnyFeet;
+  }
   return !hasFeet;
 }
 
@@ -130,7 +142,9 @@ export function nextAnyFeetForFeetChange(
  * the editor cannot draw that wall anyway, so there is no publish to protect.
  */
 export function authoringAngle(boardName: string, layoutId: number, fallbackAngle: number): number {
-  if (!isSprayBoard(boardName)) return fallbackAngle;
+  if (!isSprayBoard(boardName)) {
+    return fallbackAngle;
+  }
   return getSprayWall(layoutId)?.angle ?? fallbackAngle;
 }
 
@@ -149,8 +163,12 @@ export function shouldAwaitWall(
   sprayLayoutId: number | null,
   sprayWallLoading: boolean,
 ): boolean {
-  if (hasBoardHolds) return false;
-  if (sprayLayoutId === null) return false;
+  if (hasBoardHolds) {
+    return false;
+  }
+  if (sprayLayoutId === null) {
+    return false;
+  }
   return sprayWallLoading;
 }
 
@@ -165,6 +183,8 @@ export function shouldAwaitWall(
  * tell which of the three it is.
  */
 export function sprayWallUuidFor(boardName: string, layoutId: number): string | undefined {
-  if (!isSprayBoard(boardName)) return undefined;
+  if (!isSprayBoard(boardName)) {
+    return undefined;
+  }
   return getSprayWall(layoutId)?.wallUuid;
 }

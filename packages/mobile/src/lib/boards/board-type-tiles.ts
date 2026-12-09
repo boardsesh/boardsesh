@@ -50,11 +50,17 @@ export function boardTypeArt(
     return { boardType: boardName, layoutId: preset.layoutId, sizeId: preset.sizeId, setIds: preset.setIds.join(',') };
   }
   const layout = getBoardLayouts(boardName)[0];
-  if (!layout) return null;
+  if (!layout) {
+    return null;
+  }
   const size = getBoardSizesForLayoutId(boardName, layout.id)[0];
-  if (!size) return null;
+  if (!size) {
+    return null;
+  }
   const setIds = getBoardSetsForLayoutAndSize(boardName, layout.id, size.id).map((set) => set.id);
-  if (setIds.length === 0) return null;
+  if (setIds.length === 0) {
+    return null;
+  }
   return { boardType: boardName, layoutId: layout.id, sizeId: size.id, setIds: setIds.join(',') };
 }
 

@@ -99,7 +99,9 @@ export const GymListPanel = forwardRef<GymListPanelHandle, GymListPanelProps>(fu
     () => ({
       scrollToRowKey: (key: string) => {
         const index = findRowIndex(dataRef.current, key);
-        if (index >= 0) void listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.2 });
+        if (index >= 0) {
+          void listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.2 });
+        }
       },
       snapTo,
       ensureVisible,

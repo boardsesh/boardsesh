@@ -19,7 +19,9 @@ export function canOpenAppSettings(): boolean {
  * over.
  */
 export async function openAppSettings(): Promise<boolean> {
-  if (!canOpenAppSettings()) return false;
+  if (!canOpenAppSettings()) {
+    return false;
+  }
   try {
     // oxlint-disable-next-line no-restricted-properties -- the one sanctioned call site; gated by canOpenAppSettings() above
     await Linking.openSettings();

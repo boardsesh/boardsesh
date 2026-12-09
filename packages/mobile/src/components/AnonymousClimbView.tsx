@@ -81,7 +81,9 @@ export const AnonymousClimbView = memo(function AnonymousClimbView({
   const handleAngleChange = useCallback((nextAngle: number) => {
     // Re-opening the drawer for the angle it is already on would rebuild the
     // preview item for nothing, so both writes are conditional on the move.
-    if (angleRef.current === nextAngle) return;
+    if (angleRef.current === nextAngle) {
+      return;
+    }
     angleRef.current = nextAngle;
     setAngle(nextAngle);
     setOpenNonce((nonce) => nonce + 1);

@@ -29,12 +29,19 @@ import { persistLocalConsent, readLocalConsent, REGION_DEFAULT_CONSENT_KEY } fro
  */
 async function readLocalConsentAsThePreviousBundle(): Promise<ConsentRecord | null> {
   const candidate = store.values.get('analyticsConsent') ?? null;
-  if (!candidate || typeof candidate !== 'object') return null;
-  const record = candidate as Record<string, unknown>;
-  if (!isAnalyticsConsentChoice(record.analytics) || !isConsentSource(record.source)) return null;
-  if (typeof record.version !== 'number' || !Number.isInteger(record.version) || record.version < CONSENT_VERSION)
+  if (!candidate || typeof candidate !== 'object') {
     return null;
-  if (typeof record.decidedAt !== 'string' || !Number.isFinite(Date.parse(record.decidedAt))) return null;
+  }
+  const record = candidate as Record<string, unknown>;
+  if (!isAnalyticsConsentChoice(record.analytics) || !isConsentSource(record.source)) {
+    return null;
+  }
+  if (typeof record.version !== 'number' || !Number.isInteger(record.version) || record.version < CONSENT_VERSION) {
+    return null;
+  }
+  if (typeof record.decidedAt !== 'string' || !Number.isFinite(Date.parse(record.decidedAt))) {
+    return null;
+  }
   return record as ConsentRecord;
 }
 

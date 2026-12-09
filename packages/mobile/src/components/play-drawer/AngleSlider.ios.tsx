@@ -28,7 +28,9 @@ export function AngleSlider({ angles, value, onChange, accessibilityLabel }: Ang
   const count = angles.length;
   // An empty angle set (unknown-board `[] ` fallback) would make a degenerate
   // SwiftUI `Slider(in: 0...0)`. There's nothing to pick, so render nothing.
-  if (count === 0) return null;
+  if (count === 0) {
+    return null;
+  }
   const valueIndex = sliderIndexForAngle(angles, value);
   const handleValueChange = makeAngleSliderHandler(angles, valueIndex, onChange);
 

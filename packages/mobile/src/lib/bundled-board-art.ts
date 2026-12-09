@@ -37,9 +37,13 @@ export type BackgroundColorScheme = 'light' | 'dark';
  * `kilter/product_sizes_layouts_sets/thumbs/36-1.webp`.
  */
 function manifestKeyForVariant(backgroundImageKey: string, variant: BackgroundVariant = 'full'): string {
-  if (variant === 'full') return backgroundImageKey;
+  if (variant === 'full') {
+    return backgroundImageKey;
+  }
   const lastSlash = backgroundImageKey.lastIndexOf('/');
-  if (lastSlash < 0) return `thumbs/${backgroundImageKey}`;
+  if (lastSlash < 0) {
+    return `thumbs/${backgroundImageKey}`;
+  }
   return `${backgroundImageKey.slice(0, lastSlash)}/thumbs/${backgroundImageKey.slice(lastSlash + 1)}`;
 }
 
@@ -68,12 +72,16 @@ export function resolveManifestKey(
   let manifestKey = backgroundImageKey;
   if (variant === 'thumb') {
     const thumbKey = manifestKeyForVariant(backgroundImageKey, 'thumb');
-    if (BOARD_BACKGROUND_ASSETS[thumbKey] !== undefined) manifestKey = thumbKey;
+    if (BOARD_BACKGROUND_ASSETS[thumbKey] !== undefined) {
+      manifestKey = thumbKey;
+    }
   }
   if (colorScheme === 'dark') {
     // e.g. `moonboard/moonboard2016/holdsetb.webp` -> `moonboard/moonboard2016/holdsetb.dark.webp`.
     const darkKey = toDarkArtPath(manifestKey);
-    if (BOARD_BACKGROUND_ASSETS[darkKey] !== undefined) return darkKey;
+    if (BOARD_BACKGROUND_ASSETS[darkKey] !== undefined) {
+      return darkKey;
+    }
   }
   return manifestKey;
 }

@@ -53,7 +53,9 @@ export async function performOtaRecovery<Receipt, FetchResult>(
         }
         lease.assertActive();
         // Native pending state alone cannot prove which pin downloaded a bundle.
-        if (receipt === null || !deps.isReloadReceiptCurrent(receipt)) return 'no-fix-available';
+        if (receipt === null || !deps.isReloadReceiptCurrent(receipt)) {
+          return 'no-fix-available';
+        }
         lease.assertActive();
         options?.onBeforeReload?.(outcome);
         await lease.reload(deps.reload);

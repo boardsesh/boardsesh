@@ -32,11 +32,15 @@ vi.mock('react-native', () => ({
     ref?: Ref<{ measureInWindow: (callback: MeasureCallback) => void }>;
     onLayout?: (event: MenuLayoutEvent) => void;
   }) => {
-    if (onLayout) nativeMeasurement.onMenuLayout = onLayout;
+    if (onLayout) {
+      nativeMeasurement.onMenuLayout = onLayout;
+    }
     useImperativeHandle(ref, () => ({
       measureInWindow: (callback: MeasureCallback) => {
         nativeMeasurement.callbacks.push(callback);
-        if (nativeMeasurement.immediate) callback(...nativeMeasurement.rectangle);
+        if (nativeMeasurement.immediate) {
+          callback(...nativeMeasurement.rectangle);
+        }
       },
     }));
     return createElement(
@@ -230,7 +234,9 @@ describe('AppMenu (web) long-press anchor', () => {
     const { container, anchor, getByText, row } = renderRowMenu({ onPresented });
     fireEvent.contextMenu(anchor, { clientX: pointerX, clientY: 96 });
     const onMenuLayout = nativeMeasurement.onMenuLayout;
-    if (!onMenuLayout) throw new Error('The visible menu has no layout callback');
+    if (!onMenuLayout) {
+      throw new Error('The visible menu has no layout callback');
+    }
     act(() => onMenuLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height: 320 } } }));
     const popupStyle = JSON.parse(
       container.querySelector('[data-menu-visible]')?.getAttribute('data-menu-style') ?? '{}',
@@ -254,7 +260,9 @@ describe('AppMenu (web) long-press anchor', () => {
     });
     const popup = container.querySelector('[data-menu-visible]');
     const onMenuLayout = nativeMeasurement.onMenuLayout;
-    if (!popup || !onMenuLayout) throw new Error('The hold did not mount a measurable popup');
+    if (!popup || !onMenuLayout) {
+      throw new Error('The hold did not mount a measurable popup');
+    }
     act(() => onMenuLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 280, height: 320 } } }));
     fireEvent.contextMenu(anchor, { clientX: 180, clientY: 96 });
     expect(menuVisible(container)).toBe(true);
@@ -269,14 +277,18 @@ describe('AppMenu (web) long-press anchor', () => {
     act(() => menuRef.current?.open({ x: 180, y: 96 }));
     const firstPopup = container.querySelector('[data-menu-visible]');
     const firstLayout = nativeMeasurement.onMenuLayout;
-    if (!firstPopup || !firstLayout) throw new Error('The first open did not mount a measurable popup');
+    if (!firstPopup || !firstLayout) {
+      throw new Error('The first open did not mount a measurable popup');
+    }
     act(() => firstLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 280, height: 320 } } }));
     expect(JSON.parse(firstPopup.getAttribute('data-menu-style') ?? '{}')).toEqual({ left: 8 });
     fireEvent.click(getByText('Dismiss menu'));
     act(() => menuRef.current?.open({ x: 315, y: 144 }));
     const reopenedPopup = container.querySelector('[data-menu-visible]');
     const reopenedLayout = nativeMeasurement.onMenuLayout;
-    if (!reopenedPopup || !reopenedLayout) throw new Error('Reopening did not mount a measurable popup');
+    if (!reopenedPopup || !reopenedLayout) {
+      throw new Error('Reopening did not mount a measurable popup');
+    }
     expect(menuVisible(container)).toBe(true);
     expect(reopenedPopup).not.toBe(firstPopup);
     expect(firstPopup.isConnected).toBe(false);

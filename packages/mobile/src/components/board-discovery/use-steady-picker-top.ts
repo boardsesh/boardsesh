@@ -51,7 +51,9 @@ export function usePickerScanHold(phase: PickerScanPhase, heardAnything: boolean
     setReleased(false);
   }
   useEffect(() => {
-    if (!listening) return undefined;
+    if (!listening) {
+      return undefined;
+    }
     const timer = setTimeout(() => setReleased(true), PICKER_SCAN_HOLD_MS);
     return () => clearTimeout(timer);
   }, [listening]);
@@ -67,7 +69,9 @@ function lookupSettled(lookup: QuickstartLookupState): boolean {
 type ScanStretch = 'scanning' | 'done' | 'idle';
 
 function scanStretch(phase: PickerScanPhase): ScanStretch {
-  if (phase === 'scanning') return 'scanning';
+  if (phase === 'scanning') {
+    return 'scanning';
+  }
   return phase === 'done' ? 'done' : 'idle';
 }
 
@@ -110,23 +114,30 @@ export function usePickerTopSteadiness(
     tracked.visibilityScope === visibilityScope &&
     (tracked.stretch === stretch || (tracked.stretch === 'scanning' && stretch === 'done'));
   const currentStretch = sameStretch ? tracked.count : tracked.count + 1;
-  if (tracked.stretch !== stretch || tracked.visibilityScope !== visibilityScope)
+  if (tracked.stretch !== stretch || tracked.visibilityScope !== visibilityScope) {
     setTracked({ stretch, count: currentStretch, visibilityScope });
+  }
   const [drawn, setDrawn] = useState<Drawn | null>(null);
   const holds = stretch !== 'idle';
   const drawnNow = holds && drawn !== null && drawn.stretch === currentStretch ? drawn : null;
   const settled = lookupSettled(lookup);
   const record = useCallback(
     (view: PickerTopView<PickerTopBoard>) => {
-      if (!holds) return;
+      if (!holds) {
+        return;
+      }
       const { content } = view;
       // Not before the lookup has named everything heard: two walls of one gym
       // must have the chance to make At {gym} before a hero of one of them holds.
       const remembers =
         drawnNow !== null ? content.kind === 'hero' || content.kind === 'at_gym' : settled && isScanLed(content);
-      if (!remembers) return;
+      if (!remembers) {
+        return;
+      }
       const signature = pickerTopSignature(content);
-      if (drawnNow?.signature === signature) return;
+      if (drawnNow?.signature === signature) {
+        return;
+      }
       setDrawn({ stretch: currentStretch, signature, content });
     },
     [holds, drawnNow, settled, currentStretch],

@@ -45,7 +45,9 @@ const seed: {
  */
 export function __seedFileSystem(tree: SeededFileSystem, options?: { availableDiskSpace?: number | null }): void {
   seed.tree = tree;
-  if (options && 'availableDiskSpace' in options) seed.availableDiskSpace = options.availableDiskSpace ?? null;
+  if (options && 'availableDiskSpace' in options) {
+    seed.availableDiskSpace = options.availableDiskSpace ?? null;
+  }
 }
 
 /**
@@ -95,14 +97,22 @@ export class Directory {
 
   list(): (Directory | File)[] {
     const entries = seed.tree[this.path];
-    if (!entries) return [];
+    if (!entries) {
+      return [];
+    }
     const children: (Directory | File)[] = Object.keys(entries).map((name) => new File(this, name));
     // Seeded directories one level below this one surface as Directory instances,
     // mirroring the real `(Directory | File)[]` return type.
     for (const path of Object.keys(seed.tree)) {
-      if (path === this.path) continue;
-      if (!path.startsWith(`${this.path}/`)) continue;
-      if (path.slice(this.path.length + 1).includes('/')) continue;
+      if (path === this.path) {
+        continue;
+      }
+      if (!path.startsWith(`${this.path}/`)) {
+        continue;
+      }
+      if (path.slice(this.path.length + 1).includes('/')) {
+        continue;
+      }
       children.push(new Directory(path));
     }
     return children;
@@ -154,7 +164,9 @@ export class File {
 
   delete(): void {
     const entries = seed.tree[parentPathOf(this.path)];
-    if (entries) delete entries[this.name];
+    if (entries) {
+      delete entries[this.name];
+    }
   }
 
   /** Real signature, minus the `Directory` destination nothing here downloads to. */

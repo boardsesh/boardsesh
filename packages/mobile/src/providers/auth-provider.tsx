@@ -103,7 +103,9 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function useAuth(): AuthState {
   const context = useContext(AuthContext);
-  if (!context) throw new Error('useAuth must be used within AuthProvider');
+  if (!context) {
+    throw new Error('useAuth must be used within AuthProvider');
+  }
   return context;
 }
 
@@ -129,7 +131,9 @@ async function waitForCleanupPhase(cleanup: Promise<unknown>): Promise<void> {
       timeoutId = setTimeout(resolve, AUTH_CLEANUP_PHASE_TIMEOUT_MS);
     }),
   ]);
-  if (timeoutId !== undefined) clearTimeout(timeoutId);
+  if (timeoutId !== undefined) {
+    clearTimeout(timeoutId);
+  }
 }
 
 function sameStorageOwner(left: UserStorageOwner, right: UserStorageOwner): boolean {
@@ -168,7 +172,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   const resolvedAuthForSprayRef = useRef<boolean | null>(null);
   const sprayAccessResetByCleanupRef = useRef(false);
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading) {
+      return;
+    }
     const previous = resolvedAuthForSprayRef.current;
     resolvedAuthForSprayRef.current = isAuthenticated;
     // Consumed on every resolved pass, changed or not, so a cleanup that was
@@ -176,9 +182,14 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
     // leave the flag up to swallow a later, unrelated drop.
     const cleanupAlreadyReset = sprayAccessResetByCleanupRef.current;
     sprayAccessResetByCleanupRef.current = false;
-    if (previous === null || previous === isAuthenticated) return;
-    if (isAuthenticated) refreshSprayWallViewerAccess();
-    else if (!cleanupAlreadyReset) dropSprayWallViewerAccess();
+    if (previous === null || previous === isAuthenticated) {
+      return;
+    }
+    if (isAuthenticated) {
+      refreshSprayWallViewerAccess();
+    } else if (!cleanupAlreadyReset) {
+      dropSprayWallViewerAccess();
+    }
   }, [isAuthenticated, isLoading]);
   const authTransitionEpochRef = useRef(0);
   const authTransitionQueueRef = useRef<Promise<void>>(Promise.resolve());
@@ -229,7 +240,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   );
 
   const enqueueAuthTransition = useCallback(<Result,>(transition: () => Promise<Result>): Promise<Result> => {
-    if (Platform.OS !== 'web') return transition();
+    if (Platform.OS !== 'web') {
+      return transition();
+    }
     const result = authTransitionQueueRef.current.then(transition, transition);
     authTransitionQueueRef.current = result.then(
       () => undefined,
@@ -255,8 +268,12 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   // open question is whether this is the launch's first answer. A later
   // signed-out check on a settled, signed-out app has nothing to do here.
   const resetAnalyticsForSignedOutTransition = useCallback(() => {
-    if (!authStateRef.current.isLoading) return;
-    if (!isAnalyticsPinnedToAPerson()) return;
+    if (!authStateRef.current.isLoading) {
+      return;
+    }
+    if (!isAnalyticsPinnedToAPerson()) {
+      return;
+    }
     resetAnalytics();
     // The offline-usage rollup's suppression map is in-memory and not keyed by
     // user, so a same-day account switch would otherwise inherit the previous
@@ -322,7 +339,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
 
   const drainLocalMutationQueueBestEffort = useCallback(async () => {
     const localDb = getDatabaseHandle();
-    if (!localDb) return;
+    if (!localDb) {
+      return;
+    }
 
     try {
       // Gated on the OUTBOX being empty, NOT on the offline feature flag: writes
@@ -340,7 +359,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // leaves alone: their retries are already spent, and requeueing them would
       // empty the Sync-issues screen for a sign-out that can still fail.
       const { pendingCount, deadLetterCount } = await getOutboxSummary(localDb);
-      if (pendingCount + deadLetterCount === 0) return;
+      if (pendingCount + deadLetterCount === 0) {
+        return;
+      }
 
       const graphqlFetch = offlineWriteFetch;
       await Promise.race([
@@ -424,7 +445,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
         wasAuthenticated = false,
       }: { purgeOfflineBoards?: boolean; wasAuthenticated?: boolean } = {},
     ): Promise<boolean> => {
-      if (!isAuthTransitionCurrent(transitionEpoch)) return false;
+      if (!isAuthTransitionCurrent(transitionEpoch)) {
+        return false;
+      }
       // What the wipe below is about to delete. clearUserData DELETEs
       // pending_mutations wholesale — dead letters included, and those never get
       // a drain attempt (the drainer's peekPending only takes status = 'pending',
@@ -436,7 +459,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // paths — manual, forced 401, and proactive expiry.
       const exportCredentialGeneration = captureAuthCredentialGeneration();
       const localDb = getDatabaseHandle();
-      if (localDb) await reportOutboxDiscardedOnSignOut(localDb);
+      if (localDb) {
+        await reportOutboxDiscardedOnSignOut(localDb);
+      }
       resetOfflineUsageSignal();
       // #7014: a pending relay timing belongs to the account that is leaving.
       clearRelayReceipt();
@@ -447,16 +472,29 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       void forgetRememberedBoardsOnSignOut();
       await deactivateNotificationDevice();
       const stopTokenCleanup = stopTokenManagement(async () => {});
-      if (Platform.OS === 'web') await waitForCleanupPhase(stopTokenCleanup);
-      else await stopTokenCleanup;
-      if (!isAuthTransitionCurrent(transitionEpoch)) return false;
+      if (Platform.OS === 'web') {
+        await waitForCleanupPhase(stopTokenCleanup);
+      } else {
+        await stopTokenCleanup;
+      }
+      if (!isAuthTransitionCurrent(transitionEpoch)) {
+        return false;
+      }
       const persistedStoreCleanup = clearPersistedUserStores(storageOwner, exportCredentialGeneration);
-      if (Platform.OS === 'web') await waitForCleanupPhase(persistedStoreCleanup);
-      else await persistedStoreCleanup;
-      if (!isAuthTransitionCurrent(transitionEpoch)) return false;
+      if (Platform.OS === 'web') {
+        await waitForCleanupPhase(persistedStoreCleanup);
+      } else {
+        await persistedStoreCleanup;
+      }
+      if (!isAuthTransitionCurrent(transitionEpoch)) {
+        return false;
+      }
       const offlineUserDataCleanup = clearLocalOfflineUserData(purgeOfflineBoards);
-      if (Platform.OS === 'web') await waitForCleanupPhase(offlineUserDataCleanup);
-      else await offlineUserDataCleanup;
+      if (Platform.OS === 'web') {
+        await waitForCleanupPhase(offlineUserDataCleanup);
+      } else {
+        await offlineUserDataCleanup;
+      }
       // Close the download funnel for anything that was still downloading (issue
       // #4452). The SELECTIVE branch only: the explicit wipe already reported
       // through purgeLocalDataForSignOut's seam and its markers are gone, while
@@ -464,8 +502,12 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // download for good, because `resetOfflineAccountSettings()` below empties
       // `syncEnabledBoards` on all three sign-out paths and pullSync only ever
       // visits enabled scopes.
-      if (localDb && !purgeOfflineBoards) await reportAbandonedDownloadsOnSignOut(localDb);
-      if (!isAuthTransitionCurrent(transitionEpoch)) return false;
+      if (localDb && !purgeOfflineBoards) {
+        await reportAbandonedDownloadsOnSignOut(localDb);
+      }
+      if (!isAuthTransitionCurrent(transitionEpoch)) {
+        return false;
+      }
       // Includes requests that never reached SQLite and therefore have no Started marker.
       for (const request of getDownloadRequests()) {
         transitionDownload(request, 'abandoned', { reason: 'signed-out' });
@@ -495,8 +537,12 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // alone would miss: a sign-out while the user id was still loading, when
       // the SDK is anonymous but its events belong to the account that is
       // leaving and must not merge into the next one.
-      if (wasAuthenticated || isAnalyticsPinnedToAPerson()) resetAnalytics();
-      if (!isAuthTransitionCurrent(transitionEpoch)) return false;
+      if (wasAuthenticated || isAnalyticsPinnedToAPerson()) {
+        resetAnalytics();
+      }
+      if (!isAuthTransitionCurrent(transitionEpoch)) {
+        return false;
+      }
       // The "downloaded boards" list, the sync status and the board names the
       // offline picker replays, so the next account on a shared device inherits
       // none of them. The owner-stamp recovery runs the same reset (#6563). After a
@@ -537,7 +583,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // Flagged while the effect below has not yet seen the signed-out flip, so
       // that when it does it will not disown this read; when the flip came
       // first there is nothing left for the effect to skip.
-      if (resolvedAuthForSprayRef.current === true) sprayAccessResetByCleanupRef.current = true;
+      if (resolvedAuthForSprayRef.current === true) {
+        sprayAccessResetByCleanupRef.current = true;
+      }
       refreshSprayWallViewerAccess();
       return true;
     },
@@ -557,7 +605,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       forceFullCleanup = false,
       { purgeOfflineBoards = false }: { purgeOfflineBoards?: boolean } = {},
     ): Promise<boolean> => {
-      if (!isAuthTransitionCurrent(transitionEpoch)) return false;
+      if (!isAuthTransitionCurrent(transitionEpoch)) {
+        return false;
+      }
       commitVerifiedAuthResult(null);
       updateNativeSessionDegraded(false);
       const exportCredentialGeneration = captureAuthCredentialGeneration();
@@ -596,14 +646,19 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
           wasAuthenticated,
         });
       } else {
-        if (!isAuthTransitionCurrent(transitionEpoch)) return false;
+        if (!isAuthTransitionCurrent(transitionEpoch)) {
+          return false;
+        }
         resetAnalyticsForSignedOutTransition();
         // A signed-out cold start has no live roster to race, so the pin record
         // goes with the persisted stores here.
         clearOwnedSprayWallPins();
         const persistedStoreCleanup = clearPersistedUserStores(previousStorageOwner, exportCredentialGeneration);
-        if (Platform.OS === 'web') await waitForCleanupPhase(persistedStoreCleanup);
-        else await persistedStoreCleanup;
+        if (Platform.OS === 'web') {
+          await waitForCleanupPhase(persistedStoreCleanup);
+        } else {
+          await persistedStoreCleanup;
+        }
         completed = isAuthTransitionCurrent(transitionEpoch);
       }
 
@@ -612,7 +667,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
           anonymousSessionIsolatedRef.current = true;
           authenticatedStorageOwnerRef.current = null;
           pendingAuthTransportRestartRef.current = false;
-        } else setIsAuthenticated(false);
+        } else {
+          setIsAuthenticated(false);
+        }
       }
       return completed;
     },
@@ -646,7 +703,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
           const cleanedPreviousUser = await runSignedOutCleanup(transitionEpoch, previousStorageOwner, {
             wasAuthenticated: true,
           });
-          if (!cleanedPreviousUser || !isAuthTransitionCurrent(transitionEpoch)) return false;
+          if (!cleanedPreviousUser || !isAuthTransitionCurrent(transitionEpoch)) {
+            return false;
+          }
         }
         // Never mount a second account in a page that already had one; its
         // cleanup ran when it went signed out, so only the reload is left.
@@ -668,7 +727,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // (#5654: the first-run gate's account age came out null for exactly the
       // climbers who had just signed up). Invalidating before the tree swaps
       // puts the refetch in flight, and the remounted readers wait on it.
-      if (!wasAuthenticated) void queryClient.invalidateQueries({ queryKey: ['profile'], exact: true });
+      if (!wasAuthenticated) {
+        void queryClient.invalidateQueries({ queryKey: ['profile'], exact: true });
+      }
       // The same, and worse, for the user id decoded from the stored token
       // (#6824). That query never goes stale, and the offline bridge observes it
       // on the login screen too, so it would keep what it read there for the
@@ -685,14 +746,19 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
         // playlists, notifications, roles) stayed empty until it went stale.
         // Native only: web keys the token by its browser session, which already
         // changes on sign-in.
-        if (Platform.OS !== 'web') void queryClient.resetQueries({ queryKey: AUTH_TOKEN_QUERY_KEY, exact: true });
+        if (Platform.OS !== 'web') {
+          void queryClient.resetQueries({ queryKey: AUTH_TOKEN_QUERY_KEY, exact: true });
+        }
       }
       authStateRef.current = { ...authStateRef.current, isAuthenticated: true };
       setIsSessionUnavailable(false);
       // Rechecking the same credentials preserves pending account conversions.
       // Credential mutations invalidate consent independently, before storage awaits.
-      if (!wasAuthenticated || authenticatedIdentityChanged) setIsAuthenticated(true);
-      else setAuthenticated(true);
+      if (!wasAuthenticated || authenticatedIdentityChanged) {
+        setIsAuthenticated(true);
+      } else {
+        setAuthenticated(true);
+      }
       if (Platform.OS === 'web' && (pendingAuthTransportRestartRef.current || authenticatedIdentityChanged)) {
         pendingAuthTransportRestartRef.current = false;
         bumpAuthTransportRevision();
@@ -702,7 +768,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
         const signedInAt = new Date();
         const captureWhenReady = createConsentBoundAnalyticsRunner();
         void consumeFreshOAuthPending(returnedOAuth.attemptId).then((marker) => {
-          if (!marker || marker.provider !== returnedOAuth.provider) return;
+          if (!marker || marker.provider !== returnedOAuth.provider) {
+            return;
+          }
           // Tracked directly, not through `trackLoginSucceeded`: this path sends
           // no account-age props, no `account_age_read` and no follow-up event.
           captureWhenReady(() =>
@@ -733,7 +801,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // another login or logout can still win in the microtask between resolution
       // and this provider continuation. Recheck at the state-application boundary
       // so an old session can never revive or annotate a newer credential owner.
-      if (Platform.OS !== 'web' && !isAuthCredentialGenerationCurrent(authSession.generation)) return false;
+      if (Platform.OS !== 'web' && !isAuthCredentialGenerationCurrent(authSession.generation)) {
+        return false;
+      }
 
       if (Platform.OS !== 'web') {
         const degradation = authSession.degraded;
@@ -758,7 +828,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   const checkAuthForTransition = useCallback(
     async (transitionEpoch: number) => {
       try {
-        if (!isAuthTransitionCurrent(transitionEpoch)) return;
+        if (!isAuthTransitionCurrent(transitionEpoch)) {
+          return;
+        }
         const authSession = await resolveAuthSession();
         if (!isAuthTransitionCurrent(transitionEpoch) || authSession.status === 'superseded') {
           // A newer logout/login generation owns provider state. The stale check
@@ -800,7 +872,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
               const cleanedPreviousUser = previousStorageOwner
                 ? await runSignedOutCleanup(transitionEpoch, previousStorageOwner, { wasAuthenticated: true })
                 : isAuthTransitionCurrent(transitionEpoch);
-              if (!cleanedPreviousUser || !isAuthTransitionCurrent(transitionEpoch)) return;
+              if (!cleanedPreviousUser || !isAuthTransitionCurrent(transitionEpoch)) {
+                return;
+              }
               authenticatedStorageOwnerRef.current = null;
               anonymousSessionIsolatedRef.current = true;
               setIsSessionUnavailable(true);
@@ -821,7 +895,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
         }
         await handleResolvedAuthenticatedTransition(transitionEpoch, authSession);
       } catch (authCheckError) {
-        if (!isAuthTransitionCurrent(transitionEpoch)) return;
+        if (!isAuthTransitionCurrent(transitionEpoch)) {
+          return;
+        }
         // resolveAuthSession normally converts transport/storage errors into the
         // unavailable result above. Keep this final guard so an unexpected error
         // still releases the loading gate without clearing a potentially valid
@@ -836,7 +912,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
           setIsSessionUnavailable(true);
         }
       } finally {
-        if (isAuthTransitionCurrent(transitionEpoch)) setIsLoading(false);
+        if (isAuthTransitionCurrent(transitionEpoch)) {
+          setIsLoading(false);
+        }
       }
     },
     [
@@ -854,7 +932,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   }, [beginAuthTransition, checkAuthForTransition, enqueueAuthTransition]);
 
   const checkAuthAfterSuccessfulBrowserFallback = useCallback(async (): Promise<void> => {
-    if (!authProviderMountedRef.current) return;
+    if (!authProviderMountedRef.current) {
+      return;
+    }
     // The explicit success read subsumes active events that happened before it.
     // Keep suppression held during the await so a newer active event can re-arm
     // the deferred read for the final fallback release.
@@ -863,9 +943,13 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   }, [checkAuth]);
 
   const releaseBrowserFallbackAuthCheckSuppression = useCallback(async (): Promise<void> => {
-    if (!authProviderMountedRef.current) return;
+    if (!authProviderMountedRef.current) {
+      return;
+    }
     browserFallbackAuthChecksRef.current = Math.max(0, browserFallbackAuthChecksRef.current - 1);
-    if (browserFallbackAuthChecksRef.current !== 0 || !deferredBrowserFallbackAuthCheckRef.current) return;
+    if (browserFallbackAuthChecksRef.current !== 0 || !deferredBrowserFallbackAuthCheckRef.current) {
+      return;
+    }
 
     // Coalesce every active event suppressed by this group of overlapping
     // fallbacks into exactly one read after the last fallback has released.
@@ -882,8 +966,12 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextAppState) => {
-      if (!authProviderMountedRef.current) return;
-      if (nextAppState !== 'active') return;
+      if (!authProviderMountedRef.current) {
+        return;
+      }
+      if (nextAppState !== 'active') {
+        return;
+      }
       if (browserFallbackAuthChecksRef.current > 0) {
         deferredBrowserFallbackAuthCheckRef.current = true;
         return;
@@ -894,16 +982,22 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
   }, [checkAuth]);
 
   useEffect(() => {
-    if (Platform.OS === 'web' || !isNativeSessionDegraded) return;
+    if (Platform.OS === 'web' || !isNativeSessionDegraded) {
+      return;
+    }
 
     let wasOnline = onlineManager.isOnline();
     return onlineManager.subscribe((isOnline) => {
       const reconnected = !wasOnline && isOnline;
       wasOnline = isOnline;
-      if (!reconnected || !nativeSessionDegradedRef.current || reconnectAuthCheckRef.current) return;
+      if (!reconnected || !nativeSessionDegradedRef.current || reconnectAuthCheckRef.current) {
+        return;
+      }
 
       const reconnectCheck = checkAuth().finally(() => {
-        if (reconnectAuthCheckRef.current === reconnectCheck) reconnectAuthCheckRef.current = null;
+        if (reconnectAuthCheckRef.current === reconnectCheck) {
+          reconnectAuthCheckRef.current = null;
+        }
       });
       reconnectAuthCheckRef.current = reconnectCheck;
       // checkAuth owns telemetry as well as expected failure handling. Keep a
@@ -920,8 +1014,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       handoff: AuthAnalyticsHandoff,
       loginProperties: LoginSucceededProperties,
     ): Promise<boolean> => {
-      if (!isAuthCredentialGenerationCurrent(credentialGeneration) || !authStateRef.current.isAuthenticated)
+      if (!isAuthCredentialGenerationCurrent(credentialGeneration) || !authStateRef.current.isAuthenticated) {
         return false;
+      }
       // A superseded SecureStore write can return success after another login.
       // The server receipt proves creation; this decode only compares its owner
       // against the credential actually committed on this device.
@@ -938,16 +1033,21 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
         !credentialOwner ||
         (result.userId !== undefined && credentialOwner !== result.userId) ||
         (result.accountCreation !== undefined && result.accountCreation.userId !== credentialOwner)
-      )
+      ) {
         return false;
+      }
       const verifiedResult: VerifiedAuthResult = {
         userId: credentialOwner,
         ...(result.accountCreation ? { accountCreation: result.accountCreation } : {}),
       };
       handoff.bindAccount(credentialOwner);
       commitVerifiedAuthResult(verifiedResult);
-      if (verifiedResult.accountCreation) publishSignupConversion(verifiedResult.accountCreation, handoff);
-      if (Platform.OS !== 'web') trackLoginSucceeded(queryClient, loginProperties, handoff);
+      if (verifiedResult.accountCreation) {
+        publishSignupConversion(verifiedResult.accountCreation, handoff);
+      }
+      if (Platform.OS !== 'web') {
+        trackLoginSucceeded(queryClient, loginProperties, handoff);
+      }
       return true;
     },
     [queryClient],
@@ -970,7 +1070,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
         committed = await commitSuccessfulAuthMetadata(result, credentialGeneration, handoff, loginProperties);
       } finally {
         // Queued publications retain the lease until delivery/expiry, not the screen's lifetime.
-        if (!committed) handoff.dispose();
+        if (!committed) {
+          handoff.dispose();
+        }
       }
     },
     [commitSuccessfulAuthMetadata],
@@ -1103,10 +1205,14 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
     async (...request: SignOutRequest) => {
       const [method = 'manual', deletionIntent] = request;
       if (method === 'account_deleted') {
-        if (!deletionIntent || !(await isAccountDeletionIntentCurrent(deletionIntent))) return;
+        if (!deletionIntent || !(await isAccountDeletionIntentCurrent(deletionIntent))) {
+          return;
+        }
         // The owner can change in the microtask between the awaited ownership
         // check and this continuation. No cleanup side effect precedes this.
-        if (!isAuthCredentialGenerationCurrent(deletionIntent.credentialGeneration)) return;
+        if (!isAuthCredentialGenerationCurrent(deletionIntent.credentialGeneration)) {
+          return;
+        }
       }
       cancelAuthAnalyticsHandoffs();
       const credentialGeneration =
@@ -1135,7 +1241,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       }
 
       await deactivateNotificationDevice();
-      if (!isAuthCredentialGenerationCurrent(credentialGeneration) || !isAuthTransitionCurrent(transitionEpoch)) return;
+      if (!isAuthCredentialGenerationCurrent(credentialGeneration) || !isAuthTransitionCurrent(transitionEpoch)) {
+        return;
+      }
 
       // Hide the browser's authenticated tree before the two NextAuth network
       // phases. authSignOutForGeneration synchronously clears the exposed JWE
@@ -1161,7 +1269,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
 
       if (!isAuthTransitionCurrent(transitionEpoch)) {
         if (durableSignOutError) {
-          if (method === 'account_deleted') reportError(durableSignOutError);
+          if (method === 'account_deleted') {
+            reportError(durableSignOutError);
+          }
           throw durableSignOutError;
         }
         return;
@@ -1184,7 +1294,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       }
 
       if (durableSignOutError) {
-        if (method === 'account_deleted') reportError(durableSignOutError);
+        if (method === 'account_deleted') {
+          reportError(durableSignOutError);
+        }
         // Account deletion cannot silently succeed while native credentials may
         // still survive in SecureStore. Local isolation above is complete, but
         // the failure must remain observable to the caller and error reporting.
@@ -1203,7 +1315,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
 
   const signOut = useCallback(
     async (...request: SignOutRequest) => {
-      if (request[0] !== 'account_deleted') return performSignOut(...request);
+      if (request[0] !== 'account_deleted') {
+        return performSignOut(...request);
+      }
       accountDeletionSignOutInFlightRef.current = true;
       try {
         return await performSignOut(...request);
@@ -1218,7 +1332,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
     // A forced sign-out during account deletion takes over that sign-out, so it
     // must run the same full wipe and not report a second Logout.
     const purgeOfflineBoards = accountDeletionSignOutInFlightRef.current;
-    if (!purgeOfflineBoards) track(SHARED_EVENTS.Logout, { method: 'forced' });
+    if (!purgeOfflineBoards) {
+      track(SHARED_EVENTS.Logout, { method: 'forced' });
+    }
     commitVerifiedAuthResult(null);
     const transitionEpoch = beginAuthTransition();
     // The interceptor already confirmed this credential owner is anonymous.
@@ -1268,7 +1384,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       beginAuthTransition();
 
       remoteInvalidationVersionRef.current += 1;
-      if (remoteRevalidationRef.current) return;
+      if (remoteRevalidationRef.current) {
+        return;
+      }
 
       const revalidation = (async () => {
         let handledVersion: number;
@@ -1277,7 +1395,9 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
           await checkAuth();
         } while (handledVersion !== remoteInvalidationVersionRef.current);
       })().finally(() => {
-        if (remoteRevalidationRef.current === revalidation) remoteRevalidationRef.current = null;
+        if (remoteRevalidationRef.current === revalidation) {
+          remoteRevalidationRef.current = null;
+        }
       });
       remoteRevalidationRef.current = revalidation;
       revalidation.catch(reportError);
@@ -1310,9 +1430,13 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
           handleRemoteAuthInvalidation(false, false);
           return;
         }
-        if (token !== null) return;
+        if (token !== null) {
+          return;
+        }
         if (source === 'local') {
-          if (!pendingAuthTransportRestartRef.current) disposeWsClient();
+          if (!pendingAuthTransportRestartRef.current) {
+            disposeWsClient();
+          }
           pendingAuthTransportRestartRef.current = true;
           return;
         }

@@ -53,7 +53,9 @@ export const GymPageHeaderActions = memo(function GymPageHeaderActions({
       onSignIn();
       return;
     }
-    if (followPending) return;
+    if (followPending) {
+      return;
+    }
     hapticSelection();
     toggleFollowMutate(
       { gymUuid: gym.uuid, follow: !isFollowing },

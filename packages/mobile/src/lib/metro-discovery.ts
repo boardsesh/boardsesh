@@ -78,21 +78,31 @@ function nullableNumber(value: unknown): number | null {
 
 export function normalizeMetroHost(value: string): string | null {
   const trimmed = value.trim().replace(/\.$/, '');
-  if (!trimmed) return null;
-  if (trimmed.includes('://') || trimmed.includes('/') || trimmed.includes(':')) return null;
-  if (!/^[a-zA-Z0-9.-]+$/.test(trimmed)) return null;
+  if (!trimmed) {
+    return null;
+  }
+  if (trimmed.includes('://') || trimmed.includes('/') || trimmed.includes(':')) {
+    return null;
+  }
+  if (!/^[a-zA-Z0-9.-]+$/.test(trimmed)) {
+    return null;
+  }
   return trimmed.toLowerCase();
 }
 
 export function normalizeMetroTarget(value: string): string | null {
   const parsed = parseMetroTarget(value);
-  if (!parsed) return null;
+  if (!parsed) {
+    return null;
+  }
   return parsed.type === 'url' ? parsed.url : parsed.host;
 }
 
 function parseMetroTarget(value: string): ParsedTarget | null {
   const trimmed = value.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
 
   if (!trimmed.includes('://') && !trimmed.includes(':')) {
     const host = normalizeMetroHost(trimmed);
@@ -106,11 +116,17 @@ function parseMetroTarget(value: string): ParsedTarget | null {
     return null;
   }
 
-  if (url.protocol !== 'http:') return null;
-  if (!url.hostname || !url.port) return null;
+  if (url.protocol !== 'http:') {
+    return null;
+  }
+  if (!url.hostname || !url.port) {
+    return null;
+  }
 
   const port = Number(url.port);
-  if (!Number.isInteger(port) || port <= 0) return null;
+  if (!Number.isInteger(port) || port <= 0) {
+    return null;
+  }
 
   return {
     type: 'url',
@@ -121,9 +137,13 @@ function parseMetroTarget(value: string): ParsedTarget | null {
 }
 
 function parseMetroInfo(value: unknown): MetroInfo | null {
-  if (!isRecord(value)) return null;
+  if (!isRecord(value)) {
+    return null;
+  }
   const version = value.version;
-  if (typeof version !== 'number' || !Number.isFinite(version)) return null;
+  if (typeof version !== 'number' || !Number.isFinite(version)) {
+    return null;
+  }
 
   return {
     version,
@@ -148,7 +168,9 @@ export async function probeMetro(
     const response = await fetch(`http://${host}:${port}/status`, {
       signal: combineAbortSignals(createTimeoutSignal(timeoutMs), signal),
     });
-    if (!response.ok) return false;
+    if (!response.ok) {
+      return false;
+    }
     const body = await response.text();
     return body.includes(METRO_STATUS_BODY);
   } catch {
@@ -166,7 +188,9 @@ export async function fetchMetroInfo(
     const response = await fetch(`http://${host}:${port}/_boardsesh/metro-info`, {
       signal: combineAbortSignals(createTimeoutSignal(timeoutMs), signal),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      return null;
+    }
     const json: unknown = await response.json();
     return parseMetroInfo(json);
   } catch {
@@ -184,14 +208,18 @@ function buildCandidates(
 
   const addCandidate = (candidate: Candidate) => {
     const key = `${candidate.host}:${candidate.port}`;
-    if (seen.has(key)) return;
+    if (seen.has(key)) {
+      return;
+    }
     seen.add(key);
     candidates.push(candidate);
   };
 
   for (const hostValue of hosts) {
     const host = normalizeMetroHost(hostValue);
-    if (!host) continue;
+    if (!host) {
+      continue;
+    }
     for (const port of ports) {
       addCandidate({ host, port, source: 'embedded' });
     }
@@ -199,7 +227,9 @@ function buildCandidates(
 
   for (const targetValue of savedTargets) {
     const target = parseMetroTarget(targetValue);
-    if (!target) continue;
+    if (!target) {
+      continue;
+    }
 
     if (target.type === 'url') {
       addCandidate({ host: target.host, port: target.port, source: 'saved' });

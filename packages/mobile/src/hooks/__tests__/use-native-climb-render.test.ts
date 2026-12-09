@@ -91,7 +91,9 @@ function getStateInfoByName(
   board: BoardName = 'kilter',
 ): Record<string, unknown> | undefined {
   const stateCode = Object.entries(HOLD_STATE_MAP[board]).find(([, stateInfo]) => stateInfo.name === stateName)?.[0];
-  if (!stateCode) return undefined;
+  if (!stateCode) {
+    return undefined;
+  }
   return asRecord(holdStateMap[stateCode]);
 }
 

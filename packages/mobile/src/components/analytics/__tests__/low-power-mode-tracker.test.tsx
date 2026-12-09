@@ -101,7 +101,9 @@ describe('LowPowerModeTracker', () => {
     const { unmount } = render(createElement(LowPowerModeTracker));
     expect(reregisterLowPowerMode).not.toHaveBeenCalled();
 
-    for (const initializedListener of initializedListeners) initializedListener();
+    for (const initializedListener of initializedListeners) {
+      initializedListener();
+    }
     expect(reregisterLowPowerMode).toHaveBeenCalledTimes(1);
 
     unmount();

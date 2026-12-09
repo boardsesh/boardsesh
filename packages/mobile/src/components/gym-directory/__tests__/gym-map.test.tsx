@@ -31,9 +31,13 @@ vi.mock('react-native', () => ({
 
 vi.mock('../native-maps', () => {
   const MapView = forwardRef<unknown, MapProps>((props, ref) => {
-    if (nativeState.throwOnRender) throw new Error('Native view missing');
+    if (nativeState.throwOnRender) {
+      throw new Error('Native view missing');
+    }
     nativeState.props = props;
-    if (typeof ref === 'function') ref({ setCameraPosition: nativeState.setCameraPosition });
+    if (typeof ref === 'function') {
+      ref({ setCameraPosition: nativeState.setCameraPosition });
+    }
     return createElement('div', { 'data-testid': 'native-map' });
   });
   return {

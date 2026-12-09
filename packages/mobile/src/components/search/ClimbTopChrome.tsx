@@ -213,7 +213,9 @@ function ClimbTopChromeComponent({
       wallIsQueueHead,
       queueHeadHidden,
     });
-    if (capsule === null || capsule.kind === 'held') return capsule;
+    if (capsule === null || capsule.kind === 'held') {
+      return capsule;
+    }
     return {
       ...capsule,
       presentation: linked
@@ -235,14 +237,18 @@ function ClimbTopChromeComponent({
   const settledWall = headerCapsule?.wall ?? null;
   const handleDismissWallCapsule = useCallback(
     (dismissedOccurrence: string) => {
-      if (settledWall === null || dismissedOccurrence !== settledWall.occurrenceKey) return;
+      if (settledWall === null || dismissedOccurrence !== settledWall.occurrenceKey) {
+        return;
+      }
       dismissWallCapsule(settledWall.boardId, settledWall.climb);
     },
     [settledWall],
   );
   const ledless = useSettledHeaderValue(liveLedless);
   const wallCapsule = useMemo(() => {
-    if (headerCapsule === null) return undefined;
+    if (headerCapsule === null) {
+      return undefined;
+    }
     if (headerCapsule.kind === 'held') {
       return (
         <BoardHeldCapsule
@@ -271,7 +277,9 @@ function ClimbTopChromeComponent({
   const loggedWallCapsuleRef = useRef(false);
   useEffect(() => {
     // Skip the "hidden" every Climbs mount would log; only transitions are a trail.
-    if (!hasWallCapsule && !loggedWallCapsuleRef.current) return;
+    if (!hasWallCapsule && !loggedWallCapsuleRef.current) {
+      return;
+    }
     loggedWallCapsuleRef.current = true;
     addErrorBreadcrumb({
       category: 'ui.header',

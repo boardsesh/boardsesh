@@ -1177,7 +1177,9 @@ describe('native menu favorite resolution', () => {
     resolveFavoriteOnAction: true,
   };
   const client = () => {
-    if (!favoriteReads.queryClient) throw new Error('Favorite query client was not initialized');
+    if (!favoriteReads.queryClient) {
+      throw new Error('Favorite query client was not initialized');
+    }
     return favoriteReads.queryClient;
   };
 

@@ -28,7 +28,9 @@ const newSlot = (): TabBarScrollSourceSlot => ({ current: null });
 
 /** One list scrolling through `offsets`. */
 function scroll(slot: TabBarScrollSourceSlot, offsets: number[], focused = true) {
-  for (const offset of offsets) reportTabBarScroll(slot, offset, focused);
+  for (const offset of offsets) {
+    reportTabBarScroll(slot, offset, focused);
+  }
 }
 
 describe('tab-bar visibility store', () => {

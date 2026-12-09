@@ -46,7 +46,9 @@ export function queuedClimbUuids(queue: readonly ClimbQueueItem[]): Set<string> 
   const climbUuids = new Set<string>();
   for (const queueItem of queue) {
     const climb: ClimbQueueItem['climb'] | undefined = queueItem.climb;
-    if (climb) climbUuids.add(climb.uuid);
+    if (climb) {
+      climbUuids.add(climb.uuid);
+    }
   }
   return climbUuids;
 }
@@ -99,10 +101,14 @@ export function addWorkoutBlock({
   existingRun: WorkoutRun | null;
   appendQueueItems: AppendQueueItems;
 }): AddWorkoutBlockResult {
-  if (items.length === 0) return { landedCount: 0, run: null, addedStageCount: 0 };
+  if (items.length === 0) {
+    return { landedCount: 0, run: null, addedStageCount: 0 };
+  }
   // One argument on purpose: no `activateFirstWhenIdle`, so the wall never changes.
   const landedCount = appendQueueItems(items);
-  if (landedCount === 0) return { landedCount: 0, run: null, addedStageCount: 0 };
+  if (landedCount === 0) {
+    return { landedCount: 0, run: null, addedStageCount: 0 };
+  }
 
   // The queue keeps each item's uuid and clamps from the end, so the climbs that
   // landed are the first `landedCount` items.
@@ -130,8 +136,12 @@ export function defaultMidSessionBlock(run: WorkoutRun | null, fallbackGrade: nu
   const stages = run?.stages ?? [];
   for (let position = stages.length - 1; position >= 0; position--) {
     const stage = stages[position];
-    if (stage.kind === 'warmUp') continue;
-    if (ADD_BLOCK_TYPES.includes(stage.kind)) type = stage.kind;
+    if (stage.kind === 'warmUp') {
+      continue;
+    }
+    if (ADD_BLOCK_TYPES.includes(stage.kind)) {
+      type = stage.kind;
+    }
     targetGrade = stage.targetGrade ?? fallbackGrade;
     break;
   }
@@ -148,7 +158,9 @@ export function defaultMidSessionFilters(run: WorkoutRun | null): WorkoutFilters
   const stages = run?.stages ?? [];
   for (let position = stages.length - 1; position >= 0; position--) {
     const { filters } = stages[position];
-    if (filters) return { ...filters };
+    if (filters) {
+      return { ...filters };
+    }
   }
   return { ...DEFAULT_WORKOUT_FILTERS };
 }

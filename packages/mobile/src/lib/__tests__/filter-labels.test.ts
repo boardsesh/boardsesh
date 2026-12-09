@@ -8,14 +8,30 @@ import { buildFilterLabels, buildSortLabel, formatSettersLabel } from '../filter
 const text = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
 
 const mockT = ((key: string, opts?: Record<string, unknown>) => {
-  if (key === 'mobile.search.gradeRange') return `${text(opts?.min)}–${text(opts?.max)}`;
-  if (key === 'mobile.search.gradeMin') return `${text(opts?.grade)}+`;
-  if (key === 'mobile.search.gradeMax') return `≤${text(opts?.grade)}`;
-  if (key === 'mobile.search.ascents') return `${text(opts?.count)}+ 🧗`;
-  if (key === 'mobile.search.rating') return `${text(opts?.count)}+ ⭐`;
-  if (key === 'mobile.search.more') return `+${text(opts?.count)} more`;
-  if (key === 'mobile.search.setterName') return `By ${text(opts?.setter)}`;
-  if (key === 'mobile.search.settersCount') return `${text(opts?.count)} setters`;
+  if (key === 'mobile.search.gradeRange') {
+    return `${text(opts?.min)}–${text(opts?.max)}`;
+  }
+  if (key === 'mobile.search.gradeMin') {
+    return `${text(opts?.grade)}+`;
+  }
+  if (key === 'mobile.search.gradeMax') {
+    return `≤${text(opts?.grade)}`;
+  }
+  if (key === 'mobile.search.ascents') {
+    return `${text(opts?.count)}+ 🧗`;
+  }
+  if (key === 'mobile.search.rating') {
+    return `${text(opts?.count)}+ ⭐`;
+  }
+  if (key === 'mobile.search.more') {
+    return `+${text(opts?.count)} more`;
+  }
+  if (key === 'mobile.search.setterName') {
+    return `By ${text(opts?.setter)}`;
+  }
+  if (key === 'mobile.search.settersCount') {
+    return `${text(opts?.count)} setters`;
+  }
   return key;
 }) as unknown as TFunction<'climbs'>;
 

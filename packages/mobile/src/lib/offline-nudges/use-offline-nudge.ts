@@ -75,7 +75,9 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
     let cancelled = false;
     loadNudgeState()
       .then((loaded) => {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         persistedStateRef.current = loaded;
         setNudgeState(loaded);
       })
@@ -151,8 +153,12 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
   // on a live screen still counts, but a re-render never double-counts.
   const shownScopeKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!visible || !eventContext || nudgeState === null) return;
-    if (shownScopeKeyRef.current === eventContext.scopeKey) return;
+    if (!visible || !eventContext || nudgeState === null) {
+      return;
+    }
+    if (shownScopeKeyRef.current === eventContext.scopeKey) {
+      return;
+    }
     shownScopeKeyRef.current = eventContext.scopeKey;
     trackNudgeShown(eventContext);
     // Into the ref only: see persistedStateRef. `nudgeState` keeps driving
@@ -165,7 +171,9 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
 
   const accept = useCallback(
     (action: NudgeAcceptAction) => {
-      if (eventContext) trackNudgeAccepted(eventContext, action);
+      if (eventContext) {
+        trackNudgeAccepted(eventContext, action);
+      }
       const next = persist(
         withNudgeAccepted(persistedStateRef.current ?? nudgeState ?? emptyNudgeState(), surface, Date.now()),
       );
@@ -176,7 +184,9 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
 
   const dismiss = useCallback(
     (dismissKind: 'once' | 'forever') => {
-      if (eventContext) trackNudgeDismissed(eventContext, dismissKind);
+      if (eventContext) {
+        trackNudgeDismissed(eventContext, dismissKind);
+      }
       const next = persist(
         withNudgeDismissed(
           persistedStateRef.current ?? nudgeState ?? emptyNudgeState(),

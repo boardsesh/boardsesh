@@ -86,9 +86,15 @@ export function useBoardPreviewClimb(enabled = true): BoardPreviewClimb {
   return useMemo<BoardPreviewClimb>(() => {
     // `undefined` is the AsyncStorage read still in flight; `null` is a climber
     // who has not bound a board at all, which no amount of waiting fixes.
-    if (activeBoard === undefined) return { status: 'loading', preview: null, climb: null };
-    if (!activeBoard) return { status: 'unavailable', preview: null, climb: null };
-    if (!enabled) return { status: 'loading', preview: null, climb: exampleClimb };
+    if (activeBoard === undefined) {
+      return { status: 'loading', preview: null, climb: null };
+    }
+    if (!activeBoard) {
+      return { status: 'unavailable', preview: null, climb: null };
+    }
+    if (!enabled) {
+      return { status: 'loading', preview: null, climb: exampleClimb };
+    }
 
     const boardName = toBoardName(activeBoard.boardType) ?? 'kilter';
     const renderData = getBoardRenderData({
@@ -97,7 +103,9 @@ export function useBoardPreviewClimb(enabled = true): BoardPreviewClimb {
       sizeId: activeBoard.sizeId,
       setIds: activeBoard.setIds.split(',').map(Number).filter(Boolean),
     });
-    if (!renderData) return { status: 'unavailable', preview: null, climb: exampleClimb };
+    if (!renderData) {
+      return { status: 'unavailable', preview: null, climb: exampleClimb };
+    }
 
     if (!exampleClimbFrames) {
       // Still fetching is "wait"; a settled query with no climb is a board whose

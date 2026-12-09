@@ -128,7 +128,9 @@ export function PlayerScene({
   useAnimatedReaction(
     () => (drivesFrames ? storyFrames.value : undefined),
     (frame) => {
-      if (frame !== undefined) swapFrames.value = frame;
+      if (frame !== undefined) {
+        swapFrames.value = frame;
+      }
     },
   );
   const followsBoard = swipeBoard && wallGlow !== null;

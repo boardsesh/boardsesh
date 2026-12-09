@@ -64,8 +64,12 @@ export function buildBoardPosterPageUrl(slug: string): string {
 export function buildHomeBoardPosterUrl(
   board: Pick<HomeBoardShareBoard, 'slug' | 'boardType' | 'isPublic' | 'isUnlisted'> | null | undefined,
 ): string | null {
-  if (!board?.slug || toBoardName(board.boardType) === 'spray') return null;
-  if (!board.isPublic && !board.isUnlisted) return null;
+  if (!board?.slug || toBoardName(board.boardType) === 'spray') {
+    return null;
+  }
+  if (!board.isPublic && !board.isUnlisted) {
+    return null;
+  }
   return buildBoardPosterPageUrl(board.slug);
 }
 
@@ -105,15 +109,22 @@ export function homeBoardShareTarget(
   viewerUserId: string | null | undefined,
   audience: PrivacyResourceAudience | null | undefined,
 ): HomeBoardShareTarget | null {
-  if (!board || toBoardName(board.boardType) === 'spray') return null;
+  if (!board || toBoardName(board.boardType) === 'spray') {
+    return null;
+  }
   const posterUrl = buildHomeBoardPosterUrl(board);
   if (board.isUnlisted) {
     return { kind: 'plain', url: buildPlainBoardShareUrl(board.slug), visibility: 'unlisted', posterUrl };
   }
-  if (board.isPublic)
+  if (board.isPublic) {
     return { kind: 'plain', url: buildPlainBoardShareUrl(board.slug), visibility: 'public', posterUrl };
+  }
   const isOwner = typeof board.ownerId === 'string' && board.ownerId.length > 0 && board.ownerId === viewerUserId;
-  if (!isOwner) return null;
-  if (audience !== 'followers' && audience !== 'invite_only') return null;
+  if (!isOwner) {
+    return null;
+  }
+  if (audience !== 'followers' && audience !== 'invite_only') {
+    return null;
+  }
   return { kind: 'invite', boardUuid: board.uuid };
 }

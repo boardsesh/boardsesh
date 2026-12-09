@@ -102,7 +102,9 @@ export const SprayLoupe = React.memo(function SprayLoupe({
   const updateArtMounted = useCallback(
     (visible: boolean, generation: number) => {
       // A delayed fade-out callback must not unmount a newer finger's artwork.
-      if (generation !== visibilityGenerationSV.value) return;
+      if (generation !== visibilityGenerationSV.value) {
+        return;
+      }
       setArtMounted(visible);
     },
     [visibilityGenerationSV],
@@ -113,7 +115,9 @@ export const SprayLoupe = React.memo(function SprayLoupe({
   useAnimatedReaction(
     () => opacitySV.value > 0,
     (visible, previous) => {
-      if (visible === previous || (!visible && previous === null)) return;
+      if (visible === previous || (!visible && previous === null)) {
+        return;
+      }
       visibilityGenerationSV.value += 1;
       runOnJS(updateArtMounted)(visible, visibilityGenerationSV.value);
     },
@@ -186,7 +190,9 @@ export const SprayLoupe = React.memo(function SprayLoupe({
     };
   }, [feed, renderWidth, renderHeight]);
 
-  if (renderWidth <= 0 || renderHeight <= 0) return null;
+  if (renderWidth <= 0 || renderHeight <= 0) {
+    return null;
+  }
 
   return (
     <Animated.View

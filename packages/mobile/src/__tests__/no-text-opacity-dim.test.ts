@@ -58,8 +58,11 @@ function stripComments(source: string): string {
 function closingBraceEnd(source: string, openIndex: number): number {
   let depth = 0;
   for (let index = openIndex; index < source.length; index++) {
-    if (source[index] === '{') depth++;
-    else if (source[index] === '}' && --depth === 0) return index + 1;
+    if (source[index] === '{') {
+      depth++;
+    } else if (source[index] === '}' && --depth === 0) {
+      return index + 1;
+    }
   }
   return source.length;
 }
@@ -69,9 +72,13 @@ function openingTagEnd(source: string, tagIndex: number): number {
   let depth = 0;
   for (let index = tagIndex; index < source.length; index++) {
     const char = source[index];
-    if (char === '{') depth++;
-    else if (char === '}') depth--;
-    else if (char === '>' && depth === 0 && source[index - 1] !== '=') return index + 1;
+    if (char === '{') {
+      depth++;
+    } else if (char === '}') {
+      depth--;
+    } else if (char === '>' && depth === 0 && source[index - 1] !== '=') {
+      return index + 1;
+    }
   }
   return source.length;
 }
@@ -86,7 +93,9 @@ function dimmingStyleKeys(source: string): Set<string> {
       const keyStart = (key.index ?? 0) + key[0].length - 1;
       const keyBody = objectBody.slice(keyStart, closingBraceEnd(objectBody, keyStart));
       const dims = [...keyBody.matchAll(OPACITY_VALUE)].some(([, value]) => !['0', '1'].includes(value.trim()));
-      if (dims) keys.add(`${binding[1]}.${key[2]}`);
+      if (dims) {
+        keys.add(`${binding[1]}.${key[2]}`);
+      }
     }
   }
   return keys;
@@ -100,7 +109,9 @@ function dimmingConstNames(source: string): Set<string> {
     const objectEnd = closingBraceEnd(source, objectStart);
     const lineEnd = source.indexOf('\n', objectEnd);
     const statement = source.slice(declaration.index ?? 0, lineEnd === -1 ? source.length : lineEnd);
-    if (statement.includes(OPT_OUT_TOKEN)) continue;
+    if (statement.includes(OPT_OUT_TOKEN)) {
+      continue;
+    }
     const body = source.slice(objectStart, objectEnd);
     if ([...body.matchAll(OPACITY_VALUE)].some(([, value]) => !['0', '1'].includes(value.trim()))) {
       names.add(declaration[1]);
@@ -123,11 +134,15 @@ function countDimmedText(rawSource: string): number {
   for (const tag of source.matchAll(TEXT_TAG)) {
     const tagIndex = tag.index ?? 0;
     const openingTag = source.slice(tagIndex, openingTagEnd(source, tagIndex));
-    if (openingTag.includes(OPT_OUT_TOKEN)) continue;
+    if (openingTag.includes(OPT_OUT_TOKEN)) {
+      continue;
+    }
     const references = [...openingTag.matchAll(MEMBER_REFERENCE)];
     const dimmedByKey = references.some(([, name, key]) => dimKeys.has(`${name}.${key}`));
     const dimmedByConst = [...openingTag.matchAll(BARE_IDENTIFIER)].some(([, name]) => dimConsts.has(name));
-    if (dimmedByKey || dimmedByConst || hasInlineOpacity(openingTag)) count++;
+    if (dimmedByKey || dimmedByConst || hasInlineOpacity(openingTag)) {
+      count++;
+    }
   }
   return count;
 }
@@ -144,7 +159,9 @@ const ALLOWLIST: Record<string, number> = {};
 
 function walk(dir: string, files: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
-    if (entry === 'node_modules' || entry === '__tests__' || entry === '.expo') continue;
+    if (entry === 'node_modules' || entry === '__tests__' || entry === '.expo') {
+      continue;
+    }
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       walk(full, files);
@@ -160,7 +177,9 @@ function countAll(): Map<string, number> {
   for (const root of SOURCE_ROOTS) {
     for (const file of walk(root)) {
       const uses = countDimmedText(readFileSync(file, 'utf8'));
-      if (uses > 0) counts.set(relative(PACKAGE_ROOT, file), uses);
+      if (uses > 0) {
+        counts.set(relative(PACKAGE_ROOT, file), uses);
+      }
     }
   }
   return counts;

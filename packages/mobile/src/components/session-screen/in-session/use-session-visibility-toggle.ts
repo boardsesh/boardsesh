@@ -44,7 +44,9 @@ export function isKnownSessionCreator({
   ownerUserId: string | null | undefined;
   selfUserId: string | null;
 }): boolean {
-  if (startedOnThisDevice) return true;
+  if (startedOnThisDevice) {
+    return true;
+  }
   return ownerUserId != null && selfUserId != null && ownerUserId === selfUserId;
 }
 
@@ -85,10 +87,14 @@ export function useSessionVisibilityToggle({
     inFlightRef.current = false;
     setPendingIsPublic(null);
     setStoredIsPublic(undefined);
-    if (!sessionId) return undefined;
+    if (!sessionId) {
+      return undefined;
+    }
     let cancelled = false;
     void getStoredSessionVisibility(sessionId).then((stored) => {
-      if (!cancelled) setStoredIsPublic(stored);
+      if (!cancelled) {
+        setStoredIsPublic(stored);
+      }
     });
     return () => {
       cancelled = true;
@@ -99,7 +105,9 @@ export function useSessionVisibilityToggle({
   // socket join landed is null. Refetch once the roster names us.
   const serverKnown = serverIsPublic !== undefined;
   useEffect(() => {
-    if (!sessionId || !rosterResolved || serverKnown) return;
+    if (!sessionId || !rosterResolved || serverKnown) {
+      return;
+    }
     void queryClient.invalidateQueries({ queryKey: ['sessionPreview', sessionId] });
   }, [sessionId, rosterResolved, serverKnown, queryClient]);
 
@@ -113,7 +121,9 @@ export function useSessionVisibilityToggle({
       const send = (value: boolean, previousKnown: boolean | null): void => {
         mutateAsync({ input: { sessionId: targetSessionId, isPublic: value } }).then(
           (updated) => {
-            if (epoch !== sessionEpochRef.current) return;
+            if (epoch !== sessionEpochRef.current) {
+              return;
+            }
             const confirmed = updated.isPublic;
             queryClient.setQueryData<SessionPreview | null>(['sessionPreview', targetSessionId], (previous) =>
               previous ? { ...previous, isPublic: confirmed } : previous,
@@ -133,7 +143,9 @@ export function useSessionVisibilityToggle({
             setPendingIsPublic(null);
           },
           () => {
-            if (epoch !== sessionEpochRef.current) return;
+            if (epoch !== sessionEpochRef.current) {
+              return;
+            }
             // The MutationCache's onError already reports the failure. Here the
             // switch only snaps back to the last known value and says so.
             inFlightRef.current = false;
@@ -152,10 +164,14 @@ export function useSessionVisibilityToggle({
 
   const setIsPublic = useCallback(
     (next: boolean) => {
-      if (!sessionId) return;
+      if (!sessionId) {
+        return;
+      }
       desiredRef.current = next;
       setPendingIsPublic(next);
-      if (inFlightRef.current) return;
+      if (inFlightRef.current) {
+        return;
+      }
       if (next === knownIsPublic) {
         desiredRef.current = null;
         setPendingIsPublic(null);

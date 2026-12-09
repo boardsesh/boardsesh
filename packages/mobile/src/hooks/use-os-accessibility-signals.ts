@@ -125,7 +125,9 @@ function withSignal(
   id: OsAccessibilitySignalId,
   state: SignalState,
 ): AccessibilityInfoSignals {
-  if (previous[id] === state) return previous;
+  if (previous[id] === state) {
+    return previous;
+  }
   // Written out per key rather than with a computed one so the object stays
   // exactly `OsAccessibilitySignals` with no index signature widening.
   return id === 'grayscale' ? { ...previous, grayscale: state } : { ...previous, increaseContrast: state };
@@ -150,7 +152,9 @@ export function useOsAccessibilitySignals(): OsAccessibilitySignals {
   const [pollToken, setPollToken] = useState(0);
 
   useEffect(() => {
-    if (wasBackgrounded.current && !backgrounded) setPollToken((token) => token + 1);
+    if (wasBackgrounded.current && !backgrounded) {
+      setPollToken((token) => token + 1);
+    }
     wasBackgrounded.current = backgrounded;
   }, [backgrounded]);
 
@@ -159,12 +163,16 @@ export function useOsAccessibilitySignals(): OsAccessibilitySignals {
 
     const reads = SIGNAL_IDS.map((id) => {
       const { query } = PLATFORM_SIGNALS[id];
-      if (!query) return null;
+      if (!query) {
+        return null;
+      }
       return query()
         .then((enabled): SignalState => (enabled ? 'on' : 'off'))
         .catch((): SignalState => 'unknown')
         .then((state) => {
-          if (!cancelled) setSignals((previous) => withSignal(previous, id, state));
+          if (!cancelled) {
+            setSignals((previous) => withSignal(previous, id, state));
+          }
         });
     }).filter((read): read is Promise<void> => read !== null);
 
@@ -178,7 +186,9 @@ export function useOsAccessibilitySignals(): OsAccessibilitySignals {
     }
 
     void Promise.all(reads).then(() => {
-      if (!cancelled) setSignals((previous) => (previous.ready ? previous : { ...previous, ready: true }));
+      if (!cancelled) {
+        setSignals((previous) => (previous.ready ? previous : { ...previous, ready: true }));
+      }
     });
 
     return () => {
@@ -190,7 +200,9 @@ export function useOsAccessibilitySignals(): OsAccessibilitySignals {
     const subscriptions: EventSubscription[] = [];
     for (const id of SIGNAL_IDS) {
       const { eventName } = PLATFORM_SIGNALS[id];
-      if (!eventName) continue;
+      if (!eventName) {
+        continue;
+      }
       subscriptions.push(
         AccessibilityInfo.addEventListener(eventName, (enabled: boolean) => {
           setSignals((previous) => withSignal(previous, id, enabled ? 'on' : 'off'));
@@ -198,7 +210,9 @@ export function useOsAccessibilitySignals(): OsAccessibilitySignals {
       );
     }
     return () => {
-      for (const subscription of subscriptions) subscription.remove();
+      for (const subscription of subscriptions) {
+        subscription.remove();
+      }
     };
   }, []);
 

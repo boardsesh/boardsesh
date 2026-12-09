@@ -76,7 +76,9 @@ async function settleBeforeDeadline<T>(
   deadlineMs: number,
 ): Promise<DeadlineSettlement<T>> {
   const remainingMs = deadlineMs - performance.now();
-  if (remainingMs <= 0) return { kind: 'deadline' };
+  if (remainingMs <= 0) {
+    return { kind: 'deadline' };
+  }
 
   let cancelDeadline: (() => void) | null = null;
   const operationSettlement = Promise.resolve()
@@ -148,7 +150,9 @@ export class RNBleAdapter implements BluetoothAdapter {
   private controllerEvidence?: BleConnectionEvidence;
   private evidenceCollector?: BleEvidenceCollector;
   getControllerEvidence(): BleConnectionEvidence | undefined {
-    if (!this.controllerEvidence || !this.evidenceCollector) return this.controllerEvidence;
+    if (!this.controllerEvidence || !this.evidenceCollector) {
+      return this.controllerEvidence;
+    }
     return {
       ...this.controllerEvidence,
       scan: this.evidenceCollector.snapshot(
@@ -218,7 +222,9 @@ export class RNBleAdapter implements BluetoothAdapter {
     // a spinner. iOS keeps its fire-and-forget stop.
     if (this.enableAndroidConnectRetry) {
       const scanStop = await settleBeforeDeadline(() => scanStopped, deadlineMs);
-      if (scanStop.kind === 'deadline') throw connectionTimeoutError();
+      if (scanStop.kind === 'deadline') {
+        throw connectionTimeoutError();
+      }
     }
 
     // ble-plx also times each attempt out on a native (RxJava) timer, which
@@ -261,7 +267,9 @@ export class RNBleAdapter implements BluetoothAdapter {
       () => getBleManager().cancelDeviceConnection(selectedDeviceId),
       deadlineMs,
     );
-    if (cleanup.kind === 'deadline') throw firstError;
+    if (cleanup.kind === 'deadline') {
+      throw firstError;
+    }
 
     // Checked after cleanup, which can eat into the budget. With this much left
     // the backoff always ends before the deadline, so a plain wait is enough.
@@ -350,7 +358,9 @@ export class RNBleAdapter implements BluetoothAdapter {
     // searching → list. Idempotent: the grace timer, the scan timeout and the
     // picker's "Search for any board" can each call it.
     const endTargetSearch = () => {
-      if (!autoSelecting) return;
+      if (!autoSelecting) {
+        return;
+      }
       autoSelecting = false;
       targetListeners?.onTargetSearchEnded();
     };
@@ -401,14 +411,18 @@ export class RNBleAdapter implements BluetoothAdapter {
       noteBleScanStarted(scanToken);
       void getBleManager().startDeviceScan(null, HIGH_POWER_BOARD_SCAN_OPTIONS, (scanError, scannedDevice) => {
         if (scanError) {
-          if (releaseBleScan(scanToken)) void getBleManager().stopDeviceScan();
+          if (releaseBleScan(scanToken)) {
+            void getBleManager().stopDeviceScan();
+          }
           // Surface the failure immediately so the user sees feedback instead
           // of waiting out the 30s scan window (the picker, if open, closes too).
           rejectSelection(new Error(`BLE scan failed: ${scanError.message}`));
           return;
         }
 
-        if (!scannedDevice) return;
+        if (!scannedDevice) {
+          return;
+        }
 
         const evidence = evidenceCollector.observe(blePlxEvidencePacket(scannedDevice));
         const deviceName = scannedDevice.localName ?? scannedDevice.name ?? undefined;
@@ -466,7 +480,9 @@ export class RNBleAdapter implements BluetoothAdapter {
       // while the activity is paused, and a background connect would otherwise
       // scan until the app came back (#7038).
       cancelScanTimeout = setBackgroundSafeTimeout(() => {
-        if (releaseBleScan(scanToken)) void getBleManager().stopDeviceScan();
+        if (releaseBleScan(scanToken)) {
+          void getBleManager().stopDeviceScan();
+        }
         // Belt-and-suspenders: end a search still running even if the grace
         // window never fired, so the picker is showing the list.
         endTargetSearch();
@@ -493,7 +509,9 @@ export class RNBleAdapter implements BluetoothAdapter {
       };
       // A late advert after a cancel or a pick must not auto-select.
       autoSelecting = false;
-      if (pickerFallbackId) clearTimeout(pickerFallbackId);
+      if (pickerFallbackId) {
+        clearTimeout(pickerFallbackId);
+      }
       cancelScanTimeout?.();
       // Kept, not voided: on Android the connect below waits for the scan to
       // stop first (connectSelectedDevice). A rejected stop never blocks it.
@@ -761,7 +779,9 @@ export class RNBleAdapter implements BluetoothAdapter {
 // (RF loss, another central grabbing the board) carries a BleError whose
 // iosErrorCode/androidErrorCode is the platform's real reason code.
 function bleErrorToDisconnectInfo(error: BleError | null): BleDisconnectInfo {
-  if (!error) return { source: 'ble-plx' };
+  if (!error) {
+    return { source: 'ble-plx' };
+  }
   return {
     source: 'ble-plx',
     bleErrorCode: error.errorCode,

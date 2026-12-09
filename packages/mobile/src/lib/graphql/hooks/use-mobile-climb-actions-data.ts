@@ -149,13 +149,17 @@ export function useMobileClimbActionsData(): MobileClimbActionsData {
   const toggleFavoriteMutation = useMutation({
     mutationFn: async (climbUuid: string): Promise<{ uuid: string; favorited: boolean }> => {
       const { activeBoard: board, queryClient: client, offlineEnabled: offline } = mutationDepsRef.current;
-      if (!board) throw new Error('Cannot toggle favorite: no active board selected.');
+      if (!board) {
+        throw new Error('Cannot toggle favorite: no active board selected.');
+      }
       // The favorite key is (userId, boardName, climbUuid, angle) on the
       // backend today. Defaulting a missing angle to 0 would silently file
       // the favorite under the wrong climb variant — better to surface the
       // problem at the call site than write bad data. Stops being relevant
       // once #2449 lands and the key collapses to (userId, climbUuid).
-      if (board.angle == null) throw new Error('Cannot toggle favorite: active board has no angle.');
+      if (board.angle == null) {
+        throw new Error('Cannot toggle favorite: active board has no angle.');
+      }
       const input = { boardName: board.boardType, climbUuid, angle: board.angle };
       const currentlyFavorited = favoritesStore.getIsFavorited(climbUuid);
       const db = getDatabaseHandle();
@@ -190,11 +194,15 @@ export function useMobileClimbActionsData(): MobileClimbActionsData {
     // toggle without waiting for a refetch — unless a newer tap owns the climb
     // now, or the store was re-scoped to another board/angle/user in flight.
     onSuccess: ({ uuid, favorited }, _climbUuid, context) => {
-      if (!context || !ownsFavoriteWrite(uuid, context)) return;
+      if (!context || !ownsFavoriteWrite(uuid, context)) {
+        return;
+      }
       favoritesStore.setIsFavorited(uuid, favorited);
     },
     onSettled: (_data, _error, climbUuid, context) => {
-      if (context) favoriteToggleOrder.settle(climbUuid, context.token);
+      if (context) {
+        favoriteToggleOrder.settle(climbUuid, context.token);
+      }
     },
   });
 
@@ -246,11 +254,15 @@ export function useMobileClimbActionsData(): MobileClimbActionsData {
       privacy?: PrivacyPublicationInput;
     }) => {
       const board = vars.board ?? mutationDepsRef.current.activeBoard;
-      if (!board) throw new Error('Cannot create playlist: no active board selected.');
+      if (!board) {
+        throw new Error('Cannot create playlist: no active board selected.');
+      }
       // CreatePlaylistInput types layoutId as Int! — sending undefined would
       // round-trip a 400 from the server. Throw locally so the call site sees
       // the actual constraint rather than a generic GraphQL error.
-      if (board.layoutId == null) throw new Error('Cannot create playlist: active board has no layoutId.');
+      if (board.layoutId == null) {
+        throw new Error('Cannot create playlist: active board has no layoutId.');
+      }
       const response = await getHttpClient().request<CreatePlaylistMutationResponse>(CREATE_PLAYLIST, {
         input: {
           boardType: board.boardType,
@@ -280,7 +292,9 @@ export function useMobileClimbActionsData(): MobileClimbActionsData {
   createPlaylistMutateRef.current = createPlaylistMutation.mutateAsync;
 
   const toggleFavorite = useCallback(async (climbUuid: string): Promise<boolean> => {
-    if (!mutationDepsRef.current.isAuthenticated) return false;
+    if (!mutationDepsRef.current.isAuthenticated) {
+      return false;
+    }
     const result = await toggleFavMutateRef.current(climbUuid);
     return result.favorited;
   }, []);

@@ -45,7 +45,9 @@ class FakeTransaction {
   }
 
   objectStore(name: string) {
-    if (name !== this.storeName) throw new DOMException(`No store ${name}`, 'NotFoundError');
+    if (name !== this.storeName) {
+      throw new DOMException(`No store ${name}`, 'NotFoundError');
+    }
     const queue = (apply: (rows: Map<string, unknown>) => unknown) => {
       const request = new FakeRequest();
       this.operations.push({ request, apply });
@@ -79,7 +81,9 @@ class FakeTransaction {
       request.result = apply(working);
       request.onsuccess?.();
     }
-    if (this.mode === 'readwrite') this.stored.stores.set(this.storeName, working);
+    if (this.mode === 'readwrite') {
+      this.stored.stores.set(this.storeName, working);
+    }
     this.oncomplete?.();
   }
 }
@@ -105,9 +109,13 @@ class FakeDatabase {
 
   transaction(storeName: string, mode: IDBTransactionMode): FakeTransaction {
     this.factory.transactionAttempts += 1;
-    if (this.closed) throw connectionClosing();
+    if (this.closed) {
+      throw connectionClosing();
+    }
     const failure = this.factory.injectedFailures.shift() ?? null;
-    if (failure?.at === 'transaction') throw failure.error;
+    if (failure?.at === 'transaction') {
+      throw failure.error;
+    }
     return new FakeTransaction(this.stored, storeName, mode, failure?.error ?? null);
   }
 
@@ -149,7 +157,9 @@ class FakeIndexedDb {
   }
 
   releaseHungOpens(): void {
-    for (const settle of this.hungOpens.splice(0)) settle();
+    for (const settle of this.hungOpens.splice(0)) {
+      settle();
+    }
   }
 
   private settleOpen(request: FakeRequest, name: string, version: number): void {
@@ -269,7 +279,9 @@ describe('createIndexedDbAsyncStorage', () => {
     const { fakeIndexedDb, storage } = setup();
     await storage.setItem('theme', 'dark');
     // The cached connection dies silently and the retry's fresh one is closing too.
-    if (fakeIndexedDb.connections[0]) fakeIndexedDb.connections[0].closed = true;
+    if (fakeIndexedDb.connections[0]) {
+      fakeIndexedDb.connections[0].closed = true;
+    }
     fakeIndexedDb.closingNextConnections = 1;
 
     await expect(storage.getItem('theme')).rejects.toThrow(/connection is closing/);

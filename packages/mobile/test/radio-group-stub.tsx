@@ -25,7 +25,9 @@ export function RadioGroup<T extends string>({ options, value, onChange }: Radio
           <Pressable
             key={option.value}
             onPress={() => {
-              if (disabled) return;
+              if (disabled) {
+                return;
+              }
               onChange(option.value);
             }}
             disabled={disabled}

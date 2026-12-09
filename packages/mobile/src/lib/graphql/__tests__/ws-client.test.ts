@@ -96,12 +96,16 @@ class NativeSocketStub {
   }
 
   send(data: string | ArrayBufferLike | Blob | ArrayBufferView): void {
-    if (typeof data !== 'string') throw new Error('graphql-ws sent a non-string frame');
+    if (typeof data !== 'string') {
+      throw new Error('graphql-ws sent a non-string frame');
+    }
     this.sentMessages.push(data);
   }
 
   close(code = 1000, reason = ''): void {
-    if (this.readyState === NativeSocketStub.CLOSED) return;
+    if (this.readyState === NativeSocketStub.CLOSED) {
+      return;
+    }
     this.serverClose(code, reason);
   }
 }
@@ -117,12 +121,16 @@ const recoverAuthRejectionMock = recoverAuthRejection as Mock;
 const ensureFreshTokenMock = ensureFreshToken as Mock;
 
 function connectionParams(): () => Promise<Record<string, unknown>> {
-  if (!capturedOptions?.connectionParams) throw new Error('connectionParams not captured');
+  if (!capturedOptions?.connectionParams) {
+    throw new Error('connectionParams not captured');
+  }
   return capturedOptions.connectionParams;
 }
 
 function nativeWebSocketImplementation(): typeof WebSocket {
-  if (!capturedOptions?.webSocketImpl) throw new Error('webSocketImpl not captured');
+  if (!capturedOptions?.webSocketImpl) {
+    throw new Error('webSocketImpl not captured');
+  }
   return capturedOptions.webSocketImpl;
 }
 
@@ -319,7 +327,9 @@ describe('native GraphQL WebSocket transport', () => {
 
     await vi.waitFor(() => expect(NativeSocketStub.instances).toHaveLength(1));
     const firstSocket = NativeSocketStub.instances[0];
-    if (!firstSocket) throw new Error('first socket was not created');
+    if (!firstSocket) {
+      throw new Error('first socket was not created');
+    }
     firstSocket.open();
     await vi.waitFor(() => expect(messagesOfType(firstSocket, 'connection_init')).toHaveLength(1));
     expect(messagesOfType(firstSocket, 'connection_init')[0]?.payload).toEqual({
@@ -337,7 +347,9 @@ describe('native GraphQL WebSocket transport', () => {
     releaseRefresh('refreshed');
     await vi.waitFor(() => expect(NativeSocketStub.instances).toHaveLength(2));
     const secondSocket = NativeSocketStub.instances[1];
-    if (!secondSocket) throw new Error('retry socket was not created');
+    if (!secondSocket) {
+      throw new Error('retry socket was not created');
+    }
     secondSocket.open();
 
     await vi.waitFor(() => expect(messagesOfType(secondSocket, 'connection_init')).toHaveLength(1));
@@ -379,7 +391,9 @@ describe('native GraphQL WebSocket transport', () => {
 
     await vi.waitFor(() => expect(NativeSocketStub.instances).toHaveLength(1));
     const socket = NativeSocketStub.instances[0];
-    if (!socket) throw new Error('socket was not created');
+    if (!socket) {
+      throw new Error('socket was not created');
+    }
     socket.open();
     await vi.waitFor(() => expect(messagesOfType(socket, 'connection_init')).toHaveLength(1));
     socket.receive({ type: 'connection_ack' });

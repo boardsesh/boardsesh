@@ -182,8 +182,12 @@ export function WallStatusCapsuleView({
   const lastAnnouncedRef = useRef<string | null>(null);
   useEffect(() => {
     // History is read on focus; its minute-by-minute age is never a live announcement.
-    if (announceLabel === null) return undefined;
-    if (lastAnnouncedRef.current === announceLabel) return;
+    if (announceLabel === null) {
+      return undefined;
+    }
+    if (lastAnnouncedRef.current === announceLabel) {
+      return;
+    }
     const handle = setTimeout(() => {
       lastAnnouncedRef.current = announceLabel;
       AccessibilityInfo.announceForAccessibility(announceLabel);
@@ -200,7 +204,9 @@ export function WallStatusCapsuleView({
 
   const { consumePanned, dismiss } = swipe;
   const handlePress = useCallback(() => {
-    if (consumePanned()) return;
+    if (consumePanned()) {
+      return;
+    }
     onPress();
   }, [consumePanned, onPress]);
   // "Hide": the screen-reader action's name.
@@ -208,7 +214,9 @@ export function WallStatusCapsuleView({
   const accessibilityActions = onDismiss ? [{ name: 'dismiss', label: hideLabel }] : undefined;
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'dismiss') dismiss();
+      if (event.nativeEvent.actionName === 'dismiss') {
+        dismiss();
+      }
     },
     [dismiss],
   );
@@ -289,7 +297,9 @@ export function WallStatusCapsuleView({
     );
   }
 
-  if (!onDismiss) return capsule;
+  if (!onDismiss) {
+    return capsule;
+  }
   return (
     <WallCapsuleSwipe swipe={swipe} style={isMaterial ? styles.appBarWidth : null}>
       {capsule}

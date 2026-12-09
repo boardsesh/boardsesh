@@ -88,7 +88,9 @@ describe('buildHeatLayer (counts)', () => {
   it('puts about n/5 holds in each of the first four buckets and the top 5% in the last', () => {
     const layer = buildHeatLayer({ statsByHoldId: stats, holdIds, metric: 'climbs', ramp: RAMP });
     const perBucket = [0, 0, 0, 0, 0];
-    for (const cell of layer.cells) perBucket[cell.bucket]++;
+    for (const cell of layer.cells) {
+      perBucket[cell.bucket]++;
+    }
     expect(perBucket).toEqual([20, 20, 20, 15, 5]);
     // The coldest fifth is not drawn at all.
     expect(layer.cells).toHaveLength(80);
@@ -105,7 +107,9 @@ describe('buildHeatLayer (counts)', () => {
 
   it('reports non-decreasing real values at the bucket edges', () => {
     const layer = buildHeatLayer({ statsByHoldId: stats, holdIds, metric: 'climbs', ramp: RAMP });
-    if (layer.legend.kind !== 'count') throw new Error('expected a count legend');
+    if (layer.legend.kind !== 'count') {
+      throw new Error('expected a count legend');
+    }
     const edges = layer.legend.edgeValues;
     expect(edges.every((value) => value !== null)).toBe(true);
     for (let index = 1; index < edges.length; index++) {

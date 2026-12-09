@@ -13,7 +13,9 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { Text } from '../Text';
 
 function WallStateLiveRegionComponent({ text }: { text: string | null }) {
-  if (Platform.OS !== 'android') return null;
+  if (Platform.OS !== 'android') {
+    return null;
+  }
   return (
     <View
       testID="play-drawer-wall-live-region"

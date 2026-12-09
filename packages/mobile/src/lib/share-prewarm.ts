@@ -34,11 +34,15 @@ export function buildOgImageUrl(args: {
   /** A spray wall's visibility; ignored for every catalogue board. */
   sprayVisibility?: SprayWallVisibility | null;
 }): string | null {
-  if (args.boardName === 'spray') return buildSprayOgImageUrl(args.layoutId, args.frames, args.sprayVisibility);
+  if (args.boardName === 'spray') {
+    return buildSprayOgImageUrl(args.layoutId, args.frames, args.sprayVisibility);
+  }
   const flatFrames = toFlatFrames(args.frames, args.boardName as BoardName);
   // The backend rejects an empty frames string (a blank board would cache as a
   // real card), so there is nothing to warm without frames.
-  if (!flatFrames) return null;
+  if (!flatFrames) {
+    return null;
+  }
   const sortedSetIds = args.setIds
     .split(',')
     .map(Number)
@@ -74,9 +78,13 @@ function buildSprayOgImageUrl(
   frames: string | null | undefined,
   visibility: SprayWallVisibility | null | undefined,
 ): string | null {
-  if (visibility !== 'public') return null;
+  if (visibility !== 'public') {
+    return null;
+  }
   const flatFrames = toFlatFrames(frames, 'spray');
-  if (!flatFrames) return null;
+  if (!flatFrames) {
+    return null;
+  }
   const query = [
     'board_name=spray',
     `layout_id=${layoutId}`,
@@ -113,7 +121,9 @@ export function buildPlaceOgImageUrl(kind: 'gym' | 'board', slug: string): strin
 
 /** Daily feed groups use the web card rather than the backend session renderer. */
 export function buildSessionRecapOgImageUrl(sessionId: string): string | null {
-  if (sessionId.startsWith('daily:')) return null;
+  if (sessionId.startsWith('daily:')) {
+    return null;
+  }
   return `${BACKEND_URL}/og/session?sessionId=${encodeURIComponent(sessionId)}`;
 }
 
@@ -157,7 +167,9 @@ function decodeNumericEntity(code: number): string {
   // Out of range or a surrogate half would throw, and a card URL is not worth
   // taking the share path down for. Leave anything like that as it arrived —
   // the URL then fails the BACKEND_URL check rather than being half-decoded.
-  if (!Number.isFinite(code) || code < 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return '';
+  if (!Number.isFinite(code) || code < 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+    return '';
+  }
   return String.fromCodePoint(code);
 }
 
@@ -189,14 +201,20 @@ export function extractOgImageUrl(html: string): string | null {
   for (const tag of head.match(META_TAG_PATTERN) ?? []) {
     // Attribute order is not guaranteed, so the tag is matched first and its
     // content read second rather than assuming `property` precedes `content`.
-    if (!OG_IMAGE_PROPERTY_PATTERN.test(tag)) continue;
+    if (!OG_IMAGE_PROPERTY_PATTERN.test(tag)) {
+      continue;
+    }
     const content = META_CONTENT_PATTERN.exec(tag);
-    if (!content?.[1]) continue;
+    if (!content?.[1]) {
+      continue;
+    }
     const url = decodeHtmlAttribute(content[1]);
     // Only ever fetch our own backend's card endpoints. The page is ours, but a
     // prewarm that follows whatever a response puts in og:image is a request
     // forwarder.
-    if (!isBackendCardUrl(url)) continue;
+    if (!isBackendCardUrl(url)) {
+      continue;
+    }
     return url;
   }
   return null;
@@ -227,7 +245,9 @@ async function readAdvertisedCard(pageUrl: string): Promise<string | null> {
     const page = await fetch(pageUrl, { signal: abort.signal });
     // An error page carries no card, and reading it would spend the same ~69 KB
     // to learn that. The fetch has already warmed what it was going to warm.
-    if (!page.ok) return null;
+    if (!page.ok) {
+      return null;
+    }
     return extractOgImageUrl(await page.text());
   } catch {
     return null;
@@ -258,6 +278,8 @@ export async function prewarmShareCaches(pageUrl: string, fallbackOgImageUrl: st
   // flight; a second request would only queue behind the first.
   const alreadyWarming =
     !!advertised && !!fallbackOgImageUrl && withoutVersionParam(advertised) === withoutVersionParam(fallbackOgImageUrl);
-  if (advertised && !alreadyWarming) await warm(advertised);
+  if (advertised && !alreadyWarming) {
+    await warm(advertised);
+  }
   await backdrop;
 }

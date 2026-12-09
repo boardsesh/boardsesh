@@ -211,7 +211,9 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
   // belongs to another view, so it counts only once it is this view's own.
   const viewMatchCount = viewCount.isPlaceholderData ? undefined : viewCount.data;
   useEffect(() => {
-    if (viewMatchCount !== undefined) setSheetMatchCount(viewMatchCount);
+    if (viewMatchCount !== undefined) {
+      setSheetMatchCount(viewMatchCount);
+    }
   }, [viewMatchCount]);
 
   // The list's query resolves `crossAngleStats` against the flag inside
@@ -221,7 +223,9 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
   const crossAngleStatsFlagOn = useFeatureFlag('cross-angle-stats') === true;
   const fetchPage = useCallback<UsePlaylistActivationOptions['fetchPage']>(
     async ({ page, pageSize, board: activatedBoard, signal }) => {
-      if (signal.aborted) throw createAbortError('Setter playlist navigation was cancelled');
+      if (signal.aborted) {
+        throw createAbortError('Setter playlist navigation was cancelled');
+      }
       // The view on screen, with the grade source and cross-angle stats the
       // list sends, so the drawer swipes and Play next / Play last walk the same rows in
       // the same order.
@@ -236,7 +240,9 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
         boardseshGrades,
       );
       const response = await offlineAwareRequest<SearchClimbsQueryResponse>(SEARCH_CLIMBS, { input });
-      if (signal.aborted) throw createAbortError('Setter playlist navigation was cancelled');
+      if (signal.aborted) {
+        throw createAbortError('Setter playlist navigation was cancelled');
+      }
       return { climbs: toQueueClimbs(response.searchClimbs.climbs), hasMore: response.searchClimbs.hasMore };
     },
     [username, settledView.view, boardseshGrades, crossAngleStatsFlagOn],
@@ -248,7 +254,9 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
   const fetchCachedCount = useFetchCachedSearchClimbsCount();
   const fetchTotal = useCallback<NonNullable<UsePlaylistActivationOptions['fetchTotal']>>(
     async ({ board: activatedBoard, signal }) => {
-      if (signal.aborted) throw createAbortError('Setter playlist count was cancelled');
+      if (signal.aborted) {
+        throw createAbortError('Setter playlist count was cancelled');
+      }
       const pageView = settledView.view;
       const countView = pageView
         ? { ...pageView, selection: { ...pageView.selection, sort: DEFAULT_SETTER_SORT } }
@@ -398,7 +406,9 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
     !query.isError && settledFiltered && settledSelection ? playlistEmptyKind(settledSelection) : null;
   const queriedName = settledSelection?.name ?? '';
   const emptyMessage = useMemo(() => {
-    if (query.isError) return t('authors.loadError');
+    if (query.isError) {
+      return t('authors.loadError');
+    }
     switch (emptyKind) {
       case 'noName':
         return tPlaylists('detail.view.empty.noName', { name: queriedName });

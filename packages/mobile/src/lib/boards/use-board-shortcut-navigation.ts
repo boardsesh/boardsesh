@@ -20,11 +20,15 @@ export function useBoardShortcutNavigation(returnTo: BoardReturnTo, returnAfterF
 
   const browseClimbs = useCallback(() => {
     // Keep loading/error states on the card; browsing requires a restored board.
-    if (activeBoard) router.navigate('/(tabs)/climbs');
+    if (activeBoard) {
+      router.navigate('/(tabs)/climbs');
+    }
   }, [activeBoard, router]);
 
   const openBoardSwitcher = useCallback(() => {
-    if (!activeBoard && !hasNoBoard) return;
+    if (!activeBoard && !hasNoBoard) {
+      return;
+    }
     // A first pick still lands on Climbs: there is nothing to come back to yet.
     router.push({
       pathname: '/boards',

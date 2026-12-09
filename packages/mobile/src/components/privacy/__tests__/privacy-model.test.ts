@@ -59,7 +59,9 @@ function findRow<TKind extends MoreRow['kind']>(
   const row = buildPrivacyModel(input)
     .sections.flatMap((section) => section.rows)
     .find((candidate) => candidate.key === key);
-  if (!row || row.kind !== kind) throw new Error(`no ${kind} row ${key}`);
+  if (!row || row.kind !== kind) {
+    throw new Error(`no ${kind} row ${key}`);
+  }
   return row as Extract<MoreRow, { kind: TKind }>;
 }
 

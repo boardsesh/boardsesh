@@ -22,8 +22,12 @@ export function buildGymAngleUsageRows(stats: GymStats, locale: string): GymAngl
   for (const board of presentGymAngleUsage(stats, locale)) {
     const boardKey = `${scopeKey}:${board.boardUuid}`;
     rows.push({ key: boardKey, kind: 'board', board });
-    for (const angle of board.rows) rows.push({ key: `${boardKey}:${angle.angle}`, kind: 'angle', angle });
-    if (board.unknown) rows.push({ key: `${boardKey}:unknown`, kind: 'unknown', counts: board.unknown });
+    for (const angle of board.rows) {
+      rows.push({ key: `${boardKey}:${angle.angle}`, kind: 'angle', angle });
+    }
+    if (board.unknown) {
+      rows.push({ key: `${boardKey}:unknown`, kind: 'unknown', counts: board.unknown });
+    }
   }
   return rows;
 }

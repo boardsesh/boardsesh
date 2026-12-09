@@ -60,7 +60,9 @@ const RENDERED_EVENT_STATUS = {
 
 /** The URL a report is about, so two different climbs each get their own event. */
 function targetIdentity(target: BoardRouteTarget | null): string {
-  if (!target) return 'unparsed';
+  if (!target) {
+    return 'unparsed';
+  }
   const climbUuid = target.kind === 'climb' || target.kind === 'slug-climb' ? target.climbUuid : '';
   return `${toBoardPath(target)}#${climbUuid}`;
 }
@@ -94,7 +96,9 @@ function useBoardRouteHandoffReporter(target: BoardRouteTarget | null, mode: Boa
   return useCallback(
     (eventStatus: HandoffEventStatus) => {
       const reportKey = `${identity}#${source}#${eventStatus}`;
-      if (reportedRef.current === reportKey) return;
+      if (reportedRef.current === reportKey) {
+        return;
+      }
       reportedRef.current = reportKey;
       track(SHARED_EVENTS.BoardRouteHandoff, { kind, status: eventStatus, source });
     },
@@ -117,9 +121,13 @@ function useBoardQrScanReporter(target: BoardRouteTarget | null, qrMedium: Board
   const landing = target ? toBoardPath(target) : 'unparsed';
   return useCallback(
     (boardType: string | null) => {
-      if (!qrMedium) return;
+      if (!qrMedium) {
+        return;
+      }
       const reportKey = `${landing}#${qrMedium}`;
-      if (reportedRef.current === reportKey) return;
+      if (reportedRef.current === reportKey) {
+        return;
+      }
       reportedRef.current = reportKey;
       trackBoardQrScan(qrMedium, boardType, landing);
     },
@@ -153,7 +161,9 @@ export function BoardRouteRedirect({
   // them to login carrying the path so the climb survives the round trip. On
   // native `buildLoginHrefWithReturn()` is a constant `/auth/login` and this
   // status is unreachable — `RELAXES_ANONYMOUS_ROUTES` is false there.
-  if (status === 'auth-required') return <Redirect href={buildLoginHrefWithReturn()} />;
+  if (status === 'auth-required') {
+    return <Redirect href={buildLoginHrefWithReturn()} />;
+  }
 
   return (
     <View style={styles.container}>
@@ -254,14 +264,18 @@ export function BoardRouteHandoff({
   const renderedStatus = RENDERED_EVENT_STATUS[status as keyof typeof RENDERED_EVENT_STATUS];
   const parsedUrl = target !== null;
   useEffect(() => {
-    if (!renderedStatus) return;
+    if (!renderedStatus) {
+      return;
+    }
     // A parsed URL that fails with no network is not a dead link. The hook
     // watches `onlineManager` and re-resolves when the signal comes back, and
     // that second pass hands off — so reporting here would file a `not_found`
     // for every offline cold open that later succeeds, and count the same open
     // twice once the `resolved` follows it. A URL that didn't parse is a dead
     // end whatever the network is doing.
-    if (renderedStatus === 'not_found' && parsedUrl && !onlineManager.isOnline()) return;
+    if (renderedStatus === 'not_found' && parsedUrl && !onlineManager.isOnline()) {
+      return;
+    }
     report(renderedStatus);
   }, [parsedUrl, renderedStatus, report]);
 

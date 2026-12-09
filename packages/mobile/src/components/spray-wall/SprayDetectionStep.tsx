@@ -36,7 +36,9 @@ export function SprayDetectionStep({
   const delivered = useRef<string | null>(null);
   const detection = query.data;
   useEffect(() => {
-    if (detection?.status !== 'done' || !detection.result || delivered.current === detection.id) return;
+    if (detection?.status !== 'done' || !detection.result || delivered.current === detection.id) {
+      return;
+    }
     delivered.current = detection.id;
     trackSprayEvent(
       sprayWallDetectionFinished({

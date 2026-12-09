@@ -33,15 +33,21 @@ export function useShareLinkAction({
 }: ShareLinkActionOptions): () => void {
   const { showToast } = useToast();
   return useCallback(() => {
-    if (!url) return;
+    if (!url) {
+      return;
+    }
     hapticSelection();
     const share = () => {
       onShare?.();
       // Start the render without delaying the share sheet or the browser's tap permission.
-      if (prewarmOgImageUrl) void prewarmShareCaches(url, prewarmOgImageUrl);
+      if (prewarmOgImageUrl) {
+        void prewarmShareCaches(url, prewarmOgImageUrl);
+      }
       void shareLink({ url, message }).then(
         (result) => {
-          if (result === 'copied') showToast(copiedMessage, 'success');
+          if (result === 'copied') {
+            showToast(copiedMessage, 'success');
+          }
         },
         () => showToast(errorMessage, 'error'),
       );
@@ -52,7 +58,9 @@ export function useShareLinkAction({
     }
     // The preparer reports its own failures; false just means no sheet.
     void prepare().then((ready) => {
-      if (ready) share();
+      if (ready) {
+        share();
+      }
     });
   }, [url, message, copiedMessage, errorMessage, onShare, prewarmOgImageUrl, prepare, showToast]);
 }

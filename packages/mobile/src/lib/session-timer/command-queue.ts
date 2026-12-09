@@ -51,13 +51,17 @@ export function createLatestWinsQueue<Command>(
 
   return {
     push(command) {
-      if (disposed) return;
+      if (disposed) {
+        return;
+      }
       if (inFlight !== null && absorbs?.(inFlight.command, command)) {
         waiting = null;
         return;
       }
       waiting = { command };
-      if (inFlight === null) void drain();
+      if (inFlight === null) {
+        void drain();
+      }
     },
     dispose() {
       disposed = true;

@@ -53,13 +53,17 @@ export function useWallKioskLayout(boardAspectRatio: number | null): WallKioskLa
 
   const onLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    if (width <= 0 || height <= 0) return;
+    if (width <= 0 || height <= 0) {
+      return;
+    }
     if (!settledOnceRef.current) {
       settledOnceRef.current = true;
       setPane({ width, height });
       return;
     }
-    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+    }
     settleTimerRef.current = setTimeout(() => {
       settleTimerRef.current = null;
       setPane((prev) => (prev && prev.width === width && prev.height === height ? prev : { width, height }));
@@ -68,7 +72,9 @@ export function useWallKioskLayout(boardAspectRatio: number | null): WallKioskLa
 
   useEffect(
     () => () => {
-      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      if (settleTimerRef.current) {
+        clearTimeout(settleTimerRef.current);
+      }
     },
     [],
   );
@@ -98,7 +104,9 @@ export function useWallKioskLayout(boardAspectRatio: number | null): WallKioskLa
       contentFloorBand: bandContentFloor(baseType, contentWidth),
       previous: prevRegionRef.current,
     });
-    if (!layout) return { layout: null, typeScale: baseType };
+    if (!layout) {
+      return { layout: null, typeScale: baseType };
+    }
     const chromeExtent = layout.region === 'rail' ? layout.chromeRect.width : layout.chromeRect.height;
     return { layout, typeScale: fitGradeToChrome(baseType, layout.region, chromeExtent) };
   }, [pane, insets, boardAspectRatio]);
@@ -106,7 +114,9 @@ export function useWallKioskLayout(boardAspectRatio: number | null): WallKioskLa
   useEffect(() => {
     // Keep the last resolved region across a transient null (e.g. a board switch
     // briefly nulls the aspect ratio) so region hysteresis isn't lost across it.
-    if (resolved.layout) prevRegionRef.current = { region: resolved.layout.region };
+    if (resolved.layout) {
+      prevRegionRef.current = { region: resolved.layout.region };
+    }
   }, [resolved.layout]);
 
   return { onLayout, layout: resolved.layout, typeScale: resolved.typeScale, pane };

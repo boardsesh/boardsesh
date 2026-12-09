@@ -102,8 +102,12 @@ export function keyboardPhase(
   end: { screenY: number; height: number } | undefined,
   windowHeight: number,
 ): CalibrationPhase {
-  if (event === 'keyboardWillHide' || event === 'keyboardDidHide') return 'down';
-  if (!end || end.height <= 0 || end.screenY >= windowHeight) return 'down';
+  if (event === 'keyboardWillHide' || event === 'keyboardDidHide') {
+    return 'down';
+  }
+  if (!end || end.height <= 0 || end.screenY >= windowHeight) {
+    return 'down';
+  }
   return 'up';
 }
 
@@ -123,7 +127,9 @@ export type CalibrationCandidates = {
  */
 export function calibrationCandidates(readings: CalibrationReadings, windowHeight: number): CalibrationCandidates {
   const { keyboard, column, host, globalProbe, measuredProbe } = readings;
-  if (!keyboard || !column) return { globalProbe: null, hostEndsAtKeyboard: null, hostEndsAtWindowBottom: null };
+  if (!keyboard || !column) {
+    return { globalProbe: null, hostEndsAtKeyboard: null, hostEndsAtWindowBottom: null };
+  }
   const columnBottomInHost = column.y + column.height;
   return {
     globalProbe:
@@ -142,7 +148,9 @@ function formatNumber(value: number | null | undefined): string {
 }
 
 function formatTime(stamp: Stamp | null, keyboardAt: number | null): string {
-  if (!stamp) return '';
+  if (!stamp) {
+    return '';
+  }
   const relative = Math.round(stamp.atMs - (keyboardAt ?? 0));
   return ` @${relative >= 0 ? '+' : ''}${relative}ms`;
 }
@@ -267,7 +275,9 @@ export function SheetKeyboardCalibration({
   }, [columnRef, elapsed, record]);
 
   const scheduleMeasurements = useCallback(() => {
-    for (const timer of timersRef.current) clearTimeout(timer);
+    for (const timer of timersRef.current) {
+      clearTimeout(timer);
+    }
     timersRef.current = CALIBRATION_MEASURE_DELAYS_MS.map((delay) => setTimeout(measure, delay));
   }, [measure]);
 
@@ -291,8 +301,12 @@ export function SheetKeyboardCalibration({
       }),
     );
     return () => {
-      for (const subscription of subscriptions) subscription.remove();
-      for (const timer of timersRef.current) clearTimeout(timer);
+      for (const subscription of subscriptions) {
+        subscription.remove();
+      }
+      for (const timer of timersRef.current) {
+        clearTimeout(timer);
+      }
       timersRef.current = [];
     };
   }, [elapsed, label, scheduleMeasurements]);

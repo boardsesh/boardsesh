@@ -44,7 +44,9 @@ export function SessionLeaderboard({ participants, ticks }: SessionLeaderboardPr
   const hardestByUser = useMemo(() => {
     const best = new Map<string, Hardest>();
     for (const tick of ticks) {
-      if (tick.status === 'attempt') continue;
+      if (tick.status === 'attempt') {
+        continue;
+      }
       const crowdDifficulty = tick.difficulty == null ? resolveCrowdDifficultyId(tick, boardseshActive) : null;
       const difficulty = tick.difficulty ?? crowdDifficulty ?? -1;
       const name =
@@ -52,7 +54,9 @@ export function SessionLeaderboard({ participants, ticks }: SessionLeaderboardPr
           ? (getBoulderGradeById(clampDifficultyId(crowdDifficulty), tick.boardType)?.difficulty_name ?? null)
           : (tick.difficultyName ?? null);
       const prev = best.get(tick.userId);
-      if (!prev || difficulty > prev.difficulty) best.set(tick.userId, { difficulty, name, boardType: tick.boardType });
+      if (!prev || difficulty > prev.difficulty) {
+        best.set(tick.userId, { difficulty, name, boardType: tick.boardType });
+      }
     }
     return best;
   }, [ticks, boardseshActive]);
@@ -62,18 +66,24 @@ export function SessionLeaderboard({ participants, ticks }: SessionLeaderboardPr
       participants
         .map((participant) => ({ participant, hardest: hardestByUser.get(participant.userId) ?? null }))
         .sort((first, second) => {
-          if (second.participant.sends !== first.participant.sends)
+          if (second.participant.sends !== first.participant.sends) {
             return second.participant.sends - first.participant.sends;
-          if (second.participant.flashes !== first.participant.flashes)
+          }
+          if (second.participant.flashes !== first.participant.flashes) {
             return second.participant.flashes - first.participant.flashes;
+          }
           const byHardest = (second.hardest?.difficulty ?? -1) - (first.hardest?.difficulty ?? -1);
-          if (byHardest !== 0) return byHardest;
+          if (byHardest !== 0) {
+            return byHardest;
+          }
           return first.participant.attempts - second.participant.attempts;
         }),
     [participants, hardestByUser],
   );
 
-  if (participants.length <= 1) return null;
+  if (participants.length <= 1) {
+    return null;
+  }
 
   return (
     <View>

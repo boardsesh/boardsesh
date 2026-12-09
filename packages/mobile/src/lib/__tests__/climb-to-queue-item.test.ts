@@ -131,7 +131,9 @@ describe('climbToQueueItem ownership / draft state (#3927)', () => {
     // local item and are not sent, because no queue document can select them
     // while the screenshot fixtures pin those documents. Everything else must
     // still match, read live off both functions.
-    for (const localOnlyField of QUEUE_LOCAL_ONLY_CLIMB_FIELDS) kept.delete(localOnlyField);
+    for (const localOnlyField of QUEUE_LOCAL_ONLY_CLIMB_FIELDS) {
+      kept.delete(localOnlyField);
+    }
 
     expect(kept).toEqual(sent);
   });

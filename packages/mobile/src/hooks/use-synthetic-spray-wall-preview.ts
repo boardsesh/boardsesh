@@ -48,7 +48,9 @@ export function useSyntheticSprayWallPreview(
   );
 
   return useMemo<BoardPreviewClimb>(() => {
-    if (layoutId == null) return { status: 'unavailable', preview: null, climb: null };
+    if (layoutId == null) {
+      return { status: 'unavailable', preview: null, climb: null };
+    }
     // Read for the memo, not used: `getBoardRenderData` keys its own cache on it.
     void sprayToken;
 
@@ -59,7 +61,9 @@ export function useSyntheticSprayWallPreview(
       sizeId,
       setIds: [...SPRAY_SET_IDS],
     });
-    if (!renderData) return { status: 'loading', preview: null, climb: null };
+    if (!renderData) {
+      return { status: 'loading', preview: null, climb: null };
+    }
 
     const sampledIds = new Set(
       samplePreviewHolds(
@@ -72,7 +76,9 @@ export function useSyntheticSprayWallPreview(
     const sampledBottomToTop = renderData.holdsData
       .filter((hold) => sampledIds.has(hold.id))
       .sort((lower, upper) => upper.cy - lower.cy || lower.id - upper.id);
-    if (sampledBottomToTop.length === 0) return { status: 'unavailable', preview: null, climb: null };
+    if (sampledBottomToTop.length === 0) {
+      return { status: 'unavailable', preview: null, climb: null };
+    }
 
     const roles = previewRolesBottomToTop(sampledBottomToTop.length);
     const roleCodes = STATE_TO_PRIMARY_CODE.spray;
@@ -81,7 +87,9 @@ export function useSyntheticSprayWallPreview(
       const state = roles[rank];
       const code = roleCodes[state];
       const stateInfo = code === undefined ? undefined : HOLD_STATE_MAP.spray[code];
-      if (!stateInfo) return;
+      if (!stateInfo) {
+        return;
+      }
       // The encoder reads only `state`; the colours are carried because the type
       // asks for them, with the map's own fallback when a role has no display one.
       litHolds[hold.id] = { state, color: stateInfo.color, displayColor: stateInfo.displayColor ?? stateInfo.color };

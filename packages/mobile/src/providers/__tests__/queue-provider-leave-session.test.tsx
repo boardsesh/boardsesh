@@ -164,14 +164,24 @@ function leaveSessionCalls() {
 }
 
 function operationText(operation: unknown): string {
-  if (typeof operation === 'string') return operation;
-  if (operation == null || typeof operation !== 'object') return '';
+  if (typeof operation === 'string') {
+    return operation;
+  }
+  if (operation == null || typeof operation !== 'object') {
+    return '';
+  }
   const operationRecord = operation as Record<string, unknown>;
-  if (typeof operationRecord.query === 'string') return operationRecord.query;
+  if (typeof operationRecord.query === 'string') {
+    return operationRecord.query;
+  }
   const loc = operationRecord.loc;
-  if (loc == null || typeof loc !== 'object') return '';
+  if (loc == null || typeof loc !== 'object') {
+    return '';
+  }
   const source = (loc as Record<string, unknown>).source;
-  if (source == null || typeof source !== 'object') return '';
+  if (source == null || typeof source !== 'object') {
+    return '';
+  }
   const body = (source as Record<string, unknown>).body;
   return typeof body === 'string' ? body : '';
 }
@@ -276,7 +286,9 @@ describe('QueueProvider clearSession notifyServer', () => {
       // contains 'GetSession' too.
       if (queryText.includes('GetSessionQueueState')) {
         // The first resync hangs (pins the guard true); later resyncs resolve.
-        if (hangNextQueueState) return new Promise<never>(() => {});
+        if (hangNextQueueState) {
+          return new Promise<never>(() => {});
+        }
         return Promise.resolve({ session: { queueState: { queue: [], currentClimbQueueItem: null } } });
       }
       // Cold-start status check keeps the stored session alive (#2683). This
@@ -344,9 +356,12 @@ describe('QueueProvider clearSession notifyServer', () => {
     await waitFor(() => expect(snapshots.at(-1)?.sessionId).toBe('session-1'));
 
     http.request.mockImplementation(async (operation: unknown) => {
-      if (operationText(operation).includes('SessionStatus'))
+      if (operationText(operation).includes('SessionStatus')) {
         return { sessionStatus: 'active', sessionRestoreBoardPath: 'kilter/1/10/1/40' };
-      if (operationText(operation).includes('endSession')) throw new Error('Only the session creator can end this');
+      }
+      if (operationText(operation).includes('endSession')) {
+        throw new Error('Only the session creator can end this');
+      }
       return {};
     });
 

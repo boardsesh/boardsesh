@@ -49,12 +49,16 @@ function WallDisplayKeyScope({
   );
   const handleShortcut = useCallback(
     (event: NativeSyntheticEvent<{ id: string }>) => {
-      if (event.nativeEvent.id === EXIT_SHORTCUT_ID) onExit();
+      if (event.nativeEvent.id === EXIT_SHORTCUT_ID) {
+        onExit();
+      }
     },
     [onExit],
   );
 
-  if (!NativeSprayEditorKeyScope) return <View style={styles.root}>{children}</View>;
+  if (!NativeSprayEditorKeyScope) {
+    return <View style={styles.root}>{children}</View>;
+  }
   // Android's native scope is a LinearLayout that re-lays its direct children in
   // a row; one non-collapsable child that fills it keeps Fabric in charge (#6498,
   // the same wrapper SprayEditorKeyScope uses).
@@ -119,8 +123,11 @@ function WallDisplayScreenComponent() {
   const exit = useCallback(() => {
     // Opened by the old wall link on a cold start, the display can be the only
     // screen in the stack; leave to the app's root then.
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
   }, [router]);
 
   // Scoped to this route's own Settings stack (scoped-navigation.ts), so Back

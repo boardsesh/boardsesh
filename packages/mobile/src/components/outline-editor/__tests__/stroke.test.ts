@@ -183,7 +183,9 @@ describe('buildOutlineRing', () => {
     const stroke = circleBoardPoints(HOLD.cx, HOLD.cy, HOLD.r, 48);
     const result = buildOutlineRing(stroke, HOLD);
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     // Every coordinate lands near the unit circle, because the stroke was drawn
     // at exactly the placement radius.
     for (let index = 0; index < result.outline.length; index += 2) {
@@ -199,7 +201,9 @@ describe('buildOutlineRing', () => {
     const stroke = circleBoardPoints(HOLD.cx, HOLD.cy, HOLD.r * 1.13137, 40);
     const result = buildOutlineRing(stroke, HOLD);
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     for (const value of result.outline) {
       expect(value).toBe(Math.round(value * 10000) / 10000);
     }
@@ -222,7 +226,9 @@ describe('buildOutlineRing', () => {
 
     const result = buildOutlineRing(boardStroke, hold);
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(ringCoversCentre(result.outline)).toBe(true);
     for (let index = 0; index < result.outline.length; index += 2) {
       expect(Math.hypot(result.outline[index], result.outline[index + 1])).toBeCloseTo(1, 1);
@@ -256,7 +262,9 @@ describe('buildOutlineRing', () => {
     const stroke = circleBoardPoints(HOLD.cx, HOLD.cy, HOLD.r, 2000);
     const result = buildOutlineRing(stroke, HOLD);
     expect(result.ok).toBe(true);
-    if (!result.ok) return;
+    if (!result.ok) {
+      return;
+    }
     expect(result.outline.length).toBeLessThanOrEqual(MAX_RING_NUMBERS);
   });
 });
@@ -299,7 +307,9 @@ describe('buildOutlineRing normalisation order', () => {
     for (const pointCount of [12, 48, 200]) {
       const result = buildOutlineRing(circleBoardPoints(HOLD.cx, HOLD.cy, HOLD.r, pointCount), HOLD);
       expect(result.ok).toBe(true);
-      if (!result.ok) return;
+      if (!result.ok) {
+        return;
+      }
       expect(closeRing(roundRing(result.outline, OUTLINE_DECIMALS))).toEqual(result.outline);
     }
   });

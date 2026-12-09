@@ -23,7 +23,9 @@ let lastDriverSerial = 0;
 
 function driverSerialOf(driver: BoardTransitionDriver): number {
   const known = DRIVER_SERIALS.get(driver);
-  if (known !== undefined) return known;
+  if (known !== undefined) {
+    return known;
+  }
   lastDriverSerial += 1;
   DRIVER_SERIALS.set(driver, lastDriverSerial);
   return lastDriverSerial;
@@ -105,7 +107,9 @@ export function useWallSwap(
       // before this runs again never shows a page the pager has left. The GPU
       // board reads no frame outside the swap (`GpuClimbOverlay`).
       if (typeof input === 'number') {
-        if (state.value !== null) state.value = null;
+        if (state.value !== null) {
+          state.value = null;
+        }
         const shown = frame.value;
         if (shown.length !== 4 || shown[0] !== input || shown[1] !== 1 || shown[2] !== 0 || shown[3] !== 1) {
           frame.value = [input, 1, 0, 1];
@@ -115,9 +119,15 @@ export function useWallSwap(
       const previous = state.value !== null && stateDriver.value === driverSerial ? state.value : driver.rest(input);
       const step = driver.step(previous, input);
       state.value = step.state;
-      if (stateDriver.value !== driverSerial) stateDriver.value = driverSerial;
-      if (step.startSwapMs !== null) startClock(swapClock, step.startSwapMs, slowdown);
-      if (step.startSettleMs !== null) startClock(settleClock, step.startSettleMs, slowdown);
+      if (stateDriver.value !== driverSerial) {
+        stateDriver.value = driverSerial;
+      }
+      if (step.startSwapMs !== null) {
+        startClock(swapClock, step.startSwapMs, slowdown);
+      }
+      if (step.startSettleMs !== null) {
+        startClock(settleClock, step.startSettleMs, slowdown);
+      }
       frame.value = step.frame;
     },
     [enabled, driver, driverSerial, slowdown],

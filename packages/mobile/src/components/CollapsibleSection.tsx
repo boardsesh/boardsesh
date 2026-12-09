@@ -161,7 +161,9 @@ function CollapsibleSectionInternal({
   useEffect(() => {
     // Keep the Reanimated side-effect out of the setState updater: StrictMode
     // double-invokes updaters in dev, which would fire withTiming twice.
-    if (!persistKey || persistedExpanded === undefined || persistedExpanded === expanded) return;
+    if (!persistKey || persistedExpanded === undefined || persistedExpanded === expanded) {
+      return;
+    }
     chevronRotation.value = withTiming(persistedExpanded ? 1 : 0, { duration: timing.normal });
     setExpanded(persistedExpanded);
   }, [persistKey, persistedExpanded, expanded, chevronRotation]);
@@ -174,7 +176,9 @@ function CollapsibleSectionInternal({
     }
     // A persisted section ignores resetKey — its remembered state outranks the
     // per-mount default that resetKey would otherwise restore.
-    if (persistKey) return;
+    if (persistKey) {
+      return;
+    }
     setExpanded(defaultExpanded);
     chevronRotation.value = withTiming(defaultExpanded ? 1 : 0, { duration: timing.normal });
   }, [resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -192,7 +196,9 @@ function CollapsibleSectionInternal({
     const next = !expanded;
     hapticSelection();
     chevronRotation.value = withTiming(next ? 1 : 0, { duration: timing.normal });
-    if (persistKey) setSectionExpanded(persistKey, next);
+    if (persistKey) {
+      setSectionExpanded(persistKey, next);
+    }
     setExpanded(next);
     // User-intent signal (distinct from onExpandedChange, which also fires on
     // mount / persisted reconciliation) — lets a host scroll a deliberate expand

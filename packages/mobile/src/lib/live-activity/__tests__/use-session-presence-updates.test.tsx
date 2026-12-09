@@ -132,11 +132,21 @@ describe('session-presence update recovery', () => {
       vi.mocked(updateLiveActivity).mockRejectedValue(new Error('rejected'));
       const { result, refs } = setup();
       await flushUpdate(() => result.current.sendUpdate({ method: 'full', options }));
-      if (change === 'generation') refs.generationRef.current += 1;
-      if (change === 'session') refs.sessionIdRef.current = 'new-session';
-      if (change === 'climb') refs.currentClimbRef.current = { uuid: 'new-item' } as ClimbQueueItem;
-      if (change === 'inactive') refs.isActiveRef.current = false;
-      if (change === 'queue') refs.queueRef.current = [];
+      if (change === 'generation') {
+        refs.generationRef.current += 1;
+      }
+      if (change === 'session') {
+        refs.sessionIdRef.current = 'new-session';
+      }
+      if (change === 'climb') {
+        refs.currentClimbRef.current = { uuid: 'new-item' } as ClimbQueueItem;
+      }
+      if (change === 'inactive') {
+        refs.isActiveRef.current = false;
+      }
+      if (change === 'queue') {
+        refs.queueRef.current = [];
+      }
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1000);
       });

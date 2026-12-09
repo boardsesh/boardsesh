@@ -193,7 +193,9 @@ describe('useWorkoutPreview stages', () => {
 
     // A row refresh in the second block keeps that row in the second block.
     const volumeRow = result.current.items.find((preview) => preview.slot.grade === 15);
-    if (!volumeRow) throw new Error('expected a volume row');
+    if (!volumeRow) {
+      throw new Error('expected a volume row');
+    }
     await act(async () => result.current.refreshSlot(volumeRow.item.uuid));
     await waitFor(() => expect(result.current.refreshingUuids.size).toBe(0));
     expectRunMatchesRows();

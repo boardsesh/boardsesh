@@ -68,18 +68,23 @@ export function BoardAnglePicker({
   // Close an open picker whose board changed, or whose presentation no longer
   // fits the width (a Split View resize between popover and sheet).
   useEffect(() => {
-    if (presentation?.open && (presentation.scope !== scope || presentation.popover !== usesPopover))
+    if (presentation?.open && (presentation.scope !== scope || presentation.popover !== usesPopover)) {
       setPresentation({ ...presentation, open: false });
+    }
   }, [presentation, scope, usesPopover]);
   // Reports closed when the picker closes or unmounts, so a caller never holds a stale "open".
   useEffect(() => {
-    if (!visible || !onOpenChange) return undefined;
+    if (!visible || !onOpenChange) {
+      return undefined;
+    }
     onOpenChange(true);
     return () => onOpenChange(false);
   }, [onOpenChange, visible]);
 
   const open = useCallback(() => {
-    if (!activeBoard || !canAdjust) return;
+    if (!activeBoard || !canAdjust) {
+      return;
+    }
     hapticLight();
     setSelectedAngle(activeBoard.angle);
     setPresentation({ scope, popover: usesPopover, open: true });
@@ -87,17 +92,20 @@ export function BoardAnglePicker({
   const close = useCallback(() => setPresentation((current) => (current ? { ...current, open: false } : current)), []);
   const change = useCallback(
     (angle: number) => {
-      if (!activeBoard || !canAdjust || !visible || currentScope.current !== scope || angle === activeBoard.angle)
+      if (!activeBoard || !canAdjust || !visible || currentScope.current !== scope || angle === activeBoard.angle) {
         return;
+      }
       void setBoardAngle(activeBoard, angle);
     },
     [activeBoard, canAdjust, visible, scope, setBoardAngle],
   );
 
   const trigger = children(open);
-  if (!activeBoard || !canAdjust) return trigger;
+  if (!activeBoard || !canAdjust) {
+    return trigger;
+  }
 
-  if (presentation?.popover ?? usesPopover)
+  if (presentation?.popover ?? usesPopover) {
     return (
       <AnchoredPopover
         visible={visible}
@@ -133,6 +141,7 @@ export function BoardAnglePicker({
         }
       />
     );
+  }
 
   return (
     <>

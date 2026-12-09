@@ -134,16 +134,22 @@ export const BENCHMARKS_UNPINNED_MARKER = '!benchmarks';
  */
 export function fromStoredPinnedChips(stored: readonly unknown[]): PinnableChipKind[] {
   const pins = normalizePinnedChips(stored);
-  if (pins.length === 0) return pins;
+  if (pins.length === 0) {
+    return pins;
+  }
   const savedBeforeRecentPin = !stored.includes('recent') && !stored.includes(RECENT_UNPINNED_MARKER);
   const withRecent: PinnableChipKind[] = savedBeforeRecentPin ? ['recent', ...pins] : pins;
   // Benchmarks became its own chip, pinned by default right after Grade (#2493).
   // A list saved before that gains it there too, or first after Recent when
   // Grade is not pinned, so every climber starts with it.
   const savedBeforeBenchmarksPin = !stored.includes('benchmarks') && !stored.includes(BENCHMARKS_UNPINNED_MARKER);
-  if (!savedBeforeBenchmarksPin) return withRecent;
+  if (!savedBeforeBenchmarksPin) {
+    return withRecent;
+  }
   const anchor = withRecent.includes('grade') ? 'grade' : withRecent.includes('recent') ? 'recent' : null;
-  if (anchor === null) return ['benchmarks', ...withRecent];
+  if (anchor === null) {
+    return ['benchmarks', ...withRecent];
+  }
   return withRecent.flatMap((kind): PinnableChipKind[] => (kind === anchor ? [kind, 'benchmarks'] : [kind]));
 }
 
@@ -169,8 +175,12 @@ export function toStoredPinnedChips(kinds: readonly PinnableChipKind[]): string[
     kinds.includes('tall') && kinds.includes('wide')
       ? kinds.flatMap((kind) => (kind === 'wide' ? [kind, LEGACY_SHAPE_KIND] : [kind]))
       : [...kinds];
-  if (!kinds.includes('recent')) stored.push(RECENT_UNPINNED_MARKER);
-  if (!kinds.includes('benchmarks')) stored.push(BENCHMARKS_UNPINNED_MARKER);
+  if (!kinds.includes('recent')) {
+    stored.push(RECENT_UNPINNED_MARKER);
+  }
+  if (!kinds.includes('benchmarks')) {
+    stored.push(BENCHMARKS_UNPINNED_MARKER);
+  }
   return stored;
 }
 

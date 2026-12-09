@@ -35,13 +35,21 @@ export function listAddToQueueCount({
   renderBoard,
   climbs,
 }: ListAddToQueueCountInput): number | undefined {
-  if (unfilteredCount == null || totalCount === undefined) return undefined;
-  if (fitsBoard) return totalCount;
-  if (hasNextPage || !renderBoard) return undefined;
+  if (unfilteredCount == null || totalCount === undefined) {
+    return undefined;
+  }
+  if (fitsBoard) {
+    return totalCount;
+  }
+  if (hasNextPage || !renderBoard) {
+    return undefined;
+  }
   let addableCount = 0;
   for (const climb of climbs) {
     const resolved = resolvePlaylistClimbRenderBoard(climb, renderBoard);
-    if (resolved && !resolved.incompatible) addableCount += 1;
+    if (resolved && !resolved.incompatible) {
+      addableCount += 1;
+    }
   }
   return addableCount > 0 ? addableCount : undefined;
 }

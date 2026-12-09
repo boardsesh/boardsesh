@@ -25,8 +25,12 @@ export type ReasonProblem = 'tooShort' | 'tooLong';
 
 export function validateReason(reason: string): ReasonProblem | null {
   const trimmedLength = reason.trim().length;
-  if (trimmedLength < REASON_MIN) return 'tooShort';
-  if (trimmedLength > REASON_MAX) return 'tooLong';
+  if (trimmedLength < REASON_MIN) {
+    return 'tooShort';
+  }
+  if (trimmedLength > REASON_MAX) {
+    return 'tooLong';
+  }
   return null;
 }
 
@@ -67,15 +71,21 @@ export function buildReportInput({
   selectedGradeName,
   currentGradeName,
 }: BuildReportInputArgs): BuildReportInputResult {
-  if (validateReason(reason) !== null) return { ok: false, error: 'reason' };
+  if (validateReason(reason) !== null) {
+    return { ok: false, error: 'reason' };
+  }
   const trimmedReason = reason.trim();
 
   if (kind === 'hide') {
     return { ok: true, input: { climbUuid, boardType, angle: null, kind: 'hide', reason: trimmedReason } };
   }
 
-  if (!selectedGradeName) return { ok: false, error: 'noGrade' };
-  if (currentGradeName && selectedGradeName === currentGradeName) return { ok: false, error: 'sameGrade' };
+  if (!selectedGradeName) {
+    return { ok: false, error: 'noGrade' };
+  }
+  if (currentGradeName && selectedGradeName === currentGradeName) {
+    return { ok: false, error: 'sameGrade' };
+  }
 
   return {
     ok: true,
@@ -114,7 +124,9 @@ export function reportToastCopy(
       if (kind === 'grade' && proposal.status === 'approved') {
         return { textI18nKey: 'mobile.report.toast.gradeChanged', params: {} };
       }
-      if (kind === 'grade') return { textI18nKey: 'mobile.report.toast.reportedGrade', params: {} };
+      if (kind === 'grade') {
+        return { textI18nKey: 'mobile.report.toast.reportedGrade', params: {} };
+      }
       return {
         textI18nKey: 'mobile.report.toast.reported',
         params: { current: proposal.weightedUpvotes, required: proposal.requiredUpvotes },

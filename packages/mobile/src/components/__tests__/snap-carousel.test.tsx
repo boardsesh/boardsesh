@@ -35,7 +35,9 @@ vi.mock('@shopify/flash-list', () => ({
     }, []);
     flashList.props = props;
     const ref = props.ref as { current: unknown } | null;
-    if (ref) ref.current = { scrollToIndex: flashList.scrollToIndex, scrollToOffset: flashList.scrollToOffset };
+    if (ref) {
+      ref.current = { scrollToIndex: flashList.scrollToIndex, scrollToOffset: flashList.scrollToOffset };
+    }
     return createElement('div', { 'data-testid': 'list' });
   },
 }));

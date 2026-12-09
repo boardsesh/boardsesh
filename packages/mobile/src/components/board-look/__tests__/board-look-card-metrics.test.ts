@@ -128,7 +128,9 @@ describe('hero sizing', () => {
     // board a 655pt card, taller than an entire iPhone SE.
     for (const aspect of [TALLEST, COMMON, 0.94, LANDSCAPE]) {
       const thumb = resolveHeroThumb({ aspect, windowWidth: PHONE, heightBudget: 460 });
-      if (thumb) expect(thumb.height).toBeLessThanOrEqual(460);
+      if (thumb) {
+        expect(thumb.height).toBeLessThanOrEqual(460);
+      }
     }
   });
 
@@ -186,7 +188,9 @@ describe('centring the chosen card', () => {
   it('keeps a real peek on every board shape, including the extremes', () => {
     for (const aspect of [TALLEST, COMMON, 0.94, LANDSCAPE]) {
       const thumb = resolveHeroThumb({ aspect, windowWidth: PHONE, heightBudget: 500 });
-      if (thumb) expect(neighbourPeek(PHONE, thumb.width)).toBeGreaterThanOrEqual(MIN_PEEK);
+      if (thumb) {
+        expect(neighbourPeek(PHONE, thumb.width)).toBeGreaterThanOrEqual(MIN_PEEK);
+      }
     }
   });
 

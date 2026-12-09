@@ -44,7 +44,9 @@ function parseBluetoothAuthorization(rawAuthorization: unknown): BluetoothAuthor
  */
 export function readBluetoothAuthorization(): BluetoothAuthorization | null {
   const native = boardBleNative;
-  if (!native || typeof native.getBluetoothAuthorization !== 'function') return null;
+  if (!native || typeof native.getBluetoothAuthorization !== 'function') {
+    return null;
+  }
   try {
     return parseBluetoothAuthorization(native.getBluetoothAuthorization());
   } catch {
@@ -89,9 +91,13 @@ export function allowsBluetoothUse(authorization: BluetoothAuthorization | null)
  */
 export async function requestBluetoothAuthorization(): Promise<BluetoothAuthorization | null> {
   const currentAuthorization = readBluetoothAuthorization();
-  if (currentAuthorization !== 'notDetermined') return currentAuthorization;
+  if (currentAuthorization !== 'notDetermined') {
+    return currentAuthorization;
+  }
   const native = boardBleNative;
-  if (!native || typeof native.requestBluetoothAuthorization !== 'function') return currentAuthorization;
+  if (!native || typeof native.requestBluetoothAuthorization !== 'function') {
+    return currentAuthorization;
+  }
   try {
     return parseBluetoothAuthorization(await native.requestBluetoothAuthorization());
   } catch {

@@ -64,7 +64,9 @@ export function placeSectionLayoutRows<Id extends string>(
     const next = rows[index + 1];
     const first = previous === undefined || previous.movable !== row.movable;
     const last = next === undefined || next.movable !== row.movable;
-    if (row.movable) position += 1;
+    if (row.movable) {
+      position += 1;
+    }
     return {
       ...row,
       first,
@@ -114,8 +116,12 @@ function SectionLayoutRowBase<Id extends string>({
   const handleVisibleChange = useCallback((next: boolean) => onVisibleChange(id, next), [id, onVisibleChange]);
   const move = useCallback(
     (direction: SectionMoveDirection) => {
-      if (disabled || !(direction < 0 ? canMoveUp : canMoveDown)) return;
-      if (onMove(id, direction) === false) return;
+      if (disabled || !(direction < 0 ? canMoveUp : canMoveDown)) {
+        return;
+      }
+      if (onMove(id, direction) === false) {
+        return;
+      }
       hapticSelection();
       announceSectionMoved(t, { label, position, movableCount }, direction);
     },

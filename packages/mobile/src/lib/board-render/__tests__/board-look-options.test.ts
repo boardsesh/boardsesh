@@ -179,7 +179,9 @@ describe('buildBoardLookPreviewSettings', () => {
     const previews = buildBoardLookPreviewSettings(BOARD_LOOK_ONBOARDING_OPTIONS, live);
 
     for (const option of BOARD_LOOK_ONBOARDING_OPTIONS) {
-      if (!option.previewSettings) continue;
+      if (!option.previewSettings) {
+        continue;
+      }
       // A climber with role glyphs on must see them in the PREVIEW too, or the
       // card is not showing them what saving it would produce.
       expect(previews.get(option.id)?.boardsesh.roleGlyphs).toBe(true);
@@ -361,7 +363,9 @@ describe('every option signs differently, so no two cards share a PNG', () => {
 describe('the spray look step dimming slider', () => {
   const option = (id: string) => {
     const found = SPRAY_WALL_LOOK_OPTIONS.find((candidate) => candidate.id === id);
-    if (!found) throw new Error(`no spray look option ${id}`);
+    if (!found) {
+      throw new Error(`no spray look option ${id}`);
+    }
     return found;
   };
 
@@ -380,7 +384,9 @@ describe('the spray look step dimming slider', () => {
   it('applies a touched value to every look with a veil, and to what the wall stores', () => {
     const dimmed = withSprayWallDim(SPRAY_WALL_LOOK_OPTIONS, 0.45);
     for (const candidate of dimmed) {
-      if (candidate.id === 'classic') continue;
+      if (candidate.id === 'classic') {
+        continue;
+      }
       expect(sprayWallDimLevel(candidate)).toBe(0.45);
     }
     const stored = boardLookOptionWallDefault('aura-outline', dimmed);

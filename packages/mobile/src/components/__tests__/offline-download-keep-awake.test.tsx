@@ -120,7 +120,9 @@ describe('OfflineDownloadKeepAwake', () => {
     keepAwake.deactivate.mockClear();
 
     act(() => {
-      for (const listener of appState.listeners) listener('background');
+      for (const listener of appState.listeners) {
+        listener('background');
+      }
     });
 
     expect(keepAwake.deactivate).toHaveBeenCalledWith('offline-download');
@@ -148,7 +150,9 @@ describe('OfflineDownloadKeepAwake', () => {
     const rendersBeforeDownload = onRender.mock.calls.length;
 
     act(() => {
-      for (let percent = 0; percent <= 100; percent += 1) noteDownloadProgress(downloadFrame(percent / 100));
+      for (let percent = 0; percent <= 100; percent += 1) {
+        noteDownloadProgress(downloadFrame(percent / 100));
+      }
     });
 
     expect(onRender.mock.calls.length - rendersBeforeDownload).toBe(1);

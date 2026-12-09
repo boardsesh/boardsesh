@@ -51,9 +51,15 @@ function setup(releases: FirmwareRelease[] = [release]) {
   let downloadedRelease = release;
   const io: InstallerIO = {
     readJson: vi.fn(async (url) => {
-      if (url.endsWith('release-manifest.json')) return { manifestVersion: 1, releases };
-      if (url.endsWith('/cfg.json')) return config;
-      if (url.endsWith('/presets.json')) return presets;
+      if (url.endsWith('release-manifest.json')) {
+        return { manifestVersion: 1, releases };
+      }
+      if (url.endsWith('/cfg.json')) {
+        return config;
+      }
+      if (url.endsWith('/presets.json')) {
+        return presets;
+      }
       return uploaded
         ? {
             ...original,
@@ -149,10 +155,18 @@ describe('WLED owner installer', () => {
       const { io, installer } = setup();
       vi.mocked(io.readJson).mockImplementation(async (url) => {
         const uploaded = vi.mocked(io.upload).mock.calls.length > 0;
-        if (url.endsWith('release-manifest.json')) return { manifestVersion: 1, releases: [release] };
-        if (url.endsWith('/cfg.json')) return uploaded ? resized : twoOutputs;
-        if (url.endsWith('/presets.json')) return presets;
-        if (!uploaded) return { ...original, leds: { count: 60 } };
+        if (url.endsWith('release-manifest.json')) {
+          return { manifestVersion: 1, releases: [release] };
+        }
+        if (url.endsWith('/cfg.json')) {
+          return uploaded ? resized : twoOutputs;
+        }
+        if (url.endsWith('/presets.json')) {
+          return presets;
+        }
+        if (!uploaded) {
+          return { ...original, leds: { count: 60 } };
+        }
         return {
           ...original,
           leds: { count: reported },
@@ -174,7 +188,9 @@ describe('WLED owner installer', () => {
         { hw: { led: { total: required, ins: [{ ...output, len: required }] } } },
         expect.anything(),
       );
-      if (reported === required) expect(installer.getSnapshot()).toMatchObject({ stage: 'complete' });
+      if (reported === required) {
+        expect(installer.getSnapshot()).toMatchObject({ stage: 'complete' });
+      }
       // WLED reports a different count: the add-on runs, and the owner sees the difference.
       else {
         expect(installer.getSnapshot()).toMatchObject({ stage: 'interrupted', error: 'preservation' });
@@ -331,10 +347,15 @@ describe('WLED owner installer', () => {
     vi.mocked(io.readJson)
       .mockReset()
       .mockImplementation(async (url) => {
-        if (url.endsWith('release-manifest.json')) return { manifestVersion: 1, releases: [release] };
-        if (url.endsWith('/cfg.json'))
+        if (url.endsWith('release-manifest.json')) {
+          return { manifestVersion: 1, releases: [release] };
+        }
+        if (url.endsWith('/cfg.json')) {
           return vi.mocked(io.upload).mock.calls.length ? { ...config, hw: { led: { pin: 2 } } } : config;
-        if (url.endsWith('/presets.json')) return presets;
+        }
+        if (url.endsWith('/presets.json')) {
+          return presets;
+        }
         return vi.mocked(io.upload).mock.calls.length
           ? {
               ...original,
@@ -379,9 +400,15 @@ describe('WLED owner installer', () => {
     // Changed outside the app; WLED also took the same-network check back on.
     const changed = { ...config, hw: { ...config.hw, led: { count: 1000, pin: 2 } }, ota: { 'same-subnet': true } };
     vi.mocked(io.readJson).mockImplementation(async (url) => {
-      if (url.endsWith('release-manifest.json')) return { manifestVersion: 1, releases: [release] };
-      if (url.endsWith('/cfg.json')) return changed;
-      if (url.endsWith('/presets.json')) return presets;
+      if (url.endsWith('release-manifest.json')) {
+        return { manifestVersion: 1, releases: [release] };
+      }
+      if (url.endsWith('/cfg.json')) {
+        return changed;
+      }
+      if (url.endsWith('/presets.json')) {
+        return presets;
+      }
       return original;
     });
     const identity = {

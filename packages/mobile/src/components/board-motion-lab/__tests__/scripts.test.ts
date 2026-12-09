@@ -16,8 +16,12 @@ function releases(beats: readonly FingerBeat[]): Release[] {
       downAtMs = beat.atMs;
       travel = 0;
     }
-    if (beat.kind === 'move') travel = beat.translationX;
-    if (beat.kind === 'up') found.push({ downAtMs, upAtMs: beat.atMs, travel, velocityX: beat.velocityX });
+    if (beat.kind === 'move') {
+      travel = beat.translationX;
+    }
+    if (beat.kind === 'up') {
+      found.push({ downAtMs, upAtMs: beat.atMs, travel, velocityX: beat.velocityX });
+    }
   }
   return found;
 }
@@ -30,7 +34,9 @@ function commits(script: FingerScript) {
 
 function byId(id: string): FingerScript {
   const found = FINGER_SCRIPTS.find((candidate) => candidate.id === id);
-  if (!found) throw new Error(`no script ${id}`);
+  if (!found) {
+    throw new Error(`no script ${id}`);
+  }
   return found;
 }
 

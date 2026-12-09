@@ -51,7 +51,9 @@ function resolveShareTarget(
   }
 
   const wall = getSprayWall(layoutId);
-  if (!wall?.share) return { path: null, sprayVisibility: null };
+  if (!wall?.share) {
+    return { path: null, sprayVisibility: null };
+  }
   return {
     path: buildSprayClimbSharePath({
       slug: wall.share.slug,
@@ -73,7 +75,9 @@ export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angl
   const { showToast } = useToast();
   return useCallback(async () => {
     // TODO(#7918): enable public links after the runtime-geometry renderer lands.
-    if (!climb || !supportsPublicClimbLinks(boardName)) return;
+    if (!climb || !supportsPublicClimbLinks(boardName)) {
+      return;
+    }
     const { path, sprayVisibility } = resolveShareTarget(climb, { boardName, layoutId, sizeId, setIds, angle });
 
     if (!path) {
@@ -93,6 +97,8 @@ export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angl
     void prewarmShareCaches(url, fallbackOgImageUrl);
 
     const result = await shareLink({ url, message: climb.name });
-    if (result === 'copied') showToast(t('detail.shareSuccess'), 'success');
+    if (result === 'copied') {
+      showToast(t('detail.shareSuccess'), 'success');
+    }
   }, [climb, boardName, layoutId, sizeId, setIds, angle, showToast, t]);
 }

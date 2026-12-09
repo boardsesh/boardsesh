@@ -126,14 +126,20 @@ describe('GPU failure wrapper integration', () => {
       expect(screen.getByTestId('gpu-status').textContent).toBe('loading');
       expect(attempted).not.toHaveBeenCalled();
       await act(async () => {
-        if (order === 'hash-first') hash.resolve(firstHash);
-        else saved.resolve(null);
+        if (order === 'hash-first') {
+          hash.resolve(firstHash);
+        } else {
+          saved.resolve(null);
+        }
       });
       expect(screen.getByTestId('gpu-status').textContent).toBe('loading');
       expect(attempted).not.toHaveBeenCalled();
       await act(async () => {
-        if (order === 'hash-first') saved.resolve(null);
-        else hash.resolve(firstHash);
+        if (order === 'hash-first') {
+          saved.resolve(null);
+        } else {
+          hash.resolve(firstHash);
+        }
       });
       await waitFor(() => expect(attempted).toHaveBeenCalledExactlyOnceWith(firstConfig));
       expect(digest).toHaveBeenCalledExactlyOnceWith('SHA-256', firstConfig);

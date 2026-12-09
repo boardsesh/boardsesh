@@ -26,24 +26,34 @@ export function usePlayDrawerActionsVisibility() {
     // Count a row only when it fits entirely inside the visible viewport. A
     // folded second row must never inflate Share's exposure denominator.
     const rowVisible = (frame: LayoutRectangle | null) => {
-      if (!measured || !frame || frame.height <= 0) return false;
+      if (!measured || !frame || frame.height <= 0) {
+        return false;
+      }
       const top = contentTop + frame.y - offset;
       return top >= viewportTop - 1 && top + frame.height <= viewportBottom + 1;
     };
     const next = { primary: rowVisible(primary), secondary: rowVisible(secondary) };
-    if (next.primary === visibleRef.current.primary && next.secondary === visibleRef.current.secondary) return;
+    if (next.primary === visibleRef.current.primary && next.secondary === visibleRef.current.secondary) {
+      return;
+    }
     visibleRef.current = next;
     setVisible(next);
   }, []);
   const measure = useCallback(() => {
-    if (!viewportRef.current?.measureInWindow || !actionsRef.current?.measureInWindow) return;
+    if (!viewportRef.current?.measureInWindow || !actionsRef.current?.measureInWindow) {
+      return;
+    }
     const generation = ++measurementGeneration.current;
     viewportRef.current.measureInWindow((_left, top, _width, height) => {
-      if (generation !== measurementGeneration.current) return;
+      if (generation !== measurementGeneration.current) {
+        return;
+      }
       frames.current.viewportTop = top;
       frames.current.viewportBottom = top + height;
       actionsRef.current?.measureInWindow((_actionsLeft, actionsTop) => {
-        if (generation !== measurementGeneration.current) return;
+        if (generation !== measurementGeneration.current) {
+          return;
+        }
         frames.current.contentTop = actionsTop + frames.current.offset;
         frames.current.measured = height > 0;
         updateVisibility();
@@ -93,15 +103,21 @@ export function usePlayDrawerActionsExposure({
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') lastExposure.current = null;
+      if (state !== 'active') {
+        lastExposure.current = null;
+      }
       setForeground(state === 'active');
     });
     return () => subscription.remove();
   }, []);
   const signature = JSON.stringify([climbUuid, boardName, layoutId, context]);
   useEffect(() => {
-    if (!visible || !foreground || !climbUuid || context.player_visible_actions === '') return;
-    if (lastExposure.current === signature) return;
+    if (!visible || !foreground || !climbUuid || context.player_visible_actions === '') {
+      return;
+    }
+    if (lastExposure.current === signature) {
+      return;
+    }
     if (capture(SHARED_EVENTS.PlayDrawerActionsShown, { ...context, climbUuid, boardName, layoutId })) {
       lastExposure.current = signature;
     }

@@ -109,7 +109,9 @@ export const FeedbackSheet = memo(function FeedbackSheet({
   const snapPoints = MEDIUM_LARGE_SNAP_POINTS;
 
   const handleSubmit = async () => {
-    if (!canSubmit || submittingRef.current) return;
+    if (!canSubmit || submittingRef.current) {
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
     setSubmitError(null);

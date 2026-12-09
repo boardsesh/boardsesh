@@ -70,7 +70,9 @@ export function nativeBleSupportsBoard(boardName: string | undefined): boolean {
   // An unknown board is never claimed as natively drivable — a caller without
   // a board name gets the safe ble-plx / hidden-controls answer on every
   // binary generation.
-  if (boardName === undefined) return false;
+  if (boardName === undefined) {
+    return false;
+  }
   const supportedBoards = boardBleNative?.nativeBoardControlBoards;
   if (Array.isArray(supportedBoards)) {
     return supportedBoards.includes(boardName);
@@ -158,8 +160,12 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     // (bluetooth-unavailable.ts) to show the blocked copy. An older binary (no
     // authorization surface) reads null and keeps its exact old path.
     let authorization = readBluetoothAuthorization();
-    if (authorization === 'notDetermined') authorization = await requestBluetoothAuthorization();
-    if (!allowsBluetoothUse(authorization)) return false;
+    if (authorization === 'notDetermined') {
+      authorization = await requestBluetoothAuthorization();
+    }
+    if (!allowsBluetoothUse(authorization)) {
+      return false;
+    }
     const result = await native.isAvailable();
     return result.available;
   }
@@ -176,7 +182,9 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     try {
       if (typeof native.prepareBoardConnection === 'function' && typeof native.connectPreparedBoard === 'function') {
         const preparationToken = await native.prepareBoardConnection(options);
-        if (!preparationToken) throw new Error('Native board connection preparation returned no token');
+        if (!preparationToken) {
+          throw new Error('Native board connection preparation returned no token');
+        }
         if (preparationGeneration !== this.preparationGeneration) {
           throw new Error('Board connection preparation superseded');
         }
@@ -196,7 +204,9 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
       }
       this.preparationState = 'ready';
     } catch (error) {
-      if (preparationGeneration === this.preparationGeneration) this.preparationState = 'failed';
+      if (preparationGeneration === this.preparationGeneration) {
+        this.preparationState = 'failed';
+      }
       throw error;
     }
   }
@@ -253,7 +263,9 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     // searching → list. Idempotent: the grace timer, the scan timeout and the
     // picker's "Search for any board" can each call it.
     const endTargetSearch = () => {
-      if (!autoSelecting) return;
+      if (!autoSelecting) {
+        return;
+      }
       autoSelecting = false;
       targetListeners?.onTargetSearchEnded();
     };
@@ -276,7 +288,9 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     const supportsUnfilteredScan = nativeBleSupportsConnectionAdoption();
 
     const scanSubscription = native.addListener('scanResult', (payload: NativeBleScanEvent) => {
-      if (typeof native.startScanWithEvidence === 'function' && payload.scanId !== evidenceCollector.scanId) return;
+      if (typeof native.startScanWithEvidence === 'function' && payload.scanId !== evidenceCollector.scanId) {
+        return;
+      }
       const evidence = evidenceCollector.observe({
         deviceId: payload.device.deviceId,
         localName: typeof native.startScanWithEvidence === 'function' ? payload.localName || undefined : undefined,
@@ -374,8 +388,12 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     } finally {
       // A late advert after a cancel or a pick must not auto-select.
       autoSelecting = false;
-      if (pickerFallbackId) clearTimeout(pickerFallbackId);
-      if (scanTimeoutId) clearTimeout(scanTimeoutId);
+      if (pickerFallbackId) {
+        clearTimeout(pickerFallbackId);
+      }
+      if (scanTimeoutId) {
+        clearTimeout(scanTimeoutId);
+      }
       scanSubscription.remove();
       // Swallow stopScan rejections: a throw here (e.g. Bluetooth toggled off
       // mid-flow) would mask the original error — turning a user-cancel into a
@@ -517,7 +535,9 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     this.disconnectSubscription?.remove();
     this.connectedDeviceId = deviceId;
     this.disconnectSubscription = native.addListener('disconnected', (payload) => {
-      if (payload.deviceId !== deviceId) return;
+      if (payload.deviceId !== deviceId) {
+        return;
+      }
       this.connectedDeviceId = null;
       this.disconnectSubscription?.remove();
       this.disconnectSubscription = null;
@@ -546,7 +566,9 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     // nulled connectedDeviceId), a blind native.disconnect() could cancel a
     // connection that was adopted by a *new* adapter after this one was
     // abandoned. So when we no longer track a device, skip the native call.
-    if (!this.connectedDeviceId) return;
+    if (!this.connectedDeviceId) {
+      return;
+    }
     const native = this.requireNative();
     this.connectedDeviceId = null;
     if (options.keepBoard && typeof native.disconnectKeepingBoard === 'function') {

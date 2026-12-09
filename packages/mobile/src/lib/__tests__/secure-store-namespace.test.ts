@@ -26,17 +26,25 @@ vi.mock('expo-secure-store', () => {
   return {
     AFTER_FIRST_UNLOCK,
     getItemAsync: vi.fn(async (key: string, options?: { keychainService?: string }) => {
-      if (lockedServices.has(serviceOf(options))) throw new Error('User interaction is not allowed.');
+      if (lockedServices.has(serviceOf(options))) {
+        throw new Error('User interaction is not allowed.');
+      }
       return items.get(itemKey(key, options)) ?? null;
     }),
     setItemAsync: vi.fn(async (key: string, value: string, options?: { keychainService?: string }) => {
-      if (writeFailureKeys.has(itemKey(key, options))) throw new Error('write failed');
-      if (lockedServices.has(serviceOf(options))) throw new Error('User interaction is not allowed.');
+      if (writeFailureKeys.has(itemKey(key, options))) {
+        throw new Error('write failed');
+      }
+      if (lockedServices.has(serviceOf(options))) {
+        throw new Error('User interaction is not allowed.');
+      }
       items.set(itemKey(key, options), value);
     }),
     deleteItemAsync: vi.fn(async (key: string, options?: { keychainService?: string }) => {
       // Never throws, exactly like the real module.
-      if (undeletableServices.has(serviceOf(options))) return;
+      if (undeletableServices.has(serviceOf(options))) {
+        return;
+      }
       items.delete(itemKey(key, options));
     }),
     __seed: (service: string, key: string, value: string) => items.set(`${service}::${key}`, value),

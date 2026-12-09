@@ -148,7 +148,9 @@ function createPayloadSignature(fields: PayloadSignatureFields): string {
   // Only the pace is signed, not `routeMode`: the pace changes what Save writes,
   // whereas toggling route mode at one frame changes no field of the payload at
   // all (a single-frame climb always publishes `frames_pace: 0`).
-  if (fields.framesPaceMs !== DEFAULT_PACE_MS) parts.push(`pace:${fields.framesPaceMs}`);
+  if (fields.framesPaceMs !== DEFAULT_PACE_MS) {
+    parts.push(`pace:${fields.framesPaceMs}`);
+  }
   return parts.join(SIGNATURE_SEPARATOR);
 }
 
@@ -159,7 +161,9 @@ function createPayloadSignature(fields: PayloadSignatureFields): string {
  * Dropping the part keeps such a draft unedited.
  */
 export function withoutStoredGrade(signature: string | undefined): string | undefined {
-  if (signature === undefined) return undefined;
+  if (signature === undefined) {
+    return undefined;
+  }
   return signature.replace(new RegExp(`${SIGNATURE_SEPARATOR}grade:\\d+$`), '');
 }
 
@@ -174,10 +178,14 @@ export function withoutStoredGrade(signature: string | undefined): string | unde
  * a hand-edited deep link is not (#3804 is the same lesson one route over).
  */
 export function parseForkCharacteristics(serialized: string | undefined): string[] | null {
-  if (!serialized) return null;
+  if (!serialized) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(serialized);
-    if (!Array.isArray(parsed)) return null;
+    if (!Array.isArray(parsed)) {
+      return null;
+    }
     return parsed.filter((token): token is string => typeof token === 'string');
   } catch {
     return null;
@@ -185,10 +193,14 @@ export function parseForkCharacteristics(serialized: string | undefined): string
 }
 
 function parseSavedClimbSnapshot(serialized: string | undefined): SavedClimbSnapshot | null {
-  if (!serialized) return null;
+  if (!serialized) {
+    return null;
+  }
   try {
     const parsed = JSON.parse(serialized) as Partial<SavedClimbSnapshot>;
-    if (typeof parsed?.uuid !== 'string' || typeof parsed?.boardType !== 'string') return null;
+    if (typeof parsed?.uuid !== 'string' || typeof parsed?.boardType !== 'string') {
+      return null;
+    }
     return {
       uuid: parsed.uuid,
       controllerRouteUuid: typeof parsed.controllerRouteUuid === 'string' ? parsed.controllerRouteUuid : null,
@@ -260,7 +272,9 @@ function buildProvisionalCharacteristics(
   let characteristics = buildToggleableCharacteristics(noKickboard, campus) ?? [];
   characteristics = withCharacteristic(characteristics, CLIMB_CHARACTERISTICS.NO_MATCH, noMatch);
   characteristics = withCharacteristic(characteristics, CLIMB_CHARACTERISTICS.ANY_FEET, anyFeet);
-  if (characteristics.length > 0) return characteristics;
+  if (characteristics.length > 0) {
+    return characteristics;
+  }
   return rulesAlwaysKnown ? [] : null;
 }
 
@@ -328,7 +342,9 @@ export function useCreateClimbScreen({
   // Maintenance publishes new hold targets without replacing this authoring
   // session. Missing painted ids are retained until the setter acknowledges them.
   const availableHoldIds = useMemo(() => {
-    if (board.boardName !== SPRAY_BOARD_NAME) return undefined;
+    if (board.boardName !== SPRAY_BOARD_NAME) {
+      return undefined;
+    }
     const wall = getSprayWall(board.layoutId);
     return wall ? new Set(wall.holds.map((hold) => hold.id)) : undefined;
   }, [board.boardName, board.layoutId, sprayWallToken]);
@@ -382,8 +398,12 @@ export function useCreateClimbScreen({
   // characteristics array at all, where the description is the only signal there
   // is.
   const [noMatch, setNoMatch] = useState(() => {
-    if (!isForking) return false;
-    if (seededForkCharacteristics) return isNoMatch(seededForkCharacteristics);
+    if (!isForking) {
+      return false;
+    }
+    if (seededForkCharacteristics) {
+      return isNoMatch(seededForkCharacteristics);
+    }
     return usesNoMatchDescription && forkDescription ? isNoMatchClimb(forkDescription) : false;
   });
   // A remix now carries every supported rule across (#4832). An absent
@@ -409,8 +429,12 @@ export function useCreateClimbScreen({
   // the paint it was seeded with. A catalogue board keeps its closed default,
   // exactly as before.
   const [anyFeet, setAnyFeetState] = useState(() => {
-    if (seededForkCharacteristics) return isAnyFeet(seededForkCharacteristics);
-    if (isForking) return defaultAnyFeet(board.boardName) && !hasFootHolds(initialFrames?.[0] ?? {});
+    if (seededForkCharacteristics) {
+      return isAnyFeet(seededForkCharacteristics);
+    }
+    if (isForking) {
+      return defaultAnyFeet(board.boardName) && !hasFootHolds(initialFrames?.[0] ?? {});
+    }
     return defaultAnyFeet(board.boardName);
   });
   // Where "Save as draft" starts. Off on a spray wall, where Save publishes
@@ -458,7 +482,9 @@ export function useCreateClimbScreen({
   // both.
   const setCampus = useCallback((next: boolean) => {
     setCampusState(next);
-    if (next) setAnyFeetState(false);
+    if (next) {
+      setAnyFeetState(false);
+    }
   }, []);
   // Guarded, not just hidden: the row's MoonBoard method is authoritative and
   // this editor cannot change it, so "any feet" must be unreachable while the
@@ -466,9 +492,13 @@ export function useCreateClimbScreen({
   // through the switch.
   const setAnyFeet = useCallback(
     (next: boolean) => {
-      if (next && footlessMethod) return;
+      if (next && footlessMethod) {
+        return;
+      }
       setAnyFeetState(next);
-      if (next) setCampusState(false);
+      if (next) {
+        setCampusState(false);
+      }
     },
     [footlessMethod],
   );
@@ -476,7 +506,9 @@ export function useCreateClimbScreen({
   // A footless method arriving after the toggle was already on (the edit fetch
   // resolves asynchronously) has to win for the same reason.
   useEffect(() => {
-    if (footlessMethod) setAnyFeetState(false);
+    if (footlessMethod) {
+      setAnyFeetState(false);
+    }
   }, [footlessMethod]);
 
   // Marking a foot hold and turning "any feet" on answer the same question, so on
@@ -492,7 +524,9 @@ export function useCreateClimbScreen({
   const campusRef = useRef(campus);
   campusRef.current = campus;
   useEffect(() => {
-    if (!feetFollowPaint) return;
+    if (!feetFollowPaint) {
+      return;
+    }
     const hasFeet = hasFootHolds(litUpHoldsMap);
     const previousHasFeet = previousHasFeetRef.current;
     previousHasFeetRef.current = hasFeet;
@@ -502,7 +536,9 @@ export function useCreateClimbScreen({
   const [savedClimb, setSavedClimb] = useState<SavedClimbSnapshot | null>(null);
   const savedClimbUuid = savedClimb?.uuid;
   useEffect(() => {
-    if (board.boardName !== 'spray' || !savedClimbUuid) return;
+    if (board.boardName !== 'spray' || !savedClimbUuid) {
+      return;
+    }
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
     void Promise.all([
@@ -513,7 +549,9 @@ export function useCreateClimbScreen({
       .then(([database, engine, delivery]) => {
         const refresh = async () => {
           const db = database.getDatabaseHandle();
-          if (!db || cancelled) return;
+          if (!db || cancelled) {
+            return;
+          }
           const pending = await engine.getLatestClimbMutationKey(db, 'spray', savedClimbUuid);
           const canonical = await db.getFirstAsync<{
             created_at: string | null;
@@ -522,7 +560,9 @@ export function useCreateClimbScreen({
           }>("SELECT created_at, published_at, is_draft FROM board_climbs WHERE uuid = ? AND board_type = 'spray'", [
             savedClimbUuid,
           ]);
-          if (cancelled) return;
+          if (cancelled) {
+            return;
+          }
           setSavedClimb((previous) =>
             previous?.uuid !== savedClimbUuid
               ? previous
@@ -539,9 +579,13 @@ export function useCreateClimbScreen({
                 },
           );
         };
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         unsubscribe = delivery.subscribeMutationDelivery((event) => {
-          if (event.tableName === 'board_climbs') void refresh().catch(() => undefined);
+          if (event.tableName === 'board_climbs') {
+            void refresh().catch(() => undefined);
+          }
         });
         return refresh();
       })
@@ -576,7 +620,9 @@ export function useCreateClimbScreen({
 
   useEffect(() => {
     setSelectedBrush((currentBrush) => {
-      if (currentBrush === 'OFF') return currentBrush;
+      if (currentBrush === 'OFF') {
+        return currentBrush;
+      }
       const supportedRoles = getPaintRoles(board.boardName);
       return supportedRoles.includes(currentBrush) ? currentBrush : (supportedRoles[0] ?? 'HAND');
     });
@@ -598,8 +644,12 @@ export function useCreateClimbScreen({
   //   edit → `edit:<boardType>:<uuid>`   (reopening that climb finds it)
   //   fork → `fork:<boardKey>`           (a plain-new mount falls back to it)
   const autosaveSlotKey = useMemo(() => {
-    if (isEditing && editClimbUuid) return createClimbEditDraftKey(board.boardName, editClimbUuid);
-    if (isForking) return createClimbForkDraftKey(draftKey);
+    if (isEditing && editClimbUuid) {
+      return createClimbEditDraftKey(board.boardName, editClimbUuid);
+    }
+    if (isForking) {
+      return createClimbForkDraftKey(draftKey);
+    }
     return draftKey;
   }, [isEditing, editClimbUuid, isForking, board.boardName, draftKey]);
 
@@ -612,18 +662,24 @@ export function useCreateClimbScreen({
   // Stable provisional queue-item uuid for an unsaved WIP, so re-tapping "Set as
   // active" updates the same queue slot instead of appending a new item each tap.
   const previewUuidRef = useRef<string | null>(null);
-  if (!previewUuidRef.current) previewUuidRef.current = randomUUID();
+  if (!previewUuidRef.current) {
+    previewUuidRef.current = randomUUID();
+  }
   // Tracked so the just-saved confirmation timer is cleared on unmount.
   const justSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
   const markRestored = useCallback(() => {
     restoredRef.current = true;
-    if (mountedRef.current) setRestoreEpoch((epoch) => epoch + 1);
+    if (mountedRef.current) {
+      setRestoreEpoch((epoch) => epoch + 1);
+    }
   }, []);
   useEffect(
     () => () => {
       mountedRef.current = false;
-      if (justSavedTimerRef.current) clearTimeout(justSavedTimerRef.current);
+      if (justSavedTimerRef.current) {
+        clearTimeout(justSavedTimerRef.current);
+      }
     },
     [],
   );
@@ -642,9 +698,13 @@ export function useCreateClimbScreen({
   // identity is `editClimbUuid` (you're editing one row across any angle).
   const lastAngleRef = useRef(board.angle);
   useEffect(() => {
-    if (lastAngleRef.current === board.angle) return;
+    if (lastAngleRef.current === board.angle) {
+      return;
+    }
     lastAngleRef.current = board.angle;
-    if (isEditing) return;
+    if (isEditing) {
+      return;
+    }
     // Fresh authoring context at the new angle: drop the saved-row link so the
     // next Save creates a new climb, clear any stale duplicate banner, and mint
     // a new preview uuid so Set Active pushes an independent queue item.
@@ -754,7 +814,9 @@ export function useCreateClimbScreen({
           setEditFailureRestoreState('empty');
           return;
         }
-        if (payloadSignatureRef.current === signatureBeforeRestore) applyStoredDraft(storedDraft);
+        if (payloadSignatureRef.current === signatureBeforeRestore) {
+          applyStoredDraft(storedDraft);
+        }
         const restoredSavedClimb = parseSavedClimbSnapshot(storedDraft.savedClimbJson) ?? {
           uuid: editClimbUuid,
           boardType: board.boardName,
@@ -779,7 +841,9 @@ export function useCreateClimbScreen({
   }, [isEditing, editClimbUuid, editClimbFailed, board.boardName, applyStoredDraft, markRestored]);
 
   useEffect(() => {
-    if (!editClimb || editSizeMismatch || editSeededRef.current || editFailureRestoreState === 'loading') return;
+    if (!editClimb || editSizeMismatch || editSeededRef.current || editFailureRestoreState === 'loading') {
+      return;
+    }
     editSeededRef.current = true;
     const serverFrames = buildInitialFrames(editClimb.frames, board.boardName);
     const serverDescription = usesNoMatchDescription
@@ -892,7 +956,9 @@ export function useCreateClimbScreen({
   useEffect(() => {
     // Edit mode restores inside the seed effect above; forks seed from source.
     if (isEditing || skipRestoreRef.current) {
-      if (!isEditing) markRestored();
+      if (!isEditing) {
+        markRestored();
+      }
       return;
     }
     let cancelled = false;
@@ -917,7 +983,9 @@ export function useCreateClimbScreen({
             }
           }
         }
-        if (cancelled || !draft) return;
+        if (cancelled || !draft) {
+          return;
+        }
         applyStoredDraft(draft);
         // Re-attach the server row this working copy belongs to, so the next Save
         // UPDATES that climb instead of creating a duplicate in Open drafts.
@@ -931,7 +999,9 @@ export function useCreateClimbScreen({
         // Storage failure leaves the editor empty but must not disable autosave
         // for the rest of the session.
       } finally {
-        if (!cancelled) markRestored();
+        if (!cancelled) {
+          markRestored();
+        }
       }
     })();
     return () => {
@@ -1143,7 +1213,9 @@ export function useCreateClimbScreen({
     // Mirrors the reducer's own `length <= 1` refusal. The button is disabled
     // there, but a counter that ticks for a delete that did not happen would
     // announce a phantom one.
-    if (frameCount <= 1) return;
+    if (frameCount <= 1) {
+      return;
+    }
     // Stop the clock first. Delete used to be two taps deep in a menu; it is one
     // tap beside the strip now, and while playback runs the active index moves
     // on its own — so the frame that went would be whichever the clock had
@@ -1217,7 +1289,9 @@ export function useCreateClimbScreen({
     // so an edit session still leaves its row in Open drafts.
     try {
       await discardAutosaveSlot();
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       setPendingNewClimb(false);
       resetHolds();
       lastPaintRef.current = null;
@@ -1249,7 +1323,9 @@ export function useCreateClimbScreen({
       // and the confirmation intact, so no new climb started and nothing keyed
       // on this should move.
       setBlankClimbEpoch((epoch) => epoch + 1);
-      if (isEditing || isForking) onStartedNewClimb?.();
+      if (isEditing || isForking) {
+        onStartedNewClimb?.();
+      }
     } catch {
       // Keep the editor and confirmation intact when storage cannot retire the
       // slot. Resetting anyway would let that supposedly abandoned work restore
@@ -1261,7 +1337,9 @@ export function useCreateClimbScreen({
   }, [resetHolds, discardAutosaveSlot, isEditing, isForking, onStartedNewClimb, reclaimWall, board.boardName]);
 
   const confirmNewClimb = useCallback(() => {
-    if (saveInFlightRef.current || startNewInFlightRef.current || !boardVisibilityRef.current(board)) return;
+    if (saveInFlightRef.current || startNewInFlightRef.current || !boardVisibilityRef.current(board)) {
+      return;
+    }
     startNewInFlightRef.current = true;
     void resetToBlankClimb();
   }, [resetToBlankClimb]);
@@ -1275,7 +1353,9 @@ export function useCreateClimbScreen({
    * button doing nothing at all. See InlineConfirmBanner.
    */
   const handleNewClimb = useCallback(() => {
-    if (saveInFlightRef.current || startNewInFlightRef.current) return;
+    if (saveInFlightRef.current || startNewInFlightRef.current) {
+      return;
+    }
     if (hasContent && (savedClimb == null || hasUnsavedEdits)) {
       setPendingNewClimb(true);
       return;
@@ -1431,7 +1511,9 @@ export function useCreateClimbScreen({
 
   const prepareControlClimb = useCallback(() => {
     const framesString = generateFramesString();
-    if (!framesString) return null;
+    if (!framesString) {
+      return null;
+    }
     const uuid = savedClimb?.uuid ?? previewUuidRef.current ?? randomUUID();
     return buildProvisionalClimb(uuid, framesString);
   }, [generateFramesString, savedClimb, buildProvisionalClimb]);
@@ -1466,10 +1548,18 @@ export function useCreateClimbScreen({
   const canUpdate = computeCanUpdate(savedClimb, board.boardName);
 
   const saveState: SaveButtonState = useMemo(() => {
-    if (!isAuthenticated) return 'login';
-    if (isSaving) return 'saving';
-    if (justSaved) return 'justSaved';
-    if (editLocked) return 'editLocked';
+    if (!isAuthenticated) {
+      return 'login';
+    }
+    if (isSaving) {
+      return 'saving';
+    }
+    if (justSaved) {
+      return 'justSaved';
+    }
+    if (editLocked) {
+      return 'editLocked';
+    }
     return 'ready';
   }, [isAuthenticated, isSaving, justSaved, editLocked]);
 
@@ -1536,19 +1626,27 @@ export function useCreateClimbScreen({
   // Same test as the Save gate: whitespace alone does not answer the hint.
   const nameFilled = name.trim() !== '';
   useEffect(() => {
-    if (nameFilled) setNameMissingTick(0);
+    if (nameFilled) {
+      setNameMissingTick(0);
+    }
   }, [name, nameFilled]);
 
   const handleSave = useCallback(async () => {
-    if (saveInFlightRef.current || startNewInFlightRef.current) return;
+    if (saveInFlightRef.current || startNewInFlightRef.current) {
+      return;
+    }
     if (!isAuthenticated) {
       router.push('/auth/login');
       return;
     }
-    if (editLocked) return;
+    if (editLocked) {
+      return;
+    }
     // Drafts stay cheap; publishing needs a start and a finish. No grade: on a
     // spray wall the first ascent grades the climb (#5971).
-    if (isDraft ? !canSave : !canPublish) return;
+    if (isDraft ? !canSave : !canPublish) {
+      return;
+    }
     if (name.trim() === '') {
       requestFocusName();
       return;
@@ -1595,7 +1693,9 @@ export function useCreateClimbScreen({
       if ((pendingClimbUuid && !savedClimb) || board.boardName === 'quantum') {
         await persistAutosaveSlot({ ...autosaveDraftRef.current, pendingClimbUuid });
       }
-      if (!boardVisibilityRef.current(board)) return;
+      if (!boardVisibilityRef.current(board)) {
+        return;
+      }
       if (canUpdate && savedClimb) {
         const result = await updateClimb({
           uuid: savedClimb.uuid,
@@ -1731,8 +1831,12 @@ export function useCreateClimbScreen({
       );
       // A publish is commit-and-done — dismiss the drawer so the toast shows
       // over the climbs list (drafts stay open so you can keep editing).
-      if (!isDraft) onPublished?.();
-      if (justSavedTimerRef.current) clearTimeout(justSavedTimerRef.current);
+      if (!isDraft) {
+        onPublished?.();
+      }
+      if (justSavedTimerRef.current) {
+        clearTimeout(justSavedTimerRef.current);
+      }
       justSavedTimerRef.current = setTimeout(() => setJustSaved(false), JUST_SAVED_MS);
     } catch (err) {
       // Web emits only `{ boardLayout }` for this event (create-climb-form.tsx);
@@ -1762,7 +1866,9 @@ export function useCreateClimbScreen({
         // The wall was archived since this device last read it: say so, and re-read the wall so the editor's entry
         // points and the board sheet catch up.
         const wallRefusal = board.boardName === SPRAY_BOARD_NAME ? sprayWallLifecycleRefusal(err) : null;
-        if (sprayWallRefusalMeansStaleWall(wallRefusal)) refreshSprayWall(board.layoutId);
+        if (sprayWallRefusalMeansStaleWall(wallRefusal)) {
+          refreshSprayWall(board.layoutId);
+        }
         showToast(
           refusal
             ? climbEditRefusalMessage(refusal, t)
@@ -1822,7 +1928,9 @@ export function useCreateClimbScreen({
   // comma, which `getWoodsBluetoothPacket` rejects outright.
   const supportsMultiFrame = boardCapabilities.multiFrameClimbs;
   const guardedDuplicateFrame = useCallback(() => {
-    if (!supportsMultiFrame) return;
+    if (!supportsMultiFrame) {
+      return;
+    }
     handleDuplicateFrame();
   }, [supportsMultiFrame, handleDuplicateFrame]);
 
@@ -1832,7 +1940,9 @@ export function useCreateClimbScreen({
   // switch that silently mutates the climb is a surprise, and the tool it
   // reveals is one tap away.
   const enterRouteMode = useCallback(() => {
-    if (!supportsMultiFrame) return;
+    if (!supportsMultiFrame) {
+      return;
+    }
     setRouteMode(true);
   }, [supportsMultiFrame]);
 
@@ -1843,7 +1953,9 @@ export function useCreateClimbScreen({
   // path, so the menu row stays visible and disabled rather than doing either.
   const canLeaveRouteMode = frameCount === 1;
   const leaveRouteMode = useCallback(() => {
-    if (frameCount > 1) return;
+    if (frameCount > 1) {
+      return;
+    }
     setRouteMode(false);
   }, [frameCount]);
 
@@ -1867,7 +1979,9 @@ export function useCreateClimbScreen({
   dismissNoticeRef.current = { hasContent, hasSavedClimb: savedClimb != null, localPersistenceAvailable };
   const notifyDraftKeptOnDismiss = useCallback(() => {
     const notice = dismissNoticeRef.current;
-    if (!notice.hasContent || notice.hasSavedClimb || !notice.localPersistenceAvailable) return;
+    if (!notice.hasContent || notice.hasSavedClimb || !notice.localPersistenceAvailable) {
+      return;
+    }
     showToast(t('mobile.create.autosave.keptToast'), 'info');
   }, [showToast, t]);
 

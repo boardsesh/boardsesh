@@ -64,7 +64,9 @@ export function ZoomableTnutMarker({
   }, [seedKey]);
 
   const commit = useCallback(() => {
-    if (!mounted.current) return;
+    if (!mounted.current) {
+      return;
+    }
     const { photo: currentPhoto, onChange: change } = callbacks.current;
     change(corners.value.map(([x, y]) => [x * currentPhoto.width, y * currentPhoto.height]));
   }, [corners]);
@@ -88,7 +90,9 @@ export function ZoomableTnutMarker({
         const y = cornerScreenCoordinate(corners.value[corner][1], height, zoom.value, panY.value);
         path += `${path ? 'L' : 'M'}${x} ${y}`;
       }
-      if (active.length === 4) path += 'Z';
+      if (active.length === 4) {
+        path += 'Z';
+      }
     }
     return {
       d: path,
@@ -220,10 +224,14 @@ function ZoomCorner({
           moved.value = false;
           active.value = true;
           interactions.value++;
-          if (interactions.value === 1) runOnJS(reportInteraction)(true);
+          if (interactions.value === 1) {
+            runOnJS(reportInteraction)(true);
+          }
         })
         .onUpdate((event) => {
-          if (isPinching.value) return;
+          if (isPinching.value) {
+            return;
+          }
           const next: Quad = corners.value.map(([x, y]) => [x, y]);
           next[corner] = [
             draggedCornerCoordinate(startX.value, event.translationX, width, zoom.value),
@@ -233,12 +241,18 @@ function ZoomCorner({
           moved.value = true;
         })
         .onFinalize(() => {
-          if (!active.value) return;
+          if (!active.value) {
+            return;
+          }
           // Persist the last visible drag even if a second finger transitions into a pinch.
-          if (moved.value) runOnJS(commit)();
+          if (moved.value) {
+            runOnJS(commit)();
+          }
           active.value = false;
           interactions.value--;
-          if (interactions.value === 0) runOnJS(reportInteraction)(false);
+          if (interactions.value === 0) {
+            runOnJS(reportInteraction)(false);
+          }
         }),
     [
       handleRef,

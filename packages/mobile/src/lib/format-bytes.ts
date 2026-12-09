@@ -33,11 +33,19 @@ export function formatBytes(bytes: number, locale: string): string {
   // (if odd) artifact size and falls through to the "0 B" branch on its own, which
   // keeps this in step with estimateScopeDownload treating `bytes: 0` as a real
   // estimate rather than a miss.
-  if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return '0 B';
+  }
   // Whole units below GB: sub-MB precision is noise next to a "download this?"
   // decision, and it keeps the decimal separator out of the common case.
-  if (bytes >= GB) return `${localized(bytes / GB, 1, locale)} GB`;
-  if (bytes >= MB) return `${localized(Math.round(bytes / MB), 0, locale)} MB`;
-  if (bytes >= KB) return `${localized(Math.round(bytes / KB), 0, locale)} KB`;
+  if (bytes >= GB) {
+    return `${localized(bytes / GB, 1, locale)} GB`;
+  }
+  if (bytes >= MB) {
+    return `${localized(Math.round(bytes / MB), 0, locale)} MB`;
+  }
+  if (bytes >= KB) {
+    return `${localized(Math.round(bytes / KB), 0, locale)} KB`;
+  }
   return `${localized(bytes, 0, locale)} B`;
 }

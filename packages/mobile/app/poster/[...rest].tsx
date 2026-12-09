@@ -28,7 +28,9 @@ export default function PosterLinkRoute() {
   const openedUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!launchHoldReleased || openedUrlRef.current === posterUrl) return;
+    if (!launchHoldReleased || openedUrlRef.current === posterUrl) {
+      return;
+    }
     openedUrlRef.current = posterUrl;
     // Browser first: Android does not reliably present it after a replace has
     // started moving the stack.

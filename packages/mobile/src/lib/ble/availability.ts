@@ -20,10 +20,16 @@ function isTransientBleState(state: State): boolean {
 
 export async function waitForBlePoweredOn(timeoutMs = DEFAULT_BLE_POWERED_ON_TIMEOUT_MS): Promise<boolean> {
   const transport = bluetoothTransport();
-  if (transport) return transport.waitForPoweredOn(timeoutMs);
+  if (transport) {
+    return transport.waitForPoweredOn(timeoutMs);
+  }
   let authorization = readBluetoothAuthorization();
-  if (authorization === 'notDetermined') authorization = await requestBluetoothAuthorization();
-  if (!allowsBluetoothUse(authorization)) return false;
+  if (authorization === 'notDetermined') {
+    authorization = await requestBluetoothAuthorization();
+  }
+  if (!allowsBluetoothUse(authorization)) {
+    return false;
+  }
 
   let currentState: State;
   try {
@@ -47,7 +53,9 @@ export async function waitForBlePoweredOn(timeoutMs = DEFAULT_BLE_POWERED_ON_TIM
     let removeAfterSubscribe = false;
 
     const finish = (available: boolean) => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       cancelTimeout?.();
       if (subscription) {

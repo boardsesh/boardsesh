@@ -50,13 +50,19 @@ import {
 // analytics init.
 export function registerMobileUserAgent(client: Pick<PostHog, 'register'>): void {
   const userAgent = resolveAnalyticsUserAgent();
-  if (!userAgent) return;
+  if (!userAgent) {
+    return;
+  }
   try {
     void Promise.resolve(client.register({ $raw_user_agent: userAgent })).catch((error: unknown) => {
-      if (__DEV__) console.warn('[analytics] failed to register $raw_user_agent super property', error);
+      if (__DEV__) {
+        console.warn('[analytics] failed to register $raw_user_agent super property', error);
+      }
     });
   } catch (error) {
-    if (__DEV__) console.warn('[analytics] failed to register $raw_user_agent super property', error);
+    if (__DEV__) {
+      console.warn('[analytics] failed to register $raw_user_agent super property', error);
+    }
   }
 }
 
@@ -70,10 +76,14 @@ export function registerMobileUserAgent(client: Pick<PostHog, 'register'>): void
 export function registerAppEnvironment(client: Pick<PostHog, 'register'>): void {
   try {
     void Promise.resolve(client.register({ environment: resolveAppEnvironment() })).catch((error: unknown) => {
-      if (__DEV__) console.warn('[analytics] failed to register environment super property', error);
+      if (__DEV__) {
+        console.warn('[analytics] failed to register environment super property', error);
+      }
     });
   } catch (error) {
-    if (__DEV__) console.warn('[analytics] failed to register environment super property', error);
+    if (__DEV__) {
+      console.warn('[analytics] failed to register environment super property', error);
+    }
   }
 }
 
@@ -107,13 +117,19 @@ const flagRequestDeduplicators = new WeakMap<PostHog, ReturnType<typeof createFe
 let initializingIdentity = false;
 
 subscribeConsent(() => {
-  if (isProductAnalyticsGranted()) return;
-  for (const request of captureRequests) request.abort();
+  if (isProductAnalyticsGranted()) {
+    return;
+  }
+  for (const request of captureRequests) {
+    request.abort();
+  }
   captureRequests.clear();
 });
 
 function throwIfFlagRequestAborted(signal: AbortSignal | undefined): void {
-  if (!signal?.aborted) return;
+  if (!signal?.aborted) {
+    return;
+  }
   const error = new Error('PostHog flag request aborted');
   error.name = 'AbortError';
   throw error;
@@ -131,7 +147,9 @@ export class ConsentPostHog extends PostHog {
         property as Record<string, unknown>,
         super.getPersistedProperty<Record<string, unknown>>(key),
       );
-      if (details) super.setPersistedProperty(key, details);
+      if (details) {
+        super.setPersistedProperty(key, details);
+      }
       return;
     }
     super.setPersistedProperty(key, property);
@@ -143,7 +161,9 @@ export class ConsentPostHog extends PostHog {
       const authority = getPosthogFlagAuthority();
       const flagsRequest = /\/flags\//.test(url);
       const analyticsGranted = flagsRequest && isProductAnalyticsGranted();
-      if (flagsRequest) throwIfFlagRequestAborted(options.signal);
+      if (flagsRequest) {
+        throwIfFlagRequestAborted(options.signal);
+      }
       // Flags can target an account without changing the product identity that
       // the later anonymous-to-account identify event must reconcile.
       if (flagsRequest && typeof options.body === 'string') {
@@ -162,7 +182,9 @@ export class ConsentPostHog extends PostHog {
             : await getFlagsInstallDistinctId();
           // No secure id: fail closed. Flags keep their cached or shipped
           // defaults rather than bucketing on something guessable.
-          if (distinctId === null) throw new Error('No secure random source for the flags id');
+          if (distinctId === null) {
+            throw new Error('No secure random source for the flags id');
+          }
           options = {
             ...options,
             body: JSON.stringify({
@@ -202,7 +224,9 @@ export class ConsentPostHog extends PostHog {
       } else {
         response = await send();
       }
-      if (!flagsRequest) return response;
+      if (!flagsRequest) {
+        return response;
+      }
       throwIfFlagRequestAborted(options.signal);
       return {
         status: response.status,
@@ -219,15 +243,21 @@ export class ConsentPostHog extends PostHog {
         },
       };
     }
-    if (!isProductAnalyticsGranted()) return { status: 200, text: async () => '', json: async () => ({}) };
+    if (!isProductAnalyticsGranted()) {
+      return { status: 200, text: async () => '', json: async () => ({}) };
+    }
     const controller = new AbortController();
     const epoch = getConsentSnapshot().authEpoch;
     const abort = () => controller.abort();
     options.signal?.addEventListener('abort', abort, { once: true });
-    if (options.signal?.aborted) controller.abort();
+    if (options.signal?.aborted) {
+      controller.abort();
+    }
     captureRequests.add(controller);
     try {
-      if (!isProductAnalyticsGranted() || epoch !== getConsentSnapshot().authEpoch) controller.abort();
+      if (!isProductAnalyticsGranted() || epoch !== getConsentSnapshot().authEpoch) {
+        controller.abort();
+      }
       return await super.fetch(url, {
         ...options,
         headers: isAnalyticsCaptureUrl(url, host)
@@ -315,7 +345,9 @@ export function buildPostHogOptions(postHogHost: string): PostHogOptions {
 // unkeyed, which makes every wrapper method a no-op. PostHog is product
 // analytics only — error/crash reporting goes to Sentry (src/lib/sentry.ts).
 export function getPostHogClient(): PostHog | null {
-  if (!isAnalyticsEnabled || !apiKey) return null;
+  if (!isAnalyticsEnabled || !apiKey) {
+    return null;
+  }
   return client;
 }
 
@@ -331,8 +363,9 @@ export function sanitizeRememberedPosthogFile(payload: string): string | null {
       !stored.content ||
       typeof stored.content !== 'object' ||
       Array.isArray(stored.content)
-    )
+    ) {
       return null;
+    }
     return JSON.stringify({
       ...stored,
       content: {
@@ -350,12 +383,16 @@ export function sanitizeRememberedPosthogFile(payload: string): string | null {
 }
 
 export async function initializePosthogClient(): Promise<void> {
-  if (!getConsentSnapshot().loaded) return;
+  if (!getConsentSnapshot().loaded) {
+    return;
+  }
   if (!isAnalyticsEnabled || !apiKey) {
     updateConsentState({ sdkReady: true });
     return;
   }
-  if (initAttempted) return;
+  if (initAttempted) {
+    return;
+  }
   initAttempted = true;
   const granted = isConsentAuthorityGranted();
   const retainedGrant = isAnalyticsGranted(getConsentSnapshot().record) || hasAuthAnalyticsHandoff();
@@ -366,20 +403,27 @@ export async function initializePosthogClient(): Promise<void> {
     const payload = await posthogStorageBackend.getItem('.posthog-rn.json').catch(() => null);
     if (payload) {
       const sanitized = sanitizeRememberedPosthogFile(payload);
-      if (sanitized) remembered.set('.posthog-rn.json', sanitized);
+      if (sanitized) {
+        remembered.set('.posthog-rn.json', sanitized);
+      }
     }
   }
   persistence = createConsentPosthogStorage(posthogStorageBackend, granted, remembered);
-  if (!retainedGrant) await persistence.setGranted(false);
-  await applyNativeReplayPrivacy(granted, apiKey);
-  if (!isAnalyticsGranted(getConsentSnapshot().record) && !hasAuthAnalyticsHandoff())
+  if (!retainedGrant) {
     await persistence.setGranted(false);
+  }
+  await applyNativeReplayPrivacy(granted, apiKey);
+  if (!isAnalyticsGranted(getConsentSnapshot().record) && !hasAuthAnalyticsHandoff()) {
+    await persistence.setGranted(false);
+  }
   client = new ConsentPostHog(apiKey, { ...buildPostHogOptions(host), customStorage: persistence.storage });
   await client.ready();
   await applyPosthogConsent();
   registerAppSuperProperties(client);
   registerConnectivitySuperProperty(client);
-  for (const listener of initializedListeners) listener();
+  for (const listener of initializedListeners) {
+    listener();
+  }
 }
 
 export function clearPosthogQueues(posthog: PostHog): void {
@@ -400,7 +444,9 @@ export async function applyPosthogConsent(): Promise<void> {
   const retainsGrant =
     isAnalyticsGranted(getConsentSnapshot().record) ||
     (client !== null && retainAuthAnalyticsIdentity(client.getDistinctId(), client.getAnonymousId()));
-  if (client && !granted) updateConsentState({ sdkReady: false });
+  if (client && !granted) {
+    updateConsentState({ sdkReady: false });
+  }
   if (!granted && retainsGrant) {
     // Auth and account synchronization suspend capture; they are not a withdrawal.
     persistence?.suspend();
@@ -415,7 +461,9 @@ export async function applyPosthogConsent(): Promise<void> {
   if (client) {
     if (granted) {
       await client.ready();
-      if (epoch !== getConsentSnapshot().authEpoch || !isConsentAuthorityGranted()) return;
+      if (epoch !== getConsentSnapshot().authEpoch || !isConsentAuthorityGranted()) {
+        return;
+      }
       const accountId = getConsentSnapshot().accountId;
       const distinctId = client.getDistinctId();
       if (distinctId !== (accountId ?? client.getAnonymousId()) && distinctId !== client.getAnonymousId()) {
@@ -427,7 +475,9 @@ export async function applyPosthogConsent(): Promise<void> {
       }
       await client.optIn();
       await nativePrivacy;
-      if (epoch !== getConsentSnapshot().authEpoch || !isConsentAuthorityGranted()) return;
+      if (epoch !== getConsentSnapshot().authEpoch || !isConsentAuthorityGranted()) {
+        return;
+      }
       if (accountId) {
         initializingIdentity = true;
         try {
@@ -455,5 +505,7 @@ export async function applyPosthogConsent(): Promise<void> {
 
 // Expiry/credential cancellation can happen without another consent decision.
 subscribeAuthAnalyticsHandoff(() => {
-  if (!isConsentAuthorityGranted()) void applyPosthogConsent().catch(() => {});
+  if (!isConsentAuthorityGranted()) {
+    void applyPosthogConsent().catch(() => {});
+  }
 });

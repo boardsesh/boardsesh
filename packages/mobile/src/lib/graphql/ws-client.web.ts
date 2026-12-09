@@ -28,8 +28,9 @@ const transport = createWsClientModule({
     const token = await getAuthToken();
     // A page that has not read its session yet, or lost it to an outage, is
     // not signed out: no anonymous handshake goes out on its behalf.
-    if (!token && !hasConfirmedAnonymousWebSession())
+    if (!token && !hasConfirmedAnonymousWebSession()) {
       throw new Error('The browser session is not known yet, so the WebSocket stays closed');
+    }
     return token;
   },
   isAuthCredentialGenerationCurrent,
@@ -56,11 +57,15 @@ const fencedClients = new WeakSet<Client>();
  * login the client was handed out under is gone, it publishes nothing more:
  * every operation it still carries ends superseded. */
 function fenceClient(client: Client, isCurrent: () => boolean): Client {
-  if (fencedClients.has(client)) return client;
+  if (fencedClients.has(client)) {
+    return client;
+  }
   fencedClients.add(client);
   let retired = false;
   const current = () => {
-    if (!isCurrent()) retired = true;
+    if (!isCurrent()) {
+      retired = true;
+    }
     return !retired;
   };
   const originalSubscribe = client.subscribe.bind(client);
@@ -75,30 +80,44 @@ function fenceClient(client: Client, isCurrent: () => boolean): Client {
     let stopped = false;
     let release = () => {};
     const refuse = () => {
-      if (stopped) return;
+      if (stopped) {
+        return;
+      }
       stopped = true;
       release();
       sink.error(new SessionSupersededError());
     };
     release = originalSubscribe<Result, Extensions>(payload, {
       next(result) {
-        if (stopped) return;
-        if (!current()) return refuse();
+        if (stopped) {
+          return;
+        }
+        if (!current()) {
+          return refuse();
+        }
         sink.next(result);
       },
       error(error) {
-        if (stopped) return;
+        if (stopped) {
+          return;
+        }
         stopped = true;
         sink.error(current() ? error : new SessionSupersededError());
       },
       complete() {
-        if (stopped) return;
-        if (!current()) return refuse();
+        if (stopped) {
+          return;
+        }
+        if (!current()) {
+          return refuse();
+        }
         stopped = true;
         sink.complete();
       },
     });
-    if (stopped) release();
+    if (stopped) {
+      release();
+    }
     return () => {
       stopped = true;
       release();
@@ -106,11 +125,15 @@ function fenceClient(client: Client, isCurrent: () => boolean): Client {
   };
   const originalIterate = client.iterate.bind(client);
   client.iterate = <Result = Record<string, unknown>, Extensions = unknown>(payload: SubscribePayload) => {
-    if (!current()) return supersededIterator<Result, Extensions>();
+    if (!current()) {
+      return supersededIterator<Result, Extensions>();
+    }
     const source = originalIterate<Result, Extensions>(payload);
     const iterator: AsyncIterableIterator<FormattedExecutionResult<Result, Extensions>> = {
       async next() {
-        if (!current()) throw new SessionSupersededError();
+        if (!current()) {
+          throw new SessionSupersededError();
+        }
         const next = await source.next();
         if (!current()) {
           await source.return?.();
@@ -126,7 +149,9 @@ function fenceClient(client: Client, isCurrent: () => boolean): Client {
   const originalOn = client.on.bind(client);
   client.on = <EventType extends WsEvent>(event: EventType, listener: WsEventListener<EventType>) => {
     const guarded = ((...arguments_: unknown[]) => {
-      if (event !== 'closed' && !current()) return;
+      if (event !== 'closed' && !current()) {
+        return;
+      }
       Reflect.apply(listener, undefined, arguments_);
     }) as WsEventListener<EventType>;
     return originalOn(event, guarded);
@@ -157,7 +182,9 @@ export function disposeWsClient(): void {
 }
 
 subscribeAuthCredentialGenerationChanges((generation) => {
-  if (socketGeneration !== undefined && socketGeneration !== generation) disposeWsClient();
+  if (socketGeneration !== undefined && socketGeneration !== generation) {
+    disposeWsClient();
+  }
 });
 subscribeBrowserPageRetired(disposeWsClient);
 
@@ -172,7 +199,9 @@ export function getWsClient(): Client {
     return retiredPageClient;
   }
   const generation = captureAuthCredentialGeneration();
-  if (socketGeneration !== undefined && socketGeneration !== generation) transport.disposeWsClient();
+  if (socketGeneration !== undefined && socketGeneration !== generation) {
+    transport.disposeWsClient();
+  }
   socketGeneration = generation;
   return fenceClient(
     transport.getWsClient(),

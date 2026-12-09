@@ -315,12 +315,16 @@ function WallControlButtonComponent({
 
   const { consumePanned, noteLongPress } = swipe;
   const handlePress = useCallback(() => {
-    if (model.pending || consumePanned()) return;
+    if (model.pending || consumePanned()) {
+      return;
+    }
     onPress();
   }, [model.pending, onPress, consumePanned]);
   // A hold that fires first wins the touch: a drag after it does nothing.
   const handleLongPress = useCallback(() => {
-    if (consumePanned()) return;
+    if (consumePanned()) {
+      return;
+    }
     noteLongPress();
     onLongPress();
   }, [onLongPress, consumePanned, noteLongPress]);
@@ -329,8 +333,12 @@ function WallControlButtonComponent({
   const drive = model.swipeAction === 'drive' ? onDrive : undefined;
   const namedActions = useMemo(() => {
     const actions: NamedAccessibilityAction[] = [];
-    if (hold) actions.push({ name: LONG_PRESS_ACTION_NAME, label: text.longPressActionLabel, run: onLongPress });
-    if (drive) actions.push({ name: DRIVE_ACTION_NAME, label: text.driveActionLabel, run: drive });
+    if (hold) {
+      actions.push({ name: LONG_PRESS_ACTION_NAME, label: text.longPressActionLabel, run: onLongPress });
+    }
+    if (drive) {
+      actions.push({ name: DRIVE_ACTION_NAME, label: text.driveActionLabel, run: drive });
+    }
     return actions.length > 0 ? actions : null;
   }, [hold, text.longPressActionLabel, onLongPress, drive, text.driveActionLabel]);
   const accessibilityActions = useMemo(

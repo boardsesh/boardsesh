@@ -31,7 +31,9 @@ describe('refuseDatabase', () => {
     await expect(refused.runAsync('DELETE FROM pending_mutations')).rejects.toBeInstanceOf(SchemaNewerThanAppError);
     await expect(refused.execAsync('VACUUM')).rejects.toBeInstanceOf(SchemaNewerThanAppError);
 
-    for (const call of Object.values(calls)) expect(call).not.toHaveBeenCalled();
+    for (const call of Object.values(calls)) {
+      expect(call).not.toHaveBeenCalled();
+    }
   });
 
   it('refuses a transaction before its task runs', async () => {

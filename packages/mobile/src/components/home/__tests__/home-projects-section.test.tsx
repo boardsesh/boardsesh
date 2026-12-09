@@ -32,8 +32,12 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey, enabled }: { queryKey: readonly unknown[]; enabled?: boolean }) => {
-    if (enabled) state.queriedKeys.push(String(queryKey[0]));
-    if (queryKey[0] === 'localClimbArt') return { data: enabled ? (state.art ?? []) : undefined };
+    if (enabled) {
+      state.queriedKeys.push(String(queryKey[0]));
+    }
+    if (queryKey[0] === 'localClimbArt') {
+      return { data: enabled ? (state.art ?? []) : undefined };
+    }
     return { data: enabled ? state.attempts : undefined };
   },
 }));

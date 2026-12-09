@@ -33,7 +33,9 @@ export function clearBoardLinkReplay(): void {
 
 /** True when this sign-in opened a stashed board link. Never rejects. */
 export async function didReplayBoardLink(): Promise<boolean> {
-  if (!replay) return false;
+  if (!replay) {
+    return false;
+  }
   try {
     return await replay;
   } catch {

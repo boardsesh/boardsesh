@@ -43,14 +43,18 @@ export function OfflineDownloadPill() {
     !pathname.startsWith('/play');
 
   useEffect(() => {
-    if (!visible) publishBottomOverlayHeight('download', 0);
+    if (!visible) {
+      publishBottomOverlayHeight('download', 0);
+    }
     return () => publishBottomOverlayHeight('download', 0);
   }, [visible]);
   const publishHeight = useCallback((event: LayoutChangeEvent) => {
     publishBottomOverlayHeight('download', event.nativeEvent.layout.height + spacing[2] * 2);
   }, []);
   const openBoards = useCallback(() => {
-    if (!activity) return;
+    if (!activity) {
+      return;
+    }
     track(SHARED_EVENTS.OfflineDownloadIndicatorTapped, {
       scopeKey: activity.progress.scopeKey,
       phase: activity.progress.phase,
@@ -59,7 +63,9 @@ export function OfflineDownloadPill() {
   }, [activity, router]);
   const hideProgress = useCallback(() => setHidden(true), [setHidden]);
 
-  if (!visible || !activity) return null;
+  if (!visible || !activity) {
+    return null;
+  }
   const frame = activity.progress;
   const boardName =
     boards.find((board) => offlineBoardKeyForBoard(board) === frame.scopeKey)?.name ??

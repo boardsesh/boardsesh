@@ -153,7 +153,9 @@ function playFrames(untilMs: number) {
   act(() => {
     while (ui.now < untilMs) {
       ui.now += 16;
-      if (ui.frame?.isActive) ui.frame.callback({ timestamp: ui.now });
+      if (ui.frame?.isActive) {
+        ui.frame.callback({ timestamp: ui.now });
+      }
     }
   });
 }

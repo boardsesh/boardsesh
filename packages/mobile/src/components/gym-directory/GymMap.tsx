@@ -93,7 +93,9 @@ class MapErrorBoundary extends Component<{ children: ReactNode; onUnavailable?: 
     this.props.onUnavailable?.();
   }
   render() {
-    if (this.state.failed) return null;
+    if (this.state.failed) {
+      return null;
+    }
     return this.props.children;
   }
 }
@@ -169,7 +171,9 @@ const NativeGymMap = forwardRef<GymMapHandle, GymMapProps>(function NativeGymMap
       onMapUnavailableRef.current?.();
       return;
     }
-    if (Platform.OS !== 'android' || mapLoadedRef.current) return;
+    if (Platform.OS !== 'android' || mapLoadedRef.current) {
+      return;
+    }
     loadTimeoutRef.current = setTimeout(() => {
       loadTimeoutRef.current = null;
       console.warn('[gym-map] Google Maps did not finish loading; expanding the gym list');
@@ -179,11 +183,15 @@ const NativeGymMap = forwardRef<GymMapHandle, GymMapProps>(function NativeGymMap
   }, [MapView, clearLoadTimeout]);
 
   const handleMapLoaded = useCallback(() => {
-    if (mapLoadedRef.current) return;
+    if (mapLoadedRef.current) {
+      return;
+    }
     mapLoadedRef.current = true;
     clearLoadTimeout();
     const requestedCamera = requestedCameraRef.current;
-    if (requestedCamera) nativeRef.current?.setCameraPosition?.(requestedCamera);
+    if (requestedCamera) {
+      nativeRef.current?.setCameraPosition?.(requestedCamera);
+    }
     onMapReadyRef.current?.();
   }, [clearLoadTimeout]);
 
@@ -202,21 +210,27 @@ const NativeGymMap = forwardRef<GymMapHandle, GymMapProps>(function NativeGymMap
     [markers, selectedId, selectedTint],
   );
 
-  if (!Maps || !MapView) return null;
+  if (!Maps || !MapView) {
+    return null;
+  }
 
   // expo-maps types the camera coordinates as optional; only forward a complete
   // pair so the screen never re-queries around a half-defined center.
   const handleCameraMove = onRegionChange
     ? (event: { coordinates: { latitude?: number; longitude?: number }; zoom?: number }) => {
         const { latitude, longitude } = event.coordinates;
-        if (latitude != null && longitude != null) onRegionChange({ latitude, longitude }, event.zoom);
+        if (latitude != null && longitude != null) {
+          onRegionChange({ latitude, longitude }, event.zoom);
+        }
       }
     : undefined;
 
   // Both AppleMapsMarker and GoogleMapsMarker echo back the tapped marker's `id`.
   const handleMarkerClick = onMarkerPress
     ? (event: { id?: string }) => {
-        if (event.id) onMarkerPress(event.id);
+        if (event.id) {
+          onMarkerPress(event.id);
+        }
       }
     : undefined;
 

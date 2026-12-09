@@ -31,7 +31,9 @@ function opaquePixelCount(config: Record<string, unknown>): number {
   const { rgba } = _webRendererForTests.decodeRenderOutput(renderOverlay(JSON.stringify(config)));
   let opaque = 0;
   for (let pixelOffset = 3; pixelOffset < rgba.length; pixelOffset += 4) {
-    if (rgba[pixelOffset] !== 0) opaque += 1;
+    if (rgba[pixelOffset] !== 0) {
+      opaque += 1;
+    }
   }
   return opaque;
 }

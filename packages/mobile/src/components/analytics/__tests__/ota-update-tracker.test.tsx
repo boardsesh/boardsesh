@@ -53,8 +53,9 @@ vi.mock('expo-updates', () => ({
 import { OtaUpdateTracker, resetOtaStatusReportedForTests, stampOtaLaunchSentryTags } from '../OtaUpdateTracker';
 
 function trackCallsFor(eventName: string) {
-  if (eventName === 'OTA Update Status')
+  if (eventName === 'OTA Update Status') {
     return health.reportStatus.mock.calls.map(([properties]) => [eventName, properties]);
+  }
   return analytics.track.mock.calls.filter(([name]) => name === eventName);
 }
 

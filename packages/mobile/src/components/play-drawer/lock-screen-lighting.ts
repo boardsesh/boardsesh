@@ -107,12 +107,22 @@ export function resolveLockScreenAdoption({
   linked: boolean;
   now: number;
 }): LockScreenAdoption | null {
-  if (snapshot?.source !== 'lockScreen') return null;
-  if (sessionId === null || snapshot.sessionId !== sessionId) return null;
+  if (snapshot?.source !== 'lockScreen') {
+    return null;
+  }
+  if (sessionId === null || snapshot.sessionId !== sessionId) {
+    return null;
+  }
   // A stop needs no link: the climber stopped driving whatever the radio does.
-  if (snapshot.mode === 'off') return isStopFor(snapshot, drive) ? { kind: 'stop' } : { kind: 'none' };
-  if (!linked) return null;
-  if (drive?.phase === 'arming') return null;
+  if (snapshot.mode === 'off') {
+    return isStopFor(snapshot, drive) ? { kind: 'stop' } : { kind: 'none' };
+  }
+  if (!linked) {
+    return null;
+  }
+  if (drive?.phase === 'arming') {
+    return null;
+  }
   // A timed drive over by the press is not the one it renewed: the press's
   // own drive takes its place.
   const lapsed = isDriveWindowDue(drive, snapshot.updatedAtMs);
@@ -132,9 +142,13 @@ export function resolveLockScreenAdoption({
     }
     return driveWindowed ? { kind: 'open_ended' } : { kind: 'none' };
   }
-  if (snapshot.mode !== 'window') return { kind: 'none' };
+  if (snapshot.mode !== 'window') {
+    return { kind: 'none' };
+  }
   const endsAt = snapshot.endsAtMs ?? null;
-  if (endsAt === null || !Number.isFinite(endsAt) || endsAt <= now) return { kind: 'none' };
+  if (endsAt === null || !Number.isFinite(endsAt) || endsAt <= now) {
+    return { kind: 'none' };
+  }
   if (!current) {
     const seconds = snapshot.windowSeconds ?? null;
     const windowMs = seconds !== null && Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : endsAt - now;
@@ -149,8 +163,9 @@ export function resolveLockScreenAdoption({
       ...replaces,
     };
   }
-  if (driveWindowed && current.expiresAt !== null && current.expiresAt < endsAt)
+  if (driveWindowed && current.expiresAt !== null && current.expiresAt < endsAt) {
     return { kind: 'extend', expiresAt: endsAt };
+  }
   return { kind: 'none' };
 }
 
@@ -190,8 +205,12 @@ export function isUnsettledLockScreenLighting(
   snapshot: LiveActivityLightingWindowSnapshot | null,
   now: number,
 ): boolean {
-  if (snapshot?.source !== 'lockScreen' || isSettled(snapshot)) return false;
-  if (snapshot.mode === 'driving') return true;
+  if (snapshot?.source !== 'lockScreen' || isSettled(snapshot)) {
+    return false;
+  }
+  if (snapshot.mode === 'driving') {
+    return true;
+  }
   return snapshot.mode === 'window' && (snapshot.endsAtMs ?? 0) > now;
 }
 
@@ -205,7 +224,9 @@ export function isUnsettledLockScreenStop(
   snapshot: LiveActivityLightingWindowSnapshot | null,
   drive: DriveModeState | null,
 ): boolean {
-  if (snapshot?.source !== 'lockScreen' || isSettled(snapshot)) return false;
+  if (snapshot?.source !== 'lockScreen' || isSettled(snapshot)) {
+    return false;
+  }
   return isStopFor(snapshot, drive);
 }
 
@@ -217,7 +238,9 @@ function applyAdoption(
   switch (adoption.kind) {
     case 'start':
       // The press took the board again: the old drive's end never lets go of it.
-      if (adoption.replacesLapsedWindow) exitDriveMode('window_ended', { keepLink: true });
+      if (adoption.replacesLapsedWindow) {
+        exitDriveMode('window_ended', { keepLink: true });
+      }
       startLockScreenDrive({
         sessionId: context.sessionId,
         boardId: context.boardId,
@@ -265,9 +288,13 @@ export function adoptLockScreenLighting({
   read?: () => LiveActivityLightingWindowSnapshot | null;
 }): LockScreenAdoption | null {
   const snapshot = read();
-  if (!snapshot || isSettled(snapshot)) return null;
+  if (!snapshot || isSettled(snapshot)) {
+    return null;
+  }
   const adoption = resolveLockScreenAdoption({ snapshot, drive: getDriveMode(), sessionId, linked, now });
-  if (!adoption) return null;
+  if (!adoption) {
+    return null;
+  }
   lastSettledUpdatedAtMs = snapshot.updatedAtMs;
   applyAdoption(adoption, { sessionId, boardId, boardType });
   return adoption;
@@ -286,7 +313,9 @@ export function adoptLockScreenLighting({
  * way (`endTimedDriveAtClock`). Returns whether it ended one.
  */
 export function endTimedDriveOverAtPress(now = Date.now()): boolean {
-  if (!isDriveWindowDue(getDriveMode(), now)) return false;
+  if (!isDriveWindowDue(getDriveMode(), now)) {
+    return false;
+  }
   exitDriveMode('window_ended', { keepLink: true });
   return true;
 }
@@ -346,11 +375,15 @@ export function resolveTimedDriveEndAtClock({
   expiresAt: number;
   now: number;
 }): TimedDriveEndAtClock {
-  if (!press) return { kind: 'end' };
+  if (!press) {
+    return { kind: 'end' };
+  }
   const { expiresAtMs, settledAtMs } = press;
   if (settledAtMs === null || settledAtMs === undefined) {
     const leftMs = expiresAtMs - now;
-    if (!Number.isFinite(leftMs) || leftMs <= 0 || leftMs > LOCK_SCREEN_PRESS_MAX_IN_FLIGHT_MS) return { kind: 'end' };
+    if (!Number.isFinite(leftMs) || leftMs <= 0 || leftMs > LOCK_SCREEN_PRESS_MAX_IN_FLIGHT_MS) {
+      return { kind: 'end' };
+    }
     return { kind: 'wait', recheckInMs: Math.min(LOCK_SCREEN_PRESS_RECHECK_MS, leftMs) };
   }
   const landedOverTheEnd =
@@ -373,9 +406,13 @@ export function endTimedDriveAtClock({
   readPress?: () => LiveActivityLockScreenPress | null;
 } = {}): number | null {
   const drive = getDriveMode();
-  if (drive === null || drive.expiresAt === null || !isDriveWindowDue(drive, now)) return null;
+  if (drive === null || drive.expiresAt === null || !isDriveWindowDue(drive, now)) {
+    return null;
+  }
   const end = resolveTimedDriveEndAtClock({ press: readPress(), expiresAt: drive.expiresAt, now });
-  if (end.kind === 'wait') return end.recheckInMs;
+  if (end.kind === 'wait') {
+    return end.recheckInMs;
+  }
   exitDriveMode('window_ended', end.kind === 'end_keeping_board' ? { keepLink: true } : {});
   return null;
 }
@@ -419,7 +456,9 @@ export function armNotificationPressDrive({
   now?: number;
 }): boolean {
   endTimedDriveOverAtPress(now);
-  if (!linked || plan === null || getDriveMode() !== null) return false;
+  if (!linked || plan === null || getDriveMode() !== null) {
+    return false;
+  }
   enterDriveMode({
     sessionId,
     boardId,

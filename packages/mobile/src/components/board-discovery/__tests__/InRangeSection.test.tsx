@@ -34,7 +34,9 @@ vi.mock('react-i18next', () => ({
           (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
           CATALOGS[namespace],
         );
-      if (typeof value !== 'string') return key;
+      if (typeof value !== 'string') {
+        return key;
+      }
       return value.replace(/\{\{(\w+)\}\}/g, (placeholder, name: string) => String(params?.[name] ?? placeholder));
     },
   }),
@@ -291,7 +293,9 @@ function headings(): string[] {
 beforeEach(() => {
   settingsCtrl.canOpen = true;
   windowCtrl.fontScale = 1;
-  for (const handler of Object.values(handlers)) handler.mockClear();
+  for (const handler of Object.values(handlers)) {
+    handler.mockClear();
+  }
 });
 
 afterEach(() => {

@@ -37,7 +37,9 @@ type NotificationSink = {
 };
 function latestReportSink(): ReportSink {
   const subscription = mocks.subscribe.mock.calls.findLast(([operation]) => operation.query === APP_BUG_REPORT_CHANGED);
-  if (!subscription) throw new Error('Missing report-change subscription');
+  if (!subscription) {
+    throw new Error('Missing report-change subscription');
+  }
   return subscription[1] as ReportSink;
 }
 function emitReportChange(reportId = '42') {
@@ -75,7 +77,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  for (const client of clients.splice(0)) client.clear();
+  for (const client of clients.splice(0)) {
+    client.clear();
+  }
   focusManager.setFocused(undefined);
   vi.useRealTimers();
 });
@@ -116,9 +120,12 @@ describe('owned bug-report change stream', () => {
     const historyPages = [history().myAppBugReports, history().myAppBugReports, history().myAppBugReports];
     client.setQueryData(bugReportQueryKeys.list('account'), { pages: historyPages, pageParams: [null, '42', '17'] });
     mocks.request.mockImplementation((operation: unknown, variables: { id?: string }) => {
-      if (operation === APP_BUG_REPORT) return Promise.resolve({ appBugReport: report(variables.id) });
-      if (operation === APP_BUG_REPORT_MESSAGES)
+      if (operation === APP_BUG_REPORT) {
+        return Promise.resolve({ appBugReport: report(variables.id) });
+      }
+      if (operation === APP_BUG_REPORT_MESSAGES) {
         return Promise.resolve({ appBugReportMessages: { messages: [], hasMore: false, endCursor: null } });
+      }
       throw new Error('Unexpected history fetch');
     });
     renderHook(

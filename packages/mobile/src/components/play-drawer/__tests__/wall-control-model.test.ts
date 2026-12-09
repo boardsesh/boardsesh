@@ -650,7 +650,9 @@ describe('resolveWallControl: presence freshness', () => {
                       const canConnect = pressAction === 'connect' || pending;
                       if (unlinked && displayedIsWallClimb && !offWall && !ledless && (canConnect || presenceFresh)) {
                         expect(model.state).not.toBe('put_on_wall');
-                        if (presenceFresh) expect(model.state).toBe('on_wall_unlinked');
+                        if (presenceFresh) {
+                          expect(model.state).toBe('on_wall_unlinked');
+                        }
                       }
                       if (model.state === 'on_wall_unlinked') {
                         expect(model.holderFace).toBeNull();

@@ -71,8 +71,12 @@ vi.mock('react-native', () => {
     DynamicColorIOS: (appearances: { light: string }) => appearances.light,
     PlatformColor: (name: string) => name,
     View: ({ children, testID, ...rest }: { children?: ReactNode; testID?: string } & AccessibilityCapture) => {
-      if (testID === 'climb-row') a11y.row = capture(rest);
-      if (testID === 'climb-row-more-button') a11y.moreButton = capture(rest);
+      if (testID === 'climb-row') {
+        a11y.row = capture(rest);
+      }
+      if (testID === 'climb-row-more-button') {
+        a11y.moreButton = capture(rest);
+      }
       return createElement('div', { 'data-testid': testID }, children);
     },
     StyleSheet: {
@@ -123,11 +127,21 @@ vi.mock('react-native-gesture-handler', () => {
       get:
         (_target, property) =>
         (...args: unknown[]) => {
-          if (property === 'maxDuration') capture.maxDuration = args[0] as number;
-          if (property === 'minDuration') capture.minDuration = args[0] as number;
-          if (property === 'onStart') capture.onStart = args[0] as () => void;
-          if (property === 'withRef') capture.reference = args[0];
-          if (property === 'blocksExternalGesture') capture.blockedReferences = args;
+          if (property === 'maxDuration') {
+            capture.maxDuration = args[0] as number;
+          }
+          if (property === 'minDuration') {
+            capture.minDuration = args[0] as number;
+          }
+          if (property === 'onStart') {
+            capture.onStart = args[0] as () => void;
+          }
+          if (property === 'withRef') {
+            capture.reference = args[0];
+          }
+          if (property === 'blocksExternalGesture') {
+            capture.blockedReferences = args;
+          }
           return proxy;
         },
     });
@@ -165,7 +179,9 @@ vi.mock('react-native-gesture-handler', () => {
         const capture = rowGestures.captures.get(gesture);
         return capture ? [capture] : [];
       });
-      if (captures.some((capture) => capture.kind === 'longPress')) rowGestures.exclusive = captures;
+      if (captures.some((capture) => capture.kind === 'longPress')) {
+        rowGestures.exclusive = captures;
+      }
       const composition = {};
       rowGestures.compositions.set(composition, { kind: 'exclusive', gestures });
       return composition;
@@ -191,7 +207,9 @@ vi.mock('react-native-gesture-handler', () => {
           const capture = rowGestures.captures.get(gesture);
           return capture ? [capture] : [];
         });
-        if (captures.some((capture) => capture.kind === 'longPress')) rowGestures.exclusive = captures;
+        if (captures.some((capture) => capture.kind === 'longPress')) {
+          rowGestures.exclusive = captures;
+        }
         const composition = {};
         rowGestures.compositions.set(composition, { kind: 'exclusive', gestures });
         return composition;

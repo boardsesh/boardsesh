@@ -11,7 +11,9 @@ export type MiniPlayerStepWalk = { kind: 'list'; name: string } | { kind: 'upNex
 
 /** The walk a step takes, as {@link MiniPlayerStepWalk}: the step's own track, and the list's name. */
 export function miniPlayerStepWalk(track: StepTrack, listName: string | null | undefined): MiniPlayerStepWalk {
-  if (track === 'upNext') return { kind: 'upNext' };
+  if (track === 'upNext') {
+    return { kind: 'upNext' };
+  }
   const name = listName?.trim();
   return track === 'list' && name ? { kind: 'list', name } : null;
 }
@@ -29,6 +31,8 @@ export function describeMiniPlayerStep(
   if (walk?.kind === 'list') {
     return next ? t('playView.track.nextIn', { name: walk.name }) : t('playView.track.previousIn', { name: walk.name });
   }
-  if (walk?.kind === 'upNext') return next ? t('playView.track.nextInQueue') : t('playView.track.previousInQueue');
+  if (walk?.kind === 'upNext') {
+    return next ? t('playView.track.nextInQueue') : t('playView.track.previousInQueue');
+  }
   return next ? t('playView.actionBar.nextAria') : t('playView.actionBar.previousAria');
 }

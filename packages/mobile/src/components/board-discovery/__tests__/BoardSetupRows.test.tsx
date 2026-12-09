@@ -25,7 +25,9 @@ vi.mock('react-native', () => ({
     testID,
     onLayout,
   }: Children & { onLayout?: (event: { nativeEvent: { layout: { width: number } } }) => void }) => {
-    if (onLayout) menus.rowLayouts.push(onLayout);
+    if (onLayout) {
+      menus.rowLayouts.push(onLayout);
+    }
     return createElement('div', { 'data-testid': testID }, children);
   },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
@@ -51,7 +53,9 @@ vi.mock('../../PressableSurface', () => ({
 }));
 vi.mock('../../Text', () => ({
   Text: ({ children, color }: Children & { color?: string }) => {
-    if (typeof children === 'string') menus.values.push({ text: children, color });
+    if (typeof children === 'string') {
+      menus.values.push({ text: children, color });
+    }
     return createElement('span', null, children);
   },
 }));
@@ -111,7 +115,9 @@ describe('BoardSetupRows', () => {
     );
     expect(menus.drawn.at(-1)?.maxWidth).toBeUndefined();
     act(() => {
-      for (const onLayout of menus.rowLayouts) onLayout({ nativeEvent: { layout: { width: 288 } } });
+      for (const onLayout of menus.rowLayouts) {
+        onLayout({ nativeEvent: { layout: { width: 288 } } });
+      }
     });
     expect(menus.drawn.at(-1)?.maxWidth).toBe(256);
   });

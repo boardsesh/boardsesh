@@ -129,7 +129,9 @@ export function createWsClientModule(deps: WsClientDeps): WsClientModule {
 
   function getWsUrl(): string {
     const configuredUrl = process.env.EXPO_PUBLIC_WS_URL;
-    if (configuredUrl) return configuredUrl;
+    if (configuredUrl) {
+      return configuredUrl;
+    }
 
     return BACKEND_URL.replace(/^http(s?):\/\//, 'ws$1://') + '/graphql';
   }
@@ -137,8 +139,12 @@ export function createWsClientModule(deps: WsClientDeps): WsClientModule {
   let authRecovery: { generation: number; promise: Promise<AuthRejectionResult> } | null = null;
 
   function recoverRejectedAuthentication(generation: number): Promise<AuthRejectionResult> {
-    if (!isAuthCredentialGenerationCurrent(generation)) return Promise.resolve('superseded');
-    if (authRecovery?.generation === generation) return authRecovery.promise;
+    if (!isAuthCredentialGenerationCurrent(generation)) {
+      return Promise.resolve('superseded');
+    }
+    if (authRecovery?.generation === generation) {
+      return authRecovery.promise;
+    }
 
     const recoveryPromise = (async () => {
       try {
@@ -154,7 +160,9 @@ export function createWsClientModule(deps: WsClientDeps): WsClientModule {
 
     authRecovery = { generation, promise: recoveryPromise };
     void recoveryPromise.finally(() => {
-      if (authRecovery?.promise === recoveryPromise) authRecovery = null;
+      if (authRecovery?.promise === recoveryPromise) {
+        authRecovery = null;
+      }
     });
     return recoveryPromise;
   }
@@ -277,7 +285,9 @@ export function createWsClientModule(deps: WsClientDeps): WsClientModule {
     // or reusing the real one — is what stops a socket being opened by a caller
     // that has no offline gate of its own. Checked on every call and never
     // cached, so the first call after the switch goes off gets a real client.
-    if (isOfflineModeOn()) return OFFLINE_MODE_CLIENT;
+    if (isOfflineModeOn()) {
+      return OFFLINE_MODE_CLIENT;
+    }
     if (!wsClient) {
       wsClient = createGraphQLClient({
         url: getWsUrl(),
@@ -291,7 +301,9 @@ export function createWsClientModule(deps: WsClientDeps): WsClientModule {
           // A retry created by a 4401 can open before the token refresh finishes.
           // Hold connection_init until the forced refresh has settled so the
           // reconnect cannot present the rejected token again.
-          if (authRecovery?.generation === credentialGeneration) await authRecovery.promise;
+          if (authRecovery?.generation === credentialGeneration) {
+            await authRecovery.promise;
+          }
           if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
             throw new Error('Authentication session changed before the WebSocket handshake');
           }
@@ -317,7 +329,9 @@ export function createWsClientModule(deps: WsClientDeps): WsClientModule {
   }
 
   function disposeWsClient(): void {
-    if (!wsClient) return;
+    if (!wsClient) {
+      return;
+    }
     const client = wsClient;
     wsClient = null;
     // Before the async teardown, and after the cache is cleared: a consumer

@@ -50,9 +50,13 @@ let hasStarted = false;
 export async function recoverFromSchemaDowngrade(
   deps: SchemaDowngradeRecoveryDeps,
 ): Promise<SchemaDowngradeRecoveryResult | null> {
-  if (hasStarted) return null;
+  if (hasStarted) {
+    return null;
+  }
   hasStarted = true;
-  if (!deps.updatesEnabled) return null;
+  if (!deps.updatesEnabled) {
+    return null;
+  }
 
   let outcome: SchemaDowngradeRecoveryResult;
   let failure: unknown;
@@ -62,7 +66,9 @@ export async function recoverFromSchemaDowngrade(
         await deps.waitForIdle?.(lease);
         const check = await lease.native(deps.checkForUpdate);
         // Embedded JS is older still: never download a rollback-only response.
-        if (!check.isAvailable) return 'no-fix-available';
+        if (!check.isAvailable) {
+          return 'no-fix-available';
+        }
         await lease.native(deps.fetchUpdate);
         return 'update-fetched';
       },
@@ -73,7 +79,9 @@ export async function recoverFromSchemaDowngrade(
     failure = error;
   }
   deps.track('OTA Recovery Attempted', { result: outcome, source: SCHEMA_DOWNGRADE_RECOVERY_SOURCE });
-  if (outcome === 'failed') deps.reportFailure(failure);
+  if (outcome === 'failed') {
+    deps.reportFailure(failure);
+  }
   return outcome;
 }
 
@@ -88,7 +96,9 @@ export async function recoverFromSchemaDowngrade(
  */
 export function watchForSchemaDowngrade(deps: SchemaDowngradeRecoveryDeps): () => void {
   const startIfDowngraded = () => {
-    if (getSchemaDowngrade() !== null) void recoverFromSchemaDowngrade(deps);
+    if (getSchemaDowngrade() !== null) {
+      void recoverFromSchemaDowngrade(deps);
+    }
   };
   startIfDowngraded();
   return subscribeSchemaDowngrade(startIfDowngraded);

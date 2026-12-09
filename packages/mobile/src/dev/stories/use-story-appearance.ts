@@ -11,8 +11,12 @@ export function useStoryAppearance(themeParam: string | undefined, variantParam:
   const { themeOverride, setThemeOverride, uiVariantPreference, setUiVariant } = useTheme();
   useFocusEffect(
     useCallback(() => {
-      if (isThemeOverride(themeParam) && themeParam !== themeOverride) void setThemeOverride(themeParam);
-      if (isUiVariantPreference(variantParam) && variantParam !== uiVariantPreference) void setUiVariant(variantParam);
+      if (isThemeOverride(themeParam) && themeParam !== themeOverride) {
+        void setThemeOverride(themeParam);
+      }
+      if (isUiVariantPreference(variantParam) && variantParam !== uiVariantPreference) {
+        void setUiVariant(variantParam);
+      }
     }, [themeParam, themeOverride, setThemeOverride, variantParam, uiVariantPreference, setUiVariant]),
   );
 }

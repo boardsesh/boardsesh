@@ -51,7 +51,9 @@ function notify(): void {
 }
 
 function isSameSnapshot(left: OutboxSummarySnapshot, right: OutboxSummarySnapshot): boolean {
-  if (left === null || right === null) return left === right;
+  if (left === null || right === null) {
+    return left === right;
+  }
   return left.pendingCount === right.pendingCount && left.deadLetterCount === right.deadLetterCount;
 }
 
@@ -59,7 +61,9 @@ function isSameSnapshot(left: OutboxSummarySnapshot, right: OutboxSummarySnapsho
 // equal-but-new object on every drain ack would re-render the banner (and its
 // bottom-chrome consumers) for a value that did not change.
 function publish(next: OutboxSummarySnapshot): void {
-  if (isSameSnapshot(snapshot, next)) return;
+  if (isSameSnapshot(snapshot, next)) {
+    return;
+  }
   snapshot = next;
   notify();
 }
@@ -68,14 +72,20 @@ async function runRefresh(): Promise<void> {
   const database = boundDatabase;
   // Re-check the subscriber count here, not only when the read was scheduled: a
   // debounced read whose last consumer unmounted mid-wait has nobody to tell.
-  if (database === null || listeners.size === 0) return;
+  if (database === null || listeners.size === 0) {
+    return;
+  }
   const generation = ++refreshGeneration;
   try {
     const summary = await getOutboxSummary(database);
-    if (generation !== refreshGeneration) return;
+    if (generation !== refreshGeneration) {
+      return;
+    }
     publish({ pendingCount: summary.pendingCount, deadLetterCount: summary.deadLetterCount });
   } catch {
-    if (generation !== refreshGeneration) return;
+    if (generation !== refreshGeneration) {
+      return;
+    }
     // No table yet, or a handle that closed under us. Report "unknown", never 0 —
     // the banner would otherwise tell a climber their sends are through when the
     // truth is that we could not look.
@@ -90,8 +100,12 @@ function scheduleRefresh(): void {
   // subscribed. What this really buys is the pre-mount window and the tests —
   // the real cost control is the debounce below plus the fact that an idle app
   // produces no delivery events to read for.
-  if (listeners.size === 0) return;
-  if (refreshTimer !== null) return;
+  if (listeners.size === 0) {
+    return;
+  }
+  if (refreshTimer !== null) {
+    return;
+  }
   refreshTimer = setTimeout(() => {
     refreshTimer = null;
     void runRefresh();
@@ -132,13 +146,17 @@ function stopWatching(): void {
 
 export function subscribeOutbox(listener: () => void): () => void {
   listeners.add(listener);
-  if (listeners.size === 1) startWatching();
+  if (listeners.size === 1) {
+    startWatching();
+  }
   // First subscriber (or a re-subscribe after the handle changed) needs a read;
   // later ones just join the one already published.
   scheduleRefresh();
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) stopWatching();
+    if (listeners.size === 0) {
+      stopWatching();
+    }
   };
 }
 
@@ -150,7 +168,9 @@ function getOutboxSnapshot(): OutboxSummarySnapshot {
 // sign-out. Counts read from a handle nobody holds any more describe a database
 // that is gone, so drop them rather than show them against the new one.
 function bindOutboxDatabase(database: SqlExecutor | null): void {
-  if (database === boundDatabase) return;
+  if (database === boundDatabase) {
+    return;
+  }
   boundDatabase = database;
   snapshot = null;
 }

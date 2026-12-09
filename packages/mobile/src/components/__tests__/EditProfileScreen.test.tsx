@@ -181,7 +181,9 @@ vi.mock('../Text', () => ({
 import { EditProfileScreen } from '../EditProfileScreen';
 
 function saveAction() {
-  if (!headerActions.trailing) throw new Error('no top-bar Save');
+  if (!headerActions.trailing) {
+    throw new Error('no top-bar Save');
+  }
   return headerActions.trailing;
 }
 

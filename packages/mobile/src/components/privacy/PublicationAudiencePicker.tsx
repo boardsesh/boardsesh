@@ -11,7 +11,9 @@ export function PublicationAudiencePicker({
   disabled?: boolean;
 }) {
   const { t } = useTranslation('settings');
-  if (!privacy?.enabled) return null;
+  if (!privacy?.enabled) {
+    return null;
+  }
   return (
     <View>
       {privacy.revisionChanged ? <Text accessibilityRole="alert">{t('privacy.revisionChanged')}</Text> : null}

@@ -49,7 +49,9 @@ export function localSprayGradeJoin(
   sql: string;
   binds: (string | number | null)[];
 } {
-  if (boardName !== 'spray') return { sql: '', binds: [] };
+  if (boardName !== 'spray') {
+    return { sql: '', binds: [] };
+  }
   return {
     sql: `LEFT JOIN boardsesh_ticks local_first_ascent ON local_first_ascent.uuid = (
       SELECT first_tick.uuid FROM boardsesh_ticks first_tick
@@ -117,12 +119,16 @@ export const RANDOM_ORDER_EXPR = `(
 ) % 2147483647`;
 
 function normalizeSortBy(sortBy: string | null | undefined): string {
-  if (!sortBy) return 'ascents';
+  if (!sortBy) {
+    return 'ascents';
+  }
   return SORT_ALIASES[sortBy] ?? 'creation';
 }
 
 export function parseSetIds(setIds: string | null | undefined): number[] {
-  if (!setIds) return [];
+  if (!setIds) {
+    return [];
+  }
   return setIds
     .split(',')
     .map((part) => Number(part.trim()))
@@ -143,12 +149,19 @@ function parseHoldsFilter(holdsFilter: unknown): HoldFilters {
       // filter the online one drops.
       const holdKey = String(keyRaw).replace('hold_', '');
       const holdId = Number(holdKey);
-      if (!/^\d+$/.test(holdKey) || !Number.isSafeInteger(holdId) || !entry || typeof entry !== 'object') continue;
+      if (!/^\d+$/.test(holdKey) || !Number.isSafeInteger(holdId) || !entry || typeof entry !== 'object') {
+        continue;
+      }
       for (const [type, mode] of Object.entries(entry as Record<string, unknown>)) {
-        if (mode !== 'include' && mode !== 'exclude') continue;
+        if (mode !== 'include' && mode !== 'exclude') {
+          continue;
+        }
         if (type === 'ANY') {
-          if (mode === 'include') anyHolds.push(holdId);
-          else notHolds.push(holdId);
+          if (mode === 'include') {
+            anyHolds.push(holdId);
+          } else {
+            notHolds.push(holdId);
+          }
         } else if (type === 'STARTING' || type === 'HAND' || type === 'FOOT' || type === 'FINISH') {
           // Needs board_climb_holds — not synced locally.
           hasHoldState = true;
@@ -170,15 +183,21 @@ export function isOfflineSearchSupported(input: ClimbSearchInput): boolean {
   // see buildJoinAndWhere), and personal progress/rating filters are all
   // supported (synced ticks carry quality + climbed_at).
   // These need tables we don't sync (or the drafts owner path), so fall back:
-  if (input.onlyDrafts && input.boardName !== 'spray') return false;
+  if (input.onlyDrafts && input.boardName !== 'spray') {
+    return false;
+  }
   // Personal grades (#4828) are NOT listed here: buildJoinAndWhere and
   // sortColumnSql implement the same latest-graded-tick rule the server does,
   // against the synced ticks (which carry both `difficulty` and `uuid`). This
   // function returns TRUE by default, so anything it cannot actually answer must
   // be added above — a downloaded board reads locally even while online, so a
   // silently-ignored filter here is wrong results with no network fallback.
-  if (input.onlyWithBetaVideos) return false;
-  if (input.zoneBox) return false;
+  if (input.onlyWithBetaVideos) {
+    return false;
+  }
+  if (input.zoneBox) {
+    return false;
+  }
   // A spray wall's retired-by-reset rule IS expressible: migration v12 mirrors
   // `board_climbs.retired_by_reset` on the device, and `buildJoinAndWhere`
   // applies it. No fall-back clause here on purpose.
@@ -187,7 +206,9 @@ export function isOfflineSearchSupported(input: ClimbSearchInput): boolean {
   // user-scoped, so `canServeSearchLocal` (offline-request.ts) also requires the
   // local user data to be complete and this climber's before it serves locally.
   const { hasHoldState } = parseHoldsFilter(input.holdsFilter);
-  if (hasHoldState) return false;
+  if (hasHoldState) {
+    return false;
+  }
   return true;
 }
 
@@ -249,7 +270,9 @@ function hasNameQuery(input: Pick<ClimbSearchInput, 'name'>): boolean {
  * everywhere (issue #5642).
  */
 export function isCrossAngleStats(input: Pick<ClimbSearchInput, 'boardName' | 'crossAngleStats' | 'name'>): boolean {
-  if (input.crossAngleStats === true) return true;
+  if (input.crossAngleStats === true) {
+    return true;
+  }
   return getBoardCapabilities(input.boardName).angleBoundClimbs && hasNameQuery(input);
 }
 
@@ -286,7 +309,9 @@ export function isDetailCrossAngleStats(boardName: ClimbSearchInput['boardName']
  * multi-column expression always describes one real row.
  */
 export function effectiveStatsSql(column: StatsColumn, crossAngle: boolean): string {
-  if (!crossAngle) return `s.${column}`;
+  if (!crossAngle) {
+    return `s.${column}`;
+  }
   return `CASE WHEN s.climb_uuid IS NOT NULL THEN s.${column} ELSE s_set.${column} END`;
 }
 
@@ -448,11 +473,15 @@ export function buildJoinAndWhere(
   };
 
   // Base: board / layout / listed / non-draft.
-  if (followedCondition) push(followedCondition.sql, ...followedCondition.binds);
+  if (followedCondition) {
+    push(followedCondition.sql, ...followedCondition.binds);
+  }
   // Playlists own their membership, visibility and geometry. Their filters
   // reuse the expressions below against stats joined at each row's display angle.
   if (context === 'catalogue') {
-    if (boardType === 'quantum') push(`(${QUANTUM_CLIMB_RETIREMENT_SQL}) IS NOT TRUE`);
+    if (boardType === 'quantum') {
+      push(`(${QUANTUM_CLIMB_RETIREMENT_SQL}) IS NOT TRUE`);
+    }
     push('c.board_type = ?', boardType);
     push('c.layout_id = ?', input.layoutId);
     if (isDraftQuery) {
@@ -473,7 +502,9 @@ export function buildJoinAndWhere(
     // schema at migration v5 and rows pulled before the server started sending it
     // are NULL — an unknown flag reads as visible, which is the safe direction for
     // a column the sync will refresh.
-    if (!hasNameQuery(input)) push('COALESCE(c.is_hidden, 0) = 0');
+    if (!hasNameQuery(input)) {
+      push('COALESCE(c.is_hidden, 0) = 0');
+    }
 
     // The browsed-angle restriction, mirroring `browsedAngleRestrictionSql` in
     // packages/db/src/queries/climbs/effective-stats.ts arm for arm (issue #5642):
@@ -655,7 +686,9 @@ export function buildJoinAndWhere(
       input.sizeId,
     );
     const pushSizeGridFilter = (enabled: boolean | null | undefined, hasSmaller: boolean, smallerSizeIds: number[]) => {
-      if (!enabled) return;
+      if (!enabled) {
+        return;
+      }
       if (!hasSmaller) {
         push('0 = 1');
         return;
@@ -672,22 +705,27 @@ export function buildJoinAndWhere(
 
   // Personal progress against local ticks (device is single-user).
   const currentHoldsOnly = context === 'catalogue';
-  if (input.hideAttempted)
+  if (input.hideAttempted) {
     push(ticksExists(true, "t.status = 'attempt'", currentHoldsOnly), boardType, angle, ownerUserId);
-  if (input.hideCompleted)
+  }
+  if (input.hideCompleted) {
     push(ticksExists(true, `t.status IN ${COMPLETED_STATUSES}`, currentHoldsOnly), boardType, angle, ownerUserId);
-  if (input.showOnlyAttempted)
+  }
+  if (input.showOnlyAttempted) {
     push(ticksExists(false, "t.status = 'attempt'", currentHoldsOnly), boardType, angle, ownerUserId);
-  if (input.showOnlyCompleted)
+  }
+  if (input.showOnlyCompleted) {
     push(ticksExists(false, `t.status IN ${COMPLETED_STATUSES}`, currentHoldsOnly), boardType, angle, ownerUserId);
+  }
 
   // Personal rating, mirroring create-climb-filters.ts case for case so an
   // offline search returns the same rows as an online one. The local ticks
   // table has no bigserial id, so the latest-rating tie-break falls back to
   // updated_at where the server uses id — only reachable when two ratings of
   // one climb share a climbed_at.
-  if (input.onlyRatedByMe)
+  if (input.onlyRatedByMe) {
     push(ticksExists(false, 't.quality IS NOT NULL', currentHoldsOnly), boardType, angle, ownerUserId);
+  }
   if (input.minUserRating) {
     push(
       `NOT EXISTS (SELECT 1 FROM boardsesh_ticks rating_below
@@ -842,7 +880,9 @@ export type LocalClimbRow = {
 };
 
 export function parseCharacteristics(raw: string | null): string[] | null {
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   try {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as string[]) : null;
@@ -858,10 +898,14 @@ export function parseCharacteristics(raw: string | null): string[] | null {
  * empty list would otherwise be read as "fits nothing" by a stricter consumer.
  */
 export function parseCompatibleSizeIds(raw: string | null): number[] | null {
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return null;
+    if (!Array.isArray(parsed)) {
+      return null;
+    }
     const sizeIds = parsed.filter((sizeId): sizeId is number => typeof sizeId === 'number' && Number.isFinite(sizeId));
     return sizeIds.length > 0 ? sizeIds : null;
   } catch {
@@ -1031,8 +1075,12 @@ function refreshLayoutClimbCount(
   boardType: string,
   layoutId: number,
 ): void {
-  if (count.reading) return;
-  if (count.total !== null && Date.now() - count.readAtMs < LAYOUT_CLIMB_COUNT_TTL_MS) return;
+  if (count.reading) {
+    return;
+  }
+  if (count.total !== null && Date.now() - count.readAtMs < LAYOUT_CLIMB_COUNT_TTL_MS) {
+    return;
+  }
   count.reading = true;
   void db
     .getFirstAsync<{ total: number }>(
@@ -1083,7 +1131,9 @@ function rememberWalkMiss(db: OfflineDatabase, key: string, page: number): void 
   misses.set(key, { page, atMs: Date.now() });
   if (misses.size > WALK_MISS_MEMORY_SIZE) {
     const oldest = misses.keys().next();
-    if (!oldest.done) misses.delete(oldest.value);
+    if (!oldest.done) {
+      misses.delete(oldest.value);
+    }
   }
 }
 
@@ -1101,13 +1151,21 @@ function canWalkAscentsRanking(
   sortOrder: 'ASC' | 'DESC',
   crossAngle: boolean,
 ): boolean {
-  if (sortBy !== 'ascents' || sortOrder !== 'DESC' || crossAngle) return false;
-  if (hasNameQuery(input) || (input.setter && input.setter.length > 0) || input.onlyFollowedAuthors) return false;
+  if (sortBy !== 'ascents' || sortOrder !== 'DESC' || crossAngle) {
+    return false;
+  }
+  if (hasNameQuery(input) || (input.setter && input.setter.length > 0) || input.onlyFollowedAuthors) {
+    return false;
+  }
   // Projects are the climbs nobody has sent, which the index leaves out;
   // benchmarks are a few hundred climbs per board.
-  if (input.projectsOnly || input.onlyBenchmarks) return false;
+  if (input.projectsOnly || input.onlyBenchmarks) {
+    return false;
+  }
   // Only the climber's own ticks.
-  if (input.showOnlyAttempted || input.showOnlyCompleted || input.onlyRatedByMe) return false;
+  if (input.showOnlyAttempted || input.showOnlyCompleted || input.onlyRatedByMe) {
+    return false;
+  }
   const { anyHolds, notHolds } = parseHoldsFilter(input.holdsFilter);
   return anyHolds.length === 0 && notHolds.length === 0;
 }
@@ -1230,12 +1288,16 @@ export async function searchClimbsLocal(db: OfflineDatabase, input: ClimbSearchI
       ? `, (SELECT COALESCE(SUM(ps.ascensionist_count), 0) FROM board_climb_stats ps
           WHERE ps.climb_uuid = c.uuid AND ps.board_type = ?) AS popular_total`
       : '';
-  if (sortBy === 'popular') selectBinds.push(boardType);
+  if (sortBy === 'popular') {
+    selectBinds.push(boardType);
+  }
 
   // Project the climber's own grade so the row carries the number it was
   // filtered and ordered by, exactly like the server's join projection.
   const myGradeSelect = useMyGrades ? `, ${MY_GRADE_SUBQUERY} AS my_difficulty` : '';
-  if (useMyGrades) selectBinds.push(...myGradeBinds(boardType, angle, ownerUserId));
+  if (useMyGrades) {
+    selectBinds.push(...myGradeBinds(boardType, angle, ownerUserId));
+  }
 
   const userAscentsSelect = `(SELECT COUNT(*) FROM boardsesh_ticks t
     WHERE t.climb_uuid = c.uuid AND t.board_type = ? AND t.angle = ? AND ${ownedTicks('t')}
@@ -1284,7 +1346,9 @@ export async function searchClimbsLocal(db: OfflineDatabase, input: ClimbSearchI
         pageSize,
         offset: page * pageSize,
       });
-      if (rankedRows) return toResult(rankedRows);
+      if (rankedRows) {
+        return toResult(rankedRows);
+      }
       rememberWalkMiss(db, missKey, page);
     }
   }

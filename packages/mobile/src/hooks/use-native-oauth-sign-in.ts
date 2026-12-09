@@ -40,7 +40,9 @@ export function useNativeOAuthSignIn({ isRegistration = false, setError }: Optio
   // A timeout means Google worked and our server was slow, so don't blame the
   // climber's connection.
   const oauthFailureMessage = (failure: { error: string; networkCause?: NetworkCause }): string => {
-    if (failure.error !== 'network') return t('nativeStart.oauthError');
+    if (failure.error !== 'network') {
+      return t('nativeStart.oauthError');
+    }
     return failure.networkCause === 'timeout' ? t('nativeStart.slowServerError') : t('nativeStart.networkError');
   };
   const trackLoginSucceeded = useTrackLoginSucceeded();
@@ -48,12 +50,18 @@ export function useNativeOAuthSignIn({ isRegistration = false, setError }: Optio
   const inProgressRef = useRef(false);
 
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (Platform.OS !== 'web') {
+      return;
+    }
     const returnedOAuth = consumeWebOAuthErrorReturn();
-    if (!returnedOAuth?.error) return;
+    if (!returnedOAuth?.error) {
+      return;
+    }
 
     void consumeFreshOAuthPending(returnedOAuth.attemptId).then((marker) => {
-      if (!marker || marker.provider !== returnedOAuth.provider) return;
+      if (!marker || marker.provider !== returnedOAuth.provider) {
+        return;
+      }
       track(SHARED_EVENTS.LoginFailed, {
         ...loginProviderProperties(marker.provider),
         flow: 'web',
@@ -68,7 +76,9 @@ export function useNativeOAuthSignIn({ isRegistration = false, setError }: Optio
   const signIn = useCallback(
     async (provider: Provider) => {
       // A rapid double-tap would open two concurrent native sheets.
-      if (inProgressRef.current) return;
+      if (inProgressRef.current) {
+        return;
+      }
       inProgressRef.current = true;
       setInProgress(true);
       setError(null);
@@ -134,7 +144,7 @@ export function useNativeOAuthSignIn({ isRegistration = false, setError }: Optio
           return;
         }
         if (fallback.success) {
-          if (Platform.OS === 'web')
+          if (Platform.OS === 'web') {
             trackLoginSucceeded({
               ...loginProviderProperties(provider),
               flow: 'web_fallback',
@@ -142,6 +152,7 @@ export function useNativeOAuthSignIn({ isRegistration = false, setError }: Optio
               screen: signInScreen,
               ...registrationProps,
             });
+          }
           setError(null);
           // AuthProvider flips isAuthenticated and the redirect handles navigation.
           return;
@@ -200,13 +211,14 @@ export function useNativeOAuthSignIn({ isRegistration = false, setError }: Optio
           return;
         }
         if (result.success) {
-          if (Platform.OS === 'web')
+          if (Platform.OS === 'web') {
             trackLoginSucceeded({
               ...loginProviderProperties(provider),
               flow: primaryFlow,
               screen: signInScreen,
               ...registrationProps,
             });
+          }
           // AuthProvider flips isAuthenticated and the redirect handles navigation.
           return;
         }

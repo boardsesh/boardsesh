@@ -38,7 +38,9 @@ const analytics = vi.hoisted(() => ({ track: vi.fn() }));
 const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
 vi.mock('../../client', () => ({
   getHttpClient: () => {
-    if (!transport.client) throw new Error('The local GraphQL server has not started');
+    if (!transport.client) {
+      throw new Error('The local GraphQL server has not started');
+    }
     return transport.client;
   },
 }));

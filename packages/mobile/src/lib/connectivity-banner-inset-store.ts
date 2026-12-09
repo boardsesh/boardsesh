@@ -50,7 +50,9 @@ function getSnapshot(): number {
 
 /** Publish the measured banner height, or 0 once it is off screen. */
 export function publishBottomOverlayHeight(key: keyof typeof heights, height: number): void {
-  if (Math.abs(heights[key] - height) < PUBLISH_EPSILON) return;
+  if (Math.abs(heights[key] - height) < PUBLISH_EPSILON) {
+    return;
+  }
   heights[key] = height;
   notify();
 }

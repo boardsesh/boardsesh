@@ -112,7 +112,9 @@ export function CreateDrawer({
   const [actionBarHeight, setActionBarHeight] = useState<number | undefined>(undefined);
   const measureActionBar = useCallback((event: LayoutChangeEvent) => {
     const height = event.nativeEvent.layout.height;
-    if (height > 0) setActionBarHeight((previous) => (previous === height ? previous : height));
+    if (height > 0) {
+      setActionBarHeight((previous) => (previous === height ? previous : height));
+    }
   }, []);
   const handleAddHolds = useCallback(() => {
     void onAddHolds?.();
@@ -144,7 +146,9 @@ export function CreateDrawer({
   const [hostSize, setHostSize] = useState<{ width: number; height: number } | null>(null);
   const measureHost = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    if (width <= 0 || height <= 0) return;
+    if (width <= 0 || height <= 0) {
+      return;
+    }
     setHostSize((previous) => (previous?.width === width && previous.height === height ? previous : { width, height }));
   }, []);
   const editorWidth = hostSize?.width ?? windowWidth;
@@ -295,7 +299,9 @@ export function CreateDrawer({
   // Grey rings where a remixed climb's lost holds were, drawn over the heat.
   const lostHoldGhosts = lostHolds?.ghosts;
   const boardOverlay = useMemo(() => {
-    if (!lostHoldGhosts || lostHoldGhosts.length === 0) return heatmapOverlay;
+    if (!lostHoldGhosts || lostHoldGhosts.length === 0) {
+      return heatmapOverlay;
+    }
     return (
       <>
         {heatmapOverlay}
@@ -343,7 +349,9 @@ export function CreateDrawer({
   // While heat is on, the status line under the tools explains it (or offers the download)
   // in place of the autosave note. Erase hides the heat, and the line with it.
   const heatmapLine = useMemo(() => {
-    if (!heatmap?.active) return null;
+    if (!heatmap?.active) {
+      return null;
+    }
     if (heatmap.status === 'download') {
       return <HeatmapDownloadLine board={heatmap.downloadBoard} numberOfLines={1} testID="create-heatmap-download" />;
     }
@@ -361,7 +369,9 @@ export function CreateDrawer({
         </Text>
       );
     }
-    if (heatmap.metric === null) return null;
+    if (heatmap.metric === null) {
+      return null;
+    }
     const count = heatmap.climbCount;
     return (
       <HeatmapLegend
@@ -435,7 +445,9 @@ export function CreateDrawer({
                   controller.publishDuplicateError.existingClimbUuid
                     ? () => {
                         const uuid = controller.publishDuplicateError?.existingClimbUuid;
-                        if (uuid) onViewDuplicate(uuid);
+                        if (uuid) {
+                          onViewDuplicate(uuid);
+                        }
                       }
                     : undefined
                 }

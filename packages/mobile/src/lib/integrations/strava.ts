@@ -29,7 +29,9 @@ const STRAVA_REDIRECT_URL = 'com.boardsesh.app://integrations/strava';
  * Never throws — every failure maps to a result the caller can render.
  */
 export async function connectStrava(): Promise<StravaConnectResult> {
-  if (Platform.OS === 'web') return 'error';
+  if (Platform.OS === 'web') {
+    return 'error';
+  }
   let handoff: string;
   try {
     const response = await getHttpClient().request<CreateIntegrationOAuthHandoffResponse>(
@@ -41,7 +43,9 @@ export async function connectStrava(): Promise<StravaConnectResult> {
     reportHandledError(error, { tags: { source: 'integration', op: 'strava-connect', step: 'handoff' } });
     return 'error';
   }
-  if (!handoff) return 'error';
+  if (!handoff) {
+    return 'error';
+  }
 
   const startUrl = `${BACKEND_URL}/integrations/strava/start?handoff=${encodeURIComponent(handoff)}`;
 
@@ -53,7 +57,9 @@ export async function connectStrava(): Promise<StravaConnectResult> {
     return 'error';
   }
 
-  if (result.type !== 'success') return 'cancelled';
+  if (result.type !== 'success') {
+    return 'cancelled';
+  }
 
   const status = readStatusParam(result.url);
   if (status === 'connected') {

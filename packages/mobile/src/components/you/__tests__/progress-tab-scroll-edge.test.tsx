@@ -114,7 +114,9 @@ describe('ProgressTab list under the floating profile header', () => {
     const scrollEdge = createScrollEdgeBackdrop();
     render(<ProgressTab data={progressData()} topInset={52} scrollEdge={scrollEdge} />);
 
-    for (const listener of SCROLL_LISTENERS) expect(list.props?.[listener]).toBe(scrollEdge.listProps[listener]);
+    for (const listener of SCROLL_LISTENERS) {
+      expect(list.props?.[listener]).toBe(scrollEdge.listProps[listener]);
+    }
   });
 
   // Under an opaque header the screen passes no store.
@@ -122,7 +124,9 @@ describe('ProgressTab list under the floating profile header', () => {
     render(<ProgressTab data={progressData()} topInset={52} />);
 
     expect(list.props).toBeDefined();
-    for (const listener of SCROLL_LISTENERS) expect(list.props?.[listener]).toBeUndefined();
+    for (const listener of SCROLL_LISTENERS) {
+      expect(list.props?.[listener]).toBeUndefined();
+    }
   });
 
   // Changing the board or the period reloads the tab: the spinner takes the

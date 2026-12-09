@@ -222,7 +222,9 @@ describe('getRecentFilters sanitizer', () => {
     ]);
     const result = await getRecentFilters();
     expect(result.map((entry) => entry.id)).toEqual(['holds-and-grade', 'holds-and-text']);
-    for (const entry of result) expect(entry.filters).not.toHaveProperty('holdIntegrity');
+    for (const entry of result) {
+      expect(entry.filters).not.toHaveProperty('holdIntegrity');
+    }
   });
 });
 

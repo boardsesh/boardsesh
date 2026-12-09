@@ -288,7 +288,9 @@ beforeEach(() => {
 // The header's trailing Apply, as the screen last set it.
 function headerApply(): { label: string; onPress: () => void } {
   const trailing = headerActions.current?.trailing;
-  if (!trailing) throw new Error('The screen set no trailing header action');
+  if (!trailing) {
+    throw new Error('The screen set no trailing header action');
+  }
   return trailing;
 }
 
@@ -298,7 +300,9 @@ function pressHeaderApply() {
 
 function lastCountCall() {
   const lastCall = countQuery.hook.mock.calls.at(-1);
-  if (!lastCall) throw new Error('The count query was never called');
+  if (!lastCall) {
+    throw new Error('The count query was never called');
+  }
   return { input: lastCall[0], enabled: lastCall[1] };
 }
 

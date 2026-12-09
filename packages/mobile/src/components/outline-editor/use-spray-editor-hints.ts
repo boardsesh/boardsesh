@@ -104,11 +104,21 @@ export const initialSprayHintsState: SprayHintsState = {
 
 /** Which hints an event uses up. Keeping a maybe is a toggle too, so it clears both. */
 export function hintsUsedBy(event: SprayHintEvent): readonly SprayHintId[] {
-  if (event === 'toggle') return ['tap'];
-  if (event === 'maybe') return ['tap', 'maybe'];
-  if (event === 'add') return ['addHold'];
-  if (event === 'longPress') return ['longPress'];
-  if (event === 'fingerPick') return ['pencil'];
+  if (event === 'toggle') {
+    return ['tap'];
+  }
+  if (event === 'maybe') {
+    return ['tap', 'maybe'];
+  }
+  if (event === 'add') {
+    return ['addHold'];
+  }
+  if (event === 'longPress') {
+    return ['longPress'];
+  }
+  if (event === 'fingerPick') {
+    return ['pencil'];
+  }
   return [];
 }
 
@@ -136,13 +146,21 @@ export function sprayHintsReducer(state: SprayHintsState, action: SprayHintsActi
         },
       };
     case 'EVENT': {
-      if (action.event === 'bareWall') return state.addHoldAsked ? state : { ...state, addHoldAsked: true };
-      if (action.event === 'pencil') return state.pencilAsked ? state : { ...state, pencilAsked: true };
+      if (action.event === 'bareWall') {
+        return state.addHoldAsked ? state : { ...state, addHoldAsked: true };
+      }
+      if (action.event === 'pencil') {
+        return state.pencilAsked ? state : { ...state, pencilAsked: true };
+      }
       const used = hintsUsedBy(action.event);
       const counts = countsAsEdit(action.event);
-      if (used.length === 0 && !counts) return state;
+      if (used.length === 0 && !counts) {
+        return state;
+      }
       const done = { ...state.done };
-      for (const id of used) done[id] = true;
+      for (const id of used) {
+        done[id] = true;
+      }
       return { ...state, done, edits: counts ? state.edits + 1 : state.edits };
     }
     case 'DISMISS':
@@ -164,19 +182,35 @@ export function sprayHintsReducer(state: SprayHintsState, action: SprayHintsActi
 
 /** The one hint to show now, or null. One at a time, in order. */
 export function visibleSprayHint(state: SprayHintsState, hasMaybes: boolean): SprayHintId | null {
-  if (!state.loaded) return null;
+  if (!state.loaded) {
+    return null;
+  }
   const pencilDue = state.pencilAsked && !state.done.pencil;
   const addHoldDue = state.addHoldAsked && !state.done.addHold;
   // The Pencil just changed what fingers do, and a bare-wall tap is a question
   // asked right now, so their answers go first. A replay asks them too, but in
   // their place after the tap hint.
-  if (pencilDue && !state.replaying) return 'pencil';
-  if (addHoldDue && !state.replaying) return 'addHold';
-  if (!state.done.tap) return 'tap';
-  if (pencilDue) return 'pencil';
-  if (addHoldDue) return 'addHold';
-  if (hasMaybes && !state.done.maybe) return 'maybe';
-  if (!state.done.longPress && (state.replaying || state.edits >= EDITS_BEFORE_LONG_PRESS_HINT)) return 'longPress';
+  if (pencilDue && !state.replaying) {
+    return 'pencil';
+  }
+  if (addHoldDue && !state.replaying) {
+    return 'addHold';
+  }
+  if (!state.done.tap) {
+    return 'tap';
+  }
+  if (pencilDue) {
+    return 'pencil';
+  }
+  if (addHoldDue) {
+    return 'addHold';
+  }
+  if (hasMaybes && !state.done.maybe) {
+    return 'maybe';
+  }
+  if (!state.done.longPress && (state.replaying || state.edits >= EDITS_BEFORE_LONG_PRESS_HINT)) {
+    return 'longPress';
+  }
   return null;
 }
 
@@ -216,11 +250,15 @@ export function useSprayEditorHints({
   enabledRef.current = enabled;
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     let cancelled = false;
     void Promise.all(HINT_IDS.map((id) => hasSeenTip(SPRAY_HINT_KEYS[id]))).then(
       ([tap, maybe, longPress, addHold, pencil]) => {
-        if (!cancelled) dispatch({ type: 'LOADED', seen: { tap, maybe, longPress, addHold, pencil } });
+        if (!cancelled) {
+          dispatch({ type: 'LOADED', seen: { tap, maybe, longPress, addHold, pencil } });
+        }
       },
     );
     return () => {
@@ -231,7 +269,9 @@ export function useSprayEditorHints({
   const persist = useCallback((ids: readonly SprayHintId[]) => {
     for (const id of ids) {
       const key = SPRAY_HINT_KEYS[id];
-      if (writtenRef.current.has(key)) continue;
+      if (writtenRef.current.has(key)) {
+        continue;
+      }
       writtenRef.current.add(key);
       // Best-effort: a failed write costs one repeat of a one-line hint.
       markTipSeen(key).catch(() => writtenRef.current.delete(key));
@@ -240,7 +280,9 @@ export function useSprayEditorHints({
 
   const record = useCallback(
     (event: SprayHintEvent) => {
-      if (!enabledRef.current) return;
+      if (!enabledRef.current) {
+        return;
+      }
       dispatch({ type: 'EVENT', event });
       persist(hintsUsedBy(event));
     },
@@ -249,7 +291,9 @@ export function useSprayEditorHints({
 
   const dismiss = useCallback(
     (id: SprayHintId) => {
-      if (!enabledRef.current) return;
+      if (!enabledRef.current) {
+        return;
+      }
       dispatch({ type: 'DISMISS', id });
       persist([id]);
     },
@@ -257,7 +301,9 @@ export function useSprayEditorHints({
   );
 
   const replay = useCallback(() => {
-    if (!enabledRef.current) return;
+    if (!enabledRef.current) {
+      return;
+    }
     dispatch({ type: 'REPLAY' });
   }, []);
 

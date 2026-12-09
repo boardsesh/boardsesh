@@ -279,9 +279,15 @@ describe('QueueProvider angle-change re-grade of the playlist suggestion peek', 
     };
 
     http.request.mockImplementation(async (_query: string, variables: { climbUuid: string; angle: number }) => {
-      if (variables.angle !== 25) return { climb: null };
-      if (variables.climbUuid === 'climb-prev') return { climb: makeClimb('climb-prev', 25, 'V4') };
-      if (variables.climbUuid === 'climb-next') return { climb: makeClimb('climb-next', 25, 'V5') };
+      if (variables.angle !== 25) {
+        return { climb: null };
+      }
+      if (variables.climbUuid === 'climb-prev') {
+        return { climb: makeClimb('climb-prev', 25, 'V4') };
+      }
+      if (variables.climbUuid === 'climb-next') {
+        return { climb: makeClimb('climb-next', 25, 'V5') };
+      }
       return { climb: null };
     });
 

@@ -21,7 +21,9 @@ vi.mock('../../lib/schedule-idle-task', () => ({ scheduleIdleTask }));
 import { useDeferredAfterInteractions } from '../use-deferred-after-interactions';
 
 function flushInteractions() {
-  for (const callback of scheduled.splice(0)) callback();
+  for (const callback of scheduled.splice(0)) {
+    callback();
+  }
 }
 
 describe('useDeferredAfterInteractions', () => {

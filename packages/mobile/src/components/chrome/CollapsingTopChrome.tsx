@@ -197,7 +197,7 @@ export function CollapsingTopChrome({
     );
   }
 
-  if (nativeHeader && nativeBarItems)
+  if (nativeHeader && nativeBarItems) {
     return (
       <CollapsingNativeBarHeader
         canCreate={canCreate}
@@ -220,6 +220,7 @@ export function CollapsingTopChrome({
         {children}
       </CollapsingNativeBarHeader>
     );
+  }
 
   const canOpenAngle = canAdjustBoardAngle(activeBoard);
   // A fragment/element of leading actions reads as one element, so callers passing
@@ -302,7 +303,7 @@ export function CollapsingTopChrome({
       </View>
     ) : null;
 
-  if (nativeHeader)
+  if (nativeHeader) {
     return (
       <CollapsingTopChromeView
         presentation="native"
@@ -330,6 +331,7 @@ export function CollapsingTopChrome({
         {children}
       </CollapsingTopChromeView>
     );
+  }
 
   return (
     <CollapsingTopChromeView
@@ -454,7 +456,9 @@ function CollapsingNativeBarHeader({
   const [anglePickerOpen, setAnglePickerOpen] = useState(false);
   const liveOnRail = useBarItemsOnRail();
   const [heldOnRail, setHeldOnRail] = useState(liveOnRail);
-  if (!anglePickerOpen && heldOnRail !== liveOnRail) setHeldOnRail(liveOnRail);
+  if (!anglePickerOpen && heldOnRail !== liveOnRail) {
+    setHeldOnRail(liveOnRail);
+  }
   const onRail = anglePickerOpen ? heldOnRail : liveOnRail;
   const { isPad, widthClass } = useDeviceLayout();
   const { data: activeBoard } = useActiveBoard();
@@ -516,11 +520,15 @@ function CollapsingNativeBarHeader({
   );
   // On the rail only: a horizontal bar keeps the glass left island.
   const leftItems = useMemo(() => {
-    if (!onRail) return undefined;
+    if (!onRail) {
+      return undefined;
+    }
     const factory = barItemsFactory(createInIsland ? [accountItem, createItem] : [accountItem]);
     // No caller passes a leading action today; kept as a custom view so nothing
     // is dropped. A custom view stays in the bar on iPhone Duo.
-    if (!isValidElement(leadingAction)) return factory;
+    if (!isValidElement(leadingAction)) {
+      return factory;
+    }
     return () => [...(factory?.() ?? []), { type: 'custom' as const, element: leadingAction }];
   }, [onRail, createInIsland, accountItem, createItem, leadingAction]);
 
@@ -573,13 +581,24 @@ function CollapsingNativeBarHeader({
 
   // Native trailing items: the rail, and an iPad's horizontal bar.
   const rightItemList = useMemo(() => {
-    if (trailingIsland) return [];
+    if (trailingIsland) {
+      return [];
+    }
     const items: RootBarItem[] = [];
-    if (barAngle) items.push(barAngle);
-    if (searchItem) items.push(searchItem);
-    if (climbListBarActions) items.push(...climbListItems);
-    else if (boardSwitcherItem) items.push(boardSwitcherItem);
-    if (lightbulbItem && showsLight && onRail) items.push(lightbulbItem);
+    if (barAngle) {
+      items.push(barAngle);
+    }
+    if (searchItem) {
+      items.push(searchItem);
+    }
+    if (climbListBarActions) {
+      items.push(...climbListItems);
+    } else if (boardSwitcherItem) {
+      items.push(boardSwitcherItem);
+    }
+    if (lightbulbItem && showsLight && onRail) {
+      items.push(lightbulbItem);
+    }
     return items;
   }, [
     trailingIsland,
@@ -594,16 +613,26 @@ function CollapsingNativeBarHeader({
   ]);
   // Custom views after the native items: the iPad's glass bulb, a trailing action.
   const rightCustomElements = useMemo(() => {
-    if (trailingIsland) return [];
+    if (trailingIsland) {
+      return [];
+    }
     const elements: ReactElement[] = [];
-    if (showsLight && !onRail) elements.push(glassLightbulb);
-    if (isValidElement(trailingAction)) elements.push(trailingAction);
+    if (showsLight && !onRail) {
+      elements.push(glassLightbulb);
+    }
+    if (isValidElement(trailingAction)) {
+      elements.push(trailingAction);
+    }
     return elements;
   }, [trailingIsland, showsLight, onRail, glassLightbulb, trailingAction]);
   const rightItems = useMemo(() => {
-    if (trailingIsland) return undefined;
+    if (trailingIsland) {
+      return undefined;
+    }
     const factory = barItemsFactory(rightItemList);
-    if (rightCustomElements.length === 0) return factory;
+    if (rightCustomElements.length === 0) {
+      return factory;
+    }
     const toCustomItem = (element: ReactElement) => ({ type: 'custom' as const, element });
     return () => [...(factory?.() ?? []), ...rightCustomElements.map(toCustomItem)];
   }, [trailingIsland, rightItemList, rightCustomElements]);

@@ -33,7 +33,9 @@ export function useOpenNewBenchmark(source: 'home' | 'list'): (row: NewBenchmark
   return useCallback(
     (row: NewBenchmarkRow) => {
       hapticLight();
-      if (source === 'home') track(SHARED_EVENTS.HomeSectionTapped, { section: 'newBenchmarks', target: 'climb' });
+      if (source === 'home') {
+        track(SHARED_EVENTS.HomeSectionTapped, { section: 'newBenchmarks', target: 'climb' });
+      }
       openClimbInPlayDrawer(
         {
           kind: 'ref',

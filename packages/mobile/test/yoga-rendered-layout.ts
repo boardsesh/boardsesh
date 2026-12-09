@@ -40,8 +40,11 @@ function applyLayout(node: YogaNode, style: Record<string, unknown>) {
     const edge = /^(padding|margin)(Top|Bottom|Horizontal|Vertical|Start|End)$/.exec(key);
     if (edge?.[1] && edge[2]) {
       const target = EDGES[edge[2]] as Edge;
-      if (edge[1] === 'padding') node.setPadding(target, Number(value));
-      else node.setMargin(target, Number(value));
+      if (edge[1] === 'padding') {
+        node.setPadding(target, Number(value));
+      } else {
+        node.setMargin(target, Number(value));
+      }
     } else if (key === 'flexDirection') {
       node.setFlexDirection(value === 'row' ? FlexDirection.Row : FlexDirection.Column);
     } else if (key === 'flexWrap') {
@@ -118,7 +121,9 @@ export function layOutRendered(
       }
     }
     const node = nodes.get(element);
-    if (!node) throw new Error('That element is not in the laid-out tree');
+    if (!node) {
+      throw new Error('That element is not in the laid-out tree');
+    }
     return { top, left, bottom: top + node.getComputedHeight(), height: node.getComputedHeight() };
   };
   return { boxOf, free: () => rootNode.freeRecursive() };

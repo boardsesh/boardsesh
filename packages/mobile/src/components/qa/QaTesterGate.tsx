@@ -86,7 +86,9 @@ export function QaTesterGate() {
   useEffect(() => {
     // Killed: stand down without spending the session guard, so nothing is
     // decided for this session on the killed flag's behalf.
-    if (!enabled || promptedThisSession) return;
+    if (!enabled || promptedThisSession) {
+      return;
+    }
     // Spend this session while the personal preference is off. That keeps
     // switching it on from immediately interrupting the screen the tester is on;
     // the next cold start gets a fresh module-level session guard.
@@ -132,9 +134,13 @@ export function QaTesterGate() {
       onboardingSeen: true,
       prBranchCount: 1,
     });
-    if (preflight === 'wait') return;
+    if (preflight === 'wait') {
+      return;
+    }
     promptedThisSession = true;
-    if (preflight === 'none') return;
+    if (preflight === 'none') {
+      return;
+    }
 
     let cancelled = false;
     const interaction = scheduleIdleTask(() => {
@@ -149,10 +155,14 @@ export function QaTesterGate() {
         } catch {
           launchUrl = null;
         }
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
 
         const onboardingSeen = await hasSeenOnboarding();
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
 
         // Only production needs the branch list; on a preview the brief is about
         // the branch already running.
@@ -164,7 +174,9 @@ export function QaTesterGate() {
             // The server switched surfing off, which asks a pinned device to
             // unpin. This is the one request a tester's launch makes without
             // opening the picker, so it is where that has to be heard.
-            if (answer.kind === 'surfing-off') void noteBranchSurfingOff();
+            if (answer.kind === 'surfing-off') {
+              void noteBranchSurfingOff();
+            }
             const branches = answer.kind === 'listed' ? answer.list.previews : null;
             prBranchCount = branches === null ? null : branches.length;
             prNumbers = branches?.map((branch) => branch.prNumber) ?? [];
@@ -174,7 +186,9 @@ export function QaTesterGate() {
             reportHandledError(error, { tags: { source: 'qa', op: 'list-branches' } });
             return;
           }
-          if (cancelled || !getConsentSnapshot().settled) return;
+          if (cancelled || !getConsentSnapshot().settled) {
+            return;
+          }
         }
 
         // Re-decide against the CURRENT route: a deep link may have arrived
@@ -205,7 +219,9 @@ export function QaTesterGate() {
           // Written before navigating: if the tester dismisses the brief and
           // relaunches, they have already been told once, and the drawer is
           // where they go back to it.
-          if (currentKey !== null) setSetting('qaBriefSeenKey', currentKey);
+          if (currentKey !== null) {
+            setSetting('qaBriefSeenKey', currentKey);
+          }
           track(QA_BRIEF_SHOWN_EVENT, { prNumber: runningPrNumber });
           router.push('/qa/brief');
         }

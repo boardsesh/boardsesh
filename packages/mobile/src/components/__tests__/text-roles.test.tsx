@@ -17,7 +17,9 @@ const ctrl = vi.hoisted(() => ({
 }));
 
 function flatten(style: unknown): Record<string, unknown> {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
   return style && typeof style === 'object' ? (style as Record<string, unknown>) : {};
 }
 

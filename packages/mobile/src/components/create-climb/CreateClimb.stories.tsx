@@ -30,7 +30,9 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
   const activeFixture = useStoryBoardFixture();
   const fixture = activeFixture.spray ? activeFixture : STORY_BOARDS['spray-liz'];
   const geometry = fixture.spray;
-  if (!geometry) throw new Error('Create climb story requires a spray wall photo fixture');
+  if (!geometry) {
+    throw new Error('Create climb story requires a spray wall photo fixture');
+  }
 
   const { systemColors, spacing } = useTheme();
   const { t } = useTranslation('climbs');
@@ -97,7 +99,9 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
   );
 
   const measureHost = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-    if (layout.width <= 0 || layout.height <= 0) return;
+    if (layout.width <= 0 || layout.height <= 0) {
+      return;
+    }
     setHost((previous) =>
       previous.width === layout.width && previous.height === layout.height
         ? previous
@@ -111,15 +115,22 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
   }, []);
   const changeAnyFeet = useCallback((next: boolean) => {
     setAnyFeet(next);
-    if (next) setCampus(false);
+    if (next) {
+      setCampus(false);
+    }
   }, []);
   const changeCampus = useCallback((next: boolean) => {
     setCampus(next);
-    if (next) setAnyFeet(false);
+    if (next) {
+      setAnyFeet(false);
+    }
   }, []);
   const handleClose = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/dev/stories');
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/dev/stories');
+    }
   }, [router]);
   const toggleHeatmap = useCallback(() => setHeatmapActive((active) => !active), []);
   const handleOverflow = useCallback((action: CreateOverflowAction) => {

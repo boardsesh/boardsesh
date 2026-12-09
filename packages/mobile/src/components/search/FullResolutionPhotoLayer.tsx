@@ -68,7 +68,9 @@ export const FullResolutionPhotoLayer = React.memo(function FullResolutionPhotoL
   useAnimatedReaction(
     () => scaleSV.value > minScale,
     (pastMinScale, previous) => {
-      if (pastMinScale && pastMinScale !== previous) runOnJS(setWanted)(true);
+      if (pastMinScale && pastMinScale !== previous) {
+        runOnJS(setWanted)(true);
+      }
     },
     [scaleSV, minScale],
   );
@@ -77,14 +79,20 @@ export const FullResolutionPhotoLayer = React.memo(function FullResolutionPhotoL
   // answer already on screen stays (it is keyed on the photo, not the URL) until
   // the new one lands, so a refetch never blanks the sharp layer.
   useEffect(() => {
-    if (!wanted || !loadFromDisk) return;
+    if (!wanted || !loadFromDisk) {
+      return;
+    }
     let current = true;
     loadFromDisk().then(
       (path) => {
-        if (current) setDiskAnswer({ cacheKey, path });
+        if (current) {
+          setDiskAnswer({ cacheKey, path });
+        }
       },
       () => {
-        if (current) setDiskAnswer({ cacheKey, path: null });
+        if (current) {
+          setDiskAnswer({ cacheKey, path: null });
+        }
       },
     );
     return () => {
@@ -105,9 +113,13 @@ export const FullResolutionPhotoLayer = React.memo(function FullResolutionPhotoL
     setUnreadableFileKey(cacheKey);
   }, [filePath, cacheKey, onError, discardFromDisk]);
 
-  if (!wanted) return null;
+  if (!wanted) {
+    return null;
+  }
   // Still fetching to disk: the base shows through, the same as while a URL loads.
-  if (loadFromDisk && !answer) return null;
+  if (loadFromDisk && !answer) {
+    return null;
+  }
   return (
     <Image
       source={{ uri: filePath ? `file://${filePath}` : photo.uri, cacheKey }}

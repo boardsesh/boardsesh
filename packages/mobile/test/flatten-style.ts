@@ -11,9 +11,13 @@
 export function flattenStyle(style: unknown): Record<string, unknown> {
   const flattened: Record<string, unknown> = {};
   const walk = (entry: unknown) => {
-    if (!entry) return;
+    if (!entry) {
+      return;
+    }
     if (Array.isArray(entry)) {
-      for (const item of entry) walk(item);
+      for (const item of entry) {
+        walk(item);
+      }
       return;
     }
     Object.assign(flattened, entry);

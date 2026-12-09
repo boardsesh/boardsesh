@@ -28,7 +28,9 @@ export function buildLightingWindowPayload({
   drive: DriveModeState | null;
   lighting: DriveLightingSnapshot;
 }): LiveActivityLightingWindowOptions | null {
-  if (!sessionId) return null;
+  if (!sessionId) {
+    return null;
+  }
   if (lighting.mode === 'window' && lighting.endsAt !== null && drive?.windowMs != null) {
     return {
       sessionId,

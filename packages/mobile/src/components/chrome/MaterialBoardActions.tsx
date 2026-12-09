@@ -51,7 +51,9 @@ export function MaterialAngleAction() {
     [activeBoard?.angle, systemColors.label],
   );
 
-  if (!canAdjustBoardAngle(activeBoard)) return null;
+  if (!canAdjustBoardAngle(activeBoard)) {
+    return null;
+  }
   const spokenLabel = tSession('mobile.angleSelector.buttonAria', { angle: activeBoard.angle });
 
   return (
@@ -104,7 +106,9 @@ export function MaterialLightbulbAction() {
 
   const handlePress = useCallback(() => {
     // A stop buzzes on its own; a dropped tap (just after a stop) does nothing.
-    if (takeTap()) return;
+    if (takeTap()) {
+      return;
+    }
     hapticLight();
     onPress();
   }, [takeTap, onPress]);
@@ -122,7 +126,9 @@ export function MaterialLightbulbAction() {
     [canOpenControls, onLongPress],
   );
 
-  if (!available) return null;
+  if (!available) {
+    return null;
+  }
 
   const iconName = lit ? iconMap['lightbulb.fill'].android : iconMap.lightbulb.android;
   const iconColor = lit ? brandColors.warning : systemColors.label;

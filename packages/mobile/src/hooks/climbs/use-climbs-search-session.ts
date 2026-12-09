@@ -101,7 +101,9 @@ export function useClimbsSearchSession(
     let cancelled = false;
     getRecentFilters({ isAuthenticated })
       .then((recent) => {
-        if (!cancelled) setRecentFilters(recent);
+        if (!cancelled) {
+          setRecentFilters(recent);
+        }
       })
       .catch(() => {});
     return () => {
@@ -153,7 +155,9 @@ export function useClimbsSearchSession(
           .then(() => getRecentFilters({ isAuthenticated }))
           .then((recent) => {
             // One history for every board: only a sign-in change makes this read stale.
-            if (authRef.current === finalAuth) setRecentFilters(recent);
+            if (authRef.current === finalAuth) {
+              setRecentFilters(recent);
+            }
           })
           .catch(() => {});
       }
@@ -208,9 +212,13 @@ export function useClimbsSearchSession(
   readyRef.current = searchReady;
   const openFiltersFrom = useCallback(
     (source: ClimbFiltersOpenSource) => {
-      if (!readyRef.current) return;
+      if (!readyRef.current) {
+        return;
+      }
       handleDismissGradePopover();
-      if (!openFilters()) return;
+      if (!openFilters()) {
+        return;
+      }
       filtersOpenSourceRef.current = source;
       track(SHARED_EVENTS.ClimbFiltersOpened, {
         source,
@@ -223,8 +231,11 @@ export function useClimbsSearchSession(
   const handleOpenFilters = useCallback(() => openFiltersFrom('filters_chip'), [openFiltersFrom]);
   const handleOpenFiltersFromEmpty = useCallback(() => openFiltersFrom('empty_recovery'), [openFiltersFrom]);
   const handleTabReselect = useCallback(() => {
-    if (tabBarSearch) onTabBarSearchReselect?.();
-    else openFiltersFrom('tab_reselect');
+    if (tabBarSearch) {
+      onTabBarSearchReselect?.();
+    } else {
+      openFiltersFrom('tab_reselect');
+    }
   }, [openFiltersFrom, tabBarSearch, onTabBarSearchReselect]);
   useTabReselect(handleTabReselect);
   const handleApplyRecentFilter = useCallback(
@@ -262,7 +273,9 @@ export function useClimbsSearchSession(
   // keeps the last real grade in memory rather than forgetting it.
   useEffect(() => {
     const focusGrade = filters.minGrade ?? filters.maxGrade;
-    if (focusGrade != null) rememberGrade(focusGrade);
+    if (focusGrade != null) {
+      rememberGrade(focusGrade);
+    }
   }, [filters.minGrade, filters.maxGrade, rememberGrade]);
   return {
     filters,

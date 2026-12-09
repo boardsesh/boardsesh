@@ -31,8 +31,11 @@ function input(overrides: Partial<NudgeDecisionInput> = {}): NudgeDecisionInput 
 
 const originalScreenshotMode = process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
 afterEach(() => {
-  if (originalScreenshotMode === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-  else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = originalScreenshotMode;
+  if (originalScreenshotMode === undefined) {
+    delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+  } else {
+    process.env.EXPO_PUBLIC_SCREENSHOT_MODE = originalScreenshotMode;
+  }
 });
 
 describe('shouldShowNudge — eligibility', () => {

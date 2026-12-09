@@ -23,11 +23,17 @@ export function InlineSheetError({
       return;
     }
     const announcement = `${scope}:${message}`;
-    if (announcement === previous.current) return;
+    if (announcement === previous.current) {
+      return;
+    }
     previous.current = announcement;
-    if (Platform.OS === 'ios') announceQueued(message);
+    if (Platform.OS === 'ios') {
+      announceQueued(message);
+    }
   }, [message, visible, scope]);
-  if (!visible || !message) return null;
+  if (!visible || !message) {
+    return null;
+  }
   return (
     <Text
       variant="footnote"

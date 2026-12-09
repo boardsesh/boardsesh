@@ -71,7 +71,9 @@ function isUnsettledRadioState(radioState: string): boolean {
 async function readRadioState(): Promise<string> {
   const bleManager = getBleManager();
   const currentState: string = await bleManager.state();
-  if (Platform.OS !== 'ios' || !isUnsettledRadioState(currentState)) return currentState;
+  if (Platform.OS !== 'ios' || !isUnsettledRadioState(currentState)) {
+    return currentState;
+  }
 
   return new Promise<string>((resolve) => {
     let settled = false;
@@ -80,7 +82,9 @@ async function readRadioState(): Promise<string> {
     let removeAfterSubscribe = false;
 
     const finish = () => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       clearTimeout(timeoutId);
       if (subscription) {
@@ -96,9 +100,13 @@ async function readRadioState(): Promise<string> {
     try {
       subscription = bleManager.onStateChange((nextState) => {
         latestState = nextState;
-        if (!isUnsettledRadioState(nextState)) finish();
+        if (!isUnsettledRadioState(nextState)) {
+          finish();
+        }
       }, true);
-      if (removeAfterSubscribe) subscription.remove();
+      if (removeAfterSubscribe) {
+        subscription.remove();
+      }
     } catch {
       finish();
     }
@@ -111,8 +119,12 @@ async function readRadioState(): Promise<string> {
  */
 export async function readBluetoothUnavailableReason(): Promise<BluetoothUnavailableReason> {
   const authorization = readBluetoothAuthorization();
-  if (authorization === 'notDetermined') return 'not_asked';
-  if (isBluetoothAuthorizationRefused(authorization)) return 'unauthorized';
+  if (authorization === 'notDetermined') {
+    return 'not_asked';
+  }
+  if (isBluetoothAuthorizationRefused(authorization)) {
+    return 'unauthorized';
+  }
   try {
     return bluetoothUnavailableReasonForState(await readRadioState());
   } catch {
@@ -127,7 +139,9 @@ export function trackBluetoothUnavailable(
 ): void {
   // An unanswered question is not Bluetooth being unavailable: counting it would
   // read as a fault in the series that measures real ones.
-  if (reason === 'not_asked') return;
+  if (reason === 'not_asked') {
+    return;
+  }
   track(SHARED_EVENTS.BluetoothUnavailable, {
     reason,
     surface,

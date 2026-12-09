@@ -51,7 +51,9 @@ export function StorySprayBoard({
     let cancelled = false;
     const asset = sprayStoryPhoto(geometry.photoId);
     void asset.downloadAsync().then(() => {
-      if (!cancelled) setPhoto(asset.localUri ?? asset.uri);
+      if (!cancelled) {
+        setPhoto(asset.localUri ?? asset.uri);
+      }
     }, onError);
     return () => {
       cancelled = true;
@@ -61,9 +63,13 @@ export function StorySprayBoard({
     let cancelled = false;
     // A deterministic content hash namespaces this dev-only render away from the live overlay cache.
     let hash = 2166136261;
-    for (let index = 0; index < config.length; index++) hash = Math.imul(hash ^ config.charCodeAt(index), 16777619);
+    for (let index = 0; index < config.length; index++) {
+      hash = Math.imul(hash ^ config.charCodeAt(index), 16777619);
+    }
     void renderHoldsOverlay(config, `story-${geometry.photoId}-${(hash >>> 0).toString(16)}`).then((uri) => {
-      if (!cancelled) setOverlay({ frames, uri });
+      if (!cancelled) {
+        setOverlay({ frames, uri });
+      }
     }, onError);
     return () => {
       cancelled = true;

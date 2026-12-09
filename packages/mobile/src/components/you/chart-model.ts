@@ -22,12 +22,16 @@ export function getStackedBarTotal(bar: ColoredBar): number {
 }
 
 export function getStackedBarsMaxValue(bars: readonly ColoredBar[] | null | undefined): number {
-  if (!bars || bars.length === 0) return 1;
+  if (!bars || bars.length === 0) {
+    return 1;
+  }
   return Math.max(1, ...bars.map(getStackedBarTotal));
 }
 
 export function getGroupedBarsMaxValue(bars: readonly RawGroupedBar[] | null | undefined): number {
-  if (!bars || bars.length === 0) return 1;
+  if (!bars || bars.length === 0) {
+    return 1;
+  }
   return Math.max(1, ...bars.flatMap((bar) => bar.values.map((value) => Math.max(value.value, 0))));
 }
 

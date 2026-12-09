@@ -100,7 +100,9 @@ function keepLightingRow(
     selectedKey: picker.choice,
     onSelect: (selected) => {
       const choice = KEEP_LIGHTING_CHOICES.find((candidate) => candidate === selected);
-      if (choice) picker.onChange(choice);
+      if (choice) {
+        picker.onChange(choice);
+      }
     },
   };
 }

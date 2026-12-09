@@ -75,7 +75,9 @@ export function cacheRenderedOverlay(cacheKey: string, uri: string): RenderedOve
   renderedOverlays.delete(cacheKey);
   if (renderedOverlays.size >= RENDERED_OVERLAYS_MAX) {
     const oldestKey = renderedOverlays.keys().next().value;
-    if (oldestKey !== undefined) dropKey(oldestKey);
+    if (oldestKey !== undefined) {
+      dropKey(oldestKey);
+    }
   }
   renderedOverlays.set(cacheKey, entry);
   lastUsedAtMs.set(cacheKey, Date.now());
@@ -86,7 +88,9 @@ export function cacheRenderedOverlay(cacheKey: string, uri: string): RenderedOve
 
 export function getRenderedOverlay(cacheKey: string): RenderedOverlayEntry | undefined {
   const entry = renderedOverlays.get(cacheKey);
-  if (!entry) return undefined;
+  if (!entry) {
+    return undefined;
+  }
   // Map iteration order is the LRU order. Reads promote without changing the
   // immutable entry identity used by exact failure guards.
   renderedOverlays.delete(cacheKey);
@@ -97,7 +101,9 @@ export function getRenderedOverlay(cacheKey: string): RenderedOverlayEntry | und
 
 export function invalidateRenderedOverlay(cacheKey: string, expected: RenderedOverlayEntry): boolean {
   const current = renderedOverlays.get(cacheKey);
-  if (!current || current.uri !== expected.uri || current.generation !== expected.generation) return false;
+  if (!current || current.uri !== expected.uri || current.generation !== expected.generation) {
+    return false;
+  }
   return dropKey(cacheKey);
 }
 
@@ -122,7 +128,9 @@ export function getRecentlyUsedCacheKeys(withinMs: number, nowMs = Date.now()): 
       lastUsedAtMs.delete(cacheKey);
       continue;
     }
-    if (nowMs - usedAt <= withinMs) recent.add(cacheKey);
+    if (nowMs - usedAt <= withinMs) {
+      recent.add(cacheKey);
+    }
   }
   return recent;
 }
@@ -131,7 +139,9 @@ export function getRecentlyUsedCacheKeys(withinMs: number, nowMs = Date.now()): 
 export function forgetOverlays(cacheKeys: Iterable<string>): number {
   let forgotten = 0;
   for (const cacheKey of cacheKeys) {
-    if (dropKey(cacheKey)) forgotten += 1;
+    if (dropKey(cacheKey)) {
+      forgotten += 1;
+    }
   }
   return forgotten;
 }
@@ -165,7 +175,9 @@ export function getOverlayGenerationWatermark(): number {
 export function forgetOverlaysMissingFromDisk(presentKeys: ReadonlySet<string>, generationBefore: number): number {
   const missingKeys: string[] = [];
   for (const [cacheKey, entry] of renderedOverlays) {
-    if (entry.generation < generationBefore && !presentKeys.has(cacheKey)) missingKeys.push(cacheKey);
+    if (entry.generation < generationBefore && !presentKeys.has(cacheKey)) {
+      missingKeys.push(cacheKey);
+    }
   }
   return forgetOverlays(missingKeys);
 }
@@ -178,7 +190,9 @@ export function clearOverlayIndex(): void {
 export function forgetSprayOverlays(layoutId?: number): void {
   for (const key of renderedOverlays.keys()) {
     const wallId = sprayOverlayLayoutId(key);
-    if (wallId !== null && (layoutId == null || layoutId === wallId)) dropKey(key);
+    if (wallId !== null && (layoutId == null || layoutId === wallId)) {
+      dropKey(key);
+    }
   }
 }
 
@@ -209,9 +223,13 @@ export function resetOverlayWriteOdometer(): void {
 }
 
 function noteOverlayWrite(): void {
-  if (writeThresholdListener === null || writeThreshold <= 0) return;
+  if (writeThresholdListener === null || writeThreshold <= 0) {
+    return;
+  }
   overlayWritesSinceSweep += 1;
-  if (overlayWritesSinceSweep < writeThreshold) return;
+  if (overlayWritesSinceSweep < writeThreshold) {
+    return;
+  }
   overlayWritesSinceSweep = 0;
   writeThresholdListener();
 }

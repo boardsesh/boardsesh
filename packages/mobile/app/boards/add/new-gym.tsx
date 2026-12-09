@@ -60,8 +60,11 @@ export default function AddBoardNewGym() {
     (submitting: boolean) => {
       setSaving(submitting);
       // While the save is out, leaving is not abandoning: the gym is on its way.
-      if (submitting) markHandedOff();
-      else clearHandedOff();
+      if (submitting) {
+        markHandedOff();
+      } else {
+        clearHandedOff();
+      }
     },
     [markHandedOff, clearHandedOff],
   );
@@ -73,14 +76,18 @@ export default function AddBoardNewGym() {
   savingRef.current = saving;
   const onPickExistingGym = useCallback(
     (gymUuid: string) => {
-      if (savingRef.current) return;
+      if (savingRef.current) {
+        return;
+      }
       router.push(wizardGymBoardsHref(nextContext, gymUuid, boardType));
     },
     [router, nextContext, boardType],
   );
   const onClaimGym = useCallback(
     (gymUuid: string) => {
-      if (savingRef.current) return;
+      if (savingRef.current) {
+        return;
+      }
       router.push(gymPageHref(gymUuid, 'boards', nextContext.returnTo));
     },
     [router, nextContext.returnTo],
@@ -107,7 +114,9 @@ export default function AddBoardNewGym() {
   const onCreated = useCallback(
     (gym: Gym) => {
       // Gone: the save landed after the climber left. Move nothing.
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       if (!isFocusedRef.current) {
         createdWhileCoveredRef.current = gym.uuid;
         return;
@@ -118,7 +127,9 @@ export default function AddBoardNewGym() {
   );
   useEffect(() => {
     const createdGymUuid = createdWhileCoveredRef.current;
-    if (!isFocused || createdGymUuid === null) return;
+    if (!isFocused || createdGymUuid === null) {
+      return;
+    }
     createdWhileCoveredRef.current = null;
     handOff(createdGymUuid);
   }, [isFocused, handOff]);

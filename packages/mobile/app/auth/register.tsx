@@ -72,7 +72,9 @@ export default function RegisterScreen() {
   const canSubmit = !submitting && trimmedEmail.length > 0 && values.password.length > 0;
 
   async function onSubmit() {
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      return;
+    }
     setOAuthError(null);
 
     const errorKeys = validateRegisterFields(values);
@@ -129,16 +131,17 @@ export default function RegisterScreen() {
         // Native responses without a valid receipt leave creation unknown.
         const hasCreationReceipt = 'accountCreation' in result && result.accountCreation !== undefined;
         const useLegacyWebSignup = Platform.OS === 'web' && !hasCreationReceipt;
-        if (useLegacyWebSignup)
+        if (useLegacyWebSignup) {
           captureWhenReady(() => {
             setPersonProperties(undefined, {
               signup_at: signedUpAt.toISOString(),
               signup_auth_method: 'credentials',
             });
           });
+        }
 
         if (result.authenticated === false) {
-          if (useLegacyWebSignup)
+          if (useLegacyWebSignup) {
             captureWhenReady(() =>
               track(
                 SHARED_EVENTS.SignupCompleted,
@@ -150,6 +153,7 @@ export default function RegisterScreen() {
                 { timestamp: signedUpAt },
               ),
             );
+          }
           const verificationEmailNeedsResend =
             Platform.OS === 'web' && result.requiresVerification && 'emailSent' in result && result.emailSent === false;
           setRegistrationNextStep(
@@ -162,14 +166,15 @@ export default function RegisterScreen() {
           return;
         }
 
-        if (Platform.OS === 'web')
+        if (Platform.OS === 'web') {
           trackLoginSucceeded({
             ...loginProviderProperties('credentials'),
             flow: authFlow,
             is_registration: true,
             screen: 'register',
           });
-        if (useLegacyWebSignup)
+        }
+        if (useLegacyWebSignup) {
           captureWhenReady(() =>
             track(
               SHARED_EVENTS.SignupCompleted,
@@ -177,6 +182,7 @@ export default function RegisterScreen() {
               { timestamp: signedUpAt },
             ),
           );
+        }
         // AuthProvider flips isAuthenticated and the auth-group Redirect lands the
         // new user in the app — same auto-login path as signInWithCredentials.
         return;
@@ -222,7 +228,9 @@ export default function RegisterScreen() {
   }
 
   async function onResendVerification() {
-    if (Platform.OS !== 'web' || registrationNextStep !== 'verify_email_resend' || resendingVerification) return;
+    if (Platform.OS !== 'web' || registrationNextStep !== 'verify_email_resend' || resendingVerification) {
+      return;
+    }
 
     setResendError(null);
     setResendingVerification(true);

@@ -39,10 +39,14 @@ export function OnboardingLinkRoute({
 
   // Direct navigation must respect the same rollout and supported-board gates.
   useEffect(() => {
-    if (!linkable) leave();
+    if (!linkable) {
+      leave();
+    }
   }, [linkable, leave]);
 
-  if (!linkable || leaving) return <View style={{ flex: 1, backgroundColor }} />;
+  if (!linkable || leaving) {
+    return <View style={{ flex: 1, backgroundColor }} />;
+  }
 
   return (
     <OnboardingLinkStep

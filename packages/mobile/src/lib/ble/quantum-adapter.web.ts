@@ -173,7 +173,9 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
     assertCurrentAttempt();
     const deviceName = device.name;
     const serial = parseQuantumDeviceSerial(deviceName);
-    if (!deviceName || !serial) throw new Error('Selected device is not a supported Quantum controller');
+    if (!deviceName || !serial) {
+      throw new Error('Selected device is not a supported Quantum controller');
+    }
     ownership = claimQuantumPhysicalOwnership(WEB_PHYSICAL_SCOPE, device.id);
     const connectionOwnership = ownership;
     this.physicalOwnership = ownership;
@@ -183,7 +185,9 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
     try {
       server = device.gatt?.connected ? device.gatt : await device.gatt?.connect();
       assertCurrentAttempt();
-      if (!server) throw new Error('Quantum controller has no Web Bluetooth GATT server');
+      if (!server) {
+        throw new Error('Quantum controller has no Web Bluetooth GATT server');
+      }
       const characteristics = await discoverQuantumWebCharacteristics(server, assertCurrentAttempt);
       assertCurrentAttempt();
       if (!characteristics) {
@@ -195,7 +199,9 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
       const supported = deviceName.startsWith('QB_')
         ? write.properties?.write && typeof write.writeValueWithResponse === 'function'
         : write.properties?.writeWithoutResponse && typeof write.writeValueWithoutResponse === 'function';
-      if (!supported) throw new Error('Quantum FFF2 does not support the selected controller write mode');
+      if (!supported) {
+        throw new Error('Quantum FFF2 does not support the selected controller write mode');
+      }
       const metadata = parseQuantumControllerMetadata(bytesFromView(await characteristics.metadata.readValue()));
       assertCurrentAttempt();
       if (!metadata || metadata.model.id !== selectedModelId) {
@@ -205,10 +211,14 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
       const isCurrentConnection = () =>
         connectionOwnership.isCurrent() && this.physicalOwnership === connectionOwnership;
       const handleDisconnect = () => {
-        if (isCurrentConnection()) this.handleDisconnect();
+        if (isCurrentConnection()) {
+          this.handleDisconnect();
+        }
       };
       const handleNotification = (event: QuantumValueChangedEvent) => {
-        if (isCurrentConnection()) this.handleNotification(event);
+        if (isCurrentConnection()) {
+          this.handleNotification(event);
+        }
       };
       device.addEventListener('gattserverdisconnected', handleDisconnect);
       characteristics.notify.addEventListener('characteristicvaluechanged', handleNotification);
@@ -223,12 +233,16 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
       return { deviceId: device.id, deviceName, serial, metadata };
     } catch (error) {
       removeListeners?.();
-      if (connectionOwnership.isCurrent() && device.gatt?.connected) device.gatt.disconnect();
+      if (connectionOwnership.isCurrent() && device.gatt?.connected) {
+        device.gatt.disconnect();
+      }
       if (this.physicalOwnership === connectionOwnership) {
         this.device = null;
         this.characteristics = null;
         this.physicalOwnership = null;
-        if (this.removeConnectionListeners === removeListeners) this.removeConnectionListeners = null;
+        if (this.removeConnectionListeners === removeListeners) {
+          this.removeConnectionListeners = null;
+        }
         this.notificationInbox.reset();
       }
       throw error;
@@ -238,7 +252,9 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
   disconnect(): Promise<void> {
     this.connectionAttemptGeneration += 1;
     this.cleanupListeners();
-    if (this.physicalOwnership?.isCurrent() && this.device?.gatt?.connected) this.device.gatt.disconnect();
+    if (this.physicalOwnership?.isCurrent() && this.device?.gatt?.connected) {
+      this.device.gatt.disconnect();
+    }
     this.device = null;
     this.physicalOwnership = null;
     this.characteristics = null;
@@ -265,11 +281,19 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
         assertQuantumWriteEligible(isEligible);
       }
       const write = this.characteristics?.write;
-      if (!write) throw new Error('Quantum controller is not connected');
-      if (frame[1] === QuantumCommand.REQUEST_USER_ROUTE_LIST) this.notificationInbox.markRosterRequest();
-      else this.notificationInbox.markMutation();
-      if (this.device?.name?.startsWith('QB_')) await write.writeValueWithResponse(frame.slice());
-      else await write.writeValueWithoutResponse(frame.slice());
+      if (!write) {
+        throw new Error('Quantum controller is not connected');
+      }
+      if (frame[1] === QuantumCommand.REQUEST_USER_ROUTE_LIST) {
+        this.notificationInbox.markRosterRequest();
+      } else {
+        this.notificationInbox.markMutation();
+      }
+      if (this.device?.name?.startsWith('QB_')) {
+        await write.writeValueWithResponse(frame.slice());
+      } else {
+        await write.writeValueWithoutResponse(frame.slice());
+      }
     });
   }
 
@@ -280,7 +304,9 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
   readState(): Promise<Uint8Array | undefined> {
     return this.enqueueGatt(async () => {
       const state = this.characteristics?.state;
-      if (!state) throw new Error('Quantum controller is not connected');
+      if (!state) {
+        throw new Error('Quantum controller is not connected');
+      }
       return bytesFromView(await state.readValue());
     });
   }
@@ -292,7 +318,9 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
   onDisconnect(listener: (info?: QuantumDisconnectInfo) => void): () => void {
     this.disconnectListener = listener;
     return () => {
-      if (this.disconnectListener === listener) this.disconnectListener = null;
+      if (this.disconnectListener === listener) {
+        this.disconnectListener = null;
+      }
     };
   }
 
@@ -302,7 +330,9 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
 
   private readonly handleNotification = (event: QuantumValueChangedEvent): void => {
     const value = event.target?.value;
-    if (value) this.notificationInbox.push(bytesFromView(value));
+    if (value) {
+      this.notificationInbox.push(bytesFromView(value));
+    }
   };
 
   private readonly handleDisconnect = (): void => {

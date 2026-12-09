@@ -16,7 +16,9 @@ const MM_PER_INCH = 25.4;
 
 /** Estimate the physical long side (mm) from the screen long side in points. */
 export function estimatePhysicalLongSideMm(screenLongSidePoints: number): number {
-  if (!(screenLongSidePoints > 0)) return 0;
+  if (!(screenLongSidePoints > 0)) {
+    return 0;
+  }
   return (screenLongSidePoints / IPAD_POINTS_PER_INCH) * MM_PER_INCH;
 }
 
@@ -93,7 +95,9 @@ export function fitGradeToChrome(
   chromeExtent: number,
 ): WallKioskTypeScale {
   const ceiling = region === 'rail' ? chromeExtent * 0.58 : chromeExtent * 0.5;
-  if (scale.gradeFontSize <= ceiling) return scale;
+  if (scale.gradeFontSize <= ceiling) {
+    return scale;
+  }
   const gradeFontSize = Math.max(Math.round(Math.min(scale.gradeFontSize, ceiling)), scale.nameFontSize + 4);
   return { ...scale, gradeFontSize, gradeLineHeight: Math.round(gradeFontSize * 1.05) };
 }
@@ -106,8 +110,12 @@ export const BAND_THREE_COLUMN_MIN = 1100;
 export type WallKioskBandColumns = 1 | 2 | 3;
 
 export function resolveWallKioskBandColumns(bandWidth: number): WallKioskBandColumns {
-  if (bandWidth >= BAND_THREE_COLUMN_MIN) return 3;
-  if (bandWidth >= BAND_TWO_COLUMN_MIN) return 2;
+  if (bandWidth >= BAND_THREE_COLUMN_MIN) {
+    return 3;
+  }
+  if (bandWidth >= BAND_TWO_COLUMN_MIN) {
+    return 2;
+  }
   return 1;
 }
 
@@ -157,6 +165,8 @@ export function bandContentFloor(scale: WallKioskTypeScale, bandWidth: number): 
 }
 
 function clamp(min: number, value: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
+  if (!Number.isFinite(value)) {
+    return min;
+  }
   return value < min ? min : value > max ? max : value;
 }

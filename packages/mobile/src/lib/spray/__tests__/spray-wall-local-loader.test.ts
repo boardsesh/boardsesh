@@ -144,9 +144,15 @@ describe('offline published wall hydration', () => {
       });
       const loading = loadLocalSprayWall(4, 1, 1);
       await vi.waitFor(() => expect(finish).toBeDefined());
-      if (change === 'viewer') fixture.viewerGeneration++;
-      if (change === 'removal') fixture.removalGeneration++;
-      if (change === 'owner') fixture.userId = 'another';
+      if (change === 'viewer') {
+        fixture.viewerGeneration++;
+      }
+      if (change === 'removal') {
+        fixture.removalGeneration++;
+      }
+      if (change === 'owner') {
+        fixture.userId = 'another';
+      }
       finish?.(1200, 900);
       expect(await loading).toBe(false);
       expect(fixture.register).not.toHaveBeenCalled();

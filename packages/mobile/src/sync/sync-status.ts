@@ -40,7 +40,9 @@ let currentStatus: SyncStatus = IDLE_STATUS;
 const listeners = new Set<() => void>();
 
 function emit(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function subscribe(listener: () => void): () => void {

@@ -83,7 +83,9 @@ export const GymBoardRow = memo(function GymBoardRow({ item, position, menu, onP
         return;
       }
       const index = rows.findIndex((row) => row.action === actionName && row.action !== 'climb_here');
-      if (index >= 0) runMenuRow(index, 'accessibility');
+      if (index >= 0) {
+        runMenuRow(index, 'accessibility');
+      }
     },
     [rows, handlePress, runMenuRow],
   );

@@ -45,7 +45,9 @@ vi.mock('expo-secure-store', () => {
   return {
     AFTER_FIRST_UNLOCK,
     getItemAsync: vi.fn(async (key: string, options?: { keychainService?: string }) => {
-      if (lockedServices.has(serviceOf(options))) throw new Error('User interaction is not allowed.');
+      if (lockedServices.has(serviceOf(options))) {
+        throw new Error('User interaction is not allowed.');
+      }
       const storedValue = items.get(itemKey(key, options)) ?? null;
       if (serviceOf(options) === LEGACY_SERVICE) {
         const hook = legacyReadHooks.get(key);
@@ -57,15 +59,21 @@ vi.mock('expo-secure-store', () => {
       return storedValue;
     }),
     setItemAsync: vi.fn(async (key: string, value: string, options?: { keychainService?: string }) => {
-      if (writeFailureKeys.has(itemKey(key, options))) throw new Error('write failed');
-      if (lockedServices.has(serviceOf(options))) throw new Error('User interaction is not allowed.');
+      if (writeFailureKeys.has(itemKey(key, options))) {
+        throw new Error('write failed');
+      }
+      if (lockedServices.has(serviceOf(options))) {
+        throw new Error('User interaction is not allowed.');
+      }
       items.set(itemKey(key, options), value);
     }),
     // Never throws and never reports failure, exactly like the real module:
     // deleteValueWithKeyAsync discards all three SecItemDelete statuses
     // (SecureStoreModule.swift:43-51).
     deleteItemAsync: vi.fn(async (key: string, options?: { keychainService?: string }) => {
-      if (undeletableServices.has(serviceOf(options))) return;
+      if (undeletableServices.has(serviceOf(options))) {
+        return;
+      }
       items.delete(itemKey(key, options));
     }),
     __seed: (service: string, key: string, value: string) => items.set(`${service}::${key}`, value),
@@ -237,7 +245,9 @@ describe('a locked legacy namespace during the reconcile', () => {
 
     await getAuthToken();
     store.getItemAsync.mockClear();
-    for (let read = 0; read < 5; read += 1) await getAuthToken();
+    for (let read = 0; read < 5; read += 1) {
+      await getAuthToken();
+    }
 
     // Retrying a deferred key from the read path put three throwing
     // WHEN_UNLOCKED reads on every token read — the traffic the v2 namespace

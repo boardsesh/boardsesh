@@ -203,7 +203,8 @@ describe('first-party Observe endpoint', () => {
       'https://ota.boardsesh.com/manifest',
       'http://ota.boardsesh.com/observe/app-id',
       'https://user:password@ota.boardsesh.com/observe/app-id',
-    ])
+    ]) {
       expect(isFirstPartyObserveEndpointConfigured(endpoint)).toBe(false);
+    }
   });
 });

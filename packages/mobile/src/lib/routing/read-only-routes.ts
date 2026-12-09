@@ -66,20 +66,34 @@ function isStructuralSegment(segment: string): boolean {
  */
 export function isReadOnlyAnonymousPath(path: string): boolean {
   const segments = pathSegments(path);
-  if (segments.some(isStructuralSegment)) return false;
+  if (segments.some(isStructuralSegment)) {
+    return false;
+  }
 
   // `/b/{slug}` and its angle-scoped children.
   if (segments[0] === 'b') {
-    if (segments.length === 2) return true;
-    if (segments.length === 4) return ANGLE.test(segments[2]) && segments[3] === 'list';
-    if (segments.length === 5) return ANGLE.test(segments[2]) && CLIMB_SURFACES.has(segments[3]);
+    if (segments.length === 2) {
+      return true;
+    }
+    if (segments.length === 4) {
+      return ANGLE.test(segments[2]) && segments[3] === 'list';
+    }
+    if (segments.length === 5) {
+      return ANGLE.test(segments[2]) && CLIMB_SURFACES.has(segments[3]);
+    }
     return false;
   }
 
   // The config-tuple tree: `/{board}/{layout}/{size}/{sets}/{angle}/…`.
-  if (segments[0] === undefined || segments[0] === 'auth') return false;
-  if (segments.length === 6) return ANGLE.test(segments[4]) && segments[5] === 'list';
-  if (segments.length === 7) return ANGLE.test(segments[4]) && CLIMB_SURFACES.has(segments[5]);
+  if (segments[0] === undefined || segments[0] === 'auth') {
+    return false;
+  }
+  if (segments.length === 6) {
+    return ANGLE.test(segments[4]) && segments[5] === 'list';
+  }
+  if (segments.length === 7) {
+    return ANGLE.test(segments[4]) && CLIMB_SURFACES.has(segments[5]);
+  }
   return false;
 }
 
@@ -96,8 +110,14 @@ export function isReadOnlyAnonymousPath(path: string): boolean {
  * anywhere in it means it is not one of ours.
  */
 export function isSafeReturnPath(value: string | null | undefined): value is string {
-  if (!value) return false;
-  if (value.length > MAX_RETURN_HREF_LENGTH) return false;
-  if (value.includes(' ') || value.includes('\\') || hasControlCharacter(value)) return false;
+  if (!value) {
+    return false;
+  }
+  if (value.length > MAX_RETURN_HREF_LENGTH) {
+    return false;
+  }
+  if (value.includes(' ') || value.includes('\\') || hasControlCharacter(value)) {
+    return false;
+  }
   return isSameOriginPath(value);
 }

@@ -137,7 +137,9 @@ function fixture(count = 3, orientation: 'horizontal' | 'vertical' = 'vertical')
     orientation,
     count,
   );
-  if (draft === 'capacity') throw new Error('fixture too large');
+  if (draft === 'capacity') {
+    throw new Error('fixture too large');
+  }
   return draft;
 }
 function wired(): TnutLayout {

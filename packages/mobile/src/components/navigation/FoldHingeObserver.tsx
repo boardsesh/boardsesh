@@ -16,7 +16,9 @@ import { HingeObserver } from './HingeObserver';
 export function FoldHingeObserver() {
   const { foldableInnerDisplay } = useDeviceLayout();
   useEffect(() => {
-    if (!foldableInnerDisplay) return undefined;
+    if (!foldableInnerDisplay) {
+      return undefined;
+    }
     return () => publishHingeStatus(null);
   }, [foldableInnerDisplay]);
   return foldableInnerDisplay ? <HingeObserver /> : null;

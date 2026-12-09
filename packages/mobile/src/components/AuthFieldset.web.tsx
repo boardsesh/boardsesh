@@ -33,8 +33,11 @@ export function AuthFieldset({ fields, onSubmit }: AuthFieldsetProps) {
             }}
             returnKeyType={isLast ? 'done' : 'next'}
             onSubmitEditing={() => {
-              if (isLast) onSubmit?.();
-              else refs.current[index + 1]?.focus();
+              if (isLast) {
+                onSubmit?.();
+              } else {
+                refs.current[index + 1]?.focus();
+              }
             }}
           />
         );

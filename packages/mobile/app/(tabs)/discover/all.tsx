@@ -84,7 +84,9 @@ export default function AllPlaylistsScreen() {
   const userReadRefresh = useUserReadRefresh('playlists');
   const previousUserReadRefresh = useRef(userReadRefresh);
   useEffect(() => {
-    if (previousUserReadRefresh.current === userReadRefresh) return;
+    if (previousUserReadRefresh.current === userReadRefresh) {
+      return;
+    }
     previousUserReadRefresh.current = userReadRefresh;
     refetch();
   }, [userReadRefresh, refetch]);

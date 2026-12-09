@@ -32,7 +32,9 @@ export function BleKeepLightingRow({ model }: { model: BleKeepLightingRowModel }
   modelRef.current = model;
   const handleSelect = useCallback((index: number) => {
     const option = modelRef.current.options[index];
-    if (option) modelRef.current.onChange(option.key);
+    if (option) {
+      modelRef.current.onChange(option.key);
+    }
   }, []);
   const actions = useMemo(
     () => model.options.map((option) => ({ label: option.label, selected: option.key === model.choice })),

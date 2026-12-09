@@ -70,7 +70,9 @@ function mapOutlineToCanonical(
   canonicalR: number,
 ): number[] | undefined {
   const stored = hold.outline;
-  if (!stored || stored.length < 6 || !(hold.r > 0) || !(canonicalR > 0)) return undefined;
+  if (!stored || stored.length < 6 || !(hold.r > 0) || !(canonicalR > 0)) {
+    return undefined;
+  }
 
   const photoRing: number[] = [];
   for (let index = 0; index + 1 < stored.length; index += 2) {
@@ -82,7 +84,9 @@ function mapOutlineToCanonical(
   for (let index = 0; index + 1 < canonicalRing.length; index += 2) {
     const offsetX = (canonicalRing[index] - canonicalCx) / canonicalR;
     const offsetY = (canonicalRing[index + 1] - canonicalCy) / canonicalR;
-    if (!isFinitePair(offsetX, offsetY)) return undefined;
+    if (!isFinitePair(offsetX, offsetY)) {
+      return undefined;
+    }
     relative.push(offsetX, offsetY);
   }
   // `roundRing` rather than a local rounder: it is the same function `stroke.ts`
@@ -110,18 +114,26 @@ export function mapPhotoHoldToCanonical(
 ): Omit<CanonicalSprayHold, 'id'> | null {
   const matrix: Homography = [...homography];
   const [cx, cy] = mapPoint(matrix, hold.cx, hold.cy);
-  if (!isFinitePair(cx, cy)) return null;
+  if (!isFinitePair(cx, cy)) {
+    return null;
+  }
 
   const scale = mapRadius(matrix, hold.cx, hold.cy);
   const r = hold.r * scale;
-  if (!Number.isFinite(r) || !(r > 0)) return null;
+  if (!Number.isFinite(r) || !(r > 0)) {
+    return null;
+  }
 
   const roundedCx = Math.round(cx);
   const roundedCy = Math.round(cy);
   const roundedR = Math.max(MIN_CANONICAL_RADIUS, Math.round(r));
 
-  if (Math.abs(roundedCx) > MAX_CANONICAL_PIXEL || Math.abs(roundedCy) > MAX_CANONICAL_PIXEL) return null;
-  if (roundedR > MAX_CANONICAL_RADIUS) return null;
+  if (Math.abs(roundedCx) > MAX_CANONICAL_PIXEL || Math.abs(roundedCy) > MAX_CANONICAL_PIXEL) {
+    return null;
+  }
+  if (roundedR > MAX_CANONICAL_RADIUS) {
+    return null;
+  }
 
   // The ring is expressed against the ROUNDED radius, not the exact one, so the
   // hold the server stores and the hold the editor previewed describe the same

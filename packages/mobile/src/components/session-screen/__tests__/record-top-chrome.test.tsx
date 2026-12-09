@@ -219,7 +219,9 @@ describe('RecordTopChrome', () => {
       'mobile.session.invite',
     ]);
     const invite = leftItems[1];
-    if (invite?.type !== 'button') throw new Error('Expected a native invite button');
+    if (invite?.type !== 'button') {
+      throw new Error('Expected a native invite button');
+    }
     expect(invite.icon).toEqual({ type: 'sfSymbol', name: 'person.badge.plus' });
     invite.onPress();
     expect(onShare).toHaveBeenCalledOnce();
@@ -273,7 +275,9 @@ describe('RecordTopChrome', () => {
         variant: 'plain',
         labelStyle: { fontWeight: '600' },
       });
-      if (editItem?.type !== 'button' || exitItem?.type !== 'button') throw new Error('Expected native bar buttons');
+      if (editItem?.type !== 'button' || exitItem?.type !== 'button') {
+        throw new Error('Expected native bar buttons');
+      }
       expect(exitItem.icon).toBeUndefined();
       expect(exitItem.tintColor).toBe(exitVariant === 'end' ? '#C81E1E' : undefined);
       editItem.onPress?.();

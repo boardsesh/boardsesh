@@ -58,7 +58,9 @@ export function useDiscoverSectionControls() {
   // False when the shelf cannot go that way, so the list neither buzzes nor
   // announces a move that did not happen.
   const onMove = useCallback((sectionId: DiscoverSectionId, direction: SectionMoveDirection): boolean => {
-    if (!canMoveSection(DISCOVER_SECTIONS, discoverSectionsStore.getLayout(), sectionId, direction)) return false;
+    if (!canMoveSection(DISCOVER_SECTIONS, discoverSectionsStore.getLayout(), sectionId, direction)) {
+      return false;
+    }
     trackSettingChanged(ANALYTICS_PAGE, direction === -1 ? 'moveUp' : 'moveDown', sectionId);
     discoverSectionsStore.move(sectionId, direction);
     return true;
@@ -66,7 +68,9 @@ export function useDiscoverSectionControls() {
 
   const canRestoreDefaults = !isDefaultDiscoverLayout(layout);
   const restoreDefaults = useCallback(() => {
-    if (!canRestoreDefaults) return;
+    if (!canRestoreDefaults) {
+      return;
+    }
     hapticSelection();
     trackSettingChanged(ANALYTICS_PAGE, 'preset', 'default');
     discoverSectionsStore.restoreDefaults();

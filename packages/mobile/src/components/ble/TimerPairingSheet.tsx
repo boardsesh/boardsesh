@@ -52,9 +52,15 @@ const QUIET_STOP_SLACK_MS = 3_000;
  */
 async function readTimerScanBlock(): Promise<TimerScanBlock | null> {
   const permission = await requestBleRuntimePermissionStatus();
-  if (permission === 'blocked') return 'blocked';
-  if (permission === 'denied') return 'permissionDenied';
-  if (permission === 'granted' && (await waitForBlePoweredOn())) return null;
+  if (permission === 'blocked') {
+    return 'blocked';
+  }
+  if (permission === 'denied') {
+    return 'permissionDenied';
+  }
+  if (permission === 'granted' && (await waitForBlePoweredOn())) {
+    return null;
+  }
   // iOS reports a refused Bluetooth permission here, as the radio's
   // Unauthorized state, not from the permission request.
   return (await readBluetoothUnavailableReason()) === 'unauthorized' ? 'blocked' : 'bluetoothOff';
@@ -67,8 +73,12 @@ async function readTimerScanBlock(): Promise<TimerScanBlock | null> {
  */
 async function readTimerScanBlockAfterQuietStop(): Promise<TimerScanBlock | null> {
   const reason = await readBluetoothUnavailableReason();
-  if (reason === 'unauthorized') return 'blocked';
-  if (reason === 'powered_off') return 'bluetoothOff';
+  if (reason === 'unauthorized') {
+    return 'blocked';
+  }
+  if (reason === 'powered_off') {
+    return 'bluetoothOff';
+  }
   return null;
 }
 
@@ -79,8 +89,12 @@ type TimerPairingSheetProps = {
 
 function classifyRssi(rssi: number, weakColor: ColorValue): { bars: number; color: ColorValue } {
   const strength = classifyRssiStrength(rssi);
-  if (strength === 'strong') return { bars: 3, color: iosSystemColors.systemGreen };
-  if (strength === 'good') return { bars: 2, color: iosSystemColors.systemYellow };
+  if (strength === 'strong') {
+    return { bars: 3, color: iosSystemColors.systemGreen };
+  }
+  if (strength === 'good') {
+    return { bars: 2, color: iosSystemColors.systemYellow };
+  }
   return { bars: 1, color: weakColor };
 }
 
@@ -134,7 +148,9 @@ export function TimerPairingSheet({ onSelect, onDismiss }: TimerPairingSheetProp
   const { systemColors } = useTheme();
 
   const controllerRef = useRef<RogueTimerController | null>(null);
-  if (controllerRef.current === null) controllerRef.current = new RogueTimerController();
+  if (controllerRef.current === null) {
+    controllerRef.current = new RogueTimerController();
+  }
 
   const [devices, setDevices] = useState<DiscoveredDevice[]>([]);
   const [isScanning, setIsScanning] = useState(true);
@@ -150,7 +166,9 @@ export function TimerPairingSheet({ onSelect, onDismiss }: TimerPairingSheetProp
   // spinner and hands the scan slot back, so a held reconnect can run.
   useEffect(() => {
     const controller = controllerRef.current;
-    if (!controller) return;
+    if (!controller) {
+      return;
+    }
     setIsScanning(true);
     setScanBlock(null);
     const startScan = (releaseSlot: () => void) => {
@@ -158,9 +176,13 @@ export function TimerPairingSheet({ onSelect, onDismiss }: TimerPairingSheetProp
       let stopTimerScan: (() => void) | null = null;
       let quietStopTimeout: ReturnType<typeof setTimeout> | null = null;
       const finish = (block: TimerScanBlock | null) => {
-        if (stopped) return;
+        if (stopped) {
+          return;
+        }
         stopped = true;
-        if (quietStopTimeout) clearTimeout(quietStopTimeout);
+        if (quietStopTimeout) {
+          clearTimeout(quietStopTimeout);
+        }
         stopTimerScan?.();
         setScanBlock(block);
         setIsScanning(false);
@@ -168,7 +190,9 @@ export function TimerPairingSheet({ onSelect, onDismiss }: TimerPairingSheetProp
       };
       void readTimerScanBlock()
         .then((block) => {
-          if (stopped) return;
+          if (stopped) {
+            return;
+          }
           if (block) {
             finish(block);
             return;
@@ -181,7 +205,9 @@ export function TimerPairingSheet({ onSelect, onDismiss }: TimerPairingSheetProp
         .catch(() => finish('bluetoothOff'));
       return () => {
         stopped = true;
-        if (quietStopTimeout) clearTimeout(quietStopTimeout);
+        if (quietStopTimeout) {
+          clearTimeout(quietStopTimeout);
+        }
         stopTimerScan?.();
       };
     };

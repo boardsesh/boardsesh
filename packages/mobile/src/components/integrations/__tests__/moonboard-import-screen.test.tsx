@@ -74,7 +74,9 @@ const rejectedLogin = {
 };
 
 function props(): MoonBoardImportViewProps {
-  if (!view.props) throw new Error('view not rendered');
+  if (!view.props) {
+    throw new Error('view not rendered');
+  }
   return view.props;
 }
 

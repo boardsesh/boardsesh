@@ -110,7 +110,9 @@ describe('ActivityHeatmap', () => {
     render(createElement(ActivityHeatmap, { heatmap: makeHeatmap() }));
     // Oct starts two columns from the right edge, so September keeps the row.
     expect(screen.getByText(/^Sept?$/)).toBeTruthy();
-    for (const weekday of ['Mon', 'Wed', 'Fri']) expect(screen.getByText(weekday)).toBeTruthy();
+    for (const weekday of ['Mon', 'Wed', 'Fri']) {
+      expect(screen.getByText(weekday)).toBeTruthy();
+    }
     expect(screen.getByText('stats.calendarToday')).toBeTruthy();
   });
 

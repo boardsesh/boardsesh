@@ -107,8 +107,12 @@ export function decideAdoptFoundBoard({
   const alreadyTheirs = isViewerOwner === true || isFollowedByMe;
   const follow = shouldFollowBoard({ isViewerOwner, isFollowedByMe, isPrivate });
 
-  if (!offlineEnabled || alreadyEnabledOffline) return { follow, offline: 'none' };
-  if (autoOffline) return { follow, offline: 'auto' };
+  if (!offlineEnabled || alreadyEnabledOffline) {
+    return { follow, offline: 'none' };
+  }
+  if (autoOffline) {
+    return { follow, offline: 'auto' };
+  }
   const newToViewer = !alreadyTheirs && isViewerOwner === false;
   return { follow, offline: offerOffline && newToViewer ? 'ask' : 'none' };
 }

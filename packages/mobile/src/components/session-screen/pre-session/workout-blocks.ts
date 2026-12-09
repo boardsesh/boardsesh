@@ -77,9 +77,15 @@ export function filtersOf({
 }: WorkoutFilters): WorkoutFilters {
   const filters: WorkoutFilters = { climbBias, minAscents, minRating, onlyTallClimbs, onlyWideClimbs };
   // Left off when off, so default filters store exactly as they did before these existed.
-  if (skipSent) filters.skipSent = true;
-  if (skipTried) filters.skipTried = true;
-  if (onlyBenchmarks) filters.onlyBenchmarks = true;
+  if (skipSent) {
+    filters.skipSent = true;
+  }
+  if (skipTried) {
+    filters.skipTried = true;
+  }
+  if (onlyBenchmarks) {
+    filters.onlyBenchmarks = true;
+  }
   return filters;
 }
 
@@ -157,7 +163,9 @@ function workoutOptionsAt(blocks: readonly WorkoutBlockSpec[], position: number)
 function lastWorkoutOptions(blocks: readonly WorkoutBlockSpec[]): GeneratorOptions | null {
   for (let position = blocks.length - 1; position >= 0; position--) {
     const options = workoutOptionsAt(blocks, position);
-    if (options) return options;
+    if (options) {
+      return options;
+    }
   }
   return null;
 }
@@ -173,7 +181,9 @@ export type WarmUpGradeSource = { targetGrade: number; blockNumber: number };
 export function warmUpTarget(blocks: readonly WorkoutBlockSpec[], position: number): WarmUpGradeSource | null {
   for (let after = position + 1; after < blocks.length; after++) {
     const options = workoutOptionsAt(blocks, after);
-    if (options) return { targetGrade: options.targetGrade, blockNumber: after + 1 };
+    if (options) {
+      return { targetGrade: options.targetGrade, blockNumber: after + 1 };
+    }
   }
   return null;
 }
@@ -187,10 +197,14 @@ export function warmUpTarget(blocks: readonly WorkoutBlockSpec[], position: numb
  * block on either side plans no climbs.
  */
 export function coolDownSource(blocks: readonly WorkoutBlockSpec[], position: number): WarmUpGradeSource | null {
-  if (warmUpTarget(blocks, position)) return null;
+  if (warmUpTarget(blocks, position)) {
+    return null;
+  }
   for (let before = position - 1; before >= 0; before--) {
     const options = workoutOptionsAt(blocks, before);
-    if (options) return { targetGrade: options.targetGrade, blockNumber: before + 1 };
+    if (options) {
+      return { targetGrade: options.targetGrade, blockNumber: before + 1 };
+    }
   }
   return null;
 }
@@ -212,7 +226,9 @@ export function addBlock(
   makeBlockId: () => string,
   fallbackTargetGrade: number,
 ): GeneratorSelection {
-  if (!canAddBlock(selection)) return selection;
+  if (!canAddBlock(selection)) {
+    return selection;
+  }
   const lastOptions = lastWorkoutOptions(selection.blocks);
   const options = lastOptions
     ? buildDefaultOptions(nextBlockType(lastOptions.type), lastOptions.targetGrade)
@@ -222,7 +238,9 @@ export function addBlock(
 }
 
 export function removeBlock(selection: GeneratorSelection, blockId: string): GeneratorSelection {
-  if (!selection.blocks.some((block) => block.id === blockId)) return selection;
+  if (!selection.blocks.some((block) => block.id === blockId)) {
+    return selection;
+  }
   return { ...selection, blocks: selection.blocks.filter((block) => block.id !== blockId) };
 }
 
@@ -234,7 +252,9 @@ export function moveBlock(
 ): GeneratorSelection {
   const position = selection.blocks.findIndex((block) => block.id === blockId);
   const targetPosition = direction === 'up' ? position - 1 : position + 1;
-  if (position < 0 || targetPosition < 0 || targetPosition >= selection.blocks.length) return selection;
+  if (position < 0 || targetPosition < 0 || targetPosition >= selection.blocks.length) {
+    return selection;
+  }
   const blocks = selection.blocks.slice();
   [blocks[position], blocks[targetPosition]] = [blocks[targetPosition], blocks[position]];
   return { ...selection, blocks };
@@ -246,7 +266,9 @@ export function updateBlock(
   blockId: string,
   spec: WorkoutBlockSpec,
 ): GeneratorSelection {
-  if (!selection.blocks.some((block) => block.id === blockId)) return selection;
+  if (!selection.blocks.some((block) => block.id === blockId)) {
+    return selection;
+  }
   return {
     ...selection,
     blocks: selection.blocks.map((block) =>
@@ -262,9 +284,13 @@ export function updateBlockFilters(
   patch: Partial<WorkoutFilters>,
 ): GeneratorSelection {
   const block = selection.blocks.find((candidate) => candidate.id === blockId);
-  if (!block) return selection;
+  if (!block) {
+    return selection;
+  }
   const filters = { ...block.filters, ...patch };
-  if (sameFilters(filters, block.filters)) return selection;
+  if (sameFilters(filters, block.filters)) {
+    return selection;
+  }
   return {
     ...selection,
     blocks: selection.blocks.map((candidate) => (candidate.id === blockId ? { ...candidate, filters } : candidate)),
@@ -281,7 +307,9 @@ export function withAvailableSizeFilters(
 ): WorkoutFilters {
   const clearTall = filters.onlyTallClimbs && !tall;
   const clearWide = filters.onlyWideClimbs && !wide;
-  if (!clearTall && !clearWide) return filters;
+  if (!clearTall && !clearWide) {
+    return filters;
+  }
   return {
     ...filters,
     ...(clearTall ? { onlyTallClimbs: false } : {}),
@@ -297,7 +325,9 @@ export function clearUnavailableSizeFilters(
   let changed = false;
   const blocks = selection.blocks.map((block) => {
     const filters = withAvailableSizeFilters(block.filters, availability);
-    if (filters === block.filters) return block;
+    if (filters === block.filters) {
+      return block;
+    }
     changed = true;
     return { ...block, filters };
   });
@@ -318,8 +348,12 @@ export function changeBlockType(
 ): GeneratorSelection {
   const position = selection.blocks.findIndex((block) => block.id === blockId);
   const block = selection.blocks[position];
-  if (!block || blockType(block) === type) return selection;
-  if (type === 'warmUp') return updateBlock(selection, blockId, { kind: 'warmUp', warmUpType: 'standard' });
+  if (!block || blockType(block) === type) {
+    return selection;
+  }
+  if (type === 'warmUp') {
+    return updateBlock(selection, blockId, { kind: 'warmUp', warmUpType: 'standard' });
+  }
   const targetGrade =
     block.kind === 'workout'
       ? block.options.targetGrade
@@ -342,7 +376,9 @@ export function selectionWorkoutTypes(selection: GeneratorSelection): string {
 /** The first workout block's type, skipping warm-ups. Null when every block is a warm-up. */
 export function firstWorkoutType(selection: GeneratorSelection): WorkoutType | null {
   for (const block of selection.blocks) {
-    if (block.kind === 'workout') return block.options.type;
+    if (block.kind === 'workout') {
+      return block.options.type;
+    }
   }
   return null;
 }

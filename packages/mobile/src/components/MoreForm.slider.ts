@@ -17,7 +17,9 @@ import type { MoreSliderRow } from './MoreForm.types';
  * real slider bound in the app rather than reasoned about at each call site.
  */
 export function materialStepCount(min: number, max: number, step: number): number {
-  if (!Number.isFinite(step) || step <= 0) return 0;
+  if (!Number.isFinite(step) || step <= 0) {
+    return 0;
+  }
   return Math.max(0, Math.round((max - min) / step) - 1);
 }
 
@@ -73,7 +75,9 @@ export function useSliderCommit(row: MoreSliderRow): {
 
   const handleEditingChanged = useCallback(
     (isEditing: boolean) => {
-      if (!isEditing) handleFinished();
+      if (!isEditing) {
+        handleFinished();
+      }
     },
     [handleFinished],
   );

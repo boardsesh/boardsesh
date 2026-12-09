@@ -101,7 +101,9 @@ function setupController(
     read: uuid === QUANTUM_METADATA_CHARACTERISTIC_UUID ? metadataRead : stateRead,
     monitor: vi.fn((listener: typeof notifyListener) => {
       notifyListener = listener;
-      if (!options.hangNotificationSetup) notificationReady = true;
+      if (!options.hangNotificationSetup) {
+        notificationReady = true;
+      }
       return { remove: monitorRemove };
     }),
   });
@@ -211,12 +213,17 @@ describe('RNQuantumBluetoothTransport', () => {
     try {
       const pickerSignals: AbortSignal[] = [];
       const picker: DevicePickerFn = (_subscribe, _targetSearch, signal) => {
-        if (!signal) throw new Error('Quantum picker cancellation signal was not supplied');
+        if (!signal) {
+          throw new Error('Quantum picker cancellation signal was not supplied');
+        }
         pickerSignals.push(signal);
         return new Promise<string>((_resolve, reject) => {
           const rejectFromAbort = () => reject(signal.reason ?? new Error('Device selection cancelled'));
-          if (signal.aborted) rejectFromAbort();
-          else signal.addEventListener('abort', rejectFromAbort, { once: true });
+          if (signal.aborted) {
+            rejectFromAbort();
+          } else {
+            signal.addEventListener('abort', rejectFromAbort, { once: true });
+          }
         });
       };
 
@@ -304,8 +311,11 @@ describe('RNQuantumBluetoothTransport', () => {
       const disconnects = manager.cancelDeviceConnection.mock.calls.length;
       const scanStops = manager.stopDeviceScan.mock.calls.length;
       manager.cancelTransaction.mockClear();
-      if (outcome === 'success') finishMetadata({ value: base64(metadata(1, 12, 12)) });
-      else failMetadata(new Error('old setup rejected'));
+      if (outcome === 'success') {
+        finishMetadata({ value: base64(metadata(1, 12, 12)) });
+      } else {
+        failMetadata(new Error('old setup rejected'));
+      }
       await firstRejected;
       expect(manager.cancelDeviceConnection).toHaveBeenCalledTimes(disconnects);
       expect(manager.stopDeviceScan).toHaveBeenCalledTimes(scanStops);
@@ -334,8 +344,11 @@ describe('RNQuantumBluetoothTransport', () => {
       manager.cancelDeviceConnection.mockClear();
       finishConnection(first.connectedDevice);
       await firstRejected;
-      if (replacementDeviceId === 'quantum-device') expect(manager.cancelDeviceConnection).not.toHaveBeenCalled();
-      else expect(manager.cancelDeviceConnection).toHaveBeenCalledExactlyOnceWith('quantum-device');
+      if (replacementDeviceId === 'quantum-device') {
+        expect(manager.cancelDeviceConnection).not.toHaveBeenCalled();
+      } else {
+        expect(manager.cancelDeviceConnection).toHaveBeenCalledExactlyOnceWith('quantum-device');
+      }
       await second.adapter.readState();
       expect(second.stateRead).toHaveBeenCalledOnce();
     },

@@ -93,7 +93,9 @@ export function displayedPrivacyValues({
 
 /** The follow-requests badge: nothing at zero, capped so it never outgrows the row. */
 export function followRequestBadge(count: number): string | undefined {
-  if (count <= 0) return undefined;
+  if (count <= 0) {
+    return undefined;
+  }
   return count > 99 ? '99+' : String(count);
 }
 
@@ -142,11 +144,15 @@ export function buildPrivacyModel(input: PrivacyModelInput): MoreFormModel {
         onPress: input.onRetry,
       });
     }
-    if (input.offline) statusRows.push({ kind: 'value', key: 'offline', label: t('settings:privacy.offline') });
+    if (input.offline) {
+      statusRows.push({ kind: 'value', key: 'offline', label: t('settings:privacy.offline') });
+    }
     if (input.saveFailed) {
       statusRows.push({ kind: 'value', key: 'saveFailed', label: t('settings:privacy.saveFailed') });
     }
-    if (statusRows.length > 0) sections.push({ key: 'status', rows: statusRows });
+    if (statusRows.length > 0) {
+      sections.push({ key: 'status', rows: statusRows });
+    }
   }
 
   if (signedIn && settings) {

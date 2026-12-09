@@ -34,7 +34,9 @@ export function useUnsavedSheetGuard({
 
   const requestClose = useCallback(async () => {
     const current = latest.current;
-    if (!current.visible || current.busy || prompting.current) return;
+    if (!current.visible || current.busy || prompting.current) {
+      return;
+    }
     if (!current.dirty) {
       current.onClose();
       return;

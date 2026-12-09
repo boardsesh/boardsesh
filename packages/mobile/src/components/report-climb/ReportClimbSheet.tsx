@@ -112,7 +112,9 @@ export function ReportClimbSheet({
   useEffect(() => {
     const wasVisible = wasVisibleRef.current;
     wasVisibleRef.current = visible;
-    if (visible && !wasVisible) resetForm();
+    if (visible && !wasVisible) {
+      resetForm();
+    }
   }, [visible, resetForm]);
 
   const handleFullyDismissed = useCallback(() => {
@@ -148,7 +150,9 @@ export function ReportClimbSheet({
   );
 
   const built = useMemo(() => {
-    if (!climb) return null;
+    if (!climb) {
+      return null;
+    }
     return buildReportInput({
       kind,
       climbUuid: climb.uuid,
@@ -166,8 +170,12 @@ export function ReportClimbSheet({
   }, []);
 
   const handleSubmit = useCallback(() => {
-    if (!climb || isPending) return;
-    if (!built || !built.ok) return;
+    if (!climb || isPending) {
+      return;
+    }
+    if (!built || !built.ok) {
+      return;
+    }
     const { input } = built;
     sendReport(
       { input },

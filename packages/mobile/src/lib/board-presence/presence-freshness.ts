@@ -20,9 +20,13 @@ export const PRESENCE_FRESH_MS = 60 * 60 * 1000;
 
 /** The wall's climb was lit less than an hour ago. `null` or an unreadable stamp is never fresh. */
 export function isPresenceFresh(sentAt: string | null, now: number): boolean {
-  if (sentAt === null) return false;
+  if (sentAt === null) {
+    return false;
+  }
   const litAt = Date.parse(sentAt);
-  if (!Number.isFinite(litAt)) return false;
+  if (!Number.isFinite(litAt)) {
+    return false;
+  }
   return now - litAt < PRESENCE_FRESH_MS;
 }
 
@@ -40,7 +44,9 @@ export function trustedWallCapsuleClimb(
   wallClimb: BoardPresenceClimb | null,
   trust: { linked: boolean; presenceFresh: boolean },
 ): BoardPresenceClimb | null {
-  if (wallClimb === null) return null;
+  if (wallClimb === null) {
+    return null;
+  }
   return isWallPresenceTrusted(trust) ? wallClimb : null;
 }
 
@@ -55,14 +61,20 @@ export function usePresenceFresh(sentAt: string | null): boolean {
   const [clockRevision, setClockRevision] = useState(0);
   const fresh = isPresenceFresh(sentAt, nowMs());
   useEffect(() => {
-    if (sentAt === null || !Number.isFinite(Date.parse(sentAt))) return undefined;
+    if (sentAt === null || !Number.isFinite(Date.parse(sentAt))) {
+      return undefined;
+    }
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setClockRevision((revision) => revision + 1);
+      if (state === 'active') {
+        setClockRevision((revision) => revision + 1);
+      }
     });
     return () => subscription.remove();
   }, [sentAt]);
   useEffect(() => {
-    if (!fresh || sentAt === null) return undefined;
+    if (!fresh || sentAt === null) {
+      return undefined;
+    }
     const expiresIn = Date.parse(sentAt) + PRESENCE_FRESH_MS - nowMs();
     const timer = setTimeout(() => setClockRevision((revision) => revision + 1), Math.max(0, expiresIn) + 1);
     return () => clearTimeout(timer);

@@ -150,7 +150,9 @@ export function BleControlSheetHost({
   // showing Re-light / Disconnect actions that no-op on a dead link. A sheet
   // offering Light every climb stays: that row connects first.
   useEffect(() => {
-    if (!isConnected && visible && !onDrive) onClose();
+    if (!isConnected && visible && !onDrive) {
+      onClose();
+    }
   }, [isConnected, visible, onClose, onDrive]);
 
   // Read without the throwing hook: the root host can mount outside a queue.
@@ -165,7 +167,9 @@ export function BleControlSheetHost({
 
   const quantumTargetResult = useMemo(() => {
     const climb = controlClimbTarget ?? currentClimbQueueItem?.climb;
-    if (!quantumActive || !climb || !activeBoard || activeBoard.boardType !== 'quantum') return null;
+    if (!quantumActive || !climb || !activeBoard || activeBoard.boardType !== 'quantum') {
+      return null;
+    }
     return buildQuantumClimbLightTarget(
       climb,
       quantumGeometry,
@@ -178,7 +182,9 @@ export function BleControlSheetHost({
   const quantumPlayer = quantumState?.player;
   const quantumPlayers = quantumState?.roster?.players;
   const quantumRows = useMemo<QuantumLayerControlRow[]>(() => {
-    if (!quantumPlayer || !quantumPlayers) return [];
+    if (!quantumPlayer || !quantumPlayers) {
+      return [];
+    }
     return BOARD_LAYER_COLORS.map((color, slot) => ({
       slot,
       colorKey: color.key,
@@ -187,9 +193,13 @@ export function BleControlSheetHost({
     }));
   }, [quantumPlayer, quantumPlayers, quantumTarget]);
   const quantumRemovals = useMemo<QuantumLayerRemovalRow[]>(() => {
-    if (!quantumPlayer || !quantumPlayers) return [];
+    if (!quantumPlayer || !quantumPlayers) {
+      return [];
+    }
     return quantumPlayers.flatMap((player) => {
-      if (!quantumUuidsEqual(quantumPlayer.controllerUserUuid, player.userId)) return [];
+      if (!quantumUuidsEqual(quantumPlayer.controllerUserUuid, player.userId)) {
+        return [];
+      }
       const color = BOARD_LAYER_COLORS.find((candidate) => quantumLayerColorNumber(candidate) === player.color);
       return [
         {
@@ -204,8 +214,12 @@ export function BleControlSheetHost({
 
   const handleQuantumLayerPress = useCallback(
     (row: QuantumLayerControlRow) => {
-      if (!quantumActions || busyAction !== null || !quantumTarget) return;
-      if (row.action.kind !== 'light' && row.action.kind !== 'replace') return;
+      if (!quantumActions || busyAction !== null || !quantumTarget) {
+        return;
+      }
+      if (row.action.kind !== 'light' && row.action.kind !== 'replace') {
+        return;
+      }
       setBusyAction(row.slot);
       setActionFailed(false);
       void quantumActions
@@ -222,7 +236,9 @@ export function BleControlSheetHost({
 
   const handleQuantumRemove = useCallback(
     (row: QuantumLayerRemovalRow) => {
-      if (!quantumActions || busyAction !== null) return;
+      if (!quantumActions || busyAction !== null) {
+        return;
+      }
       setBusyAction(row.controllerUserUuid);
       setActionFailed(false);
       void quantumActions
@@ -265,14 +281,19 @@ export function BleControlSheetHost({
     if (bluetooth?.boardName === 'spray' && !bluetooth.isConnected) {
       void bluetooth.turnOffAllLights().then((lightsAreOff) => {
         lightsOff();
-        if (lightsAreOff && currentWall.current === wallIdentity) markWallCleared(targetClimbUuid);
+        if (lightsAreOff && currentWall.current === wallIdentity) {
+          markWallCleared(targetClimbUuid);
+        }
       }, lightsOff);
       return;
     }
     markWallCleared(targetClimbUuid);
     const write = bluetooth?.turnOffAllLights();
-    if (write) void write.then(lightsOff, lightsOff);
-    else lightsOff();
+    if (write) {
+      void write.then(lightsOff, lightsOff);
+    } else {
+      lightsOff();
+    }
   }, [bluetooth, activeClimbUuid, clearedClimbUuid, t, wallIdentity]);
 
   const handleToggleLightAdjacentHolds = useCallback(
@@ -290,8 +311,11 @@ export function BleControlSheetHost({
     [bluetooth, showSpraywallLightAdjacentHolds, setSpraywallLightAdjacentHolds],
   );
   const handleDisconnect = useCallback(() => {
-    if (bluetooth?.boardName === 'spray' && !bluetooth.isConnected) bluetooth.releaseVirtualWall();
-    else disconnectAllBluetooth();
+    if (bluetooth?.boardName === 'spray' && !bluetooth.isConnected) {
+      bluetooth.releaseVirtualWall();
+    } else {
+      disconnectAllBluetooth();
+    }
   }, [bluetooth]);
 
   // The same `Setting Changed` the Board page's rows send, so a switch flipped
@@ -327,7 +351,9 @@ export function BleControlSheetHost({
     );
   }
 
-  if (!bluetooth) return null;
+  if (!bluetooth) {
+    return null;
+  }
 
   return (
     <BleControlSheet

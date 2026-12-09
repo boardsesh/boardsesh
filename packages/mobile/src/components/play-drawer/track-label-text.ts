@@ -43,8 +43,12 @@ export function formatTrackLabelParts(
   t: TFunction<'session'>,
   locale: string,
 ): TrackLabelParts | null {
-  if (model.kind === 'hidden') return null;
-  if (model.kind === 'upNext') return formatUpNextLabelParts(model.count, model.thenListName, t, locale);
+  if (model.kind === 'hidden') {
+    return null;
+  }
+  if (model.kind === 'upNext') {
+    return formatUpNextLabelParts(model.count, model.thenListName, t, locale);
+  }
   const { name } = model;
   if (model.kind === 'named') {
     return { name, count: null, accessibilityLabel: t('playView.track.playingFromAria', { name }) };
@@ -105,7 +109,9 @@ const THEN_NAME_MARK = '\u2063';
 export function formatThenParts(listName: string, t: TFunction<'session'>): TrackThenParts {
   const sentence = t('playView.track.then', { name: THEN_NAME_MARK });
   const markAt = sentence.indexOf(THEN_NAME_MARK);
-  if (markAt < 0) return { before: `${sentence} `, name: listName, after: '' };
+  if (markAt < 0) {
+    return { before: `${sentence} `, name: listName, after: '' };
+  }
   return {
     before: sentence.slice(0, markAt),
     name: listName,
@@ -129,7 +135,9 @@ export const MAX_CAPTION_NAME_LENGTH = 24;
 /** `name` cut to {@link MAX_CAPTION_NAME_LENGTH} characters, never mid-character. */
 export function shortCaptionName(name: string): string {
   const characters = Array.from(name);
-  if (characters.length <= MAX_CAPTION_NAME_LENGTH) return name;
+  if (characters.length <= MAX_CAPTION_NAME_LENGTH) {
+    return name;
+  }
   return `${characters
     .slice(0, MAX_CAPTION_NAME_LENGTH - 1)
     .join('')
@@ -153,10 +161,16 @@ export function formatBrowseCaption(
   t: TFunction<'session'>,
   { sharesLine = false }: { sharesLine?: boolean } = {},
 ): string | null {
-  if (caption === null) return null;
-  if (caption.kind === 'preview') return t('playView.wallState.previewNotOnWall');
+  if (caption === null) {
+    return null;
+  }
+  if (caption.kind === 'preview') {
+    return t('playView.wallState.previewNotOnWall');
+  }
   const wallClimbName = caption.wallClimbName?.trim();
-  if (!wallClimbName || sharesLine) return t('playView.wallState.onlyYouSeeThis');
+  if (!wallClimbName || sharesLine) {
+    return t('playView.wallState.onlyYouSeeThis');
+  }
   return t('playView.wallState.onlyYouSeeThisWallOn', { name: shortCaptionName(wallClimbName) });
 }
 

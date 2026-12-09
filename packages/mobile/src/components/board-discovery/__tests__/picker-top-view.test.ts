@@ -435,7 +435,9 @@ describe("At {gym}'s rows", () => {
   it('orders by the name the row shows, without the gym prefix', () => {
     const roster = [rosterBoard('kilter', 'Crux - Kilter'), rosterBoard('arch', 'Arch'), rosterBoard('moon', 'Moon')];
     const view = pickerTopView({ phase: 'done', rows: [], lookup: 'none', activeBoard: roster[1] }, roster);
-    if (view.content.kind !== 'at_gym') throw new Error('expected At {gym}');
+    if (view.content.kind !== 'at_gym') {
+      throw new Error('expected At {gym}');
+    }
     expect(view.content.rows.map((row) => row.title)).toEqual(['Arch', 'Kilter', 'Moon']);
   });
 
@@ -448,7 +450,9 @@ describe("At {gym}'s rows", () => {
       { phase: 'done', rows: [heard(cruxKilter), heard(cruxTension)], lookup: 'resolved', activeBoard: cruxMoon },
       [narrowCruxKilter, narrowCruxMoon, board('crux-spray', CRUX)],
     );
-    if (view.content.kind !== 'at_gym') throw new Error('expected At {gym}');
+    if (view.content.kind !== 'at_gym') {
+      throw new Error('expected At {gym}');
+    }
     expect(view.content.rows.map((row) => row.board)).toEqual([
       cruxKilter,
       cruxMoon,

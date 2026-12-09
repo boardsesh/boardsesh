@@ -94,7 +94,9 @@ export function useRememberDownloadedBoards(
       fetchFailed,
       fetchedAfterMount,
     });
-    if (!sync.remember || !boards) return;
+    if (!sync.remember || !boards) {
+      return;
+    }
     const enabledScopes = new Set(enabledBoards);
     const downloadedBoards = boards.filter((board) => enabledScopes.has(offlineBoardKeyForBoard(board)));
     // `rememberOfflineBoards` skips the write when nothing changed, which is what

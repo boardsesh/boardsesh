@@ -94,24 +94,34 @@ export function useZoomedHoldTapGesture({
   // Captured once by the gesture memo — only closes over the ref (stable).
   const handleTap = (boardX: number, boardY: number) => {
     const current = callbacksRef.current;
-    if (!current.onTap) return;
+    if (!current.onTap) {
+      return;
+    }
     const holdId = resolveHoldAtPoint(boardX, boardY, current.hitTargets);
-    if (holdId != null) current.onTap(holdId);
+    if (holdId != null) {
+      current.onTap(holdId);
+    }
   };
   const handleLongPress = (boardX: number, boardY: number, windowX?: number, windowY?: number) => {
     const current = callbacksRef.current;
     const handler = current.onLongPress ?? current.onTap;
-    if (!handler) return;
+    if (!handler) {
+      return;
+    }
     const holdId = resolveHoldAtPoint(boardX, boardY, current.hitTargets);
     if (holdId != null) {
-      if (windowX != null && windowY != null && Number.isFinite(windowX) && Number.isFinite(windowY))
+      if (windowX != null && windowY != null && Number.isFinite(windowX) && Number.isFinite(windowY)) {
         handler(holdId, { x: windowX, y: windowY });
-      else handler(holdId);
+      } else {
+        handler(holdId);
+      }
     }
   };
 
   return useMemo(() => {
-    if (!hasTap) return zoomPanGesture;
+    if (!hasTap) {
+      return zoomPanGesture;
+    }
 
     const tap = Gesture.Tap()
       .maxDuration(TAP_MAX_DURATION_MS)
@@ -120,7 +130,9 @@ export function useZoomedHoldTapGesture({
         'worklet';
         // Bail if a pinch is active (see isPinchingSV) so a re-pinch while
         // zoomed doesn't also paint the hold under a finger.
-        if (isPinchingSV?.value) return;
+        if (isPinchingSV?.value) {
+          return;
+        }
         // Inverse of animatedZoomStyle ([translate, scale], center origin). The
         // tested twin is inverseTransformPoint in holdLayout.ts — keep in sync.
         const cx = containerWidthSV.value / 2;
@@ -134,7 +146,9 @@ export function useZoomedHoldTapGesture({
       .minDuration(LONG_PRESS_MIN_DURATION_MS)
       .onStart((event) => {
         'worklet';
-        if (isPinchingSV?.value) return;
+        if (isPinchingSV?.value) {
+          return;
+        }
         const cx = containerWidthSV.value / 2;
         const cy = containerHeightSV.value / 2;
         const boardX = (event.x - translateXSV.value - cx) / scaleSV.value + cx;

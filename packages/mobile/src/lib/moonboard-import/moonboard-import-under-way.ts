@@ -39,6 +39,8 @@ export function hasMoonBoardImportUnderWay(userId: string): boolean {
  */
 export function recordMoonBoardImportUnderWay(userId: string, underWay: boolean): void {
   const accounts = readAccounts();
-  if (accounts.includes(userId) === underWay) return;
+  if (accounts.includes(userId) === underWay) {
+    return;
+  }
   setSetting('moonboardImportUnderWayFor', withMoonBoardImportUnderWay(accounts, userId, underWay));
 }

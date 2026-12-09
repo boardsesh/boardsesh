@@ -36,7 +36,9 @@ export function useAutoHidingChrome({ visibleMs, pinned }: { visibleMs: number; 
   const revealTouchAtRef = useRef<number | null>(null);
 
   const scheduleHide = useCallback(() => {
-    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+    }
     hideTimerRef.current = setTimeout(() => {
       hideTimerRef.current = null;
       setShown(false);
@@ -70,7 +72,9 @@ export function useAutoHidingChrome({ visibleMs, pinned }: { visibleMs: number; 
   useEffect(() => {
     scheduleHide();
     return () => {
-      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+      if (hideTimerRef.current) {
+        clearTimeout(hideTimerRef.current);
+      }
       hideTimerRef.current = null;
     };
   }, [scheduleHide]);

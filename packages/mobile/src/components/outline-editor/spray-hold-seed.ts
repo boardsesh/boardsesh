@@ -85,14 +85,24 @@ export type SeedReason = 'new-version' | 'new-candidates' | 'saved-payload';
  */
 export function seedReason(input: SeedDecisionInput): SeedReason | null {
   const { seedKey, seededKey, wall, seededWall, candidatesChanged, awaitingSavedPayload, saveStartedAtMs } = input;
-  if (!wall || seedKey == null) return null;
+  if (!wall || seedKey == null) {
+    return null;
+  }
   // A wall or a version this editor has never read.
-  if (seededKey !== seedKey) return 'new-version';
+  if (seededKey !== seedKey) {
+    return 'new-version';
+  }
   // A different detector run over the same version.
-  if (candidatesChanged) return 'new-candidates';
-  if (!awaitingSavedPayload || wall === seededWall) return null;
+  if (candidatesChanged) {
+    return 'new-candidates';
+  }
+  if (!awaitingSavedPayload || wall === seededWall) {
+    return null;
+  }
   // A payload registered before the save was sent cannot be its answer.
-  if (saveStartedAtMs != null && wall.registeredAtMs != null && wall.registeredAtMs < saveStartedAtMs) return null;
+  if (saveStartedAtMs != null && wall.registeredAtMs != null && wall.registeredAtMs < saveStartedAtMs) {
+    return null;
+  }
   return 'saved-payload';
 }
 
@@ -174,7 +184,9 @@ export function buildEditorSeed(
     // is being unique within one seed.
     let nextLocalId = lowestLocalId(byId, carryOver) - 1;
     for (const candidate of candidates) {
-      if (!(candidate.confidence >= SPRAY_MAYBE_FLOOR)) continue;
+      if (!(candidate.confidence >= SPRAY_MAYBE_FLOOR)) {
+        continue;
+      }
       const id = nextLocalId--;
       byId.set(id, {
         id,
@@ -213,10 +225,14 @@ export function buildEditorSeed(
 function lowestLocalId(seeded: Map<number, SprayEditorHold>, carryOver: readonly SprayEditorHold[]): number {
   let lowest = 0;
   for (const id of seeded.keys()) {
-    if (id < lowest) lowest = id;
+    if (id < lowest) {
+      lowest = id;
+    }
   }
   for (const hold of carryOver) {
-    if (hold.id < lowest) lowest = hold.id;
+    if (hold.id < lowest) {
+      lowest = hold.id;
+    }
   }
   return lowest;
 }

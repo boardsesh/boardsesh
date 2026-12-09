@@ -65,7 +65,9 @@ vi.mock('react-native', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { count?: number; linked?: number; total?: number }) => {
-      if (options?.total !== undefined) return `${key}:${options.linked}/${options.total}`;
+      if (options?.total !== undefined) {
+        return `${key}:${options.linked}/${options.total}`;
+      }
       return options?.count === undefined ? key : `${key}:${options.count}`;
     },
   }),
@@ -152,7 +154,9 @@ function tap(point: { x: number; y: number }) {
 }
 function overlay() {
   const renderOverlay = canvas.current?.renderOverlay;
-  if (!renderOverlay) throw new Error('No overlay');
+  if (!renderOverlay) {
+    throw new Error('No overlay');
+  }
   const element = renderOverlay(
     500,
     700,
@@ -559,7 +563,9 @@ describe('holds and LEDs step', () => {
       'vertical',
       100,
     );
-    if (stripe === 'capacity') throw new Error('fixture capacity');
+    if (stripe === 'capacity') {
+      throw new Error('fixture capacity');
+    }
     const wallHold = [{ id: 10, cx: 250, cy: 350, r: 200 }];
     const wired = {
       ...stripe,

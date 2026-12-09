@@ -492,25 +492,33 @@ export const QueuePlaylistSuggestionContext = createContext<QueuePlaylistSuggest
 
 export function useQueue(): QueueContextValue {
   const context = useContext(QueueContext);
-  if (!context) throw new Error('useQueue must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueue must be used within QueueProvider');
+  }
   return context;
 }
 
 export function useQueueSessionControls(): QueueSessionControlContextValue {
   const context = useContext(QueueSessionControlContext);
-  if (!context) throw new Error('useQueueSessionControls must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueueSessionControls must be used within QueueProvider');
+  }
   return context;
 }
 
 export function useQueueSessionId(): QueueSessionIdContextValue {
   const context = useContext(QueueSessionIdContext);
-  if (!context) throw new Error('useQueueSessionId must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueueSessionId must be used within QueueProvider');
+  }
   return context;
 }
 
 export function useQueueLiveStats(): QueueLiveStatsContextValue {
   const context = useContext(QueueLiveStatsContext);
-  if (!context) throw new Error('useQueueLiveStats must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueueLiveStats must be used within QueueProvider');
+  }
   return context;
 }
 
@@ -521,7 +529,9 @@ export function useQueueLiveStats(): QueueLiveStatsContextValue {
  */
 export function useIsSharedSession(): boolean {
   const context = useContext(QueueSharedSessionContext);
-  if (!context) throw new Error('useIsSharedSession must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useIsSharedSession must be used within QueueProvider');
+  }
   return context.isSharedSession;
 }
 
@@ -532,31 +542,41 @@ export function useIsSharedSession(): boolean {
  */
 export function useIsCrewSession(): boolean {
   const context = useContext(QueueSharedSessionContext);
-  if (!context) throw new Error('useIsCrewSession must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useIsCrewSession must be used within QueueProvider');
+  }
   return context.isCrewSession;
 }
 
 export function useActiveClimbUuid(): string | null {
   const context = useContext(QueueActiveClimbContext);
-  if (!context) throw new Error('useActiveClimbUuid must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useActiveClimbUuid must be used within QueueProvider');
+  }
   return context.activeClimbUuid;
 }
 
 export function useHasActiveClimb(): boolean {
   const context = useContext(QueueHasActiveClimbContext);
-  if (!context) throw new Error('useHasActiveClimb must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useHasActiveClimb must be used within QueueProvider');
+  }
   return context.hasActiveClimb;
 }
 
 export function useQueueData(): QueueDataContextValue {
   const context = useContext(QueueDataContext);
-  if (!context) throw new Error('useQueueData must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueueData must be used within QueueProvider');
+  }
   return context;
 }
 
 export function useQueueActions(): QueueActionsContextValue {
   const context = useContext(QueueActionsContext);
-  if (!context) throw new Error('useQueueActions must be used within QueueProvider');
+  if (!context) {
+    throw new Error('useQueueActions must be used within QueueProvider');
+  }
   return context;
 }
 
@@ -567,7 +587,9 @@ export function useQueueActions(): QueueActionsContextValue {
  */
 export function usePlaylistSuggestionSource(): PlaylistSuggestionSource | null {
   const context = useContext(QueuePlaylistSuggestionContext);
-  if (!context) throw new Error('usePlaylistSuggestionSource must be used within QueueProvider');
+  if (!context) {
+    throw new Error('usePlaylistSuggestionSource must be used within QueueProvider');
+  }
   return context.playlistSuggestionSource;
 }
 

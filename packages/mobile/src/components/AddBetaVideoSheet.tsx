@@ -77,7 +77,9 @@ export function AddBetaVideoSheet({
   });
 
   const caption = useMemo(() => {
-    if (!climb) return '';
+    if (!climb) {
+      return '';
+    }
     return buildInstagramCaption({
       climbName: climb.name,
       angle,
@@ -95,7 +97,9 @@ export function AddBetaVideoSheet({
   }, [onFullyDismissed, clearError]);
 
   const handleCopyCaption = useCallback(async () => {
-    if (!caption || !climb) return;
+    if (!caption || !climb) {
+      return;
+    }
     await Clipboard.setStringAsync(caption);
     // The success toast below plays the success haptic; don't double it.
     track(SHARED_EVENTS.BetaCaptionCopied, { boardType: boardName, climbUuid: climb.uuid });
@@ -103,16 +107,23 @@ export function AddBetaVideoSheet({
   }, [caption, climb, boardName, showToast, t]);
 
   const handleOpenInstagram = useCallback(async () => {
-    if (!climb) return;
+    if (!climb) {
+      return;
+    }
     void Haptics.selectionAsync();
     // Copy the caption first so anyone who taps "Open Instagram" without hitting
     // "Copy caption" still lands in the camera with it on the clipboard. The old
     // web flow copied + opened atomically; keep that guarantee here.
-    if (caption) await Clipboard.setStringAsync(caption);
+    if (caption) {
+      await Clipboard.setStringAsync(caption);
+    }
     const { opened, usedFallback } = await openInstagram();
     track(SHARED_EVENTS.BetaInstagramOpened, { boardType: boardName, climbUuid: climb.uuid, opened, usedFallback });
-    if (!opened) setSubmitError(t('mobile.betaVideos.instagramOpenFailed'));
-    else if (usedFallback) showToast(t('mobile.betaVideos.instagramNotInstalled'), 'info');
+    if (!opened) {
+      setSubmitError(t('mobile.betaVideos.instagramOpenFailed'));
+    } else if (usedFallback) {
+      showToast(t('mobile.betaVideos.instagramNotInstalled'), 'info');
+    }
   }, [caption, climb, boardName, showToast, t, setSubmitError]);
 
   const privacy = usePublicationAudience(climb?.uuid ?? '', visible);
@@ -123,7 +134,9 @@ export function AddBetaVideoSheet({
   const showError = hasInput && !isValid;
 
   const handleSubmit = useCallback(() => {
-    if (!climb || !isValid || attach.isPending) return;
+    if (!climb || !isValid || attach.isPending) {
+      return;
+    }
     setSubmitError(null);
     attach.mutate(
       {
@@ -136,8 +149,11 @@ export function AddBetaVideoSheet({
       {
         onSuccess: () => {
           let platform: 'TikTok' | 'Instagram' | 'Unknown' = 'Unknown';
-          if (isTikTokUrl(trimmed)) platform = 'TikTok';
-          else if (isInstagramUrl(trimmed)) platform = 'Instagram';
+          if (isTikTokUrl(trimmed)) {
+            platform = 'TikTok';
+          } else if (isInstagramUrl(trimmed)) {
+            platform = 'Instagram';
+          }
           track(SHARED_EVENTS.BetaVideoAdded, { boardType: boardName, climbUuid: climb.uuid, platform });
           showToast(t('mobile.betaVideos.attachSuccess'), 'success');
           setUrl('');
@@ -268,7 +284,9 @@ function BetaUrlField({ value, invalid, onChangeText, onSubmit }: BetaUrlFieldPr
   // scroll again to keep the error above the keyboard. `follow`, not `reveal`:
   // it never moves the sheet's detent.
   const handleLayout = useCallback(() => {
-    if (focusedRef.current && fieldRef.current) scrollIntoView?.follow(fieldRef.current);
+    if (focusedRef.current && fieldRef.current) {
+      scrollIntoView?.follow(fieldRef.current);
+    }
   }, [scrollIntoView]);
   return (
     <View ref={fieldRef} style={styles.urlField} onLayout={handleLayout}>

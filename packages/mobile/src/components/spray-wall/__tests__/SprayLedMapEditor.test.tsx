@@ -743,7 +743,9 @@ describe('continuing cut cable sections', () => {
       'vertical',
       3,
     );
-    if (stripes === 'capacity') throw new Error('Unexpected fixture capacity');
+    if (stripes === 'capacity') {
+      throw new Error('Unexpected fixture capacity');
+    }
     const [first, target] = stripes.ledStripes!.stripes.map((stripe) => stripe.ledIds);
     const second = [...target].reverse();
     const initial = { ...stripes, wiring: { ...original.wiring!, paths: [first, second], skips: [] } };
@@ -880,10 +882,14 @@ describe('continuing cut cable sections', () => {
       'vertical',
       3,
     );
-    if (stripes === 'capacity') throw new Error('Unexpected fixture capacity');
+    if (stripes === 'capacity') {
+      throw new Error('Unexpected fixture capacity');
+    }
     const [first, second] = stripes.ledStripes!.stripes.map((stripe) => stripe.ledIds);
     const withLoose = addLedStripe(stripes, { x: 0.5, y: 0.5 }, { x: 0.5, y: 0.6 }, 1);
-    if (withLoose === 'capacity') throw new Error('Unexpected fixture capacity');
+    if (withLoose === 'capacity') {
+      throw new Error('Unexpected fixture capacity');
+    }
     const looseId = withLoose.ledStripes!.stripes[2].ledIds[0];
     const initial = {
       ...withLoose,
@@ -1243,7 +1249,9 @@ describe('indivisible stripe cable actions', () => {
       'vertical',
       3,
     );
-    if (created === 'capacity') throw new Error('Unexpected fixture capacity');
+    if (created === 'capacity') {
+      throw new Error('Unexpected fixture capacity');
+    }
     const ids = created.ledStripes!.stripes.flatMap((stripe) => stripe.ledIds);
     return {
       ...created,
@@ -1260,7 +1268,9 @@ describe('indivisible stripe cable actions', () => {
       { value: 0 } as never,
       { value: null } as never,
     ) as ReactElement<{ selected: string[] }> | undefined;
-    if (!overlay) throw new Error('Cable overlay was not rendered');
+    if (!overlay) {
+      throw new Error('Cable overlay was not rendered');
+    }
     return overlay.props.selected;
   }
 

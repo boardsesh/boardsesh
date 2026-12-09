@@ -11,7 +11,9 @@ export const posthogStorageBackend = {
   },
   async removeItem(key: string): Promise<void> {
     const file = new File(Paths.document, key);
-    if (file.exists) file.delete();
+    if (file.exists) {
+      file.delete();
+    }
     // Earlier SDK releases fell back to AsyncStorage when filesystem storage was unavailable.
     await AsyncStorage.removeItem(key);
   },

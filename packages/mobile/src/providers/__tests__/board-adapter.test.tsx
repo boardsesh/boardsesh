@@ -45,7 +45,9 @@ const connectivity = vi.hoisted(() => {
     },
     emit: (next: boolean) => {
       effectiveOffline = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribe: vi.fn((listener: () => void) => {
       listeners.add(listener);
@@ -545,7 +547,9 @@ describe('BoardAdapterWrapper tick degrade + telemetry', () => {
     ['the degrade fails', new Error('still locked')],
   ])('emits exactly one Offline Tick Local Write Failed when %s', async (_label, fallbackError) => {
     writeTickLocalMock.mockRejectedValue(new Error('database is locked'));
-    if (fallbackError) enqueueTickOutboxOnlyMock.mockRejectedValue(fallbackError);
+    if (fallbackError) {
+      enqueueTickOutboxOnlyMock.mockRejectedValue(fallbackError);
+    }
 
     await saveTick();
 

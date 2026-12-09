@@ -62,7 +62,9 @@ vi.mock('../offline-sync-adapter', () => ({
   // The real helper never rejects; a failed read answers null.
   readSignedInUserIdOrNull: async () => {
     await mocks.accountReadGate.shift()?.promise;
-    if (mocks.accountReadFails || mocks.account.status !== 'signed-in') return null;
+    if (mocks.accountReadFails || mocks.account.status !== 'signed-in') {
+      return null;
+    }
     return mocks.account.userId ?? null;
   },
 }));
@@ -328,7 +330,9 @@ describe('enqueueEndedSessionWorkout (the session ended some other way)', () => 
     const cleared: WorkoutRunRecord[] = [];
     await clearWorkoutRunForSession(sessionId, (record) => cleared.push(record));
     const [record] = cleared;
-    if (!record) throw new Error('nothing was cleared');
+    if (!record) {
+      throw new Error('nothing was cleared');
+    }
     return record;
   }
 
@@ -380,7 +384,9 @@ describe('enqueueEndedSessionWorkout (the session ended some other way)', () => 
     // The End button's copy, then a minute of resolver errors kills it.
     await enqueueSessionWorkoutWrite(SESSION_ID, { queryClient });
     const [endCopy] = await peekPending(db, 1);
-    if (!endCopy) throw new Error('the End copy was not queued');
+    if (!endCopy) {
+      throw new Error('the End copy was not queued');
+    }
     await db.runAsync("UPDATE pending_mutations SET status = 'dead_letter', last_error = ? WHERE id = ?", [
       'INTERNAL_SERVER_ERROR',
       endCopy.id,

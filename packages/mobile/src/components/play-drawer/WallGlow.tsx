@@ -53,10 +53,14 @@ export function useGlideHeldFade(key: string, fade: number, gliding: boolean, ho
   useEffect(() => {
     // A fade that rose past the held one ends the hold for good; otherwise a
     // later drop on the same climb would bring an old hold back.
-    if (stale) setState((latest) => (latest.key === key ? { ...latest, held: 0 } : latest));
+    if (stale) {
+      setState((latest) => (latest.key === key ? { ...latest, held: 0 } : latest));
+    }
   }, [key, stale]);
   useEffect(() => {
-    if (!holding) return undefined;
+    if (!holding) {
+      return undefined;
+    }
     const timer = setTimeout(
       () => setState((latest) => (latest.key === key ? { ...latest, held: 0 } : latest)),
       holdMs,

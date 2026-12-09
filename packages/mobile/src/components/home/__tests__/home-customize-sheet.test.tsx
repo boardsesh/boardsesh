@@ -18,7 +18,9 @@ vi.mock('../../../settings/hooks', () => ({
   getSetting: (key: string) => settings.values.get(key) ?? null,
   setSetting: (key: string, value: unknown) => {
     settings.values.set(key, value);
-    for (const listener of settings.listeners) listener({ kind: 'setting', key: key as never });
+    for (const listener of settings.listeners) {
+      listener({ kind: 'setting', key: key as never });
+    }
   },
 }));
 vi.mock('../../../lib/settings-analytics', () => ({ trackSettingChanged: analytics.trackSettingChanged }));

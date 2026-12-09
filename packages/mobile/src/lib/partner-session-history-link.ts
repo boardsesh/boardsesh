@@ -22,12 +22,18 @@ export function serializePendingSessionHistory(exportId: string, now = Date.now(
 }
 
 export function readPendingSessionHistory(stored: string | null, now = Date.now()): string | null {
-  if (!stored) return null;
+  if (!stored) {
+    return null;
+  }
   try {
     const candidate: unknown = JSON.parse(stored);
-    if (!candidate || typeof candidate !== 'object') return null;
+    if (!candidate || typeof candidate !== 'object') {
+      return null;
+    }
     const { exportId, stashedAt } = candidate as { exportId?: unknown; stashedAt?: unknown };
-    if (!isSessionExportId(exportId) || typeof stashedAt !== 'number' || !Number.isFinite(stashedAt)) return null;
+    if (!isSessionExportId(exportId) || typeof stashedAt !== 'number' || !Number.isFinite(stashedAt)) {
+      return null;
+    }
     const age = now - stashedAt;
     return age >= 0 && age <= MAX_PENDING_AGE_MS ? exportId : null;
   } catch {

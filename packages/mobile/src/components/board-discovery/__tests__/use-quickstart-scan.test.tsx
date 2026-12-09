@@ -103,12 +103,16 @@ function summarize(lead: PickerTopLead): string {
 
 /** React Query hands a result on through a zero-delay timer: let those run. */
 async function settle() {
-  for (let tick = 0; tick < 3; tick += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+  for (let tick = 0; tick < 3; tick += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }
 
 async function land(serials: string[], boards: UserBoard[]) {
   const answer = lookups.waiting.get(serials.join(','));
-  if (!answer) throw new Error(`No lookup out for ${serials.join(',')}`);
+  if (!answer) {
+    throw new Error(`No lookup out for ${serials.join(',')}`);
+  }
   await act(async () => {
     answer(boards);
     await settle();
@@ -145,7 +149,9 @@ async function scanAgain({ rendersEmptyStart }: { rendersEmptyStart: boolean }, 
   radio.serials = [];
   radio.devices = [];
   radio.advertisedTypes = new Map();
-  if (!rendersEmptyStart) return;
+  if (!rendersEmptyStart) {
+    return;
+  }
   await act(async () => {
     rerender();
     await settle();

@@ -173,7 +173,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
   const canResetWall = viewerOwnsWall && !wallArchived;
   const resetPendingRef = useRef(false);
   const openRetake = useCallback(() => {
-    if (resetPendingRef.current) return;
+    if (resetPendingRef.current) {
+      return;
+    }
     resetPendingRef.current = true;
     void (async () => {
       try {
@@ -183,7 +185,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
           start: t('sprayResetConfirm.start'),
           cancel: t('sprayResetConfirm.cancel'),
         });
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
         trackSprayEvent(sprayWallResetStarted('board_edit'));
         router.push(sprayResetWizardHref(board.uuid));
       } finally {
@@ -248,13 +252,17 @@ function EditBoardForm({ board }: { board: UserBoard }) {
 
   const handleUpdate = useCallback(
     async (options?: { allowDuplicateConfig?: boolean }) => {
-      if (submitting) return;
+      if (submitting) {
+        return;
+      }
       const input = builder.buildUpdateInput(board.uuid, {
         lockedConfig,
         fallbackName: defaultName,
         currentConfig: { layoutId: board.layoutId, sizeId: board.sizeId, setIds: board.setIds },
       });
-      if (!input) return;
+      if (!input) {
+        return;
+      }
       // Visibility on a wall does NOT ride `updateBoard`: the server refuses a
       // visibility change on a spray board there (SPRAY_WALL_VISIBILITY_ELSEWHERE)
       // because it is not a board-row edit — it publishes the wall's photo and
@@ -269,7 +277,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
         !privacySettings?.enabled &&
         isSprayWall &&
         (nextIsPublic !== board.isPublic || nextIsUnlisted !== board.isUnlisted);
-      if (privacySettings?.enabled) delete input.hideLocation;
+      if (privacySettings?.enabled) {
+        delete input.hideLocation;
+      }
       if (isSprayWall || privacySettings?.enabled) {
         delete input.isPublic;
         delete input.isUnlisted;
@@ -313,8 +323,9 @@ function EditBoardForm({ board }: { board: UserBoard }) {
               : saved.outcome === 'failed'
                 ? t('sprayBackground.saveFailed')
                 : null;
-          if (backgroundError)
+          if (backgroundError) {
             visibilityError = visibilityError ? `${visibilityError} ${backgroundError}` : backgroundError;
+          }
         }
 
         // `UpdateBoardInput` carries no gym, so a changed gym is its own mutation.

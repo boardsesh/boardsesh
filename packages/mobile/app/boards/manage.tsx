@@ -174,7 +174,9 @@ export default function ManageBoards() {
   const openImport = useCallback(
     (board: UserBoard) => {
       const importRoute = unfinishedSprayWallRoute(board, unfinishedWallUuids);
-      if (importRoute) router.push(importRoute);
+      if (importRoute) {
+        router.push(importRoute);
+      }
     },
     [router, unfinishedWallUuids],
   );
@@ -218,7 +220,9 @@ export default function ManageBoards() {
   }));
   const snapshotSourceTransitionPending = snapshotSourceState.available !== snapshotSourceAvailable;
   useEffect(() => {
-    if (!snapshotSourceTransitionPending) return;
+    if (!snapshotSourceTransitionPending) {
+      return;
+    }
     setSnapshotSourceState((previous) => ({
       available: snapshotSourceAvailable,
       generation: previous.generation + 1,
@@ -263,7 +267,9 @@ export default function ManageBoards() {
   const { data: downloadedScopeKeys, refetch: refetchDownloaded } = useDownloadedScopeKeys();
   const downloadedSet = useMemo(() => new Set(downloadedScopeKeys ?? []), [downloadedScopeKeys]);
   useEffect(() => {
-    if (offlineDownloadsEnabled && (!isSyncing || syncStatus.scopeCompletionRevision > 0)) void refetchDownloaded();
+    if (offlineDownloadsEnabled && (!isSyncing || syncStatus.scopeCompletionRevision > 0)) {
+      void refetchDownloaded();
+    }
   }, [offlineDownloadsEnabled, isSyncing, refetchDownloaded, syncStatus.scopeCompletionRevision]);
 
   // Snapshot attempt/done markers are persisted per scope. Read them in one
@@ -378,7 +384,9 @@ export default function ManageBoards() {
     async (board: UserBoard) => {
       const scope = offlineBoardScopeForBoard(board);
       const key = offlineBoardKeyForBoard(board);
-      if (retryingScopeKeysRef.current.has(key) || isFastDownloadActive(key)) return;
+      if (retryingScopeKeysRef.current.has(key) || isFastDownloadActive(key)) {
+        return;
+      }
       retryingScopeKeysRef.current.add(key);
       try {
         const now = Date.now();
@@ -388,7 +396,9 @@ export default function ManageBoards() {
           isScopeDownloadComplete(db, key),
           isBootstrapDone(db, key),
         ]);
-        if (scopeComplete || isFastDownloadActive(key)) return;
+        if (scopeComplete || isFastDownloadActive(key)) {
+          return;
+        }
         const hasBoardCheckpoint = !!climbsCheckpoint || !!statsCheckpoint;
         const { state: retryState } = await readBootstrapRetryState(
           db,
@@ -409,7 +419,9 @@ export default function ManageBoards() {
           // state the row is showing must not suppress the size.
           userRequested: true,
         });
-        if (isFastDownloadActive(key)) return;
+        if (isFastDownloadActive(key)) {
+          return;
+        }
         const confirmed = await confirm({
           title: t('mobile.offline.retryFastDownloadTitle'),
           message:
@@ -421,8 +433,12 @@ export default function ManageBoards() {
           confirmLabel: t('mobile.offline.retryFastDownloadConfirm'),
           cancelLabel: t('mobile.manage.cancel'),
         });
-        if (!confirmed) return;
-        if (isFastDownloadActive(key) || (await isScopeDownloadComplete(db, key)) || isFastDownloadActive(key)) return;
+        if (!confirmed) {
+          return;
+        }
+        if (isFastDownloadActive(key) || (await isScopeDownloadComplete(db, key)) || isFastDownloadActive(key)) {
+          return;
+        }
         await retryFastDownload(board);
       } finally {
         retryingScopeKeysRef.current.delete(key);
@@ -434,7 +450,9 @@ export default function ManageBoards() {
   // See boards/index.tsx: a hard 401 clears tokens without flipping
   // isAuthenticated, so re-validate on error to escape a stuck retry loop.
   useEffect(() => {
-    if (isError) void refreshAuthState();
+    if (isError) {
+      void refreshAuthState();
+    }
   }, [isError, refreshAuthState]);
 
   // The walls a reset replaced. `myBoards` leaves them out, so they come from
@@ -475,7 +493,9 @@ export default function ManageBoards() {
   const [deletingArchivedWallUuid, setDeletingArchivedWallUuid] = useState<string | null>(null);
   const deleteArchivedWall = useCallback(
     async (wall: ArchivedSprayWallSummary) => {
-      if (deletingArchivedWallRef.current) return;
+      if (deletingArchivedWallRef.current) {
+        return;
+      }
       deletingArchivedWallRef.current = true;
       setDeletingArchivedWallUuid(wall.uuid);
       try {
@@ -489,7 +509,9 @@ export default function ManageBoards() {
           cancelLabel: t('mobile.manage.cancel'),
           destructive: true,
         });
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
         try {
           await deleteBoardAsync(wall.uuid);
         } catch {
@@ -569,7 +591,9 @@ export default function ManageBoards() {
     isError: isError || noUserIdAvailable,
   });
   const offlineItems = useMemo(() => {
-    if (!shouldUseOfflineList) return EMPTY_ITEMS;
+    if (!shouldUseOfflineList) {
+      return EMPTY_ITEMS;
+    }
     const rows = offlineBoardRows({
       cards: offlineCards,
       cachedMyBoards: myBoards,
@@ -821,7 +845,9 @@ export default function ManageBoards() {
           loading={isRefetching}
           onPress={() => {
             void refetch();
-            if (isProfileError || !currentUserId) void refetchProfile();
+            if (isProfileError || !currentUserId) {
+              void refetchProfile();
+            }
           }}
           style={styles.stateButton}
         />

@@ -107,7 +107,9 @@ describe('reportAbandonedDownloadsOnSignOut', () => {
     expect(await getUnfinishedDownloadScopeKeys(db)).toEqual([failing, DOWNLOADING]);
     const realRun = db.runAsync.bind(db);
     vi.spyOn(db, 'runAsync').mockImplementation(async (sql: string, params?: unknown) => {
-      if (JSON.stringify(params ?? null).includes(failing)) throw new Error('database is locked');
+      if (JSON.stringify(params ?? null).includes(failing)) {
+        throw new Error('database is locked');
+      }
       return realRun(sql, params as never);
     });
 

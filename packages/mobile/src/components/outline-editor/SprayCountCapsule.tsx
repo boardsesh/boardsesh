@@ -34,7 +34,9 @@ const CHECK_ENTERING = ZoomIn.springify()
  */
 export function sprayCountSummary(t: Translate, counts: SprayEditorCounts, showMaybes: boolean): string {
   const holdsLabel = t('sprayEditor.bar.holds', { count: counts.on });
-  if (counts.maybes === 0 || !showMaybes) return holdsLabel;
+  if (counts.maybes === 0 || !showMaybes) {
+    return holdsLabel;
+  }
   return t('sprayEditor.bar.withMaybes', {
     holds: holdsLabel,
     maybes: t('sprayEditor.bar.maybes', { count: counts.maybes }),

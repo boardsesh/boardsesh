@@ -94,8 +94,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const unsubscribe of observerCleanups.splice(0)) unsubscribe();
-  for (const client of queryClients.splice(0)) client.clear();
+  for (const unsubscribe of observerCleanups.splice(0)) {
+    unsubscribe();
+  }
+  for (const client of queryClients.splice(0)) {
+    client.clear();
+  }
 });
 
 describe('followed author invalidation', () => {
@@ -140,7 +144,9 @@ describe('followed author invalidation', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     await waitFor(() => expectCatalogueFetches(queries, { following: 1, ordinary: 0 }));
     expectOrdinaryQueriesFresh(client, queries);
-    for (const feed of feeds) expect(feed.fetch).toHaveBeenCalledTimes(1);
+    for (const feed of feeds) {
+      expect(feed.fetch).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('refreshes only Following catalogue queries and feeds when authors change', async () => {
@@ -159,7 +165,9 @@ describe('followed author invalidation', () => {
 
     await waitFor(() => expectCatalogueFetches(queries, { following: 1, ordinary: 0 }));
     expectOrdinaryQueriesFresh(client, queries);
-    for (const feed of feeds) expect(feed.fetch).toHaveBeenCalledTimes(1);
+    for (const feed of feeds) {
+      expect(feed.fetch).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('keeps queries fresh when a refetch returns structurally equal authors', async () => {

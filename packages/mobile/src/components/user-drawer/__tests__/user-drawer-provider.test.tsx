@@ -128,7 +128,9 @@ vi.mock('react-native-reanimated', () => ({
   useAnimatedStyle: (factory: () => unknown) => factory(),
   useSharedValue: (initialValue: number) => ({ value: initialValue }),
   withTiming: (value: number, _config: unknown, callback?: (finished: boolean) => void) => {
-    if (callback) reanimated.closeCallbacks.push(callback);
+    if (callback) {
+      reanimated.closeCallbacks.push(callback);
+    }
     return value;
   },
 }));
@@ -311,7 +313,9 @@ vi.mock('../../ListRow', () => ({
     title: string;
     trailing?: ReactNode;
   }) => {
-    if (onPress) rowHandlers.set(title, onPress);
+    if (onPress) {
+      rowHandlers.set(title, onPress);
+    }
     return createElement(
       'button',
       { 'data-row-title': title, onClick: onPress, type: 'button' },
@@ -327,7 +331,9 @@ vi.mock('../../Text', () => ({
 vi.mock('../FeedbackSheet', () => ({
   FeedbackSheet: ({ visible }: { visible: boolean }) => {
     useEffect(() => {
-      if (visible) feedbackPresent();
+      if (visible) {
+        feedbackPresent();
+      }
     }, [visible]);
     return null;
   },
@@ -337,7 +343,9 @@ vi.mock('../FeedbackSheet', () => ({
 // narrow react-native mock.
 vi.mock('../QaVerdictSheet', () => ({
   QaVerdictSheet: ({ sheetRef }: { sheetRef?: { current: { present: () => void } | null } }) => {
-    if (sheetRef) sheetRef.current = { present: qaVerdictPresent };
+    if (sheetRef) {
+      sheetRef.current = { present: qaVerdictPresent };
+    }
     return null;
   },
 }));
@@ -465,7 +473,9 @@ function playlistNavigationState(initialTab: 'profile' | 'discover', queueMenu =
   if (initialTab === 'profile') {
     const result = tabRouter.getStateForAction(tabState, { type: 'NAVIGATE', payload: { name: 'profile' } }, tabConfig);
     expect(isActionHandled(result)).toBe(true);
-    if (isActionHandled(result)) tabState = result.state;
+    if (isActionHandled(result)) {
+      tabState = result.state;
+    }
   }
   rootState = { ...rootState, routes: [{ ...rootState.routes[0], state: tabState }] };
 
@@ -534,7 +544,9 @@ function playlistNavigationState(initialTab: 'profile' | 'discover', queueMenu =
       { type: 'POP', payload: { count: 1 } },
       rootConfig,
     );
-    if (isActionHandled(result)) rootState = result.state;
+    if (isActionHandled(result)) {
+      rootState = result.state;
+    }
   });
   const dispatch = (type: 'PUSH' | 'NAVIGATE' | 'POP_TO', href: string) => {
     const targetRoutes =
@@ -553,9 +565,13 @@ function playlistNavigationState(initialTab: 'profile' | 'discover', queueMenu =
     const tree = indexNavigationTree(rootState);
     const origin = tree.nodes.get(action.target ?? rootState.key);
     expect(origin).toBeDefined();
-    if (!origin) return;
+    if (!origin) {
+      return;
+    }
     const result = reduceNavigationTree(action, registry, { tree, origin });
-    if (result.handled) rootState = result.nextState;
+    if (result.handled) {
+      rootState = result.nextState;
+    }
   };
   const currentTabs = () => rootState.routes.find((route) => route.name === '(tabs)')!.state as NavigationState;
   const currentDiscover = () =>
@@ -568,7 +584,9 @@ function playlistNavigationState(initialTab: 'profile' | 'discover', queueMenu =
     }
   };
   routerMock.push.mockImplementation((href: string | { pathname: string }) => {
-    if (typeof href === 'string') handleDestination('PUSH', href);
+    if (typeof href === 'string') {
+      handleDestination('PUSH', href);
+    }
   });
   routerMock.navigate.mockImplementation((href: string) => handleDestination('NAVIGATE', href));
   routerMock.dismissTo.mockImplementation((href: string) => dispatch('POP_TO', href));
@@ -587,7 +605,9 @@ function playlistNavigationState(initialTab: 'profile' | 'discover', queueMenu =
     mountAccount: () => {
       const accountState = rootState.routes.find((route) => route.name === 'account')?.state;
       expect(accountState?.key).toBeDefined();
-      if (!accountState?.key) return;
+      if (!accountState?.key) {
+        return;
+      }
       registry.set(accountState.key, {
         routeNode: accountNode,
         reduce: (state, action) =>
@@ -684,7 +704,9 @@ describe('UserDrawerProvider repeated avatar taps (#7124)', () => {
     fireEvent.click(screen.getByText('Open drawer'));
     expect(navigation.root().routes).toHaveLength(1);
     navigation.flushNextMenuIntent();
-    if (accountMounted) navigation.mountAccount();
+    if (accountMounted) {
+      navigation.mountAccount();
+    }
     const accountKey = navigation.root().routes[1].key;
     const accountIndexKey = navigation.root().routes[1].state?.routes[0].key;
     navigation.flushNextMenuIntent();
@@ -711,7 +733,9 @@ describe('UserDrawerProvider repeated avatar taps (#7124)', () => {
     fireEvent.click(screen.getByText('Open drawer'));
     navigation.mountAccount();
     routerMock.push('/account/settings');
-    if (covered) routerMock.push('/about');
+    if (covered) {
+      routerMock.push('/about');
+    }
     const existingRoot = navigation.root();
     const account = existingRoot.routes.find((route) => route.name === 'account');
     expect(account?.state?.routes.map((route) => route.name)).toEqual(['index', 'settings']);
@@ -746,13 +770,15 @@ describe('UserDrawerProvider repeated avatar taps (#7124)', () => {
 
   it.each(['unready', 'missing-stack'])('permits a retry after navigation is %s', (boundary) => {
     platform.OS = 'ios';
-    if (boundary === 'unready') navigationMocks.container.isReady.mockReturnValue(false);
-    else
+    if (boundary === 'unready') {
+      navigationMocks.container.isReady.mockReturnValue(false);
+    } else {
       navigationMocks.container.getRootState.mockReturnValue({
         key: 'expo-root',
         index: 0,
         routes: [{ name: '__root' }],
       });
+    }
     render(<Harness showScreen={false} />);
     fireEvent.click(screen.getByText('Open drawer'));
     expect(routerMock.navigate).not.toHaveBeenCalled();
@@ -1171,14 +1197,17 @@ describe('user-drawer Chinese translation row', () => {
     );
     const pressTranslate = rowHandlers.get('Help translate');
     expect(pressTranslate).toBeDefined();
-    if (boundary === 'unmounted') unmount();
-    else if (boundary === 'unfocused') navigationMocks.focus.current = false;
-    else
+    if (boundary === 'unmounted') {
+      unmount();
+    } else if (boundary === 'unfocused') {
+      navigationMocks.focus.current = false;
+    } else {
       act(() =>
         navigationMocks.accountListeners
           .get('transitionStart')
           ?.forEach((listener) => listener({ data: { closing: true } })),
       );
+    }
     act(() => pressTranslate?.());
     expect(browser.openBrowserAsync).not.toHaveBeenCalled();
     expect(supportAnalytics.trackSupportLinkTapped).not.toHaveBeenCalled();
@@ -1286,14 +1315,17 @@ describe('user-drawer Support Boardsesh row', () => {
     const pressSupport = rowHandlers.get('Support Boardsesh');
     expect(pressSupport).toBeDefined();
 
-    if (boundary === 'unmounted') unmount();
-    else if (boundary === 'unfocused') navigationMocks.focus.current = false;
-    else
+    if (boundary === 'unmounted') {
+      unmount();
+    } else if (boundary === 'unfocused') {
+      navigationMocks.focus.current = false;
+    } else {
       act(() =>
         navigationMocks.accountListeners
           .get('transitionStart')
           ?.forEach((listener) => listener({ data: { closing: true } })),
       );
+    }
     act(() => pressSupport?.());
 
     expect(browser.openBrowserAsync).not.toHaveBeenCalled();
@@ -1458,11 +1490,13 @@ describe('native Account navigation', () => {
     fireEvent.click(screen.getByText('Log out'));
     const signal = confirmSignOutMock.mock.calls[0][0];
 
-    if (boundary === 'unmount') unmount();
-    else
+    if (boundary === 'unmount') {
+      unmount();
+    } else {
       act(() =>
         navigationMocks.indexListeners.get('blur')?.forEach((listener) => listener({ data: { closing: true } })),
       );
+    }
 
     expect(signal?.aborted).toBe(true);
     expect(routerMock.back).not.toHaveBeenCalled();

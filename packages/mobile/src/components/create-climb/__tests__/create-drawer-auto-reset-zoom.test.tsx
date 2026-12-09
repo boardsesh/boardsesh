@@ -105,7 +105,9 @@ vi.mock('../../board/HeatmapDownloadLine', () => ({ HeatmapDownloadLine: () => n
 vi.mock('../InteractiveCreateBoard', () => ({
   InteractiveCreateBoard: ({ controlRef }: { controlRef?: RefObject<CreateBoardControls | null> }) => {
     useEffect(() => {
-      if (controlRef) controlRef.current = { resetZoom: resetZoomSpy };
+      if (controlRef) {
+        controlRef.current = { resetZoom: resetZoomSpy };
+      }
     }, [controlRef]);
     return createElement('div', { 'data-node': 'board' });
   },

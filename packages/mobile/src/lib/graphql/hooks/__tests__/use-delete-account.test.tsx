@@ -183,8 +183,11 @@ describe('useDeleteAccount', () => {
     async (cleanupState) => {
       credentials.getToken.mockResolvedValue(tokenFor('602c83bf-e090-4c90-9f7e-000000000086'));
       requestMock.mockResolvedValue({ deleteAccount: true });
-      if (cleanupState === 'failed') forgetSignupConversionMock.mockRejectedValue(new Error('storage unavailable'));
-      else forgetSignupConversionMock.mockReturnValue(new Promise<void>(() => {}));
+      if (cleanupState === 'failed') {
+        forgetSignupConversionMock.mockRejectedValue(new Error('storage unavailable'));
+      } else {
+        forgetSignupConversionMock.mockReturnValue(new Promise<void>(() => {}));
+      }
       const { Wrapper } = makeWrapper();
       const { result } = renderHook(() => useDeleteAccount(), { wrapper: Wrapper });
 

@@ -35,7 +35,9 @@ function input(overrides: Partial<StartDriveInput> = {}): StartDriveInput {
 
 beforeEach(() => {
   resetDriveModeForTests();
-  for (const effect of Object.values(effects)) effect.mockClear();
+  for (const effect of Object.values(effects)) {
+    effect.mockClear();
+  }
 });
 afterEach(() => resetDriveModeForTests());
 

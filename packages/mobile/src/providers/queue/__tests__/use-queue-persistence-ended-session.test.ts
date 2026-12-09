@@ -61,8 +61,11 @@ it.each(['ended', null])('announces a stored session the server reports %s, with
   const { unmount } = renderPersistence(setSessionId);
   await waitFor(() => expect(sessions.announce).toHaveBeenCalledExactlyOnceWith('stored-session'));
   expect(sessions.clear).toHaveBeenCalled();
-  if (status === 'ended') expect(sessions.capture).toHaveBeenCalledExactlyOnceWith('stored-session');
-  else expect(sessions.capture).not.toHaveBeenCalled();
+  if (status === 'ended') {
+    expect(sessions.capture).toHaveBeenCalledExactlyOnceWith('stored-session');
+  } else {
+    expect(sessions.capture).not.toHaveBeenCalled();
+  }
   expect(setSessionId).not.toHaveBeenCalled();
   unmount();
 });

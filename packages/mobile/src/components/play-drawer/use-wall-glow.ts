@@ -43,7 +43,9 @@ export type WallGlowLayer = {
  */
 export function wallGlowBlendFor(scheme: 'light' | 'dark'): { blend: WallGlowBlend; opacityScale: number } {
   const blendSupported = Platform.OS !== 'android' || (typeof Platform.Version === 'number' && Platform.Version >= 29);
-  if (!blendSupported) return { blend: 'normal', opacityScale: 0.6 };
+  if (!blendSupported) {
+    return { blend: 'normal', opacityScale: 0.6 };
+  }
   // On the pale light fill, light can't brighten: the colours multiply in, softer.
   return scheme === 'light' ? { blend: 'multiply', opacityScale: 0.6 } : { blend: 'screen', opacityScale: 1 };
 }
@@ -63,7 +65,9 @@ export function useWallGlowLayer(
   motion = false,
 ): WallGlowLayer | null {
   return useMemo(() => {
-    if (!input || width <= 0 || height <= 0) return null;
+    if (!input || width <= 0 || height <= 0) {
+      return null;
+    }
     const pill = { w: width, h: height };
     const blobs = wallGlowBlobs({
       holds: input.holds,
@@ -71,7 +75,9 @@ export function useWallGlowLayer(
       boardHeight: input.boardHeight,
       pill,
     });
-    if (blobs.length === 0) return null;
+    if (blobs.length === 0) {
+      return null;
+    }
     const surface = wallGlowSurfaces[scheme];
     const { blend, opacityScale } = wallGlowBlendFor(scheme);
     return {

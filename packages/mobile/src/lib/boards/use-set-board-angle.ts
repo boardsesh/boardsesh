@@ -35,8 +35,12 @@ export function useSetBoardAngle() {
 
   return useCallback(
     async (board: UserBoard, angle: number): Promise<void> => {
-      if (board.isAngleAdjustable === false) return;
-      if (angle === board.angle && board.uuid !== activeBoard?.uuid) return;
+      if (board.isAngleAdjustable === false) {
+        return;
+      }
+      if (angle === board.angle && board.uuid !== activeBoard?.uuid) {
+        return;
+      }
 
       // Reserve the active-board intent before storage can yield. Otherwise a
       // delayed angle write can restore this board after the climber picks

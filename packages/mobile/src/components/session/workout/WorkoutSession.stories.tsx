@@ -48,7 +48,9 @@ function GroupedClimbs({ fromCoolDown = false, onReady, onError }: { fromCoolDow
   }, []);
   const { rows } = useMemo(() => buildWorkoutClimbRows(ticks, STORY_WORKOUT), [ticks]);
   const onLoad = useCallback(() => {
-    if (listRef.current) onInitialViewport(readFlashListViewport(listRef.current, rows));
+    if (listRef.current) {
+      onInitialViewport(readFlashListViewport(listRef.current, rows));
+    }
   }, [rows, onInitialViewport]);
   const renderItem = useCallback(({ item }: { item: WorkoutClimbsRow }) => <SessionClimbsStoryItem row={item} />, []);
   // The end of the list: the cool-down, then "Off plan" and the crew.

@@ -9,6 +9,8 @@ export function isLinkableBoard(boardType: string | undefined): boardType is Aur
 export function hasNoLinkedBoardAccount(
   credentials: readonly { boardType: string }[] | undefined,
 ): boolean | undefined {
-  if (credentials === undefined) return undefined;
+  if (credentials === undefined) {
+    return undefined;
+  }
   return credentials.length === 0;
 }

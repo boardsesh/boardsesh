@@ -5,9 +5,13 @@ const listeners = new Set<() => void>();
 
 /** The sheet coordinator publishes only presence, including its dismiss animation. */
 export function publishSheetVisibility(next: boolean): void {
-  if (next === visible) return;
+  if (next === visible) {
+    return;
+  }
   visible = next;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function subscribe(listener: () => void): () => void {

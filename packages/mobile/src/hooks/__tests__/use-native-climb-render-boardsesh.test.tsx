@@ -600,7 +600,9 @@ describe('per-hold geometry, joined against the real shard data', () => {
   }): Promise<{ holdsData: { id: number }[] }> {
     const actual = await vi.importActual<typeof import('../../lib/board-details')>('../../lib/board-details');
     const renderData = actual.getBoardRenderData(query);
-    if (renderData === null) throw new Error(`no real render data for ${JSON.stringify(query)}`);
+    if (renderData === null) {
+      throw new Error(`no real render data for ${JSON.stringify(query)}`);
+    }
     getBoardRenderDataMock.mockReturnValue(renderData);
     return renderData;
   }
@@ -833,7 +835,9 @@ describe('the cache key', () => {
    * default the raw override would otherwise leave in place.
    */
   function overrideFor(field: keyof BoardseshRenderSettings): Partial<BoardseshRenderSettings> {
-    if (field === 'veilOpacity') return { veil: 'custom', veilOpacity: MOVED_OFF_DEFAULT.veilOpacity };
+    if (field === 'veilOpacity') {
+      return { veil: 'custom', veilOpacity: MOVED_OFF_DEFAULT.veilOpacity };
+    }
     return { [field]: MOVED_OFF_DEFAULT[field] } as Partial<BoardseshRenderSettings>;
   }
 
@@ -1861,7 +1865,9 @@ describe('catalogue Aura GPU render selection on API v5 binaries', () => {
     const initialJson = result.current.gpuConfigJson!;
     const states = asRecord(gpuConfig(initialJson).hold_state_map);
     expect(Object.keys(states)).toHaveLength(8);
-    for (const code of [1, 2, 3, 4]) expect(states[code + 4]).toEqual(states[code]);
+    for (const code of [1, 2, 3, 4]) {
+      expect(states[code + 4]).toEqual(states[code]);
+    }
     expect(states[6]).toEqual({ color: '#4DF5FD', role: 'hand' });
     expect(nativeModule.renderHoldsOverlay).not.toHaveBeenCalled();
     rerender({ frames: 'p1r5p2r6', presented: initialJson });

@@ -33,7 +33,9 @@ const OVERLAPPING: WallGlowInput = {
 function Parity() {
   const { colorScheme } = useTheme();
   const layer = useWallGlowLayer(OVERLAPPING, WIDTH, HEIGHT, colorScheme === 'dark' ? 'dark' : 'light');
-  if (!layer) return null;
+  if (!layer) {
+    return null;
+  }
   return (
     <View style={styles.stack}>
       <StoryVariant label="React Native views (today)">

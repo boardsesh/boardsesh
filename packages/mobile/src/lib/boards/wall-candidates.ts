@@ -29,7 +29,9 @@ export const WALL_SHELF_ORDER: readonly WallShelfKey[] = [
 export type WallCandidateMatch = 'exact' | 'near_miss' | 'nearby' | 'at_gym' | 'other_type';
 
 export function wallShelfFor(candidate: Pick<ExistingWallCandidate, 'matchKind' | 'source'>): WallShelfKey {
-  if (candidate.source === 'NEARBY_LISTING') return 'listed_nearby';
+  if (candidate.source === 'NEARBY_LISTING') {
+    return 'listed_nearby';
+  }
   switch (candidate.matchKind) {
     case 'EXACT':
       return 'same_setup';
@@ -65,8 +67,11 @@ export function groupWallCandidates(candidates: readonly ExistingWallCandidate[]
   for (const candidate of candidates) {
     const key = wallShelfFor(candidate);
     const shelf = byShelf.get(key);
-    if (shelf) shelf.push(candidate);
-    else byShelf.set(key, [candidate]);
+    if (shelf) {
+      shelf.push(candidate);
+    } else {
+      byShelf.set(key, [candidate]);
+    }
   }
   return WALL_SHELF_ORDER.flatMap((key) => {
     const shelfCandidates = byShelf.get(key);
@@ -114,8 +119,12 @@ export type WallRowCopy = {
  * someone else's. Ownership needs the viewer's id; signed out it's nobody's.
  */
 export function wallRelation(board: UserBoard, viewerId: string | null | undefined): 'owner' | 'following' | null {
-  if (viewerId && board.ownerId === viewerId) return 'owner';
-  if (board.isFollowedByMe) return 'following';
+  if (viewerId && board.ownerId === viewerId) {
+    return 'owner';
+  }
+  if (board.isFollowedByMe) {
+    return 'following';
+  }
   return null;
 }
 
@@ -146,7 +155,9 @@ export function wallCandidateItem(
   },
 ): DiscoveryBoardItem | null {
   const boardName = toBoardName(board.boardType);
-  if (boardName === null) return null;
+  if (boardName === null) {
+    return null;
+  }
   const parts = boardSetupLabelParts(board.boardType, board);
   const what = [boardTypeLabel(boardName), parts.layout].filter(Boolean).join(' ');
   const subtitle = [what, `${board.angle}°`, board.isAngleAdjustable ? copy.adjustable : null]

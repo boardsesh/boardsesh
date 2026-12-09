@@ -26,11 +26,15 @@ export function useSprayAddShape(): readonly [SprayAddShape, (shape: SprayAddSha
   const [picked, setPicked] = useState(false);
 
   useEffect(() => {
-    if (picked) return;
+    if (picked) {
+      return;
+    }
     let cancelled = false;
     void getPreference<string>(SPRAY_ADD_SHAPE_KEY)
       .then((stored) => {
-        if (!cancelled) setShape(parseSprayAddShape(stored));
+        if (!cancelled) {
+          setShape(parseSprayAddShape(stored));
+        }
       })
       .catch(() => {
         // Unreadable reads as never chosen: Draw.

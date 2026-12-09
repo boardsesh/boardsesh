@@ -54,7 +54,9 @@ const store = vi.hoisted(() => {
 });
 vi.mock('../../../settings', () => ({
   getSetting: (key: string) => {
-    if (key in store.values) return store.values[key];
+    if (key in store.values) {
+      return store.values[key];
+    }
     return key === 'earlyUpdates' || key === 'otaLeaveOwed' ? false : null;
   },
   setSetting: store.setSetting,
@@ -121,7 +123,9 @@ beforeEach(() => {
   surf.dropPinAfterEmergencyLaunch.mockReset().mockReturnValue(true);
   surf.fetchRegularUpdateAfterEmergencyLaunch.mockReset().mockResolvedValue(undefined);
   surf.surfToProduction.mockReset().mockResolvedValue('nothing-to-load');
-  for (const key of Object.keys(store.values)) delete store.values[key];
+  for (const key of Object.keys(store.values)) {
+    delete store.values[key];
+  }
 });
 
 describe('decideEarlyUpdatesSync', () => {
@@ -258,9 +262,13 @@ describe('decideEarlyUpdatesSync', () => {
         const mustLeave = !overrides.choice || (overrides.flag === 'off' && overrides.flagOffConfirmed);
         expect(action, context).toBe(mustLeave ? leave : 'none');
       } else if (isPreview(overrides.pinnedBranch)) {
-        if (overrides.runningBranch === overrides.pinnedBranch) expect(action, context).toBe('none');
-        else if (!overrides.leaveBlocked) expect(action, context).toBe('check-preview');
-        else expect(action, context).toBe(wantsIn ? 'join' : 'none');
+        if (overrides.runningBranch === overrides.pinnedBranch) {
+          expect(action, context).toBe('none');
+        } else if (!overrides.leaveBlocked) {
+          expect(action, context).toBe('check-preview');
+        } else {
+          expect(action, context).toBe(wantsIn ? 'join' : 'none');
+        }
       } else if (isPreview(overrides.runningBranch)) {
         expect(action, context).toBe('none');
       } else {
@@ -273,8 +281,12 @@ describe('decideEarlyUpdatesSync', () => {
     for (const overrides of cases) {
       const action = decideEarlyUpdatesSync({ ...WANTS_IN, ...overrides });
       const testing = isPreview(overrides.pinnedBranch) && overrides.runningBranch === overrides.pinnedBranch;
-      if (testing && !overrides.leaveOwed) expect(action).toBe('none');
-      if (!overrides.choice) expect(action).not.toBe('join');
+      if (testing && !overrides.leaveOwed) {
+        expect(action).toBe('none');
+      }
+      if (!overrides.choice) {
+        expect(action).not.toBe('join');
+      }
     }
   });
 });

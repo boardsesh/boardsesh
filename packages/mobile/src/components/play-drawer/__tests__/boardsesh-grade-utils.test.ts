@@ -97,7 +97,9 @@ describe('buildBoardseshGradeView', () => {
   it('shows a confirmed cross-board grade with the send count and raw value', () => {
     const view = buildBoardseshGradeView('kilter', makeGrade({ universalGrade: 22, ascensionistCount: 7 }), 'v-grade');
     expect(view).toMatchObject({ kind: 'confirmed', universal: true, count: 7, gradeValue: 22 });
-    if (view.kind === 'confirmed') expect(view.grade.label).toBe('V6'); // 22 = 7a/V6
+    if (view.kind === 'confirmed') {
+      expect(view.grade.label).toBe('V6');
+    } // 22 = 7a/V6
   });
 
   it('marks the grade local-only when there is no universal grade', () => {
@@ -121,7 +123,9 @@ describe('buildBoardseshGradeView', () => {
       'v-grade',
     );
     expect(view).toMatchObject({ kind: 'provisional', rangeLabel: null });
-    if (view.kind === 'provisional') expect(view.grade.label).toBe('V5');
+    if (view.kind === 'provisional') {
+      expect(view.grade.label).toBe('V5');
+    }
   });
 
   it('treats an unknown confidence value as provisional', () => {
@@ -156,7 +160,9 @@ describe('buildBoardseshGradeView', () => {
       range: { low: 'V5', high: 'V7' },
       computedAt: '2026-04-01T00:00:00Z',
     });
-    if (view.kind === 'moonboardAngleEstimate') expect(view.grade.label).toBe('V5+');
+    if (view.kind === 'moonboardAngleEstimate') {
+      expect(view.grade.label).toBe('V5+');
+    }
   });
 
   it('drops the range when the estimate band is too wide to print', () => {
@@ -205,7 +211,9 @@ describe('buildBoardseshGradeView', () => {
       range: { low: 'V5', high: 'V7' },
       computedAt: '2026-04-01T00:00:00Z',
     });
-    if (view.kind === 'moonboardWideAngleEstimate') expect(view.grade.label).toBe('V5+');
+    if (view.kind === 'moonboardWideAngleEstimate') {
+      expect(view.grade.label).toBe('V5+');
+    }
   });
 
   it('drops the range when the wide-angle estimate band is too wide to print', () => {

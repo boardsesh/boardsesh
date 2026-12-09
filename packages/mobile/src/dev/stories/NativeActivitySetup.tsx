@@ -20,22 +20,31 @@ export default function NativeActivitySetup() {
   useEffect(() => {
     let cancelled = false;
     const prepare = async () => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       if (Platform.OS !== 'ios' || !liveActivityNative || !(await liveActivityNative.isAvailable()).available) {
         throw new Error('ActivityKit is unavailable in this native binary');
       }
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       await liveActivityNative.endSession();
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       if (end === '1') {
         setStatus('Native activity ended');
         console.log('[stories] native ended');
         return;
       }
-      if (!server || !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(server))
+      if (!server || !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(server)) {
         throw new Error('Native captures require the local read-only replay server');
+      }
       const fixture = STORY_BOARDS[boardId as keyof typeof STORY_BOARDS];
-      if (!fixture?.climbs.length) throw new Error(`Missing native board fixture ${boardId}`);
+      if (!fixture?.climbs.length) {
+        throw new Error(`Missing native board fixture ${boardId}`);
+      }
       const { ensureBackgroundsCached } = await import('../../lib/background-image-cache');
       const backgrounds = await ensureBackgroundsCached({
         boardName: fixture.board.boardName,
@@ -44,9 +53,12 @@ export default function NativeActivitySetup() {
         setIds: parseSetIds(fixture.board.setIds),
         variant: 'thumb',
       });
-      if (cancelled) return;
-      if (!backgrounds || backgrounds.paths.length === 0 || backgrounds.missingCount > 0)
+      if (cancelled) {
+        return;
+      }
+      if (!backgrounds || backgrounds.paths.length === 0 || backgrounds.missingCount > 0) {
         throw new Error(`Missing bundled board backgrounds for native capture ${boardId}`);
+      }
       const queue: LiveActivityQueueItem[] = fixture.climbs.slice(0, 3).map((climb, index) => ({
         uuid: `native-story-${index}`,
         climbUuid: climb.uuid,
@@ -72,7 +84,9 @@ export default function NativeActivitySetup() {
         renderMode: 'classic',
         boardBackgroundPaths: backgrounds.paths,
       });
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       await liveActivityNative.updateActivity({
         sessionId,
         queueSequence: 0,
@@ -97,7 +111,9 @@ export default function NativeActivitySetup() {
       }
     };
     lifecycleRef.current = lifecycleRef.current.then(prepare).catch((error: unknown) => {
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       console.error(`[stories] error native-live-activity ${error instanceof Error ? error.message : String(error)}`);
       setStatus('Native activity failed');
     });

@@ -36,7 +36,9 @@ export async function writeAuthorFollowLocal(
   const operation = follow ? 'create' : 'delete';
   const enqueueOutcome = newEnqueueOutcome();
   await runLocalWrite(db, table, operation, async (txn) => {
-    if ((await getLocalUserId(txn)) !== userId) throw new Error('Offline follow belongs to another account');
+    if ((await getLocalUserId(txn)) !== userId) {
+      throw new Error('Offline follow belongs to another account');
+    }
     const now = new Date().toISOString();
     if (follow) {
       await txn.runAsync(
@@ -58,8 +60,9 @@ export async function writeAuthorFollowLocal(
       payload,
       `${follow ? 'add' : 'del'}:${table}:${identifier}`,
     );
-    if (enqueueOutcome.result.existingStatus === 'dead_letter')
+    if (enqueueOutcome.result.existingStatus === 'dead_letter') {
       throw new Error('Resolve the failed follow in Sync issues before retrying');
+    }
     const snapshot = (await readAuthorSnapshot(txn, userId)) ?? {
       authors: { setterUsernames: [], users: [] },
       incompleteUserIds: [],
@@ -110,7 +113,9 @@ export async function writePlaylistSaveLocal(
   const operation = save ? 'create' : 'delete';
   const enqueueOutcome = newEnqueueOutcome();
   await runLocalWrite(db, 'user_playlist_pins', operation, async (txn) => {
-    if ((await getLocalUserId(txn)) !== userId) throw new Error('Offline save belongs to another account');
+    if ((await getLocalUserId(txn)) !== userId) {
+      throw new Error('Offline save belongs to another account');
+    }
     // Cancel the opposite write that has not drained, but always queue this
     // one: the cancelled write may already be in flight, and both mutations
     // are idempotent on the server (the favorites pair's reasoning).
@@ -183,7 +188,9 @@ function runLocalWrite(
     async (attempt) => {
       if (__DEV__) {
         const injectedFault = takeInjectedWriteFault('before-task');
-        if (injectedFault) throw injectedFault;
+        if (injectedFault) {
+          throw injectedFault;
+        }
       }
       await db.withExclusiveTransactionAsync(async (txn) => {
         // Own connection, busy_timeout defaults to 0, and expo's `BEGIN` is
@@ -197,7 +204,9 @@ function runLocalWrite(
       });
       if (__DEV__) {
         const injectedFault = takeInjectedWriteFault('after-commit');
-        if (injectedFault) throw injectedFault;
+        if (injectedFault) {
+          throw injectedFault;
+        }
       }
     },
     {
@@ -409,7 +418,9 @@ function newEnqueueOutcome(): EnqueueOutcome {
  */
 function reportEnqueueOutcome(tableName: string, operation: 'create' | 'delete', outcome: EnqueueOutcome): void {
   const { result } = outcome;
-  if (result === null || result.inserted) return;
+  if (result === null || result.inserted) {
+    return;
+  }
   if (result.revived) {
     reportEnqueueRevived(tableName, operation);
     return;

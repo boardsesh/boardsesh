@@ -45,7 +45,9 @@ export const OFFLINE_SYNC_GRAPHQL_REQUEST_TIMEOUT_MS = 30_000;
 /** The parsed 2xx body, or `undefined` when it is empty / not an object or array. */
 function parseResponseBody(bodyText: string): unknown {
   const trimmed = bodyText.trim();
-  if (trimmed.length === 0) return undefined;
+  if (trimmed.length === 0) {
+    return undefined;
+  }
   try {
     const parsed: unknown = JSON.parse(trimmed);
     return typeof parsed === 'object' && parsed !== null ? parsed : undefined;
@@ -68,14 +70,24 @@ function parseResponseBody(bodyText: string): unknown {
 function hasInternalServerErrorCode(parsedBody: unknown): boolean {
   const documents = Array.isArray(parsedBody) ? parsedBody : [parsedBody];
   for (const document of documents) {
-    if (typeof document !== 'object' || document === null) continue;
+    if (typeof document !== 'object' || document === null) {
+      continue;
+    }
     const errors = (document as { errors?: unknown }).errors;
-    if (!Array.isArray(errors)) continue;
+    if (!Array.isArray(errors)) {
+      continue;
+    }
     for (const graphqlError of errors) {
-      if (typeof graphqlError !== 'object' || graphqlError === null) continue;
+      if (typeof graphqlError !== 'object' || graphqlError === null) {
+        continue;
+      }
       const extensions = (graphqlError as { extensions?: unknown }).extensions;
-      if (typeof extensions !== 'object' || extensions === null) continue;
-      if ((extensions as { code?: unknown }).code === 'INTERNAL_SERVER_ERROR') return true;
+      if (typeof extensions !== 'object' || extensions === null) {
+        continue;
+      }
+      if ((extensions as { code?: unknown }).code === 'INTERNAL_SERVER_ERROR') {
+        return true;
+      }
     }
   }
   return false;
@@ -124,7 +136,9 @@ export function createGraphQLRequestGate(options: {
     }
 
     const parsedBody = parseResponseBody(await response.clone().text());
-    if (parsedBody === undefined) throw new GraphQLEmptyResponseError(response.status);
+    if (parsedBody === undefined) {
+      throw new GraphQLEmptyResponseError(response.status);
+    }
     return { response, serverFailure: hasInternalServerErrorCode(parsedBody) };
   }
 
@@ -141,7 +155,9 @@ export function createGraphQLRequestGate(options: {
     // link that legitimately takes longer than the deadline gets the old
     // wait-forever behaviour back, with none of the other three jobs of the gate
     // lost.
-    if (timeoutMs === null) return fetchAndInspect(url, options);
+    if (timeoutMs === null) {
+      return fetchAndInspect(url, options);
+    }
 
     const requestController = new AbortController();
     let rejectCancellation: (reason: unknown) => void = () => undefined;
@@ -216,8 +232,9 @@ export function createGraphQLRequestGate(options: {
       // A caller that cancelled its own request (a screen unmounting, a superseded
       // search) proves nothing about the server, and counting it would probe the
       // backend every time someone scrolls away from a list.
-      if (options.signal?.aborted !== true && ignoreFailure?.(error) !== true)
+      if (options.signal?.aborted !== true && ignoreFailure?.(error) !== true) {
         reportBackendOutcome({ kind: 'failure', error });
+      }
       throw error;
     }
   }

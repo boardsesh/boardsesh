@@ -267,7 +267,9 @@ export function climbFilterSessionReducer<K extends string>(
     case 'resumeView':
       return state.pausedSort ? { ...state, sort: state.pausedSort, pausedSort: null } : state;
     case 'boardGeometry':
-      if (action.geometry === null || action.geometry === state.boardGeometry) return state;
+      if (action.geometry === null || action.geometry === state.boardGeometry) {
+        return state;
+      }
       return {
         ...state,
         boardGeometry: action.geometry,

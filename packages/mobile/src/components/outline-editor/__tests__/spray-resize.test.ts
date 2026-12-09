@@ -91,8 +91,12 @@ describe('stepHoldRadius', () => {
     for (let radius = 6.2; radius < 79; radius *= 1.013) {
       const grown = stepHoldRadius(radius, MEDIAN, 1, WIDE_BOUNDS);
       const shrunk = stepHoldRadius(radius, MEDIAN, -1, WIDE_BOUNDS);
-      if (grown != null) expect(grown).toBeGreaterThan(radius);
-      if (shrunk != null) expect(shrunk).toBeLessThan(radius);
+      if (grown != null) {
+        expect(grown).toBeGreaterThan(radius);
+      }
+      if (shrunk != null) {
+        expect(shrunk).toBeLessThan(radius);
+      }
     }
   });
 
@@ -261,7 +265,9 @@ describe('resizing keeps the ring contract', () => {
   it('changes r alone, so the stored ring is untouched and still valid at either bound', () => {
     const traced = holdFromStroke(blob);
     expect(traced.ok).toBe(true);
-    if (!traced.ok) return;
+    if (!traced.ok) {
+      return;
+    }
     const hold: SprayEditorHold = {
       ...traced.hold,
       id: 7,

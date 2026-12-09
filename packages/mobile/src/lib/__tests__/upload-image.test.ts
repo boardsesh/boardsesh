@@ -84,8 +84,11 @@ describe('native image multipart encoding', () => {
   });
 
   it.each(['missing', 'empty'])('rejects a %s file before appending a part', async (kind) => {
-    if (kind === 'missing') await rm(new URL(imageUri));
-    else await writeFile(new URL(imageUri), new Uint8Array());
+    if (kind === 'missing') {
+      await rm(new URL(imageUri));
+    } else {
+      await writeFile(new URL(imageUri), new Uint8Array());
+    }
     const form = new NativeFormData();
     await expect(
       appendUploadImage(form, 'screenshot', { uri: imageUri, name: 'shot.jpg', type: 'image/jpeg' }),

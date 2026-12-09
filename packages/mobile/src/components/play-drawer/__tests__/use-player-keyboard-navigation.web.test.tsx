@@ -69,7 +69,9 @@ describe('player browser keyboard navigation', () => {
   ])('leaves arrow controls and editable content alone (%s)', (control) => {
     const { getByTestId, onNext, onEscape } = setup({}, control);
     const target = getByTestId('player').querySelector('span') ?? getByTestId('player').firstElementChild;
-    if (!target) throw new Error('Missing test control');
+    if (!target) {
+      throw new Error('Missing test control');
+    }
     fireEvent.keyDown(target, { key: 'ArrowRight' });
     fireEvent.keyDown(target, { key: 'Escape' });
     expect(onNext).not.toHaveBeenCalled();
@@ -103,8 +105,11 @@ describe('player browser keyboard navigation', () => {
   it.each(['dialog', 'menu', 'marker'])('blocks shortcuts behind an open %s', (kind) => {
     const { getByTestId, onNext, onEscape } = setup();
     const overlay = document.createElement('div');
-    if (kind === 'marker') overlay.dataset.boardseshPlayerShortcutBlock = 'true';
-    else overlay.setAttribute('role', kind);
+    if (kind === 'marker') {
+      overlay.dataset.boardseshPlayerShortcutBlock = 'true';
+    } else {
+      overlay.setAttribute('role', kind);
+    }
     document.body.append(overlay);
     fireEvent.keyDown(getByTestId('player'), { key: 'ArrowRight' });
     fireEvent.keyDown(getByTestId('player'), { key: 'Escape' });

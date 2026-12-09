@@ -193,7 +193,9 @@ export type ReportInitialSetup = { layoutId: number; sizeId: number; setIds: str
 
 /** A selection as a comparable key: layout, size, sets in canonical order, and a fixed angle. */
 function selectionKey(selection: SetupSelection | null): string {
-  if (!selection) return '';
+  if (!selection) {
+    return '';
+  }
   const angle = selection.angleIsFixed ? String(selection.angle) : '';
   return `${selection.layoutId ?? ''}|${selection.sizeId ?? ''}|${normaliseSetIds(selection.setIds.join(','))}|${angle}`;
 }
@@ -210,7 +212,9 @@ function initialSelectionFor({
   board: UserBoard | null;
   initialSetup: ReportInitialSetup | null;
 }): SetupSelection | null {
-  if (!board) return null;
+  if (!board) {
+    return null;
+  }
   // The climber's setup on the board's own type and tilt: the angle stays the
   // board's, since an adjustable board's angle isn't part of what's wrong.
   return initialSetupSelection(initialSetup ? { ...board, ...initialSetup } : board);
@@ -300,7 +304,9 @@ export function ReportDirectorySheet({
   // With the setup fields off (the flag, or a board they don't cover), the
   // climber's setup goes into the note instead, for them to send or edit.
   const [generatedNote] = useState(() => {
-    if (!board || !initialSetup || initialReason !== 'wrong_setup' || showSetupFields) return '';
+    if (!board || !initialSetup || initialReason !== 'wrong_setup' || showSetupFields) {
+      return '';
+    }
     const setup = formatSetupSummary(board.boardType, initialSetup);
     return setup ? t('report.setupNote', { setup }).slice(0, REPORT_NOTE_MAX_LENGTH) : '';
   });
@@ -309,7 +315,9 @@ export function ReportDirectorySheet({
   // setup fields appearing (the flag resolving late) or another reason take it
   // away, unless the climber has made it their own.
   useEffect(() => {
-    if (!generatedNote) return;
+    if (!generatedNote) {
+      return;
+    }
     if (showSetupFields || reason !== 'wrong_setup') {
       setNote((current) => (current === generatedNote ? '' : current));
     }
@@ -333,7 +341,9 @@ export function ReportDirectorySheet({
   const claiming = useRef(false);
   const claim = useCallback(
     async (claimTarget: Gym) => {
-      if (claiming.current) return;
+      if (claiming.current) {
+        return;
+      }
       claiming.current = true;
       const dismissal = await dismissManagedSheetAndWait(sheetRef.current);
       // The host went away mid-handoff: nothing left to present the claim from.
@@ -355,7 +365,9 @@ export function ReportDirectorySheet({
       onClose();
       return;
     }
-    if (closing.current) return;
+    if (closing.current) {
+      return;
+    }
     closing.current = true;
     void dismissManagedSheetAndWait(sheetRef.current).then(() => onClose());
   }, [closeAfterDismissed, onClose]);
@@ -380,7 +392,9 @@ export function ReportDirectorySheet({
   const gymListingState = gym?.listingState ?? null;
   const climbNow = useCallback(
     async (boardToClimb: UserBoard) => {
-      if (climbing.current) return;
+      if (climbing.current) {
+        return;
+      }
       climbing.current = true;
       track(SHARED_EVENTS.BoardSetupClimbedNow, { boardType: boardToClimb.boardType, gymListingState });
       await dismissManagedSheetAndWait(sheetRef.current);
@@ -410,8 +424,11 @@ export function ReportDirectorySheet({
       setDoneBoard({ status: 'loading' });
       try {
         const fresh = await fetchBoardByUuid(boardUuid);
-        if (fresh) settleBoard(fresh);
-        else setDoneBoard({ status: 'failed' });
+        if (fresh) {
+          settleBoard(fresh);
+        } else {
+          setDoneBoard({ status: 'failed' });
+        }
       } catch {
         setDoneBoard({ status: 'failed' });
       }
@@ -444,20 +461,26 @@ export function ReportDirectorySheet({
 
   const pickReason = useCallback(
     (next: ReportReason) => {
-      if (!pending) setReason(next);
+      if (!pending) {
+        setReason(next);
+      }
     },
     [pending],
   );
   const changeNote = useCallback((next: string) => setNote(next.slice(0, REPORT_NOTE_MAX_LENGTH)), []);
   const changeSetup = useCallback(
     (action: SetupSelectionAction) => {
-      if (!pending) dispatchSetup(action);
+      if (!pending) {
+        dispatchSetup(action);
+      }
     },
     [pending],
   );
   const pickDuplicate = useCallback(
     (next: string) => {
-      if (!pending) setDuplicateOf(next);
+      if (!pending) {
+        setDuplicateOf(next);
+      }
     },
     [pending],
   );
@@ -467,7 +490,9 @@ export function ReportDirectorySheet({
   const noteAllowsSend = showSetupFields ? canSendSetupReport({ setupChanged, note }) : canSendReport(reason, note);
   const canSend = noteAllowsSend && !effectiveOffline;
   const send = useCallback(() => {
-    if (!reason || !noteAllowsSend || effectiveOffline || inFlight.current || result || alreadySetUp) return;
+    if (!reason || !noteAllowsSend || effectiveOffline || inFlight.current || result || alreadySetUp) {
+      return;
+    }
     inFlight.current = true;
     const suggestedSetup: BoardSetupInput | null = setupChanged && selection ? toSuggestedSetup(selection) : null;
     setSentSetup(suggestedSetup);
@@ -484,8 +509,11 @@ export function ReportDirectorySheet({
       if (submitted.setupOutcome === 'APPLIED' && target.kind === 'board') {
         // `board` is null when the change committed but the server couldn't
         // read the board back: the change stands, so read it by uuid.
-        if (submitted.board) settleBoard(submitted.board);
-        else void rereadBoard(target.board.uuid);
+        if (submitted.board) {
+          settleBoard(submitted.board);
+        } else {
+          void rereadBoard(target.board.uuid);
+        }
       }
     };
     // Someone fixed the board while this sheet was open: nothing to change,
@@ -576,7 +604,9 @@ export function ReportDirectorySheet({
         loading={readyBoard === null}
         disabled={readyBoard === null}
         onPress={() => {
-          if (readyBoard) void climbNow(readyBoard);
+          if (readyBoard) {
+            void climbNow(readyBoard);
+          }
         }}
         testID="report-problem-climb-now"
       />

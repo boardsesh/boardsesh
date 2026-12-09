@@ -147,7 +147,9 @@ export const BoardSheet = forwardRef<BoardSheetHandle, BoardSheetProps>(function
   // `BoardSheetBody`. Lives here (sheet-only) so the inline column never fires it.
   const historyViewedForPresentationRef = useRef(false);
   useEffect(() => {
-    if (!isPresented || historyViewedForPresentationRef.current || visibleHistory.length === 0) return;
+    if (!isPresented || historyViewedForPresentationRef.current || visibleHistory.length === 0) {
+      return;
+    }
     historyViewedForPresentationRef.current = true;
     track(SHARED_EVENTS.BoardHistoryViewed, {
       boardId: boardPresenceBoardIdRef.current ?? undefined,

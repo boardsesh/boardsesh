@@ -89,12 +89,16 @@ export function BoardDetailSheet({
   const { suspended, presentEpoch, isAwaitingReturn, suspend } = useSheetSubRoute<NoScrollRestore>({ canResume });
   // The suspend itself closes the native sheet; that close is not the climber's.
   const handleClose = useCallback(() => {
-    if (isAwaitingReturn()) return;
+    if (isAwaitingReturn()) {
+      return;
+    }
     onClose();
   }, [isAwaitingReturn, onClose]);
   const gymUuid = board?.gymUuid ?? null;
   const openGym = useCallback(() => {
-    if (gymUuid === null || isAwaitingReturn()) return;
+    if (gymUuid === null || isAwaitingReturn()) {
+      return;
+    }
     suspend();
     router.push(gymPageHref(gymUuid, 'boards', returnTo));
   }, [gymUuid, isAwaitingReturn, suspend, router, returnTo]);
@@ -103,7 +107,9 @@ export function BoardDetailSheet({
   const [reportTarget, setReportTarget] = useState<{ uuid: string; name: string } | null>(null);
   const closeReport = useCallback(() => setReportTarget(null), []);
   const openReport = useCallback(() => {
-    if (board && canReport) setReportTarget({ uuid: board.uuid, name: board.name });
+    if (board && canReport) {
+      setReportTarget({ uuid: board.uuid, name: board.name });
+    }
   }, [board, canReport]);
 
   // Null on a catalogue board and on a PRIVATE wall — a private wall's link
@@ -112,7 +118,9 @@ export function BoardDetailSheet({
   const shareTarget = useMemo(() => sprayShareTarget(board), [board]);
   const [shareSnapshot, setShareSnapshot] = useState<{ target: SprayShareTarget; wallName: string } | null>(null);
   const openShare = useCallback(() => {
-    if (board && shareTarget) setShareSnapshot({ target: shareTarget, wallName: board.name });
+    if (board && shareTarget) {
+      setShareSnapshot({ target: shareTarget, wallName: board.name });
+    }
   }, [board, shareTarget]);
   const closeShare = useCallback(() => setShareSnapshot(null), []);
 
@@ -137,7 +145,9 @@ export function BoardDetailSheet({
     boardName: string;
   } | null>(null);
   const openHomeShare = useCallback(() => {
-    if (board && homeShareTarget) setHomeShareSnapshot({ target: homeShareTarget, boardName: board.name });
+    if (board && homeShareTarget) {
+      setHomeShareSnapshot({ target: homeShareTarget, boardName: board.name });
+    }
   }, [board, homeShareTarget]);
   const closeHomeShare = useCallback(() => setHomeShareSnapshot(null), []);
 
@@ -147,7 +157,9 @@ export function BoardDetailSheet({
   const isSprayWall = !!board && toBoardName(board.boardType) === 'spray';
   const reportAction = useReportProblem({ target: board && !isSprayWall ? { kind: 'board', board } : null });
   const openReview = useCallback(() => {
-    if (board) onReviewReports?.(board);
+    if (board) {
+      onReviewReports?.(board);
+    }
   }, [board, onReviewReports]);
   const showReview = !!board && !!onReviewReports && (board.openReportCount ?? 0) > 0;
 
@@ -177,7 +189,9 @@ export function BoardDetailSheet({
   const relistStatus: RelistStatus = board && relistState?.boardUuid === board.uuid ? relistState.status : 'idle';
   const relistInFlight = useRef(false);
   const askToRelist = useCallback(() => {
-    if (!board || !relistGymName || relistInFlight.current || relistStatus !== 'idle') return;
+    if (!board || !relistGymName || relistInFlight.current || relistStatus !== 'idle') {
+      return;
+    }
     const boardUuid = board.uuid;
     const gymName = relistGymName;
     relistInFlight.current = true;
@@ -503,7 +517,9 @@ function BoardDetailBody({
 
 /** What the home board's link does, in the row's second line. */
 function homeShareHint(target: HomeBoardShareTarget, t: TFn): string {
-  if (target.kind === 'invite') return t('mobile.boardDetail.share.inviteHint');
+  if (target.kind === 'invite') {
+    return t('mobile.boardDetail.share.inviteHint');
+  }
   return target.visibility === 'public'
     ? t('mobile.boardDetail.share.publicHint')
     : t('mobile.boardDetail.share.unlistedHint');

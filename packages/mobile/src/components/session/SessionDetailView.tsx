@@ -35,13 +35,14 @@ export function SessionDetailView({
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
   const sideInsets = useHorizontalSafeArea();
-  if (loading)
+  if (loading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
       </View>
     );
-  if (!found)
+  }
+  if (!found) {
     return (
       <View style={styles.centered}>
         <Icon name="history" size={48} color={systemColors.tertiaryLabel} />
@@ -50,6 +51,7 @@ export function SessionDetailView({
         </Text>
       </View>
     );
+  }
   return (
     <View testID="session-detail-screen" style={[styles.flex, { backgroundColor: systemColors.groupedBackground }]}>
       <View style={[styles.flex, { paddingLeft: sideInsets.left, paddingRight: sideInsets.right }]}>

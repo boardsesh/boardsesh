@@ -153,14 +153,22 @@ export function logbookAnglePatch(next: readonly [number, number] | null): Pick<
 
 /** "V4–V6", "V5", "≥V4", "≤V6", named the way the rail's chips are; null while grades load. */
 export function logbookGradeLabel(filters: LogbookFilterState, gradeStops: readonly NamedGradeStop[]): string | null {
-  if (!isGradeActive(filters) || gradeStops.length === 0) return null;
+  if (!isGradeActive(filters) || gradeStops.length === 0) {
+    return null;
+  }
   const { min, max } = gradeBoundLabels(gradeStops, {
     minGradeId: filters.minGrade === '' ? undefined : filters.minGrade,
     maxGradeId: filters.maxGrade === '' ? undefined : filters.maxGrade,
   });
-  if (min != null && max != null) return min === max ? min : `${min}–${max}`;
-  if (min != null && filters.maxGrade === '') return `≥${min}`;
-  if (max != null && filters.minGrade === '') return `≤${max}`;
+  if (min != null && max != null) {
+    return min === max ? min : `${min}–${max}`;
+  }
+  if (min != null && filters.maxGrade === '') {
+    return `≥${min}`;
+  }
+  if (max != null && filters.minGrade === '') {
+    return `≤${max}`;
+  }
   // A saved grade the scale has no chip for: say only that a grade is set.
   return null;
 }
@@ -212,13 +220,23 @@ function formatShortDate(iso: string, locale: string | undefined): string | null
  * Jun 30", "Since Jun 3", "Until Jun 30"). Null while the filter is off.
  */
 export function logbookDateLabel(filters: LogbookFilterState, t: YouT, locale: string | undefined): string | null {
-  if (!isLogbookDateFilterActive(filters)) return null;
-  if (filters.dateWindow !== 'custom') return logbookDateWindowLabel(filters.dateWindow, t);
+  if (!isLogbookDateFilterActive(filters)) {
+    return null;
+  }
+  if (filters.dateWindow !== 'custom') {
+    return logbookDateWindowLabel(filters.dateWindow, t);
+  }
   const fromLabel = formatShortDate(filters.fromDate, locale);
   const toLabel = formatShortDate(filters.toDate, locale);
-  if (fromLabel != null && toLabel != null) return `${fromLabel} – ${toLabel}`;
-  if (fromLabel != null) return t('mobile.logbook.dateSince', { date: fromLabel });
-  if (toLabel != null) return t('mobile.logbook.dateUntil', { date: toLabel });
+  if (fromLabel != null && toLabel != null) {
+    return `${fromLabel} – ${toLabel}`;
+  }
+  if (fromLabel != null) {
+    return t('mobile.logbook.dateSince', { date: fromLabel });
+  }
+  if (toLabel != null) {
+    return t('mobile.logbook.dateUntil', { date: toLabel });
+  }
   return null;
 }
 
@@ -228,12 +246,16 @@ export function logbookBoardLabel(
   boardOptions: readonly LogbookBoardOption[],
   t: YouT,
 ): string | null {
-  if (!filters.boardType) return null;
+  if (!filters.boardType) {
+    return null;
+  }
   const option = boardOptions.find((board) => board.boardType === filters.boardType);
   const boardLabel = option?.label ?? formatBoardDisplayName(filters.boardType);
   if (filters.layoutIds.length === 1) {
     const layout = option?.layouts.find((layoutOption) => layoutOption.layoutId === filters.layoutIds[0]);
-    if (layout) return layout.label;
+    if (layout) {
+      return layout.label;
+    }
   }
   if (filters.layoutIds.length > 0) {
     return t('mobile.logbook.capsules.boardLayouts', { board: boardLabel, count: filters.layoutIds.length });
@@ -243,8 +265,12 @@ export function logbookBoardLabel(
 
 /** One setter's name, or "3 setters". Null with none picked. */
 export function logbookSetterLabel(setterUsernames: readonly string[], t: YouT): string | null {
-  if (setterUsernames.length === 0) return null;
-  if (setterUsernames.length === 1) return setterUsernames[0];
+  if (setterUsernames.length === 0) {
+    return null;
+  }
+  if (setterUsernames.length === 1) {
+    return setterUsernames[0];
+  }
   return t('mobile.logbook.capsules.setters', { count: setterUsernames.length });
 }
 
@@ -285,7 +311,9 @@ export function logbookSortLabel(
 /** The label a kind's capsule or token shows while it is active (null when inactive). */
 function activeLabelFor(kind: LogbookPinnableChipKind, input: LogbookLabelInput, t: YouT): string | null {
   const { filters, sort, viewerIsOwner, gradeStops, boardOptions, locale } = input;
-  if (!isKindActive(kind, filters, sort)) return null;
+  if (!isKindActive(kind, filters, sort)) {
+    return null;
+  }
   switch (kind) {
     case 'grade':
       return logbookGradeLabel(filters, gradeStops) ?? t('mobile.logbook.grade');
@@ -371,7 +399,9 @@ export function buildLogbookCapsules(input: LogbookCapsuleInput, t: YouT): Capsu
   ];
 
   for (const kind of LOGBOOK_PINNABLE_CHIP_CATALOG) {
-    if (!pinnedKinds.has(kind)) continue;
+    if (!pinnedKinds.has(kind)) {
+      continue;
+    }
     const active = isKindActive(kind, filters, sort);
     switch (kind) {
       case 'grade':
@@ -407,7 +437,9 @@ export function buildLogbookCapsules(input: LogbookCapsuleInput, t: YouT): Capsu
           })),
           selected: statusSegmentFor(filters),
           onSelect: (value) => {
-            if (isStatusSegment(value)) onChangeFilters(filtersForStatusSegment(value));
+            if (isStatusSegment(value)) {
+              onChangeFilters(filtersForStatusSegment(value));
+            }
           },
         });
         break;
@@ -428,7 +460,9 @@ export function buildLogbookCapsules(input: LogbookCapsuleInput, t: YouT): Capsu
               return;
             }
             const stars = Number(value);
-            if (Number.isInteger(stars) && stars >= 1 && stars <= 5) onChangeFilters({ minQuality: stars });
+            if (Number.isInteger(stars) && stars >= 1 && stars <= 5) {
+              onChangeFilters({ minQuality: stars });
+            }
           },
         });
         break;
@@ -445,14 +479,18 @@ export function buildLogbookCapsules(input: LogbookCapsuleInput, t: YouT): Capsu
           // Custom has no option of its own: its range is the capsule's label.
           selected: filters.dateWindow === 'custom' ? undefined : filters.dateWindow,
           onSelect: (value) => {
-            if (isDateWindow(value)) onChangeFilters({ dateWindow: value });
+            if (isDateWindow(value)) {
+              onChangeFilters({ dateWindow: value });
+            }
           },
           actions: [
             {
               key: 'custom',
               label: t('mobile.logbook.capsules.customDates'),
               onPress: () => {
-                if (filters.dateWindow !== 'custom') onChangeFilters({ dateWindow: 'custom' });
+                if (filters.dateWindow !== 'custom') {
+                  onChangeFilters({ dateWindow: 'custom' });
+                }
                 onOpenCustomDates();
               },
             },
@@ -460,7 +498,9 @@ export function buildLogbookCapsules(input: LogbookCapsuleInput, t: YouT): Capsu
         });
         break;
       case 'board': {
-        if (boardOptions.length < 2 && !filters.boardType) break;
+        if (boardOptions.length < 2 && !filters.boardType) {
+          break;
+        }
         const knownBoard = boardOptions.some((board) => board.boardType === filters.boardType);
         capsules.push({
           kind: 'menu',
@@ -528,7 +568,9 @@ export function buildLogbookCapsules(input: LogbookCapsuleInput, t: YouT): Capsu
           })),
           selected: current.key,
           onSelect: (value) => {
-            if (!isSortKey(value) || value === current.key) return;
+            if (!isSortKey(value) || value === current.key) {
+              return;
+            }
             onChangeSort(logbookSortFor(value, NATURAL_SORT_DIRECTION[value]));
           },
         });
@@ -586,9 +628,13 @@ export function buildLogbookFilterTokens(input: LogbookTokenInput, t: YouT): Fil
     });
   }
   for (const kind of LOGBOOK_PINNABLE_CHIP_CATALOG) {
-    if (pinnedKinds.has(kind)) continue;
+    if (pinnedKinds.has(kind)) {
+      continue;
+    }
     const tokenLabel = activeLabelFor(kind, input, t);
-    if (tokenLabel == null) continue;
+    if (tokenLabel == null) {
+      continue;
+    }
     tokens.push({
       key: kind,
       label: tokenLabel,

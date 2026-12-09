@@ -19,10 +19,14 @@ let waiting: string[] = [];
 /** The stored session `sessionId` turned out to be over on a cold start. */
 export function announceStoredSessionEnded(sessionId: string): void {
   if (listeners.size === 0) {
-    if (!waiting.includes(sessionId)) waiting.push(sessionId);
+    if (!waiting.includes(sessionId)) {
+      waiting.push(sessionId);
+    }
     return;
   }
-  for (const listener of listeners) listener(sessionId);
+  for (const listener of listeners) {
+    listener(sessionId);
+  }
 }
 
 /** Hears every announced id, the ones announced before this call included. */
@@ -30,7 +34,9 @@ export function subscribeStoredSessionEnded(listener: Listener): () => void {
   listeners.add(listener);
   const handOver = waiting;
   waiting = [];
-  for (const sessionId of handOver) listener(sessionId);
+  for (const sessionId of handOver) {
+    listener(sessionId);
+  }
   return () => {
     listeners.delete(listener);
   };

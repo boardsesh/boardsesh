@@ -51,7 +51,9 @@ const EXEMPT: Record<string, string> = {
 
 function walk(dir: string, files: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
-    if (entry === 'node_modules' || entry === '__tests__' || entry === '.expo') continue;
+    if (entry === 'node_modules' || entry === '__tests__' || entry === '.expo') {
+      continue;
+    }
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       walk(full, files);
@@ -80,14 +82,22 @@ describe('spray render surfaces', () => {
     for (const root of SOURCE_ROOTS) {
       for (const file of walk(root)) {
         const source = readFileSync(file, 'utf8');
-        if (!IMPORTS_RENDER_DATA.test(source)) continue;
+        if (!IMPORTS_RENDER_DATA.test(source)) {
+          continue;
+        }
 
         const relative = repoRelative(file);
         // Isolated stories render supplied geometry; they neither load nor follow
         // the signed-in user's spray registry. Keep every production surface checked.
-        if (relative.startsWith('src/dev/') || relative.endsWith('.stories.tsx')) continue;
-        if (relative in EXEMPT) continue;
-        if (source.includes('useSprayWallToken')) continue;
+        if (relative.startsWith('src/dev/') || relative.endsWith('.stories.tsx')) {
+          continue;
+        }
+        if (relative in EXEMPT) {
+          continue;
+        }
+        if (source.includes('useSprayWallToken')) {
+          continue;
+        }
 
         offenders.push(relative);
       }

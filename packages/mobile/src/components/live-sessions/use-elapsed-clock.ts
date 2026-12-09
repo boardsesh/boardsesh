@@ -20,7 +20,9 @@ export function nextElapsedChangeDelay(now: number, startedAtMsList: readonly nu
     const elapsed = now - startedAtMs;
     // A start stamped ahead of this clock reads "Just started" until a minute past it.
     const delay = elapsed < 0 ? MINUTE_MS - elapsed : MINUTE_MS - (elapsed % MINUTE_MS);
-    if (delay < soonest) soonest = delay;
+    if (delay < soonest) {
+      soonest = delay;
+    }
   }
   return soonest;
 }
@@ -36,7 +38,9 @@ export function useElapsedClock(active: boolean, startedAtKey: string): number {
   const [now, setNow] = useState(nowMs);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      return;
+    }
     const startedAtMsList = startedAtKey === '' ? [] : startedAtKey.split(',').map(Number);
     setNow(nowMs());
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -51,7 +55,9 @@ export function useElapsedClock(active: boolean, startedAtKey: string): number {
     };
     schedule();
     return () => {
-      if (timer) clearTimeout(timer);
+      if (timer) {
+        clearTimeout(timer);
+      }
     };
   }, [active, startedAtKey]);
 

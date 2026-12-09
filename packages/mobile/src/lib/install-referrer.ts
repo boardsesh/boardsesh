@@ -73,8 +73,12 @@ function hasValue(param: string | null): boolean {
 }
 
 export function classifyInstallChannel(parsed: ParsedInstallReferrer): InstallChannel {
-  if (parsed.medium?.toLowerCase() === 'organic') return 'organic';
-  if (hasValue(parsed.source) || hasValue(parsed.medium) || hasValue(parsed.campaign)) return 'campaign';
+  if (parsed.medium?.toLowerCase() === 'organic') {
+    return 'organic';
+  }
+  if (hasValue(parsed.source) || hasValue(parsed.medium) || hasValue(parsed.campaign)) {
+    return 'campaign';
+  }
   return 'unknown';
 }
 
@@ -91,8 +95,12 @@ export async function maybeFetchAndAttachInstallReferrer(
   fetchNative: () => Promise<NativeInstallReferrerResult | null> = () =>
     installReferrerNative?.getInstallReferrer() ?? Promise.resolve(null),
 ): Promise<void> {
-  if (!isAttributionPublicationGranted()) return;
-  if (fetchInFlight) return;
+  if (!isAttributionPublicationGranted()) {
+    return;
+  }
+  if (fetchInFlight) {
+    return;
+  }
   fetchInFlight = true;
   try {
     const alreadyFetched = await getPreference<boolean>(INSTALL_REFERRER_FETCHED_KEY);
@@ -102,7 +110,9 @@ export async function maybeFetchAndAttachInstallReferrer(
     }
 
     // Consent can be withdrawn while the preference read is in flight.
-    if (!isAttributionPublicationGranted()) return;
+    if (!isAttributionPublicationGranted()) {
+      return;
+    }
     const result = await fetchNative();
     // Mark fetched regardless of a clean outcome (success or a resolved null,
     // e.g. FEATURE_NOT_SUPPORTED on a sideloaded install) — Play's referrer is
@@ -110,9 +120,13 @@ export async function maybeFetchAndAttachInstallReferrer(
     // every future launch has little value. A thrown exception below skips
     // this write, so a transient failure (e.g. SERVICE_UNAVAILABLE) does retry
     // on the next launch.
-    if (result) await setPreference(INSTALL_REFERRER_RESULT_KEY, result);
+    if (result) {
+      await setPreference(INSTALL_REFERRER_RESULT_KEY, result);
+    }
     await setPreference(INSTALL_REFERRER_FETCHED_KEY, true);
-    if (!result) return;
+    if (!result) {
+      return;
+    }
     await publishStoredInstallReferrer();
   } catch (error) {
     reportError(error);
@@ -127,12 +141,18 @@ let publicationInFlight = false;
  * part of the region default outside the prompt regions.
  */
 export async function publishStoredInstallReferrer(): Promise<void> {
-  if (!isAttributionPublicationGranted() || publicationInFlight) return;
+  if (!isAttributionPublicationGranted() || publicationInFlight) {
+    return;
+  }
   publicationInFlight = true;
   try {
-    if (await getPreference<boolean>(INSTALL_REFERRER_PUBLISHED_KEY)) return;
+    if (await getPreference<boolean>(INSTALL_REFERRER_PUBLISHED_KEY)) {
+      return;
+    }
     const result = await getPreference<NativeInstallReferrerResult>(INSTALL_REFERRER_RESULT_KEY);
-    if (!result || !isAttributionPublicationGranted()) return;
+    if (!result || !isAttributionPublicationGranted()) {
+      return;
+    }
     const parsed = parseInstallReferrer(result.installReferrer);
     const installChannel = classifyInstallChannel(parsed);
     // Person properties are written for every install, whatever its channel —

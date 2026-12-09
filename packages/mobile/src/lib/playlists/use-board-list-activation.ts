@@ -89,7 +89,9 @@ function listFromRows<Row>(
     const { climb } = describeRow(row);
     // A track holds a climb once: the first row of it, the most recent in a
     // logbook. The other rows of it are the same climb to swipe onto.
-    if (!climb || seenClimbUuids.has(climb.uuid)) continue;
+    if (!climb || seenClimbUuids.has(climb.uuid)) {
+      continue;
+    }
     seenClimbUuids.add(climb.uuid);
     climbs.push(toQueueClimb(climb));
   }
@@ -123,7 +125,9 @@ export function useBoardListActivation<Row>({
       read: () => listRef.current,
       loadMore: async () => {
         const load = loadMoreRef.current;
-        if (!load) return listRef.current;
+        if (!load) {
+          return listRef.current;
+        }
         const loaded = await load();
         return listFromRows(loaded.rows, describeRow, loaded.hasMore);
       },
@@ -151,8 +155,12 @@ export function useBoardListActivation<Row>({
   const viewOnlyBoard = useCallback(
     (climb: Climb): BoardConfig | null => {
       const board = boardForTappedClimb(climb);
-      if (!board) return null;
-      if (!activeBoard) return board;
+      if (!board) {
+        return null;
+      }
+      if (!activeBoard) {
+        return board;
+      }
       return boardLooselyMatches(board, { boardName: activeBoard.boardType, layoutId: activeBoard.layoutId })
         ? null
         : board;

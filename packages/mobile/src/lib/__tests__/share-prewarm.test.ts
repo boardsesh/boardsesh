@@ -197,7 +197,9 @@ describe('prewarmShareCaches', () => {
     // for whoever asks first — gating it on the page read would leave the
     // backend idle for the whole download.
     const fetched = stubFetch(async (url) => {
-      if (url !== PAGE) return { ok: true } as Response;
+      if (url !== PAGE) {
+        return { ok: true } as Response;
+      }
       await new Promise((resolve) => setTimeout(resolve, 5));
       return htmlAdvertising(ADVERTISED);
     });
@@ -246,7 +248,9 @@ describe('prewarmShareCaches', () => {
 
   it('still warms the fallback when the page fetch fails outright', async () => {
     const fetched = stubFetch((url) => {
-      if (url === PAGE) throw new Error('offline');
+      if (url === PAGE) {
+        throw new Error('offline');
+      }
       return { ok: true } as Response;
     });
 

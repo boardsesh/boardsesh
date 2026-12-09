@@ -476,7 +476,9 @@ export const ClimbAscentStatusView = React.memo(function ClimbAscentStatusView({
   );
 
   if (!supportsMirroring) {
-    if (!ascentStatus) return null;
+    if (!ascentStatus) {
+      return null;
+    }
     return (
       <View accessibilityRole="image" accessibilityLabel={statusLabels[ascentStatus]}>
         <Icon name={ASCENT_STATUS_ICON[ascentStatus]} size={16} color={systemColors.secondaryLabel} />
@@ -485,7 +487,9 @@ export const ClimbAscentStatusView = React.memo(function ClimbAscentStatusView({
   }
 
   const hasStatus = !!ascentStatus || !!mirrorStatus;
-  if (!hasStatus && !reserveLine) return null;
+  if (!hasStatus && !reserveLine) {
+    return null;
+  }
   const directions = [
     { direction: 'original', status: ascentStatus, label: tSession('mobile.logbook.originalTag') },
     { direction: 'mirror', status: mirrorStatus, label: tSession('mobile.logbook.mirroredTag') },
@@ -572,14 +576,20 @@ const LiveClimbSubtitle = React.memo(function LiveClimbSubtitle(props: ClimbRowS
 
   // No grade of the climber's own can be in the column, so only a Boardsesh
   // grade there can differ from the community's. That needs no logbook.
-  if (showCommunityGrade && boardseshGradesActive) return <LiveCrowdGradeSubtitle {...props} />;
+  if (showCommunityGrade && boardseshGradesActive) {
+    return <LiveCrowdGradeSubtitle {...props} />;
+  }
 
   // Nothing here depends on a grade: the token is off or the column can only
   // show the community's own, and the marker stays under that grade. On the
   // name line, where the leaf is there for the token alone, that leaves nothing
   // to draw and nothing to subscribe to.
-  if (place === 'nameLine') return null;
-  if (showSends || showRating) return <LiveStatsSubtitle {...props} />;
+  if (place === 'nameLine') {
+    return null;
+  }
+  if (showSends || showRating) {
+    return <LiveStatsSubtitle {...props} />;
+  }
   // The setter alone, which the row already has: no store is read.
   return subtitleView(props, props, null, null);
 });
@@ -735,7 +745,9 @@ export const ClimbSubtitleView = React.memo(function ClimbSubtitleView({
   // The same token as in the detail line, in the same grey, after the name and
   // its glyphs. It is not a line: a climb without one draws nothing here.
   if (place === 'nameLine') {
-    if (!communityGrade) return null;
+    if (!communityGrade) {
+      return null;
+    }
     return (
       <Text
         tone="secondary"
@@ -788,12 +800,18 @@ export const ClimbSubtitleView = React.memo(function ClimbSubtitleView({
     tokens.push({ drawn: communityGrade, spoken: t('mobile.climbRow.communityGradeAria', { grade: communityGrade }) });
   }
   const stats = [showSends ? sends : null, showRating ? rating : null, showSetter ? setter : null];
-  for (const stat of stats) if (stat !== null) tokens.push({ drawn: stat });
+  for (const stat of stats) {
+    if (stat !== null) {
+      tokens.push({ drawn: stat });
+    }
+  }
 
   // Every token this climb has is switched off, or it has none of the ones
   // that are on. The line is part of the row's shape, not of this climb's data,
   // so it stays, empty: names line up down the list and every row is one height.
-  if (tokens.length === 0) return <ClimbRowReservedLine variant="footnote" />;
+  if (tokens.length === 0) {
+    return <ClimbRowReservedLine variant="footnote" />;
+  }
 
   return (
     <Text

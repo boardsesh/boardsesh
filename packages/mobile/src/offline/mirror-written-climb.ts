@@ -19,11 +19,14 @@ import { isOfflineEngineEnabled } from '../lib/offline-engine';
 
 export const mirrorWrittenClimb: NonNullable<BoardAdapter['afterClimbWrite']> = async (write) => {
   const canWrite = () => write.authEpoch !== undefined && isAuthCredentialGenerationCurrent(write.authEpoch);
-  if ((write.boardType !== 'spray' && write.boardType !== 'quantum') || !isOfflineEngineEnabled() || !canWrite())
+  if ((write.boardType !== 'spray' && write.boardType !== 'quantum') || !isOfflineEngineEnabled() || !canWrite()) {
     return;
+  }
   try {
     const db = getDatabaseHandle();
-    if (!db) return;
+    if (!db) {
+      return;
+    }
     const activeSprayBoard = write.boardType === 'spray' ? await getStoredActiveBoard() : null;
     const { layoutId, sizeId } = write;
     const scope =
@@ -36,9 +39,12 @@ export const mirrorWrittenClimb: NonNullable<BoardAdapter['afterClimbWrite']> = 
       scope.boardType !== write.boardType ||
       (layoutId !== undefined && scope.layoutId !== layoutId) ||
       (sizeId !== undefined && scope.sizeId !== sizeId)
-    )
+    ) {
       return;
-    if (!(await isScopeDownloadComplete(db, offlineBoardKey(scope))) || !canWrite()) return;
+    }
+    if (!(await isScopeDownloadComplete(db, offlineBoardKey(scope))) || !canWrite()) {
+      return;
+    }
     const purgeToken = capturePurgeToken();
     const canMirror = () => canWrite() && !isSigningOut() && !hasPurgeLanded(purgeToken, purgeNamespaceKey(scope));
     const response = await getOfflineSyncHttpClient().request<SavedClimbDocumentsResponse>(SAVED_CLIMB_DOCUMENTS, {
@@ -47,11 +53,17 @@ export const mirrorWrittenClimb: NonNullable<BoardAdapter['afterClimbWrite']> = 
       climbUuid: write.climbUuid,
       ...(activeSprayBoard ? { sprayWallUuid: write.sprayWallUuid ?? activeSprayBoard.uuid } : {}),
     });
-    if (!canMirror()) return;
-    if (!response.syncClimbDocuments) throw new Error('Saved climb is unavailable for local mirroring');
+    if (!canMirror()) {
+      return;
+    }
+    if (!response.syncClimbDocuments) {
+      throw new Error('Saved climb is unavailable for local mirroring');
+    }
     await mirrorSavedClimb(db, scope, write.climbUuid, response.syncClimbDocuments, canMirror);
   } catch (error) {
-    if (!canWrite()) return;
+    if (!canWrite()) {
+      return;
+    }
     reportHandledError(error, { tags: { source: 'offline-sync', kind: 'saved-climb-mirror' } });
     throw error;
   }

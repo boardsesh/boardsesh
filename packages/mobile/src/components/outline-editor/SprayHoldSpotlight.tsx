@@ -71,7 +71,9 @@ export const SprayHoldSpotlight = React.memo(function SprayHoldSpotlight({
   const haloOpacitySV = useSharedValue(0);
 
   const shape = useMemo(() => {
-    if (!pulse || boardScale <= 0) return null;
+    if (!pulse || boardScale <= 0) {
+      return null;
+    }
     const { hold } = pulse;
     let reach = hold.r;
     if (hold.outline) {
@@ -93,7 +95,9 @@ export const SprayHoldSpotlight = React.memo(function SprayHoldSpotlight({
   const pulseKey = pulse?.key ?? 0;
   const pulseKind = pulse?.kind ?? null;
   useEffect(() => {
-    if (pulseKind == null) return;
+    if (pulseKind == null) {
+      return;
+    }
     ringOpacitySV.value = 0;
     rippleOpacitySV.value = 0;
     haloOpacitySV.value = 0;
@@ -109,7 +113,9 @@ export const SprayHoldSpotlight = React.memo(function SprayHoldSpotlight({
       return;
     }
     // A tap already changed the ring layer; with Reduce Motion that is the whole answer.
-    if (reduceMotion) return;
+    if (reduceMotion) {
+      return;
+    }
     if (pulseKind === 'ping') {
       // Nothing was added, so no ring: only the ripple, to show the tap landed.
       rippleScaleSV.value = 1;
@@ -159,7 +165,9 @@ export const SprayHoldSpotlight = React.memo(function SprayHoldSpotlight({
     transform: [{ scale: haloScaleSV.value }],
   }));
 
-  if (!shape || !pulse) return null;
+  if (!shape || !pulse) {
+    return null;
+  }
 
   const viewBox = `${-shape.extent} ${-shape.extent} ${shape.extent * 2} ${shape.extent * 2}`;
   const box = { left: shape.left, top: shape.top, width: shape.sizeRender, height: shape.sizeRender };

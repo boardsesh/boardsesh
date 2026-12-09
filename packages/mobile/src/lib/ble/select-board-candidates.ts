@@ -23,7 +23,9 @@ export function selectBleBoardCandidates(
   );
   const candidatesByGroup = new Map<string, UserBoard[]>();
   for (const board of candidates) {
-    if (!board.serialNumber) continue;
+    if (!board.serialNumber) {
+      continue;
+    }
     const groupKey = candidateGroupKey(board.serialNumber, board.boardType);
     const group = candidatesByGroup.get(groupKey) ?? [];
     group.push(board);
@@ -32,18 +34,26 @@ export function selectBleBoardCandidates(
 
   const preferredUuidsByGroup = new Map<string, Set<string>>();
   for (const config of configs) {
-    if (!config.boardUuid) continue;
-    if (!matchesAdvertisedType(config.serialNumber, config.boardName, advertisedTypes)) continue;
+    if (!config.boardUuid) {
+      continue;
+    }
+    if (!matchesAdvertisedType(config.serialNumber, config.boardName, advertisedTypes)) {
+      continue;
+    }
     const groupKey = candidateGroupKey(config.serialNumber, config.boardName);
     const group = candidatesByGroup.get(groupKey);
-    if (!group?.some((board) => board.uuid === config.boardUuid)) continue;
+    if (!group?.some((board) => board.uuid === config.boardUuid)) {
+      continue;
+    }
     const preferredUuids = preferredUuidsByGroup.get(groupKey) ?? new Set<string>();
     preferredUuids.add(config.boardUuid);
     preferredUuidsByGroup.set(groupKey, preferredUuids);
   }
 
   return candidates.filter((board) => {
-    if (!board.serialNumber) return true;
+    if (!board.serialNumber) {
+      return true;
+    }
     const preferredUuids = preferredUuidsByGroup.get(candidateGroupKey(board.serialNumber, board.boardType));
     // A corrupted response with two pointers for one group is ambiguous. Keep
     // every candidate instead of relying on API response order.

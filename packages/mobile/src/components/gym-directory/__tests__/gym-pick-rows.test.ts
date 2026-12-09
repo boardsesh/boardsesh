@@ -106,10 +106,15 @@ describe('buildGymPickRows', () => {
     expect(kinds(rows)).toEqual(expected);
     const notice = rows.find((row) => row.kind === 'empty');
     // Only a failure offers Try again.
-    if (lookup === 'failed')
+    if (lookup === 'failed') {
       expect(notice).toEqual({ kind: 'empty', key: 'failed', label: labels.failed, retryLabel: 'Try again' });
-    if (lookup === 'offline') expect(notice).toEqual({ kind: 'empty', key: 'offline', label: labels.offline });
-    if (lookup === 'empty') expect(notice).toEqual({ kind: 'empty', key: 'empty', label: labels.empty });
+    }
+    if (lookup === 'offline') {
+      expect(notice).toEqual({ kind: 'empty', key: 'offline', label: labels.offline });
+    }
+    if (lookup === 'empty') {
+      expect(notice).toEqual({ kind: 'empty', key: 'empty', label: labels.empty });
+    }
   });
 
   const amsterdam: PlaceSuggestion = {

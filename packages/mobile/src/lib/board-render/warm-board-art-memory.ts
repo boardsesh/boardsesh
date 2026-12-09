@@ -49,15 +49,23 @@ function isLocalFileUri(uri: string): boolean {
 
 /** Best effort: a miss only means the view decodes the file itself. */
 export function warmBoardArtMemory(uris: readonly string[], generation?: string): void {
-  if (!canWarmBoardArtMemory()) return;
+  if (!canWarmBoardArtMemory()) {
+    return;
+  }
   const localUris = uris.filter(isLocalFileUri);
-  if (localUris.length === 0) return;
+  if (localUris.length === 0) {
+    return;
+  }
   void Image.prefetch(localUris, 'memory')
     .then((decoded) => {
       // One answer for the batch: true only when every file decoded, false as
       // soon as one failed. On false nothing is recorded, which errs towards a
       // placeholder for files that did make it.
-      if (decoded) for (const uri of localUris) noteBoardArtInMemory(uri, generation);
+      if (decoded) {
+        for (const uri of localUris) {
+          noteBoardArtInMemory(uri, generation);
+        }
+      }
     })
     .catch(() => {});
 }

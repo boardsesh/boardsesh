@@ -60,7 +60,9 @@ describe('Expo Android build toolchain', () => {
       ?.slice(1)
       .map(Number);
     expect(version, 'The installed Expo template must contain a Gradle binary distribution').toBeDefined();
-    if (!version) throw new Error('Missing Expo Gradle wrapper version');
+    if (!version) {
+      throw new Error('Missing Expo Gradle wrapper version');
+    }
     // AGP 9.2.1, used by RN 0.88, rejects anything below Gradle 9.4.1.
     const [major, minor, patch] = version;
     expect(major > 9 || (major === 9 && (minor > 4 || (minor === 4 && patch >= 1)))).toBe(true);

@@ -10,6 +10,8 @@ const COUNT_KEY_BY_ROLE: Record<ActiveHoldRole, keyof BoardRoleCounts> = {
 /** Describe exactly the painted first snapshot, without counting delta-route ghosts. */
 export function boardRoleCounts(board: BoardName, frames: string): BoardRoleCounts {
   const counts: BoardRoleCounts = { starting: 0, hand: 0, finish: 0, foot: 0 };
-  for (const group of summarizeActiveHolds(board, frames).groups) counts[COUNT_KEY_BY_ROLE[group.role]] = group.count;
+  for (const group of summarizeActiveHolds(board, frames).groups) {
+    counts[COUNT_KEY_BY_ROLE[group.role]] = group.count;
+  }
   return counts;
 }

@@ -92,7 +92,9 @@ export function resolveKeepLightingPlan({
    */
   inSession: boolean;
 }): KeepLightingPlan | null {
-  if (inSession && !drivesInSession) return null;
+  if (inSession && !drivesInSession) {
+    return null;
+  }
   const windowMs = keepLightingWindowMs(keepLighting);
   return windowMs === undefined ? null : { windowMs, setting: 'putOnBoardKeepsLighting' };
 }
@@ -126,7 +128,9 @@ export function alwaysDriveApplies({
   /** A crew is in this session (the roster's `useIsCrewSession`). */
   inSession: boolean;
 }): boolean {
-  if (!alwaysDrive || !swipeToDriveEnabled) return false;
+  if (!alwaysDrive || !swipeToDriveEnabled) {
+    return false;
+  }
   return !inSession || drivesInSession;
 }
 
@@ -171,9 +175,15 @@ export function resolveKeepLightingReach({
   /** `alwaysDriveApplies` for this board and session. */
   alwaysDrive: boolean;
 }): KeepLightingReach {
-  if (alwaysDrive) return { kind: 'until_stop' };
-  if (plan === null) return { kind: 'one_climb' };
-  if (plan.windowMs === null) return { kind: 'until_stop' };
+  if (alwaysDrive) {
+    return { kind: 'until_stop' };
+  }
+  if (plan === null) {
+    return { kind: 'one_climb' };
+  }
+  if (plan.windowMs === null) {
+    return { kind: 'until_stop' };
+  }
   return { kind: 'window', seconds: Math.round(plan.windowMs / 1000) };
 }
 
@@ -186,6 +196,8 @@ export function resolveKeepLightingReach({
 export type DriveLengthWords = { unit: 'seconds'; count: number } | { unit: 'minutes'; count: number };
 
 export function driveLengthWords(seconds: number): DriveLengthWords {
-  if (seconds >= 60 && seconds % 60 === 0) return { unit: 'minutes', count: seconds / 60 };
+  if (seconds >= 60 && seconds % 60 === 0) {
+    return { unit: 'minutes', count: seconds / 60 };
+  }
   return { unit: 'seconds', count: seconds };
 }

@@ -14,11 +14,15 @@ export function useRecommendedTimeout(baseMs: number, enabled: boolean): number 
   const [recommended, setRecommended] = useState<{ baseMs: number; timeoutMs: number } | null>(null);
 
   useEffect(() => {
-    if (!enabled || Platform.OS !== 'android') return undefined;
+    if (!enabled || Platform.OS !== 'android') {
+      return undefined;
+    }
     let mounted = true;
     AccessibilityInfo.getRecommendedTimeoutMillis(baseMs)
       .then((timeoutMs) => {
-        if (mounted) setRecommended({ baseMs, timeoutMs });
+        if (mounted) {
+          setRecommended({ baseMs, timeoutMs });
+        }
       })
       .catch(() => {});
     return () => {
@@ -26,6 +30,8 @@ export function useRecommendedTimeout(baseMs: number, enabled: boolean): number 
     };
   }, [baseMs, enabled]);
 
-  if (!enabled || recommended == null || recommended.baseMs !== baseMs) return baseMs;
+  if (!enabled || recommended == null || recommended.baseMs !== baseMs) {
+    return baseMs;
+  }
   return Math.max(baseMs, recommended.timeoutMs);
 }

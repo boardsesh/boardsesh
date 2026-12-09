@@ -27,7 +27,9 @@ type ToastOffsetInputs = {
  * the metrics already expose, never a constant.
  */
 export function computeToastBottomOffset({ metrics, insetsBottom, onTabsRoute }: ToastOffsetInputs): number {
-  if (onTabsRoute) return metrics.floatingControlBottom + spacing[2];
+  if (onTabsRoute) {
+    return metrics.floatingControlBottom + spacing[2];
+  }
   const connectivityBannerClearance = metrics.floatingControlBottom - metrics.connectivityBannerBottom;
   return insetsBottom + connectivityBannerClearance + spacing[2];
 }

@@ -40,8 +40,12 @@ vi.mock('expo-image', () => ({
     onDisplay?: () => void;
     onError?: (event: { error: string }) => void;
   }) => {
-    if (onLoad && source.uri.endsWith('.png')) imageEvents.loadCallbacks.push(onLoad);
-    if (onDisplay && source.uri.endsWith('.png')) imageEvents.displayCallbacks.push(onDisplay);
+    if (onLoad && source.uri.endsWith('.png')) {
+      imageEvents.loadCallbacks.push(onLoad);
+    }
+    if (onDisplay && source.uri.endsWith('.png')) {
+      imageEvents.displayCallbacks.push(onDisplay);
+    }
     return createElement('img', {
       src: source.uri,
       'data-testid': testID ?? 'expo-image',
@@ -108,7 +112,9 @@ describe('LayeredClimbImage', () => {
 
     function CachedFrame({ uri, board }: { uri: string | null; board: string }) {
       useLayoutEffect(() => {
-        if (uri) imageEvents.loadCallbacks.at(-1)?.();
+        if (uri) {
+          imageEvents.loadCallbacks.at(-1)?.();
+        }
       }, [uri, board]);
       return createElement(LayeredClimbImage, {
         ...paintOverlay(uri ?? ''),
@@ -622,7 +628,9 @@ describe('LayeredClimbImage', () => {
       }),
     );
     const overlay = container.querySelector('img[src="file:///overlay.png"]');
-    if (!overlay) throw new Error('Expected overlay image');
+    if (!overlay) {
+      throw new Error('Expected overlay image');
+    }
 
     fireEvent.load(overlay);
     fireEvent.error(overlay);
@@ -727,7 +735,9 @@ describe('LayeredClimbImage', () => {
       }),
     );
     const staleOverlay = container.querySelector('img[src="file:///overlay.png"]');
-    if (!staleOverlay) throw new Error('Expected first-generation overlay image');
+    if (!staleOverlay) {
+      throw new Error('Expected first-generation overlay image');
+    }
 
     rerender(
       createElement(LayeredClimbImage, {
@@ -739,7 +749,9 @@ describe('LayeredClimbImage', () => {
       }),
     );
     const currentOverlay = container.querySelector('img[src="file:///overlay.png"]');
-    if (!currentOverlay) throw new Error('Expected replacement overlay image');
+    if (!currentOverlay) {
+      throw new Error('Expected replacement overlay image');
+    }
 
     act(() => imageEvents.loadCallbacks[0]?.());
 

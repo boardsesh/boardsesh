@@ -170,21 +170,33 @@ export async function fetchGradePool(grade: number, ctx: PreviewFetchContext, de
   let sentOffline = false;
   for (const [tierIndex, tier] of tiers.entries()) {
     const tierTarget = tierIndex === 0 ? target : topUpLimit;
-    if (climbs.length >= tierTarget) break;
+    if (climbs.length >= tierTarget) {
+      break;
+    }
     let tierRanOut = false;
     try {
       for (let page = 0; climbs.length < tierTarget && page < maxPagesPerTier; page++) {
-        if (ctx.isCurrent?.() === false) return { climbs, topUpTiers };
-        if (!onlineManager.isOnline()) sentOffline = true;
+        if (ctx.isCurrent?.() === false) {
+          return { climbs, topUpTiers };
+        }
+        if (!onlineManager.isOnline()) {
+          sentOffline = true;
+        }
         const input = buildClimbSearchInput(grade, ctx, page, pageSize, tier);
         const response = await offlineAwareRequest<SearchClimbsQueryResponse>(SEARCH_CLIMBS, { input });
         const pageClimbs = response.searchClimbs.climbs;
         for (const climb of pageClimbs) {
-          if (seenUuids.has(climb.uuid)) continue;
+          if (seenUuids.has(climb.uuid)) {
+            continue;
+          }
           seenUuids.add(climb.uuid);
-          if (benchmarksOnly && !isBenchmarkClimb(climb)) continue;
+          if (benchmarksOnly && !isBenchmarkClimb(climb)) {
+            continue;
+          }
           climbs.push(climb);
-          if (tierIndex > 0) topUpTiers.set(climb.uuid, tierIndex);
+          if (tierIndex > 0) {
+            topUpTiers.set(climb.uuid, tierIndex);
+          }
         }
         if (!response.searchClimbs.hasMore || pageClimbs.length < pageSize) {
           tierRanOut = true;
@@ -192,7 +204,9 @@ export async function fetchGradePool(grade: number, ctx: PreviewFetchContext, de
         }
       }
     } catch (error) {
-      if (tierIndex === 0) throw error;
+      if (tierIndex === 0) {
+        throw error;
+      }
       break;
     }
     // Each tier holds every climb the ones before it do, so the last one

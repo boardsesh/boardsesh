@@ -550,10 +550,16 @@ describe('MiniPlayerLeadingButtons', () => {
         fireEvent.click(getByLabelText('playView.actionBar.mirrorAria'));
         expect(queue.mirrorCurrentClimb).toHaveBeenCalledOnce();
       } finally {
-        if (previousMode === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-        else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = previousMode;
-        if (previousCommands === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS;
-        else process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS = previousCommands;
+        if (previousMode === undefined) {
+          delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+        } else {
+          process.env.EXPO_PUBLIC_SCREENSHOT_MODE = previousMode;
+        }
+        if (previousCommands === undefined) {
+          delete process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS;
+        } else {
+          process.env.EXPO_PUBLIC_SCREENSHOT_CPP_COMMANDS = previousCommands;
+        }
       }
     });
 

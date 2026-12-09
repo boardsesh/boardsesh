@@ -169,11 +169,17 @@ export function buildEstimateRange(
   gradeFormat: GradeDisplayFormat,
   boardName?: string | null,
 ): { low: string; high: string } | null {
-  if (low == null || high == null) return null;
-  if (high - low > MAX_PRINTABLE_ESTIMATE_BAND) return null;
+  if (low == null || high == null) {
+    return null;
+  }
+  if (high - low > MAX_PRINTABLE_ESTIMATE_BAND) {
+    return null;
+  }
   const lowLabel = boundLabel(low, gradeFormat, boardName);
   const highLabel = boundLabel(high, gradeFormat, boardName);
-  if (!lowLabel || !highLabel || lowLabel === highLabel) return null;
+  if (!lowLabel || !highLabel || lowLabel === highLabel) {
+    return null;
+  }
   return { low: lowLabel, high: highLabel };
 }
 
@@ -218,8 +224,12 @@ export function buildBoardseshGradeView(
       };
     }
   }
-  if (!getBoardCapabilities(boardName).crowdGrade) return { kind: 'noCrowdGrade', boardName: boardName.toLowerCase() };
-  if (!grade) return { kind: 'setterOnly', grade: null, count: 0 };
+  if (!getBoardCapabilities(boardName).crowdGrade) {
+    return { kind: 'noCrowdGrade', boardName: boardName.toLowerCase() };
+  }
+  if (!grade) {
+    return { kind: 'setterOnly', grade: null, count: 0 };
+  }
 
   // Prefer the cross-board universal grade; fall back to the board-local grade
   // (small boards that never earn a universal number). Shared with web via
@@ -300,7 +310,9 @@ export type BoardseshCorrection = {
  * Returns null for a zero (or negative) magnitude.
  */
 export function formatHalfGrades(steps: number): string | null {
-  if (steps <= 0) return null;
+  if (steps <= 0) {
+    return null;
+  }
   const whole = Math.floor(steps);
   const hasHalf = steps - whole >= 0.5;
   const label = `${whole > 0 ? whole : ''}${hasHalf ? '½' : ''}`;
@@ -322,9 +334,13 @@ export function buildCorrection(
   gradeFormat: GradeDisplayFormat,
   boardName?: string | null,
 ): BoardseshCorrection | null {
-  if (crowdDifficulty == null) return null;
+  if (crowdDifficulty == null) {
+    return null;
+  }
   const crowd = renderDifficulty(crowdDifficulty, gradeFormat, boardName);
-  if (!crowd) return null;
+  if (!crowd) {
+    return null;
+  }
 
   // Gate agreement on the LABEL the hero actually shows, not the id delta. Some
   // V-grades cover multiple ids that collapse to one label — V0 (4a/4b/4c) and V1
@@ -363,13 +379,19 @@ export function buildBoardseshGradeSummary(
   switch (view.kind) {
     case 'confirmed': {
       const bs = view.grade.label;
-      if (!view.universal) return localWord ? `${bs} · ${localWord}` : bs;
-      if (crowdLabel && crowdLabel !== bs) return `${crowdLabel} ${TEASER_ARROW} ${bs} ${TEASER_CONFIRMED}`;
+      if (!view.universal) {
+        return localWord ? `${bs} · ${localWord}` : bs;
+      }
+      if (crowdLabel && crowdLabel !== bs) {
+        return `${crowdLabel} ${TEASER_ARROW} ${bs} ${TEASER_CONFIRMED}`;
+      }
       return `${bs} ${TEASER_CONFIRMED}`;
     }
     case 'provisional': {
       const bs = view.rangeLabel ?? view.grade.label;
-      if (!view.universal && localWord) return `${bs} · ${localWord}`;
+      if (!view.universal && localWord) {
+        return `${bs} · ${localWord}`;
+      }
       return `${bs} ${TEASER_PROVISIONAL}`;
     }
     case 'crossAngle':

@@ -170,8 +170,12 @@ function withoutOwn(playlists: DiscoverablePlaylist[], userId: string | null): D
 
 /** "Kilter Original", "Kilter" or null (every board): what a shelf title names. */
 function scopeName(scope: DiscoverScope, boardName: string | null | undefined): string | null {
-  if (scope.width === 'all' || !scope.boardType) return null;
-  if (scope.width === 'brand') return discoverBrandLabel(scope.boardType);
+  if (scope.width === 'all' || !scope.boardType) {
+    return null;
+  }
+  if (scope.width === 'brand') {
+    return discoverBrandLabel(scope.boardType);
+  }
   return discoverLayoutLabel(scope.boardType, scope.layoutId ?? 0, boardName);
 }
 
@@ -334,7 +338,9 @@ export default function DiscoverLibrary() {
   );
 
   const gridTiles = useMemo(() => {
-    if (!showGrid || !isAuthenticated) return [];
+    if (!showGrid || !isAuthenticated) {
+      return [];
+    }
     return buildQuickGridTiles<Playlist>({
       saved: savedPlaylists,
       own: ownPlaylists,
@@ -436,7 +442,9 @@ export default function DiscoverLibrary() {
     [showPick, madeItems, mixPreference],
   );
   const moreCards = useMemo<MoreCard[]>(() => {
-    if (!showMore) return [];
+    if (!showMore) {
+      return [];
+    }
     // Boardsesh builds each kind at several sizes and angles, and "Fresh, Hidden
     // Gems, Fresh" read as a repeat. At layout width: one list per kind, for the
     // climber's size and angle. Widened: one per kind and board size, each saying
@@ -599,7 +607,9 @@ export default function DiscoverLibrary() {
 
   const handleCreateSubmit = useCallback(
     async (values: PlaylistFormValues) => {
-      if (!createBoard) return;
+      if (!createBoard) {
+        return;
+      }
       setCreating(true);
       setCreateError(null);
       try {
@@ -613,7 +623,9 @@ export default function DiscoverLibrary() {
           // CreatePlaylistInput has no isPublic; the audience is the whole answer.
           ...(values.privacy ? { privacy: values.privacy } : {}),
         });
-        if (created.isPublic) trackPlaylistMadePublic('create', created.boardType);
+        if (created.isPublic) {
+          trackPlaylistMadePublic('create', created.boardType);
+        }
         setCreateVisible(false);
         showToast(t('bottomTabBar.createdPlaylistToast', { name: created.name }), 'success');
         // refetchOwn() only refreshes useUserPlaylists' own useState store (the
@@ -719,7 +731,9 @@ export default function DiscoverLibrary() {
   const pickedForYou = t('library.moreFromBoardsesh.forYou');
   const moreCardText = useCallback(
     (card: MoreCard): PlaylistCardTextSource => {
-      if (card.kind === 'smart') return { title: t(card.preset.titleI18nKey), detail: pickedForYou };
+      if (card.kind === 'smart') {
+        return { title: t(card.preset.titleI18nKey), detail: pickedForYou };
+      }
       const { title, muted } = boardseshMuted(card.playlist);
       return { title, grade: muted.grade, detail: muted.detail };
     },
@@ -797,7 +811,9 @@ export default function DiscoverLibrary() {
   // way every Boardsesh list on the hub opens.
   const ownBoardNewBenchmarksUuid = ownBoardNewBenchmarks?.uuid ?? null;
   const openOwnBoardNewBenchmarks = useCallback(() => {
-    if (ownBoardNewBenchmarksUuid) goToPlaylist(ownBoardNewBenchmarksUuid);
+    if (ownBoardNewBenchmarksUuid) {
+      goToPlaylist(ownBoardNewBenchmarksUuid);
+    }
   }, [goToPlaylist, ownBoardNewBenchmarksUuid]);
 
   const openAllPlaylists = useCallback(() => router.push('/(tabs)/discover/all'), []);
@@ -838,11 +854,15 @@ export default function DiscoverLibrary() {
   const userReadRefresh = useUserReadRefresh('playlists');
   const previousUserReadRefresh = useRef(userReadRefresh);
   useEffect(() => {
-    if (previousUserReadRefresh.current === userReadRefresh) return;
+    if (previousUserReadRefresh.current === userReadRefresh) {
+      return;
+    }
     previousUserReadRefresh.current = userReadRefresh;
     refetchOwn();
     refetchSaved();
-    if (ladderNeeded) refetchOwnedOnScope();
+    if (ladderNeeded) {
+      refetchOwnedOnScope();
+    }
   }, [userReadRefresh, refetchOwn, refetchSaved, ladderNeeded, refetchOwnedOnScope]);
 
   // Refresh owned + saved when returning to the tab (e.g. after editing,
@@ -863,7 +883,9 @@ export default function DiscoverLibrary() {
         refetchSaved();
       }
       // A playlist made public on its own screen leaves the private count.
-      if (ladderNeeded) refetchOwnedOnScope();
+      if (ladderNeeded) {
+        refetchOwnedOnScope();
+      }
     }, [showGrid, refetchOwn, refetchSaved, ladderNeeded, refetchOwnedOnScope]),
   );
 
@@ -924,15 +946,33 @@ export default function DiscoverLibrary() {
   const refetchMadeByBoardsesh = madeByBoardsesh.refetch;
   const refetchNewBenchmarks = newBenchmarks.refetch;
   const handleRetryLoad = useCallback(() => {
-    if (ownError) refetchOwn();
-    if (savedError) refetchSaved();
-    if (smartCountsError) void refetchSmartCounts();
-    if (popular.hasError) refetchPopular();
-    if (fresh.hasError) refetchNew();
-    if (following.hasError) refetchFollowing();
-    if (madeByBoardsesh.hasError) refetchMadeByBoardsesh();
-    if (newBenchmarks.hasError) refetchNewBenchmarks();
-    if (settersError) void refetchSetters();
+    if (ownError) {
+      refetchOwn();
+    }
+    if (savedError) {
+      refetchSaved();
+    }
+    if (smartCountsError) {
+      void refetchSmartCounts();
+    }
+    if (popular.hasError) {
+      refetchPopular();
+    }
+    if (fresh.hasError) {
+      refetchNew();
+    }
+    if (following.hasError) {
+      refetchFollowing();
+    }
+    if (madeByBoardsesh.hasError) {
+      refetchMadeByBoardsesh();
+    }
+    if (newBenchmarks.hasError) {
+      refetchNewBenchmarks();
+    }
+    if (settersError) {
+      void refetchSetters();
+    }
   }, [
     ownError,
     savedError,
@@ -962,12 +1002,24 @@ export default function DiscoverLibrary() {
       refetchOwn();
       refetchSaved();
     }
-    if (showPopular) refetchPopular();
-    if (showNew) refetchNew();
-    if (showFollowing && isAuthenticated) refetchFollowing();
-    if (madeWanted) refetchMadeByBoardsesh();
-    if (newBenchmarksWanted) refetchNewBenchmarks();
-    if (ladderNeeded) refetchOwnedOnScope();
+    if (showPopular) {
+      refetchPopular();
+    }
+    if (showNew) {
+      refetchNew();
+    }
+    if (showFollowing && isAuthenticated) {
+      refetchFollowing();
+    }
+    if (madeWanted) {
+      refetchMadeByBoardsesh();
+    }
+    if (newBenchmarksWanted) {
+      refetchNewBenchmarks();
+    }
+    if (ladderNeeded) {
+      refetchOwnedOnScope();
+    }
     return Promise.all([
       smartCountsWanted ? refetchSmartCounts() : undefined,
       settersEnabled ? refetchSetters() : undefined,

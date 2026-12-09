@@ -85,7 +85,9 @@ export function withWallDisplayRow(
 ): MiniPlayerMenuRow[] {
   let insertAt = 0;
   rows.forEach((row, index) => {
-    if (BEFORE_WALL_DISPLAY.has(row.id)) insertAt = index + 1;
+    if (BEFORE_WALL_DISPLAY.has(row.id)) {
+      insertAt = index + 1;
+    }
   });
   const previous = insertAt > 0 ? rows[insertAt - 1] : undefined;
   const result: MiniPlayerMenuRow[] = [...rows];
@@ -97,7 +99,9 @@ export function withWallDisplayRow(
   });
   // Now first in the menu, it pushes the old first row down: that row opens a group again.
   const next = result[insertAt + 1];
-  if (insertAt === 0 && next !== undefined) result[insertAt + 1] = { ...next, dividerBefore: true };
+  if (insertAt === 0 && next !== undefined) {
+    result[insertAt + 1] = { ...next, dividerBefore: true };
+  }
   return result;
 }
 
@@ -129,8 +133,12 @@ const PALETTE_ROW_IDS: ReadonlySet<string> = new Set(['favorite', 'playlist', 's
  */
 export function withPaletteRows<Row extends { id: string }>(rows: readonly Row[]): (Row & { palette?: true })[] {
   let leading = 0;
-  while (leading < rows.length && PALETTE_ROW_IDS.has(rows[leading].id)) leading += 1;
-  if (leading < 2) return [...rows];
+  while (leading < rows.length && PALETTE_ROW_IDS.has(rows[leading].id)) {
+    leading += 1;
+  }
+  if (leading < 2) {
+    return [...rows];
+  }
   return rows.map((row, index) => (index < leading ? { ...row, palette: true as const } : row));
 }
 
@@ -244,7 +252,9 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
       isActiveClimb,
       groups: MINI_PLAYER_MENU_GROUPS,
     }).map((row) => (row.id === 'viewOptions' ? { ...row, label: climbViewTitle } : row));
-    if (!wallDisplayHidden) return climbRows;
+    if (!wallDisplayHidden) {
+      return climbRows;
+    }
     return withWallDisplayRow(climbRows, {
       label: wallDisplayLabel,
       systemIcon: iconMap.expand.ios,
@@ -259,7 +269,9 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
   const handleSelectIndex = useCallback(
     (index: number) => {
       const row = rows[index];
-      if (!row || row.disabled) return;
+      if (!row || row.disabled) {
+        return;
+      }
       // Favourite and Mirror already recheck availability in their shared handlers.
       if (row.id === 'favorite' || row.id === 'mirror') {
         row.run();
@@ -273,7 +285,9 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
 
   // The bar gives up ⋯ while `/play` is up (`moreAvailable`); this is the
   // backstop, since a root sheet opened from here would present behind it.
-  if (isPlayerRoute(segments)) return null;
+  if (isPlayerRoute(segments)) {
+    return null;
+  }
 
   return (
     <AppMenu

@@ -57,7 +57,9 @@ export default function LoginScreen() {
   const canSubmit = !submitting && trimmedEmail.length > 0 && password.length > 0;
 
   async function onSubmit() {
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      return;
+    }
     track(SHARED_EVENTS.AuthOptionTapped, { option: 'email_sign_in', screen: 'login' });
     setOAuthError(null);
 

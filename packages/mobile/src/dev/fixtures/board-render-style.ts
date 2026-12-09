@@ -7,7 +7,9 @@ import { ensureBoardseshSupportProbed } from '../../hooks/use-native-climb-rende
 
 export type StoryRenderMode = 'aura' | 'classic' | 'default';
 export function parseStoryRenderMode(mode: string): StoryRenderMode {
-  if (mode === 'aura' || mode === 'classic' || mode === 'default') return mode;
+  if (mode === 'aura' || mode === 'classic' || mode === 'default') {
+    return mode;
+  }
   throw new Error(`Unsupported story renderer: ${mode}`);
 }
 function createStyle(mode: StoryRenderMode): BoardRenderStyle {
@@ -36,8 +38,12 @@ export function useStoryRendererReady(): boolean {
     getBoardseshRendererSupport,
   );
   useEffect(() => {
-    if (mode !== 'classic') ensureBoardseshSupportProbed();
+    if (mode !== 'classic') {
+      ensureBoardseshSupportProbed();
+    }
   });
-  if (mode !== 'classic' && support === false) throw new Error('Requested Aura renderer is unavailable in this binary');
+  if (mode !== 'classic' && support === false) {
+    throw new Error('Requested Aura renderer is unavailable in this binary');
+  }
   return mode === 'classic' || support === true;
 }

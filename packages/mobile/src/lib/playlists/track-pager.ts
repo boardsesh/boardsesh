@@ -56,7 +56,9 @@ export function registerTrackPageLoader(load: TrackPageLoader): string {
   const pinned = new Set(pinnedLoaderIds.values());
   while (loaders.size > MAX_REGISTERED_LOADERS) {
     const oldestUnpinned = [...loaders.keys()].find((id) => !pinned.has(id));
-    if (oldestUnpinned === undefined) break;
+    if (oldestUnpinned === undefined) {
+      break;
+    }
     loaders.delete(oldestUnpinned);
   }
   return loaderId;
@@ -69,8 +71,11 @@ export function registerTrackPageLoader(load: TrackPageLoader): string {
  */
 export function pinTrackLoader(role: 'committed' | 'preview', source: PlaylistSuggestionSource | null): void {
   const loaderId = source?.continuation?.loaderId;
-  if (loaderId) pinnedLoaderIds.set(role, loaderId);
-  else pinnedLoaderIds.delete(role);
+  if (loaderId) {
+    pinnedLoaderIds.set(role, loaderId);
+  } else {
+    pinnedLoaderIds.delete(role);
+  }
 }
 
 /**
@@ -94,7 +99,9 @@ export function registerPendingTrackLoader(settled: Promise<boolean>): string {
 
 function liveLoader(loaderId: string): RegisteredLoader | null {
   const registered = loaders.get(loaderId);
-  if (!registered) return null;
+  if (!registered) {
+    return null;
+  }
   if (registered.credentialGeneration !== getCredentialGeneration()) {
     loaders.delete(loaderId);
     return null;
@@ -123,7 +130,9 @@ export function canLoadMoreOfTrack(source: PlaylistSuggestionSource | null): boo
  * to "That's the whole list". Such a track loses its count.
  */
 export function trackForCounting(source: PlaylistSuggestionSource | null): PlaylistSuggestionSource | null {
-  if (!source?.continuation || source.total === undefined || canLoadMoreOfTrack(source)) return source;
+  if (!source?.continuation || source.total === undefined || canLoadMoreOfTrack(source)) {
+    return source;
+  }
   const { total: _total, ...uncounted } = source;
   return uncounted;
 }
@@ -140,19 +149,27 @@ export function trackForCounting(source: PlaylistSuggestionSource | null): Playl
  */
 export function loadNextTrackPage(source: PlaylistSuggestionSource): Promise<PlaylistTrackPage | null> {
   const continuation = source.continuation;
-  if (!continuation) return Promise.resolve(null);
+  if (!continuation) {
+    return Promise.resolve(null);
+  }
   const registered = liveLoader(continuation.loaderId);
-  if (!registered) return Promise.resolve(null);
+  if (!registered) {
+    return Promise.resolve(null);
+  }
   const requestKey = `${continuation.loaderId}:${continuation.nextPage}`;
   const pending = inFlight.get(requestKey);
-  if (pending) return pending;
+  if (pending) {
+    return pending;
+  }
 
   const controller = new AbortController();
   const request = registered
     .load(continuation.nextPage, controller.signal)
     .then((page) => (registered.credentialGeneration === getCredentialGeneration() ? page : null))
     .catch((error: unknown): PlaylistTrackPage | null => {
-      if (registered.credentialGeneration !== getCredentialGeneration()) return null;
+      if (registered.credentialGeneration !== getCredentialGeneration()) {
+        return null;
+      }
       console.warn('Loading more of the swipe track failed:', error);
       // The page already had the drain's network retries. Ending here leaves the
       // track short of its list, so the count no longer fits it.

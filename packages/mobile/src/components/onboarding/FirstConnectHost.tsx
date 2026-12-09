@@ -146,10 +146,14 @@ export function FirstConnectHost() {
   showConfirmationRef.current = showConfirmation;
 
   useEffect(() => {
-    if (!accountKnown) return;
+    if (!accountKnown) {
+      return;
+    }
     let current = true;
     void bindFirstConnectAccount(accountId).then((enrolment) => {
-      if (current) registerConnectStepArm(enrolment?.arm ?? null);
+      if (current) {
+        registerConnectStepArm(enrolment?.arm ?? null);
+      }
     });
     return () => {
       current = false;
@@ -166,7 +170,9 @@ export function FirstConnectHost() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (confirmationTimerRef.current !== null) clearTimeout(confirmationTimerRef.current);
+      if (confirmationTimerRef.current !== null) {
+        clearTimeout(confirmationTimerRef.current);
+      }
       confirmationTimerRef.current = null;
       // This host is the presence's only writer, so nothing is coming any more.
       setFirstConnectConfirmationShowing(false);
@@ -174,7 +180,9 @@ export function FirstConnectHost() {
   }, []);
 
   useEffect(() => {
-    if (!isConnected) return;
+    if (!isConnected) {
+      return;
+    }
     // Recording this connect is what hides the Climbs card, and the list's tips
     // and the player's preview-first card are waiting behind that card. So the
     // confirmation is announced first, from the phone's state as it stands,
@@ -185,7 +193,9 @@ export function FirstConnectHost() {
     const announced =
       pending.device !== null &&
       shouldConfirmFirstConnect({ enrolment: pending.enrolment, enabled: enabledRef.current, device: pending.device });
-    if (announced) setFirstConnectConfirmationShowing(true);
+    if (announced) {
+      setFirstConnectConfirmationShowing(true);
+    }
     // Whether this run holds the presence, and whether it handed it to the dialog.
     let held = announced;
     let scheduled = false;
@@ -199,7 +209,9 @@ export function FirstConnectHost() {
           device: before,
         });
       if (!shouldConfirm || !mountedRef.current) {
-        if (held) setFirstConnectConfirmationShowing(false);
+        if (held) {
+          setFirstConnectConfirmationShowing(false);
+        }
         return;
       }
       // The player's preview-first card says the same thing: it waits from
@@ -208,7 +220,9 @@ export function FirstConnectHost() {
       setFirstConnectConfirmationShowing(true);
       await markFirstConnectConfirmationShown(nowMs());
       // An unmount meanwhile already let everything waiting go.
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       const boardName = boardNameRef.current;
       const copy = firstConnectConfirmationCopy(copyInputRef.current);
       // After the device picker has finished sliding away, so the dialog does
@@ -220,7 +234,9 @@ export function FirstConnectHost() {
       }, SHEET_SETTLE_MS);
     })().catch((error: unknown) => {
       // Nothing will show, so nothing waits for it.
-      if (held && !scheduled) setFirstConnectConfirmationShowing(false);
+      if (held && !scheduled) {
+        setFirstConnectConfirmationShowing(false);
+      }
       reportError(error);
     });
   }, [isConnected]);
@@ -241,14 +257,20 @@ export function FirstConnectHost() {
   enrolRequestRef.current = enrolRequest;
   const lastForcedArmRef = useRef<ConnectStepArm | null | undefined>(undefined);
   useEffect(() => {
-    if (!overridesLoaded) return;
+    if (!overridesLoaded) {
+      return;
+    }
     const previous = lastForcedArmRef.current;
     lastForcedArmRef.current = forcedArm;
-    if (previous === undefined || previous === forcedArm) return;
+    if (previous === undefined || previous === forcedArm) {
+      return;
+    }
     const request = enrolRequestRef.current;
     // Signed out, or the profile is still loading: the gate enrols this
     // account once it is known, and reads the override then.
-    if (!request.userId) return;
+    if (!request.userId) {
+      return;
+    }
     void enrolInConnectStep(request);
   }, [forcedArm, overridesLoaded]);
 

@@ -24,7 +24,9 @@ export function workoutOutcomeAvailable(stage: Pick<WorkoutRunStage, 'pacing'> |
 
 /** The run stage a queue item belongs to, if any. */
 export function findWorkoutRunStage(run: WorkoutRun | null, queueItemUuid: string | null): WorkoutRunStage | null {
-  if (run === null || queueItemUuid === null) return null;
+  if (run === null || queueItemUuid === null) {
+    return null;
+  }
   return run.stages.find((stage) => stage.itemUuids.includes(queueItemUuid)) ?? null;
 }
 
@@ -55,8 +57,12 @@ export function shouldShowWorkoutOutcome({
   boardMismatch,
   isDraft,
 }: WorkoutOutcomeGate): boolean {
-  if (!signedIn || boardMismatch || isDraft) return false;
-  if (displayedQueueItemUuid === null || displayedQueueItemUuid !== committedQueueItemUuid) return false;
+  if (!signedIn || boardMismatch || isDraft) {
+    return false;
+  }
+  if (displayedQueueItemUuid === null || displayedQueueItemUuid !== committedQueueItemUuid) {
+    return false;
+  }
   return workoutOutcomeAvailable(findWorkoutRunStage(run, committedQueueItemUuid));
 }
 

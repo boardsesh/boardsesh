@@ -29,7 +29,9 @@ import {
 
 function driverOf(spec: SwapLookSpec): BoardTransitionDriver {
   const { driver } = swapLookTransition(spec);
-  if (!driver) throw new Error('no driver');
+  if (!driver) {
+    throw new Error('no driver');
+  }
   return driver;
 }
 
@@ -44,11 +46,15 @@ const MAX_TICK_STEP = 0.06;
 function largestTickStep(operations: readonly Operation[], frames: ReturnType<typeof runDriver>): number {
   let largest = 0;
   for (let index = 1; index < frames.length; index++) {
-    if (!('tick' in operations[index])) continue;
+    if (!('tick' in operations[index])) {
+      continue;
+    }
     const before = pages(frames[index - 1]);
     for (const [page, now] of pages(frames[index])) {
       const then = before.get(page);
-      if (then) largest = Math.max(largest, Math.abs(now.weight - then.weight));
+      if (then) {
+        largest = Math.max(largest, Math.abs(now.weight - then.weight));
+      }
     }
   }
   return largest;
@@ -179,7 +185,9 @@ describe('swap look driver', () => {
           continue;
         }
         expect(shown.weight).toBeCloseTo(previous.weight, 12);
-        if (shown.weight > 0 && shown.weight < 1) expect(shown.arrives).toBe(previous.arrives);
+        if (shown.weight > 0 && shown.weight < 1) {
+          expect(shown.arrives).toBe(previous.arrives);
+        }
       }
       expect(frames.at(-1)?.[3]).toBeCloseTo(frames[frames.length - 2][3], 12);
     }
@@ -285,7 +293,9 @@ describe('swap look driver', () => {
   it('under Reduce Motion is the machine’s dissolve with the same tuning: four numbers, no look', () => {
     for (const operations of Object.values(SEQUENCES)) {
       const frames = runDriver(operations, PLAYER, true);
-      for (const frame of frames) expect(frame).toHaveLength(4);
+      for (const frame of frames) {
+        expect(frame).toHaveLength(4);
+      }
       expect(frames).toEqual(runDriver(operations, wallSwapDriver(PLAYER_SWAP_LOOK.tuning), true));
     }
   });

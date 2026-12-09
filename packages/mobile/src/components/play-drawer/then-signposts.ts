@@ -43,8 +43,12 @@ export function resolveUpNextFirstCaption({
   upNextFirstCount: number | null;
   t: TFunction<'session'>;
 }): string | null {
-  if (!enabled || isPreview || upNextFirstCount === null || upNextFirstCount <= 0) return null;
-  if (!namesList(trackLabel)) return null;
+  if (!enabled || isPreview || upNextFirstCount === null || upNextFirstCount <= 0) {
+    return null;
+  }
+  if (!namesList(trackLabel)) {
+    return null;
+  }
   // The queue holds at most 500 climbs, so the count needs no grouping.
   return t('playView.track.upNextFirst', { count: upNextFirstCount });
 }
@@ -184,7 +188,9 @@ export function resolveBoardSignpostAccessibility({
   signposts: PlayNavigationSignposts;
   t: TFunction<'session'>;
 }): BoardSignpostAccessibility {
-  if (!enabled || trackLabel.kind !== 'upNext') return NO_BOARD_SIGNPOSTS;
+  if (!enabled || trackLabel.kind !== 'upNext') {
+    return NO_BOARD_SIGNPOSTS;
+  }
   const listName = trackLabelListName(trackLabel);
   return {
     valueText: trackParts?.accessibilityLabel,
@@ -203,8 +209,12 @@ export function crossingLandingAnnouncement(
   t: TFunction<'session'>,
   locale: string,
 ): string | null {
-  if (trackLabel.kind === 'named') return t('playView.track.nowIn', { name: trackLabel.name });
-  if (trackLabel.kind !== 'counted') return null;
+  if (trackLabel.kind === 'named') {
+    return t('playView.track.nowIn', { name: trackLabel.name });
+  }
+  if (trackLabel.kind !== 'counted') {
+    return null;
+  }
   const numbers = getCachedNumberFormat(locale);
   return t('playView.track.nowInPosition', {
     name: trackLabel.name,

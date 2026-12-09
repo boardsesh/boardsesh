@@ -40,7 +40,9 @@ type LogAscentSheetProps = {
 export function LogAscentSheet(props: LogAscentSheetProps) {
   const snapshot = useRef(props);
   const wasVisible = useRef(false);
-  if (props.visible && !wasVisible.current) snapshot.current = props;
+  if (props.visible && !wasVisible.current) {
+    snapshot.current = props;
+  }
   wasVisible.current = props.visible;
   return (
     <LogAscentSheetContent

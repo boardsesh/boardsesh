@@ -55,7 +55,9 @@ export function blockSummary(
   filtered = false,
 ): string {
   const parts = blockSettingsSummary(block, formatGrade, warmUpRamp, t);
-  if (filtered) parts.push(t('mobile.session.preGeneratorBlockSummaryFiltered'));
+  if (filtered) {
+    parts.push(t('mobile.session.preGeneratorBlockSummaryFiltered'));
+  }
   return parts.join(' · ');
 }
 
@@ -64,7 +66,9 @@ function warmUpRampSummary(
   formatGrade: (difficultyId: number) => string,
   t: Translate,
 ): string {
-  if (!warmUpRamp) return t('mobile.session.preGeneratorWarmUpSummaryNoTarget');
+  if (!warmUpRamp) {
+    return t('mobile.session.preGeneratorWarmUpSummaryNoTarget');
+  }
   const grade = formatGrade(warmUpRamp.grade);
   return warmUpRamp.direction === 'up'
     ? t('mobile.session.preGeneratorWarmUpSummaryRamps', { grade })
@@ -243,14 +247,20 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
     [onFiltersChange, blockId],
   );
   const handleLayout = useCallback(() => {
-    if (cardRef.current) onCardLayout(blockId, cardRef.current);
+    if (cardRef.current) {
+      onCardLayout(blockId, cardRef.current);
+    }
   }, [onCardLayout, blockId]);
 
   // Moves that can't happen are left out of the menu rather than greyed.
   const availableActions = useMemo(() => {
     const actions: BlockAction[] = [];
-    if (canMoveUp) actions.push('moveUp');
-    if (canMoveDown) actions.push('moveDown');
+    if (canMoveUp) {
+      actions.push('moveUp');
+    }
+    if (canMoveDown) {
+      actions.push('moveDown');
+    }
     actions.push('remove');
     return actions;
   }, [canMoveUp, canMoveDown]);
@@ -258,8 +268,11 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   const runAction = useCallback(
     (action: BlockAction) => {
       hapticSelection();
-      if (action === 'remove') onRemove(blockId);
-      else onMove(blockId, action === 'moveUp' ? 'up' : 'down');
+      if (action === 'remove') {
+        onRemove(blockId);
+      } else {
+        onMove(blockId, action === 'moveUp' ? 'up' : 'down');
+      }
     },
     [onMove, onRemove, blockId],
   );
@@ -281,7 +294,9 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   const handleMenuSelect = useCallback(
     (index: number) => {
       const action = availableActions[index];
-      if (action) runAction(action);
+      if (action) {
+        runAction(action);
+      }
     },
     [availableActions, runAction],
   );
@@ -307,7 +322,9 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
       const action = availableActions.find((available) => available === event.nativeEvent.actionName);
-      if (action) runAction(action);
+      if (action) {
+        runAction(action);
+      }
     },
     [availableActions, runAction],
   );

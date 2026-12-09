@@ -83,7 +83,9 @@ export function buildSessionTimerSnapshot({
   sessionId,
   nowMs,
 }: SessionTimerSnapshotInput): SessionTimerSnapshot {
-  if (!isArmedForThisPhone(state, sessionId)) return OFF;
+  if (!isArmedForThisPhone(state, sessionId)) {
+    return OFF;
+  }
 
   const { anchorMs, isRunning, pausedElapsedSeconds, queueEnded, lastFiredDeadlineMs, lastTickAt } = state;
   const { mode } = pacing;
@@ -105,7 +107,9 @@ export function buildSessionTimerSnapshot({
     };
   }
 
-  if (anchorMs === null) return { ...base, status: 'waiting' };
+  if (anchorMs === null) {
+    return { ...base, status: 'waiting' };
+  }
 
   if (targetSeconds === null) {
     return {
@@ -148,7 +152,11 @@ export function buildSessionTimerSnapshot({
  * comes from the store (a tick, a fire, a pause).
  */
 export function getSessionTimerWakeMs(snapshot: SessionTimerSnapshot): number | null {
-  if (!isLiveSessionTimerSnapshot(snapshot)) return null;
-  if (snapshot.periodSeconds === null) return null;
+  if (!isLiveSessionTimerSnapshot(snapshot)) {
+    return null;
+  }
+  if (snapshot.periodSeconds === null) {
+    return null;
+  }
   return snapshot.deadlineMs;
 }

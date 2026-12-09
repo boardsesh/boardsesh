@@ -196,25 +196,35 @@ describe('useClimbListBarItems', () => {
       badge: { value: '' },
       accessibilityHint: 'mobile.listOptions.historyHint',
     });
-    if (history?.type === 'button') history.onPress();
+    if (history?.type === 'button') {
+      history.onPress();
+    }
     expect(onOpenHistory).toHaveBeenCalledTimes(1);
     expect(ctrl.haptic).toHaveBeenCalledTimes(1);
 
     expect(menu).toMatchObject({ type: 'menu', label: 'mobile.listOptions.title', icon: { name: 'ellipsis' } });
-    if (menu?.type !== 'menu') throw new Error('expected the list menu');
+    if (menu?.type !== 'menu') {
+      throw new Error('expected the list menu');
+    }
     expect(menu.menu.items.map((item) => item.label)).toEqual([
       'mobile.listOptions.myClimbs',
       'mobile.listOptions.viewOptions',
       'mobile.boardPresence.switchBoard',
     ]);
     const [myClimbs, viewOptions, switchBoard] = menu.menu.items;
-    if (myClimbs?.type === 'action') myClimbs.onPress();
+    if (myClimbs?.type === 'action') {
+      myClimbs.onPress();
+    }
     expect(ctrl.router.push).toHaveBeenCalledExactlyOnceWith(
       { pathname: '/(tabs)/discover/smart/[type]', params: { type: 'CREATED_CLIMBS', source: 'other' } },
       { withAnchor: true },
     );
-    if (viewOptions?.type === 'action') viewOptions.onPress();
-    if (switchBoard?.type === 'action') switchBoard.onPress();
+    if (viewOptions?.type === 'action') {
+      viewOptions.onPress();
+    }
+    if (switchBoard?.type === 'action') {
+      switchBoard.onPress();
+    }
     expect(ctrl.router.push.mock.calls.slice(1)).toEqual([['/(tabs)/climbs/settings/climb-list'], ['/boards']]);
   });
 
@@ -222,7 +232,9 @@ describe('useClimbListBarItems', () => {
     ctrl.isTablet = true;
     const { result } = renderHook(() => useClimbListBarItems({ onOpenHistory: vi.fn(), badge: false }));
     const menu = result.current.find((item) => item.type === 'menu');
-    if (menu?.type !== 'menu') throw new Error('expected the list menu');
+    if (menu?.type !== 'menu') {
+      throw new Error('expected the list menu');
+    }
     // A tablet opens it from the MiniPlayer's ⛶ or the board sheet.
     expect(menu.menu.items.map((item) => item.label)).toEqual([
       'mobile.listOptions.myClimbs',
@@ -236,7 +248,9 @@ describe('useClimbListBarItems', () => {
     ctrl.nativeAccessory = false;
     const { result } = renderHook(() => useClimbListBarItems({ onOpenHistory: vi.fn(), badge: false }));
     const menu = result.current.find((item) => item.type === 'menu');
-    if (menu?.type !== 'menu') throw new Error('expected the list menu');
+    if (menu?.type !== 'menu') {
+      throw new Error('expected the list menu');
+    }
     expect(menu.menu.items.map((item) => item.label)).toEqual([
       'mobile.listOptions.myClimbs',
       'mobile.listOptions.viewOptions',
@@ -244,7 +258,9 @@ describe('useClimbListBarItems', () => {
       'mobile.boardPresence.switchBoard',
     ]);
     const wallDisplay = menu.menu.items.find((item) => item.label === 'mobile.boardPresence.wallDisplay.open');
-    if (wallDisplay?.type !== 'action') throw new Error('expected the Wall display action');
+    if (wallDisplay?.type !== 'action') {
+      throw new Error('expected the Wall display action');
+    }
     wallDisplay.onPress();
     expect(ctrl.router.push).toHaveBeenCalledExactlyOnceWith('/wall-display');
   });
@@ -259,10 +275,14 @@ describe('useClimbListBarItems', () => {
       }),
     );
     const menu = result.current.find((item) => item.type === 'menu');
-    if (menu?.type !== 'menu') throw new Error('expected the list menu');
+    if (menu?.type !== 'menu') {
+      throw new Error('expected the list menu');
+    }
     const [create] = menu.menu.items;
     expect(create).toMatchObject({ label: 'Create a climb', icon: { type: 'sfSymbol', name: 'plus' } });
-    if (create?.type === 'action') create.onPress();
+    if (create?.type === 'action') {
+      create.onPress();
+    }
     expect(onCreate).toHaveBeenCalledOnce();
   });
 

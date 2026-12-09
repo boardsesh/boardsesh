@@ -62,7 +62,9 @@ export function WorkoutPreviewSummary({
     [footnoteLineHeight],
   );
 
-  if (summary.filled === 0) return null;
+  if (summary.filled === 0) {
+    return null;
+  }
 
   const lowest = formatGradeByDifficultyId(summary.lowestGrade, boardName) ?? String(summary.lowestGrade);
   const highest = formatGradeByDifficultyId(summary.highestGrade, boardName) ?? String(summary.highestGrade);

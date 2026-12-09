@@ -66,22 +66,30 @@ function fixture(options: FixtureOptions = {}) {
       enteredPause.resolve();
       await resume.promise;
     }
-    if (freed) throw new Error(`${name} accessed a closed native connection`);
+    if (freed) {
+      throw new Error(`${name} accessed a closed native connection`);
+    }
   }
 
   const finalize = vi.fn(async (): Promise<void> => {
     await stage('finalize');
-    if (options.finalizeError !== undefined) throw options.finalizeError;
+    if (options.finalizeError !== undefined) {
+      throw options.finalizeError;
+    }
   });
   class NativeStatement {
     finalizeAsync = finalize;
     async runAsync(): Promise<{ lastInsertRowId: number; changes: number; firstRowValues: number[] }> {
       await stage('execute');
-      if (options.executeError !== undefined) throw options.executeError;
+      if (options.executeError !== undefined) {
+        throw options.executeError;
+      }
       return { lastInsertRowId: 1, changes: 1, firstRowValues: [1] };
     }
     async getColumnNamesAsync(): Promise<string[]> {
-      if (options.readError !== undefined) throw options.readError;
+      if (options.readError !== undefined) {
+        throw options.readError;
+      }
       return ['id'];
     }
     async getAllAsync(): Promise<number[][]> {
@@ -95,18 +103,28 @@ function fixture(options: FixtureOptions = {}) {
   const close = vi.fn(async (): Promise<void> => {
     events.push('close');
     references -= 1;
-    if (references === 0) freed = true;
-    if (options.closeError !== undefined) throw options.closeError;
+    if (references === 0) {
+      freed = true;
+    }
+    if (options.closeError !== undefined) {
+      throw options.closeError;
+    }
   });
   const exec = vi.fn(async (source: string): Promise<void> => {
     await stage(source);
-    if (source === 'ROLLBACK' && options.rollbackError !== undefined) throw options.rollbackError;
+    if (source === 'ROLLBACK' && options.rollbackError !== undefined) {
+      throw options.rollbackError;
+    }
   });
   const closeSync = vi.fn((): void => {
     events.push('closeSync');
     references -= 1;
-    if (references === 0) freed = true;
-    if (options.closeError !== undefined) throw options.closeError;
+    if (references === 0) {
+      freed = true;
+    }
+    if (options.closeError !== undefined) {
+      throw options.closeError;
+    }
   });
   class NativeDatabase {
     constructor() {
@@ -129,7 +147,9 @@ function fixture(options: FixtureOptions = {}) {
     }
     async prepareAsync(): Promise<void> {
       await stage('prepare');
-      if (options.prepareError !== undefined) throw options.prepareError;
+      if (options.prepareError !== undefined) {
+        throw options.prepareError;
+      }
     }
   }
 
@@ -173,11 +193,15 @@ function fixture(options: FixtureOptions = {}) {
 // Give an incorrectly immediate native close enough microtasks to become visible,
 // without a clock-dependent delay or touching the operation's stage gates.
 async function flushMicrotasks(): Promise<void> {
-  for (let index = 0; index < 10; index += 1) await Promise.resolve();
+  for (let index = 0; index < 10; index += 1) {
+    await Promise.resolve();
+  }
 }
 
 function returnIterator(iterator: AsyncIterableIterator<unknown>): Promise<IteratorResult<unknown>> {
-  if (iterator.return === undefined) throw new Error('SQLite iterator must support cleanup through return()');
+  if (iterator.return === undefined) {
+    throw new Error('SQLite iterator must support cleanup through return()');
+  }
   return iterator.return();
 }
 
@@ -186,8 +210,12 @@ function runHelper(
   helper: 'runAsync' | 'getFirstAsync' | 'getAllAsync',
   source: string,
 ): Promise<unknown> {
-  if (helper === 'runAsync') return database.runAsync(source);
-  if (helper === 'getFirstAsync') return database.getFirstAsync(source);
+  if (helper === 'runAsync') {
+    return database.runAsync(source);
+  }
+  if (helper === 'getFirstAsync') {
+    return database.getFirstAsync(source);
+  }
   return database.getAllAsync(source);
 }
 

@@ -78,7 +78,9 @@ let hasReportedPinGrowth = false;
  * an effect, and from the init chain — all of which can see the same connection.
  */
 export function pinDatabase(db: SQLiteDatabase | null | undefined): void {
-  if (db === null || db === undefined) return;
+  if (db === null || db === undefined) {
+    return;
+  }
 
   // Transaction connections must NOT be pinned. `withExclusiveTransactionAsync` opens
   // with `useNewConnection: true`, and the constructor predicate above short-circuits
@@ -86,16 +88,24 @@ export function pinDatabase(db: SQLiteDatabase | null | undefined): void {
   // release is correct and whose `closeAsync` really does set `isClosed`. Pinning them
   // would leak one connection object per offline write, which is the one way this
   // module could become a problem of its own. This line is what bounds the set.
-  if (db.options?.useNewConnection === true) return;
+  if (db.options?.useNewConnection === true) {
+    return;
+  }
 
   // Cheap honesty check: if a second database ever appears, it gets its own module
   // rather than quietly sharing this one's lifetime.
-  if (typeof db.databasePath === 'string' && !db.databasePath.endsWith(DATABASE_NAME)) return;
+  if (typeof db.databasePath === 'string' && !db.databasePath.endsWith(DATABASE_NAME)) {
+    return;
+  }
 
-  if (pinned.has(db)) return;
+  if (pinned.has(db)) {
+    return;
+  }
   pinned.add(db);
   const native: unknown = (db as { nativeDatabase?: unknown }).nativeDatabase;
-  if (typeof native === 'object' && native !== null) pinned.add(native);
+  if (typeof native === 'object' && native !== null) {
+    pinned.add(native);
+  }
   pinnedMounts += 1;
 
   // Fast Refresh pins on every reload, so this would fire constantly in development.

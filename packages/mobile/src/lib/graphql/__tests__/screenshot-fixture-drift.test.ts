@@ -296,8 +296,11 @@ export function findUnscannableSharedOperationImports(sourceText: string, source
 function listSourceFiles(dir: string, files: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) listSourceFiles(full, files);
-    else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) files.push(full);
+    if (entry.isDirectory()) {
+      listSourceFiles(full, files);
+    } else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) {
+      files.push(full);
+    }
   }
   return files;
 }
@@ -334,17 +337,23 @@ function collectSharedImports(): Map<string, Set<string>> {
       unscannable.push(...findUnscannableSharedOperationImports(sourceText, file));
     }
     for (const match of sourceText.matchAll(SHARED_IMPORT_PATTERN)) {
-      if (match[1]) continue; // `import type { … }` never carries a document
+      if (match[1]) {
+        continue;
+      } // `import type { … }` never carries a document
       const names = byModule.get(match[3]) ?? new Set<string>();
       for (const clause of match[2].split(',')) {
         const trimmed = clause.trim();
-        if (!trimmed || trimmed.startsWith('type ')) continue;
+        if (!trimmed || trimmed.startsWith('type ')) {
+          continue;
+        }
         names.add(trimmed.split(/\s+as\s+/)[0].trim());
       }
       byModule.set(match[3], names);
     }
   }
-  if (unscannable.length > 0) throw new Error(unscannable.join('\n'));
+  if (unscannable.length > 0) {
+    throw new Error(unscannable.join('\n'));
+  }
   return byModule;
 }
 
@@ -353,16 +362,22 @@ function buildRegistry(): Map<string, RegisteredDocument[]> {
 
   const add = (document: string, source: string): void => {
     const operationName = resolveOperationName({ query: document });
-    if (!operationName) throw new Error(`An anonymous GraphQL operation is exported from ${source}.`);
+    if (!operationName) {
+      throw new Error(`An anonymous GraphQL operation is exported from ${source}.`);
+    }
     const normalized = normalizeDocument(document);
     const existing = registry.get(operationName) ?? [];
-    if (existing.some((candidate) => candidate.normalized === normalized)) return;
+    if (existing.some((candidate) => candidate.normalized === normalized)) {
+      return;
+    }
     existing.push({ operationName, document, normalized, documentHash: sha256Hex(normalized), source });
     registry.set(operationName, existing);
   };
 
   for (const document of Object.values(mobileOperations)) {
-    if (isOperationDocument(document)) add(document, MOBILE_OPERATIONS_PATH);
+    if (isOperationDocument(document)) {
+      add(document, MOBILE_OPERATIONS_PATH);
+    }
   }
 
   for (const [modulePath, names] of collectSharedImports()) {
@@ -374,7 +389,9 @@ function buildRegistry(): Map<string, RegisteredDocument[]> {
     }
     for (const name of names) {
       const exported = namespace[name];
-      if (isOperationDocument(exported)) add(exported, modulePath);
+      if (isOperationDocument(exported)) {
+        add(exported, modulePath);
+      }
     }
   }
 
@@ -393,9 +410,13 @@ const registeredDocuments = [...registry.values()].flat();
 // ---------------------------------------------------------------------------
 
 function readManifest(): ScreenshotFixtureManifest {
-  if (!existsSync(MANIFEST_PATH)) throw new Error(`Pinned screenshot fixture manifest is missing: ${MANIFEST_PATH}`);
+  if (!existsSync(MANIFEST_PATH)) {
+    throw new Error(`Pinned screenshot fixture manifest is missing: ${MANIFEST_PATH}`);
+  }
   const validation = validateScreenshotFixtureManifest(JSON.parse(readFileSync(MANIFEST_PATH, 'utf8')));
-  if (!validation.ok) throw new Error(`${MANIFEST_PATH} is not a valid fixture manifest: ${validation.reason}`);
+  if (!validation.ok) {
+    throw new Error(`${MANIFEST_PATH} is not a valid fixture manifest: ${validation.reason}`);
+  }
   return validation.manifest;
 }
 
@@ -435,7 +456,9 @@ describe('the operations mobile sends', () => {
         continue;
       }
       const errors = validate(schema, parsed);
-      if (errors.length === 0) continue;
+      if (errors.length === 0) {
+        continue;
+      }
       failures.push(
         `Mobile operation ${registered.operationName} (${registered.source}) has GraphQL validation errors:\n` +
           errors.map((error, index) => `  ${index + 1}. ${error.message}`).join('\n'),
@@ -458,7 +481,9 @@ describe('the operations mobile sends', () => {
     const failures: string[] = [];
     for (const registered of registeredDocuments) {
       const errors = validate(productionSchema, parse(registered.document));
-      if (errors.length === 0) continue;
+      if (errors.length === 0) {
+        continue;
+      }
       failures.push(
         `Mobile operation ${registered.operationName} (${registered.source}) is rejected by origin/main's schema:\n` +
           errors.map((error, index) => `  ${index + 1}. ${error.message}`).join('\n'),
@@ -524,13 +549,16 @@ describe('the recorded screenshot fixtures', () => {
         );
         continue;
       }
-      if (documents.some((candidate) => candidate.documentHash === entry.documentHash)) continue;
+      if (documents.some((candidate) => candidate.documentHash === entry.documentHash)) {
+        continue;
+      }
       if (
         documents.some((candidate) =>
           replayCompatibleFixtureResponse(candidate.document, readFixture(entry.file), compatibilityEvidence),
         )
-      )
+      ) {
         continue;
+      }
       failures.push(
         `Fixture ${entry.file} was recorded from a ${entry.operationName} document the app no longer sends ` +
           `(recorded ${entry.documentHash.slice(0, 12)}, current ${documents
@@ -556,15 +584,18 @@ describe('the recorded screenshot fixtures', () => {
     const failures: string[] = [];
     for (const [operationName, hashes] of recordedHashes) {
       for (const registered of registry.get(operationName) ?? []) {
-        if (hashes.has(registered.documentHash)) continue;
+        if (hashes.has(registered.documentHash)) {
+          continue;
+        }
         if (
           entries.some(
             (entry) =>
               entry.operationName === operationName &&
               replayCompatibleFixtureResponse(registered.document, readFixture(entry.file), compatibilityEvidence),
           )
-        )
+        ) {
           continue;
+        }
         failures.push(
           `${operationName} is recorded, but the app can also send a different ${operationName} document from ` +
             `${registered.source} (${registered.documentHash.slice(0, 12)}) that no fixture holds. Send the recorded ` +
@@ -614,12 +645,16 @@ describe('the recorded screenshot fixtures', () => {
           candidate.documentHash === entry.documentHash ||
           replayCompatibleFixtureResponse(candidate.document, fixture, compatibilityEvidence),
       );
-      if (!current) continue; // already reported by the document-drift check above
+      if (!current) {
+        continue;
+      } // already reported by the document-drift check above
       const response = (replayCompatibleFixtureResponse(current.document, fixture, compatibilityEvidence)?.response ??
         fixture.response) as {
         data?: unknown;
       } | null;
-      if (!response || typeof response !== 'object' || response.data === undefined) continue;
+      if (!response || typeof response !== 'object' || response.data === undefined) {
+        continue;
+      }
       const variables = (fixture.variables ?? {}) as Record<string, unknown>;
       for (const path of checkSelectionCoverage(schema, parse(current.document), response.data, variables)) {
         failures.push(
@@ -660,7 +695,9 @@ describe('the recorded screenshot fixtures', () => {
         ownUserId: manifest.accountUserId,
         approvedTestUserIds: manifest.approvedTestUserIds,
       });
-      if (offenders.length === 0) continue;
+      if (offenders.length === 0) {
+        continue;
+      }
       // Capped: one "Everyone" feed fixture carries 21 of these, and a failure
       // message nobody can read is a failure message nobody acts on.
       const shown = offenders.slice(0, PII_OFFENDERS_SHOWN);
@@ -688,9 +725,14 @@ describe('native smoke request coverage', () => {
     function inspect(node: unknown): void {
       if (typeof node === 'string') {
         expect(node).not.toMatch(/X-Amz-(?:Signature|Credential)|X-Goog-(?:Signature|Credential)/i);
-        if (node.startsWith(assetOrigin)) references.push(new URL(node).pathname);
-      } else if (Array.isArray(node)) node.forEach(inspect);
-      else if (node && typeof node === 'object') Object.values(node).forEach(inspect);
+        if (node.startsWith(assetOrigin)) {
+          references.push(new URL(node).pathname);
+        }
+      } else if (Array.isArray(node)) {
+        node.forEach(inspect);
+      } else if (node && typeof node === 'object') {
+        Object.values(node).forEach(inspect);
+      }
     }
     for (const entry of manifest.graphql.filter((entry) => operations.has(entry.operationName))) {
       inspect(readFixture(entry.file).response);
@@ -730,7 +772,9 @@ describe('native smoke request coverage', () => {
   it.each(requests)('records the exact %s request made by the default navigation flow', (operationName, variables) => {
     expect(
       manifest.graphql.some((entry) => {
-        if (entry.operationName !== operationName) return false;
+        if (entry.operationName !== operationName) {
+          return false;
+        }
         return canonicalJson(readFixture(entry.file).variables) === canonicalJson(variables);
       }),
     ).toBe(true);
@@ -784,7 +828,9 @@ describe('BATCHED_OPERATIONS', () => {
         `${entry.file}: ${recordedItemCount} recorded item(s) but ${decomposedItemCount} landed under an id — ` +
           `responseIdField "${spec.responseIdField}" does not name the id on these items`,
       ).toBe(recordedItemCount);
-      if (decomposedItemCount > 0) fixturesThatDecomposedSomething += 1;
+      if (decomposedItemCount > 0) {
+        fixturesThatDecomposedSomething += 1;
+      }
 
       // Nothing is invented either: the map holds only ids the recording asked
       // for, never one conjured by a missing field.
@@ -815,7 +861,9 @@ function collectStringListPaths(value: unknown, path: string, found: Map<string,
     }
     return;
   }
-  if (typeof value !== 'object' || value === null) return;
+  if (typeof value !== 'object' || value === null) {
+    return;
+  }
   for (const [key, child] of Object.entries(value)) {
     collectStringListPaths(child, path ? `${path}.${key}` : key, found);
   }
@@ -846,11 +894,15 @@ describe('recorded id lists', () => {
   it('keys every operation recorded with varying string lists by membership', () => {
     const listsByOperationAndPath = new Map<string, Set<string>>();
     for (const entry of manifest.graphql) {
-      if (Object.hasOwn(BATCHED_OPERATIONS, entry.operationName)) continue;
+      if (Object.hasOwn(BATCHED_OPERATIONS, entry.operationName)) {
+        continue;
+      }
       const found = new Map<string, string[]>();
       collectStringListPaths(readFixture(entry.file).variables, '', found);
       for (const [path, list] of found) {
-        if (EXACT_KEYED_LIST_VARIABLES[entry.operationName]?.[path] !== undefined) continue;
+        if (EXACT_KEYED_LIST_VARIABLES[entry.operationName]?.[path] !== undefined) {
+          continue;
+        }
         const key = `${entry.operationName} variables.${path}`;
         const seen = listsByOperationAndPath.get(key) ?? new Set<string>();
         seen.add(canonicalJson(list));
@@ -920,8 +972,12 @@ describe('queries the capture flows can reach', () => {
     const recordedWallFeeds = manifest.graphql.filter((entry) => wallFeeds.has(entry.operationName));
     expect(recordedWallFeeds.length).toBeGreaterThan(0);
     const containsAuroraDisplay = (input: unknown): boolean => {
-      if (Array.isArray(input)) return input.some(containsAuroraDisplay);
-      if (!input || typeof input !== 'object') return false;
+      if (Array.isArray(input)) {
+        return input.some(containsAuroraDisplay);
+      }
+      if (!input || typeof input !== 'object') {
+        return false;
+      }
       const record = input as Record<string, unknown>;
       return record.source === 'aurora' || Object.values(record).some(containsAuroraDisplay);
     };

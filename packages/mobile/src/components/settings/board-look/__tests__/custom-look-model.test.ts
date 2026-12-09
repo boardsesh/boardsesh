@@ -140,7 +140,9 @@ describe('buildCustomLookModel — the board you are tuning', () => {
   it('hosts it full-bleed at the height it was given', () => {
     const row = buildCustomLookModel(makeInput({ preview: 'PREVIEW', previewHeight: 268 })).sections[0].rows[0];
     expect(row.kind).toBe('custom');
-    if (row.kind !== 'custom') return;
+    if (row.kind !== 'custom') {
+      return;
+    }
     expect(row.height).toBe(268);
     expect(row.fullBleed).toBe(true);
   });
@@ -165,7 +167,9 @@ describe('buildCustomLookModel — the reset', () => {
   it('is the quiet button, and fires only the board-look reset', () => {
     const onResetBoardLook = vi.fn();
     const row = findRow(makeInput({ onResetBoardLook }), 'resetBoardLook');
-    if (row?.kind !== 'button') throw new Error('no reset button');
+    if (row?.kind !== 'button') {
+      throw new Error('no reset button');
+    }
     expect(row.label).toBe('mobile.settings.boardLook.resetAll');
     expect(row.emphasis).toBe('subtle');
     row.onPress();

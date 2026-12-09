@@ -87,7 +87,9 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   View: (props: { children?: ReactNode } & Record<string, unknown>) => {
     // The row's accessible View is the only one carrying accessibilityActions.
-    if (props.accessibilityActions) a11y.props = props;
+    if (props.accessibilityActions) {
+      a11y.props = props;
+    }
     return createElement('div', null, props.children);
   },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -137,8 +139,12 @@ vi.mock('react-native-gesture-handler', () => {
       'onTouchesCancelled',
     ]) {
       builder[method] = (callback?: unknown) => {
-        if (track && method === 'onEnd') tracker.end = callback as typeof tracker.end;
-        if (track && method === 'onStart') tracker.start = callback as typeof tracker.start;
+        if (track && method === 'onEnd') {
+          tracker.end = callback as typeof tracker.end;
+        }
+        if (track && method === 'onStart') {
+          tracker.start = callback as typeof tracker.start;
+        }
         return builder;
       };
     }

@@ -7,9 +7,15 @@ export function getSearchRecoveryTokens(
   lockedDimensions: LockedDimensions,
 ): FilterToken[] {
   return tokens.filter((token) => {
-    if (token.key === 'sort' || token.key === 'otherAngles' || token.key === 'climbType') return false;
-    if (token.key === 'tall' && lockedDimensions.tall) return false;
-    if (token.key === 'wide' && lockedDimensions.wide) return false;
+    if (token.key === 'sort' || token.key === 'otherAngles' || token.key === 'climbType') {
+      return false;
+    }
+    if (token.key === 'tall' && lockedDimensions.tall) {
+      return false;
+    }
+    if (token.key === 'wide' && lockedDimensions.wide) {
+      return false;
+    }
     return true;
   });
 }

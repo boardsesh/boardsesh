@@ -62,7 +62,9 @@ export const ResetZoomButton = memo(function ResetZoomButton({ visible, onPress,
   useEffect(() => {
     let active = true;
     void hasUsedResetZoom().then((used) => {
-      if (active) setHintPending(!used);
+      if (active) {
+        setHintPending(!used);
+      }
     });
     return () => {
       active = false;

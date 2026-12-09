@@ -21,7 +21,9 @@ type BusyTimesProps = { report?: GymBusyTimes | null; timeZone?: string; scope: 
 
 function Detail({ cell }: { cell: GymBusyTimesCell | undefined }) {
   const { systemColors } = useTheme();
-  if (!cell) return null;
+  if (!cell) {
+    return null;
+  }
   return (
     <View style={styles.details}>
       <Text variant="subheadline" accessibilityLiveRegion="polite">
@@ -257,8 +259,12 @@ export function GymBusyTimesCard({ report, timeZone, scope }: BusyTimesProps) {
     [report, timeZone, locale, t],
   );
   const [remembered, setRemembered] = useState<GymBusyTimesSelection | null>(null);
-  if (scope && remembered?.scope !== scope) setRemembered(defaultGymBusyTimesSelection(scope));
-  if (!model || !remembered || remembered.scope !== scope) return null;
+  if (scope && remembered?.scope !== scope) {
+    setRemembered(defaultGymBusyTimesSelection(scope));
+  }
+  if (!model || !remembered || remembered.scope !== scope) {
+    return null;
+  }
   const update = (patch: Partial<GymBusyTimesSelection>) =>
     setRemembered((current) => (current && current.scope === scope ? { ...current, ...patch } : current));
   const hasCalendar = report?.status === 'ready' || report?.status === 'historyUnavailable';

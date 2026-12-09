@@ -70,7 +70,9 @@ export function resolvePickBulb({
         : null;
     return gymBoard ? { kind: 'putOnBoard', gymBoardName: gymBoardButtonName(gymBoard, gymBoards) } : NONE;
   }
-  if (linked && wallClimbUuid !== null && wallClimbUuid === pick.item.climb.uuid) return LIT;
+  if (linked && wallClimbUuid !== null && wallClimbUuid === pick.item.climb.uuid) {
+    return LIT;
+  }
   return PUT_ON_BOARD;
 }
 

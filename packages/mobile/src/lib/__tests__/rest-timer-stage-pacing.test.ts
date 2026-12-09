@@ -144,7 +144,9 @@ describe('resolveStageRestPacing', () => {
   });
 
   it('leaves the rep count off every stage but a 4x4', () => {
-    for (const uuid of ['l1', 'e1']) expect(stageFor(uuid, { repsLogged: 3 })).not.toHaveProperty('reps');
+    for (const uuid of ['l1', 'e1']) {
+      expect(stageFor(uuid, { repsLogged: 3 })).not.toHaveProperty('reps');
+    }
     expect(stageFor('l1', { repsLogged: 3 })).toMatchObject({ targetSeconds: 180, closesSet: false });
   });
 
@@ -194,7 +196,9 @@ describe('isCoolDown on the stage pacing', () => {
 
   it('is display only: it never makes a pacing change, so the timer is not re-anchored', () => {
     const coolDown = stageFor('c1', { queue: COOL_DOWN_QUEUE, run: COOL_DOWN_RUN });
-    if (!coolDown) throw new Error('the cool-down is paced');
+    if (!coolDown) {
+      throw new Error('the cool-down is paced');
+    }
     const { isCoolDown: _dropped, ...asWarmUp } = coolDown;
     expect(sameStagePacing(coolDown, asWarmUp)).toBe(true);
     expect(planRestTimerPacingTransition(effective(asWarmUp), effective(coolDown))).toBe('none');
@@ -216,7 +220,9 @@ describe('sameStagePacing', () => {
     expect(sameStagePacing(stageFor('a'), stageFor('a', { repsLogged: 1 }))).toBe(false);
     expect(sameStagePacing(stageFor('a', { repsLogged: 1 }), stageFor('a', { repsLogged: 2 }))).toBe(false);
     const a = stageFor('a');
-    if (!a) throw new Error('a is paced');
+    if (!a) {
+      throw new Error('a is paced');
+    }
     expect(
       sameStagePacing(a, {
         ...a,
@@ -293,8 +299,12 @@ describe('planRestTimerPacingTransition', () => {
     // climber already logged on this climb.
     const RESTAGED: WorkoutRun = {
       stages: RUN.stages.map((runStage) => {
-        if (runStage.id === 'stage-4x4') return { ...runStage, itemUuids: ['a'] };
-        if (runStage.id === 'stage-limit') return { ...runStage, itemUuids: ['b', 'l1'] };
+        if (runStage.id === 'stage-4x4') {
+          return { ...runStage, itemUuids: ['a'] };
+        }
+        if (runStage.id === 'stage-limit') {
+          return { ...runStage, itemUuids: ['b', 'l1'] };
+        }
         return runStage;
       }),
     };

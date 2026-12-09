@@ -22,7 +22,9 @@ function button(input: AccountModelInput, key: string): MoreButtonRow {
   const row = buildAccountModel(input)
     .sections.flatMap((section) => section.rows)
     .find((candidate) => candidate.key === key);
-  if (!row || row.kind !== 'button') throw new Error(`no button ${key}`);
+  if (!row || row.kind !== 'button') {
+    throw new Error(`no button ${key}`);
+  }
   return row;
 }
 
@@ -43,7 +45,9 @@ describe('buildAccountModel', () => {
     const yourData = model.sections.find((section) => section.key === 'yourData');
     expect(yourData?.title).toBe('settings:privacy.yourData');
     const exportRow = yourData?.rows[0];
-    if (exportRow?.kind !== 'nav') throw new Error('exportData is not a nav row');
+    if (exportRow?.kind !== 'nav') {
+      throw new Error('exportData is not a nav row');
+    }
     expect(exportRow.label).toBe('settings:export.title');
     expect(exportRow.icon).toBe('export');
   });
@@ -98,7 +102,9 @@ describe('buildAccountModel', () => {
     const [profile, yourData] = buildAccountModel(input).sections;
     const editProfile = profile.rows[0];
     const exportData = yourData.rows[0];
-    if (editProfile.kind !== 'nav' || exportData.kind !== 'nav') throw new Error('expected nav rows');
+    if (editProfile.kind !== 'nav' || exportData.kind !== 'nav') {
+      throw new Error('expected nav rows');
+    }
     editProfile.onPress();
     exportData.onPress();
     expect(input.onExportData).toHaveBeenCalledOnce();

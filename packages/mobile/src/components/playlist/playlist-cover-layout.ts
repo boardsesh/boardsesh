@@ -28,7 +28,9 @@ export function coverRenderBox(board: CoverRenderBoard, areaWidth: number, areaH
     setIds: parseSetIds(board.setIds),
   });
   const contained = computeContainedBoardSize(areaWidth, areaHeight, aspectRatio);
-  if (!contained) return null;
+  if (!contained) {
+    return null;
+  }
   return { width: Math.floor(contained.width), height: Math.floor(contained.height) };
 }
 

@@ -47,7 +47,9 @@ export function useSprayWallThumbnail({
   // wall from SQLite. Online reads keep the known UUID capability instead of
   // going through the enumerable layout lookup.
   useEffect(() => {
-    if (offline && draftVersionId === null) ensureSprayWallLoaded(layoutId);
+    if (offline && draftVersionId === null) {
+      ensureSprayWallLoaded(layoutId);
+    }
   }, [offline, draftVersionId, layoutId, registryToken]);
   const query = useQuery({
     queryKey: ['sprayWallThumbnail', wallUuid, layoutId, privacyGeneration, viewerGeneration, draftVersionId],
@@ -59,8 +61,9 @@ export function useSprayWallThumbnail({
       });
       // An old request must not retain private signatures after withdrawal or
       // an account change, even in its now-unused React Query cache entry.
-      if (privacyGeneration !== sprayPrivacyGeneration(layoutId) || viewerGeneration !== sprayWallViewerGeneration())
+      if (privacyGeneration !== sprayPrivacyGeneration(layoutId) || viewerGeneration !== sprayWallViewerGeneration()) {
         return { sprayWall: null };
+      }
       return response;
     },
     staleTime: SIGNATURE_REFRESH_MS,
@@ -93,7 +96,9 @@ export function useSprayWallThumbnail({
   const aspectRatio = validPhoto ? photo.width! / photo.height! : null;
 
   useEffect(() => {
-    if (!sourceKey || !photoUrl || !expiresAt || aspectRatio === null) return;
+    if (!sourceKey || !photoUrl || !expiresAt || aspectRatio === null) {
+      return;
+    }
     let live = true;
     void ensureSprayPhotoCached({ layoutId, versionId }, { url: photoUrl, expiresAt })
       .catch(() => null)
@@ -104,15 +109,18 @@ export function useSprayWallThumbnail({
           uri &&
           privacyGeneration === sprayPrivacyGeneration(layoutId) &&
           viewerGeneration === sprayWallViewerGeneration()
-        )
+        ) {
           setResolved({ key: sourceKey, photo: { uri, aspectRatio } });
+        }
       });
     return () => {
       live = false;
     };
   }, [sourceKey, layoutId, versionId, photoUrl, expiresAt, aspectRatio, privacyGeneration, viewerGeneration]);
 
-  if (sourceKey && resolved?.key === sourceKey) return resolved.photo;
+  if (sourceKey && resolved?.key === sourceKey) {
+    return resolved.photo;
+  }
   // Only an offline, UUID-matched registration can substitute for a missing
   // query answer. A live authority answer of null must never show cached art.
   if (offline && query.data === undefined) {
@@ -126,7 +134,9 @@ export function useSprayWallThumbnail({
       registered.photoHeight > 0
     ) {
       const uri = cachedPhotoUri(tryGetSprayPhotoPathSync({ layoutId, versionId: registered.versionId }));
-      if (uri?.startsWith('file://')) return { uri, aspectRatio: registered.photoWidth / registered.photoHeight };
+      if (uri?.startsWith('file://')) {
+        return { uri, aspectRatio: registered.photoWidth / registered.photoHeight };
+      }
     }
   }
   return null;

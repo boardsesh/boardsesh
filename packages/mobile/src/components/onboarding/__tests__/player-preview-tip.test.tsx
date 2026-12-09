@@ -22,7 +22,9 @@ const drive = vi.hoisted(() => {
     current: null as Drive,
     set(next: Drive) {
       store.current = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -82,7 +84,9 @@ vi.mock('react-i18next', () => ({
           (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
           commonCatalog,
         );
-      if (typeof found !== 'string') return key;
+      if (typeof found !== 'string') {
+        return key;
+      }
       return found.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(values?.[name] ?? ''));
     },
   }),
@@ -182,7 +186,9 @@ describe('PlayerPreviewTip', () => {
   it('draws the real wall button, frosted and driving, in this climb’s colours', () => {
     renderTip();
     const sample = recorded.wallButton.at(-1);
-    if (!sample) throw new Error('The sample button never rendered');
+    if (!sample) {
+      throw new Error('The sample button never rendered');
+    }
     const model = sample.model as ReturnType<typeof buildDrivingSampleModel>;
     expect(model.labelKey).toBe('youAreDriving');
     expect(wallControlUsesFrost(model)).toBe(true);

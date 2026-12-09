@@ -9,7 +9,11 @@ export function isUsableRssi(rssi: number | null | undefined): rssi is number {
 }
 
 export function classifyRssiStrength(rssi: number): RssiStrength {
-  if (rssi > -60) return 'strong';
-  if (rssi > -80) return 'good';
+  if (rssi > -60) {
+    return 'strong';
+  }
+  if (rssi > -80) {
+    return 'good';
+  }
   return 'weak';
 }

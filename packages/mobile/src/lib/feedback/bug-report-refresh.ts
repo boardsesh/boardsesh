@@ -21,11 +21,15 @@ export function createBugReportRefresh(client: QueryClient, accountId: string) {
         return pendingRequest ? [pendingRequest] : [];
       });
     await Promise.allSettled(pending);
-    if (!disposed) await client.invalidateQueries(filters, { cancelRefetch: false });
+    if (!disposed) {
+      await client.invalidateQueries(filters, { cancelRefetch: false });
+    }
   };
 
   const schedule = () => {
-    if (disposed || refreshing || timer !== undefined) return;
+    if (disposed || refreshing || timer !== undefined) {
+      return;
+    }
     timer = setTimeout(() => {
       timer = undefined;
       void flush();
@@ -48,19 +52,28 @@ export function createBugReportRefresh(client: QueryClient, accountId: string) {
     refreshAccount = false;
     await Promise.allSettled(filters.map(refreshQuery));
     refreshing = false;
-    if (!disposed && (refreshAccount || reportIds.size > 0)) schedule();
+    if (!disposed && (refreshAccount || reportIds.size > 0)) {
+      schedule();
+    }
   };
 
   return {
     refresh: (reportId?: string) => {
-      if (disposed) return;
-      if (reportId) reportIds.add(reportId);
-      else refreshAccount = true;
+      if (disposed) {
+        return;
+      }
+      if (reportId) {
+        reportIds.add(reportId);
+      } else {
+        refreshAccount = true;
+      }
       schedule();
     },
     dispose: () => {
       disposed = true;
-      if (timer !== undefined) clearTimeout(timer);
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
       reportIds.clear();
     },
   };

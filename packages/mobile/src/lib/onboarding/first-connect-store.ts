@@ -70,9 +70,13 @@ let writeChain: Promise<void> = Promise.resolve();
 /** A patch that changes nothing publishes nothing, so no subscriber re-renders for it. */
 function publish(next: Partial<FirstConnectSnapshot>): void {
   const fields = Object.keys(next) as Array<keyof FirstConnectSnapshot>;
-  if (!fields.some((field) => snapshot[field] !== next[field])) return;
+  if (!fields.some((field) => snapshot[field] !== next[field])) {
+    return;
+  }
   snapshot = { ...snapshot, ...next };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function isFiniteOrNull(value: unknown): value is number | null {
@@ -84,7 +88,9 @@ function isStringList(value: unknown): value is string[] {
 }
 
 function isDeviceState(value: unknown): value is FirstConnectDeviceState {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const record = value as Record<string, unknown>;
   return (
     isFiniteOrNull(record.connectedAt) &&
@@ -96,7 +102,9 @@ function isDeviceState(value: unknown): value is FirstConnectDeviceState {
 }
 
 function isStoredEnrolment(value: unknown): value is StoredEnrolment {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const record = value as Record<string, unknown>;
   return (
     isConnectStepArm(record.arm) &&
@@ -126,7 +134,9 @@ function persist(key: string, value: unknown): Promise<void> {
  */
 async function readOrSeedDevice(): Promise<FirstConnectDeviceState> {
   const stored = await getPreference<unknown>(DEVICE_STORAGE_KEY);
-  if (isDeviceState(stored)) return stored;
+  if (isDeviceState(stored)) {
+    return stored;
+  }
   let remembered = false;
   try {
     remembered = (await getStoredLastConnectedBoard()) !== null;
@@ -149,7 +159,9 @@ export async function loadFirstConnectDevice(): Promise<FirstConnectDeviceState>
   if (!deviceLoad) {
     deviceLoad = readOrSeedDevice().then(
       (device) => {
-        if (snapshot.device === null) publish({ device });
+        if (snapshot.device === null) {
+          publish({ device });
+        }
         return device;
       },
       (error: unknown) => {
@@ -175,7 +187,9 @@ async function updateDevice(
   }
   const current = snapshot.device ?? before;
   const next = change(current);
-  if (next === null || next === current) return current;
+  if (next === null || next === current) {
+    return current;
+  }
   publish({ device: next });
   // The in-memory state already moved, so this launch behaves either way; a
   // failed write only costs the next launch this change.
@@ -184,7 +198,9 @@ async function updateDevice(
 }
 
 function appendCapped(list: readonly string[], entry: string): string[] {
-  if (list.includes(entry)) return [...list];
+  if (list.includes(entry)) {
+    return [...list];
+  }
   return [...list, entry].slice(-MAX_STORED_ENTRIES);
 }
 
@@ -239,16 +255,22 @@ export async function resetFirstConnectDeviceForQa(): Promise<void> {
 
 /** "Not now" on the card: gone for this launch, back on the next (within its two). */
 export function dismissFirstConnectCardForLaunch(): void {
-  if (snapshot.cardDismissedThisLaunch) return;
+  if (snapshot.cardDismissedThisLaunch) {
+    return;
+  }
   publish({ cardDismissedThisLaunch: true });
 }
 
 async function readEnrolments(): Promise<StoredEnrolments> {
   const stored = await getPreference<unknown>(ENROLMENTS_STORAGE_KEY);
-  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return {};
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
+    return {};
+  }
   const valid: StoredEnrolments = {};
   for (const [userId, entry] of Object.entries(stored as Record<string, unknown>)) {
-    if (isStoredEnrolment(entry)) valid[userId] = entry;
+    if (isStoredEnrolment(entry)) {
+      valid[userId] = entry;
+    }
   }
   return valid;
 }
@@ -277,17 +299,23 @@ export async function writeConnectStepEnrolment(enrolment: ConnectStepEnrolment)
       });
   }
   await persist(ENROLMENTS_STORAGE_KEY, next);
-  if (snapshot.userId === userId) publish({ enrolment });
+  if (snapshot.userId === userId) {
+    publish({ enrolment });
+  }
 }
 
 /** Drops the account's enrolment (a forced arm the QA override no longer asks for). */
 export async function dropConnectStepEnrolment(userId: string): Promise<void> {
   const enrolments = await readEnrolments();
-  if (!(userId in enrolments)) return;
+  if (!(userId in enrolments)) {
+    return;
+  }
   const next = { ...enrolments };
   delete next[userId];
   await persist(ENROLMENTS_STORAGE_KEY, next);
-  if (snapshot.userId === userId) publish({ enrolment: null });
+  if (snapshot.userId === userId) {
+    publish({ enrolment: null });
+  }
 }
 
 /**
@@ -296,9 +324,13 @@ export async function dropConnectStepEnrolment(userId: string): Promise<void> {
  * Resolves with the enrolment it published.
  */
 export async function bindFirstConnectAccount(userId: string | null): Promise<ConnectStepEnrolment | null> {
-  if (snapshot.userId !== userId) publish({ userId, enrolment: null });
+  if (snapshot.userId !== userId) {
+    publish({ userId, enrolment: null });
+  }
   void loadFirstConnectDevice().catch(reportError);
-  if (userId === null) return null;
+  if (userId === null) {
+    return null;
+  }
   let enrolment: ConnectStepEnrolment | null = null;
   try {
     enrolment = await readConnectStepEnrolment(userId);
@@ -307,9 +339,13 @@ export async function bindFirstConnectAccount(userId: string | null): Promise<Co
     return null;
   }
   // A later bind (an account switch mid-read) wins.
-  if (snapshot.userId !== userId) return null;
+  if (snapshot.userId !== userId) {
+    return null;
+  }
   // An enrolment written while this read was in flight is already published.
-  if (snapshot.enrolment === null) publish({ enrolment });
+  if (snapshot.enrolment === null) {
+    publish({ enrolment });
+  }
   return snapshot.enrolment;
 }
 
@@ -351,9 +387,13 @@ export function useFirstConnectSelector<Selected extends boolean | string | numb
 
 /** Test-only: back to a fresh process. */
 export function resetFirstConnectStoreForTests(): void {
-  if (process.env.NODE_ENV !== 'test') return;
+  if (process.env.NODE_ENV !== 'test') {
+    return;
+  }
   snapshot = INITIAL_SNAPSHOT;
   deviceLoad = null;
   writeChain = Promise.resolve();
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }

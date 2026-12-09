@@ -48,7 +48,9 @@ function CardMaterial({
 }: CardProps) {
   const { m3 } = useTheme();
   const handlePress = () => {
-    if (haptic) hapticLight();
+    if (haptic) {
+      hapticLight();
+    }
     onPress?.();
   };
 
@@ -88,7 +90,9 @@ function CardGlass({
   const { systemColors } = useTheme();
 
   const handlePress = () => {
-    if (haptic) hapticLight();
+    if (haptic) {
+      hapticLight();
+    }
     onPress?.();
   };
 

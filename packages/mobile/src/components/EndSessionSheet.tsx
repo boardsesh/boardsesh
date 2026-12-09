@@ -77,7 +77,9 @@ export function EndSessionSheet({
   const latestDefaultModeRef = useRef(defaultMode);
   latestDefaultModeRef.current = defaultMode;
   useEffect(() => {
-    if (visible && !wasVisibleRef.current) setMode(latestDefaultModeRef.current);
+    if (visible && !wasVisibleRef.current) {
+      setMode(latestDefaultModeRef.current);
+    }
     wasVisibleRef.current = visible;
   }, [visible]);
 
@@ -87,7 +89,9 @@ export function EndSessionSheet({
   // The bar's actions have no disabled state of their own, so they go inert
   // while either exit is in flight, as the old buttons did.
   const handleKeepClimbing = useCallback(() => {
-    if (!busy) onDismiss();
+    if (!busy) {
+      onDismiss();
+    }
   }, [busy, onDismiss]);
 
   return (

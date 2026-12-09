@@ -59,7 +59,9 @@ describe('downloadProgressSubject', () => {
       { phase: 'deletions', currentTable: null, documentsProcessed: 12 },
       { phase: 'user_data', currentTable: 'boardsesh_ticks', documentsProcessed: 40 },
     ];
-    for (const frame of sharedFrames) expect(downloadProgressSubject(frame)).toEqual({ kind: 'shared' });
+    for (const frame of sharedFrames) {
+      expect(downloadProgressSubject(frame)).toEqual({ kind: 'shared' });
+    }
   });
 
   it('reads every terminal frame as idle, failed and interrupted included', () => {

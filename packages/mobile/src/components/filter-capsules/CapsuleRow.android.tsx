@@ -101,8 +101,9 @@ function CapsuleChip({
   borders: CapsuleChipBorders;
   errorColor: string;
 }) {
-  if (capsule.kind === 'menu')
+  if (capsule.kind === 'menu') {
     return <MenuCapsuleChip capsule={capsule} colors={colors} borders={borders} errorColor={errorColor} />;
+  }
   return (
     <ActionChip
       label={capsule.label}

@@ -302,9 +302,13 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
   // paused view is not a choice, and resuming puts back the sort already stored.
   const committedSortKeyRef = useRef(`${initialSort.sortBy}|${initialSort.sortOrder}`);
   useEffect(() => {
-    if (session.pausedSort) return;
+    if (session.pausedSort) {
+      return;
+    }
     const sortKey = `${session.sort.sortBy}|${session.sort.sortOrder}`;
-    if (sortKey === committedSortKeyRef.current) return;
+    if (sortKey === committedSortKeyRef.current) {
+      return;
+    }
     committedSortKeyRef.current = sortKey;
     optionsRef.current.onSortCommit?.(session.sort);
   }, [session.sort, session.pausedSort]);
@@ -345,14 +349,18 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
     beforeOpenPopover: hideFilters,
   });
   const openFilters = useCallback(() => {
-    if (disabledRef.current) return;
+    if (disabledRef.current) {
+      return;
+    }
     dismissPopover();
     openLiveFilters();
   }, [openLiveFilters, dismissPopover]);
 
   // Edit mode (or anything else that disables the list) shuts the sheet and the popover.
   useEffect(() => {
-    if (!disabled) return;
+    if (!disabled) {
+      return;
+    }
     hideFilters();
     dismissPopover();
   }, [disabled, hideFilters, dismissPopover]);
@@ -444,8 +452,12 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
     const hiddenKinds = new Set<FilterChipKind>(
       activeBoardAvailable ? hiddenChips : [...activeBoardOnlyChips, ...hiddenChips],
     );
-    if (isSprayWall) hiddenKinds.add('climbType');
-    if (!boardFitAvailable) hiddenKinds.add('boardFit');
+    if (isSprayWall) {
+      hiddenKinds.add('climbType');
+    }
+    if (!boardFitAvailable) {
+      hiddenKinds.add('boardFit');
+    }
     return hiddenKinds.size === 0 ? storedPins : storedPins.filter((kind) => !hiddenKinds.has(kind));
   }, [activeBoardAvailable, storedPins, activeBoardOnlyChips, hiddenChips, isSprayWall, boardFitAvailable]);
   const filterTokens = useMemo(
@@ -488,9 +500,13 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
     const chipBackedTokenKeys = new Set<string>(pinned.flatMap((kind) => chipKindToTokenKeys(kind)));
     const receipt: FilterToken[] = [];
     const nameToken = buildNameFilterToken(session.name, t, handleClearName);
-    if (nameToken) receipt.push(nameToken);
+    if (nameToken) {
+      receipt.push(nameToken);
+    }
     for (const filterToken of filterTokens) {
-      if (!chipBackedTokenKeys.has(filterToken.key)) receipt.push(filterToken);
+      if (!chipBackedTokenKeys.has(filterToken.key)) {
+        receipt.push(filterToken);
+      }
     }
     if (boardFit && !chipBackedTokenKeys.has('boardFit')) {
       receipt.push({ key: 'boardFit', label: t('mobile.filter.boardFit.label'), clear: handleToggleBoardFit });
@@ -602,7 +618,9 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
     return {
       isPinned: (kind: FilterChipKind) => isListKind(kind) && isPinned(kind),
       togglePin: (kind: FilterChipKind) => {
-        if (isListKind(kind)) togglePin(kind);
+        if (isListKind(kind)) {
+          togglePin(kind);
+        }
       },
       pinnable,
     };

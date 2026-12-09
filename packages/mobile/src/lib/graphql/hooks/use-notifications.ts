@@ -128,7 +128,9 @@ type ActorPage = { users: unknown[]; hasMore: boolean };
  * bottom.
  */
 export function nextActorsOffset(lastPage: ActorPage, allPages: ActorPage[]): number | undefined {
-  if (!lastPage.hasMore || lastPage.users.length === 0) return undefined;
+  if (!lastPage.hasMore || lastPage.users.length === 0) {
+    return undefined;
+  }
   return allPages.reduce((total, page) => total + page.users.length, 0);
 }
 
@@ -294,7 +296,9 @@ export function useAnswerFollowRequest() {
       answer: FollowRequestAnswer;
     }) => {
       const requesterId = notification.entityId ?? notification.actors[0]?.id;
-      if (!requesterId) throw new Error('A follow request row has no requester.');
+      if (!requesterId) {
+        throw new Error('A follow request row has no requester.');
+      }
       await getHttpClient().request(answer === 'approve' ? APPROVE_FOLLOW_REQUEST : DECLINE_FOLLOW_REQUEST, {
         userId: requesterId,
       });
@@ -347,9 +351,13 @@ export function useAnswerFollowRequest() {
 export function boardAccessAnswerVariables(
   notification: GroupedNotification,
 ): { kind: 'board'; resourceId: string; userId: string } | null {
-  if (notification.type !== 'board_access_requested') return null;
+  if (notification.type !== 'board_access_requested') {
+    return null;
+  }
   const requesterId = notification.actors[0]?.id;
-  if (notification.actorCount !== 1 || !requesterId || !notification.entityId) return null;
+  if (notification.actorCount !== 1 || !requesterId || !notification.entityId) {
+    return null;
+  }
   return { kind: 'board', resourceId: notification.entityId, userId: requesterId };
 }
 
@@ -374,7 +382,9 @@ export function useAnswerBoardAccessRequest() {
       answer: FollowRequestAnswer;
     }) => {
       const variables = boardAccessAnswerVariables(notification);
-      if (!variables) throw new Error('A board access row names no single climber.');
+      if (!variables) {
+        throw new Error('A board access row names no single climber.');
+      }
       await getHttpClient().request(
         answer === 'approve' ? APPROVE_RESOURCE_ACCESS : DECLINE_RESOURCE_ACCESS,
         variables,

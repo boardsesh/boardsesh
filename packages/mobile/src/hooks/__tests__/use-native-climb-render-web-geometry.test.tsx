@@ -136,7 +136,9 @@ describe('web Aura geometry recovery', () => {
     // would pass this suite with the bug in place.
     nativeModule.renderHoldsOverlay.mockImplementation((_configJson, cacheKey) => {
       const alreadyDrawn = webOverlayStore.get(cacheKey);
-      if (alreadyDrawn) return Promise.resolve(alreadyDrawn);
+      if (alreadyDrawn) {
+        return Promise.resolve(alreadyDrawn);
+      }
       renderIndex += 1;
       const objectUrl = `blob:overlay-${renderIndex}`;
       webOverlayStore.set(cacheKey, objectUrl);

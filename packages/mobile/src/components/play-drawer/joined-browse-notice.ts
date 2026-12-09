@@ -39,11 +39,15 @@ export const JOINED_BROWSE_NOTICE_LEDGER_CAP = 100;
  * {@link claimSoloBrowseNotice} for the other half.
  */
 export function claimJoinedBrowseNotice(sessionId: string | null): boolean {
-  if (!sessionId || noticedSessionIds.has(sessionId)) return false;
+  if (!sessionId || noticedSessionIds.has(sessionId)) {
+    return false;
+  }
   if (noticedSessionIds.size >= JOINED_BROWSE_NOTICE_LEDGER_CAP) {
     // Sets iterate in insertion order, so the first key is the oldest claim.
     const oldest = noticedSessionIds.values().next().value;
-    if (oldest !== undefined) noticedSessionIds.delete(oldest);
+    if (oldest !== undefined) {
+      noticedSessionIds.delete(oldest);
+    }
   }
   noticedSessionIds.add(sessionId);
   return true;
@@ -60,7 +64,9 @@ export function claimJoinedBrowseNotice(sessionId: string | null): boolean {
  * exactly the card-everyone-remembers-instead-of-the-feature failure.
  */
 export function claimSoloBrowseNotice(): boolean {
-  if (getSetting('browseNoticeSeen')) return false;
+  if (getSetting('browseNoticeSeen')) {
+    return false;
+  }
   setSetting('browseNoticeSeen', true);
   return true;
 }

@@ -25,8 +25,12 @@ const reduceTransparency = vi.hoisted(() => ({ value: false }));
 /** Flattens the nested style arrays RN accepts into one object. */
 const flattenStyle = vi.hoisted(() => {
   const flatten = (style: unknown): Record<string, unknown> => {
-    if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
-    if (style && typeof style === 'object') return style as Record<string, unknown>;
+    if (Array.isArray(style)) {
+      return Object.assign({}, ...style.map(flatten));
+    }
+    if (style && typeof style === 'object') {
+      return style as Record<string, unknown>;
+    }
     return {};
   };
   return flatten;

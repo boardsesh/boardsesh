@@ -93,6 +93,7 @@ export default defineConfig({
       typeCheck: true,
     },
     rules: {
+      curly: ['error', 'all'],
       // Catch unmemoized React context values (the inline `value={{ ... }}`
       // anti-pattern that re-renders every consumer). Warn repo-wide so the
       // pre-existing web/test violations don't fail CI; promoted to `error` for

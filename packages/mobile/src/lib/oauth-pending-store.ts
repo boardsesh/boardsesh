@@ -13,7 +13,9 @@ export type OAuthPendingMarker = {
 };
 
 function isOAuthPendingMarker(candidate: unknown): candidate is OAuthPendingMarker {
-  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) return false;
+  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
+    return false;
+  }
   const marker = candidate as Record<string, unknown>;
   return (
     typeof marker.attemptId === 'string' &&
@@ -34,7 +36,9 @@ export function setOAuthPending(marker: OAuthPendingMarker): Promise<void> {
  * confirmed. Storage failures are analytics-only and must never block login.
  */
 export async function consumeFreshOAuthPending(attemptId: string): Promise<OAuthPendingMarker | null> {
-  if (!WEB_OAUTH_ATTEMPT_ID_PATTERN.test(attemptId)) return null;
+  if (!WEB_OAUTH_ATTEMPT_ID_PATTERN.test(attemptId)) {
+    return null;
+  }
   const storageKey = `${OAUTH_PENDING_KEY_PREFIX}${attemptId}`;
   let stored: unknown;
   try {
@@ -42,7 +46,9 @@ export async function consumeFreshOAuthPending(attemptId: string): Promise<OAuth
   } catch {
     return null;
   }
-  if (stored === null) return null;
+  if (stored === null) {
+    return null;
+  }
 
   try {
     await removePreference(storageKey);
@@ -51,7 +57,9 @@ export async function consumeFreshOAuthPending(attemptId: string): Promise<OAuth
     // turn a completed OAuth login into an auth failure.
   }
 
-  if (!isOAuthPendingMarker(stored) || stored.attemptId !== attemptId) return null;
+  if (!isOAuthPendingMarker(stored) || stored.attemptId !== attemptId) {
+    return null;
+  }
   const age = Date.now() - stored.attemptedAt;
   return age >= 0 && age <= OAUTH_PENDING_MAX_AGE_MS ? stored : null;
 }

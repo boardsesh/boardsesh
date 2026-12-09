@@ -11,7 +11,9 @@ import { deleteSecureValue, readSecureValue, writeSecureValue } from '../secure-
 export const secureStorePreferences: KeyValueStorage = {
   async get<T>(key: string): Promise<T | null> {
     const raw = await readSecureValue(key);
-    if (raw === null) return null;
+    if (raw === null) {
+      return null;
+    }
     try {
       return JSON.parse(raw) as T;
     } catch {

@@ -43,11 +43,15 @@ type WeekActivityRow = {
  * session and a send; it just cannot be the week's hardest or a record.
  */
 export async function readActivityTicksLocal(db: SqlExecutor, viewerId: string): Promise<ActivityTick[] | null> {
-  if (!(await canServeLocalUserData(db, viewerId))) return null;
+  if (!(await canServeLocalUserData(db, viewerId))) {
+    return null;
+  }
   const ownerUserId = await getLocalUserId(db);
   // Recheck after the asynchronous gate: a sign-out in between must not let the
   // next owner's rows answer.
-  if (ownerUserId !== viewerId) return null;
+  if (ownerUserId !== viewerId) {
+    return null;
+  }
   const rows = await db.getAllAsync<WeekActivityRow>(
     `SELECT t.climb_uuid, t.board_type, t.angle, t.status, t.attempt_count, t.climbed_at,
        COALESCE(t.difficulty, CAST(ROUND(s.display_difficulty) AS INTEGER)) AS difficulty,
@@ -65,7 +69,9 @@ export async function readActivityTicksLocal(db: SqlExecutor, viewerId: string):
     [ownerUserId],
   );
   // Do not publish a batch read across a wipe or a re-stamp.
-  if (!(await canServeLocalUserData(db, viewerId))) return null;
+  if (!(await canServeLocalUserData(db, viewerId))) {
+    return null;
+  }
   return rows.map((row) => ({
     climbUuid: row.climb_uuid,
     boardType: row.board_type,

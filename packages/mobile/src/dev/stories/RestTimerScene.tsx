@@ -45,7 +45,9 @@ export function RestTimerScene({
   const [lockScreen, setLockScreen] = useState(true);
   const [elapsed, setElapsed] = useState(40);
   const display = { ...timerDisplay((target ?? 120) - elapsed, target ?? 120), isRunning: running };
-  if (!running) display.phase = 'paused';
+  if (!running) {
+    display.phase = 'paused';
+  }
   const close = () => setVisible(false);
   return (
     <RestTimerSheetView

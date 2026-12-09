@@ -109,7 +109,9 @@ import { TimersSettingsScreen } from '../TimersSettingsScreen';
 
 function row<T>(key: string, kind: string): T {
   const found = captured.model?.sections.flatMap((section) => section.rows).find((candidate) => candidate.key === key);
-  if (found?.kind !== kind) throw new Error(`no ${kind} row ${key}`);
+  if (found?.kind !== kind) {
+    throw new Error(`no ${kind} row ${key}`);
+  }
   return found as T;
 }
 

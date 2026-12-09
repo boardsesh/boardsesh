@@ -43,7 +43,9 @@ afterEach(async () => {
 });
 beforeEach(() => {
   state.params = { board: 'moonboard-2024', server: 'http://localhost:4812', shot: 'one', end: undefined };
-  for (const method of Object.values(state.native)) method.mockReset().mockResolvedValue(undefined);
+  for (const method of Object.values(state.native)) {
+    method.mockReset().mockResolvedValue(undefined);
+  }
   state.native.isAvailable.mockResolvedValue({ available: true });
   state.backgrounds.mockReset().mockResolvedValue({ paths: ['/bundled/moonboard-thumb.webp'], missingCount: 0 });
   vi.spyOn(console, 'log').mockImplementation(() => {});

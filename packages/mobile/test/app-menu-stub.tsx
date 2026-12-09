@@ -48,7 +48,9 @@ export function AppMenu(props: AppMenuProps) {
             // position (indices address actions) but never reports a selection.
             disabled={action.disabled}
             onPress={() => {
-              if (action.disabled) return;
+              if (action.disabled) {
+                return;
+              }
               onSelectIndex(index);
             }}
           >

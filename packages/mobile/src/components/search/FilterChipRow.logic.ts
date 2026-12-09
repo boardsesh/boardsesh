@@ -111,8 +111,12 @@ export function isProgressFilter(value: string): value is ProgressFilter {
  * Matches the filter sheet's wording so chip, token, and sheet never diverge.
  */
 export function popularityChipLabel(bucket: number | undefined, t: TFunction<'climbs'>): string {
-  if (bucket == null) return t('mobile.filter.anyAscents');
-  if (bucket === 2) return t('mobile.filter.established2plus');
+  if (bucket == null) {
+    return t('mobile.filter.anyAscents');
+  }
+  if (bucket === 2) {
+    return t('mobile.filter.established2plus');
+  }
   return `${formatMinAscentsFilterCount(bucket)}+`;
 }
 

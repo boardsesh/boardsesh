@@ -37,10 +37,14 @@ const REFUSAL_BY_CODE: Record<string, ClimbEditRefusal> = {
  * itself) and off a raw graphql-request error alike.
  */
 export function climbEditRefusal(error: unknown): ClimbEditRefusal | null {
-  if (!error || typeof error !== 'object') return null;
+  if (!error || typeof error !== 'object') {
+    return null;
+  }
   const lifted = (error as { extensions?: { code?: unknown } | null }).extensions?.code;
   const code = typeof lifted === 'string' ? lifted : extractGraphqlCode(error);
-  if (!code || !Object.hasOwn(REFUSAL_BY_CODE, code)) return null;
+  if (!code || !Object.hasOwn(REFUSAL_BY_CODE, code)) {
+    return null;
+  }
   return REFUSAL_BY_CODE[code];
 }
 

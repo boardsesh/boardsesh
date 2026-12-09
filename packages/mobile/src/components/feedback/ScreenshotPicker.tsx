@@ -49,7 +49,9 @@ export function ScreenshotPicker({ uris, onChange, disabled = false }: Screensho
         // We compress ourselves below; ask the picker for the full-quality file.
         quality: 1,
       });
-      if (result.canceled) return;
+      if (result.canceled) {
+        return;
+      }
       const compressed = await Promise.all(
         result.assets.slice(0, remaining).map((asset) =>
           compressPickedImage(asset.uri, asset.width, asset.height, {

@@ -40,7 +40,9 @@ vi.mock('react-native-gesture-handler', async () => {
       // Lay the strip out once, after its chips have reported theirs.
       const laidOutRef = useRef(false);
       useEffect(() => {
-        if (laidOutRef.current) return;
+        if (laidOutRef.current) {
+          return;
+        }
         laidOutRef.current = true;
         onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width: RAIL_WIDTH, height: 52 } } });
       }, [onLayout]);
@@ -76,7 +78,9 @@ vi.mock('../../grade/GradeChip', async () => {
     }) => {
       const laidOutRef = useRef(false);
       useEffect(() => {
-        if (laidOutRef.current) return;
+        if (laidOutRef.current) {
+          return;
+        }
         laidOutRef.current = true;
         onLayout?.({ nativeEvent: { layout: { x: strip.chipX[label] ?? 0, y: 0, width: CHIP_WIDTH, height: 44 } } });
       }, [label, onLayout]);

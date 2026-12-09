@@ -21,7 +21,9 @@ export function useReduceTransparency(): boolean {
     let mounted = true;
 
     void AccessibilityInfo.isReduceTransparencyEnabled().then((enabled) => {
-      if (mounted) setReduceTransparency(enabled);
+      if (mounted) {
+        setReduceTransparency(enabled);
+      }
     });
 
     const subscription = AccessibilityInfo.addEventListener('reduceTransparencyChanged', (enabled) =>

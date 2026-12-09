@@ -72,8 +72,11 @@ describe('/boards/gym-picker', () => {
   ] as const)('hands back %s', (_label, kind) => {
     const { picks, stop } = listen();
     render(createElement(BoardGymPicker));
-    if (kind === 'none') state.gymStep?.picker?.onPickNone();
-    else state.gymStep?.onAddGym(null);
+    if (kind === 'none') {
+      state.gymStep?.picker?.onPickNone();
+    } else {
+      state.gymStep?.onAddGym(null);
+    }
     expect(picks).toEqual([{ kind }]);
     expect(routerMock.back).toHaveBeenCalledOnce();
     stop();

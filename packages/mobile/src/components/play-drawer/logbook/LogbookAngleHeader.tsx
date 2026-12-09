@@ -32,7 +32,9 @@ export const LogbookAngleHeader = memo(function LogbookAngleHeader({
   const { systemColors } = useTheme();
 
   const parts: string[] = [];
-  if (isBoardAngle) parts.push(t('mobile.logbook.angleBoardIsHere'));
+  if (isBoardAngle) {
+    parts.push(t('mobile.logbook.angleBoardIsHere'));
+  }
   if (showStory) {
     // Segments pluralize individually; the TEMPLATES own word order and joining
     // so a locale can rearrange the clauses.

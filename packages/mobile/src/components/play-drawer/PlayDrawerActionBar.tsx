@@ -266,8 +266,12 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
     typeof layout.secondaryRow === 'string'
       ? 0
       : layout.secondaryRow.filter((item) => {
-          if (item === 'angle') return onOpenAngleSelector != null && currentAngle != null;
-          if (item === 'share') return onShare != null;
+          if (item === 'angle') {
+            return onOpenAngleSelector != null && currentAngle != null;
+          }
+          if (item === 'share') {
+            return onShare != null;
+          }
           return true;
         }).length;
   const wallControlSpansRow = secondaryItemsDrawn === 1;
@@ -751,7 +755,9 @@ function TickButton({ ascentCount, onPress, onLongPress, accessibilityLabel }: T
   const { systemColors } = useTheme();
   const tickColor = useVariantValue({ liquidGlass: systemColors.label, material: systemColors.secondaryLabel });
   const handleLongPress = useCallback(() => {
-    if (!onLongPress) return;
+    if (!onLongPress) {
+      return;
+    }
     hapticMedium();
     onLongPress();
   }, [onLongPress]);

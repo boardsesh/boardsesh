@@ -30,6 +30,8 @@ const LABEL_SIDE_PADDING = 2;
  */
 export function estimateLabelWidth(text: string, labelScale = 1): number {
   let ems = 0;
-  for (const glyph of text) ems += NARROW_GLYPH_WIDTH_EM[glyph] ?? GLYPH_WIDTH_EM;
+  for (const glyph of text) {
+    ems += NARROW_GLYPH_WIDTH_EM[glyph] ?? GLYPH_WIDTH_EM;
+  }
   return Math.ceil(ems * CHART_LABEL_FONT_SIZE * labelScale) + LABEL_SIDE_PADDING * 2;
 }

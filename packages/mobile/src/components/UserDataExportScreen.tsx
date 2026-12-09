@@ -108,20 +108,28 @@ function AccountUserDataExportScreen({ userId }: { userId: string }) {
   );
   const selectBoard = useCallback((boardKey: string) => {
     const nextBoard = BOARD_DISPLAY_ORDER.find((boardName) => boardName === boardKey);
-    if (!nextBoard || actionInFlight.current) return;
+    if (!nextBoard || actionInFlight.current) {
+      return;
+    }
     setBoardType(nextBoard);
     setFormat('boardsesh');
     setActionError(null);
   }, []);
   const selectFormat = useCallback((formatKey: string) => {
-    if (actionInFlight.current) return;
-    if (formatKey !== 'boardsesh' && formatKey !== 'aurora') return;
+    if (actionInFlight.current) {
+      return;
+    }
+    if (formatKey !== 'boardsesh' && formatKey !== 'aurora') {
+      return;
+    }
     setFormat(formatKey);
     setActionError(null);
   }, []);
 
   async function requestExport() {
-    if (actionInFlight.current || isOffline) return;
+    if (actionInFlight.current || isOffline) {
+      return;
+    }
     actionInFlight.current = true;
     setPreparingAction(true);
     setActionError(null);
@@ -134,10 +142,14 @@ function AccountUserDataExportScreen({ userId }: { userId: string }) {
         const summary = database ? await getOutboxSummary(database) : null;
         unsyncedCount = (summary?.pendingCount ?? 0) + (summary?.deadLetterCount ?? 0);
       } catch {
-        if (isAuthCredentialGenerationCurrent(credentialGeneration)) setActionError('outbox');
+        if (isAuthCredentialGenerationCurrent(credentialGeneration)) {
+          setActionError('outbox');
+        }
         return;
       }
-      if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return;
+      if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+        return;
+      }
       if (unsyncedCount > 0) {
         const exportSynced = await confirm({
           title: t('export.unsyncedTitle'),
@@ -145,11 +157,15 @@ function AccountUserDataExportScreen({ userId }: { userId: string }) {
           confirmLabel: t('export.exportSynced'),
           cancelLabel: t('export.waitForSync'),
         });
-        if (!exportSynced || !isAuthCredentialGenerationCurrent(credentialGeneration)) return;
+        if (!exportSynced || !isAuthCredentialGenerationCurrent(credentialGeneration)) {
+          return;
+        }
       }
       await requestMutation.mutateAsync();
     } catch (error) {
-      if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return;
+      if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+        return;
+      }
       setActionError(
         error instanceof UserDataExportActionError && error.reason === 'offline'
           ? 'offline'
@@ -164,14 +180,18 @@ function AccountUserDataExportScreen({ userId }: { userId: string }) {
   }
 
   async function downloadExport() {
-    if (actionInFlight.current || isOffline || !exportStatus || !selectedFile) return;
+    if (actionInFlight.current || isOffline || !exportStatus || !selectedFile) {
+      return;
+    }
     actionInFlight.current = true;
     setActionError(null);
     const credentialGeneration = captureAuthCredentialGeneration();
     try {
       await downloadMutation.mutateAsync({ period: exportStatus.period, format });
     } catch (error) {
-      if (!isAuthCredentialGenerationCurrent(credentialGeneration)) return;
+      if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
+        return;
+      }
       if (error instanceof UserDataExportActionError) {
         switch (error.reason) {
           case 'session_changed':

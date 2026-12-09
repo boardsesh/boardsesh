@@ -116,7 +116,9 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
   }, [climbs, renderBoard]);
 
   const editRowHeight = useMemo(() => {
-    if (!editMode) return undefined;
+    if (!editMode) {
+      return undefined;
+    }
     const rowShapes: ClimbRowReorderRow[] = [];
     for (const climb of climbs) {
       const resolved = resolvedRowsByClimbUuid.get(climb.uuid);
@@ -142,7 +144,9 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
   const progressTargets = useMemo<ClimbProgressTarget[]>(() => {
     const targets: ClimbProgressTarget[] = [];
     for (const [climbUuid, row] of resolvedRowsByClimbUuid) {
-      if (row.kind === 'renderable') targets.push({ boardName: row.renderBoard.boardName as BoardName, climbUuid });
+      if (row.kind === 'renderable') {
+        targets.push({ boardName: row.renderBoard.boardName as BoardName, climbUuid });
+      }
     }
     return targets;
   }, [resolvedRowsByClimbUuid]);
@@ -152,7 +156,9 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
   const handleOpenActions = useCallback(
     (tapped: SchemaClimb) => {
       const resolved = resolvedRowsByClimbUuid.get(tapped.uuid);
-      if (!resolved || resolved.kind !== 'renderable') return;
+      if (!resolved || resolved.kind !== 'renderable') {
+        return;
+      }
       const { boardName, layoutId, sizeId, setIds, angle } = resolved.renderBoard;
       return getClimbActions(tapped, { boardName, layoutId, sizeId, setIds, angle });
     },
@@ -161,7 +167,9 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
   const handleOpenPlaylist = useCallback(
     (climb: SchemaClimb, anchorPoint?: WindowAnchorPoint) => {
       const resolved = resolvedRowsByClimbUuid.get(climb.uuid);
-      if (!resolved || resolved.kind !== 'renderable') return;
+      if (!resolved || resolved.kind !== 'renderable') {
+        return;
+      }
       const { boardName, layoutId, sizeId, setIds, angle } = resolved.renderBoard;
       openAddToPlaylist(climb, { boardName, layoutId, sizeId, setIds, angle }, anchorPoint);
     },
@@ -171,7 +179,9 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
   const renderItem = useCallback(
     ({ item, index }: { item: Climb; index: number }) => {
       const resolvedRow = resolvedRowsByClimbUuid.get(item.uuid);
-      if (!resolvedRow) return null;
+      if (!resolvedRow) {
+        return null;
+      }
 
       if (resolvedRow.kind === 'unrenderable') {
         return (

@@ -12,13 +12,17 @@ function defaults(variant: BoardMotionVariant): ParamValues {
 
 function variant(id: string): BoardMotionVariant {
   const found = BOARD_MOTION_VARIANTS.find((candidate) => candidate.id === id);
-  if (!found) throw new Error(`no variant ${id}`);
+  if (!found) {
+    throw new Error(`no variant ${id}`);
+  }
   return found;
 }
 
 function driverOf(found: BoardMotionVariant, params: ParamValues): BoardTransitionDriver {
   const { driver } = found.createTransition(params);
-  if (!driver) throw new Error(`${found.id} has no driver`);
+  if (!driver) {
+    throw new Error(`${found.id} has no driver`);
+  }
   return driver;
 }
 

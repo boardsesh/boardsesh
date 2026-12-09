@@ -127,7 +127,9 @@ export function SprayWallLedSetupScreen({ wallUuid }: { wallUuid: string }) {
   const { isAuthenticated } = useAuth();
   const viewerId = useViewerUserId();
   const { t } = useTranslation('boards');
-  if (!isAuthenticated || !viewerId) return <Text>{t('sprayLedSetup.loading')}</Text>;
+  if (!isAuthenticated || !viewerId) {
+    return <Text>{t('sprayLedSetup.loading')}</Text>;
+  }
   return <SetupLoader key={`${wallUuid}:${viewerId}`} wallUuid={wallUuid} />;
 }
 
@@ -144,15 +146,18 @@ function SetupLoader({ wallUuid }: { wallUuid: string }) {
     setFailure(null);
     void (async () => {
       try {
-        if (attempt > 0)
+        if (attempt > 0) {
           await queryClient.invalidateQueries({
             queryKey: sprayWallPublishedRenderDataQueryKey(wallUuid, sprayWallViewerGeneration()),
           });
+        }
         const [payload, saved] = await Promise.all([
           fetchSprayWallRenderData(queryClient, wallUuid),
           loadSprayWallTnutLayout(wallUuid, { forEditing: true }),
         ]);
-        if (!active) return;
+        if (!active) {
+          return;
+        }
         // Any climber can light this wall; changing the setup follows Edit board.
         if (!payload?.wall.viewerCanEdit) {
           setFailure('access');
@@ -162,17 +167,21 @@ function SetupLoader({ wallUuid }: { wallUuid: string }) {
           layoutId: payload.wall.layoutId,
           versionId: payload.wall.currentVersion?.id,
         });
-        if (!source) throw new Error('Missing wall frame');
+        if (!source) {
+          throw new Error('Missing wall frame');
+        }
         const photoUri = cachedPhotoUri(
           await ensureSprayPhotoCached(
             { layoutId: source.layoutId, versionId: source.versionId },
             { url: source.photoUrl, expiresAt: source.photoExpiresAt },
           ),
         );
-        if (!photoUri) throw new Error('Missing wall photo');
+        if (!photoUri) {
+          throw new Error('Missing wall photo');
+        }
         // Include the frame and calibration: no stale coordinates after a photo/reset/anchor change.
         const photoKey = sprayLedPhotoKey(source);
-        if (active)
+        if (active) {
           setLoaded({
             source,
             photoUri,
@@ -180,15 +189,20 @@ function SetupLoader({ wallUuid }: { wallUuid: string }) {
             saved,
             holds: payload.holds.map(({ id, cx, cy, r, outline }) => ({ id, cx, cy, r, outline })),
           });
+        }
       } catch {
-        if (active) setFailure('load');
+        if (active) {
+          setFailure('load');
+        }
       }
     })();
     return () => {
       active = false;
     };
   }, [wallUuid, queryClient, attempt]);
-  if (loaded) return <SetupWizard wallUuid={wallUuid} loaded={loaded} />;
+  if (loaded) {
+    return <SetupWizard wallUuid={wallUuid} loaded={loaded} />;
+  }
   return (
     <View
       style={[
@@ -249,7 +263,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   const fullscreenSession = useRef<string | null>(null);
   useEffect(
     () => () => {
-      if (fullscreenSession.current) closeTnutCalibrationSession(fullscreenSession.current);
+      if (fullscreenSession.current) {
+        closeTnutCalibrationSession(fullscreenSession.current);
+      }
     },
     [],
   );
@@ -296,14 +312,18 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
     () =>
       // The save lands on the phone first, so this is the only place a failed upload shows up.
       subscribeSprayWallLedUploadOutcome((changedWallUuid, outcome) => {
-        if (changedWallUuid === wallUuid) setSaveFailed(outcome === 'failed');
+        if (changedWallUuid === wallUuid) {
+          setSaveFailed(outcome === 'failed');
+        }
       }),
     [wallUuid],
   );
   const [dragging, setDragging] = useState(false);
   const [mode, setMode] = useState<SprayPointMode | null>(null);
   useEffect(() => {
-    if (step === 'holes') setMode(null);
+    if (step === 'holes') {
+      setMode(null);
+    }
   }, [step]);
   const [history, setHistory] = useState<
     { layout: TnutLayout; ledSignature: string | null; ledBasis: TnutLayout | null }[]
@@ -392,7 +412,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   }
 
   function changeLayout(update: Partial<TnutLayout>) {
-    if (busy.current) return;
+    if (busy.current) {
+      return;
+    }
     setLayout((previous) => withUpdate(previous, update));
     setSaveFailed(false);
     setExpansionTooLarge(false);
@@ -401,23 +423,39 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   /** Next stays instant: the store queues each wall's writes, so the newest always lands last. */
   function saveWork(draft: TnutLayout) {
     pendingPattern.current = null;
-    if (persisted.current === draft) return;
+    if (persisted.current === draft) {
+      return;
+    }
     persisted.current = draft;
     setSaveFailed(false);
     saveSprayWallTnutLayout(wallUuid, draft).catch(() => {
-      if (persisted.current === draft) persisted.current = null;
-      if (mounted.current) setSaveFailed(true);
+      if (persisted.current === draft) {
+        persisted.current = null;
+      }
+      if (mounted.current) {
+        setSaveFailed(true);
+      }
     });
   }
 
   /** Untouched generated LEDs cost nothing to rebuild. Hand-placed ones and a cable path do. */
   function wouldDiscardHandWork() {
-    if (layout.wiring?.paths.length) return true;
+    if (layout.wiring?.paths.length) {
+      return true;
+    }
     // Rebuilding clears hand-made hold links too (the new LEDs reuse the old ids).
-    if (layout.holdLeds?.length || layout.holdAboveLeds?.length || layout.tnutLeds?.length) return true;
-    if (layout.ledGroups !== undefined) return true;
-    if (layout.ledStripes?.stripes.length) return true;
-    if (!layout.ledPositions) return false;
+    if (layout.holdLeds?.length || layout.holdAboveLeds?.length || layout.tnutLeds?.length) {
+      return true;
+    }
+    if (layout.ledGroups !== undefined) {
+      return true;
+    }
+    if (layout.ledStripes?.stripes.length) {
+      return true;
+    }
+    if (!layout.ledPositions) {
+      return false;
+    }
     const untouched = ledBasis.current ? generateLedPositions(ledBasis.current) : [];
     return !sameLedPositions(layout.ledPositions, untouched);
   }
@@ -434,7 +472,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   }
 
   function openFullscreen() {
-    if (!viewerId || dragging || busy.current || fullscreenSession.current) return;
+    if (!viewerId || dragging || busy.current || fullscreenSession.current) {
+      return;
+    }
     Keyboard.dismiss();
     const sessionId = createTnutCalibrationSession(
       {
@@ -460,34 +500,55 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   }
 
   function previousStep() {
-    if (busy.current) return;
+    if (busy.current) {
+      return;
+    }
     Keyboard.dismiss();
-    if (LED_WORK_STEPS.has(step)) saveWork(layout);
-    if (step === 'offset') setStep('pattern');
-    else if (step === 'align') setStep(layout.pattern === 'offset' ? 'offset' : 'pattern');
-    else if (step === 'holes') setStep(layout.pattern === 'custom' ? 'pattern' : 'align');
-    else if (step === 'led') setStep('holes');
-    else if (step === 'stripeConfig') setStep('led');
-    else if (step === 'ledPositions') setStep(layout.ledPlacement === 'stripe' ? 'stripeConfig' : 'led');
-    else if (step === 'holdLeds') setStep('ledPositions');
-    else if (step === 'holdAboveLeds') setStep('holdLeds');
-    else if (step === 'cablePattern') setStep(hasUpperLayer ? 'holdAboveLeds' : 'holdLeds');
-    else if (step === 'cableStart') setStep('cablePattern');
-    else if (step === 'initialSkip') setStep(direction === 'custom' ? 'cablePattern' : 'cableStart');
-    else if (step === 'wiring') {
+    if (LED_WORK_STEPS.has(step)) {
+      saveWork(layout);
+    }
+    if (step === 'offset') {
+      setStep('pattern');
+    } else if (step === 'align') {
+      setStep(layout.pattern === 'offset' ? 'offset' : 'pattern');
+    } else if (step === 'holes') {
+      setStep(layout.pattern === 'custom' ? 'pattern' : 'align');
+    } else if (step === 'led') {
+      setStep('holes');
+    } else if (step === 'stripeConfig') {
+      setStep('led');
+    } else if (step === 'ledPositions') {
+      setStep(layout.ledPlacement === 'stripe' ? 'stripeConfig' : 'led');
+    } else if (step === 'holdLeds') {
+      setStep('ledPositions');
+    } else if (step === 'holdAboveLeds') {
+      setStep('holdLeds');
+    } else if (step === 'cablePattern') {
+      setStep(hasUpperLayer ? 'holdAboveLeds' : 'holdLeds');
+    } else if (step === 'cableStart') {
+      setStep('cablePattern');
+    } else if (step === 'initialSkip') {
+      setStep(direction === 'custom' ? 'cablePattern' : 'cableStart');
+    } else if (step === 'wiring') {
       // Light and tap (and Undo) can change the cable's starting index. Read
       // the current wiring before showing its field again, so Next preserves it.
       setInitialSkipText(String(layout.wiring?.initialSkip ?? 0));
       setStep('initialSkip');
-    } else if (step === 'skips') setStep('wiring');
-    else if (step === 'lighting') setStep('skips');
-    else router.back();
+    } else if (step === 'skips') {
+      setStep('wiring');
+    } else if (step === 'lighting') {
+      setStep('skips');
+    } else {
+      router.back();
+    }
   }
 
   async function confirmAction(options: ConfirmOptions, action: () => void) {
     busy.current = true;
     try {
-      if ((await confirm(options)) && mounted.current) action();
+      if ((await confirm(options)) && mounted.current) {
+        action();
+      }
     } finally {
       busy.current = false;
     }
@@ -498,7 +559,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       leave();
       return;
     }
-    if (busy.current) return;
+    if (busy.current) {
+      return;
+    }
     if (step !== 'pattern') {
       previousStep();
       return;
@@ -520,7 +583,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   });
 
   async function next() {
-    if (busy.current) return;
+    if (busy.current) {
+      return;
+    }
     Keyboard.dismiss();
     if (step === 'pattern') {
       setStep(layout.pattern === 'offset' ? 'offset' : layout.pattern === 'grid' ? 'align' : 'holes');
@@ -531,7 +596,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       return;
     }
     if (step === 'align') {
-      if (!validCounts || !validCorners || layout.pattern === 'custom') return;
+      if (!validCounts || !validCorners || layout.pattern === 'custom') {
+        return;
+      }
       const nextLayout = { ...layout, rows: parsedRows, columns: parsedColumns };
       const signature = gridSignature(nextLayout);
       if (generatedSignature.current !== signature) {
@@ -544,7 +611,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       return;
     }
     if (step === 'led') {
-      if (!supportedLedPlacement) return;
+      if (!supportedLedPlacement) {
+        return;
+      }
       if (layout.ledPlacement === 'stripe') {
         setStep('stripeConfig');
         return;
@@ -618,7 +687,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       return;
     }
     if (step === 'stripeConfig') {
-      if (!supportedLedPlacement || layout.ledPlacement !== 'stripe' || !validStripeCount) return;
+      if (!supportedLedPlacement || layout.ledPlacement !== 'stripe' || !validStripeCount) {
+        return;
+      }
       const basis = stripeConfigBasis.current;
       const unchanged =
         layout.ledStripes &&
@@ -653,11 +724,15 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
           },
           apply,
         );
-      } else apply();
+      } else {
+        apply();
+      }
       return;
     }
     if (step === 'ledPositions') {
-      if (!layout.ledPositions?.length) return;
+      if (!layout.ledPositions?.length) {
+        return;
+      }
       saveWork(layout);
       // Holds are linked to LED positions before the cable: the links depend on
       // where the LEDs are, not on how the strip runs.
@@ -684,7 +759,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       return;
     }
     if (step === 'initialSkip') {
-      if (!validInitialSkip) return;
+      if (!validInitialSkip) {
+        return;
+      }
       const signature = wiringSignature(layout, direction, startCorner);
       const wiring =
         preserveWiring && layout.wiring
@@ -699,14 +776,20 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       return;
     }
     if (step === 'wiring' || step === 'skips') {
-      if (!layout.wiring || !layout.ledPositions?.length) return;
+      if (!layout.wiring || !layout.ledPositions?.length) {
+        return;
+      }
       saveWork(layout);
       setStep(step === 'wiring' ? 'skips' : 'lighting');
       return;
     }
     if (step === 'holes' || step === 'lighting') {
-      if (!layout.holes.length) return;
-      if (step === 'lighting' && (!layout.ledPositions?.length || !layout.wiring)) return;
+      if (!layout.holes.length) {
+        return;
+      }
+      if (step === 'lighting' && (!layout.ledPositions?.length || !layout.wiring)) {
+        return;
+      }
       if (step === 'holes' && ledBasis.current && generatedLeds.current !== ledSignature(layout)) {
         // Keep the saved hole and LED geometry in agreement if the wizard is
         // closed here. The next step saves them together once reconciled.
@@ -722,17 +805,22 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
         if (mounted.current) {
           setSaveFailed(false);
           setPhotoChanged(false);
-          if (step === 'holes') setStep('led');
-          else {
+          if (step === 'holes') {
+            setStep('led');
+          } else {
             finished.current = true;
             router.back();
           }
         }
       } catch {
-        if (mounted.current) setSaveFailed(true);
+        if (mounted.current) {
+          setSaveFailed(true);
+        }
       } finally {
         busy.current = false;
-        if (mounted.current) setSaving(false);
+        if (mounted.current) {
+          setSaving(false);
+        }
       }
       return;
     }
@@ -758,7 +846,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   });
 
   function updateHoles(holes: TnutPoint[], draft: TnutLayout = layout) {
-    if (busy.current) return;
+    if (busy.current) {
+      return;
+    }
     pendingPattern.current = null;
     const snapshot = { layout, ledSignature: generatedLeds.current, ledBasis: ledBasis.current };
     setHistory((previous) => [...previous.slice(-29), snapshot]);
@@ -768,7 +858,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   function tapHole(point: TnutPoint, width: number, height: number) {
     if (mode === 'remove') {
       const index = nearestPhotoPointIndex(layout.holes, point, width, height, 18);
-      if (index >= 0) updateHoles(layout.holes.filter((_, entry) => entry !== index));
+      if (index >= 0) {
+        updateHoles(layout.holes.filter((_, entry) => entry !== index));
+      }
     } else if (
       mode === 'add' &&
       layout.holes.length < MAX_TNUT_HOLES &&
@@ -779,7 +871,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   }
 
   function moveHole(start: TnutPoint, end: TnutPoint, width: number, height: number) {
-    if (mode !== 'move') return;
+    if (mode !== 'move') {
+      return;
+    }
     const index = nearestPhotoPointIndex(layout.holes, start, width, height, 22);
     const occupied = nearestPhotoPointIndex(layout.holes, end, width, height, 6);
     if (index >= 0 && (occupied < 0 || occupied === index)) {
@@ -801,7 +895,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
     canUndo: history.length > 0 && !saving,
     onUndo: () => {
       const previous = history.at(-1);
-      if (!previous || busy.current) return;
+      if (!previous || busy.current) {
+        return;
+      }
       changeLayout(previous.layout);
       generatedLeds.current = previous.ledSignature;
       ledBasis.current = previous.ledBasis;
@@ -992,7 +1088,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
               value={rowsText}
               onChange={(text) => {
                 setRowsText(text);
-                if (validCount(text)) changeLayout({ rows: Number(text) });
+                if (validCount(text)) {
+                  changeLayout({ rows: Number(text) });
+                }
               }}
             />
             <CountControl
@@ -1001,7 +1099,9 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
               value={columnsText}
               onChange={(text) => {
                 setColumnsText(text);
-                if (validCount(text, maxColumns)) changeLayout({ columns: Number(text) });
+                if (validCount(text, maxColumns)) {
+                  changeLayout({ columns: Number(text) });
+                }
               }}
             />
             {!validCounts ? (

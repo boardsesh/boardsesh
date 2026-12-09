@@ -118,12 +118,16 @@ export function useWallStateAnnouncer({
     const transition = transitionRef.current;
 
     const announcement = resolveWallStateAnnouncement({ previous, next: pillState, exit });
-    if (announcement === null) return;
+    if (announcement === null) {
+      return;
+    }
 
     const text = sentencesRef.current[announcement];
     const handle = setTimeout(() => {
       if (announcement === 'browse') {
-        if (suppressBrowseRef.current || previewFirstTransitionRef.current === transition) return;
+        if (suppressBrowseRef.current || previewFirstTransitionRef.current === transition) {
+          return;
+        }
         browseSpokenTransitionRef.current = transition;
       }
       AccessibilityInfo.announceForAccessibility(text);
@@ -134,7 +138,9 @@ export function useWallStateAnnouncer({
   // The preview-first line, once. Keyed on `previewFirstDue` alone: it turns
   // true when the card makes its first show and false once the line is spent.
   useEffect(() => {
-    if (!previewFirstDue) return;
+    if (!previewFirstDue) {
+      return;
+    }
     const transition = transitionRef.current;
     // The browse sentence or the browse notice already told this moment that the
     // wall stays put. A second sentence on top would be the same news twice.
@@ -148,19 +154,26 @@ export function useWallStateAnnouncer({
       spoken = true;
       consumePreviewFirstAnnouncement();
       const text = sentencesRef.current.previewFirst;
-      if (Platform.OS === 'android') setLiveRegionText(text);
-      else announceQueued(text);
+      if (Platform.OS === 'android') {
+        setLiveRegionText(text);
+      } else {
+        announceQueued(text);
+      }
     }, ANNOUNCE_DEBOUNCE_MS);
     return () => {
       clearTimeout(handle);
       // Cancelled before it spoke (the card stood down): the browse sentence of
       // this moment is free to speak again.
-      if (!spoken && previewFirstTransitionRef.current === transition) previewFirstTransitionRef.current = null;
+      if (!spoken && previewFirstTransitionRef.current === transition) {
+        previewFirstTransitionRef.current = null;
+      }
     };
   }, [previewFirstDue]);
 
   useEffect(() => {
-    if (liveRegionText === null) return;
+    if (liveRegionText === null) {
+      return;
+    }
     const handle = setTimeout(() => setLiveRegionText(null), LIVE_REGION_CLEAR_MS);
     return () => clearTimeout(handle);
   }, [liveRegionText]);

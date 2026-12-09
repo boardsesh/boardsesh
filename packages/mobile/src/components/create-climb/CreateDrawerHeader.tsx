@@ -73,7 +73,9 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
   const inputRef = useRef<NativeTextInput>(null);
 
   useEffect(() => {
-    if (focusSignal > 0) inputRef.current?.focus();
+    if (focusSignal > 0) {
+      inputRef.current?.focus();
+    }
   }, [focusSignal]);
 
   const counts = `${t('mobile.create.counts.start', { count: startingCount })} · ${t('mobile.create.counts.finish', {
@@ -91,7 +93,9 @@ export const CreateDrawerHeader = memo(function CreateDrawerHeader({
   const handleSelectOverflowIndex = useCallback(
     (index: number) => {
       const row = overflowRows[index];
-      if (!row || row.disabled) return;
+      if (!row || row.disabled) {
+        return;
+      }
       onSelectOverflowAction(row.action);
     },
     [overflowRows, onSelectOverflowAction],

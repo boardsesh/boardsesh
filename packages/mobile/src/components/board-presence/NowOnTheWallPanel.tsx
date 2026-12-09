@@ -149,7 +149,9 @@ function actionCacheKey(boardConfig: BoardConfig, climbUuid: string): string {
 }
 
 function boardConfigActionSignature(boardConfig: BoardConfig | null): string {
-  if (!boardConfig) return 'none';
+  if (!boardConfig) {
+    return 'none';
+  }
   return [boardConfig.boardName, boardConfig.layoutId, boardConfig.sizeId, boardConfig.setIds, boardConfig.angle].join(
     ':',
   );
@@ -159,7 +161,9 @@ function actionContextForPresenceClimb(
   boardConfig: BoardConfig | null,
   presenceClimb: BoardPresenceClimb,
 ): BoardSheetActionContext | null {
-  if (!boardConfig) return null;
+  if (!boardConfig) {
+    return null;
+  }
   const actionBoardConfig = actionBoardConfigForPresenceClimb(boardConfig, presenceClimb);
   return {
     actionBoardConfig,
@@ -169,18 +173,26 @@ function actionContextForPresenceClimb(
 
 function getActionClimbCacheEntry(cache: Map<string, Climb>, key: string): Climb | null {
   const cachedClimb = cache.get(key);
-  if (!cachedClimb) return null;
+  if (!cachedClimb) {
+    return null;
+  }
   cache.delete(key);
   cache.set(key, cachedClimb);
   return cachedClimb;
 }
 
 function setActionClimbCacheEntry(cache: Map<string, Climb>, key: string, climb: Climb): void {
-  if (cache.has(key)) cache.delete(key);
+  if (cache.has(key)) {
+    cache.delete(key);
+  }
   cache.set(key, climb);
-  if (cache.size <= ACTION_CLIMB_CACHE_LIMIT) return;
+  if (cache.size <= ACTION_CLIMB_CACHE_LIMIT) {
+    return;
+  }
   const oldestKey = cache.keys().next().value;
-  if (oldestKey !== undefined) cache.delete(oldestKey);
+  if (oldestKey !== undefined) {
+    cache.delete(oldestKey);
+  }
 }
 
 export type NowOnTheWallPanelProps = {
@@ -353,7 +365,9 @@ function NowOnTheWallPanelComponent(
   // Keep richer live entries and hide the current climb's durable copy.
   // Imported arrival sequences do not determine display chronology.
   const combinedHistory = useMemo(() => {
-    if (olderHistory.length === 0) return visibleHistory;
+    if (olderHistory.length === 0) {
+      return visibleHistory;
+    }
     const liveKeys = new Set(history.map(boardHistoryEntryKey));
     const dedupedOlder = olderHistory.filter((climb) => !liveKeys.has(boardHistoryEntryKey(climb)));
     return mergeBoardHistory(visibleHistory, dedupedOlder);
@@ -368,7 +382,9 @@ function NowOnTheWallPanelComponent(
     hasUserScrolledRef.current = true;
   }, []);
   const handleEndReached = useCallback(() => {
-    if (!hasUserScrolledRef.current) return;
+    if (!hasUserScrolledRef.current) {
+      return;
+    }
     loadOlder();
   }, [loadOlder]);
 
@@ -404,7 +420,9 @@ function NowOnTheWallPanelComponent(
   const setActionLoading = useCallback((cacheKey: string, loading: boolean) => {
     const pendingKeys = pendingActionKeysRef.current;
     if (loading) {
-      if (pendingKeys.has(cacheKey)) return;
+      if (pendingKeys.has(cacheKey)) {
+        return;
+      }
       pendingKeys.add(cacheKey);
     } else if (!pendingKeys.delete(cacheKey)) {
       return;
@@ -414,7 +432,9 @@ function NowOnTheWallPanelComponent(
 
   const clearPendingActionKeys = useCallback(() => {
     const pendingKeys = pendingActionKeysRef.current;
-    if (pendingKeys.size === 0) return;
+    if (pendingKeys.size === 0) {
+      return;
+    }
     pendingKeys.clear();
     setPendingActionKeys(new Set());
   }, []);
@@ -479,7 +499,9 @@ function NowOnTheWallPanelComponent(
       }
 
       const loadedClimb = await climbRequest;
-      if (!loadedClimb) return null;
+      if (!loadedClimb) {
+        return null;
+      }
       return {
         climb: withAuroraActionOrientation(loadedClimb, presenceClimb, climbMirrorReaderRef.current),
         queueItemUuid: presenceClimb.queueItemUuid ?? null,
@@ -524,7 +546,9 @@ function NowOnTheWallPanelComponent(
   });
 
   useEffect(() => {
-    if (!onOpenActions) return;
+    if (!onOpenActions) {
+      return;
+    }
     let cancelled = false;
     const metadataGeneration = actionGenerationRef.current;
     const missing = menuMetadataClimbs.flatMap((climb) => {
@@ -537,7 +561,9 @@ function NowOnTheWallPanelComponent(
     // fetches the climb on demand.
     void (async () => {
       for (let offset = 0; offset < missing.length; offset += MENU_METADATA_CONCURRENCY) {
-        if (cancelled || metadataGeneration !== actionGenerationRef.current) return;
+        if (cancelled || metadataGeneration !== actionGenerationRef.current) {
+          return;
+        }
         await Promise.all(
           missing
             .slice(offset, offset + MENU_METADATA_CONCURRENCY)
@@ -558,7 +584,9 @@ function NowOnTheWallPanelComponent(
         return;
       }
 
-      if (pendingActionKeysRef.current.has(actionContext.cacheKey)) return;
+      if (pendingActionKeysRef.current.has(actionContext.cacheKey)) {
+        return;
+      }
 
       const actionGeneration = actionGenerationRef.current;
       const actionBoardSignature = boardConfigSignatureRef.current;
@@ -600,7 +628,9 @@ function NowOnTheWallPanelComponent(
     const climbs: Array<{ climb: QueueClimb; occurrence: BoardPresenceClimb }> = [];
     const seenClimbUuids = new Set<string>();
     for (const presenceClimb of currentClimb ? [currentClimb, ...combinedHistory] : combinedHistory) {
-      if (!presenceClimb.frames || seenClimbUuids.has(presenceClimb.climbUuid)) continue;
+      if (!presenceClimb.frames || seenClimbUuids.has(presenceClimb.climbUuid)) {
+        continue;
+      }
       seenClimbUuids.add(presenceClimb.climbUuid);
       climbs.push({
         climb: boardPresenceClimbToClimb(presenceClimb, boardConfig?.angle),
@@ -617,7 +647,9 @@ function NowOnTheWallPanelComponent(
 
   const handleInteractiveClimbPress = useCallback(
     (presenceClimb: BoardPresenceClimb) => {
-      if (!onClimbPress) return;
+      if (!onClimbPress) {
+        return;
+      }
       runInteractiveAction(
         presenceClimb,
         (action) => {
@@ -653,7 +685,9 @@ function NowOnTheWallPanelComponent(
 
   const handleInteractivePlayNext = useCallback(
     (presenceClimb: BoardPresenceClimb) => {
-      if (!onPlayNext) return;
+      if (!onPlayNext) {
+        return;
+      }
       runInteractiveAction(presenceClimb, onPlayNext);
     },
     [onPlayNext, runInteractiveAction],
@@ -661,7 +695,9 @@ function NowOnTheWallPanelComponent(
 
   const handleInteractiveOpenPlaylist = useCallback(
     (presenceClimb: BoardPresenceClimb) => {
-      if (!onOpenPlaylist) return;
+      if (!onOpenPlaylist) {
+        return;
+      }
       runInteractiveAction(presenceClimb, onOpenPlaylist);
     },
     [onOpenPlaylist, runInteractiveAction],
@@ -679,9 +715,13 @@ function NowOnTheWallPanelComponent(
 
   const handleInteractiveOpenActions = useCallback(
     (presenceClimb: BoardPresenceClimb, loadedClimb?: Climb) => {
-      if (!onOpenActions) return null;
+      if (!onOpenActions) {
+        return null;
+      }
       const actionContext = getActionContext(presenceClimb);
-      if (!actionContext) return null;
+      if (!actionContext) {
+        return null;
+      }
       // Who set the climb (Edit, Delete, Report) needs the full climb, which the
       // panel loads for the hero and the visible rows. Until it lands, or when
       // that load failed, the menu reads the wall's own snapshot of the climb,
@@ -696,7 +736,9 @@ function NowOnTheWallPanelComponent(
         boardConfig: actionContext.actionBoardConfig,
         queueItemUuid: presenceClimb.queueItemUuid ?? null,
       });
-      if (!target) return null;
+      if (!target) {
+        return null;
+      }
       // The board is stamped when the row builds its menu, during render; the
       // generation only once an action is picked. The panel bumps the generation
       // on mount, after the first render's menus exist, so stamping it here
@@ -706,7 +748,9 @@ function NowOnTheWallPanelComponent(
       return {
         ...target,
         resolveClimb: async () => {
-          if (actionBoardSignature !== boardConfigSignatureRef.current) return null;
+          if (actionBoardSignature !== boardConfigSignatureRef.current) {
+            return null;
+          }
           const actionGeneration = actionGenerationRef.current;
           const action = await resolveAction(presenceClimb, actionContext);
           if (
@@ -715,7 +759,9 @@ function NowOnTheWallPanelComponent(
           ) {
             return null;
           }
-          if (!action) notifyActionFailed();
+          if (!action) {
+            notifyActionFailed();
+          }
           return action?.climb ?? null;
         },
       };
@@ -1273,7 +1319,9 @@ const NowOnTheWallHero = memo(function NowOnTheWallHeroInner({
     [boardConfig, climb],
   );
 
-  if (!climb || !renderClimb) return null;
+  if (!climb || !renderClimb) {
+    return null;
+  }
 
   return (
     <View style={[styles.hero, { backgroundColor: surfaceColor }]}>

@@ -141,10 +141,15 @@ export function SprayHoldLedStep({
   const lastLit = useRef('');
   useEffect(() => {
     const attemptKey = `${layer}:${selectionAttempt}:${indicesKey}`;
-    if (!available || selectionAttempt === 0 || attemptKey === lastLit.current) return;
+    if (!available || selectionAttempt === 0 || attemptKey === lastLit.current) {
+      return;
+    }
     lastLit.current = attemptKey;
-    if (indicesKey) void show(indicesKey.split(',').map(Number));
-    else void stop();
+    if (indicesKey) {
+      void show(indicesKey.split(',').map(Number));
+    } else {
+      void stop();
+    }
   }, [available, indicesKey, layer, selectionAttempt, show, stop]);
   const associations = useMemo<SprayLedAssociation[]>(() => {
     const targets =
@@ -184,10 +189,11 @@ export function SprayHoldLedStep({
     choose(null);
   }
   function editLink(ledIds: readonly string[]) {
-    if (selectedHoldId !== null)
+    if (selectedHoldId !== null) {
       commit(setSprayHoldLedSelection(layout, source.frame, holds, selectedHoldId, ledIds, layer));
-    else if (selectedNutIndex !== null)
+    } else if (selectedNutIndex !== null) {
       commit(setTnutLedLink(beforeNutEdit(selectedNutIndex), selectedNutIndex, ledIds, layer));
+    }
   }
   function beforeNutEdit(holeIndex: number) {
     return prepareSprayNutLedEdit(layout, source.frame, holds, holeIndex, layer);
@@ -237,7 +243,9 @@ export function SprayHoldLedStep({
           .map(({ id }) => pairsById.get(id)?.[0] ?? id),
       ),
     ];
-    if (!order.length) return;
+    if (!order.length) {
+      return;
+    }
     const after = order.indexOf(freeUnitId ?? '');
     choose(null);
     setFreeUnitId(order[(after + 1) % order.length]);
@@ -248,18 +256,24 @@ export function SprayHoldLedStep({
         .filter((hold) => unmappedHoldIds.includes(hold.id))
         .sort((first, second) => first.cy - second.cy || first.cx - second.cx)
         .map((hold) => hold.id);
-      if (order.length) choose({ holdId: order[(order.indexOf(selectedHoldId ?? -1) + 1) % order.length] });
+      if (order.length) {
+        choose({ holdId: order[(order.indexOf(selectedHoldId ?? -1) + 1) % order.length] });
+      }
     } else {
       const order = [...unmappedNutIndices].sort(
         (first, second) =>
           layout.holes[first].y - layout.holes[second].y || layout.holes[first].x - layout.holes[second].x,
       );
-      if (order.length) choose({ holeIndex: order[(order.indexOf(selectedNutIndex ?? -1) + 1) % order.length] });
+      if (order.length) {
+        choose({ holeIndex: order[(order.indexOf(selectedNutIndex ?? -1) + 1) % order.length] });
+      }
     }
   }
   function undo() {
     const previous = history.at(-1);
-    if (!previous) return;
+    if (!previous) {
+      return;
+    }
     setHistory((entries) => entries.slice(0, -1));
     onChange({
       holdLeds: previous.holdLeds ?? [],
@@ -268,9 +282,11 @@ export function SprayHoldLedStep({
     });
   }
   function resetLink() {
-    if (selectedHoldId !== null) commit(clearSprayHoldLedSelection(layout, source.frame, holds, selectedHoldId, layer));
-    else if (selectedNutIndex !== null)
+    if (selectedHoldId !== null) {
+      commit(clearSprayHoldLedSelection(layout, source.frame, holds, selectedHoldId, layer));
+    } else if (selectedNutIndex !== null) {
       commit(clearTnutLedLink(beforeNutEdit(selectedNutIndex), selectedNutIndex, layer));
+    }
   }
   const nextLabel = target === 'holds' ? t('sprayLedSetup.holdLedsNextUnmapped') : t('sprayLedSetup.holdLedsNextTnut');
   const chooseLabel =

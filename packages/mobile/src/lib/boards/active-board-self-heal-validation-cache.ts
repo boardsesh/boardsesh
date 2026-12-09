@@ -25,7 +25,9 @@ export function isActiveBoardSelfHealValidationEpochCurrent(expectedEpoch: numbe
 export function markInitiallyValidatedActiveBoardUuid(boardUuid: string, expectedEpoch: number): void {
   // A validation started for the previous account may finish after sign-out.
   // Never let that stale completion repopulate the next account's cache.
-  if (!isActiveBoardSelfHealValidationEpochCurrent(expectedEpoch)) return;
+  if (!isActiveBoardSelfHealValidationEpochCurrent(expectedEpoch)) {
+    return;
+  }
   initiallyValidatedUuids.add(boardUuid);
 }
 

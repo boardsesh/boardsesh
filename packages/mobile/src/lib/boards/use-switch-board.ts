@@ -116,8 +116,12 @@ export function useSwitchBoard({
       // A "switch" to the board you are already on must not report success: the
       // prompt that sent you here would clear as though something happened, and
       // nothing did.
-      if (currentBoard && target.uuid === currentBoard.uuid) return 'noop';
-      if (switchInFlightRef.current) return 'noop';
+      if (currentBoard && target.uuid === currentBoard.uuid) {
+        return 'noop';
+      }
+      if (switchInFlightRef.current) {
+        return 'noop';
+      }
       switchInFlightRef.current = true;
 
       try {
@@ -140,7 +144,9 @@ export function useSwitchBoard({
 
         // Resolving the remembered angle can wait for pending storage writes.
         // A board picked or cleared during that wait owns the newer intent.
-        if (selectionGeneration !== getActiveBoardWriteGeneration()) return reportFailure('superseded');
+        if (selectionGeneration !== getActiveBoardWriteGeneration()) {
+          return reportFailure('superseded');
+        }
 
         let accepted: boolean;
         try {
@@ -152,7 +158,9 @@ export function useSwitchBoard({
         // A newer write took over before this one committed (a crew roster's
         // angle-follow, a credential change). The board never changed, so the
         // crew must not hear about it and a connect waiting on it must not wait.
-        if (!accepted) return reportFailure('superseded');
+        if (!accepted) {
+          return reportFailure('superseded');
+        }
 
         onSwitched?.(target);
 
@@ -175,7 +183,9 @@ export function useSwitchBoard({
         // climber just walked away from.
         broadcastBoardPath?.({ ...target, angle });
 
-        if (!isLocalOnly) void adoptFoundBoard({ ...target, angle });
+        if (!isLocalOnly) {
+          void adoptFoundBoard({ ...target, angle });
+        }
 
         return 'switched';
       } finally {

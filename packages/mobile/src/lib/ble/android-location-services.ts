@@ -23,7 +23,9 @@ import { Linking, Platform } from 'react-native';
  * troubleshooting copy rather than asserting either state.
  */
 export async function getAndroidLocationServicesState(): Promise<boolean | null> {
-  if (Platform.OS !== 'android') return null;
+  if (Platform.OS !== 'android') {
+    return null;
+  }
 
   try {
     const Location = await import('expo-location');
@@ -47,7 +49,9 @@ export async function getAndroidLocationServicesState(): Promise<boolean | null>
  * this without a try/catch of its own.
  */
 export async function promptEnableAndroidLocationServices(): Promise<boolean> {
-  if (Platform.OS !== 'android') return false;
+  if (Platform.OS !== 'android') {
+    return false;
+  }
 
   try {
     const Location = await import('expo-location');

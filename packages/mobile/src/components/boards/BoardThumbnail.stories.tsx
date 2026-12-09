@@ -45,8 +45,12 @@ function CatalogueThumbnail({
   );
   const onArtReadinessChange = useCallback(
     (readiness: BoardArtReadiness) => {
-      if (readiness === 'ready') onDisplayed(artKey(fixture, size));
-      if (readiness === 'failed') onError(new Error(`Board art failed for ${fixture}`));
+      if (readiness === 'ready') {
+        onDisplayed(artKey(fixture, size));
+      }
+      if (readiness === 'failed') {
+        onError(new Error(`Board art failed for ${fixture}`));
+      }
     },
     [fixture, size, onDisplayed, onError],
   );
@@ -65,7 +69,9 @@ function SprayPhotoThumbnail({
 }) {
   const geometry = STORY_BOARDS[SPRAY_FIXTURE].spray;
   const onReady = useCallback(() => onDisplayed(artKey(SPRAY_FIXTURE, size)), [onDisplayed, size]);
-  if (!geometry) throw new Error('The spray story fixture has no geometry');
+  if (!geometry) {
+    throw new Error('The spray story fixture has no geometry');
+  }
   return (
     <BoardThumbnailView
       size={size}

@@ -821,7 +821,9 @@ describe('computeBottomChromeMetrics', () => {
       for (const measuredTabContentInsetBottom of MEASURED_AXIS) {
         for (const inputs of allInputs()) {
           const metrics = computeBottomChromeMetrics({ ...inputs, measuredTabContentInsetBottom });
-          if (!metrics.jsQueueToolbarVisible) continue;
+          if (!metrics.jsQueueToolbarVisible) {
+            continue;
+          }
           if (metrics.preSessionFooterBottom < metrics.jsQueueReserve) {
             unreserved.push({ inputs, footer: metrics.preSessionFooterBottom, reserve: metrics.jsQueueReserve });
           }
@@ -856,7 +858,9 @@ describe('computeBottomChromeMetrics', () => {
       const misanchored = [];
       for (const measuredTabContentInsetBottom of MEASURED_AXIS) {
         for (const inputs of allInputs()) {
-          if (!inputs.usesNativeTabBar || !inputs.insideTabs || inputs.usesSidebar) continue;
+          if (!inputs.usesNativeTabBar || !inputs.insideTabs || inputs.usesSidebar) {
+            continue;
+          }
           const metrics = computeBottomChromeMetrics({ ...inputs, measuredTabContentInsetBottom });
           const reconstruction =
             inputs.insetsBottom +
@@ -883,7 +887,9 @@ describe('computeBottomChromeMetrics', () => {
     it('produces identical metrics for every measured value off the native-overlay path', () => {
       const leaked = [];
       for (const inputs of allInputs()) {
-        if (inputs.usesNativeTabBar && inputs.insideTabs && !inputs.usesSidebar) continue;
+        if (inputs.usesNativeTabBar && inputs.insideTabs && !inputs.usesSidebar) {
+          continue;
+        }
         const baseline = computeBottomChromeMetrics({ ...inputs, measuredTabContentInsetBottom: null });
         for (const measuredTabContentInsetBottom of MEASURED_AXIS) {
           const metrics = computeBottomChromeMetrics({ ...inputs, measuredTabContentInsetBottom });

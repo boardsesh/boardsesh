@@ -56,7 +56,9 @@ function declaredScreens(source: string): DeclaredScreen[] {
     const end = openings[position + 1] ?? code.indexOf('</Stack>', start);
     const element = code.slice(start, end === -1 ? undefined : end);
     const name = /\bname="([^"]+)"/.exec(element)?.[1];
-    if (!name) return;
+    if (!name) {
+      return;
+    }
     // A conditional presentation (`cond ? 'fullScreenModal' : 'modal'`) is read
     // by its first branch: every branch the app writes is a modal kind.
     const presentation = /\bpresentation:\s*(?:[^,{}]*?\?\s*)?'([A-Za-z]+)'/.exec(element)?.[1] ?? null;
@@ -78,7 +80,9 @@ function resolveRouteFile(layoutDirectory: URL, routeName: string): URL | null {
     // Route names carry literal brackets (`join/[sessionId]`), which a URL
     // would percent-encode: resolve on the filesystem path instead.
     const path = `${fileURLToPath(layoutDirectory)}${candidate}`;
-    if (existsSync(path)) return new URL(`file://${path}`);
+    if (existsSync(path)) {
+      return new URL(`file://${path}`);
+    }
   }
   return null;
 }
@@ -128,7 +132,9 @@ describe('root modal routes and the launch update gate', () => {
       routeFile,
       `app/_layout.tsx declares the modal route "${name}" but no app/${name}.tsx, app/${name}/_layout.tsx or app/${name}/index.tsx exists; update this guard's route resolution`,
     ).not.toBeNull();
-    if (routeFile === null) return;
+    if (routeFile === null) {
+      return;
+    }
 
     expect(
       isHeldUntilLaunchReady(routeFile),
@@ -208,7 +214,9 @@ describe('modal routes declared in nested layouts', () => {
       const source = readFileSync(`${fileURLToPath(APP_DIR)}${layout}`, 'utf8');
       for (const { name } of modalScreens(source)) {
         const routeFile = resolveRouteFile(layoutDirectory, name);
-        if (routeFile === null || !isHeldUntilLaunchReady(routeFile)) unheld.push(`${directory}${name}`);
+        if (routeFile === null || !isHeldUntilLaunchReady(routeFile)) {
+          unheld.push(`${directory}${name}`);
+        }
       }
     }
     expect(

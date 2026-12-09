@@ -22,11 +22,15 @@ export function buildWallGlowInput({
   frames,
   mirrored,
 }: WallGlowSource): WallGlowInput | null {
-  if (parsedHolds.length === 0 || !frames || !(boardWidth > 0) || !(boardHeight > 0)) return null;
+  if (parsedHolds.length === 0 || !frames || !(boardWidth > 0) || !(boardHeight > 0)) {
+    return null;
+  }
   const seen = new Set<number>();
   const holds: GlowHold[] = [];
   for (const hold of parsedHolds) {
-    if (seen.has(hold.id)) continue;
+    if (seen.has(hold.id)) {
+      continue;
+    }
     seen.add(hold.id);
     // The hold id names the light across climbs, so the frost holds a hold lit in both.
     holds.push({ x: hold.cx, y: hold.cy, color: roleColors.get(hold.role) ?? hold.color, id: hold.id });

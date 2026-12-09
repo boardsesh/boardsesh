@@ -38,9 +38,15 @@ export function runDriver(operations: readonly Operation[], driver: BoardTransit
   let settleEnd = 0;
   const frames: BoardSwapFrame[] = [];
   for (const operation of operations) {
-    if ('drag' in operation) input = { ...input, offset: operation.drag };
-    if ('commit' in operation) input = { ...input, steps: input.steps + 1, fling: operation.commit };
-    if ('land' in operation) input = { ...input, anchor: input.anchor + input.fling, fling: 0, offset: operation.land };
+    if ('drag' in operation) {
+      input = { ...input, offset: operation.drag };
+    }
+    if ('commit' in operation) {
+      input = { ...input, steps: input.steps + 1, fling: operation.commit };
+    }
+    if ('land' in operation) {
+      input = { ...input, anchor: input.anchor + input.fling, fling: 0, offset: operation.land };
+    }
     if ('tick' in operation) {
       input = {
         ...input,
@@ -48,9 +54,12 @@ export function runDriver(operations: readonly Operation[], driver: BoardTransit
         settleMs: Math.min(input.settleMs + operation.tick, settleEnd),
       };
     }
-    if ('reset' in operation)
+    if ('reset' in operation) {
       input = { ...input, anchor: operation.reset, offset: 0, fling: 0, reset: input.reset + 1 };
-    if ('reduceMotion' in operation) input = { ...input, reduceMotion: operation.reduceMotion };
+    }
+    if ('reduceMotion' in operation) {
+      input = { ...input, reduceMotion: operation.reduceMotion };
+    }
     const step = driver.step(state, input);
     state = step.state;
     frames.push(step.frame);
@@ -71,7 +80,9 @@ export function pages(frame: BoardSwapFrame): Map<number, { weight: number; arri
   const from = Math.round(frame[0]);
   const dir = Math.sign(frame[0] - from);
   const shown = new Map([[from, { weight: frame[1], arrives: frame.length === 6 ? frame[4] : 0 }]]);
-  if (dir !== 0) shown.set(from + dir, { weight: frame[2], arrives: frame.length === 6 ? frame[5] : 0 });
+  if (dir !== 0) {
+    shown.set(from + dir, { weight: frame[2], arrives: frame.length === 6 ? frame[5] : 0 });
+  }
   return shown;
 }
 
@@ -160,11 +171,17 @@ export function randomWalk(seed: number, length: number): Operation[] {
   const operations: Operation[] = [];
   for (let index = 0; index < length; index++) {
     const roll = random();
-    if (roll < 0.3) operations.push({ drag: Math.round((random() * 2 - 1) * 400) });
-    else if (roll < 0.4) operations.push({ commit: random() < 0.7 ? 1 : -1 });
-    else if (roll < 0.47) operations.push({ land: random() < 0.6 ? 0 : Math.round((random() * 2 - 1) * 300) });
-    else if (roll < 0.49) operations.push({ reset: Math.round(random() * 10) });
-    else operations.push({ tick: [4, 8, 16.67][Math.floor(random() * 3)] });
+    if (roll < 0.3) {
+      operations.push({ drag: Math.round((random() * 2 - 1) * 400) });
+    } else if (roll < 0.4) {
+      operations.push({ commit: random() < 0.7 ? 1 : -1 });
+    } else if (roll < 0.47) {
+      operations.push({ land: random() < 0.6 ? 0 : Math.round((random() * 2 - 1) * 300) });
+    } else if (roll < 0.49) {
+      operations.push({ reset: Math.round(random() * 10) });
+    } else {
+      operations.push({ tick: [4, 8, 16.67][Math.floor(random() * 3)] });
+    }
   }
   return operations;
 }
@@ -193,13 +210,21 @@ export function expectLookInvariants(frames: readonly BoardSwapFrame[], sharedFl
       expect(weight).toBeLessThanOrEqual(1);
     }
     expect(frame[3]).toBeGreaterThanOrEqual(sharedFloor - 1e-9);
-    if (frame.length === 6) expect(ARRIVAL_CODES).toContain(frame[4]);
-    if (frame.length === 6) expect(ARRIVAL_CODES).toContain(frame[5]);
-    if (index === 0) continue;
+    if (frame.length === 6) {
+      expect(ARRIVAL_CODES).toContain(frame[4]);
+    }
+    if (frame.length === 6) {
+      expect(ARRIVAL_CODES).toContain(frame[5]);
+    }
+    if (index === 0) {
+      continue;
+    }
     const before = pages(frames[index - 1]);
     for (const [page, now] of pages(frame)) {
       const then = before.get(page);
-      if (then && then.arrives !== now.arrives) expect([0, 1]).toContain(now.weight);
+      if (then && then.arrives !== now.arrives) {
+        expect([0, 1]).toContain(now.weight);
+      }
     }
   }
 }

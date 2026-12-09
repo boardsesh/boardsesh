@@ -4,13 +4,24 @@ import { otaBranchKind, parsePrBranch } from '../lib/qa/pr-branch';
 
 export function appReleaseLabel(context: ReleaseContextInput & { automaticCanary?: boolean | null }) {
   const branchKind = otaBranchKind(context.branch ?? null);
-  if (branchKind === 'preview')
+  if (branchKind === 'preview') {
     return { key: 'mobile.changelog.updates.preview', prNumber: parsePrBranch(context.branch) };
-  if (branchKind === 'staging' || context.channel === 'staging') return { key: 'mobile.changelog.updates.staging' };
-  if (branchKind === 'early-updates') return { key: 'mobile.changelog.updates.early' };
-  if (context.automaticCanary === true) return { key: 'mobile.changelog.updates.canary' };
-  if (context.channel === 'production') return { key: 'mobile.changelog.updates.regular' };
-  if (context.channel) return { key: 'mobile.changelog.updates.other', channel: context.channel };
+  }
+  if (branchKind === 'staging' || context.channel === 'staging') {
+    return { key: 'mobile.changelog.updates.staging' };
+  }
+  if (branchKind === 'early-updates') {
+    return { key: 'mobile.changelog.updates.early' };
+  }
+  if (context.automaticCanary === true) {
+    return { key: 'mobile.changelog.updates.canary' };
+  }
+  if (context.channel === 'production') {
+    return { key: 'mobile.changelog.updates.regular' };
+  }
+  if (context.channel) {
+    return { key: 'mobile.changelog.updates.other', channel: context.channel };
+  }
   return { key: 'mobile.changelog.updates.native' };
 }
 

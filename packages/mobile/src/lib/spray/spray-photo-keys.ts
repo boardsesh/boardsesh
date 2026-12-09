@@ -45,7 +45,9 @@ function variantSuffix(variant: SprayArtVariant | undefined): string {
 }
 
 export function isSprayVersionIdentity(identity: SprayVersionIdentity): boolean {
-  if (typeof identity === 'number') return Number.isSafeInteger(identity) && identity > 0;
+  if (typeof identity === 'number') {
+    return Number.isSafeInteger(identity) && identity > 0;
+  }
   const match = /^local-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-([1-9]\d*)$/i.exec(identity);
   return match != null && Number.isSafeInteger(Number(match[1]));
 }
@@ -68,13 +70,21 @@ export function parseSprayBackgroundKey(backgroundImageKey: string): SprayPhotoI
     /^spray\/(\d+)\/v(\d+|local-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-[1-9]\d*)(\.jpg|-crop\.jpg|-cutout\.webp)$/i.exec(
       backgroundImageKey,
     );
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const versionId = match[2].startsWith('local-') ? (match[2] as SprayVersionIdentity) : Number(match[2]);
-  if (!isSprayVersionIdentity(versionId)) return null;
+  if (!isSprayVersionIdentity(versionId)) {
+    return null;
+  }
   const suffix = match[3].toLowerCase();
   // Generated looks only exist for a server version: a local mirror has no art.
-  if (suffix === '.jpg') return { layoutId: Number(match[1]), versionId };
-  if (typeof versionId !== 'number') return null;
+  if (suffix === '.jpg') {
+    return { layoutId: Number(match[1]), versionId };
+  }
+  if (typeof versionId !== 'number') {
+    return null;
+  }
   return { layoutId: Number(match[1]), versionId, variant: suffix === '-crop.jpg' ? 'crop' : 'cutout' };
 }
 
@@ -138,7 +148,9 @@ export function sprayPhotoObjectFromUrl(url: string, wallUuid: string): SprayPho
   const pathEnd = url.search(/[?#]/);
   const path = pathEnd === -1 ? url : url.slice(0, pathEnd);
   const match = new RegExp(`(?:^|/)spray-walls/(${UUID_PATTERN})/(${UUID_PATTERN})(-full)?\\.jpg$`, 'i').exec(path);
-  if (!match || match[1].toLowerCase() !== wallUuid.toLowerCase()) return null;
+  if (!match || match[1].toLowerCase() !== wallUuid.toLowerCase()) {
+    return null;
+  }
   const size: SprayPhotoObjectSize = match[3] ? 'full' : 'base';
   return {
     key: `spray-walls/${match[1]}/${match[2]}${match[3] ?? ''}.jpg`,

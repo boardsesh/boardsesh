@@ -32,7 +32,9 @@ export function formatBoardClimbValue({
   locale: string;
 }): string | undefined {
   const name = climbName?.trim();
-  if (!name) return extra || undefined;
+  if (!name) {
+    return extra || undefined;
+  }
   const shownGrade = grade?.trim() || null;
   let climb: string;
   if (trackLabel.kind === 'counted') {

@@ -34,7 +34,9 @@ const harness = vi.hoisted(() => {
     getQueueData: () => data,
     setQueueData: (next: { queue: QueueItemStub[]; currentClimbQueueItem: QueueItemStub | null }) => {
       data = next;
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
     subscribeQueueData: (listener: () => void) => {
       listeners.add(listener);
@@ -50,7 +52,9 @@ const nextClimb = vi.fn(() => {
   const { queue, currentClimbQueueItem } = harness.getQueueData();
   const position = queue.findIndex((queueItem) => queueItem.uuid === currentClimbQueueItem?.uuid);
   const next = queue[position + 1];
-  if (next) harness.setQueueData({ queue, currentClimbQueueItem: next });
+  if (next) {
+    harness.setQueueData({ queue, currentClimbQueueItem: next });
+  }
 });
 
 const setSessionRestCadence = vi.fn<(input: SessionRestCadenceInput) => Promise<SetSessionRestCadencePayload | null>>();
@@ -204,7 +208,9 @@ const server = {
 };
 
 function toWire(clock: ServerClock | null): SessionRestCadenceWire | null {
-  if (clock === null) return null;
+  if (clock === null) {
+    return null;
+  }
   return {
     mode: clock.mode,
     targetSeconds: clock.targetSeconds,
@@ -224,7 +230,9 @@ function toWire(clock: ServerClock | null): SessionRestCadenceWire | null {
 
 function configFrom(input: SessionRestCadenceInput, setBy: string): Partial<ServerClock> {
   const config = input.config;
-  if (!config) throw new Error(`${input.action} without a config`);
+  if (!config) {
+    throw new Error(`${input.action} without a config`);
+  }
   return {
     mode: config.mode as ServerClock['mode'],
     targetSeconds: config.targetSeconds ?? null,
@@ -253,13 +261,17 @@ function reduce(clock: ServerClock | null, input: SessionRestCadenceInput, setBy
     case 'DISARM':
       return null;
     case 'CONFIGURE': {
-      if (clock === null) return false;
+      if (clock === null) {
+        return false;
+      }
       const anchorMs =
         input.anchor === 'NOW' ? now - (input.elapsedMs ?? 0) : input.anchor === 'CLEAR' ? null : clock.anchorMs;
       return { ...clock, ...configFrom(input, setBy), anchorMs };
     }
     case 'TICK': {
-      if (clock === null) return false;
+      if (clock === null) {
+        return false;
+      }
       const tickAnchorMs = now - (input.elapsedMs ?? 0);
       const anchorMs = Math.min(
         now,
@@ -272,13 +284,19 @@ function reduce(clock: ServerClock | null, input: SessionRestCadenceInput, setBy
       return { ...clock, anchorMs, isRunning: true, lastTick };
     }
     case 'FIRE': {
-      if (clock === null || input.expectedRevision !== server.revision) return false;
+      if (clock === null || input.expectedRevision !== server.revision) {
+        return false;
+      }
       if (!clock.isRunning || !clock.autoAdvance || clock.anchorMs === null || clock.targetSeconds === null) {
         return false;
       }
       const beatMs = clock.anchorMs + clock.targetSeconds * 1000;
-      if (now < beatMs - 2_000 || now > beatMs + 5_000) return false;
-      if (clock.lastFiredBeatMs !== null && beatMs <= clock.lastFiredBeatMs) return false;
+      if (now < beatMs - 2_000 || now > beatMs + 5_000) {
+        return false;
+      }
+      if (clock.lastFiredBeatMs !== null && beatMs <= clock.lastFiredBeatMs) {
+        return false;
+      }
       // A once-only clock spends its advance in the same write.
       const spent = clock.autoAdvanceOnce ? { autoAdvance: false, autoAdvanceOnce: false } : {};
       return clock.advanceOn === 'deadline'
@@ -286,7 +304,9 @@ function reduce(clock: ServerClock | null, input: SessionRestCadenceInput, setBy
         : { ...clock, ...spent, lastFiredBeatMs: beatMs, anchorMs: null, lastTick: null };
     }
     case 'RESET':
-      if (clock === null) return false;
+      if (clock === null) {
+        return false;
+      }
       return { ...clock, anchorMs: now, lastTick: null };
     default:
       throw new Error(`The test server does not take ${input.action}`);
@@ -309,7 +329,9 @@ function serverChange(applied: boolean, action: string | null): SetSessionRestCa
 /** Apply one input on the server, by `setBy`. */
 function serverApply(input: SessionRestCadenceInput, setBy: string): SetSessionRestCadencePayload {
   const next = reduce(server.clock, input, setBy);
-  if (next === false) return serverChange(false, null);
+  if (next === false) {
+    return serverChange(false, null);
+  }
   server.clock = next;
   server.revision += 1;
   return serverChange(true, input.action);
@@ -318,7 +340,9 @@ function serverApply(input: SessionRestCadenceInput, setBy: string): SetSessionR
 /** This phone's sends: the publisher's and the scheduler's FIREs. */
 function serverAnswersThisPhone() {
   setSessionRestCadence.mockImplementation(async (input) => {
-    if (input.action === 'FIRE' && server.unreachableForFire) throw new Error('Socket closed');
+    if (input.action === 'FIRE' && server.unreachableForFire) {
+      throw new Error('Socket closed');
+    }
     return serverApply(input, ME);
   });
 }
@@ -344,7 +368,9 @@ function advance(ms: number) {
 
 async function settle() {
   await act(async () => {
-    for (let round = 0; round < 20; round++) await Promise.resolve();
+    for (let round = 0; round < 20; round++) {
+      await Promise.resolve();
+    }
   });
 }
 
@@ -373,7 +399,9 @@ function configuresSent(): NonNullable<SessionRestCadenceInput['config']>[] {
     .map(([input]) => input)
     .filter((input) => input.action === 'CONFIGURE')
     .map((input) => {
-      if (!input.config) throw new Error('CONFIGURE without a config');
+      if (!input.config) {
+        throw new Error('CONFIGURE without a config');
+      }
       return input.config;
     });
 }
@@ -406,7 +434,9 @@ async function logGo(status: RestTimerTickStatus, queueItemUuid: string | null =
   const climbedAt = new Date(harness.nowMs).toISOString();
   act(() => {
     noteRestTimerTick(climbedAt, 'afterTick', harness.nowMs, { status, queueItemUuid });
-    if (queueItemUuid !== null) noteWorkoutRunTick(SESSION, { queueItemUuid, status, climbedAt });
+    if (queueItemUuid !== null) {
+      noteWorkoutRunTick(SESSION, { queueItemUuid, status, climbedAt });
+    }
   });
   await settle();
 }

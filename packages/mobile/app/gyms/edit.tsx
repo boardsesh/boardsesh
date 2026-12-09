@@ -115,7 +115,9 @@ function EditGymForm({ gym }: { gym: Gym }) {
 
   const handleSubmit = useCallback(
     async (values: GymFormSubmitValues) => {
-      if (submitting) return;
+      if (submitting) {
+        return;
+      }
       // Fields are sent as-is. The form yields `null` for a blanked field, which
       // tells the server to clear it (coordinates also clear the PostGIS
       // location); `undefined` would mean "leave unchanged". `name`/`isPublic`

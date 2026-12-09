@@ -23,7 +23,9 @@ vi.mock('../preference-store', () => ({
   setPreference: async (key: string, snapshot: unknown) => {
     storage.started();
     await storage.writeBarrier;
-    if (storage.failWrite) throw new Error('write failed');
+    if (storage.failWrite) {
+      throw new Error('write failed');
+    }
     storage.rows.set(key, snapshot);
   },
   removePreference: async (key: string) => {

@@ -35,7 +35,9 @@ let loading: Promise<void> | null = null;
 
 // Stop outbound SDK work in the decision's synchronous call stack, before React effects run.
 subscribeConsent(() => {
-  if (!getConsentSnapshot().authSettled) coordinator?.setAccount(null);
+  if (!getConsentSnapshot().authSettled) {
+    coordinator?.setAccount(null);
+  }
   coordinator?.replaceLocalRecord(getConsentSnapshot().record);
   if (coordinator && coordinator.getSnapshot().record !== getConsentSnapshot().record) {
     const authoritative = coordinator.getSnapshot();
@@ -61,20 +63,32 @@ async function withConsentAccount<T>(accountId: string, request: (signal: AbortS
     coordinator?.getAccountId() === accountId &&
     getConsentSnapshot().authEpoch === authEpoch &&
     isAuthCredentialGenerationCurrent(credentialGeneration);
-  if (!current()) throw new Error('Consent account was superseded');
+  if (!current()) {
+    throw new Error('Consent account was superseded');
+  }
   const token = await getAuthToken();
-  if (!current()) throw new Error('Consent account was superseded');
-  if (!token) throw new Error('Consent credential is missing');
+  if (!current()) {
+    throw new Error('Consent account was superseded');
+  }
+  if (!token) {
+    throw new Error('Consent credential is missing');
+  }
   // Fence native JWT and confirmed browser identities locally; the backend authenticates the credential.
   const credentialOwner = await readLocalUserId(token);
-  if (!current() || credentialOwner !== accountId) throw new Error('Consent credential owner changed');
+  if (!current() || credentialOwner !== accountId) {
+    throw new Error('Consent credential owner changed');
+  }
   const controller = new AbortController();
   const unsubscribe = subscribeConsent(() => {
-    if (!current()) controller.abort();
+    if (!current()) {
+      controller.abort();
+    }
   });
   try {
     const result = await request(controller.signal);
-    if (!current()) throw new Error('Consent account was superseded');
+    if (!current()) {
+      throw new Error('Consent account was superseded');
+    }
     // Another browser subdomain may have withdrawn while this response was in flight.
     coordinator?.replaceLocalRecord(readLatestExternalConsent());
     return result;
@@ -84,7 +98,9 @@ async function withConsentAccount<T>(accountId: string, request: (signal: AbortS
 }
 
 export async function initializeConsent(): Promise<void> {
-  if (loading) return loading;
+  if (loading) {
+    return loading;
+  }
   loading = (async () => {
     const record = await readLocalConsent().catch(() => null);
     coordinator = createConsentSyncCoordinator({
@@ -133,7 +149,9 @@ export async function initializeConsent(): Promise<void> {
 }
 
 export function decideAnalyticsConsent(choice: AnalyticsConsentChoice, source: ConsentSource): Promise<void> {
-  if (!coordinator) return initializeConsent().then(() => decideAnalyticsConsent(choice, source));
+  if (!coordinator) {
+    return initializeConsent().then(() => decideAnalyticsConsent(choice, source));
+  }
   const decided = coordinator!.decide(choice, source);
   // The coordinator publishes the new local answer before doing any network I/O.
   updateConsentState({ settled: true });
@@ -147,7 +165,9 @@ export function decideAnalyticsConsent(choice: AnalyticsConsentChoice, source: C
  * any answer, so it can never overwrite a choice.
  */
 export function applyRegionDefaultConsent(source: ConsentSource): void {
-  if (!coordinator || !needsPrompt(coordinator.getSnapshot().record)) return;
+  if (!coordinator || !needsPrompt(coordinator.getSnapshot().record)) {
+    return;
+  }
   const record = createRegionDefaultConsent(source);
   // Persist first: on the browser app this writes the shared cookie
   // synchronously, so a capture-time cookie read already sees the default.
@@ -160,7 +180,9 @@ export function applyRegionDefaultConsent(source: ConsentSource): void {
  * travelled into the EU, say), so the prompt asks. Leaves any explicit answer.
  */
 export function clearRegionDefaultConsent(): void {
-  if (!coordinator || !isRegionDefaultConsent(coordinator.getSnapshot().record)) return;
+  if (!coordinator || !isRegionDefaultConsent(coordinator.getSnapshot().record)) {
+    return;
+  }
   void persistLocalConsent(null).catch((error) => reportHandledError(error));
   coordinator.replaceLocalRecord(null);
 }

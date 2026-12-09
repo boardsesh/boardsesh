@@ -9,7 +9,9 @@ import { IpadPlayPane } from '../play-drawer/IpadPlayPane';
 import { NativeTabletContentView, PhoneSplitPaneView } from './NativeTabletContentView';
 export function NativeTabletContent({ children }: { children: ReactNode }) {
   const nativeRootHeader = useNativeRootHeader();
-  if (!(nativeRootHeader && Platform.OS === 'ios') || Platform.isPad === true) return children;
+  if (!(nativeRootHeader && Platform.OS === 'ios') || Platform.isPad === true) {
+    return children;
+  }
   return <PhoneSplitContentHost>{children}</PhoneSplitContentHost>;
 }
 const renderPane = (content: ReactNode | null) => <PhoneSplitPane content={content} />;

@@ -20,7 +20,9 @@ vi.mock('react-native', () => ({
 vi.mock('../../preference-store', () => ({
   getPreference: async (key: string) => (storage.values.has(key) ? structuredClone(storage.values.get(key)) : null),
   setPreference: async (key: string, value: unknown) => {
-    if (storage.failWrites) throw new Error('write failed');
+    if (storage.failWrites) {
+      throw new Error('write failed');
+    }
     storage.values.set(key, structuredClone(value));
   },
 }));

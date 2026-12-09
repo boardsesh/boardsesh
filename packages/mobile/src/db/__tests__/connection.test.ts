@@ -351,8 +351,12 @@ describe('an unstamped database meeting the signed-in account', () => {
 
   async function bridgeHandover(currentUserId: string): Promise<string> {
     const ownership = await assertLocalUserDataOwner(db, currentUserId);
-    if (ownership === 'mismatch') await clearUserData(db);
-    if (ownership !== 'ok') await stampLocalUserId(db, currentUserId);
+    if (ownership === 'mismatch') {
+      await clearUserData(db);
+    }
+    if (ownership !== 'ok') {
+      await stampLocalUserId(db, currentUserId);
+    }
     return ownership;
   }
 
@@ -1113,7 +1117,9 @@ describe('initializeDatabase lock contention (#4104)', () => {
     healthy.unlock();
     const contended = createContendedDatabase({
       onFailure: (failureCount) => {
-        if (failureCount === 1) void initializeDatabase(healthy.db);
+        if (failureCount === 1) {
+          void initializeDatabase(healthy.db);
+        }
       },
     });
 
@@ -1241,7 +1247,9 @@ describe('initializeDatabase lock contention (#4104)', () => {
       // late enough that `initializeDatabase` has finished assigning the single-flight
       // guard, so this really is a remount arriving into a running chain.
       onExec: (source) => {
-        if (remounted || !/pending_mutations/i.test(source)) return;
+        if (remounted || !/pending_mutations/i.test(source)) {
+          return;
+        }
         remounted = true;
         void initializeDatabase(second.db);
       },
@@ -1299,7 +1307,9 @@ describe('initializeDatabase lock contention (#4104)', () => {
     // moment its own setup succeeds.
     const first = createContendedDatabase({
       onExec: (source) => {
-        if (remounted || !/pending_mutations/i.test(source)) return;
+        if (remounted || !/pending_mutations/i.test(source)) {
+          return;
+        }
         remounted = true;
         void initializeDatabase(second.db);
       },
@@ -1351,7 +1361,9 @@ describe('initializeDatabase lock contention (#4104)', () => {
     let supersededOnce = false;
     const replacement = createContendedDatabase({
       onExec: (source) => {
-        if (supersededOnce || !/pending_mutations/i.test(source)) return;
+        if (supersededOnce || !/pending_mutations/i.test(source)) {
+          return;
+        }
         supersededOnce = true;
         void initializeDatabase(newest.db);
       },
@@ -1402,10 +1414,14 @@ describe('initializeDatabase lock contention (#4104)', () => {
       let remounted = false;
       const earlier = createContendedDatabase({
         onExec: (source) => {
-          if (remounted || !/pending_mutations/i.test(source)) return;
+          if (remounted || !/pending_mutations/i.test(source)) {
+            return;
+          }
           remounted = true;
           void initializeDatabase(next.db);
-          if (isLastRemount) setDatabaseHandle(stale.db);
+          if (isLastRemount) {
+            setDatabaseHandle(stale.db);
+          }
         },
       });
       earlier.unlock();
@@ -1508,7 +1524,9 @@ describe('initializeDatabase lock contention (#4104)', () => {
       let queueTableDdl = 0;
       const replacement = {
         execAsync: (source: string) => {
-          if (/CREATE TABLE IF NOT EXISTS pending_mutations/i.test(source)) queueTableDdl += 1;
+          if (/CREATE TABLE IF NOT EXISTS pending_mutations/i.test(source)) {
+            queueTableDdl += 1;
+          }
           return realDb.execAsync(source);
         },
         getFirstAsync: <T>(source: string, ...params: unknown[]) =>
@@ -1699,7 +1717,9 @@ describe('initializeDatabase lock contention (#4104)', () => {
       let recoveryFired = false;
       const contended = createContendedDatabase({
         onFailure: () => {
-          if (recoveryFired) return;
+          if (recoveryFired) {
+            return;
+          }
           recoveryFired = true;
           registerReplacementOpener(opener);
           noteDatabaseHandleFailure(new Error(DEAD_HANDLE_MESSAGE), 'report');

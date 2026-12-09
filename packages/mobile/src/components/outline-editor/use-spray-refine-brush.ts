@@ -17,11 +17,15 @@ export function useSprayRefineBrush(): readonly [number, (screenPt: number) => v
   const [picked, setPicked] = useState(false);
 
   useEffect(() => {
-    if (picked) return;
+    if (picked) {
+      return;
+    }
     let cancelled = false;
     void getPreference<number>(SPRAY_REFINE_BRUSH_KEY)
       .then((stored) => {
-        if (!cancelled) setScreenPt(parseRefineBrushPt(stored));
+        if (!cancelled) {
+          setScreenPt(parseRefineBrushPt(stored));
+        }
       })
       .catch(() => {
         // Unreadable reads as never chosen: the default size.

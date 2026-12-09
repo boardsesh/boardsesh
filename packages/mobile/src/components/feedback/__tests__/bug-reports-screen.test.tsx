@@ -23,7 +23,9 @@ vi.mock('expo-router', () => ({
   useIsFocused: () => mocks.focused,
   useFocusEffect: (callback: () => void) =>
     useEffect(() => {
-      if (mocks.focused) return callback();
+      if (mocks.focused) {
+        return callback();
+      }
     }, [callback, mocks.focused]),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));

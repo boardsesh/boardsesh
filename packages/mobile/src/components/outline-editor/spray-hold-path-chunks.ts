@@ -36,14 +36,20 @@ function entryForHold(hold: SprayEditorHold, selectedId: number | null): SprayHo
 }
 
 function finishChunk(chunk: WorkingChunk): SprayHoldPathChunk {
-  if (chunk.original) return chunk.original;
+  if (chunk.original) {
+    return chunk.original;
+  }
   const on: string[] = [];
   const maybe: string[] = [];
   const off: string[] = [];
   for (const entry of chunk.entries) {
-    if (entry.role === 'on') on.push(entry.path);
-    else if (entry.role === 'maybe') maybe.push(entry.path);
-    else off.push(entry.path);
+    if (entry.role === 'on') {
+      on.push(entry.path);
+    } else if (entry.role === 'maybe') {
+      maybe.push(entry.path);
+    } else {
+      off.push(entry.path);
+    }
   }
   return { key: chunk.key, entries: chunk.entries, on: on.join(''), maybe: maybe.join(''), off: off.join('') };
 }
@@ -76,8 +82,9 @@ export function reconcileSprayHoldPathChunks(
       }
       remainingHolds.delete(hold.id);
       const role = hold.id === selectedId ? 'off' : holdRole(hold);
-      if (hold === entry.hold && role === entry.role) entries.push(entry);
-      else {
+      if (hold === entry.hold && role === entry.role) {
+        entries.push(entry);
+      } else {
         unchanged = false;
         entries.push(entryForHold(hold, selectedId));
       }

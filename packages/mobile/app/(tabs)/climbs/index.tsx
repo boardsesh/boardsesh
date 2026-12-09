@@ -328,7 +328,9 @@ function ClimbListInner() {
     const climbs: Climb[] = [];
     for (const page of searchPages?.pages ?? []) {
       for (const climb of page.climbs) {
-        if (seenUuids.has(climb.uuid)) continue;
+        if (seenUuids.has(climb.uuid)) {
+          continue;
+        }
         seenUuids.add(climb.uuid);
         climbs.push(climb);
       }

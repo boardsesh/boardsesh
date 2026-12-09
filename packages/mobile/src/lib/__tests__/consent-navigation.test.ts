@@ -48,7 +48,9 @@ describe('deferConsentDestination', () => {
     for (const path of ['com.boardsesh.app:///', 'com.boardsesh.app://join/x', 'https://www.boardsesh.com/a/b']) {
       deferConsentDestination(path);
       const destination = consumeConsentDestination();
-      if (destination !== null) expect(destination.startsWith('//')).toBe(false);
+      if (destination !== null) {
+        expect(destination.startsWith('//')).toBe(false);
+      }
     }
   });
 

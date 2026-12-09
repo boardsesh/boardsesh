@@ -47,23 +47,35 @@ let queuedRevision = 0;
 
 function notify(): void {
   snapshot = { byBoard, loaded };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function readHiddenClimb(entry: unknown): HiddenWallClimb | null {
-  if (entry === null || typeof entry !== 'object') return null;
-  if (!('climbUuid' in entry) || typeof entry.climbUuid !== 'string') return null;
-  if (!('sentAt' in entry) || typeof entry.sentAt !== 'string') return null;
+  if (entry === null || typeof entry !== 'object') {
+    return null;
+  }
+  if (!('climbUuid' in entry) || typeof entry.climbUuid !== 'string') {
+    return null;
+  }
+  if (!('sentAt' in entry) || typeof entry.sentAt !== 'string') {
+    return null;
+  }
   return { climbUuid: entry.climbUuid, sentAt: entry.sentAt };
 }
 
 // Version 1 (#7169) stored one lighting per board as `[boardId, seq, sentAt, climbUuid]`.
 // Its climb and lit time carry over, so a Hide made before the update holds.
 function readVersionOneEntry(entry: unknown): HiddenWallClimb | null {
-  if (typeof entry !== 'string') return null;
+  if (typeof entry !== 'string') {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(entry);
-    if (!Array.isArray(parsed) || parsed.length !== 4) return null;
+    if (!Array.isArray(parsed) || parsed.length !== 4) {
+      return null;
+    }
     const [, , sentAt, climbUuid]: unknown[] = parsed;
     return typeof climbUuid === 'string' && typeof sentAt === 'string' ? { climbUuid, sentAt } : null;
   } catch {
@@ -72,10 +84,16 @@ function readVersionOneEntry(entry: unknown): HiddenWallClimb | null {
 }
 
 function readStoredDismissals(stored: unknown): Map<number, HiddenWallClimb> {
-  if (stored === null || typeof stored !== 'object' || !('version' in stored)) return new Map();
+  if (stored === null || typeof stored !== 'object' || !('version' in stored)) {
+    return new Map();
+  }
   const readEntry = stored.version === 2 ? readHiddenClimb : stored.version === 1 ? readVersionOneEntry : null;
-  if (readEntry === null) return new Map();
-  if (!('byBoard' in stored) || stored.byBoard === null || typeof stored.byBoard !== 'object') return new Map();
+  if (readEntry === null) {
+    return new Map();
+  }
+  if (!('byBoard' in stored) || stored.byBoard === null || typeof stored.byBoard !== 'object') {
+    return new Map();
+  }
   return new Map(
     Object.entries(stored.byBoard).flatMap(([boardId, entry]) => {
       const numericBoardId = Number(boardId);
@@ -87,7 +105,9 @@ function readStoredDismissals(stored: unknown): Map<number, HiddenWallClimb> {
 
 function persistDismissals(): void {
   const writtenRevision = revision;
-  if (writtenRevision <= queuedRevision) return;
+  if (writtenRevision <= queuedRevision) {
+    return;
+  }
   queuedRevision = writtenRevision;
   const stored: StoredDismissals = { version: 2, byBoard: Object.fromEntries(byBoard) };
   // Every snapshot writes after its predecessor; an older slow write cannot
@@ -99,12 +119,16 @@ function persistDismissals(): void {
     })
     .catch(() => {
       // Keep the optimistic choice and retry the newest snapshot on foreground.
-      if (queuedRevision === writtenRevision) queuedRevision = persistedRevision;
+      if (queuedRevision === writtenRevision) {
+        queuedRevision = persistedRevision;
+      }
     });
 }
 
 function ensureLoaded(): Promise<void> {
-  if (loaded) return Promise.resolve();
+  if (loaded) {
+    return Promise.resolve();
+  }
   if (loadPromise === null) {
     loadPromise = getPreference<unknown>(STORAGE_KEY)
       .then((stored) => {
@@ -113,7 +137,9 @@ function ensureLoaded(): Promise<void> {
         const needsPersist = pendingDismissals.size > 0;
         pendingDismissals.clear();
         notify();
-        if (needsPersist) persistDismissals();
+        if (needsPersist) {
+          persistDismissals();
+        }
       })
       .catch((error: unknown) => {
         loadPromise = null;
@@ -167,14 +193,21 @@ export function wallCapsuleOccurrenceKey(boardId: number, climb: WallClimbStamp)
  */
 export function dismissWallCapsule(boardId: number, climb: WallClimbStamp): void {
   const current = byBoard.get(boardId);
-  if (current?.climbUuid === climb.climbUuid && current.sentAt === climb.sentAt) return;
+  if (current?.climbUuid === climb.climbUuid && current.sentAt === climb.sentAt) {
+    return;
+  }
   const hidden: HiddenWallClimb = { climbUuid: climb.climbUuid, sentAt: climb.sentAt };
   byBoard = new Map(byBoard).set(boardId, hidden);
   revision++;
-  if (!loaded) pendingDismissals.set(boardId, hidden);
+  if (!loaded) {
+    pendingDismissals.set(boardId, hidden);
+  }
   notify();
-  if (loaded) persistDismissals();
-  else refreshDismissals();
+  if (loaded) {
+    persistDismissals();
+  } else {
+    refreshDismissals();
+  }
 }
 
 /**
@@ -184,10 +217,16 @@ export function dismissWallCapsule(boardId: number, climb: WallClimbStamp): void
  * an older report, changes nothing.
  */
 export function observeWallClimb(boardId: number, climb: WallClimbStamp): void {
-  if (!loaded) return;
+  if (!loaded) {
+    return;
+  }
   const hidden = byBoard.get(boardId);
-  if (hidden === undefined || hidden.climbUuid === climb.climbUuid) return;
-  if (litBefore(climb.sentAt, hidden.sentAt)) return;
+  if (hidden === undefined || hidden.climbUuid === climb.climbUuid) {
+    return;
+  }
+  if (litBefore(climb.sentAt, hidden.sentAt)) {
+    return;
+  }
   const next = new Map(byBoard);
   next.delete(boardId);
   byBoard = next;
@@ -216,10 +255,14 @@ export function useWallCapsuleDismissal(
 ): WallCapsuleDismissal {
   const currentSnapshot = useSyncExternalStore(subscribe, getSnapshot, () => SERVER_SNAPSHOT);
   useEffect(() => {
-    if (boardId === null) return undefined;
+    if (boardId === null) {
+      return undefined;
+    }
     refreshDismissals();
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refreshDismissals();
+      if (state === 'active') {
+        refreshDismissals();
+      }
     });
     return () => subscription.remove();
   }, [boardId]);
@@ -228,7 +271,9 @@ export function useWallCapsuleDismissal(
   const sentAt = wallClimb?.sentAt ?? null;
   const storeLoaded = currentSnapshot.loaded;
   useEffect(() => {
-    if (!storeLoaded || boardId === null || climbUuid === null || sentAt === null) return;
+    if (!storeLoaded || boardId === null || climbUuid === null || sentAt === null) {
+      return;
+    }
     observeWallClimb(boardId, { climbUuid, sentAt });
   }, [storeLoaded, boardId, climbUuid, sentAt, hidden]);
   return {

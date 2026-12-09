@@ -18,8 +18,12 @@ function isClimbTargetBoardAvailable(
   board: BoardConfig | null,
   isBoardConfigVisible: (config: BoardVisibilityConfig) => boolean,
 ): boolean {
-  if (!isQuantumClimbTarget(climb, board)) return true;
-  if (!isClimbBoardAvailable(climb, board, isBoardConfigVisible)) return false;
+  if (!isQuantumClimbTarget(climb, board)) {
+    return true;
+  }
+  if (!isClimbBoardAvailable(climb, board, isBoardConfigVisible)) {
+    return false;
+  }
   const renderBoard = resolveClimbRenderBoard(climb, board, { loadMissingSpray: false })?.boardConfig;
   return !!renderBoard && isBoardConfigVisible(renderBoard);
 }
@@ -69,7 +73,9 @@ export function useRunAvailableClimbAction(climb: Climb | null, board: BoardConf
     generation: number;
   } | null>(null);
   useLayoutEffect(() => {
-    if (!available || !quantum || !climbUuid) return;
+    if (!available || !quantum || !climbUuid) {
+      return;
+    }
     currentClimb.current = { uuid: climbUuid, board, boardType: climbBoardType, layoutId: climbLayoutId, generation };
     return () => {
       currentClimb.current = null;
@@ -95,7 +101,9 @@ export function useRunAvailableClimbAction(climb: Climb | null, board: BoardConf
       }
       void isQuantumClimbRetired(selection.uuid)
         .then((retired) => {
-          if (!retired && currentClimb.current === selection && generation === getCredentialGeneration()) run();
+          if (!retired && currentClimb.current === selection && generation === getCredentialGeneration()) {
+            run();
+          }
         })
         .catch(() => {
           // A failed local read leaves the action unconfirmed.

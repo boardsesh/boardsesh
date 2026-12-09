@@ -39,8 +39,12 @@ function callsFor(document: string) {
 beforeEach(() => {
   requestMock.mockReset();
   requestMock.mockImplementation((document: string) => {
-    if (document === GET_USER_TICKS) return Promise.resolve({ userTicks: [] });
-    if (document === GET_USER_PROFILE_STATS) return Promise.resolve({ userProfileStats: null });
+    if (document === GET_USER_TICKS) {
+      return Promise.resolve({ userTicks: [] });
+    }
+    if (document === GET_USER_PROFILE_STATS) {
+      return Promise.resolve({ userProfileStats: null });
+    }
     return Promise.resolve({ userClimbPercentile: null });
   });
 });

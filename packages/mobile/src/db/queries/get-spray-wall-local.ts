@@ -94,7 +94,9 @@ type SprayWallRow = {
  * to "no geometry" rather than throw on the draw path.
  */
 function parseJsonArray(value: string | null): unknown[] | null {
-  if (!value) return null;
+  if (!value) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(value);
     return Array.isArray(parsed) ? parsed : null;
@@ -104,7 +106,9 @@ function parseJsonArray(value: string | null): unknown[] | null {
 }
 
 function toFiniteNumbers(values: unknown[] | null): number[] | null {
-  if (!values) return null;
+  if (!values) {
+    return null;
+  }
   const numbers = values.filter((entry): entry is number => typeof entry === 'number' && Number.isFinite(entry));
   return numbers.length === values.length ? numbers : null;
 }
@@ -116,10 +120,14 @@ function toFiniteNumbers(values: unknown[] | null): number[] | null {
  */
 function parseHolds(value: string | null): LocalSprayHold[] {
   const entries = parseJsonArray(value);
-  if (!entries) return [];
+  if (!entries) {
+    return [];
+  }
   const holds: LocalSprayHold[] = [];
   for (const entry of entries) {
-    if (!entry || typeof entry !== 'object') continue;
+    if (!entry || typeof entry !== 'object') {
+      continue;
+    }
     const candidate = entry as Record<string, unknown>;
     const { id, cx, cy, r } = candidate;
     // `Number.isFinite` on the id as well as the `typeof` check. It is belt
@@ -166,8 +174,12 @@ export async function getSprayWallLocal(
   layoutId: number,
   currentUserId: string | null | undefined,
 ): Promise<LocalSprayWall | null> {
-  if (!Number.isFinite(layoutId)) return null;
-  if ((await assertLocalUserDataOwner(db, currentUserId)) !== 'ok') return null;
+  if (!Number.isFinite(layoutId)) {
+    return null;
+  }
+  if ((await assertLocalUserDataOwner(db, currentUserId)) !== 'ok') {
+    return null;
+  }
 
   const row = await db.getFirstAsync<SprayWallRow>(
     `SELECT layout_id, board_uuid, name, reference_width, reference_height,
@@ -175,7 +187,9 @@ export async function getSprayWallLocal(
      FROM spray_walls WHERE layout_id = ?`,
     [layoutId],
   );
-  if (!row || !row.board_uuid) return null;
+  if (!row || !row.board_uuid) {
+    return null;
+  }
 
   return {
     layoutId: row.layout_id,

@@ -219,8 +219,9 @@ describe('local playlist metadata and memberships', () => {
     await playlist('wildcard', { layoutId: null });
     await playlist('other-layout', { layoutId: 2 });
     await playlist('other-board', { boardType: 'tension' });
-    for (const playlistId of ['matching', 'wildcard', 'other-layout', 'other-board'])
+    for (const playlistId of ['matching', 'wildcard', 'other-layout', 'other-board']) {
       await member('one', 0, { playlistId });
+    }
     await member('two', 1, { playlistId: 'matching' });
     expect(
       await getPlaylistsForClimbsLocal(
@@ -262,9 +263,15 @@ describe('local playlist metadata and memberships', () => {
 
   it.each(['other-owner', 'no-owner', 'incomplete'])('declines every user read when %s', async (gate) => {
     await playlist();
-    if (gate === 'other-owner') await stampLocalUserId(db, 'someone-else');
-    if (gate === 'no-owner') await db.runAsync("DELETE FROM sync_meta WHERE key = 'local_user_id'");
-    if (gate === 'incomplete') await db.runAsync("DELETE FROM sync_meta WHERE key = 'checkpoint:user_data_complete'");
+    if (gate === 'other-owner') {
+      await stampLocalUserId(db, 'someone-else');
+    }
+    if (gate === 'no-owner') {
+      await db.runAsync("DELETE FROM sync_meta WHERE key = 'local_user_id'");
+    }
+    if (gate === 'incomplete') {
+      await db.runAsync("DELETE FROM sync_meta WHERE key = 'checkpoint:user_data_complete'");
+    }
     expect(await getAllUserPlaylistsLocal(db, {}, 'owner')).toBeNull();
     expect(await getPlaylistLocal(db, 'playlist', 'owner')).toBeNull();
     expect(
@@ -386,8 +393,9 @@ describe('local playlist view parity', () => {
     await climb({ uuid: 'retired', retired: 1 });
     await climb({ uuid: 'own-draft', isDraft: 1 });
     await climb({ uuid: 'other-draft', isDraft: 1, userId: 'other' });
-    for (const [index, uuid] of ['unlisted', 'hidden', 'retired', 'own-draft', 'other-draft'].entries())
+    for (const [index, uuid] of ['unlisted', 'hidden', 'retired', 'own-draft', 'other-draft'].entries()) {
       await member(uuid, index);
+    }
     expect(await pageUuids({ view: { name: '' } })).toEqual(['unlisted', 'hidden', 'retired', 'own-draft']);
   });
 
@@ -442,7 +450,9 @@ describe('local playlist view parity', () => {
     const full = await pageUuids({ pageSize: 100, view });
     expect(await pageUuids({ pageSize: 100, view })).toEqual(full);
     const pages = [];
-    for (let page = 0; page < 3; page++) pages.push(...((await pageUuids({ pageSize: 10, page, view })) ?? []));
+    for (let page = 0; page < 3; page++) {
+      pages.push(...((await pageUuids({ pageSize: 10, page, view })) ?? []));
+    }
     expect(pages).toEqual(full);
     expect(new Set(pages).size).toBe(30);
   });

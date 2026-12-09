@@ -24,7 +24,9 @@ vi.mock('react-native', () => ({
     onLayout?: (event: LayoutEvent) => void;
     testID?: string;
   }) => {
-    if (testID && onLayout) controls.layouts.set(testID, onLayout);
+    if (testID && onLayout) {
+      controls.layouts.set(testID, onLayout);
+    }
     return createElement('div', { 'data-testid': testID }, children);
   },
   ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),

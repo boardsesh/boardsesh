@@ -11,12 +11,16 @@ export async function digestStringAsync(
   contents: string,
   options?: { encoding?: 'hex' | 'base64' },
 ): Promise<string> {
-  if (algorithm !== CryptoDigestAlgorithm.SHA256) throw new Error('Unsupported test digest algorithm');
+  if (algorithm !== CryptoDigestAlgorithm.SHA256) {
+    throw new Error('Unsupported test digest algorithm');
+  }
   return createHash('sha256')
     .update(contents)
     .digest(options?.encoding ?? 'hex');
 }
 export async function digest(algorithm: string, contents: ArrayBuffer | Uint8Array): Promise<ArrayBuffer> {
-  if (algorithm !== CryptoDigestAlgorithm.SHA256) throw new Error('Unsupported test digest algorithm');
+  if (algorithm !== CryptoDigestAlgorithm.SHA256) {
+    throw new Error('Unsupported test digest algorithm');
+  }
   return Uint8Array.from(createHash('sha256').update(new Uint8Array(contents)).digest()).buffer;
 }

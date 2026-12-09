@@ -22,9 +22,13 @@ import type { ViewInstance } from 'react-native';
  */
 export function useAnnounceBodyFocus(bodyRef: RefObject<ViewInstance | null>, enabled: boolean): void {
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     const node = bodyRef.current as unknown as HTMLElement | null;
-    if (node == null || typeof node.focus !== 'function') return;
+    if (node == null || typeof node.focus !== 'function') {
+      return;
+    }
     if (!node.hasAttribute('tabindex')) {
       node.setAttribute('tabindex', '-1');
     }

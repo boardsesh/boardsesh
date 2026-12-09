@@ -39,20 +39,26 @@ export function SprayWallNameSheet({ visible, name, placeholder, onDone, onClose
   const [draft, setDraft] = useState(name);
   const sheetRef = useRef<BottomSheetMethods>(null);
   const handleFocus = useCallback(() => {
-    if (Platform.OS === 'android') sheetRef.current?.expand();
+    if (Platform.OS === 'android') {
+      sheetRef.current?.expand();
+    }
   }, []);
 
   // Seeded on the closed → open edge only, so a re-render while open never
   // throws away what the climber has typed.
   const wasVisibleRef = useRef(false);
   useEffect(() => {
-    if (visible && !wasVisibleRef.current) setDraft(name);
+    if (visible && !wasVisibleRef.current) {
+      setDraft(name);
+    }
     wasVisibleRef.current = visible;
   }, [visible, name]);
 
   const trimmed = draft.trim();
   const handleDone = useCallback(() => {
-    if (trimmed.length === 0) return;
+    if (trimmed.length === 0) {
+      return;
+    }
     onDone(trimmed);
   }, [trimmed, onDone]);
 

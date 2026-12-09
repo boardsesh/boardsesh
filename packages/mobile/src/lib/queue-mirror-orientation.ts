@@ -12,7 +12,9 @@ export function resolveTickMirror(
   queueItemUuid?: string,
   matchesActiveBoard = true,
 ): boolean {
-  if (!matchesActiveBoard) return climb.mirrored === true;
+  if (!matchesActiveBoard) {
+    return climb.mirrored === true;
+  }
   const current = snapshot.currentClimbQueueItem;
   const occurrence =
     queueItemUuid !== undefined
@@ -35,7 +37,9 @@ export function createQueueMirrorReader(getSnapshot: () => QueueMirrorSnapshot) 
     ) {
       const occurrences = new Map(snapshot.queue.map((item) => [item.uuid, item]));
       const current = snapshot.currentClimbQueueItem;
-      if (current) occurrences.set(current.uuid, current);
+      if (current) {
+        occurrences.set(current.uuid, current);
+      }
       mirrorByClimb.clear();
       for (const { climb } of occurrences.values()) {
         mirrorByClimb.set(climb.uuid, mirrorByClimb.has(climb.uuid) ? undefined : climb.mirrored === true);

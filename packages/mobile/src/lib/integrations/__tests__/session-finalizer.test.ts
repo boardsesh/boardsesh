@@ -20,7 +20,9 @@ function worker() {
     isCurrent: () => current,
     canDeliver: () => enabled,
     assertReady: async () => {
-      if (!ready) throw new Error('Unsaved changes');
+      if (!ready) {
+        throw new Error('Unsaved changes');
+      }
     },
     prepareWorkout,
     finalize,

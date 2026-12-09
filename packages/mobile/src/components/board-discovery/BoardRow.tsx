@@ -51,7 +51,9 @@ function BoardRowSubtitle({ item, copy }: { item: DiscoveryBoardItem; copy: Boar
   const pinGlyph = showGlyphs && item.isPinned === true;
   const offlineGlyph = showGlyphs ? copy.offlineGlyph : null;
   const detailLines = item.detailLines ?? EMPTY_LINES;
-  if (!text && !pinGlyph && offlineGlyph === null && detailLines.length === 0) return null;
+  if (!text && !pinGlyph && offlineGlyph === null && detailLines.length === 0) {
+    return null;
+  }
   const line = (
     <View style={styles.subtitleLine}>
       {copy.importLabel !== null ? (
@@ -68,7 +70,9 @@ function BoardRowSubtitle({ item, copy }: { item: DiscoveryBoardItem; copy: Boar
       ) : null}
     </View>
   );
-  if (detailLines.length === 0) return line;
+  if (detailLines.length === 0) {
+    return line;
+  }
   return (
     <View style={styles.subtitleBlock}>
       {line}
@@ -132,7 +136,9 @@ export const BoardRow = memo(function BoardRow({ item, onPress, menu, BoardArt }
         return;
       }
       const index = rows.findIndex((row) => row.action === actionName && row.action !== 'climb_here' && !row.disabled);
-      if (index >= 0) runMenuRow(index, 'accessibility');
+      if (index >= 0) {
+        runMenuRow(index, 'accessibility');
+      }
     },
     [rows, handlePress, runMenuRow],
   );

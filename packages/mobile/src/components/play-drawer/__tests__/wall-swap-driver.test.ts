@@ -56,12 +56,18 @@ function run(operations: readonly Operation[], driver: BoardTransitionDriver, re
   const stepped: Applied[] = [];
   const driven: Applied[] = [];
   for (const operation of operations) {
-    if ('drag' in operation) input = { ...input, offset: operation.drag };
-    if ('commit' in operation) input = { ...input, steps: input.steps + 1, fling: operation.commit };
+    if ('drag' in operation) {
+      input = { ...input, offset: operation.drag };
+    }
+    if ('commit' in operation) {
+      input = { ...input, steps: input.steps + 1, fling: operation.commit };
+    }
     if ('commitLanded' in operation) {
       input = { ...input, steps: input.steps + 1, fling: 0, anchor: input.anchor + operation.commitLanded, offset: 0 };
     }
-    if ('land' in operation) input = { ...input, anchor: input.anchor + input.fling, fling: 0, offset: operation.land };
+    if ('land' in operation) {
+      input = { ...input, anchor: input.anchor + input.fling, fling: 0, offset: operation.land };
+    }
     if ('tick' in operation) {
       input = {
         ...input,
@@ -69,8 +75,9 @@ function run(operations: readonly Operation[], driver: BoardTransitionDriver, re
         settleMs: Math.min(input.settleMs + operation.tick, steppedState.settleDurationMs),
       };
     }
-    if ('reset' in operation)
+    if ('reset' in operation) {
       input = { ...input, anchor: operation.reset, offset: 0, fling: 0, reset: input.reset + 1 };
+    }
 
     const before = stepWallSwap(steppedState, input, WALL_SWAP);
     steppedState = before.state;
@@ -89,8 +96,12 @@ function run(operations: readonly Operation[], driver: BoardTransitionDriver, re
     driven.push({ frame: step.frame, startSwapMs: step.startSwapMs, startSettleMs: step.startSettleMs });
     expect(step.state).toStrictEqual(before.state);
 
-    if (before.startSwap) input = { ...input, swapMs: 0 };
-    if (before.startSettleMs !== null) input = { ...input, settleMs: 0 };
+    if (before.startSwap) {
+      input = { ...input, swapMs: 0 };
+    }
+    if (before.startSettleMs !== null) {
+      input = { ...input, settleMs: 0 };
+    }
   }
   return { stepped, driven };
 }
@@ -194,11 +205,17 @@ describe('wallSwapDriver', () => {
     const operations: Operation[] = [];
     for (let index = 0; index < 3000; index++) {
       const roll = random();
-      if (roll < 0.3) operations.push({ drag: Math.round((random() * 2 - 1) * 400) });
-      else if (roll < 0.4) operations.push({ commit: random() < 0.7 ? 1 : -1 });
-      else if (roll < 0.47) operations.push({ land: random() < 0.6 ? 0 : Math.round((random() * 2 - 1) * 300) });
-      else if (roll < 0.49) operations.push({ reset: Math.round(random() * 10) });
-      else operations.push({ tick: [4, 8, 16.67][Math.floor(random() * 3)] });
+      if (roll < 0.3) {
+        operations.push({ drag: Math.round((random() * 2 - 1) * 400) });
+      } else if (roll < 0.4) {
+        operations.push({ commit: random() < 0.7 ? 1 : -1 });
+      } else if (roll < 0.47) {
+        operations.push({ land: random() < 0.6 ? 0 : Math.round((random() * 2 - 1) * 300) });
+      } else if (roll < 0.49) {
+        operations.push({ reset: Math.round(random() * 10) });
+      } else {
+        operations.push({ tick: [4, 8, 16.67][Math.floor(random() * 3)] });
+      }
     }
     const { stepped, driven } = run(operations, wallSwapDriver());
     expect(driven).toStrictEqual(stepped);

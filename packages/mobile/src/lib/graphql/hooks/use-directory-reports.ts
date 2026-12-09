@@ -112,7 +112,9 @@ export function useResolveDirectoryReport() {
         )
       ).resolveDirectoryReport,
     onSuccess: (report) => {
-      if (report.boardUuid) invalidateBoardReads(queryClient, report.boardUuid);
+      if (report.boardUuid) {
+        invalidateBoardReads(queryClient, report.boardUuid);
+      }
     },
   });
 }
@@ -188,7 +190,9 @@ export function useUndoBoardSetupChange() {
       } else if (isBoardSetupAlreadyUndoneError(error)) {
         setNoticeSetupChangeState(queryClient, notification.uuid, 'UNDONE');
         const boardUuid = notification.directoryNotice?.boardUuid;
-        if (boardUuid) invalidateBoardReads(queryClient, boardUuid);
+        if (boardUuid) {
+          invalidateBoardReads(queryClient, boardUuid);
+        }
       }
     },
   });

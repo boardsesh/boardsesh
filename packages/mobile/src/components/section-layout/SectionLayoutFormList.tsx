@@ -65,7 +65,9 @@ function SectionLayoutFormListBase<Id extends string>({
     (event: LayoutChangeEvent) => {
       const drawnHeight = Math.ceil(event.nativeEvent.layout.height);
       // A host that has not been laid out yet reports nothing; keep the guess.
-      if (drawnHeight > 0) onHeightChange(drawnHeight);
+      if (drawnHeight > 0) {
+        onHeightChange(drawnHeight);
+      }
     },
     [onHeightChange],
   );
@@ -89,7 +91,9 @@ export const SectionLayoutFormList = memo(SectionLayoutFormListBase) as typeof S
 
 /** The browser form's card, inset to cancel the full-bleed row's margin. Native forms draw their own. */
 function BrowserCard({ children }: { children: ReactNode }) {
-  if (Platform.OS !== 'web') return children;
+  if (Platform.OS !== 'web') {
+    return children;
+  }
   return (
     <Surface style={styles.browserCard} elevation={1}>
       {children}

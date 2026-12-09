@@ -123,13 +123,17 @@ function pushClimbReference(
   let layoutId = args.layoutId ?? null;
   if (sizeId == null || setIds == null) {
     const config = getBoardConfigForPlaylist(args.boardType, args.layoutId);
-    if (!config) return; // unresolvable board → no-op (preserves prior behaviour)
+    if (!config) {
+      return;
+    } // unresolvable board → no-op (preserves prior behaviour)
     boardName = config.boardName;
     layoutId = config.layoutId;
     sizeId = config.sizeId;
     setIds = config.setIds.join(',');
   }
-  if (layoutId == null) return;
+  if (layoutId == null) {
+    return;
+  }
   const params = {
     climbUuid: args.climbUuid,
     boardName,

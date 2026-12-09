@@ -108,7 +108,9 @@ type ScannedDevice = {
 // every test starts with nobody holding it, whatever the last one left.
 beforeEach(() => {
   const owner = currentBleScanOwner();
-  if (owner) releaseBleScan(owner);
+  if (owner) {
+    releaseBleScan(owner);
+  }
 });
 
 /** Grab the scan callback react-native-ble-plx was handed so tests can feed it devices. */
@@ -959,7 +961,9 @@ describe('useBoardScan asking for Bluetooth on iOS at the first scan', () => {
 
   function requestMock() {
     const request = nativeBluetoothAuthorizationHarness.nativeModule?.requestBluetoothAuthorization;
-    if (!request || !vi.isMockFunction(request)) throw new Error('installIosBluetoothAuthorization first');
+    if (!request || !vi.isMockFunction(request)) {
+      throw new Error('installIosBluetoothAuthorization first');
+    }
     return request;
   }
 
@@ -1039,7 +1043,9 @@ describe('useBoardScan for the board picker', () => {
     mockBleManager.onStateChange.mockReturnValue({ remove: vi.fn() });
     // The slot is module state: start every test with nobody holding it.
     const owner = currentBleScanOwner();
-    if (owner) releaseBleScan(owner);
+    if (owner) {
+      releaseBleScan(owner);
+    }
   });
 
   afterEach(() => {

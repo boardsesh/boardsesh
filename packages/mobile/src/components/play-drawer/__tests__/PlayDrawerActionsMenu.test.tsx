@@ -150,12 +150,16 @@ function makeProps(overrides: Partial<PlayDrawerActionsMenuProps> = {}): PlayDra
 
 function tap(container: HTMLElement, label: string) {
   const row = [...container.querySelectorAll('button')].find((button) => button.textContent === label);
-  if (!row) throw new Error(`no row labelled ${label}`);
+  if (!row) {
+    throw new Error(`no row labelled ${label}`);
+  }
   fireEvent.click(row);
 }
 
 function expectNoRootOpener() {
-  for (const opener of Object.values(rootOpeners)) expect(opener).not.toHaveBeenCalled();
+  for (const opener of Object.values(rootOpeners)) {
+    expect(opener).not.toHaveBeenCalled();
+  }
 }
 
 beforeEach(() => {

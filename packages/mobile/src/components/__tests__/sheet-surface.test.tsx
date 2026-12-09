@@ -30,8 +30,12 @@ type ViewMockProps = { children?: ReactNode; style?: unknown; testID?: string };
 // Faithful recursive flatten (nested arrays merge left-to-right) so the tests
 // read the effective style the way React Native would.
 function flattenStyle(style: unknown): Record<string, unknown> {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flattenStyle));
-  if (style && typeof style === 'object') return style as Record<string, unknown>;
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flattenStyle));
+  }
+  if (style && typeof style === 'object') {
+    return style as Record<string, unknown>;
+  }
   return {};
 }
 
@@ -83,12 +87,16 @@ vi.mock('react-native', () => ({
     // Consumed by the #3922 detent probe (sheet-detent-probe.ts).
     absoluteFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
     flatten: function flatten(style: unknown): Record<string, unknown> | undefined {
-      if (style == null || style === false) return undefined;
+      if (style == null || style === false) {
+        return undefined;
+      }
       if (Array.isArray(style)) {
         const out: Record<string, unknown> = {};
         for (const entry of style) {
           const flat = flatten(entry);
-          if (flat) Object.assign(out, flat);
+          if (flat) {
+            Object.assign(out, flat);
+          }
         }
         return out;
       }

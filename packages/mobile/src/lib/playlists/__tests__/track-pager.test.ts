@@ -119,7 +119,9 @@ describe('track pager', () => {
 
   it('forgets the loader used longest ago once there are too many', () => {
     const first = registerTrackPageLoader(async (pageIndex) => page(pageIndex));
-    for (let index = 0; index < 32; index += 1) registerTrackPageLoader(async (pageIndex) => page(pageIndex));
+    for (let index = 0; index < 32; index += 1) {
+      registerTrackPageLoader(async (pageIndex) => page(pageIndex));
+    }
     expect(canLoadMoreOfTrack(track(first))).toBe(false);
   });
 
@@ -130,7 +132,9 @@ describe('track pager', () => {
     const preview = track(registerTrackPageLoader(async (pageIndex) => page(pageIndex)));
     pinTrackLoader('committed', committed);
     pinTrackLoader('preview', preview);
-    for (let index = 0; index < 40; index += 1) registerTrackPageLoader(async (pageIndex) => page(pageIndex));
+    for (let index = 0; index < 40; index += 1) {
+      registerTrackPageLoader(async (pageIndex) => page(pageIndex));
+    }
     expect(canLoadMoreOfTrack(committed)).toBe(true);
     expect(canLoadMoreOfTrack(preview)).toBe(true);
   });
@@ -139,7 +143,9 @@ describe('track pager', () => {
     const preview = track(registerTrackPageLoader(async (pageIndex) => page(pageIndex)));
     pinTrackLoader('preview', preview);
     pinTrackLoader('preview', null);
-    for (let index = 0; index < 32; index += 1) registerTrackPageLoader(async (pageIndex) => page(pageIndex));
+    for (let index = 0; index < 32; index += 1) {
+      registerTrackPageLoader(async (pageIndex) => page(pageIndex));
+    }
     expect(canLoadMoreOfTrack(preview)).toBe(false);
   });
 

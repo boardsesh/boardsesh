@@ -30,7 +30,9 @@ export function usePutOnBoardIntentPress(
   const tapActionRef = useRef(tapAction);
   tapActionRef.current = tapAction;
   return useCallback(() => {
-    if (!putOnBoardIntentPresses(tapActionRef.current)) return;
+    if (!putOnBoardIntentPresses(tapActionRef.current)) {
+      return;
+    }
     press('mini_bar');
   }, [press]);
 }
@@ -62,12 +64,16 @@ export type PutOnBoardIntentInputs = {
  */
 export function usePutOnBoardIntent({ intendedFor, clear, previewItemUuid, ready, press }: PutOnBoardIntentInputs) {
   useEffect(() => {
-    if (intendedFor === null) return;
+    if (intendedFor === null) {
+      return;
+    }
     if (previewItemUuid !== intendedFor) {
       clear();
       return;
     }
-    if (!ready) return;
+    if (!ready) {
+      return;
+    }
     clear();
     press();
   }, [intendedFor, previewItemUuid, ready, press, clear]);

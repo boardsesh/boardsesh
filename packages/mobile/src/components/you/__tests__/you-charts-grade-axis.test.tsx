@@ -44,7 +44,9 @@ vi.mock('react-native', () => ({
     onLayout?: (event: unknown) => void;
     testID?: string;
   }) => {
-    if (onLayout) frameLayout.onLayout = onLayout;
+    if (onLayout) {
+      frameLayout.onLayout = onLayout;
+    }
     useEffect(() => {
       onLayout?.({ nativeEvent: { layout: { width: frameLayout.width, height: 160, x: 0, y: 0 } } });
       // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once on mount, matching a real layout pass
@@ -164,7 +166,9 @@ const BOTH_FORMAT_GRADES = FONT.map((font, index) => `V${index} / ${font}`);
 /** What each bar's axis label renders: its lines and the box width it asked for. */
 function renderedAxisLabels(data: AxisLabelDatum[]): { lines: string[]; width: number }[] {
   return data.flatMap((datum) => {
-    if (!datum.labelComponent) return [];
+    if (!datum.labelComponent) {
+      return [];
+    }
     const element = datum.labelComponent();
     const { container, unmount } = render(element);
     const lines = Array.from(container.querySelectorAll('span'), (span) => span.textContent ?? '');

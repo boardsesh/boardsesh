@@ -83,13 +83,17 @@ export function DeleteAccountScreen() {
     // publishedClimbCount reads as 0, so the setter-name option is hidden. Letting
     // the delete through here would submit removeSetterName:false and leave the
     // setter name on preserved climbs without the user ever seeing the choice.
-    if (!isConfirmed || isDeleting || infoQuery.isLoading) return;
+    if (!isConfirmed || isDeleting || infoQuery.isLoading) {
+      return;
+    }
     const credentialGeneration = captureAuthCredentialGeneration();
     let accountDeleted = false;
     try {
       setIsDeleting(true);
       const deletion = await deleteAccount.mutateAsync({ input: { removeSetterName }, credentialGeneration });
-      if (!deletion.deleted) throw new Error('Account deletion was not confirmed');
+      if (!deletion.deleted) {
+        throw new Error('Account deletion was not confirmed');
+      }
       accountDeleted = true;
       if (!isAuthCredentialGenerationCurrent(deletion.intent.credentialGeneration)) {
         setConfirmText('');
@@ -120,11 +124,15 @@ export function DeleteAccountScreen() {
       // misleading — a now-stale token will 401 and the interceptor's forced
       // sign-out redirects to login. Distinguish this from a real (pre-mutation)
       // deletion failure, which should surface the error and let the user retry.
-      if (accountDeleted) return;
+      if (accountDeleted) {
+        return;
+      }
       let message = t('deleteAccount.error');
       if (error instanceof ClientError) {
         const serverMessage = error.response?.errors?.[0]?.message;
-        if (serverMessage) message = serverMessage;
+        if (serverMessage) {
+          message = serverMessage;
+        }
       }
       showToast(message, 'error');
       setIsDeleting(false);

@@ -52,7 +52,9 @@ export function getPlayOverlayWidth(scope: PlayBoardScope): number | undefined {
  */
 export function requestPlayBoardPrewarm(scope: PlayBoardScope, frames: string): void {
   const renderWidth = overlayWidthByBoard.get(scopeKey(scope));
-  if (renderWidth === undefined || !frames) return;
+  if (renderWidth === undefined || !frames) {
+    return;
+  }
   if (
     prewarmTarget?.frames === frames &&
     prewarmTarget.renderWidth === renderWidth &&
@@ -61,7 +63,9 @@ export function requestPlayBoardPrewarm(scope: PlayBoardScope, frames: string): 
     return;
   }
   prewarmTarget = { ...scope, frames, renderWidth };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /**
@@ -70,9 +74,13 @@ export function requestPlayBoardPrewarm(scope: PlayBoardScope, frames: string): 
  * board-look change is not answered with a play-size render nobody is opening.
  */
 export function clearPlayBoardPrewarm(): void {
-  if (prewarmTarget === null) return;
+  if (prewarmTarget === null) {
+    return;
+  }
   prewarmTarget = null;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function getPlayBoardPrewarmTarget(): PlayBoardPrewarmTarget | null {

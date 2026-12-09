@@ -23,8 +23,12 @@ type StoredTargets = { ok: true; targets: string[] } | { ok: false };
 let migrationCompleted = false;
 let migrationInFlight: Promise<void> | null = null;
 async function migrateFromSecureStore(): Promise<void> {
-  if (migrationCompleted) return;
-  if (migrationInFlight !== null) return migrationInFlight;
+  if (migrationCompleted) {
+    return;
+  }
+  if (migrationInFlight !== null) {
+    return migrationInFlight;
+  }
   migrationInFlight = (async () => {
     try {
       const asyncValue = await AsyncStorage.getItem(METRO_TARGETS_KEY);
@@ -57,7 +61,9 @@ async function migrateFromSecureStore(): Promise<void> {
 async function readStoredTargets(): Promise<StoredTargets> {
   await migrateFromSecureStore();
   const value = await AsyncStorage.getItem(METRO_TARGETS_KEY);
-  if (!value) return { ok: true, targets: [] };
+  if (!value) {
+    return { ok: true, targets: [] };
+  }
   try {
     const parsed: unknown = JSON.parse(value);
     if (!isStringArray(parsed)) {

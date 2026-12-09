@@ -53,7 +53,9 @@ export type ArtifactTransferReport = {
  * headline figure nobody can reproduce.
  */
 function wireKbps(report: ArtifactTransferReport): number | undefined {
-  if (report.outcome !== 'completed' || report.wallMs <= 0) return undefined;
+  if (report.outcome !== 'completed' || report.wallMs <= 0) {
+    return undefined;
+  }
   return Math.round((report.wireBytes * 8) / report.wallMs);
 }
 
@@ -79,5 +81,7 @@ export function reportArtifactTransfer(report: ArtifactTransferReport): void {
     ...(metered !== null ? { metered } : {}),
     offlineEngineEnabled: isOfflineEngineEnabled(),
   });
-  if (report.downloadRequest) sampleDownloadStorage(report.downloadRequest, `transfer-${report.outcome}`);
+  if (report.downloadRequest) {
+    sampleDownloadStorage(report.downloadRequest, `transfer-${report.outcome}`);
+  }
 }

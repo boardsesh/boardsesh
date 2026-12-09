@@ -80,29 +80,39 @@ export function SprayLedStripeEditor({
   );
 
   function changeMode(next: Mode) {
-    if (pending.current) return;
+    if (pending.current) {
+      return;
+    }
     setMode(mode === next ? null : next);
     setPendingStart(null);
   }
   function changeTarget(next: Target) {
-    if (pending.current) return;
+    if (pending.current) {
+      return;
+    }
     setTarget(next);
     setMode(null);
     setPendingStart(null);
   }
   function commit(next: TnutLayout) {
-    if (next === layout) return;
+    if (next === layout) {
+      return;
+    }
     setHistory((entries) => [...entries.slice(-49), layout]);
     onChange(next);
     setCapacityError(false);
   }
   async function changeTopology(next: TnutLayout | 'capacity') {
-    if (pending.current) return;
+    if (pending.current) {
+      return;
+    }
     if (next === 'capacity') {
       setCapacityError(true);
       return;
     }
-    if (next === layout) return;
+    if (next === layout) {
+      return;
+    }
     if (
       !layout.wiring ||
       (!layout.wiring.paths.some((path) => path.length) && !layout.wiring.skips.length && !layout.wiring.initialSkip)
@@ -120,10 +130,14 @@ export function SprayLedStripeEditor({
         confirmLabel: t('sprayLedSetup.clearCable'),
         destructive: true,
       });
-      if (accepted && liveLayout.current === layout) commit(next);
+      if (accepted && liveLayout.current === layout) {
+        commit(next);
+      }
     } finally {
       pending.current = false;
-      if (liveLayout.current) setBusy(false);
+      if (liveLayout.current) {
+        setBusy(false);
+      }
     }
   }
   function nearestStripe(point: TnutPoint, renderWidth: number, renderHeight: number) {
@@ -145,51 +159,69 @@ export function SprayLedStripeEditor({
     return selectedStripe;
   }
   function tap(point: TnutPoint, renderWidth: number, renderHeight: number) {
-    if (busy || !mode) return;
+    if (busy || !mode) {
+      return;
+    }
     const hitStripe = nearestStripe(point, renderWidth, renderHeight);
     if (target === 'stripes') {
       if (mode === 'add') {
-        if (!pendingStart) setPendingStart(point);
-        else {
+        if (!pendingStart) {
+          setPendingStart(point);
+        } else {
           void changeTopology(addLedStripe(layout, pendingStart, point, defaultCount));
           setPendingStart(null);
         }
       } else if (mode === 'remove' && hitStripe) {
         void changeTopology(removeLedStripe(layout, hitStripe));
-      } else if (mode === 'select') setSelectedId(hitStripe);
+      } else if (mode === 'select') {
+        setSelectedId(hitStripe);
+      }
     } else {
       const ledIndex = nearestPhotoPointIndex(leds, point, renderWidth, renderHeight, 22);
       const led = leds[ledIndex];
       const owner = led ? ledToStripe.get(led.id) : undefined;
-      if (mode === 'remove' && led && owner) void changeTopology(removeLedStripeLed(layout, owner, led.id));
-      else if (mode === 'add' && (selected?.id ?? hitStripe))
+      if (mode === 'remove' && led && owner) {
+        void changeTopology(removeLedStripeLed(layout, owner, led.id));
+      } else if (mode === 'add' && (selected?.id ?? hitStripe)) {
         void changeTopology(addLedStripeLed(layout, selected?.id ?? hitStripe!, point));
-      else if (mode === 'select') setSelectedId(owner ?? hitStripe);
+      } else if (mode === 'select') {
+        setSelectedId(owner ?? hitStripe);
+      }
     }
   }
   function move(start: TnutPoint, end: TnutPoint, renderWidth: number, renderHeight: number) {
-    if (busy || mode !== 'move') return;
+    if (busy || mode !== 'move') {
+      return;
+    }
     if (target === 'stripes') {
       const endpoint = nearestPhotoPointIndex(endpointPoints, start, renderWidth, renderHeight, 22);
-      if (endpoint < 0) return;
+      if (endpoint < 0) {
+        return;
+      }
       const stripe = stripes[Math.floor(endpoint / 2)];
       setSelectedId(stripe.id);
       commit(moveLedStripeEndpoint(layout, stripe.id, endpoint % 2 ? 'end' : 'start', end));
     } else {
       const ledIndex = nearestPhotoPointIndex(leds, start, renderWidth, renderHeight, 22);
-      if (ledIndex < 0) return;
+      if (ledIndex < 0) {
+        return;
+      }
       setSelectedId(ledToStripe.get(leds[ledIndex].id) ?? null);
       commit({ ...layout, ledPositions: leds.map((led, index) => (index === ledIndex ? { ...led, ...end } : led)) });
     }
   }
   function undo() {
-    if (busy) return;
+    if (busy) {
+      return;
+    }
     if (pendingStart) {
       setPendingStart(null);
       return;
     }
     const previous = history.at(-1);
-    if (!previous) return;
+    if (!previous) {
+      return;
+    }
     onChange({
       ...previous,
       wiring: previous.wiring,
@@ -208,7 +240,9 @@ export function SprayLedStripeEditor({
     { mode: 'remove', icon: 'minus', label: t('sprayLedSetup.remove') },
   ] as const;
   const countAction = () => {
-    if (selected && !busy) setCountText(String(selected.ledIds.length));
+    if (selected && !busy) {
+      setCountText(String(selected.ledIds.length));
+    }
   };
   const tools = (
     <View style={{ gap: spacing[2] }}>
@@ -259,7 +293,9 @@ export function SprayLedStripeEditor({
         onClose={() => setCountText(null)}
         valid={validCount}
         onApply={() => {
-          if (!selected || !validCount) return;
+          if (!selected || !validCount) {
+            return;
+          }
           const next = setLedStripeCount(layout, selected.id, count);
           if (next === 'capacity') {
             setCapacityError(true);
@@ -313,7 +349,9 @@ export function SprayLedStripeEditor({
           onTap: tap,
           onMove: move,
           onTrace: (points) => {
-            if (mode !== 'add' || target !== 'stripes' || points.length < 2 || busy) return;
+            if (mode !== 'add' || target !== 'stripes' || points.length < 2 || busy) {
+              return;
+            }
             setPendingStart(null);
             void changeTopology(addLedStripe(layout, points[0], points[points.length - 1], defaultCount));
           },

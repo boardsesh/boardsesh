@@ -119,7 +119,9 @@ vi.mock('../../../src/hooks/use-header-actions', () => ({
 }));
 vi.mock('../../../src/lib/boards/use-stepped-back-in-wizard', () => ({
   useSteppedBackInWizard: () => (report: () => void) => {
-    if (!state.steppedBack) report();
+    if (!state.steppedBack) {
+      report();
+    }
   },
 }));
 vi.mock('../../../src/components/board-discovery/GymWallList', () => ({
@@ -237,7 +239,9 @@ describe("step 1, Where's the board?", () => {
   it('reports again once back from the Spraywall wizard and then closed', () => {
     const { unmount } = render(createElement(AddBoardWhere));
     fireEvent.click(screen.getByText('mobile.addWizard.spray'));
-    for (const effect of state.focusEffects) effect();
+    for (const effect of state.focusEffects) {
+      effect();
+    }
     unmount();
     expect(events('Board Builder Abandoned')).toHaveLength(1);
   });

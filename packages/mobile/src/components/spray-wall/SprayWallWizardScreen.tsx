@@ -260,8 +260,12 @@ export function SprayWallWizardScreen({
   /** The sentence for a network-class upload failure; literal keys for the i18n linter. */
   const uploadNoticeMessage = useCallback(
     (notice: SprayUploadNotice): string => {
-      if (notice === 'offlineMode') return t('sprayWizard.upload.offlineMode');
-      if (notice === 'noSignal') return t('sprayWizard.upload.noSignal');
+      if (notice === 'offlineMode') {
+        return t('sprayWizard.upload.offlineMode');
+      }
+      if (notice === 'noSignal') {
+        return t('sprayWizard.upload.noSignal');
+      }
       return t('sprayWizard.upload.serverUnreachable');
     },
     [t],
@@ -269,9 +273,13 @@ export function SprayWallWizardScreen({
   const capOrServerMessage = useCallback(
     (error: unknown, fallback: string): string => {
       const cap = sprayCapFromErrorCode(extractGraphqlCode(error));
-      if (cap) return sprayCapMessage(cap, t);
+      if (cap) {
+        return sprayCapMessage(cap, t);
+      }
       const lifecycle = sprayWallLifecycleRefusal(error);
-      if (lifecycle) return sprayWallLifecycleMessage(lifecycle, t);
+      if (lifecycle) {
+        return sprayWallLifecycleMessage(lifecycle, t);
+      }
       // Never the server's own words: without a code we map, the message can be
       // anything up to a raw SQL statement with its parameters.
       return fallback;
@@ -406,7 +414,9 @@ export function SprayWallWizardScreen({
   const hydrateBuilder = builder.hydrate;
   const hydrateDetails = useCallback(
     (wall: Parameters<typeof detailsSeedFromWall>[0]) => {
-      if (isReset) return;
+      if (isReset) {
+        return;
+      }
       hydrateBuilder(detailsSeedFromWall(wall));
     },
     [isReset, hydrateBuilder],
@@ -573,7 +583,9 @@ export function SprayWallWizardScreen({
         showTargetUnavailable();
         return;
       }
-      if (full.board) keepBoard(full.board);
+      if (full.board) {
+        keepBoard(full.board);
+      }
 
       if (choice === 'startOver') {
         const plan = startOverPlan(resumable, full.versions ?? []);
@@ -603,8 +615,12 @@ export function SprayWallWizardScreen({
         // drops it; the file goes with it.
         const dropped = stateRef.current.photo;
         dispatch({ type: 'RESUMED_AT_REVIEW', draft: target.draft, savedHoldCount: target.savedHoldCount });
-        if (dropped) discardPickedPhoto(dropped);
-        if (target.savedHoldCount === 0) dispatch({ type: 'DETECTION_STARTED' });
+        if (dropped) {
+          discardPickedPhoto(dropped);
+        }
+        if (target.savedHoldCount === 0) {
+          dispatch({ type: 'DETECTION_STARTED' });
+        }
       } else {
         dispatch({ type: 'RESUMED_AT_PHOTO', wall: target.wall });
       }
@@ -619,7 +635,9 @@ export function SprayWallWizardScreen({
       try {
         await decideResume(resumable, choice);
       } finally {
-        if (mountedRef.current) setResumeDeciding(false);
+        if (mountedRef.current) {
+          setResumeDeciding(false);
+        }
       }
     },
     [decideResume],
@@ -627,11 +645,15 @@ export function SprayWallWizardScreen({
 
   const [targetAttempt, setTargetAttempt] = useState(0);
   useEffect(() => {
-    if (resetOfWallUuid != null || !wallUuid || state.step !== 'resuming') return;
+    if (resetOfWallUuid != null || !wallUuid || state.step !== 'resuming') {
+      return;
+    }
     let cancelled = false;
     void fetchSprayWallVersions(wallUuid)
       .then(async (target) => {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         if (!target) {
           showTargetUnavailable();
           return;
@@ -639,7 +661,9 @@ export function SprayWallWizardScreen({
         await decideResume(target, 'resume', target);
       })
       .catch(() => {
-        if (!cancelled) setResumeError(t('sprayWizard.resume.checkFailed'));
+        if (!cancelled) {
+          setResumeError(t('sprayWizard.resume.checkFailed'));
+        }
       });
     return () => {
       cancelled = true;
@@ -657,9 +681,15 @@ export function SprayWallWizardScreen({
   const resumeCheckPending = state.resumeCheck === 'pending';
   const onPhotoStep = state.step === 'photo';
   useEffect(() => {
-    if (resetOfWallUuid != null || wallUuid) return;
-    if (!resumeCheckPending || !onPhotoStep || pickerBusy) return;
-    if (!wallsSettled || !lifecycleSettled || resumeAskedRef.current) return;
+    if (resetOfWallUuid != null || wallUuid) {
+      return;
+    }
+    if (!resumeCheckPending || !onPhotoStep || pickerBusy) {
+      return;
+    }
+    if (!wallsSettled || !lifecycleSettled || resumeAskedRef.current) {
+      return;
+    }
     resumeAskedRef.current = true;
 
     // A failed list is not a reason to block: the worst case is one extra wall
@@ -692,7 +722,9 @@ export function SprayWallWizardScreen({
     // the wall it replaces unsettled, so ask about this one wall before offering
     // it. A read that fails too offers it, as the check always did.
     void fetchSprayWallResetSource(resumable.uuid).then((resetOf) => {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       if (resetOf) {
         dispatch({ type: 'RESUME_DECLINED' });
         return;
@@ -734,7 +766,9 @@ export function SprayWallWizardScreen({
    * a fresh one.
    */
   const startReset = useCallback(async () => {
-    if (resetOfWallUuid == null || resetInFlightRef.current) return;
+    if (resetOfWallUuid == null || resetInFlightRef.current) {
+      return;
+    }
     resetInFlightRef.current = true;
     setResumeError(null);
     setResumeErrorIsFinal(false);
@@ -745,23 +779,31 @@ export function SprayWallWizardScreen({
       fetched = await fetchSprayWallVersions(created.uuid);
     } catch (error) {
       resetInFlightRef.current = false;
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       // The latch stays set: only "Try again" asks the server once more, so a
       // refusal no retry can fix is never re-sent behind the climber's back.
       const refusal = sprayWallLifecycleRefusal(error);
-      if (!refusal) reportError(error);
+      if (!refusal) {
+        reportError(error);
+      }
       setResumeErrorIsFinal(refusal != null && FINAL_RESET_REFUSALS.has(refusal));
       setResumeError(refusal ? sprayWallLifecycleMessage(refusal, t) : t('sprayWizard.reset.startFailed'));
       return;
     }
     resetInFlightRef.current = false;
-    if (!mountedRef.current) return;
+    if (!mountedRef.current) {
+      return;
+    }
     if (!fetched) {
       setResumeError(t('sprayWizard.reset.startFailed'));
       return;
     }
     const clone = fetched;
-    if (clone.board) keepBoard(clone.board);
+    if (clone.board) {
+      keepBoard(clone.board);
+    }
     const versions = clone.versions ?? [];
     const target = resumeTargetFor(clone, versions);
     if (target.at === 'photo') {
@@ -769,11 +811,15 @@ export function SprayWallWizardScreen({
       return;
     }
     const pickUp = () => {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       // A clone with a photo draft is one an earlier sitting started.
       resumedHereRef.current = true;
       dispatch({ type: 'RESUMED_AT_REVIEW', draft: target.draft, savedHoldCount: target.savedHoldCount });
-      if (target.savedHoldCount === 0) dispatch({ type: 'DETECTION_STARTED' });
+      if (target.savedHoldCount === 0) {
+        dispatch({ type: 'DETECTION_STARTED' });
+      }
     };
     const startOver = async () => {
       const plan = startOverPlan(clone, versions);
@@ -788,7 +834,9 @@ export function SprayWallWizardScreen({
         // that survived, and the prompt comes back.
         reportError(error);
       }
-      if (mountedRef.current) void startResetRef.current();
+      if (mountedRef.current) {
+        void startResetRef.current();
+      }
     };
     Alert.alert(t('sprayWizard.reset.resumeTitle'), t('sprayWizard.reset.resumeBody', { name: clone.board.name }), [
       { text: t('sprayWizard.resume.startOver'), style: 'destructive', onPress: () => void startOver() },
@@ -799,7 +847,9 @@ export function SprayWallWizardScreen({
   startResetRef.current = startReset;
 
   useEffect(() => {
-    if (resetOfWallUuid == null || state.step !== 'resuming' || resumeAskedRef.current) return;
+    if (resetOfWallUuid == null || state.step !== 'resuming' || resumeAskedRef.current) {
+      return;
+    }
     resumeAskedRef.current = true;
     void startReset();
   }, [resetOfWallUuid, state.step, startReset]);
@@ -814,8 +864,11 @@ export function SprayWallWizardScreen({
     }
     resumeAskedRef.current = false;
     mountedAtRef.current = Date.now();
-    if (wallUuid) setTargetAttempt((attempt) => attempt + 1);
-    else void refetchMySprayWalls();
+    if (wallUuid) {
+      setTargetAttempt((attempt) => attempt + 1);
+    } else {
+      void refetchMySprayWalls();
+    }
   }, [resetOfWallUuid, startReset, refetchMySprayWalls, wallUuid]);
 
   // ============================================
@@ -824,7 +877,9 @@ export function SprayWallWizardScreen({
 
   const pickPhoto = useCallback(
     async (source: 'library' | 'camera') => {
-      if (photoControlsBusy || consentSavingNow()) return;
+      if (photoControlsBusy || consentSavingNow()) {
+        return;
+      }
       setPickerBusy(true);
       hapticSelection();
       try {
@@ -834,7 +889,9 @@ export function SprayWallWizardScreen({
           showToast(t('sprayWizard.photo.cameraDenied'), 'warning');
           return;
         }
-        if (result.outcome === 'cancelled') return;
+        if (result.outcome === 'cancelled') {
+          return;
+        }
         trackSprayEvent(sprayWallPhotoPicked(source));
         dispatch({ type: 'PHOTO_PICKED', photo: { ...result.photo, source } });
       } catch (error) {
@@ -863,7 +920,9 @@ export function SprayWallWizardScreen({
 
   const openAdjust = useCallback(() => {
     // The crop takes over the photo step's body, the training switch with it.
-    if (consentSavingNow()) return;
+    if (consentSavingNow()) {
+      return;
+    }
     setAdjustFailed(false);
     dispatch({ type: 'ADJUST_OPENED' });
   }, [consentSavingNow]);
@@ -871,7 +930,9 @@ export function SprayWallWizardScreen({
   const applyPhotoEdit = useCallback(
     async (edit: WallPhotoEdit) => {
       const photo = state.photo;
-      if (!photo || state.photoProcessing) return;
+      if (!photo || state.photoProcessing) {
+        return;
+      }
       setAdjustFailed(false);
       // Done with nothing changed is Cancel: re-rendering the same file would
       // clear corners the climber has no reason to mark again.
@@ -888,7 +949,9 @@ export function SprayWallWizardScreen({
         });
         // The edit this one replaced is nobody's now. Never the base, which
         // the next re-edit starts from, nor the picker's original.
-        if (photo.uri !== photo.base.uri && photo.uri !== rendered.uri) discardLocalPhoto(photo.uri);
+        if (photo.uri !== photo.base.uri && photo.uri !== rendered.uri) {
+          discardLocalPhoto(photo.uri);
+        }
       } catch (error) {
         reportError(error);
         setAdjustFailed(true);
@@ -910,17 +973,23 @@ export function SprayWallWizardScreen({
 
   const runUpload = useCallback(async () => {
     const photo = state.photo;
-    if (!photo || state.upload.running) return;
+    if (!photo || state.upload.running) {
+      return;
+    }
     // A wall that already has a draft has already had a photo adopted onto it,
     // and `createSprayWallVersion` refuses a second while one is open. Re-running
     // the upload from here would spend the photo and then fail on a rule the
     // climber cannot see; the way on from a draft is detection, not upload.
-    if (state.draft) return;
+    if (state.draft) {
+      return;
+    }
     // Only needed when there is no wall yet. The climber has not seen the
     // details step, so this is the builder as it opened: the default name, 40°,
     // private and the location hidden. The details step edits it afterwards.
     const input = state.wall ? null : builder.buildCreateInput();
-    if (!state.wall && !input) return;
+    if (!state.wall && !input) {
+      return;
+    }
 
     dispatch({ type: 'UPLOAD_STARTED' });
     const startedAt = Date.now();
@@ -950,7 +1019,9 @@ export function SprayWallWizardScreen({
           // Straight to the editor, with no second detector pass: the photo was
           // already adopted, and the candidates from the first attempt are gone.
           dispatch({ type: 'RESUMED_AT_REVIEW', draft: plan.draft, savedHoldCount: plan.savedHoldCount });
-          if (plan.savedHoldCount === 0) runDetection();
+          if (plan.savedHoldCount === 0) {
+            runDetection();
+          }
           return;
         }
       }
@@ -1057,8 +1128,12 @@ export function SprayWallWizardScreen({
   // starts it. An effect rather than a call from the corners' Next, so that
   // every way in (moved rings or untouched ones) behaves identically.
   useEffect(() => {
-    if (state.step !== 'upload') return;
-    if (state.upload.running || state.upload.error || state.upload.attempts > 0) return;
+    if (state.step !== 'upload') {
+      return;
+    }
+    if (state.upload.running || state.upload.error || state.upload.attempts > 0) {
+      return;
+    }
     void runUpload();
   }, [state.step, state.upload.running, state.upload.error, state.upload.attempts, runUpload]);
 
@@ -1066,7 +1141,9 @@ export function SprayWallWizardScreen({
   // read while the detector runs means it usually opens with its wall in hand.
   const detectDraft = state.step === 'detect' ? state.draft : null;
   useEffect(() => {
-    if (!detectDraft) return;
+    if (!detectDraft) {
+      return;
+    }
     void prefetchSprayWallDraft(
       queryClient,
       detectDraft.layoutId,
@@ -1092,7 +1169,9 @@ export function SprayWallWizardScreen({
    */
   const saveDetails = useCallback(async () => {
     const { wall } = state;
-    if (state.step !== 'details' || state.details.saving || !wall || !builder.canCreate) return;
+    if (state.step !== 'details' || state.details.saving || !wall || !builder.canCreate) {
+      return;
+    }
     hapticSelection();
     const update = builder.buildDetailsUpdate();
     if (!update) {
@@ -1110,7 +1189,9 @@ export function SprayWallWizardScreen({
     AccessibilityInfo.announceForAccessibility(t('sprayWizard.details.saving'));
     try {
       const saved = await updateDetailsAsync({ uuid: wall.wallUuid, ...update });
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       boardRef.current = saved.board;
       hydrateDetails(saved);
       // What the funnel reports: the wall as the server answered.
@@ -1123,14 +1204,18 @@ export function SprayWallWizardScreen({
       };
       dispatch({ type: 'DETAILS_SAVED' });
     } catch (error) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       // Sharing a wall is the owner's alone, as on Edit board; everything else
       // (a gym the climber may not link to, the cap, a lifecycle refusal) is
       // said in the server's words or ours, never as a blanket failure.
       const message = isSprayWallVisibilityOwnerOnlyError(error)
         ? t('mobile.sprayVisibility.ownerOnlyError')
         : capOrServerMessage(error, t('sprayWizard.details.saveFailed'));
-      if (!isSprayWallVisibilityOwnerOnlyError(error)) reportError(error);
+      if (!isSprayWallVisibilityOwnerOnlyError(error)) {
+        reportError(error);
+      }
       dispatch({ type: 'DETAILS_SAVE_FAILED', message });
       // `accessibilityLiveRegion` is Android-only; VoiceOver needs telling.
       AccessibilityInfo.announceForAccessibility(message);
@@ -1144,7 +1229,9 @@ export function SprayWallWizardScreen({
   const publish = useCallback(async () => {
     const { draft, wall, published } = state;
     const board = boardRef.current;
-    if (!draft || !wall || state.publish.running) return;
+    if (!draft || !wall || state.publish.running) {
+      return;
+    }
     bindControllerRef.current?.abort();
     const bindController = new AbortController();
     bindControllerRef.current = bindController;
@@ -1173,7 +1260,9 @@ export function SprayWallWizardScreen({
         dispatch({ type: 'PUBLISHED' });
         // This publish archived the wall the reset replaces. Say so on this
         // device now, rather than when its registration next revalidates.
-        if (resetOfWallUuid != null) settleArchivedSprayWall(queryClient, resetOfWallUuid, draft.wallUuid);
+        if (resetOfWallUuid != null) {
+          settleArchivedSprayWall(queryClient, resetOfWallUuid, draft.wallUuid);
+        }
         // Built from the wall itself where it can be, and from the details
         // step's answers as they were SAVED: a reset never shows that step, so
         // its builder holds constructor defaults that would bias this funnel.
@@ -1224,7 +1313,9 @@ export function SprayWallWizardScreen({
       });
     } catch (error) {
       // Unmounted, or superseded by a newer attempt: nobody is left to tell.
-      if (bindController.signal.aborted) return;
+      if (bindController.signal.aborted) {
+        return;
+      }
       if (error instanceof PostPublishStalledError) {
         // Already reported, with its stage, by the run that called it.
         dispatch({ type: 'PUBLISH_FAILED', message: t('sprayWizard.publish.stalled') });
@@ -1259,7 +1350,9 @@ export function SprayWallWizardScreen({
     // Not reset when the step moves on: a retry that lands back here after a
     // failed bind offers the way out straight away, which is right for a
     // climber who has already waited once.
-    if (state.step !== 'done') return;
+    if (state.step !== 'done') {
+      return;
+    }
     const timer = setTimeout(() => setDoneExitOffered(true), DONE_EXIT_OFFER_MS);
     return () => clearTimeout(timer);
   }, [state.step]);
@@ -1277,9 +1370,15 @@ export function SprayWallWizardScreen({
    */
   const autoPublishedVersionRef = useRef<string | null>(null);
   useEffect(() => {
-    if (state.step !== 'publish' || !state.draft) return;
-    if (state.publish.running || state.publish.error) return;
-    if (autoPublishedVersionRef.current === state.draft.versionId) return;
+    if (state.step !== 'publish' || !state.draft) {
+      return;
+    }
+    if (state.publish.running || state.publish.error) {
+      return;
+    }
+    if (autoPublishedVersionRef.current === state.draft.versionId) {
+      return;
+    }
     autoPublishedVersionRef.current = state.draft.versionId;
     void publish();
   }, [state.step, state.draft, state.publish.running, state.publish.error, publish]);
@@ -1318,7 +1417,9 @@ export function SprayWallWizardScreen({
   const confirmLeave = useCallback(
     (onConfirm: () => void) => {
       if (state.step === 'review' && editorPersistenceRef.current) {
-        if (editorHandingOverRef.current || consentSavingNow()) return;
+        if (editorHandingOverRef.current || consentSavingNow()) {
+          return;
+        }
         if (editorPersistenceRef.current.recoveryPending) {
           onConfirm();
           return;
@@ -1327,13 +1428,17 @@ export function SprayWallWizardScreen({
         void editorPersistenceRef.current
           .flush()
           .then(() => {
-            if (leaveStillApplies(checkpoint, stateRef.current, readEditorLeaveState())) onConfirm();
+            if (leaveStillApplies(checkpoint, stateRef.current, readEditorLeaveState())) {
+              onConfirm();
+            }
           })
           .catch(() =>
             confirmDiscardSprayEdits(
               true,
               () => {
-                if (leaveStillApplies(checkpoint, stateRef.current, readEditorLeaveState())) onConfirm();
+                if (leaveStillApplies(checkpoint, stateRef.current, readEditorLeaveState())) {
+                  onConfirm();
+                }
               },
               {
                 title: t('sprayEditor.draft.leaveTitle'),
@@ -1346,14 +1451,18 @@ export function SprayWallWizardScreen({
         return;
       }
       const decision = leaveDecision(state, readEditorLeaveState(), consentSavingNow());
-      if (decision === 'block') return;
+      if (decision === 'block') {
+        return;
+      }
       if (decision === 'leave') {
         onConfirm();
         return;
       }
       const askedAt = leaveCheckpoint(state);
       const confirmed = () => {
-        if (!leaveStillApplies(askedAt, stateRef.current, readEditorLeaveState())) return;
+        if (!leaveStillApplies(askedAt, stateRef.current, readEditorLeaveState())) {
+          return;
+        }
         onConfirm();
       };
       if (decision === 'confirmDiscard') {
@@ -1380,7 +1489,9 @@ export function SprayWallWizardScreen({
   useSprayWizardLeaveGuard(confirmLeave);
 
   const goBack = useCallback(() => {
-    if (isBusy(state) || consentSavingNow()) return;
+    if (isBusy(state) || consentSavingNow()) {
+      return;
+    }
     // The photo step is the first, and `review`, `background` and `publish`
     // have no step behind them — the draft is on the server by then — so back
     // means leaving, which keeps the draft.
@@ -1418,7 +1529,9 @@ export function SprayWallWizardScreen({
   const confirmedVersionId = state.draft?.versionId ?? null;
   const onLookConfirmed = useCallback(
     (choice: SprayLookChoice) => {
-      if (confirmedVersionId) lookChoiceRef.current = { versionId: confirmedVersionId, choice };
+      if (confirmedVersionId) {
+        lookChoiceRef.current = { versionId: confirmedVersionId, choice };
+      }
       dispatch({ type: 'LOOK_CONFIRMED' });
     },
     [confirmedVersionId],
@@ -1441,7 +1554,9 @@ export function SprayWallWizardScreen({
   // The X the layout draws, with the same leave guard behind it: it goes back
   // through the history, which `useSprayWizardLeaveGuard` intercepts.
   const exitFlow = useCallback(() => {
-    if (consentSavingNow()) return;
+    if (consentSavingNow()) {
+      return;
+    }
     exitSprayWizard(router, returnTo);
   }, [consentSavingNow, router, returnTo]);
 
@@ -1484,7 +1599,9 @@ export function SprayWallWizardScreen({
       kind: 'forward',
       label: t('sprayWizard.next'),
       onPress: () => {
-        if (!consentSavingNow()) dispatch({ type: 'PHOTO_CONFIRMED' });
+        if (!consentSavingNow()) {
+          dispatch({ type: 'PHOTO_CONFIRMED' });
+        }
       },
       disabled: !photoPicked || waitingForResume || busy,
       loading: consentSaving || (photoPicked && waitingForResume && resumeError == null),
@@ -1534,7 +1651,9 @@ export function SprayWallWizardScreen({
   // Not on the steps whose own screen sets the right side.
   const clearHeaderRight = headerTrailing == null && !childOwnsHeader && !childOwnsTrailing;
   useLayoutEffect(() => {
-    if (clearHeaderRight) navigation.setOptions(ownHeaderRight(undefined));
+    if (clearHeaderRight) {
+      navigation.setOptions(ownHeaderRight(undefined));
+    }
   }, [clearHeaderRight, navigation, state.step]);
 
   // The title on the first step (and while the resume check runs), and on the
@@ -1558,8 +1677,12 @@ export function SprayWallWizardScreen({
   // swallowed: `goBack` refuses, and the stack must not pop either. A training
   // switch flip swallows it on the X's steps too, as it holds the X.
   hardwareBackRef.current = () => {
-    if (consentSavingNow()) return true;
-    if (!backStaysInFlow && state.step !== 'adjust') return false;
+    if (consentSavingNow()) {
+      return true;
+    }
+    if (!backStaysInFlow && state.step !== 'adjust') {
+      return false;
+    }
     goBack();
     return true;
   };
@@ -2030,7 +2153,9 @@ export function SprayWallWizardScreen({
  */
 function discardPickedPhoto(photo: { uri: string; base: { uri: string } }): void {
   discardLocalPhoto(photo.uri);
-  if (photo.base.uri !== photo.uri) discardLocalPhoto(photo.base.uri);
+  if (photo.base.uri !== photo.uri) {
+    discardLocalPhoto(photo.base.uri);
+  }
 }
 
 /**
@@ -2080,7 +2205,9 @@ function HowItWorks({
  * making on a step whose whole job is showing the photo back.
  */
 function previewHeight(width: number, photo: { width: number; height: number }): number {
-  if (!(photo.width > 0) || !(photo.height > 0)) return (width * 3) / 4;
+  if (!(photo.width > 0) || !(photo.height > 0)) {
+    return (width * 3) / 4;
+  }
   return (width * photo.height) / photo.width;
 }
 
@@ -2096,7 +2223,9 @@ function reviewNoticeFor(outcome: DetectionOutcome, t: (key: string) => string, 
       onAction: retry,
     };
   }
-  if (outcome === 'done') return { message: t('sprayWizard.review.nothingFound') };
+  if (outcome === 'done') {
+    return { message: t('sprayWizard.review.nothingFound') };
+  }
   return { message: t('sprayWizard.review.manualOnly') };
 }
 

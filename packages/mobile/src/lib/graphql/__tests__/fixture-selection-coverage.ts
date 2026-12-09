@@ -27,8 +27,12 @@ import {
 
 /** A `@skip` / `@include` argument, as far as a fixture's variables can settle it. */
 function booleanArgument(node: ValueNode, variables: Record<string, unknown>): boolean | null {
-  if (node.kind === Kind.BOOLEAN) return node.value;
-  if (node.kind === Kind.VARIABLE) return Boolean(variables[node.name.value]);
+  if (node.kind === Kind.BOOLEAN) {
+    return node.value;
+  }
+  if (node.kind === Kind.VARIABLE) {
+    return Boolean(variables[node.name.value]);
+  }
   return null;
 }
 
@@ -39,7 +43,9 @@ function directiveCondition(
 ): boolean | null {
   const directive = directives?.find((candidate) => candidate.name.value === directiveName);
   const condition = directive?.arguments?.find((argument) => argument.name.value === 'if');
-  if (!condition) return null;
+  if (!condition) {
+    return null;
+  }
   return booleanArgument(condition.value, variables);
 }
 
@@ -52,8 +58,12 @@ function directiveCondition(
  * would fail every run.
  */
 function isSelected(directives: readonly DirectiveNode[] | undefined, variables: Record<string, unknown>): boolean {
-  if (directiveCondition(directives, 'skip', variables) === true) return false;
-  if (directiveCondition(directives, 'include', variables) === false) return false;
+  if (directiveCondition(directives, 'skip', variables) === true) {
+    return false;
+  }
+  if (directiveCondition(directives, 'include', variables) === false) {
+    return false;
+  }
   return true;
 }
 
@@ -70,13 +80,21 @@ function fragmentApplies(
   typeConditionName: string | null,
   parent: Record<string, unknown>,
 ): boolean {
-  if (!typeConditionName) return true;
+  if (!typeConditionName) {
+    return true;
+  }
   const typename = parent.__typename;
-  if (typeof typename !== 'string') return false;
-  if (typename === typeConditionName) return true;
+  if (typeof typename !== 'string') {
+    return false;
+  }
+  if (typename === typeConditionName) {
+    return true;
+  }
   const conditionType = schema.getType(typeConditionName);
   const concreteType = schema.getType(typename);
-  if (isAbstractType(conditionType) && isObjectType(concreteType)) return schema.isSubType(conditionType, concreteType);
+  if (isAbstractType(conditionType) && isObjectType(concreteType)) {
+    return schema.isSubType(conditionType, concreteType);
+  }
   return false;
 }
 
@@ -95,17 +113,23 @@ export function checkSelectionCoverage(
 ): string[] {
   const fragments = new Map<string, FragmentDefinitionNode>();
   for (const definition of document.definitions) {
-    if (definition.kind === Kind.FRAGMENT_DEFINITION) fragments.set(definition.name.value, definition);
+    if (definition.kind === Kind.FRAGMENT_DEFINITION) {
+      fragments.set(definition.name.value, definition);
+    }
   }
   const operation = document.definitions.find((definition) => definition.kind === Kind.OPERATION_DEFINITION);
-  if (!operation || operation.kind !== Kind.OPERATION_DEFINITION) return [];
+  if (!operation || operation.kind !== Kind.OPERATION_DEFINITION) {
+    return [];
+  }
 
   const missing: string[] = [];
 
   const walk = (selectionSet: SelectionSetNode, value: unknown, path: string): void => {
     // A null parent legitimately answers nothing: `climb: null` is a complete
     // response, not a fixture that lost the climb's fields.
-    if (value === null || value === undefined) return;
+    if (value === null || value === undefined) {
+      return;
+    }
     if (Array.isArray(value)) {
       value.forEach((element, index) => walk(selectionSet, element, `${path}[${index}]`));
       return;
@@ -116,7 +140,9 @@ export function checkSelectionCoverage(
     const parent = typeof value === 'object' ? (value as Record<string, unknown>) : {};
 
     for (const selection of selectionSet.selections) {
-      if (!isSelected(selection.directives, variables)) continue;
+      if (!isSelected(selection.directives, variables)) {
+        continue;
+      }
 
       if (selection.kind === Kind.FIELD) {
         const responseKey = selection.alias?.value ?? selection.name.value;
@@ -125,19 +151,27 @@ export function checkSelectionCoverage(
           missing.push(childPath);
           continue;
         }
-        if (selection.selectionSet) walk(selection.selectionSet, parent[responseKey], childPath);
+        if (selection.selectionSet) {
+          walk(selection.selectionSet, parent[responseKey], childPath);
+        }
         continue;
       }
 
       if (selection.kind === Kind.INLINE_FRAGMENT) {
-        if (!fragmentApplies(schema, selection.typeCondition?.name.value ?? null, parent)) continue;
+        if (!fragmentApplies(schema, selection.typeCondition?.name.value ?? null, parent)) {
+          continue;
+        }
         walk(selection.selectionSet, value, path);
         continue;
       }
 
       const fragment = fragments.get(selection.name.value);
-      if (!fragment) continue;
-      if (!fragmentApplies(schema, fragment.typeCondition.name.value, parent)) continue;
+      if (!fragment) {
+        continue;
+      }
+      if (!fragmentApplies(schema, fragment.typeCondition.name.value, parent)) {
+        continue;
+      }
       walk(fragment.selectionSet, value, path);
     }
   };

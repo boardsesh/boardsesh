@@ -21,7 +21,9 @@ const ws = vi.hoisted(() => {
   };
   return {
     emit: (eventName: WsEventName) => {
-      for (const listener of listeners[eventName]) listener();
+      for (const listener of listeners[eventName]) {
+        listener();
+      }
     },
     client: {
       on: vi.fn((eventName: WsEventName, listener: () => void) => {
@@ -133,7 +135,9 @@ const appState = vi.hoisted(() => {
     },
     emitChange: (next: string) => {
       currentState = next;
-      for (const handler of changeHandlers) handler(next);
+      for (const handler of changeHandlers) {
+        handler(next);
+      }
     },
     addEventListener: vi.fn((_event: string, handler: (state: string) => void) => {
       changeHandlers.add(handler);
@@ -313,9 +317,12 @@ describe('QueueProvider backgrounded JoinSession hygiene', () => {
     // rejoining — it must report 'active' or the session id is dropped and no
     // join ever fires.
     http.request.mockImplementation(async (operation: string) => {
-      if (operation.includes('SessionStatus'))
+      if (operation.includes('SessionStatus')) {
         return { sessionStatus: 'active', sessionRestoreBoardPath: 'kilter/1/10/1/40' };
-      if (operation.includes('GetSessionQueueState')) return { session: { queueState: null } };
+      }
+      if (operation.includes('GetSessionQueueState')) {
+        return { session: { queueState: null } };
+      }
       return { endSession: { sessionId: 'session-1' } };
     });
     appState.reset();

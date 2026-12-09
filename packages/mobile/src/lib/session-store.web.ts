@@ -10,24 +10,32 @@ export async function getStoredSessionId(
   options?: { requireReadable?: boolean },
 ): Promise<string | null> {
   const storageKey = userScopedStorageKey(SESSION_ID_KEY, owner);
-  if (!storageKey) return null;
+  if (!storageKey) {
+    return null;
+  }
   try {
     return await SecureStore.getItemAsync(storageKey);
   } catch (error) {
-    if (options?.requireReadable) throw error;
+    if (options?.requireReadable) {
+      throw error;
+    }
     return null;
   }
 }
 
 export function setStoredSessionId(sessionId: string, owner?: UserStorageOwner | null): Promise<void> {
   const storageKey = userScopedStorageKey(SESSION_ID_KEY, owner);
-  if (!storageKey) return Promise.resolve();
+  if (!storageKey) {
+    return Promise.resolve();
+  }
   return SecureStore.setItemAsync(storageKey, sessionId, SECURE_STORE_WRITE_OPTIONS);
 }
 
 export function clearStoredSessionId(owner?: UserStorageOwner | null): Promise<void> {
   const storageKey = userScopedStorageKey(SESSION_ID_KEY, owner);
-  if (!storageKey) return Promise.resolve();
+  if (!storageKey) {
+    return Promise.resolve();
+  }
   return SecureStore.deleteItemAsync(storageKey);
 }
 
@@ -40,7 +48,9 @@ export function clearStoredSessionId(owner?: UserStorageOwner | null): Promise<v
  */
 export async function getStoredCreatedSessionId(): Promise<string | null> {
   const storageKey = userScopedStorageKey(CREATED_SESSION_ID_KEY);
-  if (!storageKey) return null;
+  if (!storageKey) {
+    return null;
+  }
   try {
     return await SecureStore.getItemAsync(storageKey);
   } catch {
@@ -50,13 +60,17 @@ export async function getStoredCreatedSessionId(): Promise<string | null> {
 
 export function setStoredCreatedSessionId(sessionId: string): Promise<void> {
   const storageKey = userScopedStorageKey(CREATED_SESSION_ID_KEY);
-  if (!storageKey) return Promise.resolve();
+  if (!storageKey) {
+    return Promise.resolve();
+  }
   return SecureStore.setItemAsync(storageKey, sessionId, SECURE_STORE_WRITE_OPTIONS);
 }
 
 export function clearStoredCreatedSessionId(): Promise<void> {
   const storageKey = userScopedStorageKey(CREATED_SESSION_ID_KEY);
-  if (!storageKey) return Promise.resolve();
+  if (!storageKey) {
+    return Promise.resolve();
+  }
   return SecureStore.deleteItemAsync(storageKey);
 }
 
@@ -67,7 +81,9 @@ export function clearStoredCreatedSessionId(): Promise<void> {
  */
 export async function getStoredSessionVisibility(sessionId: string): Promise<boolean | null> {
   const storageKey = userScopedStorageKey(SESSION_VISIBILITY_KEY);
-  if (!storageKey) return null;
+  if (!storageKey) {
+    return null;
+  }
   try {
     return parseStoredSessionVisibility(await SecureStore.getItemAsync(storageKey), sessionId);
   } catch {
@@ -77,7 +93,9 @@ export async function getStoredSessionVisibility(sessionId: string): Promise<boo
 
 export function setStoredSessionVisibility(sessionId: string, isPublic: boolean): Promise<void> {
   const storageKey = userScopedStorageKey(SESSION_VISIBILITY_KEY);
-  if (!storageKey) return Promise.resolve();
+  if (!storageKey) {
+    return Promise.resolve();
+  }
   return SecureStore.setItemAsync(
     storageKey,
     serializeSessionVisibility(sessionId, isPublic),

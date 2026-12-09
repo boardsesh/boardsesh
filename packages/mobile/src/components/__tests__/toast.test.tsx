@@ -157,7 +157,9 @@ function readToastBottom(container: HTMLElement): number {
     container.querySelector('[data-animated]')?.getAttribute('data-style') ??
     '';
   const match = /"bottom":(-?\d+(?:\.\d+)?)/.exec(style);
-  if (!match) throw new Error(`no bottom in toast style: ${style}`);
+  if (!match) {
+    throw new Error(`no bottom in toast style: ${style}`);
+  }
   return Number(match[1]);
 }
 

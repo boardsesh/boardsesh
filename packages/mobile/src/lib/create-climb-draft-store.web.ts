@@ -73,7 +73,9 @@ export function createClimbEditDraftKey(boardType: string, uuid: string): string
 export function createClimbForkDraftKey(boardKey: string): string {
   const forkKey = `fork:${boardKey}`;
   const legacyKey = legacyDraftKeys.get(boardKey);
-  if (legacyKey) legacyDraftKeys.set(forkKey, `fork:${legacyKey}`);
+  if (legacyKey) {
+    legacyDraftKeys.set(forkKey, `fork:${legacyKey}`);
+  }
   return forkKey;
 }
 
@@ -91,7 +93,9 @@ function storageKey(boardKey: string): string {
 }
 
 function isCreateClimbDraft(value: unknown): value is CreateClimbDraft {
-  if (value == null || typeof value !== 'object') return false;
+  if (value == null || typeof value !== 'object') {
+    return false;
+  }
   const candidate = value as Partial<CreateClimbDraft>;
   return (
     typeof candidate.holdsJson === 'string' &&
@@ -105,13 +109,21 @@ export async function loadDraft(boardKey: string, owner?: UserStorageOwner | nul
   const capturedOwner = owner === undefined ? getCurrentUserStorageOwner() : owner;
   const scopedKey = userScopedStorageKey(storageKey(boardKey), capturedOwner);
   const legacyKey = legacyDraftKeys.get(boardKey);
-  if (!scopedKey) return null;
+  if (!scopedKey) {
+    return null;
+  }
   const stored = await getPreference<unknown>(scopedKey);
-  if (isCreateClimbDraft(stored)) return stored;
+  if (isCreateClimbDraft(stored)) {
+    return stored;
+  }
   const scopedLegacyKey = legacyKey ? userScopedStorageKey(storageKey(legacyKey), capturedOwner) : null;
-  if (!scopedLegacyKey) return null;
+  if (!scopedLegacyKey) {
+    return null;
+  }
   const legacyDraft = await getPreference<unknown>(scopedLegacyKey);
-  if (!isCreateClimbDraft(legacyDraft)) return null;
+  if (!isCreateClimbDraft(legacyDraft)) {
+    return null;
+  }
   try {
     await setPreference(scopedKey, legacyDraft);
   } catch {
@@ -129,16 +141,22 @@ export function saveDraft(boardKey: string, draft: CreateClimbDraft, owner?: Use
 export async function clearDraft(boardKey: string, owner?: UserStorageOwner | null): Promise<void> {
   const capturedOwner = owner === undefined ? getCurrentUserStorageOwner() : owner;
   const scopedKey = userScopedStorageKey(storageKey(boardKey), capturedOwner);
-  if (!scopedKey) return;
+  if (!scopedKey) {
+    return;
+  }
   const legacyKey = legacyDraftKeys.get(boardKey);
   await removePreference(scopedKey);
   const scopedLegacyKey = legacyKey ? userScopedStorageKey(storageKey(legacyKey), capturedOwner) : null;
-  if (scopedLegacyKey) await removePreference(scopedLegacyKey);
+  if (scopedLegacyKey) {
+    await removePreference(scopedLegacyKey);
+  }
 }
 
 /** Drops every create-climb draft owned by one authenticated browser session. */
 export function clearAllCreateClimbDrafts(owner?: UserStorageOwner | null): Promise<void> {
   const ownerSuffix = userScopedStorageKey('', owner);
-  if (!ownerSuffix) return Promise.resolve();
+  if (!ownerSuffix) {
+    return Promise.resolve();
+  }
   return removePreferencesMatching((key) => key.startsWith(KEY_PREFIX) && key.endsWith(ownerSuffix));
 }

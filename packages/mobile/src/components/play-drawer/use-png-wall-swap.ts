@@ -40,7 +40,9 @@ export function usePngWallSwap(
   useAnimatedReaction(
     () => pngBareWallUsable(bareWallReady.value, bareWallUsable.value, frame.value),
     (usable) => {
-      if (bareWallUsable.value !== usable) bareWallUsable.value = usable;
+      if (bareWallUsable.value !== usable) {
+        bareWallUsable.value = usable;
+      }
     },
   );
   const { anchorPage } = pager;

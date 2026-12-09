@@ -28,7 +28,9 @@ const t = ((key: string, values: Record<string, string | number> = {}) => {
   const count = values.count;
   const template =
     typeof count === 'number' ? (lookup(`${key}_${count === 1 ? 'one' : 'other'}`) ?? lookup(key)) : lookup(key);
-  if (typeof template !== 'string') return key;
+  if (typeof template !== 'string') {
+    return key;
+  }
   return template.replace(/\{\{(\w+)\}\}/g, (_, field: string) => `${values[field] ?? ''}`);
 }) as unknown as TFunction<'session'>;
 
@@ -235,7 +237,9 @@ describe('the preview note', () => {
   it('does not spend the run on a step that showed nothing', () => {
     const props = listPreview({ signposts: { ...quiet, upNextCount: 0 } });
     const hook = renderHook(useThenSignposts, { initialProps: props });
-    for (let step = 0; step < PREVIEW_NOTE_RUN_CAP + 1; step += 1) stepAndLand(hook, props, swipeNext, `s${step}`);
+    for (let step = 0; step < PREVIEW_NOTE_RUN_CAP + 1; step += 1) {
+      stepAndLand(hook, props, swipeNext, `s${step}`);
+    }
     const queued = listPreview();
     const later = renderHook(useThenSignposts, { initialProps: queued });
     stepAndLand(later, queued, swipeNext, 's6');

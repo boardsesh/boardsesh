@@ -29,8 +29,9 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
   const isDismissing = useSharedValue(false);
   const dismissRevision = useSharedValue(0);
   const openingRef = useRef({ nonce: openTargetNonce, revision: 0 });
-  if (openTargetNonce != null && openTargetNonce !== openingRef.current.nonce)
+  if (openTargetNonce != null && openTargetNonce !== openingRef.current.nonce) {
     openingRef.current = { nonce: openTargetNonce, revision: openingRef.current.revision + 1 };
+  }
   const openingRevision = openingRef.current.revision;
   const appliedRevisionRef = useRef(openingRevision);
   const mountedRef = useRef(false);
@@ -43,7 +44,9 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
   const appliedRestorationRef = useRef(0);
 
   useLayoutEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android') {
+      return;
+    }
     runOnUI(() => {
       'worklet';
       isOpening.value = true;
@@ -56,7 +59,9 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
           reduceMotion: ReduceMotion.System,
         },
         (finished) => {
-          if (finished) isOpening.value = false;
+          if (finished) {
+            isOpening.value = false;
+          }
         },
       );
     })();
@@ -72,7 +77,9 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
 
   useEffect(() => {
     const onRemoval = (event: { defaultPrevented: boolean }) => {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       const removingRevision = nativeRemovalRevisionRef.current ?? openingRef.current.revision;
       nativeRemovalRevisionRef.current = removingRevision;
       const requestedRemoval = requestedRemovalRef.current;
@@ -116,10 +123,14 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
   }, [navigation]);
 
   useLayoutEffect(() => {
-    if (appliedRevisionRef.current === openingRevision && appliedRestorationRef.current === restorationVersion) return;
+    if (appliedRevisionRef.current === openingRevision && appliedRestorationRef.current === restorationVersion) {
+      return;
+    }
     // A dispatched native pop cannot be canceled here. Leave this opener
     // unconsumed so its own host target replays after the old route unmounts.
-    if (nativeRemovalRevisionRef.current != null) return;
+    if (nativeRemovalRevisionRef.current != null) {
+      return;
+    }
     appliedRevisionRef.current = openingRevision;
     appliedRestorationRef.current = restorationVersion;
     removalRequestedRef.current = false;
@@ -149,8 +160,9 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
         completedRevision !== openingRef.current.revision ||
         nativeRemovalRevisionRef.current != null ||
         removalRequestedRef.current
-      )
+      ) {
         return;
+      }
       removalRequestedRef.current = true;
       setOffscreenRevision(completedRevision);
     },
@@ -158,7 +170,9 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
   );
 
   useEffect(() => {
-    if (offscreenRevision == null || offscreenRevision !== openingRef.current.revision) return;
+    if (offscreenRevision == null || offscreenRevision !== openingRef.current.revision) {
+      return;
+    }
 
     // The surface is already offscreen. Commit the option update separately
     // from removal, then give Fabric a frame to apply it to RNSScreen before
@@ -166,14 +180,17 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
     // UIKit could otherwise start a second native slide with the old option.
     navigation.setOptions({ animation: 'none' });
     let frame = requestAnimationFrame(() => {
-      if (!mountedRef.current || offscreenRevision !== openingRef.current.revision) return;
+      if (!mountedRef.current || offscreenRevision !== openingRef.current.revision) {
+        return;
+      }
       frame = requestAnimationFrame(() => {
         if (
           !mountedRef.current ||
           offscreenRevision !== openingRef.current.revision ||
           nativeRemovalRevisionRef.current != null
-        )
+        ) {
           return;
+        }
         if (navigation.isFocused()) {
           nativeRemovalRevisionRef.current = offscreenRevision;
           requestedRemovalRef.current = { attempt: ++nativeRemovalAttemptRef.current, removalEventSeen: false };
@@ -198,13 +215,16 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
         !mountedRef.current ||
         requestedRevision !== openingRef.current.revision ||
         nativeRemovalRevisionRef.current != null
-      )
+      ) {
         return;
+      }
       if (navigation.isFocused()) {
         nativeRemovalRevisionRef.current = requestedRevision;
         requestedRemovalRef.current = { attempt: ++nativeRemovalAttemptRef.current, removalEventSeen: false };
         router.dismiss();
-      } else isDismissing.value = false;
+      } else {
+        isDismissing.value = false;
+      }
     },
     [navigation, router, isDismissing],
   );
@@ -214,7 +234,9 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
     // motion; iOS keeps its native close.
     runOnUI(() => {
       'worklet';
-      if (isDismissing.value || dismissRevision.value !== openingRevision) return;
+      if (isDismissing.value || dismissRevision.value !== openingRevision) {
+        return;
+      }
       isDismissing.value = true;
       if (androidSheetMotion) {
         isOpening.value = false;
@@ -226,10 +248,14 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
             reduceMotion: ReduceMotion.System,
           },
           (finished) => {
-            if (finished && dismissRevision.value === openingRevision) runOnJS(onComplete)(openingRevision);
+            if (finished && dismissRevision.value === openingRevision) {
+              runOnJS(onComplete)(openingRevision);
+            }
           },
         );
-      } else runOnJS(dismissNative)(openingRevision);
+      } else {
+        runOnJS(dismissNative)(openingRevision);
+      }
     })();
   }, [
     openingRevision,
@@ -244,15 +270,21 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
   ]);
 
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android') {
+      return;
+    }
     let active = true;
     let subscription: ReturnType<typeof BackHandler.addEventListener> | undefined;
     // Register after the navigator's passive effects, including cold deep links.
     // BackHandler invokes the most recently registered listener first.
     queueMicrotask(() => {
-      if (!active) return;
+      if (!active) {
+        return;
+      }
       subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (!navigation.isFocused()) return false;
+        if (!navigation.isFocused()) {
+          return false;
+        }
         close();
         return true;
       });
@@ -275,8 +307,9 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
         !navigation.isFocused() ||
         openingRevision !== openingRef.current.revision ||
         nativeRemovalRevisionRef.current != null
-      )
+      ) {
         return { status: 'aborted' };
+      }
       nativeRemovalRevisionRef.current = openingRevision;
       const removingAttempt = ++nativeRemovalAttemptRef.current;
       requestedRemovalRef.current = { attempt: removingAttempt, removalEventSeen: false };
@@ -285,8 +318,9 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
           !mountedRef.current ||
           nativeRemovalRevisionRef.current !== openingRevision ||
           nativeRemovalAttemptRef.current !== removingAttempt
-        )
+        ) {
           return;
+        }
         nativeRemovalRevisionRef.current = null;
         requestedRemovalRef.current = null;
         openingRef.current = { ...openingRef.current, revision: openingRef.current.revision + 1 };
@@ -294,7 +328,9 @@ export function usePlaySwipeDismiss(openTargetNonce?: number | null) {
       };
       try {
         const result = await waitForDismiss();
-        if (result.status === 'aborted') restoreAbortedClose();
+        if (result.status === 'aborted') {
+          restoreAbortedClose();
+        }
         return openingRevision === openingRef.current.revision ? result : { status: 'aborted' };
       } catch (error) {
         restoreAbortedClose();

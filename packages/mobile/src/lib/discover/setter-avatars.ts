@@ -30,7 +30,9 @@ export type SetterAvatarEntry = { setterUsername: string; avatarUrl?: string | n
 export function setterAvatarUrls(avatars: readonly SetterAvatarEntry[] | undefined): ReadonlyMap<string, string> {
   const urls = new Map<string, string>();
   for (const { setterUsername, avatarUrl } of avatars ?? []) {
-    if (avatarUrl) urls.set(setterUsername, avatarUrl);
+    if (avatarUrl) {
+      urls.set(setterUsername, avatarUrl);
+    }
   }
   return urls;
 }

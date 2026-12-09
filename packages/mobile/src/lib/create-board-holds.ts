@@ -60,10 +60,18 @@ export function parseSetIdsParam(setIds: string): number[] {
 }
 
 function resolveCreateBoardFamily(boardName: BoardName): CreateBoardFamily {
-  if (boardName === 'moonboard') return 'moonboard';
-  if (boardName === 'woods') return 'woods';
-  if (boardName === 'spray') return 'spray';
-  if (boardName === 'quantum') return 'quantum';
+  if (boardName === 'moonboard') {
+    return 'moonboard';
+  }
+  if (boardName === 'woods') {
+    return 'woods';
+  }
+  if (boardName === 'spray') {
+    return 'spray';
+  }
+  if (boardName === 'quantum') {
+    return 'quantum';
+  }
   return 'aurora';
 }
 
@@ -86,10 +94,14 @@ const woodsOccupiedIdsBySizeId = new Map<number, ReadonlySet<number>>();
  */
 function woodsOccupiedHoldIds(sizeId: number): ReadonlySet<number> | null {
   const cached = woodsOccupiedIdsBySizeId.get(sizeId);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const dimension = woodsSizeIdToDimension(sizeId);
-  if (!dimension) return null;
+  if (!dimension) {
+    return null;
+  }
 
   const occupied = new Set(WOODS_OCCUPIED_HOLD_IDS[dimension]);
   woodsOccupiedIdsBySizeId.set(sizeId, occupied);
@@ -122,7 +134,9 @@ function buildCreateBoardHolds(cfg: CreateBoardHoldsConfig, data: BoardRenderDat
   let holdsData = data.holdsData;
   if (family === 'woods') {
     const occupiedHoldIds = woodsOccupiedHoldIds(cfg.sizeId);
-    if (!occupiedHoldIds) return null;
+    if (!occupiedHoldIds) {
+      return null;
+    }
     holdsData = holdsData.filter((hold) => occupiedHoldIds.has(hold.id));
   }
 
@@ -164,7 +178,9 @@ export function getCreateBoardHolds(cfg: CreateBoardHoldsConfig): CreateBoardHol
 
   if (createBoardHoldsCache.size >= CREATE_BOARD_HOLDS_CACHE_LIMIT) {
     const oldestKey = createBoardHoldsCache.keys().next().value;
-    if (oldestKey !== undefined) createBoardHoldsCache.delete(oldestKey);
+    if (oldestKey !== undefined) {
+      createBoardHoldsCache.delete(oldestKey);
+    }
   }
   createBoardHoldsCache.set(cacheKey, result);
   return result;

@@ -47,7 +47,9 @@ vi.mock('expo-router', () => ({
   router: {
     setParams: ({ tab }: { tab: string }) => {
       ctrl.tab = tab;
-      for (const listener of ctrl.paramListeners) listener();
+      for (const listener of ctrl.paramListeners) {
+        listener();
+      }
     },
   },
   useLocalSearchParams: () => ({
@@ -95,8 +97,11 @@ vi.mock('../../../../src/components/you/ProfileTopChrome', () => ({
     scrollEdge?: ScrollEdgeBackdrop;
   }) => {
     ctrl.chromeScrollEdge = scrollEdge;
-    if (activeTab === 'logbook') ctrl.measureLogbook = onHeightChange;
-    else ctrl.measureProfile = onHeightChange;
+    if (activeTab === 'logbook') {
+      ctrl.measureLogbook = onHeightChange;
+    } else {
+      ctrl.measureProfile = onHeightChange;
+    }
     return createElement(
       'div',
       { 'data-chrome': 'true', 'data-active-tab': activeTab, 'data-opaque-controls': String(opaqueControls === true) },
@@ -213,7 +218,9 @@ describe('YouScreen (own profile)', () => {
     fireEvent.click(container.querySelector('[data-tab="progress"]')!);
     expect(log).not.toHaveBeenCalled();
     expect(ctrl.snapToIndex).toHaveBeenCalledTimes(available ? 1 : 0);
-    if (available) expect(ctrl.snapToIndex).toHaveBeenCalledWith(0);
+    if (available) {
+      expect(ctrl.snapToIndex).toHaveBeenCalledWith(0);
+    }
   });
 
   it('opens the shortcut directly on created climbs, including after another subtab', () => {
@@ -225,7 +232,9 @@ describe('YouScreen (own profile)', () => {
     expect(ctrl.tab).toBe('logbook');
     act(() => {
       ctrl.tab = 'climbs';
-      for (const listener of ctrl.paramListeners) listener();
+      for (const listener of ctrl.paramListeners) {
+        listener();
+      }
     });
     expect(container.querySelector('[data-tab="climbs"]')).not.toBeNull();
     expect(rendered.climbs.at(-1)?.userId).toBe('user-own-123');
@@ -345,8 +354,12 @@ describe('YouScreen (own profile)', () => {
       const rendersWired = rendered.progress.length;
 
       act(() => {
-        for (const topOffset of [-158, -146, -120, -106]) store.setTopOffset(topOffset);
-        for (const offsetY of [-106, 40, 600, -106, 900]) store.listProps.onScroll(scrollEvent(offsetY));
+        for (const topOffset of [-158, -146, -120, -106]) {
+          store.setTopOffset(topOffset);
+        }
+        for (const offsetY of [-106, 40, 600, -106, 900]) {
+          store.listProps.onScroll(scrollEvent(offsetY));
+        }
       });
 
       expect(store.isScrolledUnder()).toBe(true);

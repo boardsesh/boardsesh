@@ -53,9 +53,13 @@ export const LogbookVerdict = memo(function LogbookVerdict({ verdict, todayKey, 
 
   const dayKey = parseTickTime(verdict.climbedAt).format('YYYY-MM-DD');
   let when: string;
-  if (dayKey === todayKey) when = t('mobile.logbook.whenToday');
-  else if (dayKey === yesterdayKey) when = t('mobile.logbook.whenYesterday');
-  else when = t('mobile.logbook.whenOnDate', { date: formatLedgerDate(dayKey, todayKey) });
+  if (dayKey === todayKey) {
+    when = t('mobile.logbook.whenToday');
+  } else if (dayKey === yesterdayKey) {
+    when = t('mobile.logbook.whenYesterday');
+  } else {
+    when = t('mobile.logbook.whenOnDate', { date: formatLedgerDate(dayKey, todayKey) });
+  }
 
   let headline: string;
   switch (verdict.kind) {

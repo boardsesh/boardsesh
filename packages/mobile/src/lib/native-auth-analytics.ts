@@ -24,18 +24,32 @@ export function classifyNativeAuthFailureReason(
   failure: NativeAuthFailure,
   source: NativeAuthFailureSource,
 ): NativeAuthFailureReason {
-  if (failure.error === 'network') return 'network';
+  if (failure.error === 'network') {
+    return 'network';
+  }
   // The web-OAuth fallback's in-app browser couldn't present (iOS 26). Carries no
   // HTTP status — classify off the sentinel error string before the status checks.
-  if (failure.error === 'browser_unavailable') return 'browser_unavailable';
-  if (failure.error === 'browser_timeout') return 'browser_timeout';
-  if (failure.status === 400) return 'invalid_request';
+  if (failure.error === 'browser_unavailable') {
+    return 'browser_unavailable';
+  }
+  if (failure.error === 'browser_timeout') {
+    return 'browser_timeout';
+  }
+  if (failure.status === 400) {
+    return 'invalid_request';
+  }
   if (failure.status === 401) {
     return source === 'credentials' ? 'invalid_credentials' : 'invalid_oauth_token';
   }
-  if (failure.status === 429) return 'rate_limited';
-  if (failure.status === 503) return 'service_unavailable';
-  if (failure.status != null && failure.status >= 500) return 'server_error';
+  if (failure.status === 429) {
+    return 'rate_limited';
+  }
+  if (failure.status === 503) {
+    return 'service_unavailable';
+  }
+  if (failure.status != null && failure.status >= 500) {
+    return 'server_error';
+  }
   return 'http_error';
 }
 
@@ -52,7 +66,9 @@ export function classifyNativeAuthFailureReason(
  * `code` (the caller falls back to the error message).
  */
 export function nativeSignInErrorCode(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null) return undefined;
+  if (typeof error !== 'object' || error === null) {
+    return undefined;
+  }
   const code = (error as { code?: unknown }).code;
   return typeof code === 'string' || typeof code === 'number' ? String(code) : undefined;
 }
@@ -79,7 +95,9 @@ const RECOVERABLE_ANDROID_GOOGLE_CODES = new Set(['8', '10', 'DEVELOPER_ERROR', 
  */
 export function isRecoverableAndroidGoogleSignInError(error: unknown): boolean {
   const code = nativeSignInErrorCode(error);
-  if (code !== undefined && RECOVERABLE_ANDROID_GOOGLE_CODES.has(code)) return true;
+  if (code !== undefined && RECOVERABLE_ANDROID_GOOGLE_CODES.has(code)) {
+    return true;
+  }
   const message = error instanceof Error ? error.message : '';
   return message.includes('DEVELOPER_ERROR') || message.includes('INTERNAL_ERROR');
 }
@@ -105,8 +123,12 @@ const APPLE_CANCELLATION_MESSAGE = /user cance(?:l|ll)ed the authorization attem
  * and `ERR_REQUEST_UNKNOWN` are real failures and must keep classifying as such.
  */
 export function isAppleSignInCancellation(error: unknown): boolean {
-  if (nativeSignInErrorCode(error) === 'ERR_REQUEST_CANCELED') return true;
-  if (typeof error !== 'object' || error === null) return false;
+  if (nativeSignInErrorCode(error) === 'ERR_REQUEST_CANCELED') {
+    return true;
+  }
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   const message = (error as { message?: unknown }).message;
   return typeof message === 'string' && APPLE_CANCELLATION_MESSAGE.test(message);
 }

@@ -124,30 +124,48 @@ export function useActiveBoardFollowHeal(): void {
     (activeBoard.ownerId === viewerId || activeBoard.isFollowedByMe === true);
 
   useEffect(() => {
-    if (isPending) return;
-    if (launchBoardUuid === undefined) launchBoardUuid = boardUuid;
-    if (!flagsResolved || !healEnabled) return;
-    if (!isAuthenticated || viewerId === undefined || boardUuid === null) return;
-    if (boardUuid !== launchBoardUuid || snapshotIsTheirs) return;
+    if (isPending) {
+      return;
+    }
+    if (launchBoardUuid === undefined) {
+      launchBoardUuid = boardUuid;
+    }
+    if (!flagsResolved || !healEnabled) {
+      return;
+    }
+    if (!isAuthenticated || viewerId === undefined || boardUuid === null) {
+      return;
+    }
+    if (boardUuid !== launchBoardUuid || snapshotIsTheirs) {
+      return;
+    }
     // Screenshot builds drive the active board to stage captures; following it
     // would change the store-shot account's board list between runs. Inlined so
     // it dead-strips from normal builds.
 
     const healKey = `${viewerId}:${boardUuid}`;
-    if (startedHealKeys.has(healKey)) return;
+    if (startedHealKeys.has(healKey)) {
+      return;
+    }
     startedHealKeys.add(healKey);
     const accountEpoch = captureActiveBoardSelfHealValidationEpoch();
 
     void (async () => {
       try {
-        if (await hasHealed(healKey)) return;
+        if (await hasHealed(healKey)) {
+          return;
+        }
         // Fresh from the server: follow state, privacy and merges may all have
         // changed since the snapshot was stored.
         const board = await fetchBoardByUuid(boardUuid);
-        if (!isActiveBoardSelfHealValidationEpochCurrent(accountEpoch)) return;
+        if (!isActiveBoardSelfHealValidationEpochCurrent(accountEpoch)) {
+          return;
+        }
         // Deleted or merged away: the tombstone self-heal owns that board, and a
         // merge's survivor becomes the launch board on the next start.
-        if (board === null || board.uuid !== boardUuid) return;
+        if (board === null || board.uuid !== boardUuid) {
+          return;
+        }
 
         if (shouldFollowBoard(boardOwnershipForViewer(board, viewerId))) {
           await followBoardAsync(board);
@@ -156,13 +174,17 @@ export function useActiveBoardFollowHeal(): void {
             hasGym: board.gymUuid != null,
           });
         }
-        if (!isActiveBoardSelfHealValidationEpochCurrent(accountEpoch)) return;
+        if (!isActiveBoardSelfHealValidationEpochCurrent(accountEpoch)) {
+          return;
+        }
         await markHealed(healKey);
       } catch {
         // Offline, or the follow was refused: leave it unremembered so the next
         // launch tries again, and let a later run in this process retry too.
         startedHealKeys.delete(healKey);
-        if (__DEV__) console.warn('[ActiveBoardFollowHeal] follow heal failed; will retry next launch');
+        if (__DEV__) {
+          console.warn('[ActiveBoardFollowHeal] follow heal failed; will retry next launch');
+        }
       }
     })();
   }, [isPending, flagsResolved, healEnabled, isAuthenticated, viewerId, boardUuid, snapshotIsTheirs, followBoardAsync]);

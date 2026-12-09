@@ -26,7 +26,9 @@ export function toggleRowSubtitle(row: Pick<MoreToggleRow, 'subtitle' | 'disable
   text: string | undefined;
   isReason: boolean;
 } {
-  if (row.disabled && row.disabledReason) return { text: row.disabledReason, isReason: true };
+  if (row.disabled && row.disabledReason) {
+    return { text: row.disabledReason, isReason: true };
+  }
   return { text: row.subtitle, isReason: false };
 }
 
@@ -55,7 +57,9 @@ export function isButtonRowPressable(row: Pick<MoreButtonRow, 'disabled' | 'load
  */
 export function guardedButtonPress(row: Pick<MoreButtonRow, 'disabled' | 'loading' | 'onPress'>): () => void {
   return () => {
-    if (isButtonRowPressable(row)) row.onPress();
+    if (isButtonRowPressable(row)) {
+      row.onPress();
+    }
   };
 }
 
@@ -70,7 +74,9 @@ export function disabledOptionKeys(
   disabled: boolean | undefined,
   disabledKeys?: ReadonlySet<string>,
 ): ReadonlySet<string> | undefined {
-  if (disabled) return new Set(options.map((option) => option.key));
+  if (disabled) {
+    return new Set(options.map((option) => option.key));
+  }
   return disabledKeys;
 }
 

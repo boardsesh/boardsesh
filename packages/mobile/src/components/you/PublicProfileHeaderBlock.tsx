@@ -136,7 +136,9 @@ function FollowButton({
           onError: () => showToast(tSettings('privacy.followFailed'), 'error'),
         },
       );
-    } else toggleFollow.mutate({ userId: targetUserId, isFollowedByMe });
+    } else {
+      toggleFollow.mutate({ userId: targetUserId, isFollowedByMe });
+    }
   };
 
   // Following at rest reads as middle-emphasis: M3 → tonal, HIG → outlined capsule.

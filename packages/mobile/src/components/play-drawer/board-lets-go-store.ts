@@ -46,8 +46,12 @@ export function resolveLetsGoTargetBoardId(
   target: { uuid: string; boardId?: number | null } | null,
   binding: { boardId: number | null; boardUuid?: string | null } | null | undefined,
 ): number | null {
-  if (!target) return null;
-  if (target.boardId != null) return target.boardId;
+  if (!target) {
+    return null;
+  }
+  if (target.boardId != null) {
+    return target.boardId;
+  }
   return target.uuid && binding?.boardUuid === target.uuid ? binding.boardId : null;
 }
 
@@ -88,19 +92,29 @@ export function resolveLetsGoTaker({
   viewerUserId: string | null;
   signedIn: boolean;
 }): LetsGoNotice | null {
-  if (!holder) return null;
+  if (!holder) {
+    return null;
+  }
   const holderUserId = holder.userId ?? null;
-  if (holderUserId !== null && holderUserId === viewerUserId) return null;
+  if (holderUserId !== null && holderUserId === viewerUserId) {
+    return null;
+  }
   const surelySomeoneElse = holderUserId !== null ? viewerUserId !== null || !signedIn : signedIn;
-  if (holderChangeSeq <= (surelySomeoneElse ? driveStartSeq : dropSeq)) return null;
+  if (holderChangeSeq <= (surelySomeoneElse ? driveStartSeq : dropSeq)) {
+    return null;
+  }
   const name = holderUserId !== null ? holder.displayName?.trim() : undefined;
   return name ? { kind: 'taken_named', name } : { kind: 'taken' };
 }
 
 /** The notice as Drive Mode Ended's `takenBy`: null when no one took the board. */
 export function takenByOf(notice: LetsGoNotice | null): DriveModeTakenBy | null {
-  if (notice?.kind === 'taken_named') return 'named';
-  if (notice?.kind === 'taken') return 'anonymous';
+  if (notice?.kind === 'taken_named') {
+    return 'named';
+  }
+  if (notice?.kind === 'taken') {
+    return 'anonymous';
+  }
   return null;
 }
 
@@ -127,27 +141,37 @@ let publication = 0;
 const listeners = new Set<() => void>();
 
 function emit(): void {
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** Show the caption for ten seconds, with a three-second button label for confirmed takeovers. */
 export function showLetsGo(next: LetsGoNotice, boardId: number | null = null): void {
-  if (clearTimer !== null) clearTimeout(clearTimer);
-  if (buttonTimer !== null) clearTimeout(buttonTimer);
+  if (clearTimer !== null) {
+    clearTimeout(clearTimer);
+  }
+  if (buttonTimer !== null) {
+    clearTimeout(buttonTimer);
+  }
   const currentPublication = ++publication;
   shown = next;
   buttonBoardId = next.kind !== 'dropped' ? boardId : null;
   buttonTimer =
     buttonBoardId !== null
       ? setTimeout(() => {
-          if (publication !== currentPublication) return;
+          if (publication !== currentPublication) {
+            return;
+          }
           buttonTimer = null;
           buttonBoardId = null;
           emit();
         }, LETS_GO_BUTTON_MS)
       : null;
   clearTimer = setTimeout(() => {
-    if (publication !== currentPublication) return;
+    if (publication !== currentPublication) {
+      return;
+    }
     clearTimer = null;
     shown = null;
     emit();
@@ -158,11 +182,17 @@ export function showLetsGo(next: LetsGoNotice, boardId: number | null = null): v
 /** Take the caption down now: the link is back, a drive started, or the board changed. */
 export function clearLetsGo(): void {
   publication += 1;
-  if (clearTimer !== null) clearTimeout(clearTimer);
-  if (buttonTimer !== null) clearTimeout(buttonTimer);
+  if (clearTimer !== null) {
+    clearTimeout(clearTimer);
+  }
+  if (buttonTimer !== null) {
+    clearTimeout(buttonTimer);
+  }
   clearTimer = null;
   buttonTimer = null;
-  if (!shown && buttonBoardId === null) return;
+  if (!shown && buttonBoardId === null) {
+    return;
+  }
   shown = null;
   buttonBoardId = null;
   emit();

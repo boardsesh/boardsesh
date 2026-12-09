@@ -229,7 +229,11 @@ describe('spokenCaption', () => {
       upNextFirst_other: other,
     } = catalog.playView.track;
     // The note reads like the caption it stands in for: "Preview · …".
-    for (const note of [noteOne, noteOther]) expect(note).toContain(' · ');
-    for (const caption of [noteOne, noteOther, one, other]) expect(spokenCaption(caption)).not.toContain('·');
+    for (const note of [noteOne, noteOther]) {
+      expect(note).toContain(' · ');
+    }
+    for (const caption of [noteOne, noteOther, one, other]) {
+      expect(spokenCaption(caption)).not.toContain('·');
+    }
   });
 });

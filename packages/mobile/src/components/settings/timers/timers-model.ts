@@ -199,10 +199,14 @@ function rogueSection(
               ? t('mobile.settings.timers.rogueChangeHint')
               : t('mobile.settings.timers.roguePairHint'),
             onPress: () => {
-              if (!board.busy) rogue.onPair(board.uuid);
+              if (!board.busy) {
+                rogue.onPair(board.uuid);
+              }
             },
           };
-          if (!board.timerName) return [pairRow];
+          if (!board.timerName) {
+            return [pairRow];
+          }
           return [
             pairRow,
             {
@@ -311,7 +315,9 @@ export function buildTimersModel(input: TimersModelInput): MoreFormModel {
             selectedKey: rest.mode,
             onSelect: (key) => {
               const next = modeOptions.find((option) => option.key === key);
-              if (next) rest.onModeChange(next.key);
+              if (next) {
+                rest.onModeChange(next.key);
+              }
             },
           },
           {

@@ -13,7 +13,9 @@ const STORAGE_KEY = 'firstBoardPickerShown';
 type StoredShowCount = { userId: string; count: number };
 
 function isStoredShowCount(value: unknown): value is StoredShowCount {
-  if (!value || typeof value !== 'object') return false;
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
   const record = value as Record<string, unknown>;
   return typeof record.userId === 'string' && typeof record.count === 'number' && Number.isFinite(record.count);
 }
@@ -26,7 +28,9 @@ function isStoredShowCount(value: unknown): value is StoredShowCount {
 export async function readFirstBoardPickerShowCount(userId: string): Promise<number | null> {
   try {
     const stored = await getPreference<unknown>(STORAGE_KEY);
-    if (!isStoredShowCount(stored) || stored.userId !== userId) return 0;
+    if (!isStoredShowCount(stored) || stored.userId !== userId) {
+      return 0;
+    }
     return Math.max(0, Math.floor(stored.count));
   } catch {
     return null;

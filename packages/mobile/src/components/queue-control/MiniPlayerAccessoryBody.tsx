@@ -33,7 +33,9 @@ export function MiniPlayerAccessoryBody({ placement, host }: MiniPlayerAccessory
   // blip so the live platter never blanks while the host is held open.
   const { boardConfig } = useDrawerHost();
   const { item, climb, pick } = useBarClimb(boardConfig, true);
-  if (!item || !climb) return null;
+  if (!item || !climb) {
+    return null;
+  }
 
   return (
     <NativeAccessoryClimbRow climb={climb} queueItemUuid={item.uuid} pick={pick} placement={placement} host={host} />

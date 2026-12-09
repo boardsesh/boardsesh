@@ -15,7 +15,9 @@ vi.mock('react-native-reanimated', async () => {
   return {
     useSharedValue: (initial: unknown) => {
       const ref = useRef<{ value: unknown } | null>(null);
-      if (ref.current === null) ref.current = { value: initial };
+      if (ref.current === null) {
+        ref.current = { value: initial };
+      }
       return ref.current;
     },
     useAnimatedReaction: (prepare: () => unknown, react: (value: never, before: never) => void) => {
@@ -156,7 +158,9 @@ describe('pageOffset', () => {
       for (let translateX = 0; translateX >= -BOARD; translateX -= 5) {
         for (const page of [4, 5]) {
           const { visible, opacity } = pageOffset(page, 4, translateX, BOARD, EXIT);
-          if (visible) expect(opacity).toBe(1);
+          if (visible) {
+            expect(opacity).toBe(1);
+          }
         }
       }
     });

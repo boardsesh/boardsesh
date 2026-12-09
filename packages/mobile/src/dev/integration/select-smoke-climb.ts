@@ -25,6 +25,8 @@ export function selectSmokeClimb(searches: readonly SmokeSearchSnapshot[], board
     )
     .sort((left, right) => right.updatedAt - left.updatedAt);
   const climb = matching[0]?.pages[0]?.searchClimbs.climbs[0];
-  if (!climb || !climb.frames || climb.boardType !== board.boardType || climb.layoutId !== board.layoutId) return null;
+  if (!climb || !climb.frames || climb.boardType !== board.boardType || climb.layoutId !== board.layoutId) {
+    return null;
+  }
   return climb;
 }

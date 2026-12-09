@@ -179,7 +179,9 @@ function GymAnalyticsReport({
         }),
       );
     } catch (error) {
-      if (isGymReportingAccessError(error)) void query.retireReport();
+      if (isGymReportingAccessError(error)) {
+        void query.retireReport();
+      }
       throw error;
     }
     await refresh();
@@ -193,7 +195,9 @@ function GymAnalyticsReport({
         }),
       );
     } catch (error) {
-      if (isGymReportingAccessError(error)) void query.retireReport();
+      if (isGymReportingAccessError(error)) {
+        void query.retireReport();
+      }
       throw error;
     }
     setBoardUuid(null);
@@ -226,7 +230,9 @@ function GymAnalyticsReport({
               actions={scopeOptions.map((board) => ({ label: board.name, selected: board.uuid === stats.boardUuid }))}
               onSelectIndex={(index) => {
                 const chosen = scopeOptions[index];
-                if (chosen) setBoardUuid(chosen.uuid);
+                if (chosen) {
+                  setBoardUuid(chosen.uuid);
+                }
               }}
             />
           ) : (
@@ -317,12 +323,16 @@ function GymAnalyticsViewer({ viewerId, gymUuid }: ReportingScope) {
   const [week, setWeek] = useState<string | null>(null);
   const [metric, setMetric] = useState<GymTrendMetric>('climbers');
   const chooseBoard = (next: string | null) => {
-    if (next !== boardUuid) setWeek(null);
+    if (next !== boardUuid) {
+      setWeek(null);
+    }
     setBoardUuid(next);
   };
   const focused = useIsFocused();
   const foreground = useGymReportingForeground();
-  if (!focused || !foreground) return null;
+  if (!focused || !foreground) {
+    return null;
+  }
   return (
     <GymAnalyticsReport
       viewerId={viewerId}

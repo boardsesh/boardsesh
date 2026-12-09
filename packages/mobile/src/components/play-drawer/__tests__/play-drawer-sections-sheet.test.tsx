@@ -373,7 +373,9 @@ beforeEach(() => {
   deviceLayout.isTablet = false;
   deviceLayout.phoneSplit = false;
   tabChrome.miniPlayerHost = 'nativeAccessory';
-  for (const action of [miniPlayer.setVisible, miniPlayer.move, miniPlayer.restoreDefaults]) action.mockClear();
+  for (const action of [miniPlayer.setVisible, miniPlayer.move, miniPlayer.restoreDefaults]) {
+    action.mockClear();
+  }
   for (const action of [
     playerButtons.setVisible,
     playerButtons.setBoardControl,

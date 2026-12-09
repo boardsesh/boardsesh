@@ -44,7 +44,9 @@ export function CommentSheet({
 
   const submit = () => {
     const body = draft.trim();
-    if (!body || !entityId || addComment.isPending) return;
+    if (!body || !entityId || addComment.isPending) {
+      return;
+    }
     setSubmitError(null);
     hapticLight();
     // Clear the draft only once the comment lands. On failure keep the text in

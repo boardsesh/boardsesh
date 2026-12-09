@@ -20,7 +20,9 @@ vi.mock('react-native', () => ({
     useEffect(() => {
       props.onLayout?.({ nativeEvent: { layout: { width: 220 } } });
     }, []);
-    if (props.accessibilityRole === 'adjustable') control.track = props as unknown as typeof control.track;
+    if (props.accessibilityRole === 'adjustable') {
+      control.track = props as unknown as typeof control.track;
+    }
     return createElement('div', null, props.children);
   },
   StyleSheet: { create: (styles: unknown) => styles },
@@ -53,8 +55,11 @@ vi.mock('react-native-gesture-handler', () => {
     const fluent: Record<string, (...args: unknown[]) => unknown> = {};
     for (const name of ['activeOffsetX', 'failOffsetY', 'enabled', 'onBegin', 'onUpdate', 'onEnd', 'onFinalize']) {
       fluent[name] = (...args: unknown[]) => {
-        if (name === 'enabled') gesture.enabled = !!args[0];
-        else if (name.startsWith('on')) gesture.handlers[name] = args[0] as GestureHandler;
+        if (name === 'enabled') {
+          gesture.enabled = !!args[0];
+        } else if (name.startsWith('on')) {
+          gesture.handlers[name] = args[0] as GestureHandler;
+        }
         return fluent;
       };
     }
@@ -131,7 +136,9 @@ describe('ValueSlider optional picker geometry and disabling', () => {
     rerender(<ValueSlider {...props} disabled />);
     rerender(<ValueSlider {...props} />);
     act(() => {
-      for (const callback of control.queue) callback();
+      for (const callback of control.queue) {
+        callback();
+      }
       oldAX?.({ nativeEvent: { actionName: 'increment' } });
     });
     expect(props.onLiveChange).not.toHaveBeenCalled();
@@ -143,7 +150,9 @@ describe('ValueSlider optional picker geometry and disabling', () => {
       newPan?.handlers.onBegin?.();
       newPan?.handlers.onUpdate?.({ translationX: 100 });
       newPan?.handlers.onEnd?.();
-      for (const callback of control.queue) callback();
+      for (const callback of control.queue) {
+        callback();
+      }
     });
     expect(props.onLiveChange).toHaveBeenCalled();
     expect(props.onCommit).toHaveBeenCalled();
@@ -161,7 +170,9 @@ describe('ValueSlider optional picker geometry and disabling', () => {
     expect(control.queue.length).toBeGreaterThanOrEqual(3);
     rerender(<ValueSlider {...props} disabled />);
     act(() => {
-      for (const callback of control.queue) callback();
+      for (const callback of control.queue) {
+        callback();
+      }
     });
     expect(props.onLiveChange).not.toHaveBeenCalled();
     expect(props.onCommit).not.toHaveBeenCalled();

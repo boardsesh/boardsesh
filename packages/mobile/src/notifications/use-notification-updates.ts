@@ -40,7 +40,9 @@ export function useNotificationUpdates(authenticated: boolean, accountId: string
     ],
   );
   useEffect(() => {
-    if (!authenticated) return;
+    if (!authenticated) {
+      return;
+    }
     void registerNotificationDevice();
     const foreground = AppState.addEventListener('change', (state) => {
       if (state === 'active') {

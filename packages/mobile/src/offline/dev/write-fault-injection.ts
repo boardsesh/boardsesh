@@ -101,11 +101,17 @@ export function getWriteFault(): WriteFaultState {
  */
 export function takeInjectedWriteFault(phase: WriteFaultPhase): Error | null {
   const armedMode = state.mode;
-  if (armedMode === 'off' || state.remaining <= 0) return null;
+  if (armedMode === 'off' || state.remaining <= 0) {
+    return null;
+  }
   const firesAfterCommit = armedMode === 'commit-then-throw';
-  if (firesAfterCommit !== (phase === 'after-commit')) return null;
+  if (firesAfterCommit !== (phase === 'after-commit')) {
+    return null;
+  }
 
   state.remaining -= 1;
-  if (state.remaining <= 0) state.mode = 'off';
+  if (state.remaining <= 0) {
+    state.mode = 'off';
+  }
   return new Error(FAULT_MESSAGES[armedMode]);
 }

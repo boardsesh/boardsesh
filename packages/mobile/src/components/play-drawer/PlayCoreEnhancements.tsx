@@ -61,21 +61,28 @@ export function PlayCoreEnhancements({ boardName, climbUuid, angle, enabled, onS
         variables.input.boardName !== boardName ||
         variables.input.climbUuid !== climbUuid ||
         variables.input.angle !== angle
-      )
+      ) {
         return;
+      }
       mutate(
         variables,
         options
           ? {
               ...options,
               onSuccess: (...callbackArguments) => {
-                if (scopeIsCurrent()) options.onSuccess?.(...callbackArguments);
+                if (scopeIsCurrent()) {
+                  options.onSuccess?.(...callbackArguments);
+                }
               },
               onError: (...callbackArguments) => {
-                if (scopeIsCurrent()) options.onError?.(...callbackArguments);
+                if (scopeIsCurrent()) {
+                  options.onError?.(...callbackArguments);
+                }
               },
               onSettled: (...callbackArguments) => {
-                if (scopeIsCurrent()) options.onSettled?.(...callbackArguments);
+                if (scopeIsCurrent()) {
+                  options.onSettled?.(...callbackArguments);
+                }
               },
             }
           : undefined,

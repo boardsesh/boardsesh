@@ -35,7 +35,9 @@ let noticeTimeout: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Map<() => void, NoticeReaderEntry>();
 
 function emit() {
-  for (const listener of listeners.keys()) listener();
+  for (const listener of listeners.keys()) {
+    listener();
+  }
 }
 
 /**
@@ -43,7 +45,9 @@ function emit() {
  * surface was less than `guardMs` ago. A claimed tap restarts the guard.
  */
 export function claimOneTapGuard(tappedAtMs: number, guardMs: number): boolean {
-  if (lastTapAtMs !== null && tappedAtMs - lastTapAtMs < guardMs) return false;
+  if (lastTapAtMs !== null && tappedAtMs - lastTapAtMs < guardMs) {
+    return false;
+  }
   lastTapAtMs = tappedAtMs;
   return true;
 }
@@ -63,7 +67,9 @@ export function settleOneTapSave(queueItemUuid: string): void {
 
 /** Whether a surface reading as `entry` shows `candidate`. */
 function readerShows({ reader, queueItemUuid }: NoticeReaderEntry, candidate: WorkoutOneTapNotice): boolean {
-  if (reader === 'row') return true;
+  if (reader === 'row') {
+    return true;
+  }
   return candidate.kind === 'saved' && candidate.queueItemUuid === queueItemUuid;
 }
 
@@ -74,14 +80,18 @@ function readerShows({ reader, queueItemUuid }: NoticeReaderEntry, candidate: Wo
  */
 export function hasOneTapNoticeReader(candidate: WorkoutOneTapNotice): boolean {
   for (const entry of listeners.values()) {
-    if (readerShows(entry, candidate)) return true;
+    if (readerShows(entry, candidate)) {
+      return true;
+    }
   }
   return false;
 }
 
 /** Shows `next` on every surface for `durationMs`, replacing the last notice and restarting its clock. */
 export function setOneTapNotice(next: WorkoutOneTapNotice, durationMs: number): void {
-  if (noticeTimeout !== null) clearTimeout(noticeTimeout);
+  if (noticeTimeout !== null) {
+    clearTimeout(noticeTimeout);
+  }
   notice = next;
   noticeTimeout = setTimeout(() => {
     noticeTimeout = null;
@@ -92,9 +102,13 @@ export function setOneTapNotice(next: WorkoutOneTapNotice, durationMs: number): 
 }
 
 export function clearOneTapNotice(): void {
-  if (noticeTimeout !== null) clearTimeout(noticeTimeout);
+  if (noticeTimeout !== null) {
+    clearTimeout(noticeTimeout);
+  }
   noticeTimeout = null;
-  if (notice === null) return;
+  if (notice === null) {
+    return;
+  }
   notice = null;
   emit();
 }
@@ -124,7 +138,9 @@ export function useSharedOneTapNotice(reader: OneTapNoticeReader, queueItemUuid:
 export function resetWorkoutOneTapStoreForTests(): void {
   lastTapAtMs = null;
   pendingQueueItems.clear();
-  if (noticeTimeout !== null) clearTimeout(noticeTimeout);
+  if (noticeTimeout !== null) {
+    clearTimeout(noticeTimeout);
+  }
   noticeTimeout = null;
   notice = null;
   listeners.clear();

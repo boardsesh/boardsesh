@@ -10,7 +10,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const store = vi.hoisted(() => ({ values: new Map<string, unknown>(), failReads: false }));
 vi.mock('../preference-store', () => ({
   getPreference: vi.fn(async (key: string) => {
-    if (store.failReads) throw new Error('store unavailable');
+    if (store.failReads) {
+      throw new Error('store unavailable');
+    }
     return store.values.get(key) ?? null;
   }),
   setPreference: vi.fn(async (key: string, value: unknown) => {

@@ -69,7 +69,9 @@ export function trackLoupe(
   containerHeight: number,
 ): void {
   'worklet';
-  if (!feed) return;
+  if (!feed) {
+    return;
+  }
   // Board scale 1: the render px of the unzoomed board, which is what the
   // loupe's own copy of the board is laid out in.
   const render = screenToBoard(x, y, scale, translateX, translateY, containerWidth, containerHeight, 1);
@@ -90,7 +92,9 @@ export function loupeIsTracking(feed: SprayLoupeFeed | undefined): boolean {
 /** The gesture that wanted the loupe is over. */
 export function stopLoupe(feed: SprayLoupeFeed | undefined): void {
   'worklet';
-  if (!feed || feed.touchDownAtSV.value === 0) return;
+  if (!feed || feed.touchDownAtSV.value === 0) {
+    return;
+  }
   feed.touchDownAtSV.value = 0;
 }
 
@@ -110,9 +114,13 @@ export function useReleaseLoupeOnUnmount(
 ): void {
   useEffect(
     () => () => {
-      if (!feed) return;
+      if (!feed) {
+        return;
+      }
       const touchDownAt = feed.touchDownAtSV.value;
-      if (touchDownAt !== 0 && touchDownAt === ownTouchDownAtSV.value) feed.touchDownAtSV.value = 0;
+      if (touchDownAt !== 0 && touchDownAt === ownTouchDownAtSV.value) {
+        feed.touchDownAtSV.value = 0;
+      }
     },
     [feed, ownTouchDownAtSV],
   );

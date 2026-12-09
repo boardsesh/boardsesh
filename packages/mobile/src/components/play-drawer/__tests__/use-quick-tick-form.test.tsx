@@ -37,8 +37,11 @@ const saveMock = vi.hoisted(() => {
     mutateAsync: vi.fn((_input: unknown) => ({
       // oxlint-disable-next-line unicorn/no-thenable -- a save double that settles before it returns
       then: (onSaved: (result: unknown) => void, onFailed: (error: unknown) => void) => {
-        if (state.failure) onFailed(state.failure);
-        else onSaved(undefined);
+        if (state.failure) {
+          onFailed(state.failure);
+        } else {
+          onSaved(undefined);
+        }
       },
     })),
   };

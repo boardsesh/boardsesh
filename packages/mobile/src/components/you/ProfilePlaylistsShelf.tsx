@@ -16,12 +16,16 @@ export const ProfilePlaylistsShelf = memo(function ProfilePlaylistsShelf({ userI
   const { query, playlists } = useUserPublicPlaylists(userId);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+    if (hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   const seeAll = useCallback(() => {
     router.push({ pathname: '/users/[userId]/playlists', params: { userId } });
   }, [userId]);
-  if (playlists.length === 0) return null;
+  if (playlists.length === 0) {
+    return null;
+  }
   return (
     <PublicPlaylistsShelf
       title={t('save.profile.title')}

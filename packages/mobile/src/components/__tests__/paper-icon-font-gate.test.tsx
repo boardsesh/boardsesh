@@ -147,7 +147,9 @@ vi.mock('@react-native-vector-icons/material-design-icons', () => ({
     color: string;
     'aria-hidden'?: boolean;
   }) => {
-    if (!fontState.ready) throw new Error('The pack mounted before font registration');
+    if (!fontState.ready) {
+      throw new Error('The pack mounted before font registration');
+    }
     return createElement(
       'span',
       { 'data-glyph': name, 'data-size': size, 'data-color': color, 'aria-hidden': ariaHidden },
@@ -235,7 +237,9 @@ function withSettings(children: ReactNode) {
 function registerFont() {
   act(() => {
     fontState.ready = true;
-    for (const listener of fontState.listeners) listener();
+    for (const listener of fontState.listeners) {
+      listener();
+    }
   });
 }
 

@@ -28,10 +28,16 @@ function storedCharacteristics(input: {
   anyFeet?: boolean | null;
 }): string {
   const characteristics = new Set(input.characteristics ?? []);
-  if (input.noMatch) characteristics.add('no_match');
-  else if (input.noMatch === false) characteristics.delete('no_match');
-  if (input.anyFeet) characteristics.add('any_feet');
-  else if (input.anyFeet === false) characteristics.delete('any_feet');
+  if (input.noMatch) {
+    characteristics.add('no_match');
+  } else if (input.noMatch === false) {
+    characteristics.delete('no_match');
+  }
+  if (input.anyFeet) {
+    characteristics.add('any_feet');
+  } else if (input.anyFeet === false) {
+    characteristics.delete('any_feet');
+  }
   return JSON.stringify([...characteristics]);
 }
 
@@ -53,8 +59,9 @@ async function withClimbWrite(
         throw new Error('Offline climb belongs to another account');
       }
       await task(transaction);
-      if (!canWrite() || !isAuthCredentialGenerationCurrent(generation))
+      if (!canWrite() || !isAuthCredentialGenerationCurrent(generation)) {
         throw new Error('Account changed while saving climb');
+      }
     }),
   );
   notifyOutboxChanged();
@@ -62,15 +69,23 @@ async function withClimbWrite(
 
 /** A saved wall is the prerequisite: its geometry and photo must survive a restart. */
 export async function saveClimbLocal(db: OfflineDatabase, input: SaveClimbInput): Promise<SaveClimbResponse | null> {
-  if (input.boardType !== 'spray') return null;
+  if (input.boardType !== 'spray') {
+    return null;
+  }
   const generation = captureAuthCredentialGeneration();
   const purgeToken = capturePurgeToken();
   const userId = await readLocalUserId();
   const wall = getSprayWall(input.layoutId);
-  if (!userId || !wall) return null;
-  if (sprayWallArchiveState('spray', input.layoutId)?.archivedAt) throw new Error('Archived walls are read only');
+  if (!userId || !wall) {
+    return null;
+  }
+  if (sprayWallArchiveState('spray', input.layoutId)?.archivedAt) {
+    throw new Error('Archived walls are read only');
+  }
   const scope = { boardType: 'spray', layoutId: input.layoutId, sizeId: input.layoutId };
-  if (!isOfflineBoardEnabled(scope) || !(await isScopeDownloadComplete(db, offlineBoardKey(scope)))) return null;
+  if (!isOfflineBoardEnabled(scope) || !(await isScopeDownloadComplete(db, offlineBoardKey(scope)))) {
+    return null;
+  }
   const uuid = input.uuid ?? randomUUID().replace(/-/g, '').toUpperCase();
   input.uuid = uuid;
   const previouslySaved = await db.getFirstAsync<{ user_id: string; layout_id: number }>(
@@ -78,9 +93,12 @@ export async function saveClimbLocal(db: OfflineDatabase, input: SaveClimbInput)
     [uuid],
   );
   if (previouslySaved) {
-    if (previouslySaved.user_id !== userId || previouslySaved.layout_id !== input.layoutId)
+    if (previouslySaved.user_id !== userId || previouslySaved.layout_id !== input.layoutId) {
       throw new Error('Climb identity belongs to another wall or account');
-    if (!isAuthCredentialGenerationCurrent(generation)) throw new Error('Account changed while saving climb');
+    }
+    if (!isAuthCredentialGenerationCurrent(generation)) {
+      throw new Error('Account changed while saving climb');
+    }
     return updateClimbLocal(db, {
       uuid,
       boardType: input.boardType,
@@ -144,7 +162,9 @@ export async function updateClimbLocal(
   db: OfflineDatabase,
   input: UpdateClimbInput,
 ): Promise<UpdateClimbResponse | null> {
-  if (input.boardType !== 'spray') return null;
+  if (input.boardType !== 'spray') {
+    return null;
+  }
   const generation = captureAuthCredentialGeneration();
   const purgeToken = capturePurgeToken();
   const userId = await readLocalUserId();
@@ -159,11 +179,19 @@ export async function updateClimbLocal(
     "SELECT user_id, layout_id, created_at, published_at, is_draft, characteristics FROM board_climbs WHERE uuid = ? AND board_type = 'spray'",
     [input.uuid],
   );
-  if (!userId || !existing || !getSprayWall(existing.layout_id)) return null;
-  if (existing.user_id !== userId) throw new Error('Only the creator can edit this climb');
-  if (sprayWallArchiveState('spray', existing.layout_id)?.archivedAt) throw new Error('Archived walls are read only');
+  if (!userId || !existing || !getSprayWall(existing.layout_id)) {
+    return null;
+  }
+  if (existing.user_id !== userId) {
+    throw new Error('Only the creator can edit this climb');
+  }
+  if (sprayWallArchiveState('spray', existing.layout_id)?.archivedAt) {
+    throw new Error('Archived walls are read only');
+  }
   const scope = { boardType: 'spray', layoutId: existing.layout_id, sizeId: existing.layout_id };
-  if (!isOfflineBoardEnabled(scope) || !(await isScopeDownloadComplete(db, offlineBoardKey(scope)))) return null;
+  if (!isOfflineBoardEnabled(scope) || !(await isScopeDownloadComplete(db, offlineBoardKey(scope)))) {
+    return null;
+  }
   const now = new Date().toISOString();
   let isDraft = existing.is_draft === 1 && input.isDraft !== false;
   let publishedAt = existing.published_at ?? (isDraft ? null : now);
@@ -177,8 +205,9 @@ export async function updateClimbLocal(
         "SELECT user_id, layout_id, created_at, published_at, is_draft, characteristics FROM board_climbs WHERE uuid = ? AND board_type = 'spray'",
         [input.uuid],
       );
-      if (!current || current.user_id !== userId || current.layout_id !== existing.layout_id)
+      if (!current || current.user_id !== userId || current.layout_id !== existing.layout_id) {
         throw new Error('Climb changed while saving');
+      }
       const stagedCreate = await transaction.getFirstAsync<{ status: string }>(
         "SELECT status FROM pending_mutations WHERE table_name = 'board_climbs' AND entity_key = ? AND operation = 'create' LIMIT 1",
         [climbMutationEntityKey('spray', input.uuid)],

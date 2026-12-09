@@ -164,10 +164,15 @@ export function resolveActionBarLayout({
     // the second with the bulb chosen (there is no first row then).
     const confirmUp = commitButton === 'confirm' && !bulbChosen;
     let secondaryRow: ActionBarSecondaryRow;
-    if (commitButton === 'confirm') secondaryRow = confirmUp ? [] : 'confirm';
-    else if (workoutOutcome && commitButton === null) secondaryRow = 'workoutOutcome';
-    else if (bulbChosen && commitButton === 'putOnWall') secondaryRow = ['wallControl'];
-    else secondaryRow = [];
+    if (commitButton === 'confirm') {
+      secondaryRow = confirmUp ? [] : 'confirm';
+    } else if (workoutOutcome && commitButton === null) {
+      secondaryRow = 'workoutOutcome';
+    } else if (bulbChosen && commitButton === 'putOnWall') {
+      secondaryRow = ['wallControl'];
+    } else {
+      secondaryRow = [];
+    }
     const wallButtonUp = !bulbChosen && ((showLightbulb && hasWall) || commitButton === 'putOnWall');
     return {
       primaryCenter: confirmUp ? 'confirm' : wallButtonUp ? 'wallControlFull' : 'none',
@@ -192,8 +197,12 @@ export function resolveActionBarLayout({
 
   // Whether a button takes part on this board at all.
   const applies = (buttonId: PlayerButtonId): boolean => {
-    if (buttonId === 'mirror') return supportsMirroring;
-    if (buttonId === 'angle') return angleAvailable;
+    if (buttonId === 'mirror') {
+      return supportsMirroring;
+    }
+    if (buttonId === 'angle') {
+      return angleAvailable;
+    }
     return true;
   };
   const placed = visibleSectionIds(buttons, applies);
@@ -215,7 +224,9 @@ export function resolveActionBarLayout({
   // The bulb takes the trailing position. Everything not already in the top
   // row may use its second row, split evenly around the preview's wall button.
   const bulbRow = bulbMode && controlShown;
-  if (bulbRow) trailingSlot = 'lightbulb';
+  if (bulbRow) {
+    trailingSlot = 'lightbulb';
+  }
   const sideButtons = bulbRow
     ? placed.filter(
         (buttonId) => buttonId !== leadingSlot && buttonId !== innerLeadingSlot && buttonId !== innerTrailingSlot,

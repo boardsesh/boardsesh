@@ -63,7 +63,9 @@ describe('resolveAuthSession while the backend is unreachable (#4862)', () => {
     expect(deduplicatedRefreshMock).not.toHaveBeenCalled();
     expect(session).toMatchObject({ status: 'authenticated', token: 'old-jwt', generation: 1 });
     const degraded = (session as { degraded?: { stage: string; error: unknown } }).degraded;
-    if (!degraded) throw new Error('Expected a degraded session');
+    if (!degraded) {
+      throw new Error('Expected a degraded session');
+    }
     expect(degraded.stage).toBe('refresh-unavailable');
     expect(degraded.error).toBeInstanceOf(BackendUnavailableError);
     expect((degraded.error as BackendUnavailableError).reason).toBe('backend_unreachable');
@@ -75,7 +77,9 @@ describe('resolveAuthSession while the backend is unreachable (#4862)', () => {
     const session = await resolveAuthSession();
 
     const degraded = (session as { degraded?: { error: unknown } }).degraded;
-    if (!degraded) throw new Error('Expected a degraded session');
+    if (!degraded) {
+      throw new Error('Expected a degraded session');
+    }
     expect((degraded.error as BackendUnavailableError).reason).toBe('offline_mode');
   });
 
@@ -244,7 +248,9 @@ describe('resolveAuthSession refresh status mapping', () => {
       generation: 1,
       degraded: { stage: 'refreshed-token-read' },
     });
-    if (result.status !== 'authenticated') throw new Error('Expected an authenticated result');
+    if (result.status !== 'authenticated') {
+      throw new Error('Expected an authenticated result');
+    }
     expect(result.degraded?.error).toBeInstanceOf(Error);
   });
 });

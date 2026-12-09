@@ -35,13 +35,16 @@ export function useQueueResolveClimbs({
       const historyEnd = historyLine({ queue, currentClimbQueueItem: currentClimbQueueItem ?? null, historyCount });
       const consider = (item: ClimbQueueItem, role: QueueClimbReadTarget['role'], targetAngle: number) => {
         const climb = item.climb;
-        if (!climb?.uuid || isClimbResolved(climb)) return;
+        if (!climb?.uuid || isClimbResolved(climb)) {
+          return;
+        }
         // Cross-board references have no complete size/set scope yet.
         if (
           (climb.boardType && climb.boardType !== boardType) ||
           (climb.layoutId != null && climb.layoutId !== layoutId)
-        )
+        ) {
           return;
+        }
         const target: QueueClimbReadTarget = { role, uuid: item.uuid, expectedClimb: climb, angle: targetAngle };
         demands.push({
           climbUuid: climb.uuid,
@@ -63,7 +66,9 @@ export function useQueueResolveClimbs({
       };
       queue.forEach((item, index) => consider(item, 'queue', index < historyEnd ? item.climb.angle : angle));
       // The current representation may be mirrored independently of its queue slot.
-      if (currentClimbQueueItem) consider(currentClimbQueueItem, 'current', angle);
+      if (currentClimbQueueItem) {
+        consider(currentClimbQueueItem, 'current', angle);
+      }
     }
     climbReads.register('resolve', demands);
     return () => climbReads.unregister('resolve');

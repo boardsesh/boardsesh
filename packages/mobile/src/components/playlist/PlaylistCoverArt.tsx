@@ -95,8 +95,12 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
   const [failedClimbUuid, setFailedClimbUuid] = useState<string | null>(null);
   const handleArtError = useCallback(() => {
     if (onRenderError) {
-      if (coverClimbUuid) onRenderError(coverClimbUuid);
-    } else setFailedClimbUuid(coverClimbUuid ?? null);
+      if (coverClimbUuid) {
+        onRenderError(coverClimbUuid);
+      }
+    } else {
+      setFailedClimbUuid(coverClimbUuid ?? null);
+    }
   }, [coverClimbUuid, onRenderError]);
 
   const colors = useMemo(() => playlistCoverColors({ color, playlistId: coverId, mixKind }), [color, coverId, mixKind]);
@@ -225,7 +229,9 @@ export const PlaylistCoverTriptych = memo(function PlaylistCoverTriptych({
   const drawn = firstThree.filter(
     (render, index) => ready[index] === '1' && !failedClimbUuids.includes(render.climbUuid),
   );
-  if (drawn.length === 0) return <>{fallback}</>;
+  if (drawn.length === 0) {
+    return <>{fallback}</>;
+  }
   return (
     <View style={[styles.triptych, { gap }]} accessible={false} importantForAccessibility="no-hide-descendants">
       {drawn.map((render) => (
@@ -257,7 +263,9 @@ const TriptychSlot = memo(function TriptychSlot({
 }) {
   const box = useMemo(() => coverRenderBox(render, slotWidth, slotHeight), [render, slotWidth, slotHeight]);
   const handleArtError = useCallback(() => onRenderError(render.climbUuid), [onRenderError, render.climbUuid]);
-  if (!box) return null;
+  if (!box) {
+    return null;
+  }
   return (
     <View style={[styles.slot, { width: slotWidth, height: slotHeight }]}>
       <ClimbListThumbnail

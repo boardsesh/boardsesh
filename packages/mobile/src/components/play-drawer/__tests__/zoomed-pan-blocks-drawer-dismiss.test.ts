@@ -29,7 +29,9 @@ vi.mock('react-native-reanimated', async () => {
   return {
     useSharedValue: (initial: unknown) => {
       const ref = useRef<{ value: unknown } | null>(null);
-      if (ref.current === null) ref.current = { value: initial };
+      if (ref.current === null) {
+        ref.current = { value: initial };
+      }
       return ref.current;
     },
     useAnimatedStyle: (factory: () => unknown) => factory(),
@@ -65,7 +67,9 @@ vi.mock('react-native-gesture-handler', () => {
             // test can follow the ref back to the gesture that claimed it.
             if (method === 'withRef') {
               const ref = args[0] as { current?: unknown } | undefined;
-              if (ref) ref.current = proxy;
+              if (ref) {
+                ref.current = proxy;
+              }
             }
             return proxy;
           };
@@ -89,7 +93,9 @@ function sv<T>(value: T): SharedValue<T> {
 
 function builderOf(gesture: unknown): RecordedBuilder {
   const builder = recordedBuilders.find((recorded) => recorded.gesture === gesture);
-  if (!builder) throw new Error('gesture was not composed through the mocked Gesture factory');
+  if (!builder) {
+    throw new Error('gesture was not composed through the mocked Gesture factory');
+  }
   return builder;
 }
 
@@ -102,7 +108,9 @@ function relationsOf(gesture: unknown, method: string): unknown[] {
 /** The worklet the hook registered for a lifecycle callback, so a test can drive it. */
 function handlerOf(gesture: unknown, method: string): (event?: unknown) => void {
   const call = builderOf(gesture).calls.find((recorded) => recorded.method === method);
-  if (!call) throw new Error(`gesture registered no ${method} handler`);
+  if (!call) {
+    throw new Error(`gesture registered no ${method} handler`);
+  }
   return call.args[0] as (event?: unknown) => void;
 }
 

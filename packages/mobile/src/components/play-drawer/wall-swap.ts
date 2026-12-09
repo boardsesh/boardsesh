@@ -157,14 +157,21 @@ function bezierPoint(control1: number, control2: number, parameter: number): num
 
 function cubicBezier(x1: number, y1: number, x2: number, y2: number, progress: number): number {
   'worklet';
-  if (!(progress > 0)) return 0;
-  if (progress >= 1) return 1;
+  if (!(progress > 0)) {
+    return 0;
+  }
+  if (progress >= 1) {
+    return 1;
+  }
   let low = 0;
   let high = 1;
   for (let iteration = 0; iteration < 24; iteration++) {
     const middle = (low + high) / 2;
-    if (bezierPoint(x1, x2, middle) < progress) low = middle;
-    else high = middle;
+    if (bezierPoint(x1, x2, middle) < progress) {
+      low = middle;
+    } else {
+      high = middle;
+    }
   }
   return bezierPoint(y1, y2, (low + high) / 2);
 }
@@ -186,15 +193,22 @@ export function easeOut(progress: number, tuning: WallSwapTuning): number {
 /** The first progress at which `easeIn` reaches `value`; never early. */
 function easeInProgressFor(value: number, tuning: WallSwapTuning): number {
   'worklet';
-  if (!(value > 0)) return 0;
-  if (value >= 1) return 1;
+  if (!(value > 0)) {
+    return 0;
+  }
+  if (value >= 1) {
+    return 1;
+  }
   const curve = tuning.easeIn;
   let low = 0;
   let high = 1;
   for (let iteration = 0; iteration < 24; iteration++) {
     const middle = (low + high) / 2;
-    if (bezierPoint(curve[1], curve[3], middle) < value) low = middle;
-    else high = middle;
+    if (bezierPoint(curve[1], curve[3], middle) < value) {
+      low = middle;
+    } else {
+      high = middle;
+    }
   }
   return bezierPoint(curve[0], curve[2], high);
 }
@@ -221,7 +235,9 @@ export function dragOutgoingWeight(
   tuning: WallSwapTuning,
 ): number {
   'worklet';
-  if (reduceMotion || !(commitDistance > 0) || !Number.isFinite(offset)) return 1;
+  if (reduceMotion || !(commitDistance > 0) || !Number.isFinite(offset)) {
+    return 1;
+  }
   return 1 - (1 - tuning.dimFloor) * Math.min(1, Math.abs(offset) / commitDistance);
 }
 
@@ -403,7 +419,9 @@ export function wallSwapSharedWeight(
   tuning: WallSwapTuning,
 ): number {
   'worklet';
-  if (reduceMotion) return 1;
+  if (reduceMotion) {
+    return 1;
+  }
   const brighter = state.outgoing > state.incoming ? state.outgoing : state.incoming;
   // Written so a non-finite weight lands on the floor, never on NaN.
   return brighter > tuning.dimFloor ? (brighter < 1 ? brighter : 1) : tuning.dimFloor;
@@ -477,8 +495,12 @@ function weightsFor(state: WallSwapState, from: number, dir: number): [number, n
   if (state.from === from && (state.dir === dir || state.dir === 0)) {
     return [state.outgoing, state.dir === dir ? state.incoming : 0];
   }
-  if (state.dir === -dir && state.from === from + dir) return [state.incoming, state.outgoing];
-  if (state.from !== from) return [1, 0];
+  if (state.dir === -dir && state.from === from + dir) {
+    return [state.incoming, state.outgoing];
+  }
+  if (state.from !== from) {
+    return [1, 0];
+  }
   return state.outgoing >= 1 - EPSILON && state.incoming <= DARK ? [1, 0] : null;
 }
 
@@ -529,7 +551,9 @@ function backThroughLeadIn(
 /** The weight on screen of `page`'s own holds: its side of the pair on show, or 0 when it is not shown. */
 function shownWeight(state: WallSwapState, page: number): number {
   'worklet';
-  if (state.from === page) return state.outgoing;
+  if (state.from === page) {
+    return state.outgoing;
+  }
   return state.dir !== 0 && state.from + state.dir === page ? state.incoming : 0;
 }
 
@@ -561,7 +585,9 @@ function commit(previous: WallSwapState, input: WallSwapInput, tuning: WallSwapT
   // Under Reduce Motion the fling's spring can land before this runs.
   const dir = input.fling !== 0 ? Math.sign(input.fling) : Math.sign(input.anchor - previous.anchor);
   const from = input.fling !== 0 ? input.anchor : previous.anchor;
-  if (dir === 0) return settled(wallSwapRest(input.anchor, seen, tuning));
+  if (dir === 0) {
+    return settled(wallSwapRest(input.anchor, seen, tuning));
+  }
   const leadMs = input.reduceMotion ? tuning.reduceMotionDurationMs : tuning.leadInMs;
   // Leaves the running swap's arriving climb, back toward its leaving one.
   const reverses = previous.swapping && dir === -previous.swapDir && from === previous.swapFrom + previous.swapDir;
@@ -673,7 +699,9 @@ function follow(
   'worklet';
   const seen = { anchor: input.anchor, steps: input.steps, reset: input.reset };
   // A committed fling that its swap already covered is still landing.
-  if (input.fling !== 0) return settled({ ...previous, ...seen });
+  if (input.fling !== 0) {
+    return settled({ ...previous, ...seen });
+  }
   // The fling landed this frame, or a finger caught it short with the offset
   // it was still travelling.
   const caught = input.anchor !== previous.anchor && input.offset !== 0;
@@ -730,7 +758,9 @@ function follow(
     }
     return settleFromHere({ ...held, dir: side, incoming: 0 }, input.reduceMotion, tuning);
   }
-  if (Math.abs(current.outgoing - target) <= EPSILON) return settled({ ...toward(target), dir: side });
+  if (Math.abs(current.outgoing - target) <= EPSILON) {
+    return settled({ ...toward(target), dir: side });
+  }
   return settleFromHere({ ...current, ...seen, dir: side, incoming: 0 }, input.reduceMotion, tuning);
 }
 
@@ -752,7 +782,9 @@ export function stepWallSwap(
       wallSwapRest(input.anchor, { anchor: input.anchor, steps: input.steps, reset: input.reset }, tuning),
     );
   }
-  if (input.steps !== previous.steps) return commit(previous, input, tuning);
+  if (input.steps !== previous.steps) {
+    return commit(previous, input, tuning);
+  }
   const step = previous.swapping
     ? runSwap(previous, input, tuning)
     : follow(previous, input, tuning, suppressDragDim === true);

@@ -96,7 +96,9 @@ export function keepStoredPinOrder<K extends string>(catalog: readonly K[]): (st
 
 /** `pinned` with `kind` pinned last (when `pin`) or taken out. The same list when nothing changes. */
 export function withChipPinned<K extends string>(pinned: readonly K[], kind: K, pin: boolean): readonly K[] {
-  if (pinned.includes(kind) === pin) return pinned;
+  if (pinned.includes(kind) === pin) {
+    return pinned;
+  }
   return pin ? [...pinned, kind] : pinned.filter((pinnedKind) => pinnedKind !== kind);
 }
 
@@ -117,7 +119,9 @@ export function withPinnedChipMoved<K extends string>(
   kind: K,
   direction: SectionMoveDirection,
 ): readonly K[] {
-  if (!canMovePinnedChip(pinned, kind, direction)) return pinned;
+  if (!canMovePinnedChip(pinned, kind, direction)) {
+    return pinned;
+  }
   const from = pinned.indexOf(kind);
   const moved = [...pinned];
   moved.splice(from, 1);
@@ -145,15 +149,21 @@ export function createPinnedChipsStore<K extends string>(config: PinnedChipsStor
 
   function notify(): void {
     snapshot = { pinned: current, loaded: hasLoaded };
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   }
 
   async function load(): Promise<readonly K[]> {
-    if (hasLoaded) return current;
+    if (hasLoaded) {
+      return current;
+    }
     const stored = await getPreference<unknown[]>(storageKey);
     // A toggle may have raced in while we awaited storage: honour the user's
     // choice rather than clobbering it with the (now stale) persisted value.
-    if (hasLoaded) return current;
+    if (hasLoaded) {
+      return current;
+    }
     const normalized = Array.isArray(stored) ? fromStored(stored) : defaults;
     // An empty/garbage payload falls back to defaults so the row is never blank.
     current = normalized.length > 0 ? normalized : defaults;
@@ -163,7 +173,9 @@ export function createPinnedChipsStore<K extends string>(config: PinnedChipsStor
   }
 
   function ensureLoaded(): Promise<readonly K[]> {
-    if (!loadPromise) loadPromise = load();
+    if (!loadPromise) {
+      loadPromise = load();
+    }
     return loadPromise;
   }
 
@@ -187,7 +199,9 @@ export function createPinnedChipsStore<K extends string>(config: PinnedChipsStor
     // Same reason as toggle: move the SAVED order, not the defaults.
     await ensureLoaded();
     const next = withPinnedChipMoved(current, kind, direction);
-    if (next !== current) await set(next);
+    if (next !== current) {
+      await set(next);
+    }
   }
 
   function subscribe(onStoreChange: () => void): () => void {

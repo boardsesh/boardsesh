@@ -11,7 +11,9 @@ type AppleAdsAttributionModule = {
 const nativeModule = requireOptionalNativeModule<AppleAdsAttributionModule>('AppleAdsAttribution');
 
 export async function getAppleAdsAttributionToken(): Promise<AppleAdsTokenResult> {
-  if (!nativeModule) return { status: 'unavailable' };
+  if (!nativeModule) {
+    return { status: 'unavailable' };
+  }
   try {
     return await nativeModule.getAttributionToken();
   } catch {

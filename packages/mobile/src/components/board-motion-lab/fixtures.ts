@@ -133,9 +133,15 @@ function roleCodesFor(boardName: BoardName): RoleCodes {
 function bandOf(centerY: number, boardHeight: number): Band {
   // cy grows downward, so low holds have a large cy.
   const fromTop = centerY / boardHeight;
-  if (fromTop > 0.8) return 'start';
-  if (fromTop > 0.62) return 'foot';
-  if (fromTop < 0.15) return 'finish';
+  if (fromTop > 0.8) {
+    return 'start';
+  }
+  if (fromTop > 0.62) {
+    return 'foot';
+  }
+  if (fromTop < 0.15) {
+    return 'finish';
+  }
   return 'middle';
 }
 
@@ -153,8 +159,11 @@ function encodeFrames(holds: readonly PlacedHold[], codes: RoleCodes, swapHandAn
     .map(({ id, band }) => {
       let role: keyof RoleCodes =
         band === 'start' ? 'STARTING' : band === 'finish' ? 'FINISH' : band === 'foot' ? 'FOOT' : 'HAND';
-      if (swapHandAndFoot && role === 'HAND') role = 'FOOT';
-      else if (swapHandAndFoot && role === 'FOOT') role = 'HAND';
+      if (swapHandAndFoot && role === 'HAND') {
+        role = 'FOOT';
+      } else if (swapHandAndFoot && role === 'FOOT') {
+        role = 'HAND';
+      }
       return `p${id}r${codes[role]}`;
     })
     .join('');
@@ -163,7 +172,9 @@ function encodeFrames(holds: readonly PlacedHold[], codes: RoleCodes, swapHandAn
 /** Deterministic climbs on `board`, each sharing about `sharedRatio` of its holds with the one before. */
 export function buildSyntheticClimbs(board: LabBoard, kind: SyntheticSetKind): LabClimb[] {
   const geometry = getBoardRenderData({ ...board, setIds: board.setIds.split(',').map(Number) });
-  if (!geometry?.holdsData.length) throw new Error(`No geometry for lab board ${board.id}`);
+  if (!geometry?.holdsData.length) {
+    throw new Error(`No geometry for lab board ${board.id}`);
+  }
   const codes = roleCodesFor(board.boardName);
   const { label, sharedRatio } = SYNTHETIC_SETS[kind];
   const random = seededRandom(hashText(`${board.id}:${kind}`));
@@ -233,7 +244,9 @@ function realClimbs(board: LabBoard): LabClimb[] {
       );
     })
     .map((climb) => ({ id: climb.uuid, name: climb.name, frames: climb.frames }));
-  if (recorded.length >= MIN_REAL_CLIMBS) return recorded;
+  if (recorded.length >= MIN_REAL_CLIMBS) {
+    return recorded;
+  }
   const padding = buildSyntheticClimbs(board, 'half').slice(0, MIN_REAL_CLIMBS - recorded.length);
   return [...recorded, ...padding];
 }
@@ -243,7 +256,9 @@ const climbSetCache = new Map<string, readonly LabClimbSet[]>();
 /** The climb sets the lab offers on a board, "Real climbs" first. */
 export function climbSetsFor(board: LabBoard): readonly LabClimbSet[] {
   const cached = climbSetCache.get(board.id);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const sets: LabClimbSet[] = [
     { id: 'real', label: 'Real climbs', climbs: realClimbs(board) },
     ...SYNTHETIC_SET_KINDS.map((kind) => ({

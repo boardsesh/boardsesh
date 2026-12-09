@@ -124,7 +124,9 @@ export function useThenSignposts(input: ThenSignpostsInput): ThenSignposts {
 
     const crosses = next ? latest.signposts.nextCrosses : latest.signposts.previousCrosses;
     if (latest.enabled && crosses && targetClimbUuid !== null) {
-      if (step.method === 'swipe') hapticSelection();
+      if (step.method === 'swipe') {
+        hapticSelection();
+      }
       pendingCrossingRef.current = { from: latest.displayedClimbUuid, to: targetClimbUuid };
     } else {
       pendingCrossingRef.current = null;
@@ -134,7 +136,9 @@ export function useThenSignposts(input: ThenSignpostsInput): ThenSignposts {
 
   const markPreviewNoteShown = useCallback(() => {
     const shownFor = noteClimbUuidRef.current;
-    if (shownFor === null || countedNoteRef.current === shownFor) return;
+    if (shownFor === null || countedNoteRef.current === shownFor) {
+      return;
+    }
     countedNoteRef.current = shownFor;
     shownThisOpenRef.current = true;
     previewNotesThisRun += 1;
@@ -151,11 +155,17 @@ export function useThenSignposts(input: ThenSignpostsInput): ThenSignposts {
   // screen with its list's label; any other change of climb drops it.
   useEffect(() => {
     const pending = pendingCrossingRef.current;
-    if (!pending || displayedClimbUuid === pending.from) return;
+    if (!pending || displayedClimbUuid === pending.from) {
+      return;
+    }
     pendingCrossingRef.current = null;
-    if (displayedClimbUuid !== pending.to) return;
+    if (displayedClimbUuid !== pending.to) {
+      return;
+    }
     const announcement = crossingLandingAnnouncement(trackLabel, t, locale);
-    if (announcement) announceQueued(announcement);
+    if (announcement) {
+      announceQueued(announcement);
+    }
   }, [displayedClimbUuid, trackLabel, t, locale]);
 
   const upNextCount = signposts.upNextCount;

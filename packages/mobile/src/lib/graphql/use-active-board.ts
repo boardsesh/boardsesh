@@ -59,7 +59,9 @@ function enqueueActiveBoardWrite(
   activeBoardWritesPending += 1;
   const operation = activeBoardWriteQueue
     .then(async () => {
-      if (retireOnPrivacyChange && credentialGeneration !== getCredentialGeneration()) return false;
+      if (retireOnPrivacyChange && credentialGeneration !== getCredentialGeneration()) {
+        return false;
+      }
       // Always execute queued storage operations in intent order. In particular,
       // auth cleanup may target the previous user's scoped key and must not be
       // skipped merely because the next user already selected a board.
@@ -71,8 +73,9 @@ function enqueueActiveBoardWrite(
         generation !== activeBoardWriteGeneration ||
         credentialGeneration !== getCredentialGeneration() ||
         !isStillCurrent()
-      )
+      ) {
         return false;
+      }
       commitCache();
       return true;
     })
@@ -93,7 +96,9 @@ function enqueueCurrentGenerationWrite(
   writeStorage: ActiveBoardStorageWrite,
   commitCache: () => void,
 ): Promise<boolean> {
-  if (expectedGeneration !== activeBoardWriteGeneration) return Promise.resolve(false);
+  if (expectedGeneration !== activeBoardWriteGeneration) {
+    return Promise.resolve(false);
+  }
 
   // Claim the write synchronously. A user choice that starts after this point
   // receives a newer generation and is queued after the heal, so it still wins.
@@ -180,26 +185,37 @@ export function useSetActiveBoard() {
   return useCallback(
     async (board: UserBoard, isOperationCurrent?: () => boolean): Promise<boolean> => {
       const isCurrent = () => visibilityRef.current(board) && (!isOperationCurrent || isOperationCurrent());
-      if (credentialGeneration !== getCredentialGeneration() || !isCurrent()) return false;
+      if (credentialGeneration !== getCredentialGeneration() || !isCurrent()) {
+        return false;
+      }
       const generation = beginActiveBoardWrite();
       const owner = getCurrentUserStorageOwner();
       return enqueueActiveBoardWrite(
         generation,
         async () => {
-          if (!isCurrent()) return;
+          if (!isCurrent()) {
+            return;
+          }
           const previous = isOperationCurrent ? await getStoredActiveBoard(owner) : null;
-          if (credentialGeneration !== getCredentialGeneration() || !isCurrent()) return;
+          if (credentialGeneration !== getCredentialGeneration() || !isCurrent()) {
+            return;
+          }
           await setStoredActiveBoard(board, owner);
           // IndexedDB/AsyncStorage may have completed after a guarded
           // navigation was canceled. Repair it before the next queued intent.
           if (isOperationCurrent && credentialGeneration === getCredentialGeneration() && !isCurrent()) {
-            if (previous) await setStoredActiveBoard(previous, owner);
-            else await clearStoredActiveBoard(owner);
+            if (previous) {
+              await setStoredActiveBoard(previous, owner);
+            } else {
+              await clearStoredActiveBoard(owner);
+            }
           }
         },
         () => {
           const cached = queryClient.setQueryData<UserBoard | null>(ACTIVE_BOARD_QUERY_KEY, board);
-          if (cached) authorizeActiveBoardProjection(cached);
+          if (cached) {
+            authorizeActiveBoardProjection(cached);
+          }
         },
         true,
         isCurrent,
@@ -224,7 +240,9 @@ export function useSetActiveBoardIfCurrentGeneration() {
         () => setStoredActiveBoard(board, owner),
         () => {
           const cached = queryClient.setQueryData<UserBoard | null>(ACTIVE_BOARD_QUERY_KEY, board);
-          if (cached) authorizeActiveBoardProjection(cached);
+          if (cached) {
+            authorizeActiveBoardProjection(cached);
+          }
         },
       );
     },

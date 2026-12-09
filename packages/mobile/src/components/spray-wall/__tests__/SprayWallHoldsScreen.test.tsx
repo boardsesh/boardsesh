@@ -128,14 +128,19 @@ const draft: PreparedSprayHoldDraft = {
 const publishedRender = { wall: { uuid: 'wall-1' }, versionNumber: 2 };
 
 function editorProps(): EditorProps {
-  if (!editor.current) throw new Error('editor not mounted');
+  if (!editor.current) {
+    throw new Error('editor not mounted');
+  }
   return editor.current;
 }
 
 function tryRemove() {
   const action = { type: 'GO_BACK' };
-  if (guard.enabled) guard.callback?.({ data: { action }, repeat: () => navigation.dispatch(action) });
-  else navigation.dispatch(action);
+  if (guard.enabled) {
+    guard.callback?.({ data: { action }, repeat: () => navigation.dispatch(action) });
+  } else {
+    navigation.dispatch(action);
+  }
 }
 
 beforeEach(() => {

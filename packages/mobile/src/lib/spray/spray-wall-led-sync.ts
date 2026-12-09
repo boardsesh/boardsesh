@@ -152,7 +152,9 @@ function isLocalOnlyWall(wallUuid: string): boolean {
 
 /** Not a local address means no address: this phone will never contact it. */
 function localAddressOrEmpty(url: string): string {
-  if (url === '') return '';
+  if (url === '') {
+    return '';
+  }
   try {
     return normalizeLocalControllerUrl(url);
   } catch {
@@ -244,12 +246,20 @@ async function applyServerSettings(
     next.enabled = cached.enabled;
     next.controller = cached.controller;
   }
-  if (cached && unsent.brightness) next.brightness = cached.brightness;
-  if (cached && unsent.autoOff) next.autoOffMinutes = cached.autoOffMinutes;
-  if (cached?.wifiUrl) next.wifiUrl = cached.wifiUrl;
-  else if (next.controller.type === 'wled-ble' && cached?.controller.type === 'wled' && cached.controller.url)
+  if (cached && unsent.brightness) {
+    next.brightness = cached.brightness;
+  }
+  if (cached && unsent.autoOff) {
+    next.autoOffMinutes = cached.autoOffMinutes;
+  }
+  if (cached?.wifiUrl) {
+    next.wifiUrl = cached.wifiUrl;
+  } else if (next.controller.type === 'wled-ble' && cached?.controller.type === 'wled' && cached.controller.url) {
     next.wifiUrl = cached.controller.url;
-  if (cached === null ? sameSettings(next, readSprayWallLedSettings(null)) : sameSettings(cached, next)) return false;
+  }
+  if (cached === null ? sameSettings(next, readSprayWallLedSettings(null)) : sameSettings(cached, next)) {
+    return false;
+  }
   await setPreference(sprayWallLedSettingsKey(wallUuid), next);
   return true;
 }
@@ -264,10 +274,14 @@ async function applyServerLayout(
   const changed = !sameLayout(cached, server);
   const legacy = typeof stored === 'object' && stored !== null && Object.hasOwn(stored, LEGACY_CAPABILITIES_KEY);
   const cachedCapabilities = layoutCapabilities(stored);
-  if (!changed && !legacy && LAYOUT_CAPABILITIES.every((key) => capabilities[key] === cachedCapabilities[key]))
+  if (!changed && !legacy && LAYOUT_CAPABILITIES.every((key) => capabilities[key] === cachedCapabilities[key])) {
     return false;
-  if (server === null) await removePreference(sprayWallLedLayoutKey(wallUuid));
-  else await setPreference(sprayWallLedLayoutKey(wallUuid), layoutCopy(server, capabilities));
+  }
+  if (server === null) {
+    await removePreference(sprayWallLedLayoutKey(wallUuid));
+  } else {
+    await setPreference(sprayWallLedLayoutKey(wallUuid), layoutCopy(server, capabilities));
+  }
   return changed;
 }
 
@@ -286,11 +300,19 @@ async function adoptLocalSetup(wallUuid: string): Promise<void> {
   const [settings, layout] = await Promise.all([readCachedSettings(wallUuid), readCachedLayout(wallUuid)]);
   const hasSettings = settings !== null && (settings.enabled || settings.controller.url !== '');
   const fields: SprayWallLedField[] = [];
-  if (hasSettings) fields.push('settings', 'brightness', 'autoOff');
-  if (layout !== null) fields.push('layout');
-  if (fields.length === 0) return;
+  if (hasSettings) {
+    fields.push('settings', 'brightness', 'autoOff');
+  }
+  if (layout !== null) {
+    fields.push('layout');
+  }
+  if (fields.length === 0) {
+    return;
+  }
   await Promise.all(fields.map((field) => setPreference(sprayWallLedUnsentKey(field, wallUuid), true)));
-  if (sprayWallLedCacheGeneration(wallUuid) === cacheGeneration) queueUpload(wallUuid, fields);
+  if (sprayWallLedCacheGeneration(wallUuid) === cacheGeneration) {
+    queueUpload(wallUuid, fields);
+  }
 }
 
 async function mergeServerAnswer(
@@ -299,21 +321,29 @@ async function mergeServerAnswer(
   startedAt: { epoch: number; generation: number },
 ): Promise<void> {
   const isCurrent = () => epoch === startedAt.epoch && generationOf(wallUuid) === startedAt.generation;
-  if (!isCurrent()) return;
+  if (!isCurrent()) {
+    return;
+  }
 
   // Null is the server's "you cannot read this wall", not a network problem.
   if (answer === null) {
     const hadCopy = (await readCachedLayout(wallUuid)) !== null || (await readCachedSettings(wallUuid)) !== null;
-    if (!isCurrent()) return;
+    if (!isCurrent()) {
+      return;
+    }
     await eraseSprayWallLedCache(wallUuid);
-    if (hadCopy) publishServerChange(wallUuid);
+    if (hadCopy) {
+      publishServerChange(wallUuid);
+    }
     return;
   }
 
   const { setup, viewerCanEdit } = answer;
   const unsent = await readUnsent(wallUuid);
   if (setup === null && viewerCanEdit) {
-    if (!isCurrent()) return;
+    if (!isCurrent()) {
+      return;
+    }
     reconciledLegacyLayouts.set(wallUuid, fieldGenerationOf(wallUuid, 'layout'));
     if (!SPRAY_WALL_LED_FIELDS.some((field) => unsent[field])) {
       await adoptLocalSetup(wallUuid);
@@ -324,31 +354,43 @@ async function mergeServerAnswer(
   const serverSettings = setup === null ? null : settingsFromServer(setup);
   const serverLayout = setup?.layout == null ? null : readTnutLayout(setup.layout);
   const serverCapabilities = layoutCapabilities(setup?.layout);
-  if (!isCurrent()) return;
+  if (!isCurrent()) {
+    return;
+  }
   const settingsChanged =
     unsent.settings && unsent.brightness && unsent.autoOff
       ? false
       : await applyServerSettings(wallUuid, serverSettings, unsent);
-  if (!isCurrent()) return;
+  if (!isCurrent()) {
+    return;
+  }
   let layoutChanged = false;
   if (!unsent.layout) {
     layoutChanged = await applyServerLayout(wallUuid, serverLayout, serverCapabilities);
-    if (!isCurrent()) return;
+    if (!isCurrent()) {
+      return;
+    }
     reconciledLegacyLayouts.set(wallUuid, fieldGenerationOf(wallUuid, 'layout'));
   } else {
     const stored = await getPreference<unknown>(sprayWallLedLayoutKey(wallUuid), { strictParsing: true });
     const cached = readTnutLayout(stored);
     const capabilities = layoutCapabilities(stored);
-    if (!isCurrent()) return;
+    if (!isCurrent()) {
+      return;
+    }
     if (cached && !modernLayout(capabilities)) {
       if (!capabilities.ledStripes && serverLayout?.ledPlacement === 'stripe') {
         // Write the replacement before clearing only this rejected layout. A
         // failed refresh or restart must never make the legacy copy editable.
         layoutChanged = await applyServerLayout(wallUuid, serverLayout, serverCapabilities);
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         await removePreference(sprayWallLedUnsentKey('layout', wallUuid));
         uploads.get(wallUuid)?.dirty.delete('layout');
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         reconciledLegacyLayouts.set(wallUuid, fieldGenerationOf(wallUuid, 'layout'));
       } else {
         const merged = keepLedLinksFromOlderApp(
@@ -358,18 +400,24 @@ async function mergeServerAnswer(
         );
         layoutChanged = !sameLayout(cached, merged);
         await setPreference(sprayWallLedLayoutKey(wallUuid), legacyLayoutCopy(merged, capabilities));
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         reconciledLegacyLayouts.set(wallUuid, fieldGenerationOf(wallUuid, 'layout'));
       }
     }
   }
-  if (isCurrent() && (settingsChanged || layoutChanged)) publishServerChange(wallUuid);
+  if (isCurrent() && (settingsChanged || layoutChanged)) {
+    publishServerChange(wallUuid);
+  }
 }
 
 function refreshFromServer(wallUuid: string, forEditing = false): Promise<void> {
   const inFlight = fetches.get(wallUuid);
   if (inFlight) {
-    if (forEditing) inFlight.boundNetworkWait();
+    if (forEditing) {
+      inFlight.boundNetworkWait();
+    }
     return inFlight.promise;
   }
   // An older successful read cannot authorize promotion after this refresh fails.
@@ -381,7 +429,9 @@ function refreshFromServer(wallUuid: string, forEditing = false): Promise<void> 
     rejectDeadline = reject;
   });
   const boundNetworkWait = () => {
-    if (deadlineTimer !== undefined) return;
+    if (deadlineTimer !== undefined) {
+      return;
+    }
     // Editing needs the latest copy before its first snapshot. Bound this wait
     // even when the general interactive-request deadline has been switched off.
     deadlineTimer = setTimeout(
@@ -391,7 +441,9 @@ function refreshFromServer(wallUuid: string, forEditing = false): Promise<void> 
   };
   const readServer = async () => {
     // Reading needs an account: signed out there is nothing to ask.
-    if ((await authToken()) === null) return null;
+    if ((await authToken()) === null) {
+      return null;
+    }
     const client = await httpClient();
     return client.request<GetSprayWallLedSetupQueryResponse>(GET_SPRAY_WALL_LED_SETUP, { boardUuid: wallUuid });
   };
@@ -399,7 +451,9 @@ function refreshFromServer(wallUuid: string, forEditing = false): Promise<void> 
     let freshForMs = RETRY_AFTER_FAILURE_MS;
     try {
       const response = await Promise.race([readServer(), deadline]);
-      if (response === null) return;
+      if (response === null) {
+        return;
+      }
       freshForMs = FRESH_FOR_MS;
       // Erasure owns its own lane; nesting it inside a write would deadlock.
       if (response.sprayWallLedSetup === null) {
@@ -410,13 +464,19 @@ function refreshFromServer(wallUuid: string, forEditing = false): Promise<void> 
     } catch {
       // The copy stands. A storage failure reads like a dropped connection: try again later.
     }
-    if (epoch === startedAt.epoch) freshness.set(wallUuid, { settledAtMs: Date.now(), freshForMs });
+    if (epoch === startedAt.epoch) {
+      freshness.set(wallUuid, { settledAtMs: Date.now(), freshForMs });
+    }
   })().finally(() => {
     clearTimeout(deadlineTimer);
-    if (fetches.get(wallUuid)?.promise === request) fetches.delete(wallUuid);
+    if (fetches.get(wallUuid)?.promise === request) {
+      fetches.delete(wallUuid);
+    }
   });
   fetches.set(wallUuid, { promise: request, boundNetworkWait });
-  if (forEditing) boundNetworkWait();
+  if (forEditing) {
+    boundNetworkWait();
+  }
   return request;
 }
 
@@ -429,10 +489,14 @@ async function hasCachedCopy(field: SprayWallLedField, wallUuid: string): Promis
 
 async function retryUnsent(wallUuid: string): Promise<void> {
   const cacheGeneration = sprayWallLedCacheGeneration(wallUuid);
-  if (uploads.has(wallUuid)) return;
+  if (uploads.has(wallUuid)) {
+    return;
+  }
   const unsent = await readUnsent(wallUuid);
   const fields = SPRAY_WALL_LED_FIELDS.filter((field) => unsent[field]);
-  if (fields.length > 0 && sprayWallLedCacheGeneration(wallUuid) === cacheGeneration) queueUpload(wallUuid, fields);
+  if (fields.length > 0 && sprayWallLedCacheGeneration(wallUuid) === cacheGeneration) {
+    queueUpload(wallUuid, fields);
+  }
 }
 
 /**
@@ -441,13 +505,19 @@ async function retryUnsent(wallUuid: string): Promise<void> {
  * whatever the copy has, as the setup always did.
  */
 export async function prepareSprayWallLedRead(wallUuid: string, field: SprayWallLedField): Promise<void> {
-  if (isLocalOnlyWall(wallUuid)) return;
+  if (isLocalOnlyWall(wallUuid)) {
+    return;
+  }
   const known = freshness.get(wallUuid);
-  if (known && Date.now() - known.settledAtMs < known.freshForMs) return;
+  if (known && Date.now() - known.settledAtMs < known.freshForMs) {
+    return;
+  }
   const refresh = refreshFromServer(wallUuid);
   // After the merge, which skips whatever is still unsent. Neither step can reject.
   void refresh.then(() => retryUnsent(wallUuid));
-  if (await hasCachedCopy(field, wallUuid)) return;
+  if (await hasCachedCopy(field, wallUuid)) {
+    return;
+  }
   await refresh;
 }
 
@@ -458,7 +528,9 @@ export async function prepareSprayWallLedRead(wallUuid: string, field: SprayWall
  * Known offline and failed reads retain the phone's copy.
  */
 export async function prepareSprayWallLedEdit(wallUuid: string): Promise<void> {
-  if (isLocalOnlyWall(wallUuid)) return;
+  if (isLocalOnlyWall(wallUuid)) {
+    return;
+  }
   const cacheGeneration = sprayWallLedCacheGeneration(wallUuid);
   const { getConnectivitySnapshot } = await import('../connectivity/connectivity-store');
   const refreshing = !getConnectivitySnapshot().effectiveOffline || fetches.has(wallUuid);
@@ -466,7 +538,9 @@ export async function prepareSprayWallLedEdit(wallUuid: string): Promise<void> {
     await refreshFromServer(wallUuid, true);
     void retryUnsent(wallUuid);
   }
-  if (sprayWallLedCacheGeneration(wallUuid) !== cacheGeneration) throw new Error('LED setup access changed');
+  if (sprayWallLedCacheGeneration(wallUuid) !== cacheGeneration) {
+    throw new Error('LED setup access changed');
+  }
   const stored = await getPreference<unknown>(sprayWallLedLayoutKey(wallUuid), { strictParsing: true });
   const capabilities = layoutCapabilities(stored);
   if (
@@ -477,10 +551,14 @@ export async function prepareSprayWallLedEdit(wallUuid: string): Promise<void> {
     // Even a clean pre-upgrade copy can predate another phone's strip or link
     // edits. Only this admission's authoritative refresh permits promotion.
     const pending = await getPreference<unknown>(sprayWallLedUnsentKey('layout', wallUuid), { strictParsing: true });
-    if (pending !== null && typeof pending !== 'boolean') throw new Error('Invalid saved LED layout flag');
+    if (pending !== null && typeof pending !== 'boolean') {
+      throw new Error('Invalid saved LED layout flag');
+    }
     throw new Error('Refresh the saved LED layout before editing');
   }
-  if (sprayWallLedCacheGeneration(wallUuid) !== cacheGeneration) throw new Error('LED setup access changed');
+  if (sprayWallLedCacheGeneration(wallUuid) !== cacheGeneration) {
+    throw new Error('LED setup access changed');
+  }
 }
 
 /**
@@ -489,7 +567,9 @@ export async function prepareSprayWallLedEdit(wallUuid: string): Promise<void> {
  * rather than erasing a copy, and any unsent save, on the registry's word.
  */
 export function recheckSprayWallLedAccess(wallUuid: string): void {
-  if (isLocalOnlyWall(wallUuid)) return;
+  if (isLocalOnlyWall(wallUuid)) {
+    return;
+  }
   freshness.delete(wallUuid);
   void refreshFromServer(wallUuid);
 }
@@ -500,21 +580,29 @@ export async function markSprayWallLedSaveStarted(
   field: SprayWallLedField | readonly SprayWallLedField[],
   writeCopy: () => Promise<void> = async () => undefined,
 ): Promise<void> {
-  if (isLocalOnlyWall(wallUuid)) return writeCopy();
+  if (isLocalOnlyWall(wallUuid)) {
+    return writeCopy();
+  }
   const fields = typeof field === 'string' ? [field] : field;
   const cacheGeneration = sprayWallLedCacheGeneration(wallUuid);
   const assertCurrent = () => {
-    if (sprayWallLedCacheGeneration(wallUuid) !== cacheGeneration) throw new Error('LED save withdrawn');
+    if (sprayWallLedCacheGeneration(wallUuid) !== cacheGeneration) {
+      throw new Error('LED save withdrawn');
+    }
   };
   bumpGeneration(wallUuid);
-  if (fields.includes('layout')) reconciledLegacyLayouts.delete(wallUuid);
+  if (fields.includes('layout')) {
+    reconciledLegacyLayouts.delete(wallUuid);
+  }
   fieldGenerations.set(wallUuid, {
     ...fieldGenerations.get(wallUuid),
     ...Object.fromEntries(fields.map((name) => [name, fieldGenerationOf(wallUuid, name) + 1])),
   });
   await serializeCacheWrite(wallUuid, async () => {
     assertCurrent();
-    for (const name of fields) await setPreference(sprayWallLedUnsentKey(name, wallUuid), true);
+    for (const name of fields) {
+      await setPreference(sprayWallLedUnsentKey(name, wallUuid), true);
+    }
     assertCurrent();
     await writeCopy();
     assertCurrent();
@@ -527,7 +615,9 @@ export function queueSprayWallLedUpload(
   wallUuid: string,
   field: SprayWallLedField | readonly SprayWallLedField[],
 ): void {
-  if (isLocalOnlyWall(wallUuid)) return;
+  if (isLocalOnlyWall(wallUuid)) {
+    return;
+  }
   bumpGeneration(wallUuid);
   queueUpload(wallUuid, typeof field === 'string' ? [field] : [...field]);
 }
@@ -535,7 +625,9 @@ export function queueSprayWallLedUpload(
 function queueUpload(wallUuid: string, fields: SprayWallLedField[]): void {
   const running = uploads.get(wallUuid);
   if (running) {
-    for (const field of fields) running.dirty.add(field);
+    for (const field of fields) {
+      running.dirty.add(field);
+    }
     return;
   }
   const queue: UploadQueue = { dirty: new Set(fields) };
@@ -562,13 +654,19 @@ async function buildUploadInput(
       input.enabled = settings.enabled;
     }
     // Only a value this phone changed: the server keeps whatever is left out.
-    if (fields.includes('brightness')) input.brightness = settings.brightness;
-    if (fields.includes('autoOff')) input.autoOffMinutes = settings.autoOffMinutes;
+    if (fields.includes('brightness')) {
+      input.brightness = settings.brightness;
+    }
+    if (fields.includes('autoOff')) {
+      input.autoOffMinutes = settings.autoOffMinutes;
+    }
   }
   if (fields.includes('layout')) {
     const stored = await getPreference<unknown>(sprayWallLedLayoutKey(wallUuid), { strictParsing: true });
     const layout = stored === null ? null : readTnutLayout(stored);
-    if (!layout) throw new Error('Invalid saved T-nut layout');
+    if (!layout) {
+      throw new Error('Invalid saved T-nut layout');
+    }
     const capabilities = layoutCapabilities(stored);
     if (!modernLayout(capabilities)) {
       // Keep this provenance after acknowledgement too: an editor opened after
@@ -577,9 +675,11 @@ async function buildUploadInput(
     }
     const uploadedLayout: Record<string, unknown> = { ...layout };
     for (const field of LAYOUT_CAPABILITIES) {
-      if (capabilities[field])
+      if (capabilities[field]) {
         uploadedLayout[field] = layout[field] ?? (field === 'ledGroups' || field === 'ledStripes' ? null : []);
-      else delete uploadedLayout[field];
+      } else {
+        delete uploadedLayout[field];
+      }
     }
     input.layout = uploadedLayout;
   }
@@ -596,7 +696,9 @@ async function drainUploads(wallUuid: string, queue: UploadQueue): Promise<void>
       const sentGenerations = new Map(fields.map((field) => [field, fieldGenerationOf(wallUuid, field)]));
       const clearAcknowledgedFields = () =>
         serializeCacheWrite(wallUuid, async () => {
-          if (stale()) return;
+          if (stale()) {
+            return;
+          }
           for (const field of fields) {
             if (fieldGenerationOf(wallUuid, field) === sentGenerations.get(field) && !queue.dirty.has(field)) {
               await removePreference(sprayWallLedUnsentKey(field, wallUuid));
@@ -605,43 +707,63 @@ async function drainUploads(wallUuid: string, queue: UploadQueue): Promise<void>
         });
       try {
         const input = await serializeCacheWrite(wallUuid, () => buildUploadInput(wallUuid, fields));
-        if (stale()) return;
+        if (stale()) {
+          return;
+        }
         if (input) {
           const client = await httpClient();
-          if (stale()) return;
+          if (stale()) {
+            return;
+          }
           await client.request<SaveSprayWallLedSetupMutationResponse>(SAVE_SPRAY_WALL_LED_SETUP, { input });
         }
-        if (stale()) return;
+        if (stale()) {
+          return;
+        }
         // A read started before this upload landed still holds the old copy.
         bumpGeneration(wallUuid);
         await clearAcknowledgedFields();
-        if (stale()) return;
+        if (stale()) {
+          return;
+        }
         if (queue.dirty.size === 0 && !(await isUnsent('layout', wallUuid)) && !stale()) {
           notifySprayWallLedUploadOutcome(wallUuid, 'uploaded');
         }
       } catch (uploadError) {
-        if (stale()) return;
+        if (stale()) {
+          return;
+        }
         if (fields.includes('layout') && hasGraphqlErrorCode(uploadError, 'SPRAY_WALL_LED_STRIPE_UPGRADE_REQUIRED')) {
           if (fieldGenerationOf(wallUuid, 'layout') === sentGenerations.get('layout')) {
             reconciledLegacyLayouts.delete(wallUuid);
           }
           // The whole mutation was refused, including independent settings.
           // Retry those fields without resending the refused legacy geometry.
-          for (const field of fields) if (field !== 'layout') queue.dirty.add(field);
+          for (const field of fields) {
+            if (field !== 'layout') {
+              queue.dirty.add(field);
+            }
+          }
           bumpGeneration(wallUuid);
           freshness.delete(wallUuid);
           await refreshFromServer(wallUuid, true);
-          if (stale()) return;
+          if (stale()) {
+            return;
+          }
         } else if (isSprayWallLedSaveRefused(uploadError)) {
           // This viewer can never send it: the server's copy wins on the next read.
           await clearAcknowledgedFields();
-          if (stale()) return;
+          if (stale()) {
+            return;
+          }
           freshness.delete(wallUuid);
         } else {
           freshness.set(wallUuid, { settledAtMs: Date.now(), freshForMs: RETRY_AFTER_FAILURE_MS });
           // A newer save came in while this one was on the wire: send them together, once.
           if (queue.dirty.size > 0) {
-            for (const field of fields) queue.dirty.add(field);
+            for (const field of fields) {
+              queue.dirty.add(field);
+            }
             continue;
           }
         }
@@ -649,7 +771,9 @@ async function drainUploads(wallUuid: string, queue: UploadQueue): Promise<void>
       }
     }
   } finally {
-    if (uploads.get(wallUuid) === queue) uploads.delete(wallUuid);
+    if (uploads.get(wallUuid) === queue) {
+      uploads.delete(wallUuid);
+    }
   }
 }
 

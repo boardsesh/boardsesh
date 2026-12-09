@@ -43,9 +43,13 @@ type GraphqlErrorLike = {
 };
 
 function getGraphqlErrors(error: unknown): GraphqlErrorLike[] {
-  if (!error || typeof error !== 'object') return [];
+  if (!error || typeof error !== 'object') {
+    return [];
+  }
   const response = (error as { response?: { errors?: GraphqlErrorLike[] } }).response;
-  if (Array.isArray(response?.errors)) return response.errors;
+  if (Array.isArray(response?.errors)) {
+    return response.errors;
+  }
   const graphqlErrors = (error as { graphqlErrors?: GraphqlErrorLike[] }).graphqlErrors;
   return Array.isArray(graphqlErrors) ? graphqlErrors : [];
 }
@@ -58,8 +62,12 @@ function getGraphqlErrors(error: unknown): GraphqlErrorLike[] {
 export function extractSerialExistsError(error: unknown): SerialExistsErrorInfo | null {
   for (const graphqlError of getGraphqlErrors(error)) {
     const extensions = graphqlError.extensions;
-    if (extensions?.code !== 'BOARD_SERIAL_EXISTS') continue;
-    if (typeof extensions.boardUuid !== 'string') return { kind: 'private' };
+    if (extensions?.code !== 'BOARD_SERIAL_EXISTS') {
+      continue;
+    }
+    if (typeof extensions.boardUuid !== 'string') {
+      return { kind: 'private' };
+    }
     return {
       kind: 'board',
       boardUuid: extensions.boardUuid,

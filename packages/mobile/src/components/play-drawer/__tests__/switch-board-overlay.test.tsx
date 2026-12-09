@@ -17,7 +17,9 @@ type ViewMockProps = {
 const layouts = vi.hoisted(() => ({ byTestId: new Map<string, (event: unknown) => void>() }));
 vi.mock('react-native', () => ({
   View: ({ children, accessibilityViewIsModal, testID, style, onLayout }: ViewMockProps) => {
-    if (testID && onLayout) layouts.byTestId.set(testID, onLayout as (event: unknown) => void);
+    if (testID && onLayout) {
+      layouts.byTestId.set(testID, onLayout as (event: unknown) => void);
+    }
     return createElement(
       'div',
       {

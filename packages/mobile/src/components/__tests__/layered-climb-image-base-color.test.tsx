@@ -5,8 +5,12 @@ import { createElement, type ReactNode } from 'react';
 
 type Style = Record<string, unknown> | false | null | undefined | Style[];
 function flatten(style: Style): Record<string, unknown> {
-  if (!style) return {};
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+  if (!style) {
+    return {};
+  }
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
   return style;
 }
 

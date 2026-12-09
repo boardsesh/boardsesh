@@ -28,11 +28,15 @@ export function SprayHoldEditorLeaseBoundary({
   reportRef.current = onPersistenceReady;
   const onReady = useCallback((persistence: SprayHoldPersistence | null) => {
     // Retain the retiring editor's drain even after its report is withdrawn.
-    if (persistence) persistenceRef.current = persistence;
+    if (persistence) {
+      persistenceRef.current = persistence;
+    }
     reportRef.current?.(persistence);
   }, []);
   useEffect(() => {
-    if (!storageKey) return;
+    if (!storageKey) {
+      return;
+    }
     const abort = new AbortController();
     let release: (() => void) | null = null;
     setLease(null);
@@ -49,7 +53,9 @@ export function SprayHoldEditorLeaseBoundary({
         setLease({});
       })
       .catch(() => {
-        if (!abort.signal.aborted) setFailed(true);
+        if (!abort.signal.aborted) {
+          setFailed(true);
+        }
       });
     return () => {
       abort.abort();
@@ -66,7 +72,9 @@ export function SprayHoldEditorLeaseBoundary({
       })();
     };
   }, [storageKey, retryEpoch]);
-  if (!storageKey || lease) return children(onReady);
+  if (!storageKey || lease) {
+    return children(onReady);
+  }
   return (
     <View style={[styles.waiting, { backgroundColor: systemColors.background }]}>
       <Text>{failed ? t('sprayEditor.draft.lockUnavailable') : t('sprayEditor.draft.openElsewhere')}</Text>

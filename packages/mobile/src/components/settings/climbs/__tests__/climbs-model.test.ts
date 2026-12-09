@@ -26,7 +26,9 @@ function findRow(input: ClimbsModelInput, key: string): MoreRow {
   const row = buildClimbsModel(input)
     .sections.flatMap((section) => section.rows)
     .find((candidate) => candidate.key === key);
-  if (!row) throw new Error(`no row ${key}`);
+  if (!row) {
+    throw new Error(`no row ${key}`);
+  }
   return row;
 }
 
@@ -42,7 +44,9 @@ describe('buildClimbsModel', () => {
   it('shows whether the quick filters are customised, and opens their page', () => {
     const onOpenQuickFilters = vi.fn();
     const row = findRow(makeInput({ quickFiltersLabel: 'Custom', onOpenQuickFilters }), 'quickFilters');
-    if (row.kind !== 'nav') throw new Error('quickFilters is not a nav row');
+    if (row.kind !== 'nav') {
+      throw new Error('quickFilters is not a nav row');
+    }
     expect(row.label).toBe('mobile.settings.quickFilters.title');
     expect(row.value).toBe('Custom');
     row.onPress();
@@ -52,7 +56,9 @@ describe('buildClimbsModel', () => {
   it('shows whether the climb view is customised, and opens its page', () => {
     const onOpenClimbView = vi.fn();
     const row = findRow(makeInput({ climbViewLabel: 'Custom', onOpenClimbView }), 'climbView');
-    if (row.kind !== 'nav') throw new Error('climbView is not a nav row');
+    if (row.kind !== 'nav') {
+      throw new Error('climbView is not a nav row');
+    }
     expect(row.label).toBe('mobile.settings.climbView.title');
     expect(row.value).toBe('Custom');
     row.onPress();
@@ -76,7 +82,9 @@ describe('buildClimbsModel', () => {
   it('changes the grade format to a known option only', () => {
     const onGradeFormatChange = vi.fn();
     const row = findRow(makeInput({ onGradeFormatChange }), 'gradeFormat');
-    if (row.kind !== 'segmented') throw new Error('gradeFormat is not segmented');
+    if (row.kind !== 'segmented') {
+      throw new Error('gradeFormat is not segmented');
+    }
     row.onSelect('font');
     row.onSelect('not-a-format');
     expect(onGradeFormatChange).toHaveBeenCalledTimes(1);
@@ -86,7 +94,9 @@ describe('buildClimbsModel', () => {
   it('shows the resolved personal-grades value and hands a flip straight on', () => {
     const onPersonalGradesChange = vi.fn();
     const row = findRow(makeInput({ personalGrades: true, onPersonalGradesChange }), 'personalGrades');
-    if (row.kind !== 'toggle') throw new Error('personalGrades is not a toggle');
+    if (row.kind !== 'toggle') {
+      throw new Error('personalGrades is not a toggle');
+    }
     expect(row.value).toBe(true);
     row.onValueChange(false);
     expect(onPersonalGradesChange).toHaveBeenCalledWith(false);
@@ -95,7 +105,9 @@ describe('buildClimbsModel', () => {
   it('shows the current climb-list preset as the row value, with the New badge', () => {
     const onOpenClimbList = vi.fn();
     const row = findRow(makeInput({ climbListPresetLabel: 'Names only', onOpenClimbList }), 'climbList');
-    if (row.kind !== 'nav') throw new Error('climbList is not a nav row');
+    if (row.kind !== 'nav') {
+      throw new Error('climbList is not a nav row');
+    }
     expect(row.value).toBe('Names only');
     expect(row.subtitle).toBeUndefined();
     expect(row.badge).toBe('userDrawer.newBadge');

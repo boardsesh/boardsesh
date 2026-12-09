@@ -195,7 +195,9 @@ vi.mock('expo-router', () => ({
 vi.mock('../../../hooks/use-header-actions', () => ({
   ownHeaderRight: (headerRight: unknown) => ({ headerRight, unstable_headerRightItems: undefined }),
   useHeaderActions: (actions: { leading?: HeaderLeading; trailing?: HeaderTrailing; trailingAccessory?: unknown }) => {
-    if (actions.leading) header.leading = actions.leading;
+    if (actions.leading) {
+      header.leading = actions.leading;
+    }
     if (actions.trailing || actions.trailingAccessory != null) {
       header.trailing = actions.trailing ?? null;
       header.accessory = actions.trailingAccessory ?? null;
@@ -443,7 +445,9 @@ function mountWizard() {
 function lastAlertButton(label: string): { onPress: () => void } {
   const buttons = alertMock.mock.calls.at(-1)?.[2] as { text: string; onPress: () => void }[];
   const found = buttons.find((button) => button.text === label);
-  if (!found) throw new Error(`no alert button "${label}"`);
+  if (!found) {
+    throw new Error(`no alert button "${label}"`);
+  }
   return found;
 }
 
@@ -1244,7 +1248,9 @@ describe('the header', () => {
     expect(routerMock.back).not.toHaveBeenCalled();
 
     // Unfocused, it stops listening.
-    if (typeof unsubscribe === 'function') unsubscribe();
+    if (typeof unsubscribe === 'function') {
+      unsubscribe();
+    }
     expect(hardwareBack.handler).toBeNull();
   });
 });

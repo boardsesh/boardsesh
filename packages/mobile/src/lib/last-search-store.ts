@@ -56,16 +56,24 @@ function boardKeyFromLegacyMapKey(mapKey: string): string {
 }
 
 function isValidLastSearch(entry: unknown): entry is StoredLastSearch {
-  if (entry == null || typeof entry !== 'object') return false;
+  if (entry == null || typeof entry !== 'object') {
+    return false;
+  }
   const candidate = entry as {
     filters?: { sortBy?: unknown; status?: unknown };
     searchText?: unknown;
     updatedAt?: unknown;
   };
-  if (typeof candidate.searchText !== 'string') return false;
-  if (typeof candidate.updatedAt !== 'number') return false;
+  if (typeof candidate.searchText !== 'string') {
+    return false;
+  }
+  if (typeof candidate.updatedAt !== 'number') {
+    return false;
+  }
   const filters = candidate.filters;
-  if (filters == null) return false;
+  if (filters == null) {
+    return false;
+  }
   if (typeof filters.sortBy !== 'string' || !(SORT_OPTIONS as readonly string[]).includes(filters.sortBy)) {
     return false;
   }
@@ -108,13 +116,21 @@ function stripAuthGatedFields(filters: ClimbFilters): ClimbFilters {
 async function readNewestEntry(): Promise<LastSearch | null> {
   try {
     const value = await readSecureValue(LAST_SEARCH_KEY);
-    if (!value) return null;
+    if (!value) {
+      return null;
+    }
     const parsed: unknown = JSON.parse(value);
-    if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
     let newest: LastSearch | null = null;
     for (const [mapKey, entry] of Object.entries(parsed)) {
-      if (!isValidLastSearch(entry)) continue;
-      if (newest === null || entry.updatedAt > newest.updatedAt) newest = normalizeEntry(entry, mapKey);
+      if (!isValidLastSearch(entry)) {
+        continue;
+      }
+      if (newest === null || entry.updatedAt > newest.updatedAt) {
+        newest = normalizeEntry(entry, mapKey);
+      }
     }
     return newest;
   } catch {
@@ -135,7 +151,9 @@ export async function getLastSearch(
   options?: { isAuthenticated?: boolean },
 ): Promise<LastSearch | null> {
   const entry = await readNewestEntry();
-  if (entry == null) return null;
+  if (entry == null) {
+    return null;
+  }
   const sameBoard = entry.boardKey === boardGeometryKey(board);
   return {
     ...entry,
@@ -161,7 +179,9 @@ export async function saveLastSearch(
   try {
     if (!hasActiveClimbFilters(filters) && !hasActiveBoardFilters(boardFilters) && searchText.trim() === '') {
       const value = await readSecureValue(LAST_SEARCH_KEY);
-      if (value != null && value !== '{}') await writeSecureValue(LAST_SEARCH_KEY, '{}');
+      if (value != null && value !== '{}') {
+        await writeSecureValue(LAST_SEARCH_KEY, '{}');
+      }
       return;
     }
     const entry: LastSearch = {

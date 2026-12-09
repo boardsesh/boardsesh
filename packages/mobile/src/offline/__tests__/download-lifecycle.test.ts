@@ -14,21 +14,29 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('react-native-mmkv', () => ({
   createMMKV: vi.fn(() => {
-    if (mocks.createFails) throw new Error('native storage unavailable');
+    if (mocks.createFails) {
+      throw new Error('native storage unavailable');
+    }
     return {
       getString: (key: string) => {
         mocks.reads(key);
-        if (mocks.readFails) throw new Error('read failed');
+        if (mocks.readFails) {
+          throw new Error('read failed');
+        }
         return mocks.storage.get(key);
       },
       set: (key: string, serialized: string) => {
         mocks.writes(key, serialized);
-        if (mocks.writeFails) throw new Error('write failed');
+        if (mocks.writeFails) {
+          throw new Error('write failed');
+        }
         mocks.storage.set(key, serialized);
       },
       remove: (key: string) => {
         mocks.writes(key);
-        if (mocks.writeFails) throw new Error('remove failed');
+        if (mocks.writeFails) {
+          throw new Error('remove failed');
+        }
         mocks.storage.delete(key);
       },
     };
@@ -36,7 +44,9 @@ vi.mock('react-native-mmkv', () => ({
 }));
 vi.mock('expo-crypto', () => ({
   randomUUID: () => {
-    if (mocks.uuidFails) throw new Error('crypto unavailable');
+    if (mocks.uuidFails) {
+      throw new Error('crypto unavailable');
+    }
     mocks.nextId += 1;
     return `request-${mocks.nextId}`;
   },
@@ -138,7 +148,9 @@ describe('durable download requests', () => {
     const requestFromList = getDownloadRequests()[0];
     requestFromList.requestId = 'changed-by-list-consumer';
     const requestFromGetter = getDownloadRequest(KILTER);
-    if (requestFromGetter) requestFromGetter.state = 'completed';
+    if (requestFromGetter) {
+      requestFromGetter.state = 'completed';
+    }
 
     expect(getDownloadRequest(KILTER)).toMatchObject({ requestId: 'request-1', state: 'requested' });
   });

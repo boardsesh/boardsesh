@@ -38,9 +38,13 @@ export function useWorkoutStageParts(
   // Without a run the log is never read: a session with no workout pays nothing.
   const log = useWorkoutRunLog(run ? sessionId : null);
   return useMemo(() => {
-    if (!run || !queueItemUuid) return null;
+    if (!run || !queueItemUuid) {
+      return null;
+    }
     const position = locateInRun(run, queueItemUuid, queueUuids);
-    if (!position) return null;
+    if (!position) {
+      return null;
+    }
     const go = workoutClimbGo(run, position.stageId, queueItemUuid, log);
     const { stage, count, accessibilityLabel } = formatWorkoutStageParts(position, go, t);
     return { name: stage, count, accessibilityLabel };

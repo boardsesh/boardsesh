@@ -25,10 +25,14 @@ import { RestTimerCrewPublisher } from './RestTimerCrewPublisher';
 export function RestTimerRuntime() {
   const armed = useRestTimerArmed();
   useEffect(() => {
-    if (AppState.currentState != null) setRestTimerForeground(AppState.currentState === 'active');
+    if (AppState.currentState != null) {
+      setRestTimerForeground(AppState.currentState === 'active');
+    }
     const subscription = AppState.addEventListener('change', (state) => {
       setRestTimerForeground(state === 'active');
-      if (state !== 'active') invalidateRestTimerAcceptedTick();
+      if (state !== 'active') {
+        invalidateRestTimerAcceptedTick();
+      }
     });
     return () => subscription.remove();
   }, []);

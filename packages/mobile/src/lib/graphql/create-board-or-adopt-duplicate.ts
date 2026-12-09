@@ -39,9 +39,13 @@ export async function createBoardOrAdoptDuplicate(
     assertOperationCurrent();
     return createdBoard;
   } catch (createError) {
-    if (isOperationCurrent && !isOperationCurrent()) throw createError;
+    if (isOperationCurrent && !isOperationCurrent()) {
+      throw createError;
+    }
     const duplicate = readDuplicateBoardError(createError);
-    if (!duplicate) throw createError;
+    if (!duplicate) {
+      throw createError;
+    }
     // A duplicate naming a board we then can't read is a dead end, not a
     // fallback — and the create rejection is the failure that describes what
     // happened, so the lookup's own rejection is swallowed rather than replacing
@@ -49,8 +53,12 @@ export async function createBoardOrAdoptDuplicate(
     // same outcome here.
     assertOperationCurrent();
     const existing = await fetchBoardByUuid(duplicate.boardUuid).catch(() => null);
-    if (isOperationCurrent && !isOperationCurrent()) throw createError;
-    if (!existing) throw createError;
+    if (isOperationCurrent && !isOperationCurrent()) {
+      throw createError;
+    }
+    if (!existing) {
+      throw createError;
+    }
     // `CreateBoardInput.angle` is optional on the wire; `buildCreateBoardInput`
     // always fills it from the path, and the board's own angle is the fallback.
     const angle = input.angle ?? existing.angle;

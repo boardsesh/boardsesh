@@ -15,7 +15,9 @@ import { createElement, type ReactNode } from 'react';
 const ctrl = vi.hoisted(() => ({ variant: 'liquidGlass' as 'liquidGlass' | 'material' }));
 
 function flatten(style: unknown): Record<string, unknown> {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
   return style != null && typeof style === 'object' ? (style as Record<string, unknown>) : {};
 }
 

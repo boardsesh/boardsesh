@@ -84,15 +84,22 @@ vi.mock('react-native', () => ({
       },
       ref: Ref<unknown>,
     ) => {
-      if (testID && onLayout) layoutHandlers.set(testID, onLayout);
-      if (testID && swipeConfig) swipeHandlers.set(testID, swipeConfig);
-      else if (testID) swipeHandlers.delete(testID);
+      if (testID && onLayout) {
+        layoutHandlers.set(testID, onLayout);
+      }
+      if (testID && swipeConfig) {
+        swipeHandlers.set(testID, swipeConfig);
+      } else if (testID) {
+        swipeHandlers.delete(testID);
+      }
       const measuredHeight = flattenStyle(style).height;
       useImperativeHandle(
         ref,
         () => ({
           measure: (callback: (left: number, top: number, width: number, height: number) => void) => {
-            if (testID) nativeMeasurements.push({ testID, deliver: (height) => callback(0, 0, 0, height) });
+            if (testID) {
+              nativeMeasurements.push({ testID, deliver: (height) => callback(0, 0, 0, height) });
+            }
           },
           // The native sheet's 16pt content offset is local, not a screen y.
           measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) => {
@@ -129,12 +136,16 @@ vi.mock('react-native', () => ({
     create: (styles: Record<string, unknown>) => styles,
     hairlineWidth: 1,
     flatten: function flatten(style: unknown): Record<string, unknown> | undefined {
-      if (style == null || style === false) return undefined;
+      if (style == null || style === false) {
+        return undefined;
+      }
       if (Array.isArray(style)) {
         const out: Record<string, unknown> = {};
         for (const entry of style) {
           const flat = flatten(entry);
-          if (flat) Object.assign(out, flat);
+          if (flat) {
+            Object.assign(out, flat);
+          }
         }
         return out;
       }
@@ -193,7 +204,9 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../../providers/sheet-presentation-provider', () => ({
   useManagedSheet: ({ onClose }: { onClose?: () => void }) => ({
     onChange: (index: number) => {
-      if (index === -1) onClose?.();
+      if (index === -1) {
+        onClose?.();
+      }
     },
     onFullyDismissed: vi.fn(),
     handle: { present: vi.fn(), dismiss: vi.fn(), close: vi.fn(), snapToIndex: sheetControls.snapToIndex },
@@ -380,7 +393,9 @@ vi.mock('../play-drawer/use-quick-tick-form', () => ({
       },
       onFutureAdjusted: vi.fn(),
       onSave: () => {
-        if (input.savedRef) input.savedRef.current = true;
+        if (input.savedRef) {
+          input.savedRef.current = true;
+        }
         input.onDismiss();
       },
       onAttempt: vi.fn(),
@@ -428,12 +443,16 @@ function renderSheet(overrides: Partial<Parameters<typeof LogAscentSheet>[0]> = 
 // action bar are laid out inside. Owned by ModalSheet now, addressed by testID
 // rather than by position. Flattened: with the keyboard up it is a style array.
 function flattenStyle(style: unknown): Record<string, number> {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flattenStyle));
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flattenStyle));
+  }
   return (style ?? {}) as Record<string, number>;
 }
 function columnStyle(container: HTMLElement): Record<string, number> {
   const column = container.querySelector('[data-testid="sheet-chrome-column"]');
-  if (!column) throw new Error('sheet column not rendered');
+  if (!column) {
+    throw new Error('sheet column not rendered');
+  }
   return flattenStyle(JSON.parse(column.getAttribute('data-style') ?? 'null'));
 }
 // The pinned footer bar ModalSheet wraps around the stubbed TickActionBar.
@@ -787,7 +806,9 @@ describe('LogAscentSheet detent bound', () => {
 
 function reportLayout(testID: string, height: number) {
   const onLayout = layoutHandlers.get(testID);
-  if (!onLayout) throw new Error(`missing native layout callback: ${testID}`);
+  if (!onLayout) {
+    throw new Error(`missing native layout callback: ${testID}`);
+  }
   act(() => onLayout({ nativeEvent: { layout: { height } } }));
 }
 function reportCompactMeasurements(header = 56, body = 116, footer = 180) {
@@ -940,9 +961,15 @@ describe('LogAscentSheet compact visible fields at the opening detent (#6503)', 
     const { getByTestId, rerender } = renderSheet();
     reportCompactMeasurements(56, 116, 230);
     expect(nativeSnapPoints(getByTestId)).toEqual([422, '90%']);
-    if (changed === 'width') dimensions.width = 320;
-    if (changed === 'fontScale') dimensions.fontScale = 2;
-    if (changed === 'locale') language.resolvedLanguage = 'de';
+    if (changed === 'width') {
+      dimensions.width = 320;
+    }
+    if (changed === 'fontScale') {
+      dimensions.fontScale = 2;
+    }
+    if (changed === 'locale') {
+      language.resolvedLanguage = 'de';
+    }
     rerender(
       createElement(LogAscentSheet, {
         visible: true,
@@ -969,9 +996,15 @@ describe('LogAscentSheet compact visible fields at the opening detent (#6503)', 
       const tries = getByTestId('tick-row-tries');
       const stars = getByTestId('tick-row-stars');
       nativeMeasurements.length = 0;
-      if (changed === 'width') dimensions.width = 320;
-      if (changed === 'fontScale') dimensions.fontScale = 1.2;
-      if (changed === 'locale') language.resolvedLanguage = 'de';
+      if (changed === 'width') {
+        dimensions.width = 320;
+      }
+      if (changed === 'fontScale') {
+        dimensions.fontScale = 1.2;
+      }
+      if (changed === 'locale') {
+        language.resolvedLanguage = 'de';
+      }
       rerender(
         createElement(LogAscentSheet, {
           visible: true,

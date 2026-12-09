@@ -37,12 +37,24 @@ export function revertedHold(
 ): HoldGeometry | null {
   let changedId: number | null = null;
   const consider = (id: number) => {
-    if (before[id] === after[id]) return;
-    if (changedId == null || id < changedId) changedId = id;
+    if (before[id] === after[id]) {
+      return;
+    }
+    if (changedId == null || id < changedId) {
+      changedId = id;
+    }
   };
-  for (const key of Object.keys(after)) consider(Number(key));
-  for (const key of Object.keys(before)) if (!(key in after)) consider(Number(key));
-  if (changedId == null) return null;
+  for (const key of Object.keys(after)) {
+    consider(Number(key));
+  }
+  for (const key of Object.keys(before)) {
+    if (!(key in after)) {
+      consider(Number(key));
+    }
+  }
+  if (changedId == null) {
+    return null;
+  }
   const hold = after[changedId] ?? before[changedId];
   return hold ? { cx: hold.cx, cy: hold.cy, r: hold.r, outline: hold.outline } : null;
 }

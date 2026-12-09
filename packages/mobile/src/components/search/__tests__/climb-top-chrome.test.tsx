@@ -1542,7 +1542,9 @@ describe('ClimbTopChrome', () => {
 
         const loseFocus = ctrl.focusEffects.at(-1)?.();
         expect(onDismissGradePopover).not.toHaveBeenCalled();
-        if (typeof loseFocus === 'function') loseFocus();
+        if (typeof loseFocus === 'function') {
+          loseFocus();
+        }
 
         expect(onDismissGradePopover).toHaveBeenCalledTimes(1);
         expect(onCloseGrade).not.toHaveBeenCalled();

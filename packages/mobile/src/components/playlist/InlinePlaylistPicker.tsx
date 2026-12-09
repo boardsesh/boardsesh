@@ -257,7 +257,9 @@ export function InlinePlaylistPicker({
   // resolves, so cancel it first: a late response must not overwrite the checkmark.
   const handleToggle = useCallback(
     async (playlist: Playlist) => {
-      if (togglingRef.current.has(playlist.uuid)) return;
+      if (togglingRef.current.has(playlist.uuid)) {
+        return;
+      }
       togglingRef.current.add(playlist.uuid);
       const finishMembershipWrite = beginPlaylistMembershipWrite(queryClient, membershipKey);
       try {
@@ -380,7 +382,9 @@ export function InlinePlaylistPicker({
   const handleSubmitCreate = useCallback(async () => {
     // The audience line is hidden until the account's settings arrive; creating
     // before then would make a private playlist the line never named.
-    if (createAudienceLoading) return;
+    if (createAudienceLoading) {
+      return;
+    }
     const trimmed = name.trim();
     if (!trimmed) {
       setCreateError(t('actions.playlist.validation.nameRequired'));
@@ -425,14 +429,18 @@ export function InlinePlaylistPicker({
     }
     // If the user cancelled / dismissed while the playlist was being created, stop:
     // don't add the climb or touch UI they've left (the empty playlist may persist).
-    if (!isCurrent()) return;
+    if (!isCurrent()) {
+      return;
+    }
     // Playlist exists now; close the form so a retry can't duplicate it. The new
     // (still-unchecked) playlist is already in the list to tap if the add fails.
     setCreateOpen(false);
     resetCreate();
     try {
       await addToPlaylist(created.uuid, climb.uuid, angle);
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       // Cancel any in-flight membership fetch (it was sent before this playlist
       // existed) so it can't overwrite the new checkmark, then optimistically add.
       await queryClient.cancelQueries({ queryKey: membershipKey });
@@ -459,7 +467,9 @@ export function InlinePlaylistPicker({
         });
       }
     } finally {
-      if (isCurrent()) setSubmitting(false);
+      if (isCurrent()) {
+        setSubmitting(false);
+      }
     }
   }, [
     name,

@@ -42,13 +42,19 @@ export const SprayWallActions = memo(function SprayWallActions({
   const shareTarget = useMemo(() => sprayShareTarget(board), [board]);
   const wallUuid = board?.uuid;
   const editHolds = useCallback(() => {
-    if (wallUuid) onOpenMaintenance?.(wallUuid, 'editHolds');
+    if (wallUuid) {
+      onOpenMaintenance?.(wallUuid, 'editHolds');
+    }
   }, [onOpenMaintenance, wallUuid]);
   const resetWall = useCallback(() => {
-    if (wallUuid) onOpenMaintenance?.(wallUuid, 'resetWall');
+    if (wallUuid) {
+      onOpenMaintenance?.(wallUuid, 'resetWall');
+    }
   }, [onOpenMaintenance, wallUuid]);
   const share = useCallback(() => {
-    if (wallUuid) onShare?.(wallUuid);
+    if (wallUuid) {
+      onShare?.(wallUuid);
+    }
   }, [onShare, wallUuid]);
 
   // An admin hid the wall after a report: only the owner can still see it, and
@@ -76,8 +82,9 @@ export const SprayWallActions = memo(function SprayWallActions({
   );
   const showMaintenance = onOpenMaintenance != null && maintenanceRows.length > 0;
   const showShare = onShare != null && shareTarget != null;
-  if (!showMaintenance && !showShare)
+  if (!showMaintenance && !showShare) {
     return archive?.archivedAt || hiddenNotice ? <View style={styles.block}>{banner}</View> : null;
+  }
 
   return (
     <View style={styles.block}>

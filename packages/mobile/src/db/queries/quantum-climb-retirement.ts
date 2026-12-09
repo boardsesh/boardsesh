@@ -13,7 +13,9 @@ export const QUANTUM_CLIMB_RETIREMENT_SQL = `
 
 export async function isQuantumClimbRetired(climbUuid: string, database?: OfflineDatabase): Promise<boolean> {
   const db = database ?? (await import('../index')).getDatabaseHandle();
-  if (!db) return false;
+  if (!db) {
+    return false;
+  }
   const marker = await db.getFirstAsync<{ retired: number }>(
     `SELECT 1 AS retired FROM board_climbs c WHERE c.uuid = ? AND ${QUANTUM_CLIMB_RETIREMENT_SQL}`,
     [climbUuid],

@@ -6,8 +6,11 @@ import { resolveAppEnvironment } from '../app-environment';
 describe('resolveAppEnvironment', () => {
   const previous = process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT;
   afterEach(() => {
-    if (previous === undefined) delete process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT;
-    else process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT = previous;
+    if (previous === undefined) {
+      delete process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT;
+    } else {
+      process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT = previous;
+    }
   });
 
   it("defaults to 'production' when EXPO_PUBLIC_SENTRY_ENVIRONMENT is unset", () => {

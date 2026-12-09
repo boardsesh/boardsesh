@@ -77,7 +77,9 @@ const activeBoardStore = vi.hoisted(() => {
   // stable reference between changes.
   const state = { snapshot: { board: null as unknown, isPending: false } };
   const notify = () => {
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   };
   return {
     getSnapshot: () => state.snapshot,
@@ -332,7 +334,9 @@ describe('QueueProvider board switch (#5099)', () => {
 
   const latest = () => {
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('provider never rendered');
+    if (!snapshot) {
+      throw new Error('provider never rendered');
+    }
     return snapshot;
   };
 
@@ -817,7 +821,9 @@ describe('QueueProvider cross-board swipe skip (#5099)', () => {
   let snapshots: Snapshot[];
   const latest = () => {
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('provider never rendered');
+    if (!snapshot) {
+      throw new Error('provider never rendered');
+    }
     return snapshot;
   };
 
@@ -1013,7 +1019,9 @@ describe('QueueProvider list tracks and climbs this board cannot draw (#6664)', 
   let snapshots: Snapshot[];
   const latest = () => {
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('provider never rendered');
+    if (!snapshot) {
+      throw new Error('provider never rendered');
+    }
     return snapshot;
   };
 
@@ -1128,7 +1136,9 @@ describe('QueueProvider plays Up next before the list continues (#6777)', () => 
   let snapshots: Snapshot[];
   const latest = () => {
     const snapshot = snapshots.at(-1);
-    if (!snapshot) throw new Error('provider never rendered');
+    if (!snapshot) {
+      throw new Error('provider never rendered');
+    }
     return snapshot;
   };
   const [s1, s2, s3, s4] = ['s1', 's2', 's3', 's4'].map((uuid) => makeClimb(uuid, 'kilter', 1));
@@ -1463,7 +1473,9 @@ describe('QueueProvider plays Up next before the list continues (#6777)', () => 
       const { previewItem, previewSource } = lookNext(3);
       expect(previewItem?.uuid).toBe('playlist-peek:s3');
       expect(previewSource?.detour).toMatchObject({ climbUuid: 's2', queueItemUuid: 'item-s2' });
-      if (!previewItem || !previewSource) throw new Error('the look never reached the peek');
+      if (!previewItem || !previewSource) {
+        throw new Error('the look never reached the peek');
+      }
 
       // What the selection controller's Put on board sends for that preview.
       const { item } = resolveCommittableQueueItem(previewItem);
@@ -1486,7 +1498,9 @@ describe('QueueProvider plays Up next before the list continues (#6777)', () => 
       const { previewItem, nextItem, nextSource } = lookNext(2);
       expect(previewItem).toBe(limit2);
       expect(nextItem?.uuid).toBe('playlist-peek:s3');
-      if (!nextItem) throw new Error('nothing after limit-2');
+      if (!nextItem) {
+        throw new Error('nothing after limit-2');
+      }
 
       const { item, options } = resolvePreviewStepCommit({
         previewSuggestionSource: nextSource,
@@ -1521,7 +1535,9 @@ describe('QueueProvider plays Up next before the list continues (#6777)', () => 
         expect(previewItem?.uuid).toBe('playlist-peek:s1');
         expect(previewSource).toMatchObject({ lookOffWall: true });
         expect(previewSource?.resume ?? previewSource?.detour).toBeUndefined();
-        if (!previewItem || !previewSource) throw new Error('the look never reached the peek');
+        if (!previewItem || !previewSource) {
+          throw new Error('the look never reached the peek');
+        }
 
         const { item } = resolveCommittableQueueItem(previewItem);
         act(() =>
@@ -1548,7 +1564,9 @@ describe('QueueProvider plays Up next before the list continues (#6777)', () => 
         const { previewItem, nextItem, nextSource } = look('previous', 1);
         expect(previewItem?.uuid).toBe('playlist-peek:s1');
         expect(nextItem?.uuid).toBe('playlist-peek:s0');
-        if (!nextItem) throw new Error('nothing before s1');
+        if (!nextItem) {
+          throw new Error('nothing before s1');
+        }
 
         const { item, options } = resolvePreviewStepCommit({
           previewSuggestionSource: nextSource,

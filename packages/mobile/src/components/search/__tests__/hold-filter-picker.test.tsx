@@ -159,7 +159,9 @@ describe('HoldFilterPicker', () => {
   function controlsBottomPadding(container: HTMLElement): number | null {
     for (const element of Array.from(container.querySelectorAll('[data-style]'))) {
       const match = /"paddingBottom":(\d+)/.exec(element.getAttribute('data-style') ?? '');
-      if (match) return Number(match[1]);
+      if (match) {
+        return Number(match[1]);
+      }
     }
     return null;
   }

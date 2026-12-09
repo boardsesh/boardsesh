@@ -5,6 +5,8 @@
 // for an empty/root location.
 export function normalizeScreenPath(segments: readonly string[]): string {
   const parts = segments.filter((segment) => !(segment.startsWith('(') && segment.endsWith(')')));
-  if (parts.length === 0) return '/';
+  if (parts.length === 0) {
+    return '/';
+  }
   return `/${parts.join('/')}`;
 }

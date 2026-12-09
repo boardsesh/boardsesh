@@ -32,12 +32,20 @@ const { getBoardRenderData } = await import('../board-details');
 
 /** Every layout id a playlist, tick or climb row can carry for a board. */
 function layoutIdsFor(boardName: BoardName): number[] {
-  if (boardName === 'moonboard') return Object.values(MOONBOARD_LAYOUTS).map((layout) => layout.id);
-  if (boardName === 'woods') return Object.values(WOODS_LAYOUTS).map((layout) => layout.id);
+  if (boardName === 'moonboard') {
+    return Object.values(MOONBOARD_LAYOUTS).map((layout) => layout.id);
+  }
+  if (boardName === 'woods') {
+    return Object.values(WOODS_LAYOUTS).map((layout) => layout.id);
+  }
   // The Belay Board has no released photograph yet, so it draws no board at all.
-  if (boardName === 'quantum') return [...QUANTUM_RELEASED_LAYOUT_IDS];
+  if (boardName === 'quantum') {
+    return [...QUANTUM_RELEASED_LAYOUT_IDS];
+  }
   const catalogueLayoutIds = getAllLayouts(boardName).map((layout) => layout.id);
-  if (boardName !== 'kilter') return catalogueLayoutIds;
+  if (boardName !== 'kilter') {
+    return catalogueLayoutIds;
+  }
   // Kilter's retired layouts (JUUL, Spire, Orbit...) are gone from the catalogue
   // but still arrive on old ticks, and as a synced circuit's `primaryLayoutId`.
   return [...catalogueLayoutIds, ...Object.keys(ORPHANED_KILTER_LAYOUT_DEFAULTS).map(Number)];
@@ -64,7 +72,9 @@ describe('bundled art for every layout default render board', () => {
     ({ boardName, layoutId }) => {
       const renderBoard = getDefaultRenderBoard(boardName, layoutId);
       expect(renderBoard, `default render board for ${boardName}/${layoutId}`).not.toBeNull();
-      if (!renderBoard) return;
+      if (!renderBoard) {
+        return;
+      }
       const renderData = getBoardRenderData({ boardName, ...renderBoard });
       expect(renderData, `render data for ${boardName}/${JSON.stringify(renderBoard)}`).not.toBeNull();
       expect(renderData?.backgroundImageKeys.length).toBeGreaterThan(0);

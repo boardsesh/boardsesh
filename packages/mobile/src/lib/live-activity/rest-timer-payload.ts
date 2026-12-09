@@ -46,10 +46,14 @@ export function buildRestTimerLiveActivityPayload({
   // The Live Activity and the notification belong to a session. The snapshot
   // still runs for a solo climber (the gym timer follows it), so this one
   // gate is the Lock Screen's own.
-  if (!showOnLockScreen || sessionId === null) return null;
+  if (!showOnLockScreen || sessionId === null) {
+    return null;
+  }
 
   const snapshot = buildSessionTimerSnapshot({ state, pacing: { targetSeconds, mode }, sessionId, nowMs });
-  if (snapshot.status === 'off') return null;
+  if (snapshot.status === 'off') {
+    return null;
+  }
 
   const restSeconds = snapshot.targetSeconds;
   const base = { sessionId, targetSeconds: restSeconds, periodSeconds: null };

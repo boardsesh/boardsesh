@@ -118,7 +118,9 @@ export function useSheetDetentProbe(columnStyle: ViewStyle, label: string): Shee
 
   const record = useCallback((field: 'probeHeight' | 'columnHeight' | 'sentinelY', measured: number) => {
     const { formulaHeight: key, window: dimensions, insets: safeArea, label: sheetLabel } = context.current;
-    if (key == null) return;
+    if (key == null) {
+      return;
+    }
     const current = epoch.current;
     if (current.key !== key) {
       // New detent or new window size — drop the previous epoch's readings
@@ -168,6 +170,8 @@ export function useSheetDetentProbe(columnStyle: ViewStyle, label: string): Shee
 
   // `__DEV__` is a compile-time constant under Metro, so the whole thing drops
   // out of release bundles and production sheets render exactly as they do now.
-  if (!__DEV__ || formulaHeight == null) return IDLE;
+  if (!__DEV__ || formulaHeight == null) {
+    return IDLE;
+  }
   return { probeProps, sentinelProps, onColumnLayout };
 }

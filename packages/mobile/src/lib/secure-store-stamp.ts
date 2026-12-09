@@ -127,20 +127,30 @@ export function serializeNamespaceStamp(stamp: SecureNamespaceStamp): string {
   // empty". Collapsing the two would let a rejected legacy write read back as a
   // confirmed empty namespace, and a live credential would then out-rank a
   // tombstone.
-  if (stamp.v2 !== undefined) payload.v2 = stamp.v2;
-  if (stamp.legacy !== undefined) payload.l = stamp.legacy;
+  if (stamp.v2 !== undefined) {
+    payload.v2 = stamp.v2;
+  }
+  if (stamp.legacy !== undefined) {
+    payload.l = stamp.legacy;
+  }
   return JSON.stringify(payload);
 }
 
 function contentFrom(record: Record<string, unknown>, field: string): NamespaceContent {
-  if (!(field in record)) return undefined;
+  if (!(field in record)) {
+    return undefined;
+  }
   const stored = record[field];
-  if (stored === null) return null;
+  if (stored === null) {
+    return null;
+  }
   return typeof stored === 'string' ? stored : undefined;
 }
 
 export function parseNamespaceStamp(raw: string | null): SecureNamespaceStamp | null {
-  if (raw === null) return null;
+  if (raw === null) {
+    return null;
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -149,9 +159,13 @@ export function parseNamespaceStamp(raw: string | null): SecureNamespaceStamp | 
     // "v2 wins", today's behaviour.
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null) return null;
+  if (typeof parsed !== 'object' || parsed === null) {
+    return null;
+  }
   const record = parsed as Record<string, unknown>;
-  if (record.v !== STAMP_FORMAT_VERSION) return null;
+  if (record.v !== STAMP_FORMAT_VERSION) {
+    return null;
+  }
   return { v2: contentFrom(record, 'v2'), legacy: contentFrom(record, 'l') };
 }
 
@@ -190,16 +204,22 @@ export function resolveNamespaceVerdict(
 ): NamespaceVerdict {
   // No stamp at all: a device that has not written anything since this shipped.
   // Indistinguishable from the pre-#5345 world, and treated as it.
-  if (stamp === null) return 'v2-current';
+  if (stamp === null) {
+    return 'v2-current';
+  }
   // v2 moved since our stamp. Only a v2-aware build writes v2, and every one of
   // those writes v2 FIRST and then mirrors — so if the two namespaces disagree it
   // is because that build's legacy mirror was rejected, and v2 is the newer half.
-  if (stamp.v2 !== fingerprintSecureValue(v2Value)) return 'v2-current';
+  if (stamp.v2 !== fingerprintSecureValue(v2Value)) {
+    return 'v2-current';
+  }
   // We could not confirm what our own last write left in legacy. This is the
   // tombstone case #4127's final commit exists for: sign-out landed the tombstone
   // in v2 while the legacy write was rejected on a locked device, so legacy still
   // holds the live credential it was meant to retire. It must not out-rank v2.
-  if (stamp.legacy === undefined) return 'v2-current';
+  if (stamp.legacy === undefined) {
+    return 'v2-current';
+  }
   // Legacy is exactly as an aware build left it (a fingerprint match, or null on
   // both sides), or has changed under a build that maintains no stamps — which can
   // only be JS that predates the v2 namespace, running after our stamp.
@@ -208,7 +228,9 @@ export function resolveNamespaceVerdict(
 
 /** Read a key's stamp. Resolves null when there is none, or it cannot be read. */
 export async function readNamespaceStamp(key: string): Promise<SecureNamespaceStamp | null> {
-  if (!USES_V2_NAMESPACE) return null;
+  if (!USES_V2_NAMESPACE) {
+    return null;
+  }
   try {
     return parseNamespaceStamp(await SecureStore.getItemAsync(namespaceStampKey(key), SECURE_STORE_V2_OPTIONS));
   } catch {
@@ -224,7 +246,9 @@ export async function readNamespaceStamp(key: string): Promise<SecureNamespaceSt
  * No-op off iOS, where there is only one namespace and nothing to compare.
  */
 export async function writeNamespaceStamp(key: string, v2: NamespaceContent, legacy: NamespaceContent): Promise<void> {
-  if (!USES_V2_NAMESPACE) return;
+  if (!USES_V2_NAMESPACE) {
+    return;
+  }
   try {
     await SecureStore.setItemAsync(
       namespaceStampKey(key),
@@ -240,6 +264,8 @@ export async function writeNamespaceStamp(key: string, v2: NamespaceContent, leg
 
 /** Drop a key's stamp, for a delete that verified both namespaces are empty. */
 export async function clearNamespaceStamp(key: string): Promise<void> {
-  if (!USES_V2_NAMESPACE) return;
+  if (!USES_V2_NAMESPACE) {
+    return;
+  }
   await SecureStore.deleteItemAsync(namespaceStampKey(key), SECURE_STORE_V2_OPTIONS);
 }

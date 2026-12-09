@@ -127,7 +127,9 @@ describe('Near you over Your boards', () => {
       const [map, retry, manage] = ['Map', 'errorRetry', 'Manage'].map((name) =>
         layout.boxOf(screen.getByRole('button', { name })),
       );
-      if (!map || !retry || !manage) throw new Error('A target is missing');
+      if (!map || !retry || !manage) {
+        throw new Error('A target is missing');
+      }
       for (const target of [map, retry, manage]) {
         expect(target.height).toBeGreaterThanOrEqual(TEXT_ACTION_MIN_TARGET[variant]);
       }
