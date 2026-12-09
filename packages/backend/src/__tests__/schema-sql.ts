@@ -419,7 +419,7 @@ const sprayExposureSchema = readFileSync(
   'utf8',
 );
 const consolidationSchema = readFileSync(
-  new URL('../../../db/drizzle/0368_account_consolidation.sql', import.meta.url),
+  new URL('../../../db/drizzle/0369_account_consolidation.sql', import.meta.url),
   'utf8',
 );
 
