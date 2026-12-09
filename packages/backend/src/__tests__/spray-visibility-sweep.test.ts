@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { createRequire } from 'node:module';
 import { v4 as uuidv4 } from 'uuid';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { buildBoardPath } from '@boardsesh/board-config';
 import { boardClimbEvents, sprayWallVersions, sprayWalls, userBoards } from '@boardsesh/db/schema';
 import { ART_RECIPE } from '@boardsesh/spray-wall-geometry';
@@ -93,6 +93,12 @@ vi.mock('../utils/redis-rate-limiter', () => ({
   checkRateLimitRedis: vi.fn().mockResolvedValue(undefined),
 }));
 
+// A cached recommendation count from another worker must not hide whether
+// this file's readable board actually contains the seeded catalogue climbs.
+vi.mock('../utils/redis-read-through', () => ({
+  readThroughRedis: async ({ load }: { load: () => Promise<unknown> }) => load(),
+}));
+
 /**
  * `graphql` resolves to two module instances under the test transform: the ESM
  * copy a static `import` in this file would get, and the CJS copy
@@ -107,6 +113,7 @@ const graphql = requireFromHere('graphql') as typeof GraphQLModule;
 const {
   execute,
   parse,
+  validate,
   subscribe,
   isEnumType,
   isInputObjectType,
@@ -662,6 +669,8 @@ const NOT_APPLICABLE: Record<string, string> = {
   'Query.playlistsForClimbs': 'playlist ids per uuid the caller sent',
   'Query.smartPlaylist':
     'the seeded tick is a send with no quality rating, so no smart list selects it; the visibility of its refs is pinned by spray-wall-api.test.ts',
+  'Query.mySmartPlaylistCounts':
+    'returns only smart-list types and counts, never climb or board metadata; spray boards cannot be recommendation targets. The explicit scoped-count test below proves readable owned/followed catalogue boards return their own counts and inaccessible or deleted selections never fall back to another board',
   'Query.newBenchmarksForMe':
     "spray walls are left out by board type (`ne(board_type, 'spray')` on the caller's boards) and a spray wall never has an official mark, so the owner gets []; new-benchmarks-for-me.test.ts pins which marks reach a shelf",
   'Query.playlistSetters':
@@ -1423,6 +1432,7 @@ describe('the spray-wall visibility sweep', () => {
       'Query.userTicks',
       'Query.boardDiscovery',
       'Query.publicClimbRelatedContent',
+      'Query.mySmartPlaylistCounts',
       'Query.sessionRestoreBoardPath',
       ...INTEGRATION_QUERY_KEYS,
     ]) {
@@ -1643,6 +1653,123 @@ describe('the spray-wall visibility sweep', () => {
   it('keeps no stale allow-list rows', () => {
     const swept = new Set(rows.map((row) => row.key));
     expect(Object.keys(NOT_APPLICABLE).filter((key) => !swept.has(key))).toEqual([]);
+  });
+
+  it('scopes smart-list counts to readable owned or followed boards without leaking a fallback', async () => {
+    const ownedBoardUuid = uuidv4();
+    const followedBoardUuid = uuidv4();
+    const climbUuids = [uuidv4(), uuidv4()];
+    const countQuery =
+      'query Sweep($boardUuid: String) { mySmartPlaylistCounts(boardUuid: $boardUuid) { type count } }';
+    expect(validate(sweepSchema, parse(countQuery))).toEqual([]);
+    const selectedCounts = async (boardUuid?: string) => {
+      const outcome = await runRow(
+        {
+          key: 'Query.mySmartPlaylistCounts(scoped)',
+          rootName: 'Query',
+          fieldName: 'mySmartPlaylistCounts',
+          document: countQuery,
+          variables: boardUuid ? { boardUuid } : {},
+          kinds: ['boardUuid'],
+        },
+        ctxFor(OWNER),
+      );
+      expect(outcome.errorMessages).toEqual([]);
+      return (outcome.data as { mySmartPlaylistCounts: Array<{ type: string; count: number }> }).mySmartPlaylistCounts;
+    };
+    const recommendationRows = (counts: Array<{ type: string; count: number }>) =>
+      counts.filter((count) => count.type.startsWith('RECOMMENDED_'));
+    const crowdCount = (counts: Array<{ type: string; count: number }>) =>
+      counts.find((count) => count.type === 'RECOMMENDED_CROWD_FAVORITES')?.count;
+
+    await db.insert(userBoards).values([
+      {
+        uuid: ownedBoardUuid,
+        slug: ownedBoardUuid,
+        ownerId: OWNER,
+        name: 'Owned count fixture',
+        boardType: 'kilter',
+        layoutId: 1,
+        sizeId: 10,
+        setIds: '1,20',
+        angle: 40,
+      },
+      {
+        uuid: followedBoardUuid,
+        slug: followedBoardUuid,
+        ownerId: FRIEND,
+        name: 'Followed count fixture',
+        boardType: 'kilter',
+        layoutId: 1,
+        sizeId: 10,
+        setIds: '1,20',
+        angle: 50,
+      },
+    ]);
+    await db.insert(dbSchema.boardClimbs).values(
+      climbUuids.map((uuid) => ({
+        uuid,
+        boardType: 'kilter',
+        layoutId: 1,
+        name: 'Scoped count fixture',
+        isListed: true,
+        isDraft: false,
+        compatibleSizeIds: [10],
+        requiredSetIds: [1],
+      })),
+    );
+    await db.insert(dbSchema.boardClimbStats).values([
+      { boardType: 'kilter', climbUuid: climbUuids[0], angle: 40, ascensionistCount: 25, qualityAverage: 4.5 },
+      ...climbUuids.map((climbUuid) => ({
+        boardType: 'kilter',
+        climbUuid,
+        angle: 50,
+        ascensionistCount: 25,
+        qualityAverage: 4.5,
+      })),
+    ]);
+    try {
+      // The owner has a nonempty default target: silently falling back would
+      // expose its recommendation rows in every denied selection below.
+      expect(crowdCount(await selectedCounts())).toBe(1);
+      expect(crowdCount(await selectedCounts(ownedBoardUuid))).toBe(1);
+      expect(recommendationRows(await selectedCounts(followedBoardUuid)), 'not followed').toEqual([]);
+      expect(recommendationRows(await selectedCounts(uuidv4())), 'unknown board').toEqual([]);
+      expect(recommendationRows(await selectedCounts(world.wallUuid)), 'private spray wall').toEqual([]);
+
+      await db.insert(dbSchema.boardFollows).values({ userId: OWNER, boardUuid: followedBoardUuid });
+      expect(crowdCount(await selectedCounts(followedBoardUuid)), 'readable followed board').toBe(2);
+
+      await db.insert(dbSchema.resourcePrivacy).values({
+        kind: 'board',
+        resourceId: followedBoardUuid,
+        ownerId: FRIEND,
+        audience: 'only_me',
+      });
+      expect(recommendationRows(await selectedCounts(followedBoardUuid)), 'follow remains after privatizing').toEqual(
+        [],
+      );
+
+      await db
+        .delete(dbSchema.resourcePrivacy)
+        .where(
+          and(eq(dbSchema.resourcePrivacy.kind, 'board'), eq(dbSchema.resourcePrivacy.resourceId, followedBoardUuid)),
+        );
+      await db.update(userBoards).set({ deletedAt: new Date() }).where(eq(userBoards.uuid, followedBoardUuid));
+      expect(recommendationRows(await selectedCounts(followedBoardUuid)), 'follow remains after deletion').toEqual([]);
+    } finally {
+      await db
+        .delete(dbSchema.resourcePrivacy)
+        .where(
+          and(eq(dbSchema.resourcePrivacy.kind, 'board'), eq(dbSchema.resourcePrivacy.resourceId, followedBoardUuid)),
+        );
+      await db
+        .delete(dbSchema.boardFollows)
+        .where(and(eq(dbSchema.boardFollows.userId, OWNER), eq(dbSchema.boardFollows.boardUuid, followedBoardUuid)));
+      await db.delete(userBoards).where(inArray(userBoards.uuid, [ownedBoardUuid, followedBoardUuid]));
+      await db.delete(dbSchema.boardClimbStats).where(inArray(dbSchema.boardClimbStats.climbUuid, climbUuids));
+      await db.delete(dbSchema.boardClimbs).where(inArray(dbSchema.boardClimbs.uuid, climbUuids));
+    }
   });
 
   /**
