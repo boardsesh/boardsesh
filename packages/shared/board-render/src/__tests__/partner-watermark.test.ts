@@ -108,6 +108,7 @@ describe('every catalogue board fits its credit badge', () => {
       'grasshopper',
       'kilter',
       'moonboard',
+      'quantum',
       'soill',
       'tension',
       'touchstone',

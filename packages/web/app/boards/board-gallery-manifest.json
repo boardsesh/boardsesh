@@ -618,6 +618,48 @@
           "sha256": "e00266ef364832ea34532a24cbbfba90f6e48e792d2e6c40b9fe649e4d43cb44"
         }
       ]
+    },
+    {
+      "boardName": "quantum",
+      "layoutId": 9101,
+      "layoutName": "Standard",
+      "sizeId": 9201,
+      "sizeName": "XL",
+      "physicalWidth": 94544,
+      "physicalHeight": 94545,
+      "setIds": [1],
+      "src": "/images/board-gallery/quantum-9101-9dc7715a215b.webp",
+      "width": 480,
+      "height": 485,
+      "sha256": "9dc7715a215b3d09d6b96570e65dcb16bc22cc8434b4874a9c6cabbaa2dbb763",
+      "bytes": 61996,
+      "sourceLayers": [
+        {
+          "path": "images/quantum/quantum-xl.webp",
+          "sha256": "c56e2dbb927102e9e86e7253312643c37807c102df4b7fc6c9a78b55fdabf174"
+        }
+      ]
+    },
+    {
+      "boardName": "quantum",
+      "layoutId": 9104,
+      "layoutName": "S Fitness",
+      "sizeId": 9204,
+      "sizeName": "S Fitness",
+      "physicalWidth": 94545,
+      "physicalHeight": 94545,
+      "setIds": [1],
+      "src": "/images/board-gallery/quantum-9104-e3abd64eeec5.webp",
+      "width": 480,
+      "height": 772,
+      "sha256": "e3abd64eeec5130af940f8a61e8bc08c33d7f3464044590fbeaada994b355b4e",
+      "bytes": 43486,
+      "sourceLayers": [
+        {
+          "path": "images/quantum/quantum-s-fitness.webp",
+          "sha256": "43b68869f63d762d054455435180885f43f7ac0b98d5c4f022b2a4786f683005"
+        }
+      ]
     }
   ]
 }
