@@ -1,4 +1,5 @@
 import { execFile, fork, type ChildProcess, type SpawnSyncReturns } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -9,11 +10,13 @@ import {
   parseBootProbeArgs,
   pinnedDeviceType,
   pinnedRuntime,
+  projectAsyncOutcomeEvidence,
   runIosBootProbe,
   runObservedBootWorker,
   runProbeCommand,
   selectPinnedInventory,
   type AsyncRunner,
+  type AsyncCommandResult,
   type BootPhase,
   type ObservedWorkerResult,
   type SyncRunner,
@@ -116,6 +119,8 @@ interface ProbeFixtureOptions {
   unprovenDevice?: 'name' | 'type' | 'runtime';
   postCreateInventoryFails?: boolean;
   runtimeUnavailable?: boolean;
+  cleanupResults?: Partial<Record<'shutdown' | 'delete', AsyncCommandResult>>;
+  throwCleanupAction?: 'shutdown' | 'delete';
 }
 
 function probeFixture(options: ProbeFixtureOptions = {}) {
@@ -188,12 +193,24 @@ function probeFixture(options: ProbeFixtureOptions = {}) {
       return success(`${options.createdReply ?? ownedUuid}\n`);
     }
     if (command === 'xcrun' && args[0] === 'simctl' && args[1] === 'shutdown') {
+      if (options.throwCleanupAction === 'shutdown') {
+        throw new Error('private-thrown-cleanup-sentinel');
+      }
+      if (options.cleanupResults?.shutdown) {
+        return options.cleanupResults.shutdown;
+      }
       if (options.shutdownFails) {
         return { stdout: '', stderr: 'private-cleanup-sentinel', exitCode: 1, signal: null, errorCode: null };
       }
       return success();
     }
     if (command === 'xcrun' && args[0] === 'simctl' && args[1] === 'delete') {
+      if (options.throwCleanupAction === 'delete') {
+        throw new Error('private-thrown-cleanup-sentinel');
+      }
+      if (options.cleanupResults?.delete) {
+        return options.cleanupResults.delete;
+      }
       deleted = true;
       return success();
     }
@@ -228,9 +245,116 @@ function probeFixture(options: ProbeFixtureOptions = {}) {
       workerClosed: true,
       ownedProcessesClosed: true,
       observations: [],
+      processReadFailures: [],
     };
   };
   return { evidenceDir, commands, phases, run, runWorker };
+}
+
+class ObservedWorkerFixture extends EventEmitter {
+  readonly pid = 900_000_002;
+  connected = true;
+  exitCode: number | null = null;
+  signalCode: NodeJS.Signals | null = null;
+  private finished = false;
+
+  constructor() {
+    super();
+    queueMicrotask(() => {
+      if (!this.finished) {
+        this.emit('message', { kind: 'intent', phase: 'boot', uuid: ownedUuid });
+      }
+    });
+  }
+
+  send(message: unknown, callback?: (error: Error | null) => void): boolean {
+    const payload = message as { kind?: string };
+    queueMicrotask(() => {
+      callback?.(null);
+      if (this.finished) {
+        return;
+      }
+      if (payload.kind === 'ack') {
+        this.emit('message', {
+          kind: 'result',
+          phase: 'boot',
+          outcome: {
+            exitCode: 0,
+            signal: null,
+            errorCode: null,
+            timedOut: false,
+            durationMs: 1,
+            stdoutBytes: 0,
+            stderrBytes: 0,
+            pid: null,
+          },
+        });
+      }
+      if (payload.kind === 'ack' || payload.kind === 'cancel') {
+        this.finish(0, null);
+      }
+    });
+    return true;
+  }
+
+  disconnect(): void {
+    if (this.connected) {
+      this.connected = false;
+      this.emit('disconnect');
+    }
+  }
+
+  kill(signal: NodeJS.Signals = 'SIGTERM'): boolean {
+    this.finish(null, signal);
+    return true;
+  }
+
+  private finish(exitCode: number | null, signal: NodeJS.Signals | null): void {
+    if (this.finished) {
+      return;
+    }
+    this.finished = true;
+    this.exitCode = exitCode;
+    this.signalCode = signal;
+    this.disconnect();
+    this.emit('exit', exitCode, signal);
+    this.emit('close', exitCode, signal);
+  }
+}
+
+async function observeReadFixture(failingRead: number, fail: () => Promise<AsyncCommandResult>) {
+  let worker: ObservedWorkerFixture | undefined;
+  let reads = 0;
+  let clock = 0;
+  return runObservedBootWorker('boot', ownedUuid, {
+    createWorker: () => {
+      worker = new ObservedWorkerFixture();
+      return worker as unknown as ChildProcess;
+    },
+    run: async () => {
+      reads += 1;
+      if (reads === failingRead) {
+        return fail();
+      }
+      const rows = ['1 0 Thu Dec 10 10:00:00 2026 S /sbin/launchd'];
+      if (worker && worker.exitCode === null && worker.signalCode === null) {
+        rows.push(`${worker.pid} ${process.pid} Thu Dec 10 10:00:00 2026 S /private-successful-ps-sentinel/node`);
+      }
+      return { stdout: `${rows.join('\n')}\n`, stderr: '', exitCode: 0, signal: null, errorCode: null };
+    },
+    now: () => {
+      clock += 5;
+      return clock;
+    },
+    persistIntent: () => {},
+    resourceSnapshot: () => ({ freeMemoryBytes: 1_024 }),
+    guardMs: 50,
+    observerMs: 1,
+    joinMs: 20,
+    kill: () => {
+      throw new Error('fixture-must-not-signal-a-process');
+    },
+  });
 }
 
 describe('boot-only probe command contract', () => {
@@ -738,6 +862,182 @@ setTimeout(() => process.exit(0), 1000);
   );
 });
 
+describe('projected command diagnostics', () => {
+  it('projects only fixed outcome fields and keeps missing lifecycle flags unknown', () => {
+    const candidate = {
+      stdout: 'private-stdout-sentinel',
+      stderr: 'private-stderr-sentinel',
+      exitCode: 7,
+      signal: null,
+      errorCode: null,
+      privateProperty: 'private-extra-sentinel',
+    };
+    expect(projectAsyncOutcomeEvidence(candidate, 2_000, 7)).toEqual({
+      budgetMs: 2_000,
+      elapsedMs: 7,
+      exitCode: 7,
+      signal: null,
+      errorCode: null,
+      timedOut: null,
+      stdioForcedClosed: null,
+      childExited: null,
+      childClosed: null,
+      stdoutBytes: Buffer.byteLength(candidate.stdout),
+      stderrBytes: Buffer.byteLength(candidate.stderr),
+    });
+    expect(JSON.stringify(projectAsyncOutcomeEvidence(candidate, 2_000, 7))).not.toContain('sentinel');
+  });
+
+  it('maps unknown signal and error strings to fixed categories without inventing lifecycle flags', () => {
+    const projected = projectAsyncOutcomeEvidence(
+      { signal: 'private-signal-sentinel', errorCode: 'private-errno-sentinel', timedOut: 'private-flag-sentinel' },
+      2_000,
+      5,
+    );
+    expect(projected).toMatchObject({
+      exitCode: null,
+      signal: 'UNKNOWN',
+      errorCode: 'UNKNOWN',
+      timedOut: null,
+      childExited: null,
+      childClosed: null,
+    });
+    expect(JSON.stringify(projected)).not.toContain('sentinel');
+  });
+
+  it.each([
+    { stage: 'observe', failingRead: 1 },
+    { stage: 'validate-owned', failingRead: 2 },
+    { stage: 'verify-closed', failingRead: 3 },
+  ])('identifies a nonzero ps outcome at $stage without storing raw output', async ({ stage, failingRead }) => {
+    const result = await observeReadFixture(failingRead, async () => ({
+      stdout: 'private-ps-output-sentinel',
+      stderr: 'private-ps-error-sentinel',
+      exitCode: 3,
+      signal: null,
+      errorCode: null,
+      privateProperty: 'private-runner-extra-sentinel',
+    }));
+    expect(result.failure).not.toBeNull();
+    expect(result.processReadFailures).toHaveLength(1);
+    expect(result.processReadFailures[0]).toMatchObject({
+      stage,
+      category: 'command-failed',
+      parseCategory: 'unknown',
+      budgetMs: bootProbeLimits.psMs,
+      exitCode: 3,
+      signal: null,
+      errorCode: null,
+      timedOut: null,
+      stdioForcedClosed: null,
+      childExited: null,
+      childClosed: null,
+    });
+    expect(result.processReadFailures[0].elapsedMs).toBeGreaterThanOrEqual(0);
+    expect(JSON.stringify(result)).not.toContain('sentinel');
+  });
+
+  it.each([
+    {
+      label: 'timed-out',
+      exitCode: null,
+      signal: 'SIGKILL',
+      errorCode: 'ETIMEDOUT',
+      timedOut: true,
+      childClosed: true,
+    },
+    {
+      label: 'unjoined',
+      exitCode: 0,
+      signal: null,
+      errorCode: 'CHILD_CLOSE_UNJOINED',
+      timedOut: false,
+      childClosed: false,
+    },
+  ])(
+    'preserves the $label lifecycle separately from parser failure',
+    async ({ exitCode, signal, errorCode, timedOut, childClosed }) => {
+      const result = await observeReadFixture(2, async () => ({
+        stdout: '',
+        stderr: 'private-timeout-sentinel',
+        exitCode,
+        signal,
+        errorCode,
+        timedOut,
+        stdioForcedClosed: true,
+        childExited: true,
+        childClosed,
+      }));
+      expect(result.processReadFailures[0]).toMatchObject({
+        stage: 'validate-owned',
+        category: 'command-failed',
+        parseCategory: 'unknown',
+        exitCode,
+        signal,
+        errorCode,
+        timedOut,
+        stdioForcedClosed: true,
+        childExited: true,
+        childClosed,
+      });
+      expect(JSON.stringify(result)).not.toContain('sentinel');
+    },
+  );
+
+  it.each([
+    { parseCategory: 'missing-newline', stdout: 'private-row-sentinel' },
+    { parseCategory: 'invalid-row', stdout: 'private-row-sentinel\n' },
+    { parseCategory: 'empty-table', stdout: '\n' },
+  ])('reports a successful ps command rejected as $parseCategory', async ({ parseCategory, stdout }) => {
+    const result = await observeReadFixture(2, async () => ({
+      stdout,
+      stderr: '',
+      exitCode: 0,
+      signal: null,
+      errorCode: null,
+    }));
+    expect(result.processReadFailures[0]).toMatchObject({
+      stage: 'validate-owned',
+      category: 'parse-failed',
+      parseCategory,
+      exitCode: 0,
+      signal: null,
+      errorCode: null,
+    });
+    expect(JSON.stringify(result)).not.toContain('sentinel');
+  });
+
+  it('records a thrown runner at its stage without persisting the private exception', async () => {
+    const result = await observeReadFixture(3, async () => {
+      throw new Error('private-thrown-runner-sentinel');
+    });
+    expect(result.processReadFailures[0]).toMatchObject({
+      stage: 'verify-closed',
+      category: 'run-threw',
+      parseCategory: 'unknown',
+      budgetMs: bootProbeLimits.psMs,
+      exitCode: null,
+      signal: null,
+      timedOut: null,
+      childExited: null,
+      childClosed: null,
+    });
+    expect(JSON.stringify(result)).not.toContain('sentinel');
+  });
+
+  it('retains only projected ownership rows when every process read succeeds', async () => {
+    const result = await observeReadFixture(0, async () => {
+      throw new Error('unexpected-fixture-failure');
+    });
+    expect(result.failure).toBeNull();
+    expect(result.processReadFailures).toEqual([]);
+    expect(
+      result.observations.some((observation) => observation.processes.some((entry) => entry.command === 'worker')),
+    ).toBe(true);
+    expect(JSON.stringify(result)).not.toContain('private-successful-ps-sentinel');
+  });
+});
+
 describe('public asynchronous command lifecycle', () => {
   it('fails at the stdio deadline while preserving an already successful direct-child exit', async () => {
     const directory = scratchDirectory();
@@ -806,6 +1106,92 @@ process.exit(0);
     expect(outcome.stdout.length).toBeLessThanOrEqual(1024 * 1024);
     expect(outcome.childExited).toBe(true);
     expect(outcome.childClosed).toBe(true);
+  });
+});
+
+describe('projected cleanup diagnostics', () => {
+  it('retains both actual cleanup outcomes while preserving the original boot failure', async () => {
+    const shutdown = {
+      stdout: 'private-shutdown-output-sentinel',
+      stderr: 'private-shutdown-error-sentinel',
+      exitCode: null,
+      signal: 'SIGKILL',
+      errorCode: 'ETIMEDOUT',
+      timedOut: true,
+      stdioForcedClosed: true,
+      childExited: true,
+      childClosed: true,
+      privateProperty: 'private-shutdown-extra-sentinel',
+    };
+    const deletion = {
+      stdout: 'private-delete-output-sentinel',
+      stderr: 'private-delete-error-sentinel',
+      exitCode: 9,
+      signal: null,
+      errorCode: null,
+      privateProperty: 'private-delete-extra-sentinel',
+    };
+    const fixture = probeFixture({ failedPhase: 'boot', cleanupResults: { shutdown, delete: deletion } });
+    const summary = await runIosBootProbe({ evidenceDir: fixture.evidenceDir }, fixture);
+    expect(summary.failure).toBe('boot-command-failed');
+    expect(summary.cleanupFailures).toEqual(['shutdown-failed', 'delete-failed']);
+    expect(summary.cleanupOutcomes).toHaveLength(2);
+    expect(summary.cleanupOutcomes[0]).toMatchObject({
+      action: 'shutdown',
+      budgetMs: bootProbeLimits.cleanupMs,
+      exitCode: null,
+      signal: 'SIGKILL',
+      errorCode: 'ETIMEDOUT',
+      timedOut: true,
+      stdioForcedClosed: true,
+      childExited: true,
+      childClosed: true,
+      stdoutBytes: Buffer.byteLength(shutdown.stdout),
+      stderrBytes: Buffer.byteLength(shutdown.stderr),
+    });
+    expect(summary.cleanupOutcomes[1]).toMatchObject({
+      action: 'delete',
+      budgetMs: bootProbeLimits.cleanupMs,
+      exitCode: 9,
+      signal: null,
+      errorCode: null,
+      timedOut: null,
+      stdioForcedClosed: null,
+      childExited: null,
+      childClosed: null,
+    });
+    expect(summary.cleanupOutcomes.every((outcome) => outcome.elapsedMs !== null && outcome.elapsedMs >= 0)).toBe(true);
+    expect(summary.status).toBe('failed');
+    expect(fixture.phases).toEqual(['boot']);
+    expect(JSON.stringify(summary)).not.toContain('sentinel');
+    expect(readFileSync(join(fixture.evidenceDir, 'summary.json'), 'utf8')).not.toContain('sentinel');
+  });
+
+  it('records an issued cleanup call that throws without claiming child completion', async () => {
+    const fixture = probeFixture({ failedPhase: 'boot', throwCleanupAction: 'shutdown' });
+    const summary = await runIosBootProbe({ evidenceDir: fixture.evidenceDir }, fixture);
+    expect(summary.failure).toBe('boot-command-failed');
+    expect(summary.cleanupOutcomes[0]).toMatchObject({
+      action: 'shutdown',
+      budgetMs: bootProbeLimits.cleanupMs,
+      exitCode: null,
+      signal: null,
+      timedOut: null,
+      stdioForcedClosed: null,
+      childExited: null,
+      childClosed: null,
+      stdoutBytes: null,
+      stderrBytes: null,
+    });
+    expect(summary.cleanupOutcomes[1]).toMatchObject({
+      action: 'delete',
+      exitCode: 0,
+      childExited: null,
+      childClosed: null,
+    });
+    expect(summary.cleanupFailures).toEqual(['shutdown-failed']);
+    expect(summary.ownedDeviceDeleted).toBe(true);
+    expect(JSON.stringify(summary)).not.toContain('sentinel');
   });
 });
 

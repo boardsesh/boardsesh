@@ -27,6 +27,7 @@ export const pinnedDeviceType = 'com.apple.CoreSimulator.SimDeviceType.iPhone-18
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const knownSignals = new Set(Object.keys(constants.signals));
 const knownErrorCodes = new Set([...Object.keys(constants.errno), 'UNKNOWN']);
+const evidenceErrorCodes = new Set([...knownErrorCodes, 'STDIO_READ_FAILED', 'CHILD_CLOSE_UNJOINED']);
 export type BootPhase = 'boot' | 'bootstatus';
 export interface BootProbeOptions {
   evidenceDir: string;
@@ -56,6 +57,28 @@ export interface AsyncCommandResult {
   stdioForcedClosed?: boolean;
   childExited?: boolean;
   childClosed?: boolean;
+}
+export interface AsyncOutcomeEvidence {
+  budgetMs: number | null;
+  elapsedMs: number | null;
+  exitCode: number | null;
+  signal: string | null;
+  errorCode: string | null;
+  timedOut: boolean | null;
+  stdioForcedClosed: boolean | null;
+  childExited: boolean | null;
+  childClosed: boolean | null;
+  stdoutBytes: number | null;
+  stderrBytes: number | null;
+}
+export type ProcessParseCategory = 'missing-newline' | 'invalid-row' | 'empty-table' | 'unknown';
+export interface ProcessReadFailure extends AsyncOutcomeEvidence {
+  stage: 'observe' | 'validate-owned' | 'verify-closed';
+  category: 'command-failed' | 'parse-failed' | 'run-threw';
+  parseCategory: ProcessParseCategory;
+}
+export interface CleanupOutcomeEvidence extends AsyncOutcomeEvidence {
+  action: 'shutdown' | 'delete';
 }
 export type AsyncRunner = (command: string, args: string[], timeoutMs: number) => Promise<AsyncCommandResult>;
 export interface PinnedInventory {
@@ -97,12 +120,14 @@ export interface ObservedWorkerResult {
   workerClosed: boolean;
   ownedProcessesClosed: boolean;
   observations: WorkerObservation[];
+  processReadFailures: ProcessReadFailure[];
 }
 export interface BootProbeSummary {
   status: 'passed' | 'failed';
   scope: 'boot-only-not-app-qualification';
   failure: string | null;
   cleanupFailures: string[];
+  cleanupOutcomes: CleanupOutcomeEvidence[];
   ownedDeviceCreated: boolean;
   ownedDeviceDeleted: boolean;
   metadata: Record<string, unknown>;
@@ -132,6 +157,74 @@ function buildVersion(candidate: unknown): string {
     throw new Error('invalid-metadata');
   }
   return candidate;
+}
+function evidenceField(candidate: unknown, field: string): unknown {
+  if (candidate === null || (typeof candidate !== 'object' && typeof candidate !== 'function')) {
+    return undefined;
+  }
+  try {
+    const descriptor = Object.getOwnPropertyDescriptor(candidate, field);
+    if (descriptor && 'value' in descriptor) {
+      return descriptor.value;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+export function projectAsyncOutcomeEvidence(
+  candidate: unknown,
+  budgetMs: number,
+  elapsedMs: number,
+): AsyncOutcomeEvidence {
+  const finite = (value: unknown): number | null => {
+    if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+      return value;
+    }
+    return null;
+  };
+  const flag = (field: string): boolean | null => {
+    const value = evidenceField(candidate, field);
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    return null;
+  };
+  const code = (field: string, allowlist: Set<string>): string | null => {
+    const value = evidenceField(candidate, field);
+    if (value === null || value === undefined) {
+      return null;
+    }
+    if (typeof value === 'string' && allowlist.has(value)) {
+      return value;
+    }
+    return 'UNKNOWN';
+  };
+  const bytes = (field: string): number | null => {
+    const value = evidenceField(candidate, field);
+    if (typeof value === 'string') {
+      return Buffer.byteLength(value);
+    }
+    return null;
+  };
+  const exitCode = evidenceField(candidate, 'exitCode');
+  let safeExitCode: number | null = null;
+  if (typeof exitCode === 'number' && Number.isSafeInteger(exitCode)) {
+    safeExitCode = exitCode;
+  }
+  return {
+    budgetMs: finite(budgetMs),
+    elapsedMs: finite(elapsedMs),
+    exitCode: safeExitCode,
+    signal: code('signal', knownSignals),
+    errorCode: code('errorCode', evidenceErrorCodes),
+    timedOut: flag('timedOut'),
+    stdioForcedClosed: flag('stdioForcedClosed'),
+    childExited: flag('childExited'),
+    childClosed: flag('childClosed'),
+    stdoutBytes: bytes('stdout'),
+    stderrBytes: bytes('stderr'),
+  };
 }
 export function parseBootProbeArgs(args: readonly string[]): BootProbeOptions {
   if (args.length !== 2 || args[0] !== '--evidence-dir' || !args[1] || args[1].startsWith('--')) {
@@ -341,9 +434,19 @@ export const runProbeCommand: AsyncRunner = (command, args, timeoutMs) =>
     });
   });
 
+class ProcessTableParseError extends Error {
+  readonly parseCategory: ProcessParseCategory;
+  constructor(parseCategory: ProcessParseCategory) {
+    super('invalid-process-observation');
+    this.parseCategory = parseCategory;
+  }
+}
 function processTable(stdout: string): Map<number, OwnedProcessState> {
+  if (stdout.length === 0) {
+    throw new ProcessTableParseError('empty-table');
+  }
   if (!stdout.endsWith('\n')) {
-    throw new Error('invalid-process-observation');
+    throw new ProcessTableParseError('missing-newline');
   }
   const rows = new Map<number, OwnedProcessState>();
   for (const line of stdout.split('\n')) {
@@ -361,7 +464,7 @@ function processTable(stdout: string): Map<number, OwnedProcessState> {
       parentPid < 0 ||
       !/^\d{4}$/.test(fields[6])
     ) {
-      throw new Error('invalid-process-observation');
+      throw new ProcessTableParseError('invalid-row');
     }
     const name = basename(fields.slice(8).join(' '));
     let command: OwnedProcessState['command'] = 'other-owned';
@@ -371,7 +474,7 @@ function processTable(stdout: string): Map<number, OwnedProcessState> {
     rows.set(pid, { pid, parentPid, birth: fields.slice(2, 7).join(' '), state: fields[7].slice(0, 1), command });
   }
   if (rows.size === 0) {
-    throw new Error('invalid-process-observation');
+    throw new ProcessTableParseError('empty-table');
   }
   return rows;
 }
@@ -433,6 +536,7 @@ export async function runObservedBootWorker(
     workerClosed: false,
     ownedProcessesClosed: false,
     observations: [],
+    processReadFailures: [],
   };
   if (dependencies.signal?.aborted) {
     result.failure = 'cancelled-before-worker';
@@ -459,12 +563,49 @@ export async function runObservedBootWorker(
     result.failure ??= category;
     finish();
   };
-  const readProcesses = async () => {
-    const listing = await dependencies.run('ps', ['-axo', 'pid=,ppid=,lstart=,stat=,comm='], bootProbeLimits.psMs);
+  const readProcesses = async (stage: ProcessReadFailure['stage']) => {
+    const startedAt = dependencies.now();
+    let listing: AsyncCommandResult;
+    try {
+      listing = await dependencies.run('ps', ['-axo', 'pid=,ppid=,lstart=,stat=,comm='], bootProbeLimits.psMs);
+    } catch (error) {
+      result.processReadFailures.push({
+        stage,
+        category: 'run-threw',
+        parseCategory: 'unknown',
+        ...projectAsyncOutcomeEvidence(
+          { errorCode: evidenceField(error, 'code') },
+          bootProbeLimits.psMs,
+          dependencies.now() - startedAt,
+        ),
+      });
+      throw error;
+    }
+    const elapsedMs = dependencies.now() - startedAt;
     if (!commandSucceeded(listing)) {
+      result.processReadFailures.push({
+        stage,
+        category: 'command-failed',
+        parseCategory: 'unknown',
+        ...projectAsyncOutcomeEvidence(listing, bootProbeLimits.psMs, elapsedMs),
+      });
       throw new Error('process-observation-unavailable');
     }
-    return processTable(listing.stdout);
+    try {
+      return processTable(listing.stdout);
+    } catch (error) {
+      let parseCategory: ProcessParseCategory = 'unknown';
+      if (error instanceof ProcessTableParseError) {
+        parseCategory = error.parseCategory;
+      }
+      result.processReadFailures.push({
+        stage,
+        category: 'parse-failed',
+        parseCategory,
+        ...projectAsyncOutcomeEvidence(listing, bootProbeLimits.psMs, elapsedMs),
+      });
+      throw error;
+    }
   };
   const acknowledge = () => {
     if (
@@ -490,7 +631,7 @@ export async function runObservedBootWorker(
     });
   };
   const sample = async () => {
-    const rows = await readProcesses();
+    const rows = await readProcesses('observe');
     const owned = new Set<number>();
     if (child.pid) {
       const worker = rows.get(child.pid);
@@ -633,7 +774,7 @@ export async function runObservedBootWorker(
   }
   {
     try {
-      const rows = await readProcesses();
+      const rows = await readProcesses('validate-owned');
       // A reparented process is still owned only when its captured birth matches and its captured parent is gone.
       for (const identity of [...identities.values()].reverse()) {
         if (identity.pid === child.pid) {
@@ -686,7 +827,7 @@ export async function runObservedBootWorker(
   try {
     const joinDeadline = dependencies.now() + dependencies.joinMs;
     do {
-      const rows = await readProcesses();
+      const rows = await readProcesses('verify-closed');
       result.ownedProcessesClosed = [...identities.values()].every((identity) => {
         const current = rows.get(identity.pid);
         return !current || current.birth !== identity.birth;
@@ -872,6 +1013,7 @@ export async function runIosBootProbe(
     scope: 'boot-only-not-app-qualification',
     failure: null,
     cleanupFailures: [],
+    cleanupOutcomes: [],
     ownedDeviceCreated: false,
     ownedDeviceDeleted: false,
     metadata: { platform: platform(), architecture: arch(), nodeVersion: process.version, cpuCount: cpus().length },
@@ -1020,18 +1162,30 @@ export async function runIosBootProbe(
       }
     }
     if (ownedUuid) {
-      for (const action of ['shutdown', 'delete']) {
+      for (const action of ['shutdown', 'delete'] as const) {
         try {
           const remaining = finalDeadline - now();
           if (remaining <= 0) {
             summary.cleanupFailures.push(`${action}-deadline`);
             continue;
           }
-          const outcome = await run(
-            'xcrun',
-            ['simctl', action, ownedUuid],
-            Math.min(bootProbeLimits.cleanupMs, remaining),
-          );
+          const budgetMs = Math.min(bootProbeLimits.cleanupMs, remaining);
+          const startedAt = now();
+          let outcome: AsyncCommandResult;
+          try {
+            outcome = await run('xcrun', ['simctl', action, ownedUuid], budgetMs);
+          } catch (error) {
+            summary.cleanupOutcomes.push({
+              action,
+              ...projectAsyncOutcomeEvidence({ errorCode: evidenceField(error, 'code') }, budgetMs, now() - startedAt),
+            });
+            summary.cleanupFailures.push(`${action}-failed`);
+            continue;
+          }
+          summary.cleanupOutcomes.push({
+            action,
+            ...projectAsyncOutcomeEvidence(outcome, budgetMs, now() - startedAt),
+          });
           if (!commandSucceeded(outcome)) {
             summary.cleanupFailures.push(`${action}-failed`);
           }
