@@ -914,6 +914,33 @@ export const ClimbGradeView = React.memo(function ClimbGradeView({
   const { systemColors } = useTheme();
   const { t } = useTranslation('climbs');
 
+  const resolveClimbGradeView = () => {
+    if (setAtAngle !== null) {
+      return (
+        <Text
+          variant="caption2"
+          numberOfLines={1}
+          accessibilityLabel={t('mobile.climbRow.setAngleMarkerAria', {
+            angle: setAtAngle,
+          })}
+          style={[
+            styles.setAngleMarker,
+            {
+              color: systemColors.secondaryLabel,
+            },
+          ]}
+        >
+          {t('mobile.climbRow.setAngleMarker', {
+            angle: setAtAngle,
+          })}
+        </Text>
+      );
+    }
+    if (reserveSetAngleLine) {
+      return <ClimbRowReservedLine variant="caption2" style={styles.setAngleMarker} />;
+    }
+    return null;
+  };
   return (
     <View style={styles.gradeColumn}>
       <View style={styles.iconGradeRow}>
@@ -937,18 +964,7 @@ export const ClimbGradeView = React.memo(function ClimbGradeView({
       {/* Say where the numbers came from next to the grade they qualify.
           Deliberately uncoloured: in this row colour carries grade and nothing
           else. */}
-      {setAtAngle !== null ? (
-        <Text
-          variant="caption2"
-          numberOfLines={1}
-          accessibilityLabel={t('mobile.climbRow.setAngleMarkerAria', { angle: setAtAngle })}
-          style={[styles.setAngleMarker, { color: systemColors.secondaryLabel }]}
-        >
-          {t('mobile.climbRow.setAngleMarker', { angle: setAtAngle })}
-        </Text>
-      ) : reserveSetAngleLine ? (
-        <ClimbRowReservedLine variant="caption2" style={styles.setAngleMarker} />
-      ) : null}
+      {resolveClimbGradeView()}
     </View>
   );
 });
@@ -1029,13 +1045,22 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
   // when the host can show it (a `show*` prop) AND the climber has it switched
   // on. Below, an element is mounted on one condition read off this answer, and
   // an element that is not mounted holds no subscription.
+  const resolveDetailLine = () => {
+    if (primarySubtitleOverride === undefined) {
+      return 'computed' as const;
+    }
+    if (primarySubtitleOverride) {
+      return 'replaced' as const;
+    }
+    return 'hidden' as const;
+  };
   const layout = climbRowLayout({
     display: rowDisplay,
     surface: {
       showAscentStatus,
       showPlaylistChips,
       showProgress,
-      detailLine: primarySubtitleOverride === undefined ? 'computed' : primarySubtitleOverride ? 'replaced' : 'hidden',
+      detailLine: resolveDetailLine(),
     },
     supportsMirroring,
     thumbnailSize,
@@ -1060,6 +1085,22 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
   // `!climb ||` is redundant with isClimbResolved at runtime but lets TypeScript
   // narrow `climb` to non-null for the resolved render below.
   if (!climb || !isClimbResolved(climb)) {
+    const resolveClimbListItemContentView = () => {
+      if (layout.reservesLateLines && layout.hasProgressLine) {
+        return (
+          <ClimbProgressView
+            progress={null}
+            supportsMirroring={supportsMirroring}
+            showDirectionStatuses={false}
+            reserveLine
+          />
+        );
+      }
+      if (layout.reservesLateLines && layout.hasPersonalLine) {
+        return <ClimbAscentStatusView supportsMirroring ascentStatus={null} mirrorStatus={null} reserveLine />;
+      }
+      return null;
+    };
     return (
       <>
         {layout.hasThumbnail ? <View style={thumbnailContainerStyle} /> : null}
@@ -1070,16 +1111,7 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
           {/* Without a thumbnail, hold the lines the resolved row will have, so
               the row does not change height when its climb lands. */}
           {layout.reservesLateLines && layout.hasDetailLine ? <ClimbRowReservedLine variant="footnote" /> : null}
-          {layout.reservesLateLines && layout.hasProgressLine ? (
-            <ClimbProgressView
-              progress={null}
-              supportsMirroring={supportsMirroring}
-              showDirectionStatuses={false}
-              reserveLine
-            />
-          ) : layout.reservesLateLines && layout.hasPersonalLine ? (
-            <ClimbAscentStatusView supportsMirroring ascentStatus={null} mirrorStatus={null} reserveLine />
-          ) : null}
+          {resolveClimbListItemContentView()}
           {layout.reservesLateLines && layout.hasTagsLine ? (
             <ClimbPlaylistChipsView chips={NO_PLAYLIST_CHIPS} reserveLine />
           ) : null}
@@ -1113,13 +1145,19 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
   // sends, rating and setter all off the name line, for the community grade
   // alone. A host that replaces or hides the line gets neither, on purpose: its
   // row is about one tick, and has no other line to carry the token.
-  const subtitlePlace: ClimbRowSubtitlePlace | null = !hasComputedDetailLine
-    ? null
-    : layout.hasDetailLine
-      ? 'detailLine'
-      : layout.communityGradePlace === 'nameLine'
-        ? 'nameLine'
-        : null;
+  const resolveSubtitlePlace = (): ClimbRowSubtitlePlace | null => {
+    if (!hasComputedDetailLine) {
+      return null;
+    }
+    if (layout.hasDetailLine) {
+      return 'detailLine' as const;
+    }
+    if (layout.communityGradePlace === 'nameLine') {
+      return 'nameLine' as const;
+    }
+    return null;
+  };
+  const subtitlePlace: ClimbRowSubtitlePlace | null = resolveSubtitlePlace();
   const hasLostHolds = missingHoldCount !== undefined;
   const separateAttributesLine = hasLostHolds && allowNameWrapping;
   const nameAttributes = (
@@ -1175,6 +1213,38 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
       />
     );
 
+  const resolveClimbListItemContentView2 = () => {
+    if (subtitlePlace === 'detailLine') {
+      return subtitle;
+    }
+    if (primarySubtitleOverride) {
+      return (
+        <Text tone="secondary" variant="footnote" numberOfLines={1}>
+          {primarySubtitleOverride}
+        </Text>
+      );
+    }
+    return null;
+  };
+  const resolveClimbListItemContentView3 = () => {
+    if (layout.hasProgressLine) {
+      return (
+        <Progress
+          boardName={boardName}
+          climbUuid={climb.uuid}
+          angle={angle}
+          holdsRevisionNumber={climb.holdsRevisionNumber ?? null}
+          supportsMirroring={supportsMirroring}
+          showDirectionStatuses={layout.sentMarkPlace === 'personalLine'}
+          reserveLine={layout.reservesLateLines}
+        />
+      );
+    }
+    if (layout.sentMarkPlace === 'personalLine') {
+      return ascentStatus;
+    }
+    return null;
+  };
   return (
     <>
       {/* Left: portrait thumbnail with ascent badge */}
@@ -1204,31 +1274,13 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
           {subtitlePlace === 'nameLine' ? subtitle : null}
         </View>
         {separateAttributesLine ? <View style={styles.attributesRow}>{nameAttributes}</View> : null}
-        {subtitlePlace === 'detailLine' ? (
-          subtitle
-        ) : primarySubtitleOverride ? (
-          <Text tone="secondary" variant="footnote" numberOfLines={1}>
-            {primarySubtitleOverride}
-          </Text>
-        ) : null}
+        {resolveClimbListItemContentView2()}
         {subtitleDetailText ? (
           <Text tone="secondary" variant="caption1" numberOfLines={1}>
             {subtitleDetailText}
           </Text>
         ) : null}
-        {layout.hasProgressLine ? (
-          <Progress
-            boardName={boardName}
-            climbUuid={climb.uuid}
-            angle={angle}
-            holdsRevisionNumber={climb.holdsRevisionNumber ?? null}
-            supportsMirroring={supportsMirroring}
-            showDirectionStatuses={layout.sentMarkPlace === 'personalLine'}
-            reserveLine={layout.reservesLateLines}
-          />
-        ) : layout.sentMarkPlace === 'personalLine' ? (
-          ascentStatus
-        ) : null}
+        {resolveClimbListItemContentView3()}
         {layout.hasTagsLine ? (
           <leaves.PlaylistChips climbUuid={climb.uuid} reserveLine={layout.reservesLateLines} />
         ) : null}

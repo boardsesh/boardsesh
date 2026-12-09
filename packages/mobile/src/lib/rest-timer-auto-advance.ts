@@ -261,7 +261,16 @@ export function getRestTimerCountdownLeadSeconds(targetSeconds: number | null): 
   if (targetSeconds === null || targetSeconds <= 0) {
     return 0;
   }
-  const leadSeconds = targetSeconds <= 60 ? 3 : targetSeconds < 180 ? 4 : 5;
+  const resolveLeadSeconds = () => {
+    if (targetSeconds <= 60) {
+      return 3 as const;
+    }
+    if (targetSeconds < 180) {
+      return 4 as const;
+    }
+    return 5 as const;
+  };
+  const leadSeconds = resolveLeadSeconds();
   return Math.max(0, Math.min(leadSeconds, Math.floor(targetSeconds) - 1));
 }
 

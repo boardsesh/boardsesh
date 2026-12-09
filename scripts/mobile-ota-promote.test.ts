@@ -29,8 +29,18 @@ const BASELINE_IDS = {
   android: '22222222-2222-9222-6222-222222222222',
 };
 
-const requestUrl = (input: RequestInfo | URL): URL =>
-  new URL(input instanceof URL ? input.href : typeof input === 'string' ? input : input.url);
+const requestUrl = (input: RequestInfo | URL): URL => {
+  const resolveRequestUrl = () => {
+    if (input instanceof URL) {
+      return input.href;
+    }
+    if (typeof input === 'string') {
+      return input;
+    }
+    return input.url;
+  };
+  return new URL(resolveRequestUrl());
+};
 
 const temporaryDirectories: string[] = [];
 afterEach(() => {

@@ -114,6 +114,15 @@ export function buildAuraRenderFields({
   thumbnail,
   hasLedOffsets,
 }: AuraRenderFieldsInput): AuraRenderFields {
+  const resolveMark_style = () => {
+    if (thumbnail) {
+      if (settings.thumbnailStyle === 'glow') {
+        return 'glow' as const;
+      }
+      return 'glow-fill' as const;
+    }
+    return settings.markStyle;
+  };
   return {
     render_mode: 'aura',
     // Omitted entirely at zero rather than sent as `opacity: 0`: a light-mode
@@ -124,7 +133,7 @@ export function buildAuraRenderFields({
     // arm) as the winner, not the fill alone. Full size passes the setting
     // straight through, `'outline'` included; a thumbnail never sees it, the
     // same way every other full-size mark collapses to the thumbnail style.
-    mark_style: thumbnail ? (settings.thumbnailStyle === 'glow' ? 'glow' : 'glow-fill') : settings.markStyle,
+    mark_style: resolveMark_style(),
     glow_falloff: glowFalloff === 'default' ? 'soft' : glowFalloff,
     glow: {
       // The climber's slider MULTIPLIED by the board's own correction, not

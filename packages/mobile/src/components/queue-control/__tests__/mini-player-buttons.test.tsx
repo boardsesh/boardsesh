@@ -42,8 +42,23 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { angle?: number; name?: string }) =>
-      options?.angle != null ? `${key}:${options.angle}` : options?.name != null ? `${key}:${options.name}` : key,
+    t: (
+      key: string,
+      options?: {
+        angle?: number;
+        name?: string;
+      },
+    ) => {
+      if (options?.angle != null) {
+        return `${key}:${options.angle}`;
+      } else {
+        if (options?.name != null) {
+          return `${key}:${options.name}`;
+        } else {
+          return key;
+        }
+      }
+    },
   }),
 }));
 vi.mock('../../PressableSurface', () => ({

@@ -1173,15 +1173,23 @@ async function syncTable(
               await clearLayoutHoldIndex(transaction, boardScope.boardType, boardScope.layoutId);
             }
             if (!refresh) {
-              const nextCheckpoint = pageSupplement
-                ? result.hasMore
-                  ? {
+              const resolveAfterUpsert = () => {
+                if (pageSupplement) {
+                  if (result.hasMore) {
+                    return {
                       updatedAt: checkpoint!.updatedAt,
                       syncSeq: checkpoint!.syncSeq,
-                      snapshotSupplement: { ...pageSupplement, cursor: result.cursor },
-                    }
-                  : pageSupplement.artifactWatermark
-                : result.cursor;
+                      snapshotSupplement: {
+                        ...pageSupplement,
+                        cursor: result.cursor,
+                      },
+                    };
+                  }
+                  return pageSupplement.artifactWatermark;
+                }
+                return result.cursor;
+              };
+              const nextCheckpoint = resolveAfterUpsert();
               await setCheckpoint(transaction, checkpointKey, nextCheckpoint);
             }
             if (clearDownloadCoverage && boardScope) {
@@ -2374,12 +2382,16 @@ async function runBootstrapPhase(params: {
     evaluatedAt: number,
     retryDelayMs = MANIFEST_RETRY_DELAY_MS,
   ): void => {
-    const burned =
-      settled.failureKind === 'transport'
-        ? settled.state.transportFailures
-        : settled.failureKind === 'database-locked'
-          ? settled.state.lockFailures
-          : settled.state.structuralFailures;
+    const resolveBurned = () => {
+      if (settled.failureKind === 'transport') {
+        return settled.state.transportFailures;
+      }
+      if (settled.failureKind === 'database-locked') {
+        return settled.state.lockFailures;
+      }
+      return settled.state.structuralFailures;
+    };
+    const burned = resolveBurned();
     onSnapshotBootstrapError?.({
       scopeKey: scope.scopeKey,
       stage,
@@ -2423,12 +2435,19 @@ async function runBootstrapPhase(params: {
         if (!frame) {
           return;
         }
-        reportDownload(
-          frame.scopeKey,
-          frame.stage === 'manifest' ? 'preparing' : frame.stage === 'download' ? 'downloading' : 'unpacking',
-          frame.stage === 'manifest' ? 1 : frame.fraction,
-          { wireBytes: frame.wireBytes, wireBytesDone: frame.wireBytesDone },
-        );
+        const resolveEmitSnapshotFrame = () => {
+          if (frame.stage === 'manifest') {
+            return 'preparing' as const;
+          }
+          if (frame.stage === 'download') {
+            return 'downloading' as const;
+          }
+          return 'unpacking' as const;
+        };
+        reportDownload(frame.scopeKey, resolveEmitSnapshotFrame(), frame.stage === 'manifest' ? 1 : frame.fraction, {
+          wireBytes: frame.wireBytes,
+          wireBytesDone: frame.wireBytesDone,
+        });
         onProgress?.({
           phase: 'bootstrap',
           currentTable: frame.scopeKey,
@@ -2712,11 +2731,16 @@ async function runBootstrapPhase(params: {
 
         // A re-arm makes a terminal scope eligible as of this cycle; its kind is
         // whatever it would have been had the budget never run out.
-        const bootstrapKind = verdict.eligible
-          ? verdict.kind
-          : hasBoardCheckpoint
-            ? ('heal-over-partial' as const)
-            : ('fresh' as const);
+        const resolveBootstrapKind = () => {
+          if (verdict.eligible) {
+            return verdict.kind;
+          }
+          if (hasBoardCheckpoint) {
+            return 'heal-over-partial' as const;
+          }
+          return 'fresh' as const;
+        };
+        const bootstrapKind = resolveBootstrapKind();
 
         // The one path the climber DID ask for today: "Try the fast download
         // again", behind the same size-disclosing confirm the enable toggle
@@ -2762,16 +2786,22 @@ async function runBootstrapPhase(params: {
         }
 
         if (retryState.hasPriorSnapshotFailure) {
+          const resolveTrigger = () => {
+            if (isUserRequested) {
+              return 'user-request' as const;
+            }
+            if (isRearmCandidate) {
+              return 'new-artifact' as const;
+            }
+            if (migratedFromLegacy) {
+              return 'legacy-migration' as const;
+            }
+            return 'cooldown' as const;
+          };
           options?.onBootstrapPathRecovered?.({
             scopeKey: scope.scopeKey,
             boardType: scope.boardType,
-            trigger: isUserRequested
-              ? 'user-request'
-              : isRearmCandidate
-                ? 'new-artifact'
-                : migratedFromLegacy
-                  ? 'legacy-migration'
-                  : 'cooldown',
+            trigger: resolveTrigger(),
             hadBoardCheckpoint: hasBoardCheckpoint,
           });
         }
@@ -3762,9 +3792,19 @@ export function pullSync(
       } catch {
         /* Preserve the pull result. */
       }
-      lifecycle.close(
-        isSigningOut() ? 'signed-out' : isBackgrounded() ? 'background' : offline ? 'offline' : exitReason,
-      );
+      const resolveStart = () => {
+        if (isSigningOut()) {
+          return 'signed-out' as const;
+        }
+        if (isBackgrounded()) {
+          return 'background' as const;
+        }
+        if (offline) {
+          return 'offline' as const;
+        }
+        return exitReason;
+      };
+      lifecycle.close(resolveStart());
     }
   };
   const result = (previous ?? Promise.resolve()).then(start);

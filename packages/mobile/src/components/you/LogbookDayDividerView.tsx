@@ -49,17 +49,25 @@ export const LogbookDayDividerView = memo(function LogbookDayDividerView({
   const { t, i18n } = useTranslation('you');
   const { brandColors: brand, systemColors, variant } = useTheme();
   const { kind } = describeLogbookDay(dayStartMs, now);
-  const label =
-    kind === 'today'
-      ? t('mobile.logbook.day.today')
-      : kind === 'yesterday'
-        ? t('mobile.logbook.day.yesterday')
-        : new Date(dayStartMs).toLocaleDateString(i18n.language, {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-            ...(kind === 'older' ? { year: 'numeric' } : {}),
-          });
+  const resolveLabel = () => {
+    if (kind === 'today') {
+      return t('mobile.logbook.day.today');
+    }
+    if (kind === 'yesterday') {
+      return t('mobile.logbook.day.yesterday');
+    }
+    return new Date(dayStartMs).toLocaleDateString(i18n.language, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      ...(kind === 'older'
+        ? {
+            year: 'numeric',
+          }
+        : {}),
+    });
+  };
+  const label = resolveLabel();
 
   const topGradeLabel =
     stats?.topDifficultyName != null ? (formatGrade(stats.topDifficultyName) ?? stats.topDifficultyName) : null;

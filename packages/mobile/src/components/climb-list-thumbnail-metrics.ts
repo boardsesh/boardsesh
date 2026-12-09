@@ -110,12 +110,16 @@ export function estimateClimbListWidth({
   isPad: boolean;
   regularWidth: boolean;
 }): number {
-  const sidebar =
-    measuredContentColumnLeft > 0
-      ? measuredContentColumnLeft
-      : isPad && regularWidth && windowWidth > windowHeight
-        ? IPAD_LANDSCAPE_SIDEBAR_WIDTH
-        : 0;
+  const resolveSidebar = () => {
+    if (measuredContentColumnLeft > 0) {
+      return measuredContentColumnLeft;
+    }
+    if (isPad && regularWidth && windowWidth > windowHeight) {
+      return IPAD_LANDSCAPE_SIDEBAR_WIDTH;
+    }
+    return 0 as const;
+  };
+  const sidebar = resolveSidebar();
   return windowWidth - Math.max(safeAreaLeft, sidebar) - safeAreaRight;
 }
 

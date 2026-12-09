@@ -103,6 +103,51 @@ export default function GymBoardEditor({ boardUuid, onBack, onSaved, onDirtyChan
     };
   }, []);
 
+  const renderBoardEditor = () => {
+    if (isLoading) {
+      return (
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            py: 4,
+          }}
+        >
+          <CircularProgress />
+        </Box>
+      );
+    }
+    if (loadFailed) {
+      return (
+        <Box>
+          <Typography color="error">{t('manage.boards.editLoadError')}</Typography>
+          <Button onClick={() => void fetchBoard()}>{tGyms('create.retry')}</Button>
+        </Box>
+      );
+    }
+    if (!board) {
+      return <Typography color="error">{tBoards('mobile.edit.notFound')}</Typography>;
+    }
+    if (!board.canEdit) {
+      return <Typography color="error">{tBoards('mobile.edit.noAccess')}</Typography>;
+    }
+    return (
+      <EditBoardForm
+        key={board.uuid}
+        board={board}
+        onSuccess={(updatedBoard) => {
+          if (!isMountedRef.current || viewerUserIdRef.current !== viewerUserId) {
+            return;
+          }
+          onSaved(updatedBoard);
+          router.refresh();
+        }}
+        onCancel={onBack}
+        onDirtyChange={handleDirtyChange}
+        onSavingChange={setIsSaving}
+      />
+    );
+  };
   return (
     <Box>
       <Button
@@ -119,35 +164,7 @@ export default function GymBoardEditor({ boardUuid, onBack, onSaved, onDirtyChan
       >
         {t('manage.boards.back')}
       </Button>
-      {isLoading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress />
-        </Box>
-      ) : loadFailed ? (
-        <Box>
-          <Typography color="error">{t('manage.boards.editLoadError')}</Typography>
-          <Button onClick={() => void fetchBoard()}>{tGyms('create.retry')}</Button>
-        </Box>
-      ) : !board ? (
-        <Typography color="error">{tBoards('mobile.edit.notFound')}</Typography>
-      ) : !board.canEdit ? (
-        <Typography color="error">{tBoards('mobile.edit.noAccess')}</Typography>
-      ) : (
-        <EditBoardForm
-          key={board.uuid}
-          board={board}
-          onSuccess={(updatedBoard) => {
-            if (!isMountedRef.current || viewerUserIdRef.current !== viewerUserId) {
-              return;
-            }
-            onSaved(updatedBoard);
-            router.refresh();
-          }}
-          onCancel={onBack}
-          onDirtyChange={handleDirtyChange}
-          onSavingChange={setIsSaving}
-        />
-      )}
+      {renderBoardEditor()}
       <ConfirmDialog
         open={discardOpen}
         title={tBoards('boardForm.edit.discardTitle')}

@@ -476,12 +476,29 @@ describe('Quantum roster transaction machine', () => {
     async (problem) => {
       const owned = player(ROUTE_ONE, USER_ONE, 0x00ff00);
       const foreign = player(ROUTE_TWO, USER_TWO, 0xff00ff);
-      const before =
-        problem === 'owns different route'
-          ? [{ ...owned, routeId: ROUTE_TWO }, foreign]
-          : problem === 'duplicate user'
-            ? [owned, { ...owned, routeId: ROUTE_TWO }, foreign]
-            : [owned, foreign];
+      const resolveBefore = () => {
+        if (problem === 'owns different route') {
+          return [
+            {
+              ...owned,
+              routeId: ROUTE_TWO,
+            },
+            foreign,
+          ];
+        }
+        if (problem === 'duplicate user') {
+          return [
+            owned,
+            {
+              ...owned,
+              routeId: ROUTE_TWO,
+            },
+            foreign,
+          ];
+        }
+        return [owned, foreign];
+      };
+      const before = resolveBefore();
       const after = problem === 'release failed' ? [owned, foreign] : [{ ...foreign, color: 0x00ffff }];
       const transport = new ScriptedQuantumTransport(244, [rosterFrame(before), rosterFrame(after)]);
       const machine = new QuantumRosterTransactionMachine(transport, new ManualQuantumTime());
@@ -539,9 +556,16 @@ describe('Quantum roster transaction machine', () => {
         }),
       ).rejects.toMatchObject({ code: 'operation-cancelled' });
 
-      expect(transport.writes.map((frame) => frame[1])).toEqual(
-        phase === 'first roster' ? [0x47] : phase === 'release delay' ? [0x47, 0x43] : [0x47, 0x43, 0x47],
-      );
+      const resolveExpectedCommandSequence = () => {
+        if (phase === 'first roster') {
+          return [0x47];
+        }
+        if (phase === 'release delay') {
+          return [0x47, 0x43];
+        }
+        return [0x47, 0x43, 0x47];
+      };
+      expect(transport.writes.map((frame) => frame[1])).toEqual(resolveExpectedCommandSequence());
     },
   );
 

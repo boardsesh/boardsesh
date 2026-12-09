@@ -66,26 +66,39 @@ export async function grantOwnedCredentialWriterCapabilities(
   ) {
     throw new Error('OWNED_CREDENTIAL_PROOF_CONTRACT_REQUIRED');
   }
-  const capabilities =
-    contract === 'private-browser-renewal-v1'
-      ? PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES
-      : contract === 'private-native-handoff-v1'
-        ? PRIVATE_NATIVE_HANDOFF_CREDENTIAL_CAPABILITIES
-        : contract === 'private-first-password-v1'
-          ? PRIVATE_FIRST_PASSWORD_CREDENTIAL_CAPABILITIES
-          : contract === 'private-provider-v1'
-            ? PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES
-            : contract === 'private-browser-v1'
-              ? PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES
-              : PRIVATE_WEB_CREDENTIAL_CAPABILITIES;
-  const columnCapabilities =
-    contract === 'private-browser-renewal-v1'
-      ? PRIVATE_BROWSER_RENEWAL_CREDENTIAL_COLUMN_CAPABILITIES
-      : contract === 'private-provider-v1' ||
-          contract === 'private-first-password-v1' ||
-          contract === 'private-native-handoff-v1'
-        ? PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES
-        : PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES;
+  const resolveCapabilities = () => {
+    if (contract === 'private-browser-renewal-v1') {
+      return PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES;
+    }
+    if (contract === 'private-native-handoff-v1') {
+      return PRIVATE_NATIVE_HANDOFF_CREDENTIAL_CAPABILITIES;
+    }
+    if (contract === 'private-first-password-v1') {
+      return PRIVATE_FIRST_PASSWORD_CREDENTIAL_CAPABILITIES;
+    }
+    if (contract === 'private-provider-v1') {
+      return PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES;
+    }
+    if (contract === 'private-browser-v1') {
+      return PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES;
+    }
+    return PRIVATE_WEB_CREDENTIAL_CAPABILITIES;
+  };
+  const capabilities = resolveCapabilities();
+  const resolveColumnCapabilities = () => {
+    if (contract === 'private-browser-renewal-v1') {
+      return PRIVATE_BROWSER_RENEWAL_CREDENTIAL_COLUMN_CAPABILITIES;
+    }
+    if (
+      contract === 'private-provider-v1' ||
+      contract === 'private-first-password-v1' ||
+      contract === 'private-native-handoff-v1'
+    ) {
+      return PRIVATE_PROVIDER_CREDENTIAL_COLUMN_CAPABILITIES;
+    }
+    return PRIVATE_WEB_CREDENTIAL_COLUMN_CAPABILITIES;
+  };
+  const columnCapabilities = resolveColumnCapabilities();
   const relations = await owner<{ schema: string; name: string; kind: string; columns: string[] }[]>`
     SELECT namespace.nspname AS schema, relation.relname AS name, relation.relkind AS kind,
       ARRAY(SELECT attname FROM pg_attribute WHERE attrelid=relation.oid AND attnum>0 AND NOT attisdropped ORDER BY attnum) AS columns
@@ -199,17 +212,19 @@ export async function createCredentialWriterEnvironment(
     throw new Error('OWNED_CREDENTIAL_PROOF_CONTRACT_REQUIRED');
   }
   const target = ownedCredentialProofUrl();
-  if (
-    target.port === '5432' &&
-    target.pathname !==
-      (contract === 'private-registration-v1' ||
+  const resolveCredentialDatabasePath = () => {
+    if (
+      contract === 'private-registration-v1' ||
       contract === 'private-provider-v1' ||
       contract === 'private-first-password-v1' ||
       contract === 'private-native-handoff-v1' ||
       contract === 'private-browser-renewal-v1'
-        ? '/epic6975_credential_ci'
-        : '/epic6975_credential_historical_ci')
-  ) {
+    ) {
+      return '/epic6975_credential_ci' as const;
+    }
+    return '/epic6975_credential_historical_ci' as const;
+  };
+  if (target.port === '5432' && target.pathname !== resolveCredentialDatabasePath()) {
     throw new Error('OWNED_CREDENTIAL_PROOF_PROFILE_DATABASE_MISMATCH');
   }
   if (options.copyDatabase !== undefined) {
@@ -239,14 +254,16 @@ export async function createCredentialWriterEnvironment(
         created_at: String(entry.when),
       })),
     );
-    const expected =
+    let expected: readonly { hash: string; created_at: string }[] = canonical;
+    const usesCanonicalMigrations =
       contract === 'private-registration-v1' ||
       contract === 'private-provider-v1' ||
       contract === 'private-first-password-v1' ||
       contract === 'private-native-handoff-v1' ||
-      contract === 'private-browser-renewal-v1'
-        ? canonical
-        : (await readHistoricalCredentialWriterMigrations()).ledger;
+      contract === 'private-browser-renewal-v1';
+    if (!usesCanonicalMigrations) {
+      expected = (await readHistoricalCredentialWriterMigrations()).ledger;
+    }
     for (const ledger of ['public', 'drizzle']) {
       const observed = await owner.unsafe<{ hash: string; created_at: string }[]>(
         `SELECT hash,created_at::text FROM ${ledger}.__drizzle_migrations ORDER BY id`,

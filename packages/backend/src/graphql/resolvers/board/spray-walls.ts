@@ -1098,12 +1098,22 @@ export function resolveVersionGeometry(input: {
 }): { referenceWidth: number; referenceHeight: number; homography: number[] } {
   const { anchors, photoWidth, photoHeight, existingFrame } = input;
 
-  const frame =
-    existingFrame.width != null && existingFrame.height != null
-      ? { width: existingFrame.width, height: existingFrame.height }
-      : isValidAnchorQuad(anchors)
-        ? boundingSize(anchors)
-        : { width: photoWidth, height: photoHeight };
+  const resolveFrame = () => {
+    if (existingFrame.width != null && existingFrame.height != null) {
+      return {
+        width: existingFrame.width,
+        height: existingFrame.height,
+      };
+    }
+    if (isValidAnchorQuad(anchors)) {
+      return boundingSize(anchors);
+    }
+    return {
+      width: photoWidth,
+      height: photoHeight,
+    };
+  };
+  const frame = resolveFrame();
 
   return {
     referenceWidth: frame.width,
@@ -3429,18 +3439,18 @@ export const sprayWallMutations = {
       // addition has no previous row; a supersede inherits from the original it
       // replaces; an in-place edit from its own stored row.
       const validOrigins = await validOriginKeys(tx, wall.id, version.photoKey, validated.holds);
-      const newRowProvenance = newRows.map(({ hold, predecessorId }) =>
-        resolveHoldProvenance(
-          hold,
-          hold.id != null
-            ? aliveById.get(hold.id)
-            : predecessorId != null
-              ? movedFromById.get(predecessorId)
-              : undefined,
-          validOrigins,
-          wall.id,
-        ),
-      );
+      const newRowProvenance = newRows.map(({ hold, predecessorId }) => {
+        const resolveUpsertSprayWallHolds = () => {
+          if (hold.id != null) {
+            return aliveById.get(hold.id);
+          }
+          if (predecessorId != null) {
+            return movedFromById.get(predecessorId);
+          }
+          return undefined;
+        };
+        return resolveHoldProvenance(hold, resolveUpsertSprayWallHolds(), validOrigins, wall.id);
+      });
 
       if (newRows.length > 0) {
         // The catalogue pair every hold needs: one `board_holes` row and one
@@ -4088,8 +4098,16 @@ function legacySprayAudience(
   if (!changed) {
     return audience;
   }
-  const requested =
-    (input.isUnlisted ?? board.isUnlisted) ? 'unlisted' : (input.isPublic ?? board.isPublic) ? 'public' : 'invite_only';
+  const resolveRequested = () => {
+    if (input.isUnlisted ?? board.isUnlisted) {
+      return 'unlisted' as const;
+    }
+    if (input.isPublic ?? board.isPublic) {
+      return 'public' as const;
+    }
+    return 'invite_only' as const;
+  };
+  const requested = resolveRequested();
   return legacyResourceAudience(audience, requested);
 }
 

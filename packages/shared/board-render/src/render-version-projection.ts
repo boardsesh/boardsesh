@@ -314,14 +314,30 @@ export function combineBoardRenderVersion(inputs: {
   // Schema tag: bump it to force a version change when the projection's shape
   // changes in a way that is not itself an input (e.g. a bug fix in this file).
   versionHash.update('board-render-version/1\n');
-  for (const [relPath, fileHash] of Object.entries(inputs.fileHashes).sort(([left], [right]) =>
-    left < right ? -1 : left > right ? 1 : 0,
-  )) {
+  for (const [relPath, fileHash] of Object.entries(inputs.fileHashes).sort(([left], [right]) => {
+    if (left < right) {
+      return -1;
+    } else {
+      if (left > right) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }
+  })) {
     versionHash.update(`file:${relPath}=${fileHash}\n`);
   }
-  for (const [boardName, boardHash] of Object.entries(inputs.boardHashes).sort(([left], [right]) =>
-    left < right ? -1 : left > right ? 1 : 0,
-  )) {
+  for (const [boardName, boardHash] of Object.entries(inputs.boardHashes).sort(([left], [right]) => {
+    if (left < right) {
+      return -1;
+    } else {
+      if (left > right) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }
+  })) {
     versionHash.update(`board:${boardName}=${boardHash}\n`);
   }
   return versionHash.digest('hex').slice(0, BOARD_RENDER_VERSION_LENGTH);

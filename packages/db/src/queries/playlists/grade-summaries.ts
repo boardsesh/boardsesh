@@ -322,7 +322,17 @@ const PLAYLIST_GRADE_SUMMARY_LOCK_NAMESPACE = 0x5047534c;
  * that fold together only ever wait for each other, never write wrong.
  */
 async function lockPlaylists(db: PlaylistGradeSummaryDb, playlistIds: readonly bigint[]): Promise<void> {
-  const sorted = [...playlistIds].sort((first, second) => (first < second ? -1 : first > second ? 1 : 0));
+  const sorted = [...playlistIds].sort((first, second) => {
+    if (first < second) {
+      return -1;
+    } else {
+      if (first > second) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }
+  });
   for (const playlistId of sorted) {
     await db.execute(
       sql`SELECT pg_advisory_xact_lock(${PLAYLIST_GRADE_SUMMARY_LOCK_NAMESPACE}, (${playlistId}::bigint % 2147483647)::int)`,

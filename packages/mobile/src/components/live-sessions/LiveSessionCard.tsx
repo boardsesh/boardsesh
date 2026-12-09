@@ -102,6 +102,15 @@ function LiveSessionCardComponent({
     </View>
   );
 
+  const resolveParticipants = () => {
+    if (card.participants.length > 0) {
+      return card.participants;
+    }
+    if (card.host) {
+      return [card.host];
+    }
+    return [];
+  };
   return (
     <PressableSurface
       testID="live-session-card"
@@ -117,7 +126,7 @@ function LiveSessionCardComponent({
     >
       <View style={styles.headRow}>
         <AvatarGroup
-          participants={card.participants.length > 0 ? card.participants : card.host ? [card.host] : []}
+          participants={resolveParticipants()}
           total={Math.max(card.participantCount, card.participants.length)}
           size={AVATAR_SIZE}
           max={3}

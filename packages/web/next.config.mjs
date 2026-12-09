@@ -305,23 +305,27 @@ const BASE_REDIRECTS = [
  * target — the accepted regression `buildAppHandoffUrl` already records.
  */
 export function expandLocaleRedirects(rules) {
-  return rules.flatMap((rule) => [
-    rule,
-    ...PATH_LOCALE_PREFIXES.map((prefix) => ({
-      ...rule,
-      source: `${prefix}${rule.source}`,
-      destination: rule.destination.startsWith('http')
-        ? rule.destination
-        : // `/es` + `/` is `/es/`, and Next unshifts its own `/:path+/ → /:path+`
-          // 308 ahead of every custom rule while `trailingSlash` is at its
-          // default — so the naive twin would cost the reader a second hop. Next
-          // normalises the same case in its own i18n expansion
-          // (`load-custom-routes.js`: `destination === '/' && !trailingSlash`).
-          rule.destination === '/'
-          ? prefix
-          : `${prefix}${rule.destination}`,
-    })),
-  ]);
+  return rules.flatMap((rule) => {
+    return [
+      rule,
+      ...PATH_LOCALE_PREFIXES.map((prefix) => {
+        const resolveDestination = () => {
+          if (rule.destination.startsWith('http')) {
+            return rule.destination;
+          }
+          if (rule.destination === '/') {
+            return prefix;
+          }
+          return `${prefix}${rule.destination}`;
+        };
+        return {
+          ...rule,
+          source: `${prefix}${rule.source}`,
+          destination: resolveDestination(),
+        };
+      }),
+    ];
+  });
 }
 
 /** Production can retain hashed build assets independently of the web image. */

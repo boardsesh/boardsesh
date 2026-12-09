@@ -170,17 +170,25 @@ try {
     // A still endpoint: a wipe at 0 or 1, or a swap with one side whole, the
     // other dark and shared holds whole.
     const [lowerWeight, upperWeight, sharedWeight = 1] = sample.swap ?? [];
-    const stillSlot = sample.swap
-      ? sharedWeight === 1 && lowerWeight === 1 && upperWeight === 0
-        ? sample.lower
-        : sharedWeight === 1 && lowerWeight === 0 && upperWeight === 1
-          ? sample.upper
-          : null
-      : sample.progress === 0
-        ? sample.lower
-        : sample.progress === 1
-          ? sample.upper
-          : null;
+    const resolveStillSlot = () => {
+      if (sample.swap) {
+        if (sharedWeight === 1 && lowerWeight === 1 && upperWeight === 0) {
+          return sample.lower;
+        }
+        if (sharedWeight === 1 && lowerWeight === 0 && upperWeight === 1) {
+          return sample.upper;
+        }
+        return null;
+      }
+      if (sample.progress === 0) {
+        return sample.lower;
+      }
+      if (sample.progress === 1) {
+        return sample.upper;
+      }
+      return null;
+    };
+    const stillSlot = resolveStillSlot();
     if (sample.editorAllChanged || stillSlot !== null) {
       const slot = sample.editorAllChanged ? sample.lower : stillSlot;
       const frame = [source.current, source.previous, source.next][slot];

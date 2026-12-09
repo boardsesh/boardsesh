@@ -133,11 +133,16 @@ export function buildClimbMenuItems(
   // sight. A caller-owned favourite knows both ways. A menu's own read is sure
   // only of a favourite: the store holds favourites, so a miss can also mean the
   // climb's status hasn't loaded, and that row keeps the neutral label.
-  const favoriteLabel = isFavorited
-    ? t('session:playView.actionBar.removeFavoriteAria')
-    : favoriteControl
-      ? t('session:playView.actionBar.addFavoriteAria')
-      : t('mobile.climbRow.toggleFavorite');
+  const resolveFavoriteLabel = () => {
+    if (isFavorited) {
+      return t('session:playView.actionBar.removeFavoriteAria');
+    }
+    if (favoriteControl) {
+      return t('session:playView.actionBar.addFavoriteAria');
+    }
+    return t('mobile.climbRow.toggleFavorite');
+  };
+  const favoriteLabel = resolveFavoriteLabel();
   push('favorite', favoriteLabel, isFavorited ? 'favorite.fill' : 'favorite', favoriteColor);
   push('tick', t('mobile.climbActions.tick'), 'tick', successColor);
   if (onEditEntry) {

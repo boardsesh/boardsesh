@@ -495,6 +495,33 @@ function OwnedConfigurator({
   // and the generator's artwork verdict.
   const errorKey = pollErrorKey ?? layoutErrorKey ?? artworkErrorKey;
 
+  const resolveBlockedReason = () => {
+    if (isArtworkBlocking) {
+      return t('configurator.artwork.blocksPreview');
+    }
+    if (hasFreshPreview && blockers.length > 0) {
+      return t('configurator.licensee.required');
+    }
+    return null;
+  };
+  const resolveDescription = () => {
+    if (entry.boardName === 'tension') {
+      return t('configurator.tb2.engraveHelp');
+    }
+    if (isOriginal) {
+      return t('configurator.original.engraveHelp');
+    }
+    return t('configurator.engrave.help');
+  };
+  const resolveEngraveNote = () => {
+    if (entry.boardName === 'tension') {
+      return t('configurator.tb2.engraveNote');
+    }
+    if (isOriginal) {
+      return t('configurator.original.engraveNote');
+    }
+    return t('configurator.engrave.note');
+  };
   return (
     <Box id="configure" className={styles.configurator}>
       <PageSection title={t('configurator.heading')} intro={t('configurator.intro')}>
@@ -514,13 +541,7 @@ function OwnedConfigurator({
               hasFreshPreview={hasFreshPreview}
               canFinalise={canFinalise}
               isFinalising={isFinalising}
-              blockedReason={
-                isArtworkBlocking
-                  ? t('configurator.artwork.blocksPreview')
-                  : hasFreshPreview && blockers.length > 0
-                    ? t('configurator.licensee.required')
-                    : null
-              }
+              blockedReason={resolveBlockedReason()}
               onPreview={() => void handlePreview()}
               onFinalise={handleFinalise}
             />
@@ -624,13 +645,7 @@ function OwnedConfigurator({
                   step={3}
                   done
                   title={t('configurator.engrave.heading')}
-                  description={
-                    entry.boardName === 'tension'
-                      ? t('configurator.tb2.engraveHelp')
-                      : isOriginal
-                        ? t('configurator.original.engraveHelp')
-                        : t('configurator.engrave.help')
-                  }
+                  description={resolveDescription()}
                 />
                 <Box className={styles.stepBody}>
                   {engraveChoices.map((option) => (
@@ -686,11 +701,7 @@ function OwnedConfigurator({
                     </Box>
                   ))}
                   <Typography variant="body2" component="p" className={styles.stepNote}>
-                    {entry.boardName === 'tension'
-                      ? t('configurator.tb2.engraveNote')
-                      : isOriginal
-                        ? t('configurator.original.engraveNote')
-                        : t('configurator.engrave.note')}
+                    {resolveEngraveNote()}
                   </Typography>
                 </Box>
               </SectionCard>
@@ -1083,8 +1094,17 @@ function SummaryRail({
 
   // Rows keep their place while the layout is computed: a summary that changes
   // height as figures arrive makes the whole card jump under the cursor.
-  const figure = (value: string | null): React.ReactNode =>
-    value !== null ? value : isLoading ? <Skeleton width={64} /> : '—';
+  const figure = (value: string | null): React.ReactNode => {
+    if (value !== null) {
+      return value;
+    } else {
+      if (isLoading) {
+        return <Skeleton width={64} />;
+      } else {
+        return '—';
+      }
+    }
+  };
 
   const wallWidthMm = summary?.wallWidthMm ?? null;
   const wallHeightMm = summary?.wallHeightMm ?? null;
@@ -1184,6 +1204,15 @@ function SummaryRail({
 
   const showFinalise = hasFreshPreview;
 
+  const resolvePreviewActionLabel = () => {
+    if (showFinalise) {
+      if (isFinalising) {
+        return t('cta.finalising');
+      }
+      return t('cta.finalise');
+    }
+    return previewLabel;
+  };
   return (
     <SectionCard tone="raised" title={t('configurator.summary.heading')}>
       {configurationLabel && <Typography variant="body2">{configurationLabel}</Typography>}
@@ -1224,7 +1253,7 @@ function SummaryRail({
           disabled={showFinalise ? !canFinalise || isFinalising : isRequesting || isWorking}
           onClick={showFinalise ? onFinalise : onPreview}
         >
-          {showFinalise ? (isFinalising ? t('cta.finalising') : t('cta.finalise')) : previewLabel}
+          {resolvePreviewActionLabel()}
         </Button>
 
         <Typography variant="body2" component="p" className={styles.stepNote}>

@@ -45,6 +45,7 @@ a production rollout or a physical-device result.
 | [R2 migration acceptance record — October 2026](r2-migration-2026-10.md) | `r2-migration-2026-10.md` |
 | [Railway cost reduction — September 2026](railway-cost-reduction.md) | `railway-cost-reduction.md` |
 | [Railway (OTA project config-as-code)](railway.md) | `railway.md` |
+| [Readable conditionals enforced by Vite+](readable-conditionals.md) | `readable-conditionals.md` |
 | [Static image CDN](static-assets.md) | `static-assets.md` |
 | [User media storage](user-media-storage.md) | `user-media-storage.md` |
 | [The WAL-G image for the homelab DR standby](walg-dr-image.md) | `walg-dr-image.md` |

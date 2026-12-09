@@ -142,7 +142,16 @@ export function usePlaylistDetailCover({
   if (take && kept?.key !== freshKey) {
     setKept({ scope, key: freshKey, candidates: fresh });
   }
-  const candidates = take ? (kept?.key === freshKey ? kept.candidates : fresh) : (kept?.candidates ?? NO_CANDIDATES);
+  const resolveCandidates = () => {
+    if (take) {
+      if (kept?.key === freshKey) {
+        return kept.candidates;
+      }
+      return fresh;
+    }
+    return kept?.candidates ?? NO_CANDIDATES;
+  };
+  const candidates = resolveCandidates();
   const pending = loading && candidates.length === 0;
   return useMemo(() => ({ candidates, pending }), [candidates, pending]);
 }

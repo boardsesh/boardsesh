@@ -162,118 +162,169 @@ function WallScrubberViewComponent({ preview, ledless, onConnect, takeVirtualWal
     : t('mobile.boardPresence.kiosk.lightThis', { name: previewName });
   const inFlightLabel = ledless ? t('mobile.boardPresence.kiosk.puttingUp') : t('mobile.boardPresence.kiosk.lighting');
 
-  const confirmSlot = !isPreviewing ? null : pendingOverride ? (
-    <View style={styles.overrideBox}>
-      <Text variant="footnote" color={systemColors.label} style={styles.overrideBody}>
-        {t('mobile.boardPresence.kiosk.confirmOverrideBody', { name: liveClimb?.name ?? '' })}
-      </Text>
-      <View style={styles.overrideActions}>
+  const resolveConfirmSlot = () => {
+    if (!isPreviewing) {
+      return null;
+    }
+    if (pendingOverride) {
+      return (
+        <View style={styles.overrideBox}>
+          <Text variant="footnote" color={systemColors.label} style={styles.overrideBody}>
+            {t('mobile.boardPresence.kiosk.confirmOverrideBody', {
+              name: liveClimb?.name ?? '',
+            })}
+          </Text>
+          <View style={styles.overrideActions}>
+            <PressableSurface
+              accessibilityRole="button"
+              onPress={withHaptic(cancelOverride)}
+              style={[
+                styles.secondaryBtn,
+                {
+                  borderColor: systemColors.separator,
+                },
+              ]}
+            >
+              <Text variant="footnote" color={systemColors.label}>
+                {t('mobile.boardPresence.kiosk.confirmOverrideCancel')}
+              </Text>
+            </PressableSurface>
+            <PressableSurface
+              accessibilityRole="button"
+              onPress={withHaptic(confirmOverride)}
+              style={[
+                styles.primaryBtn,
+                {
+                  backgroundColor: brandColors.primaryFill,
+                },
+              ]}
+            >
+              <Text variant="footnote" color={brandColors.onPrimary} style={styles.bold}>
+                {t('mobile.boardPresence.kiosk.confirmOverrideConfirm')}
+              </Text>
+            </PressableSurface>
+          </View>
+        </View>
+      );
+    }
+    if (lightBlockedReason === 'not-driver') {
+      return (
         <PressableSurface
           accessibilityRole="button"
-          onPress={withHaptic(cancelOverride)}
-          style={[styles.secondaryBtn, { borderColor: systemColors.separator }]}
+          onPress={withHaptic(() => onConnect?.())}
+          disabled={!onConnect}
+          style={({ pressed }) => [
+            styles.filledButton,
+            {
+              backgroundColor: systemColors.fill,
+            },
+            pressed && styles.pressed,
+            !onConnect && styles.disabled,
+          ]}
         >
-          <Text variant="footnote" color={systemColors.label}>
-            {t('mobile.boardPresence.kiosk.confirmOverrideCancel')}
+          <Icon name="bluetooth" size={20} color={systemColors.label} />
+          <Text
+            variant="callout"
+            color={systemColors.label}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={styles.bold}
+          >
+            {t('mobile.boardPresence.kiosk.notDriverChip', {
+              name: previewName,
+            })}
           </Text>
         </PressableSurface>
+      );
+    }
+    if (lightBlockedReason === 'no-leds-not-held') {
+      return (
+        // Wall with no light kit: there is no Bluetooth link to offer, so the way to
+        // put a climb up is to take the wall. Session-local — nothing is written to
+        // the board record here.
         <PressableSurface
           accessibilityRole="button"
-          onPress={withHaptic(confirmOverride)}
-          style={[styles.primaryBtn, { backgroundColor: brandColors.primaryFill }]}
+          onPress={handleTakeWall}
+          disabled={!takeVirtualWall}
+          style={({ pressed }) => [
+            styles.filledButton,
+            {
+              backgroundColor: systemColors.fill,
+            },
+            pressed && styles.pressed,
+            !takeVirtualWall && styles.disabled,
+          ]}
         >
-          <Text variant="footnote" color={brandColors.onPrimary} style={styles.bold}>
-            {t('mobile.boardPresence.kiosk.confirmOverrideConfirm')}
+          <Icon name="pin" size={20} color={systemColors.label} />
+          <Text
+            variant="callout"
+            color={systemColors.label}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={styles.bold}
+          >
+            {t('mobile.boardPresence.kiosk.noLedsNotHeldChip', {
+              name: previewName,
+            })}
           </Text>
         </PressableSurface>
-      </View>
-    </View>
-  ) : lightBlockedReason === 'not-driver' ? (
-    <PressableSurface
-      accessibilityRole="button"
-      onPress={withHaptic(() => onConnect?.())}
-      disabled={!onConnect}
-      style={({ pressed }) => [
-        styles.filledButton,
-        { backgroundColor: systemColors.fill },
-        pressed && styles.pressed,
-        !onConnect && styles.disabled,
-      ]}
-    >
-      <Icon name="bluetooth" size={20} color={systemColors.label} />
-      <Text
-        variant="callout"
-        color={systemColors.label}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.75}
-        style={styles.bold}
+      );
+    }
+    if (lightBlockedReason === 'no-frames') {
+      return (
+        <View style={styles.blockedChip}>
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            {t('mobile.boardPresence.kiosk.noFrames')}
+          </Text>
+        </View>
+      );
+    }
+    const resolveRelightButtonLabel = () => {
+      if (isLighting) {
+        return inFlightLabel;
+      } else {
+        if (lightError) {
+          return t('mobile.boardPresence.kiosk.lightFailed');
+        } else {
+          return relightLabel;
+        }
+      }
+    };
+    return (
+      <PressableSurface
+        accessibilityRole="button"
+        onPress={withHaptic(lightThis)}
+        disabled={!canLight}
+        style={({ pressed }) => [
+          styles.filledButton,
+          {
+            backgroundColor: brandColors.primaryFill,
+          },
+          pressed && styles.pressed,
+          !canLight && styles.disabled,
+        ]}
       >
-        {t('mobile.boardPresence.kiosk.notDriverChip', { name: previewName })}
-      </Text>
-    </PressableSurface>
-  ) : lightBlockedReason === 'no-leds-not-held' ? (
-    // Wall with no light kit: there is no Bluetooth link to offer, so the way to
-    // put a climb up is to take the wall. Session-local — nothing is written to
-    // the board record here.
-    <PressableSurface
-      accessibilityRole="button"
-      onPress={handleTakeWall}
-      disabled={!takeVirtualWall}
-      style={({ pressed }) => [
-        styles.filledButton,
-        { backgroundColor: systemColors.fill },
-        pressed && styles.pressed,
-        !takeVirtualWall && styles.disabled,
-      ]}
-    >
-      <Icon name="pin" size={20} color={systemColors.label} />
-      <Text
-        variant="callout"
-        color={systemColors.label}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.75}
-        style={styles.bold}
-      >
-        {t('mobile.boardPresence.kiosk.noLedsNotHeldChip', { name: previewName })}
-      </Text>
-    </PressableSurface>
-  ) : lightBlockedReason === 'no-frames' ? (
-    <View style={styles.blockedChip}>
-      <Text variant="footnote" color={systemColors.secondaryLabel}>
-        {t('mobile.boardPresence.kiosk.noFrames')}
-      </Text>
-    </View>
-  ) : (
-    <PressableSurface
-      accessibilityRole="button"
-      onPress={withHaptic(lightThis)}
-      disabled={!canLight}
-      style={({ pressed }) => [
-        styles.filledButton,
-        { backgroundColor: brandColors.primaryFill },
-        pressed && styles.pressed,
-        !canLight && styles.disabled,
-      ]}
-    >
-      {isLighting ? (
-        <ActivityIndicator size="small" color={brandColors.onPrimary} />
-      ) : (
-        <Icon name="lightbulb.fill" size={20} color={brandColors.onPrimary} />
-      )}
-      <Text
-        variant="callout"
-        color={brandColors.onPrimary}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.75}
-        style={styles.bold}
-      >
-        {isLighting ? inFlightLabel : lightError ? t('mobile.boardPresence.kiosk.lightFailed') : relightLabel}
-      </Text>
-    </PressableSurface>
-  );
+        {isLighting ? (
+          <ActivityIndicator size="small" color={brandColors.onPrimary} />
+        ) : (
+          <Icon name="lightbulb.fill" size={20} color={brandColors.onPrimary} />
+        )}
+        <Text
+          variant="callout"
+          color={brandColors.onPrimary}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+          style={styles.bold}
+        >
+          {resolveRelightButtonLabel()}
+        </Text>
+      </PressableSurface>
+    );
+  };
+  const confirmSlot = resolveConfirmSlot();
 
   return (
     <View style={styles.root}>

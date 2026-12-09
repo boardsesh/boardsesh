@@ -290,10 +290,20 @@ describe('actual mounted selected-system consumers on a fresh PostgreSQL fixture
     async (fault) => {
       await chooseCanonical();
       const classifier = fault === 'dry-run' || fault === 'no-shadow';
-      const current = await active(
-        classifier ? 'refresh-hold-features' : 'refresh-recommendations',
-        fault === 'dry-run' ? { dryRun: true } : fault === 'no-shadow' ? { shadow: false } : {},
-      );
+      const resolveCurrent = () => {
+        if (fault === 'dry-run') {
+          return {
+            dryRun: true,
+          };
+        }
+        if (fault === 'no-shadow') {
+          return {
+            shadow: false,
+          };
+        }
+        return {};
+      };
+      const current = await active(classifier ? 'refresh-hold-features' : 'refresh-recommendations', resolveCurrent());
       if (fault === 'wrong-attempt') {
         current.command.payload.attemptToken = randomUUID();
       }

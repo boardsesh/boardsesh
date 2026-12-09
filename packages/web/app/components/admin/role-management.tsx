@@ -215,44 +215,62 @@ export default function RoleManagement() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {roles.map((role) => (
-              <TableRow key={role.id}>
-                <TableCell>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Avatar src={role.userAvatarUrl || undefined} sx={{ width: 28, height: 28, fontSize: 12 }}>
-                      {role.userDisplayName?.[0] || fallbackInitial}
-                    </Avatar>
-                    <Typography variant="body2">{role.userDisplayName || role.userId}</Typography>
-                  </Box>
-                </TableCell>
-                <TableCell>
-                  <Chip
-                    label={
-                      role.role === 'admin'
-                        ? t('roles.labels.admin')
-                        : role.role === 'tester'
-                          ? t('roles.labels.tester')
-                          : t('roles.labels.leader')
-                    }
-                    size="small"
-                    sx={{
-                      bgcolor: `color-mix(in srgb, ${roleChipColor(role.role)} 12%, transparent)`,
-                      color: roleChipColor(role.role),
-                      fontWeight: 600,
-                      fontSize: 11,
-                    }}
-                  />
-                </TableCell>
-                <TableCell>{role.boardType || t('roles.labels.global')}</TableCell>
-                <TableCell>{role.grantedByDisplayName || role.grantedBy || fallbackEmpty}</TableCell>
-                <TableCell>{new Date(role.createdAt).toLocaleDateString()}</TableCell>
-                <TableCell align="right">
-                  <IconButton size="small" onClick={() => handleRevoke(role)}>
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>
-                </TableCell>
-              </TableRow>
-            ))}
+            {roles.map((role) => {
+              const resolveLabel = () => {
+                if (role.role === 'admin') {
+                  return t('roles.labels.admin');
+                }
+                if (role.role === 'tester') {
+                  return t('roles.labels.tester');
+                }
+                return t('roles.labels.leader');
+              };
+              return (
+                <TableRow key={role.id}>
+                  <TableCell>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1,
+                      }}
+                    >
+                      <Avatar
+                        src={role.userAvatarUrl || undefined}
+                        sx={{
+                          width: 28,
+                          height: 28,
+                          fontSize: 12,
+                        }}
+                      >
+                        {role.userDisplayName?.[0] || fallbackInitial}
+                      </Avatar>
+                      <Typography variant="body2">{role.userDisplayName || role.userId}</Typography>
+                    </Box>
+                  </TableCell>
+                  <TableCell>
+                    <Chip
+                      label={resolveLabel()}
+                      size="small"
+                      sx={{
+                        bgcolor: `color-mix(in srgb, ${roleChipColor(role.role)} 12%, transparent)`,
+                        color: roleChipColor(role.role),
+                        fontWeight: 600,
+                        fontSize: 11,
+                      }}
+                    />
+                  </TableCell>
+                  <TableCell>{role.boardType || t('roles.labels.global')}</TableCell>
+                  <TableCell>{role.grantedByDisplayName || role.grantedBy || fallbackEmpty}</TableCell>
+                  <TableCell>{new Date(role.createdAt).toLocaleDateString()}</TableCell>
+                  <TableCell align="right">
+                    <IconButton size="small" onClick={() => handleRevoke(role)}>
+                      <DeleteIcon fontSize="small" />
+                    </IconButton>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
             {roles.length === 0 && !loading && (
               <TableRow>
                 <TableCell colSpan={6} align="center">

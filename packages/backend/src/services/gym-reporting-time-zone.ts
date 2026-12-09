@@ -34,11 +34,16 @@ export async function resolveGymReportingTimeZone(
   if (gym.reportingTimeZone !== null) {
     return gym.reportingTimeZone;
   }
-  const location = hasMappedGymCoordinates(gym)
-    ? gym
-    : gym.isPublic && gym.isListed && addressLocation && gym.address === addressLocation.address
-      ? addressLocation
-      : null;
+  const resolveLocation = () => {
+    if (hasMappedGymCoordinates(gym)) {
+      return gym;
+    }
+    if (gym.isPublic && gym.isListed && addressLocation && gym.address === addressLocation.address) {
+      return addressLocation;
+    }
+    return null;
+  };
+  const location = resolveLocation();
   if (!location || !hasMappedGymCoordinates(location)) {
     return null;
   }

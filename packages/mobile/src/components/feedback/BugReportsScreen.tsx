@@ -96,6 +96,31 @@ export default function BugReportsScreen() {
   );
 
   const loading = authLoading || accountLoading || (isAuthenticated && query.isPending);
+  const resolveListEmptyComponent = () => {
+    if (offline.isBlocked && offline.reason) {
+      return <OfflineState reason={offline.reason} onRetry={handleRefresh} />;
+    }
+    if (loading) {
+      return (
+        <View style={styles.state}>
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+    if (query.isError) {
+      return (
+        <View style={styles.state}>
+          <Text>{t('bugReports.loadError')}</Text>
+          <Button title={t('bugReports.retry')} variant="text" onPress={handleRefresh} />
+        </View>
+      );
+    }
+    return (
+      <View style={styles.state}>
+        <Text tone="secondary">{t('bugReports.empty')}</Text>
+      </View>
+    );
+  };
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <Stack.Screen options={{ ...screenOptions, title: t('bugReports.title'), headerShown: true }} />
@@ -113,24 +138,7 @@ export default function BugReportsScreen() {
           refreshControl={<RefreshControl refreshing={isRefetching && !isFetchingNextPage} onRefresh={handleRefresh} />}
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.5}
-          ListEmptyComponent={
-            offline.isBlocked && offline.reason ? (
-              <OfflineState reason={offline.reason} onRetry={handleRefresh} />
-            ) : loading ? (
-              <View style={styles.state}>
-                <ActivityIndicator size="large" />
-              </View>
-            ) : query.isError ? (
-              <View style={styles.state}>
-                <Text>{t('bugReports.loadError')}</Text>
-                <Button title={t('bugReports.retry')} variant="text" onPress={handleRefresh} />
-              </View>
-            ) : (
-              <View style={styles.state}>
-                <Text tone="secondary">{t('bugReports.empty')}</Text>
-              </View>
-            )
-          }
+          ListEmptyComponent={resolveListEmptyComponent()}
           ListFooterComponent={
             hasNextPage ? (
               <Button

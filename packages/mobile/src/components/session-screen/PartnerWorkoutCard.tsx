@@ -205,15 +205,21 @@ export function PartnerWorkoutCard({
         ...current,
         spec: {
           ...current.spec,
-          blocks: current.spec.blocks.map((block, index) =>
-            index === blockIndex &&
-            (block.type === 'volume' ||
-              block.type === 'pyramid' ||
-              block.type === 'ladder' ||
-              block.type === 'gradeFocus')
-              ? { ...block, advanceOn: advanceAfterFalls ? 'tick' : 'send' }
-              : block,
-          ),
+          blocks: current.spec.blocks.map((block, index) => {
+            if (
+              index === blockIndex &&
+              (block.type === 'volume' ||
+                block.type === 'pyramid' ||
+                block.type === 'ladder' ||
+                block.type === 'gradeFocus')
+            ) {
+              return {
+                ...block,
+                advanceOn: advanceAfterFalls ? 'tick' : 'send',
+              };
+            }
+            return block;
+          }),
         },
       });
     },
@@ -482,6 +488,92 @@ export function PartnerWorkoutCard({
     return null;
   }
   const nativeUnavailable = (plan?.slots.length ?? 0) > 0 && preview.data?.items.length === 0;
+  const renderWorkoutLaunchActions = () => {
+    if (pending?.status === 'started') {
+      return (
+        <Button
+          title={t('partnerWorkouts.resume')}
+          onPress={() => {
+            router.navigate({
+              pathname: '/w/[workoutId]',
+              params: {
+                workoutId: pending.id,
+              },
+            });
+          }}
+        />
+      );
+    }
+    if (pending) {
+      const renderSelectionShortfallNotice = () => {
+        if (preview.data && plan && preview.data.items.length < preview.data.selectionSlots && !nativeUnavailable) {
+          return (
+            <Text>
+              {t('partnerWorkouts.shortfall', {
+                found: preview.data.items.length,
+                planned: preview.data.selectionSlots,
+              })}
+            </Text>
+          );
+        }
+        return null;
+      };
+      return (
+        <>
+          {!board ? <Text>{t('partnerWorkouts.chooseBoard')}</Text> : null}
+          {requiresNewSession ? <Text>{t('partnerWorkouts.newSessionRequired')}</Text> : null}
+          {!sessionId && !startConfig ? <Text>{t('partnerWorkouts.privacyLoading')}</Text> : null}
+          {preview.isError ? (
+            <Button
+              variant="outlined"
+              title={t('partnerWorkouts.retry')}
+              onPress={() => {
+                void preview.refetch();
+              }}
+            />
+          ) : null}
+          {nativeUnavailable ? <Text>{t('partnerWorkouts.noClimbs')}</Text> : null}
+          {renderSelectionShortfallNotice()}
+          {plan && plan.slots.length > MAX_SESSION_WORKOUT_ITEMS ? (
+            <Text>
+              {t('partnerWorkouts.budgetShortfall', {
+                found: MAX_SESSION_WORKOUT_ITEMS,
+                planned: plan.slots.length,
+              })}
+            </Text>
+          ) : null}
+          <Button
+            title={sessionId ? t('partnerWorkouts.add') : t('partnerWorkouts.start')}
+            onPress={() => {
+              void start();
+            }}
+            loading={busy}
+            disabled={
+              busy ||
+              requiresNewSession ||
+              !board ||
+              !preview.data ||
+              nativeUnavailable ||
+              (plan !== null &&
+                (plan.slots.length > MAX_SESSION_WORKOUT_ITEMS ||
+                  (preview.data?.items.length ?? 0) < plan.slots.length)) ||
+              (!sessionId && !startConfig)
+            }
+          />
+          {sessionId && onEndCurrentSession ? (
+            <Button
+              variant="outlined"
+              title={t('partnerWorkouts.endCurrent')}
+              onPress={onEndCurrentSession}
+              disabled={busy}
+            />
+          ) : null}
+          <Button variant="text" title={t('partnerWorkouts.dismiss')} onPress={clearPendingWorkout} disabled={busy} />
+        </>
+      );
+    }
+    return null;
+  };
   return (
     <Card>
       <View style={styles.body}>
@@ -490,139 +582,106 @@ export function PartnerWorkoutCard({
           {workout.title}
         </Text>
         {workout.notes ? <Text>{workout.notes}</Text> : null}
-        {workout.spec.blocks.map((block, index) => (
-          <View key={`${workout.id}:${index}`} style={styles.block}>
-            <Text emphasized>{block.label ?? t(`partnerWorkouts.blocks.${block.type}`)}</Text>
-            {'targetGrade' in block ? (
-              <Text variant="footnote">
-                {t('partnerWorkouts.targetGrade', {
-                  grade: block.targetGrade.scale === 'v' ? `V${block.targetGrade.value}` : block.targetGrade.value,
-                })}
-              </Text>
-            ) : null}
-            {'climbCount' in block ? (
-              <Text variant="footnote">{t('partnerWorkouts.climbCount', { count: block.climbCount })}</Text>
-            ) : null}
-            {block.type === 'fourByFour' ? (
-              <Text variant="footnote">
-                {t('partnerWorkouts.rounds', {
-                  count: block.rounds,
-                  climbRest: block.restBetweenClimbsSeconds,
-                  roundRest: block.restBetweenRoundsSeconds,
-                })}
-              </Text>
-            ) : null}
-            {'restSeconds' in block && block.restSeconds !== undefined ? (
-              <Text variant="footnote">{t('partnerWorkouts.rest', { seconds: block.restSeconds })}</Text>
-            ) : null}
-            {pending &&
-            pending.status !== 'started' &&
-            (block.type === 'volume' ||
-              block.type === 'pyramid' ||
-              block.type === 'ladder' ||
-              block.type === 'gradeFocus') &&
-            block.restSeconds !== undefined ? (
-              <SwitchRow
-                label={t('partnerWorkouts.advanceAfterFalls')}
-                description={t('partnerWorkouts.advanceAfterFallsHint')}
-                wrapDescription
-                value={(block.advanceOn ?? 'tick') === 'tick'}
-                onValueChange={(advanceAfterFalls) => setAdvanceAfterFalls(index, advanceAfterFalls)}
-                disabled={busy}
-              />
-            ) : null}
-            {block.instructions ? <Text>{block.instructions}</Text> : null}
-            {block.type === 'limitBouldering' ? <Text variant="footnote">{t('partnerWorkouts.freeform')}</Text> : null}
-            {plan?.clampedBlocks.includes(index) ? (
-              <Text variant="footnote">{t('partnerWorkouts.clamped')}</Text>
-            ) : null}
-            {block.type === 'freeClimbing' && block.durationSeconds && !pending ? (
-              <Button
-                variant="outlined"
-                title={
-                  timer?.block === index
-                    ? t('partnerWorkouts.countdown', { seconds: remaining })
-                    : t('partnerWorkouts.startTimer')
-                }
-                onPress={() => {
-                  const seconds = block.durationSeconds!;
-                  setRemaining(seconds);
-                  const countdown = { block: index, endsAt: Date.now() + seconds * 1000 };
-                  setTimer(countdown);
-                  if (sessionId) {
-                    void setPartnerWorkoutTimer(sessionId, workout.id, countdown).catch((error: unknown) => {
-                      reportHandledError(error, { tags: { source: 'partner-workout', op: 'save-timer' } });
-                    });
+        {workout.spec.blocks.map((block, index) => {
+          const renderFallAdvanceSetting = () => {
+            if (
+              pending &&
+              pending.status !== 'started' &&
+              (block.type === 'volume' ||
+                block.type === 'pyramid' ||
+                block.type === 'ladder' ||
+                block.type === 'gradeFocus') &&
+              block.restSeconds !== undefined
+            ) {
+              return (
+                <SwitchRow
+                  label={t('partnerWorkouts.advanceAfterFalls')}
+                  description={t('partnerWorkouts.advanceAfterFallsHint')}
+                  wrapDescription
+                  value={(block.advanceOn ?? 'tick') === 'tick'}
+                  onValueChange={(advanceAfterFalls) => setAdvanceAfterFalls(index, advanceAfterFalls)}
+                  disabled={busy}
+                />
+              );
+            }
+            return null;
+          };
+          return (
+            <View key={`${workout.id}:${index}`} style={styles.block}>
+              <Text emphasized>{block.label ?? t(`partnerWorkouts.blocks.${block.type}`)}</Text>
+              {'targetGrade' in block ? (
+                <Text variant="footnote">
+                  {t('partnerWorkouts.targetGrade', {
+                    grade: block.targetGrade.scale === 'v' ? `V${block.targetGrade.value}` : block.targetGrade.value,
+                  })}
+                </Text>
+              ) : null}
+              {'climbCount' in block ? (
+                <Text variant="footnote">
+                  {t('partnerWorkouts.climbCount', {
+                    count: block.climbCount,
+                  })}
+                </Text>
+              ) : null}
+              {block.type === 'fourByFour' ? (
+                <Text variant="footnote">
+                  {t('partnerWorkouts.rounds', {
+                    count: block.rounds,
+                    climbRest: block.restBetweenClimbsSeconds,
+                    roundRest: block.restBetweenRoundsSeconds,
+                  })}
+                </Text>
+              ) : null}
+              {'restSeconds' in block && block.restSeconds !== undefined ? (
+                <Text variant="footnote">
+                  {t('partnerWorkouts.rest', {
+                    seconds: block.restSeconds,
+                  })}
+                </Text>
+              ) : null}
+              {renderFallAdvanceSetting()}
+              {block.instructions ? <Text>{block.instructions}</Text> : null}
+              {block.type === 'limitBouldering' ? (
+                <Text variant="footnote">{t('partnerWorkouts.freeform')}</Text>
+              ) : null}
+              {plan?.clampedBlocks.includes(index) ? (
+                <Text variant="footnote">{t('partnerWorkouts.clamped')}</Text>
+              ) : null}
+              {block.type === 'freeClimbing' && block.durationSeconds && !pending ? (
+                <Button
+                  variant="outlined"
+                  title={
+                    timer?.block === index
+                      ? t('partnerWorkouts.countdown', {
+                          seconds: remaining,
+                        })
+                      : t('partnerWorkouts.startTimer')
                   }
-                }}
-              />
-            ) : null}
-          </View>
-        ))}
-        {pending?.status === 'started' ? (
-          <Button
-            title={t('partnerWorkouts.resume')}
-            onPress={() => {
-              router.navigate({ pathname: '/w/[workoutId]', params: { workoutId: pending.id } });
-            }}
-          />
-        ) : pending ? (
-          <>
-            {!board ? <Text>{t('partnerWorkouts.chooseBoard')}</Text> : null}
-            {requiresNewSession ? <Text>{t('partnerWorkouts.newSessionRequired')}</Text> : null}
-            {!sessionId && !startConfig ? <Text>{t('partnerWorkouts.privacyLoading')}</Text> : null}
-            {preview.isError ? (
-              <Button
-                variant="outlined"
-                title={t('partnerWorkouts.retry')}
-                onPress={() => {
-                  void preview.refetch();
-                }}
-              />
-            ) : null}
-            {nativeUnavailable ? <Text>{t('partnerWorkouts.noClimbs')}</Text> : null}
-            {preview.data && plan && preview.data.items.length < preview.data.selectionSlots && !nativeUnavailable ? (
-              <Text>
-                {t('partnerWorkouts.shortfall', {
-                  found: preview.data.items.length,
-                  planned: preview.data.selectionSlots,
-                })}
-              </Text>
-            ) : null}
-            {plan && plan.slots.length > MAX_SESSION_WORKOUT_ITEMS ? (
-              <Text>
-                {t('partnerWorkouts.budgetShortfall', { found: MAX_SESSION_WORKOUT_ITEMS, planned: plan.slots.length })}
-              </Text>
-            ) : null}
-            <Button
-              title={sessionId ? t('partnerWorkouts.add') : t('partnerWorkouts.start')}
-              onPress={() => {
-                void start();
-              }}
-              loading={busy}
-              disabled={
-                busy ||
-                requiresNewSession ||
-                !board ||
-                !preview.data ||
-                nativeUnavailable ||
-                (plan !== null &&
-                  (plan.slots.length > MAX_SESSION_WORKOUT_ITEMS ||
-                    (preview.data?.items.length ?? 0) < plan.slots.length)) ||
-                (!sessionId && !startConfig)
-              }
-            />
-            {sessionId && onEndCurrentSession ? (
-              <Button
-                variant="outlined"
-                title={t('partnerWorkouts.endCurrent')}
-                onPress={onEndCurrentSession}
-                disabled={busy}
-              />
-            ) : null}
-            <Button variant="text" title={t('partnerWorkouts.dismiss')} onPress={clearPendingWorkout} disabled={busy} />
-          </>
-        ) : null}
+                  onPress={() => {
+                    const seconds = block.durationSeconds!;
+                    setRemaining(seconds);
+                    const countdown = {
+                      block: index,
+                      endsAt: Date.now() + seconds * 1000,
+                    };
+                    setTimer(countdown);
+                    if (sessionId) {
+                      void setPartnerWorkoutTimer(sessionId, workout.id, countdown).catch((error: unknown) => {
+                        reportHandledError(error, {
+                          tags: {
+                            source: 'partner-workout',
+                            op: 'save-timer',
+                          },
+                        });
+                      });
+                    }
+                  }}
+                />
+              ) : null}
+            </View>
+          );
+        })}
+        {renderWorkoutLaunchActions()}
       </View>
     </Card>
   );

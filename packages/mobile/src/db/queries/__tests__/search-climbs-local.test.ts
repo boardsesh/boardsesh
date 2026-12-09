@@ -73,6 +73,24 @@ type StatFixture = {
 };
 
 async function insertClimb(db: TestSqliteDb, fixture: ClimbFixture): Promise<void> {
+  const serializeCompatibleSizeIds = () => {
+    if (fixture.compatibleSizeIds === undefined) {
+      return '[5]' as const;
+    }
+    if (fixture.compatibleSizeIds === null) {
+      return null;
+    }
+    return JSON.stringify(fixture.compatibleSizeIds);
+  };
+  const serializeRequiredSetIds = () => {
+    if (fixture.requiredSetIds === undefined) {
+      return null;
+    }
+    if (fixture.requiredSetIds === null) {
+      return null;
+    }
+    return JSON.stringify(fixture.requiredSetIds);
+  };
   await db.runAsync(
     `INSERT INTO board_climbs
       (uuid, board_type, layout_id, name, description, is_listed, is_draft, is_hidden, missing_hold_count,
@@ -91,16 +109,8 @@ async function insertClimb(db: TestSqliteDb, fixture: ClimbFixture): Promise<voi
       fixture.missingHoldCount === undefined ? null : fixture.missingHoldCount,
       fixture.framesCount ?? 1,
       fixture.frames ?? '',
-      fixture.compatibleSizeIds === undefined
-        ? '[5]'
-        : fixture.compatibleSizeIds === null
-          ? null
-          : JSON.stringify(fixture.compatibleSizeIds),
-      fixture.requiredSetIds === undefined
-        ? null
-        : fixture.requiredSetIds === null
-          ? null
-          : JSON.stringify(fixture.requiredSetIds),
+      serializeCompatibleSizeIds(),
+      serializeRequiredSetIds(),
       fixture.characteristics === undefined || fixture.characteristics === null
         ? null
         : JSON.stringify(fixture.characteristics),

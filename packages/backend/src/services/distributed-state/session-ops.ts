@@ -566,14 +566,19 @@ export async function evictGhostParticipant(
   )) as [string, string];
 
   const [status, newLeaderId] = result;
-  const mapped: EvictGhostResult['status'] =
-    status === 'EVICTED'
-      ? 'evicted'
-      : status === 'HAS_LIVE'
-        ? 'has-live'
-        : status === 'NOT_RECONNECTING'
-          ? 'not-reconnecting'
-          : 'missing';
+  const resolveMapped = (): EvictGhostResult['status'] => {
+    if (status === 'EVICTED') {
+      return 'evicted' as const;
+    }
+    if (status === 'HAS_LIVE') {
+      return 'has-live' as const;
+    }
+    if (status === 'NOT_RECONNECTING') {
+      return 'not-reconnecting' as const;
+    }
+    return 'missing' as const;
+  };
+  const mapped: EvictGhostResult['status'] = resolveMapped();
   return { status: mapped, newLeaderId: newLeaderId ? newLeaderId : null };
 }
 

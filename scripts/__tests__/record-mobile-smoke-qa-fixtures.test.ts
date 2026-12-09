@@ -87,21 +87,32 @@ beforeEach(async () => {
       requests.push({ path: request.url!, body: parsed });
       response.setHeader('content-type', 'application/json');
       const document = requiredSmokeQaRequests(USER_ID).find((query) => query.operationName === parsed.operationName);
-      response.end(
-        JSON.stringify(
-          request.url === '/auth/native/credentials'
-            ? {
-                jwt:
-                  subject === USER_ID
-                    ? JWT
-                    : `header.${Buffer.from(JSON.stringify({ sub: subject })).toString('base64url')}.foreign`,
-                refreshToken: REFRESH_TOKEN,
-              }
-            : corruptResponse
-              ? { errors: [{ message: JWT }] }
-              : document?.response,
-        ),
-      );
+      const resolveFixtureAuthResponse = () => {
+        if (request.url === '/auth/native/credentials') {
+          return {
+            jwt:
+              subject === USER_ID
+                ? JWT
+                : `header.${Buffer.from(
+                    JSON.stringify({
+                      sub: subject,
+                    }),
+                  ).toString('base64url')}.foreign`,
+            refreshToken: REFRESH_TOKEN,
+          };
+        }
+        if (corruptResponse) {
+          return {
+            errors: [
+              {
+                message: JWT,
+              },
+            ],
+          };
+        }
+        return document?.response;
+      };
+      response.end(JSON.stringify(resolveFixtureAuthResponse()));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

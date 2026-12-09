@@ -99,7 +99,16 @@ export function AppMenu(props: AppMenuProps) {
   const menuItems = (
     <DropdownMenu.Items>
       {resolved.map((action, index) => {
-        const itemColor = action.isDisabled ? disabledColor : action.isDestructive ? (m3.error as string) : labelColor;
+        const resolveItemColor = () => {
+          if (action.isDisabled) {
+            return disabledColor;
+          }
+          if (action.isDestructive) {
+            return m3.error as string;
+          }
+          return labelColor;
+        };
+        const itemColor = resolveItemColor();
         // One pick per tap: the ticked row's `selectable` and its own click
         // run the same pick, and a tap that reaches both reports it once.
         let picked = false;
@@ -149,92 +158,150 @@ export function AppMenu(props: AppMenuProps) {
     </DropdownMenu.Items>
   );
 
-  const renderMenu = () => (
-    // `matchContents` (content width AND height): the title-menu hugs its label so it
-    // sits leading in the app bar (the find-climbers action is held trailing by a flex
-    // spacer). `maxWidth` caps the RN Host (the anchor) only — the `DropdownMenu.Items`
-    // popup is a separate Compose overlay that measures independently, so a very long
-    // gym name isn't clipped in the open list (symmetric with the iOS Menu, which caps
-    // the anchor, not the popup).
-    //
-    // The anchor's name and role ride the RN Host boundary: the Host forwards
-    // these props to its native view, so the trigger reads as a labelled button
-    // (a drop-down list for a value picker) to TalkBack, matching the iOS `Menu`
-    // a11y modifiers. The open menu's rows are Compose nodes: the ticked one
-    // carries `selectable`, so TalkBack says "Selected" as well as the ✓.
-    <ComposeHost
-      matchContents
-      accessibilityRole={isValuePicker ? 'dropdownlist' : 'button'}
-      accessibilityLabel={accessibilityLabel ?? (headline ? `${headline}, ${props.label}` : props.label)}
-      accessibilityHint={accessibilityHint}
-      style={[maxWidth != null ? { maxWidth } : null, style]}
-    >
-      <DropdownMenu expanded={expanded} onDismissRequest={() => setExpanded(false)}>
-        <DropdownMenu.Trigger>
-          {anchorIcon != null ? (
-            // The M3 icon button: an IconButton (a 48dp touch target) holding
-            // the 24dp more_vert (or add) icon in onSurfaceVariant, not a "⋯"
-            // set in titleLarge text. Its spoken name rides the Host's label
-            // above. `anchorSize` is not read: M3 keeps the 48dp target.
-            <IconButton onClick={open}>
-              <Icon
-                source={anchorIcon === 'add' ? ADD_ICON : MORE_VERT_ICON}
-                size={topBarByVariant.material.glyphSize}
-                tint={caretColor}
-              />
-            </IconButton>
-          ) : headline != null ? (
-            // The M3 title-menu: titleLarge headline over a bodyMedium scope line,
-            // one click target. No start padding, so the headline lands on the same
-            // 56dp title inset as `MaterialAppBarTitle` on the other tabs.
-            <Column modifiers={[clickable(open), padding(0, spacing[2], spacing[2], spacing[2])]}>
-              <Text style={{ typography: 'titleLarge' }} color={labelColor} maxLines={1} overflow="ellipsis">
-                {headline}
-              </Text>
-              <Row verticalAlignment="center">
-                <Text style={{ typography: 'bodyMedium' }} color={caretColor} maxLines={1} overflow="ellipsis">
-                  {props.label}
-                </Text>
-                {showCaret ? (
-                  <Text style={{ typography: 'bodyMedium' }} color={caretColor}>
-                    {` ${CARET}`}
-                  </Text>
-                ) : null}
-              </Row>
-            </Column>
-          ) : (
-            <Row
-              modifiers={[
-                clickable(open),
-                // A text anchor (a settings value, the board sheet's Keep
-                // lighting) is a control in its own right: Material's 48dp
-                // minimum touch height. The bare glyph keeps its own size.
-                ...(props.iconName == null ? [defaultMinSize({ minHeight: 48 })] : []),
-                padding(spacing[2], spacing[1], spacing[2], spacing[1]),
-              ]}
-              verticalAlignment="center"
+  const renderMenu = () => {
+    const resolveRenderMenu = () => {
+      if (anchorIcon != null) {
+        return (
+          // The M3 icon button: an IconButton (a 48dp touch target) holding
+          // the 24dp more_vert (or add) icon in onSurfaceVariant, not a "⋯"
+          // set in titleLarge text. Its spoken name rides the Host's label
+          // above. `anchorSize` is not read: M3 keeps the 48dp target.
+          <IconButton onClick={open}>
+            <Icon
+              source={anchorIcon === 'add' ? ADD_ICON : MORE_VERT_ICON}
+              size={topBarByVariant.material.glyphSize}
+              tint={caretColor}
+            />
+          </IconButton>
+        );
+      }
+      if (headline != null) {
+        return (
+          // The M3 title-menu: titleLarge headline over a bodyMedium scope line,
+          // one click target. No start padding, so the headline lands on the same
+          // 56dp title inset as `MaterialAppBarTitle` on the other tabs.
+          <Column modifiers={[clickable(open), padding(0, spacing[2], spacing[2], spacing[2])]}>
+            <Text
+              style={{
+                typography: 'titleLarge',
+              }}
+              color={labelColor}
+              maxLines={1}
+              overflow="ellipsis"
             >
-              {props.iconName != null ? (
-                <Text style={{ typography: 'titleLarge' }} color={labelColor}>
-                  {anchorGlyphForIcon(props.iconName)}
-                </Text>
-              ) : (
-                <Text style={{ typography: 'titleMedium' }} color={labelColor} maxLines={1} overflow="ellipsis">
-                  {props.label}
-                </Text>
-              )}
+              {headline}
+            </Text>
+            <Row verticalAlignment="center">
+              <Text
+                style={{
+                  typography: 'bodyMedium',
+                }}
+                color={caretColor}
+                maxLines={1}
+                overflow="ellipsis"
+              >
+                {props.label}
+              </Text>
               {showCaret ? (
-                <Text style={{ typography: 'titleMedium' }} color={caretColor}>
+                <Text
+                  style={{
+                    typography: 'bodyMedium',
+                  }}
+                  color={caretColor}
+                >
                   {` ${CARET}`}
                 </Text>
               ) : null}
             </Row>
+          </Column>
+        );
+      }
+      return (
+        <Row
+          modifiers={[
+            clickable(open),
+            // A text anchor (a settings value, the board sheet's Keep
+            // lighting) is a control in its own right: Material's 48dp
+            // minimum touch height. The bare glyph keeps its own size.
+            ...(props.iconName == null
+              ? [
+                  defaultMinSize({
+                    minHeight: 48,
+                  }),
+                ]
+              : []),
+            padding(spacing[2], spacing[1], spacing[2], spacing[1]),
+          ]}
+          verticalAlignment="center"
+        >
+          {props.iconName != null ? (
+            <Text
+              style={{
+                typography: 'titleLarge',
+              }}
+              color={labelColor}
+            >
+              {anchorGlyphForIcon(props.iconName)}
+            </Text>
+          ) : (
+            <Text
+              style={{
+                typography: 'titleMedium',
+              }}
+              color={labelColor}
+              maxLines={1}
+              overflow="ellipsis"
+            >
+              {props.label}
+            </Text>
           )}
-        </DropdownMenu.Trigger>
-        {menuItems}
-      </DropdownMenu>
-    </ComposeHost>
-  );
+          {showCaret ? (
+            <Text
+              style={{
+                typography: 'titleMedium',
+              }}
+              color={caretColor}
+            >
+              {` ${CARET}`}
+            </Text>
+          ) : null}
+        </Row>
+      );
+    };
+    return (
+      // `matchContents` (content width AND height): the title-menu hugs its label so it
+      // sits leading in the app bar (the find-climbers action is held trailing by a flex
+      // spacer). `maxWidth` caps the RN Host (the anchor) only — the `DropdownMenu.Items`
+      // popup is a separate Compose overlay that measures independently, so a very long
+      // gym name isn't clipped in the open list (symmetric with the iOS Menu, which caps
+      // the anchor, not the popup).
+      //
+      // The anchor's name and role ride the RN Host boundary: the Host forwards
+      // these props to its native view, so the trigger reads as a labelled button
+      // (a drop-down list for a value picker) to TalkBack, matching the iOS `Menu`
+      // a11y modifiers. The open menu's rows are Compose nodes: the ticked one
+      // carries `selectable`, so TalkBack says "Selected" as well as the ✓.
+      <ComposeHost
+        matchContents
+        accessibilityRole={isValuePicker ? 'dropdownlist' : 'button'}
+        accessibilityLabel={accessibilityLabel ?? (headline ? `${headline}, ${props.label}` : props.label)}
+        accessibilityHint={accessibilityHint}
+        style={[
+          maxWidth != null
+            ? {
+                maxWidth,
+              }
+            : null,
+          style,
+        ]}
+      >
+        <DropdownMenu expanded={expanded} onDismissRequest={() => setExpanded(false)}>
+          <DropdownMenu.Trigger>{resolveRenderMenu()}</DropdownMenu.Trigger>
+          {menuItems}
+        </DropdownMenu>
+      </ComposeHost>
+    );
+  };
   if (props.trigger === 'longPress') {
     // The row stays a plain React Native view, never hosted inside Compose:
     // Compose RNHostView content reports its height but can draw blank

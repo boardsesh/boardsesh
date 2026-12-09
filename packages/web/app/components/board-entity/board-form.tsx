@@ -277,6 +277,38 @@ export default function BoardForm({
     }
   };
 
+  const renderCredentialFields = () => {
+    if (permissions?.credentials === false) {
+      if (permissions.setup !== false) {
+        return (
+          <MuiTypography variant="body2" color="text.secondary">
+            {t('boardForm.helperText.ownerOnlyCredentials')}
+          </MuiTypography>
+        );
+      }
+      return null;
+    }
+    return (
+      <FormField label={t('boardForm.fields.serialNumber')}>
+        {(field) => (
+          <TextField
+            id={field.id}
+            value={serialNumber}
+            onChange={(event) => setSerialNumber(event.target.value)}
+            fullWidth
+            size="small"
+            placeholder={t('boardForm.placeholders.serialNumber')}
+            slotProps={{
+              htmlInput: {
+                maxLength: SERIAL_MAX_LENGTH,
+                'aria-describedby': field.describedBy,
+              },
+            }}
+          />
+        )}
+      </FormField>
+    );
+  };
   return (
     <>
       <FormShell id={formId} onSubmit={handleSubmit} maxWidth={640}>
@@ -505,27 +537,7 @@ export default function BoardForm({
               />
             ) : null}
 
-            {permissions?.credentials === false ? (
-              permissions.setup !== false ? (
-                <MuiTypography variant="body2" color="text.secondary">
-                  {t('boardForm.helperText.ownerOnlyCredentials')}
-                </MuiTypography>
-              ) : null
-            ) : (
-              <FormField label={t('boardForm.fields.serialNumber')}>
-                {(field) => (
-                  <TextField
-                    id={field.id}
-                    value={serialNumber}
-                    onChange={(event) => setSerialNumber(event.target.value)}
-                    fullWidth
-                    size="small"
-                    placeholder={t('boardForm.placeholders.serialNumber')}
-                    slotProps={{ htmlInput: { maxLength: SERIAL_MAX_LENGTH, 'aria-describedby': field.describedBy } }}
-                  />
-                )}
-              </FormField>
-            )}
+            {renderCredentialFields()}
 
             {availableAngles && availableAngles.length > 0 && (
               <FormField label={t('boardForm.fields.defaultAngle')}>

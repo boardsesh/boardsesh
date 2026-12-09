@@ -213,23 +213,24 @@ export default function DiscoverLibrary() {
   const coverBoardSizeId = activeBoard?.sizeId;
   const coverBoardSetIds = activeBoard?.setIds;
   const coverBoardAngle = activeBoard?.angle;
-  const coverBoard = useMemo<PlaylistRenderBoard | null>(
-    () =>
+  const coverBoard = useMemo<PlaylistRenderBoard | null>(() => {
+    if (
       coverBoardName != null &&
       coverBoardLayoutId != null &&
       coverBoardSizeId != null &&
       coverBoardSetIds != null &&
       coverBoardAngle != null
-        ? {
-            boardName: coverBoardName,
-            layoutId: coverBoardLayoutId,
-            sizeId: coverBoardSizeId,
-            setIds: coverBoardSetIds,
-            angle: coverBoardAngle,
-          }
-        : null,
-    [coverBoardName, coverBoardLayoutId, coverBoardSizeId, coverBoardSetIds, coverBoardAngle],
-  );
+    ) {
+      return {
+        boardName: coverBoardName,
+        layoutId: coverBoardLayoutId,
+        sizeId: coverBoardSizeId,
+        setIds: coverBoardSetIds,
+        angle: coverBoardAngle,
+      };
+    }
+    return null;
+  }, [coverBoardName, coverBoardLayoutId, coverBoardSizeId, coverBoardSetIds, coverBoardAngle]);
 
   const userId = profile?.id ?? null;
   // NativeTabs mounts every tab at launch; Discover's reads wait for its first
@@ -528,9 +529,23 @@ export default function DiscoverLibrary() {
 
   // The empty-state ladder reads the first visible community shelf's total. A
   // shelf still loading (or failed) says nothing yet.
-  const ladderShelf = showPopular ? popular : showNew ? fresh : null;
-  const ladderShelfCount =
-    ladderShelf && communityReady && !ladderShelf.isLoading && !ladderShelf.hasError ? ladderShelf.totalCount : null;
+  const resolveLadderShelf = () => {
+    if (showPopular) {
+      return popular;
+    }
+    if (showNew) {
+      return fresh;
+    }
+    return null;
+  };
+  const ladderShelf = resolveLadderShelf();
+  const resolveLadderShelfCount = () => {
+    if (ladderShelf && communityReady && !ladderShelf.isLoading && !ladderShelf.hasError) {
+      return ladderShelf.totalCount;
+    }
+    return null;
+  };
+  const ladderShelfCount = resolveLadderShelfCount();
   const ladderNeeded = !!activeBoard && isDiscoverLadderNeeded(scopeWidth, ladderShelfCount);
   const { data: scopeCounts } = usePlaylistScopeCounts({
     boardType: activeBoard?.boardType,
@@ -1057,51 +1072,86 @@ export default function DiscoverLibrary() {
       newBenchmarks.isLoading,
   );
 
-  const emptyState = showLoadError
-    ? 'error'
-    : showOfflineState
-      ? 'offline'
-      : isAuthenticated && !anyShelfLoading && !hasAnyDiscoverContent
-        ? 'empty'
-        : (authLoading || tokenLoading) && !hasAnyDiscoverContent
-          ? 'loading'
-          : 'none';
+  const resolveEmptyState = () => {
+    if (showLoadError) {
+      return 'error' as const;
+    }
+    if (showOfflineState) {
+      return 'offline' as const;
+    }
+    if (isAuthenticated && !anyShelfLoading && !hasAnyDiscoverContent) {
+      return 'empty' as const;
+    }
+    if ((authLoading || tokenLoading) && !hasAnyDiscoverContent) {
+      return 'loading' as const;
+    }
+    return 'none' as const;
+  };
+  const emptyState = resolveEmptyState();
 
   // The capsule already names the layout, so the default width says only what
   // the shelf is; a widened scope says how wide.
-  const popularTitle =
-    scopeWidth === 'layout'
-      ? t('library.sections.popular')
-      : shelfScopeName
-        ? t('library.sections.popularOn', { board: shelfScopeName })
-        : t('library.sections.popularEverywhere');
-  const newTitle =
-    scopeWidth === 'layout'
-      ? t('library.sections.new')
-      : shelfScopeName
-        ? t('library.sections.newOn', { board: shelfScopeName })
-        : t('library.sections.newEverywhere');
+  const resolvePopularTitle = () => {
+    if (scopeWidth === 'layout') {
+      return t('library.sections.popular');
+    }
+    if (shelfScopeName) {
+      return t('library.sections.popularOn', {
+        board: shelfScopeName,
+      });
+    }
+    return t('library.sections.popularEverywhere');
+  };
+  const popularTitle = resolvePopularTitle();
+  const resolveNewTitle = () => {
+    if (scopeWidth === 'layout') {
+      return t('library.sections.new');
+    }
+    if (shelfScopeName) {
+      return t('library.sections.newOn', {
+        board: shelfScopeName,
+      });
+    }
+    return t('library.sections.newEverywhere');
+  };
+  const newTitle = resolveNewTitle();
   // The capsule already names the layout, so the default width keeps the plain
   // title; a widened scope says how wide, like the community shelves.
-  const moreTitle =
-    scopeWidth === 'layout'
-      ? t('library.sections.moreFromBoardsesh')
-      : shelfScopeName
-        ? t('library.sections.moreFromBoardseshFor', { board: shelfScopeName })
-        : t('library.sections.moreFromBoardseshEverywhere');
+  const resolveMoreTitle = () => {
+    if (scopeWidth === 'layout') {
+      return t('library.sections.moreFromBoardsesh');
+    }
+    if (shelfScopeName) {
+      return t('library.sections.moreFromBoardseshFor', {
+        board: shelfScopeName,
+      });
+    }
+    return t('library.sections.moreFromBoardseshEverywhere');
+  };
+  const moreTitle = resolveMoreTitle();
 
   // The board's own word ("New Verified climbs" on Kilter), and how wide, like More from Boardsesh.
   const verifiedTerm = newBenchmarksTerm(scopeBoardType) === 'verified';
-  const newBenchmarksTitle =
-    scopeWidth === 'layout'
-      ? verifiedTerm
-        ? t('library.sections.newVerified')
-        : t('library.sections.newBenchmarks')
-      : shelfScopeName
-        ? verifiedTerm
-          ? t('library.sections.newVerifiedOn', { board: shelfScopeName })
-          : t('library.sections.newBenchmarksOn', { board: shelfScopeName })
-        : t('library.sections.newBenchmarksEverywhere');
+  const resolveNewBenchmarksTitle = () => {
+    if (scopeWidth === 'layout') {
+      if (verifiedTerm) {
+        return t('library.sections.newVerified');
+      }
+      return t('library.sections.newBenchmarks');
+    }
+    if (shelfScopeName) {
+      if (verifiedTerm) {
+        return t('library.sections.newVerifiedOn', {
+          board: shelfScopeName,
+        });
+      }
+      return t('library.sections.newBenchmarksOn', {
+        board: shelfScopeName,
+      });
+    }
+    return t('library.sections.newBenchmarksEverywhere');
+  };
+  const newBenchmarksTitle = resolveNewBenchmarksTitle();
 
   // The pick's art: its first three climbs, each on the climber's own board when
   // it fits, else on its own.
@@ -1118,7 +1168,19 @@ export default function DiscoverLibrary() {
   // The ladder takes the place of the first visible community shelf's tail: the
   // shelf keeps the few playlists it has, and the second community shelf (the
   // same few, newest first) stays out of the way.
-  const ladderSlot: DiscoverSectionId | null = ladder ? (showPopular ? 'popular' : showNew ? 'new' : null) : null;
+  const resolveLadderSlot = (): DiscoverSectionId | null => {
+    if (ladder) {
+      if (showPopular) {
+        return 'popular' as const;
+      }
+      if (showNew) {
+        return 'new' as const;
+      }
+      return null;
+    }
+    return null;
+  };
+  const ladderSlot: DiscoverSectionId | null = resolveLadderSlot();
   const ladderNode =
     ladder && activeBoard ? (
       <DiscoverScopeLadder

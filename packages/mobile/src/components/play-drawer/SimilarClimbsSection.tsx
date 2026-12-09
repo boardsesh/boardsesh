@@ -235,13 +235,18 @@ const SimilarClimbsDownloadOffer = memo(function SimilarClimbsDownloadOffer({
   const { t } = useTranslation('session');
   const { t: tBoards } = useTranslation('boards');
   const { data: activeBoard } = useActiveBoard();
-  const board =
-    activeBoard &&
-    activeBoard.boardType === boardName &&
-    activeBoard.layoutId === layoutId &&
-    activeBoard.sizeId === sizeId
-      ? activeBoard
-      : null;
+  const resolveBoard = () => {
+    if (
+      activeBoard &&
+      activeBoard.boardType === boardName &&
+      activeBoard.layoutId === layoutId &&
+      activeBoard.sizeId === sizeId
+    ) {
+      return activeBoard;
+    }
+    return null;
+  };
+  const board = resolveBoard();
   const nudge = useOfflineNudge({ surface: 'similar_climbs', board });
   const { confirmAndDownload, armWithoutConfirm } = useConfirmBoardDownload();
   const [enabledScopeKeys] = useSetting('syncEnabledBoards');

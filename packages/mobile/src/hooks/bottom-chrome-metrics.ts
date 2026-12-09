@@ -594,12 +594,16 @@ export function computeBottomChromeMetrics({
   const fixedFooterBottom = contentInsetBottom + activeQueueChromeReserve + restTimerReserve;
   // The column the accessory spans: the window less the in-tab side insets, on
   // the only path where UIKit lays the tab out beside a sidebar or rail.
-  const contentColumnLeft =
-    usesSidebar && sidebarMiniPlayer
-      ? SIDEBAR_WIDTH
-      : tabBarOverlaysContent
-        ? Math.max(measuredTabContentInsetLeft ?? 0, 0)
-        : 0;
+  const resolveContentColumnLeft = () => {
+    if (usesSidebar && sidebarMiniPlayer) {
+      return SIDEBAR_WIDTH;
+    }
+    if (tabBarOverlaysContent) {
+      return Math.max(measuredTabContentInsetLeft ?? 0, 0);
+    }
+    return 0 as const;
+  };
+  const contentColumnLeft = resolveContentColumnLeft();
   const contentColumnRight = tabBarOverlaysContent ? Math.max(measuredTabContentInsetRight ?? 0, 0) : 0;
 
   return {

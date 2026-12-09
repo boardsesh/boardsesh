@@ -367,12 +367,27 @@ export function createCrewRestPublisher({
         case 'fired':
         case 'queueEndedCleared': {
           if (action.type === 'fired' && (action.spentAdvanceOnce || heldConfig().autoAdvanceOnce === true)) {
-            enqueueInput(() => ({
-              action: 'CONFIGURE',
-              config: toCrewConfigInput(spendAdvanceOnce(heldConfig())),
-              anchor: action.anchorAfter === 'keep' ? 'KEEP' : action.anchorAfter === 'now' ? 'NOW' : 'CLEAR',
-              ...(action.anchorAfter === 'now' ? { elapsedMs: 0 } : {}),
-            }));
+            enqueueInput(() => {
+              const resolveAnchor = () => {
+                if (action.anchorAfter === 'keep') {
+                  return 'KEEP' as const;
+                }
+                if (action.anchorAfter === 'now') {
+                  return 'NOW' as const;
+                }
+                return 'CLEAR' as const;
+              };
+              return {
+                action: 'CONFIGURE',
+                config: toCrewConfigInput(spendAdvanceOnce(heldConfig())),
+                anchor: resolveAnchor(),
+                ...(action.anchorAfter === 'now'
+                  ? {
+                      elapsedMs: 0,
+                    }
+                  : {}),
+              };
+            });
             return;
           }
           if (action.anchorAfter === 'keep') {
@@ -390,8 +405,17 @@ export function createCrewRestPublisher({
           return;
         }
         case 'stagePacing':
+          const resolveAnchor2 = () => {
+            if (action.transition === 'anchorNow') {
+              return 'NOW' as const;
+            }
+            if (action.transition === 'waitForTick') {
+              return 'CLEAR' as const;
+            }
+            return 'KEEP' as const;
+          };
           requestConfigure({
-            anchor: action.transition === 'anchorNow' ? 'NOW' : action.transition === 'waitForTick' ? 'CLEAR' : 'KEEP',
+            anchor: resolveAnchor2(),
             boundaryAtMs: action.transition === 'anchorNow' ? action.atMs : null,
           });
           return;

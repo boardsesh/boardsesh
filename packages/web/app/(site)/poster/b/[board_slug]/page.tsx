@@ -163,11 +163,20 @@ export default async function BoardPosterPage(props: BoardPosterRouteProps) {
 
   const isSpray = target.kind === 'spray';
   const monthYear = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' }).format(new Date());
+  const resolveAngle = () => {
+    if (wall) {
+      return wall.wall.angle;
+    }
+    if (board.isAngleAdjustable) {
+      return null;
+    }
+    return board.angle;
+  };
   const content: BoardPosterContent = {
     name: board.name,
     // A Spraywall's angle is fixed. An LED board's is printed only when it
     // cannot be changed; on an adjustable board it would be wrong half the time.
-    angle: wall ? wall.wall.angle : board.isAngleAdjustable ? null : board.angle,
+    angle: resolveAngle(),
     place: wall ? wall.wall.gymName : (board.locationName ?? null),
     qrUrl: target.qrUrl,
     typedUrl: target.typedUrl,

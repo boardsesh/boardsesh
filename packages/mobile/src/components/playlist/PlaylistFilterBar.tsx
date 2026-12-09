@@ -45,6 +45,33 @@ export const PlaylistFilterBar = memo(function PlaylistFilterBar({
   const { t } = useTranslation('playlists');
   const { systemColors, opacity } = useTheme();
 
+  const resolvePlaylistFilterBar = () => {
+    if (editing) {
+      return (
+        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.statusLine}>
+          {t('detail.view.editNote')}
+        </Text>
+      );
+    }
+    if (status) {
+      return (
+        <View style={[styles.statusLine, styles.statusRow]}>
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            {t('detail.view.status', {
+              shown: status.shown,
+              count: status.total,
+            })}
+          </Text>
+          <PressableSurface onPress={status.onClear} accessibilityRole="button" hitSlop={8}>
+            <Text emphasized variant="footnote" color={systemColors.accent}>
+              {t('detail.view.clearFilters')}
+            </Text>
+          </PressableSurface>
+        </View>
+      );
+    }
+    return null;
+  };
   return (
     <View style={styles.container}>
       {/* Reserves the row's height: the native capsule host measures itself a
@@ -59,22 +86,7 @@ export const PlaylistFilterBar = memo(function PlaylistFilterBar({
       </View>
       {!editing && gradeRail ? <View style={styles.gradeRail}>{gradeRail}</View> : null}
       {!editing ? <FilterTokenRow tokens={tokens} /> : null}
-      {editing ? (
-        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.statusLine}>
-          {t('detail.view.editNote')}
-        </Text>
-      ) : status ? (
-        <View style={[styles.statusLine, styles.statusRow]}>
-          <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {t('detail.view.status', { shown: status.shown, count: status.total })}
-          </Text>
-          <PressableSurface onPress={status.onClear} accessibilityRole="button" hitSlop={8}>
-            <Text emphasized variant="footnote" color={systemColors.accent}>
-              {t('detail.view.clearFilters')}
-            </Text>
-          </PressableSurface>
-        </View>
-      ) : null}
+      {resolvePlaylistFilterBar()}
     </View>
   );
 });

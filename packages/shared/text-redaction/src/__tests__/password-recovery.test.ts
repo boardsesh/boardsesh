@@ -256,14 +256,19 @@ describe('password recovery telemetry capabilities', () => {
       const query = `${tokenName}=${token}&${emailName}=${encodeURIComponent(email)}&%73rc=spring+sale%20kept`;
       for (const shape of ['url', 'string', 'tuples', 'object', 'body', 'serialized'] as const) {
         const fields = { [tokenName]: token, [emailName]: email, '%73rc': 'spring+sale%20kept' };
-        const payload: unknown =
-          shape === 'string'
-            ? query
-            : shape === 'tuples'
-              ? Object.entries(fields)
-              : shape === 'serialized'
-                ? JSON.stringify(fields)
-                : fields;
+        const resolvePayload = (): unknown => {
+          if (shape === 'string') {
+            return query;
+          }
+          if (shape === 'tuples') {
+            return Object.entries(fields);
+          }
+          if (shape === 'serialized') {
+            return JSON.stringify(fields);
+          }
+          return fields;
+        };
+        const payload: unknown = resolvePayload();
         const request =
           shape === 'url'
             ? { url: `/auth/reset-password?${query}` }

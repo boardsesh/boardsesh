@@ -89,13 +89,16 @@ export function resolveEdgeVisitorIp(req: IncomingMessage): string | null {
 export function resolveFlagCountry(req: IncomingMessage): string {
   const trustedEdge = isTrustedCloudflareEdge(req);
   const country = req.headers['cf-ipcountry'];
-  return trustedEdge &&
+  if (
+    trustedEdge &&
     typeof country === 'string' &&
     /^[A-Z]{2}$/.test(country) &&
     country !== 'XX' &&
     country !== 'ZZ'
-    ? country
-    : 'XX';
+  ) {
+    return country;
+  }
+  return 'XX';
 }
 
 /**

@@ -506,17 +506,21 @@ export function diffDeploySettings(desired: ServiceDesired, live: LiveState): Pl
       continue;
     }
 
+    const resolveDetail = () => {
+      if (field === 'drainingSeconds') {
+        return 'Railway defaults to 0s, severing in-flight requests on every redeploy.' as const;
+      }
+      if (field === 'healthcheckPath') {
+        return 'Without a healthcheck Railway cannot tell a wedged boot from a healthy one.' as const;
+      }
+      return undefined;
+    };
     changes.push({
       resource: 'deploy-setting',
       summary: `${desired.name}: ${DEPLOY_FIELD_LABELS[field]} is ${liveValue ?? '(unset)'}, declared ${declared}`,
       service: desired.name,
       deployField: { name: field, value: declared },
-      detail:
-        field === 'drainingSeconds'
-          ? 'Railway defaults to 0s, severing in-flight requests on every redeploy.'
-          : field === 'healthcheckPath'
-            ? 'Without a healthcheck Railway cannot tell a wedged boot from a healthy one.'
-            : undefined,
+      detail: resolveDetail(),
     });
   }
 
@@ -784,12 +788,16 @@ export function diffServiceVars(desired: ServiceDesired, live: LiveState, option
 
     const state = classifyVar(rawValue);
     const allowedValues = constrained.allowedValues.map((allowedValue) => `"${allowedValue}"`).join(' or ');
-    const liveDescription =
-      state === 'absent'
-        ? 'not set on this service'
-        : state === 'placeholder'
-          ? 'an unfilled placeholder'
-          : 'set to an unsupported value (not printed)';
+    const resolveLiveDescription = () => {
+      if (state === 'absent') {
+        return 'not set on this service' as const;
+      }
+      if (state === 'placeholder') {
+        return 'an unfilled placeholder' as const;
+      }
+      return 'set to an unsupported value (not printed)' as const;
+    };
+    const liveDescription = resolveLiveDescription();
     changes.push({
       resource: 'env-var',
       summary: `${desired.name}: ${constrained.name} must be ${allowedValues}`,

@@ -1335,12 +1335,16 @@ describe('ClimbFilterSheet sub-pickers', () => {
     const onSelectionChange = vi.fn();
     const onDismiss = vi.fn();
     const rendered = renderFilterSheet({ onSelectionChange, onDismiss });
-    const label =
-      picker === 'setters'
-        ? 'mobile.filter.setters'
-        : picker === 'holds'
-          ? 'mobile.holdFilter.title'
-          : 'mobile.zoneFilter.title';
+    const resolveLabel = () => {
+      if (picker === 'setters') {
+        return 'mobile.filter.setters' as const;
+      }
+      if (picker === 'holds') {
+        return 'mobile.holdFilter.title' as const;
+      }
+      return 'mobile.zoneFilter.title' as const;
+    };
+    const label = resolveLabel();
     fireEvent.click(rendered.getByLabelText(label));
     rendered.rerender(<ClimbFilterSheet {...rendered.props} boardConfig={{ ...boardConfig, sizeId: 11 }} />);
     act(() => {

@@ -986,12 +986,18 @@ export function usePlaylistActivation({
         // and the fetch). Otherwise a full batch would read as `queueFull`.
         const excludedCount = skippedClimbUuid ? 1 : 0;
         // The append keeps the bare call: `'end'` is the provider's default.
-        const batchAppendedCount =
-          queueItems.length === 0
-            ? 0
-            : placement === 'next'
-              ? appendQueueItems(queueItems, { placement: 'next' })
-              : appendQueueItems(queueItems);
+        const resolveBatchAppendedCount = () => {
+          if (queueItems.length === 0) {
+            return 0 as const;
+          }
+          if (placement === 'next') {
+            return appendQueueItems(queueItems, {
+              placement: 'next',
+            });
+          }
+          return appendQueueItems(queueItems);
+        };
+        const batchAppendedCount = resolveBatchAppendedCount();
         // Walking this list's track, swipes would keep peeking the list from the
         // wall climb on, and the copies just placed at the head of Up next would
         // only play after the end card. Drop the track so swipes walk the queue,
@@ -1006,11 +1012,16 @@ export function usePlaylistActivation({
         }
         const listCount = queueItems.length + excludedCount;
         const appendedCount = batchAppendedCount + excludedCount;
-        trackQueued(
-          appendedCount === 0 ? 'queueFull' : appendedCount < listCount ? 'addedPartial' : 'added',
-          listCount,
-          appendedCount,
-        );
+        const resolveQueuePlaylistClimbs = () => {
+          if (appendedCount === 0) {
+            return 'queueFull' as const;
+          }
+          if (appendedCount < listCount) {
+            return 'addedPartial' as const;
+          }
+          return 'added' as const;
+        };
+        trackQueued(resolveQueuePlaylistClimbs(), listCount, appendedCount);
 
         // Nothing fit: the queue was already at the wire cap. That is an error
         // outcome with nothing to open, so it takes the toast, not the snackbar.

@@ -74,19 +74,19 @@ export function EmptyState(props: EmptyStateProps) {
 
   const { size, body, icon, style, maxContentWidth, titleVariant = 'headline' } = props;
   const widthCap = maxContentWidth == null ? undefined : { maxWidth: maxContentWidth };
+  const resolveStyle = () => {
+    if (widthCap) {
+      return [icon ? styles.titleAfterIcon : styles.centred, widthCap];
+    }
+    if (icon) {
+      return styles.titleAfterIcon;
+    }
+    return styles.centred;
+  };
   return (
     <View style={[size === 'screen' ? styles.screen : styles.section, style]} testID={testID}>
       {icon ? <Icon name={icon} size={size === 'screen' ? 40 : 32} color={systemColors.tertiaryLabel} /> : null}
-      <Text
-        variant={titleVariant}
-        style={
-          widthCap
-            ? [icon ? styles.titleAfterIcon : styles.centred, widthCap]
-            : icon
-              ? styles.titleAfterIcon
-              : styles.centred
-        }
-      >
+      <Text variant={titleVariant} style={resolveStyle()}>
         {title}
       </Text>
       {body ? (

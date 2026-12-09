@@ -57,8 +57,16 @@ export const PeriodComparisonCard = memo(function PeriodComparisonCard({
   // can round to a displayed "0%" while still showing a colored up-chevron,
   // which reads as a contradiction.
   const roundedPercent = sendsPercentChange == null ? 0 : Math.round(sendsPercentChange);
-  const deltaColor =
-    roundedPercent > 0 ? brandColors.success : roundedPercent < 0 ? brandColors.error : systemColors.secondaryLabel;
+  const resolveDeltaColor = () => {
+    if (roundedPercent > 0) {
+      return brandColors.success;
+    }
+    if (roundedPercent < 0) {
+      return brandColors.error;
+    }
+    return systemColors.secondaryLabel;
+  };
+  const deltaColor = resolveDeltaColor();
 
   return (
     <Card style={styles.card}>

@@ -155,13 +155,18 @@ export function CreateClimbScreen({
   // Counts only: no brush colours by grade, so the grade column is never read.
   const heatmapQuery = useHoldHeatmap(heatmapInput, heatmapSource, heatmapActive && !heatmapSourceResolving);
   const { data: activeBoard } = useActiveBoard();
-  const heatmapDownloadBoard =
-    activeBoard &&
-    activeBoard.boardType === board.boardName &&
-    activeBoard.layoutId === board.layoutId &&
-    activeBoard.sizeId === board.sizeId
-      ? activeBoard
-      : null;
+  const resolveHeatmapDownloadBoard = () => {
+    if (
+      activeBoard &&
+      activeBoard.boardType === board.boardName &&
+      activeBoard.layoutId === board.layoutId &&
+      activeBoard.sizeId === board.sizeId
+    ) {
+      return activeBoard;
+    }
+    return null;
+  };
+  const heatmapDownloadBoard = resolveHeatmapDownloadBoard();
   const { selectedBrush, setSelectedBrush } = controller;
   const toggleHeatmap = useCallback(() => {
     // Switching heat on with the eraser in hand would show nothing at all: pick
@@ -172,14 +177,19 @@ export function CreateClimbScreen({
     // Functional, so two taps before a re-render still land as on → off.
     setHeatmapActive((active) => !active);
   }, [heatmapActive, selectedBrush, setSelectedBrush]);
-  const heatmapStatus: CreateHeatmap['status'] =
-    heatmapSource === 'download' && !heatmapSourceResolving
-      ? 'download'
-      : heatmapQuery.isError
-        ? 'error'
-        : heatmapQuery.isUnavailable
-          ? 'unavailable'
-          : 'ready';
+  const resolveHeatmapStatus = (): CreateHeatmap['status'] => {
+    if (heatmapSource === 'download' && !heatmapSourceResolving) {
+      return 'download' as const;
+    }
+    if (heatmapQuery.isError) {
+      return 'error' as const;
+    }
+    if (heatmapQuery.isUnavailable) {
+      return 'unavailable' as const;
+    }
+    return 'ready' as const;
+  };
+  const heatmapStatus: CreateHeatmap['status'] = resolveHeatmapStatus();
   const heatmap = useMemo<CreateHeatmap>(
     () => ({
       active: heatmapActive,

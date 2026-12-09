@@ -175,16 +175,30 @@ function PickPutOnBoardBulb({
   // The player's own words for the press: Put on {board} where it moves to
   // another board at this gym. The hint says the player opens first. While
   // driving, the tap stops the drive, and the bulb says so.
-  const accessibilityLabel = driveCue
-    ? tSettings('ble.barControl.stopDrivingLabel')
-    : gymBoardName
-      ? t('playView.wallControl.putOnGymBoard', { board: gymBoardName })
-      : t('playView.wallControl.putOnBoard');
-  const accessibilityHint = driveCue
-    ? tSettings('ble.barControl.stopDrivingHint')
-    : gymBoardName
-      ? t('playView.wallControl.pickMoveToGymBoardHint', { board: gymBoardName })
-      : t('playView.wallControl.pickLightHint');
+  const resolveAccessibilityLabel = () => {
+    if (driveCue) {
+      return tSettings('ble.barControl.stopDrivingLabel');
+    }
+    if (gymBoardName) {
+      return t('playView.wallControl.putOnGymBoard', {
+        board: gymBoardName,
+      });
+    }
+    return t('playView.wallControl.putOnBoard');
+  };
+  const accessibilityLabel = resolveAccessibilityLabel();
+  const resolveAccessibilityHint = () => {
+    if (driveCue) {
+      return tSettings('ble.barControl.stopDrivingHint');
+    }
+    if (gymBoardName) {
+      return t('playView.wallControl.pickMoveToGymBoardHint', {
+        board: gymBoardName,
+      });
+    }
+    return t('playView.wallControl.pickLightHint');
+  };
+  const accessibilityHint = resolveAccessibilityHint();
   // The usual bulb speaks the board's connection; this one stands in its
   // place, so the connection is still heard on the bar.
   const connectionValue = getBoardConnectionLabel(tSettings, {

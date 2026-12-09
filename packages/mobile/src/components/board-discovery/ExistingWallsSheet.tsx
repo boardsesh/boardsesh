@@ -163,11 +163,23 @@ export const ExistingWallsSheet = memo(function ExistingWallsSheet({
     [busy, onUse],
   );
 
-  const title = choice
-    ? t('mobile.create.existingWalls.choiceTitle')
-    : gymName
-      ? t('mobile.create.existingWalls.title', { gym: gymName, count: wallCount, board: boardLabel })
-      : t('mobile.create.existingWalls.titleNoGym', { count: wallCount, board: boardLabel });
+  const resolveTitle = () => {
+    if (choice) {
+      return t('mobile.create.existingWalls.choiceTitle');
+    }
+    if (gymName) {
+      return t('mobile.create.existingWalls.title', {
+        gym: gymName,
+        count: wallCount,
+        board: boardLabel,
+      });
+    }
+    return t('mobile.create.existingWalls.titleNoGym', {
+      count: wallCount,
+      board: boardLabel,
+    });
+  };
+  const title = resolveTitle();
 
   const cells = useMemo(() => existingWallsSheetCells(shelves), [shelves]);
   const firstShelf = shelves[0];
@@ -338,6 +350,15 @@ export const ExistingWallsSheet = memo(function ExistingWallsSheet({
 /** A shelf's title, its own cell in the list. */
 const ShelfTitle = memo(function ShelfTitle({ shelf }: { shelf: ExistingWallShelfKey }) {
   const { t } = useTranslation('boards');
+  const resolveShelfTitle = () => {
+    if (shelf === 'same_setup') {
+      return t('mobile.findWall.sameSetup');
+    }
+    if (shelf === 'set_up_differently') {
+      return t('mobile.findWall.setUpDifferently');
+    }
+    return t('mobile.create.existingWalls.setupMismatch');
+  };
   return (
     <Text
       variant="subheadline"
@@ -346,11 +367,7 @@ const ShelfTitle = memo(function ShelfTitle({ shelf }: { shelf: ExistingWallShel
       accessibilityRole="header"
       testID={`existing-walls-shelf-${shelf}`}
     >
-      {shelf === 'same_setup'
-        ? t('mobile.findWall.sameSetup')
-        : shelf === 'set_up_differently'
-          ? t('mobile.findWall.setUpDifferently')
-          : t('mobile.create.existingWalls.setupMismatch')}
+      {resolveShelfTitle()}
     </Text>
   );
 });

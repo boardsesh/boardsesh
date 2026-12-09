@@ -310,11 +310,16 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
           response.end();
           return;
         }
-        const handling = request.url?.startsWith('/auth/native/oauth')
-          ? handleNativeAuthOAuth(request, response, instance === 0 ? nativeWriter : secondNativeWriter)
-          : request.url?.startsWith('/auth/native/register')
-            ? handleNativeAuthRegister(request, response, webWriter)
-            : handleCurrentStoreWebAuth(request, response, webWriter);
+        const resolveHandling = () => {
+          if (request.url?.startsWith('/auth/native/oauth')) {
+            return handleNativeAuthOAuth(request, response, instance === 0 ? nativeWriter : secondNativeWriter);
+          }
+          if (request.url?.startsWith('/auth/native/register')) {
+            return handleNativeAuthRegister(request, response, webWriter);
+          }
+          return handleCurrentStoreWebAuth(request, response, webWriter);
+        };
+        const handling = resolveHandling();
         activeHandlers.add(handling);
         void handling.then(
           () => {
@@ -923,16 +928,32 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
   it.each(['wrong-issuer', 'wrong-audience', 'expired', 'missing-exp', 'wrong-algorithm'] as const)(
     'rejects %s through actual JOSE with zero writes',
     async (kind) => {
-      const opts =
-        kind === 'wrong-issuer'
-          ? { issuer: 'https://invalid.example.test' }
-          : kind === 'wrong-audience'
-            ? { audience: 'unconfigured' }
-            : kind === 'expired'
-              ? { expiresAt: Math.floor(Date.now() / 1000) - 120 }
-              : kind === 'missing-exp'
-                ? { omitExpiry: true }
-                : { algorithm: 'HS256' as const };
+      const resolveOpts = () => {
+        if (kind === 'wrong-issuer') {
+          return {
+            issuer: 'https://invalid.example.test',
+          };
+        }
+        if (kind === 'wrong-audience') {
+          return {
+            audience: 'unconfigured',
+          };
+        }
+        if (kind === 'expired') {
+          return {
+            expiresAt: Math.floor(Date.now() / 1000) - 120,
+          };
+        }
+        if (kind === 'missing-exp') {
+          return {
+            omitExpiry: true,
+          };
+        }
+        return {
+          algorithm: 'HS256' as const,
+        };
+      };
+      const opts = resolveOpts();
       const token = await providers.sign(
         'google',
         { sub: randomUUID(), email: `${randomUUID()}@example.test`, email_verified: true },

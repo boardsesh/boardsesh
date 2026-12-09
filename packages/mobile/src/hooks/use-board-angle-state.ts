@@ -28,21 +28,32 @@ export function useBoardAngleState(
   const hasLayout = layoutId != null && layoutId > 0;
   const queryEnabled = requiresCatalog && enabled && hasLayout;
   const query = useAngles(boardName ?? '', layoutId ?? 0, queryEnabled);
-  const angles = useMemo(
-    () =>
-      requiresCatalog
-        ? normalizeBoardCatalogAngles(query.isSuccess && hasLayout ? (query.data ?? []).map(({ angle }) => angle) : [])
-        : bundledAngles
-          ? [...bundledAngles]
-          : boardName
-            ? (getBoardAngleOptions(boardName, false) ?? [])
-            : [],
-    [requiresCatalog, hasLayout, query.isSuccess, query.data, bundledAngles, boardName],
-  );
+  const angles = useMemo(() => {
+    if (requiresCatalog) {
+      return normalizeBoardCatalogAngles(
+        query.isSuccess && hasLayout ? (query.data ?? []).map(({ angle }) => angle) : [],
+      );
+    } else {
+      if (bundledAngles) {
+        return [...bundledAngles];
+      } else {
+        if (boardName) {
+          return getBoardAngleOptions(boardName, false) ?? [];
+        } else {
+          return [];
+        }
+      }
+    }
+  }, [requiresCatalog, hasLayout, query.isSuccess, query.data, bundledAngles, boardName]);
   const snapAngles = useMemo(() => getBoardAngleSnapOptions(boardName, angles), [boardName, angles]);
   const ready = angles.length > 0 && (!requiresCatalog || query.isSuccess);
   const loading = requiresCatalog && queryEnabled && (query.isPending || query.isFetching);
-  const fallbackAngle =
-    requiresCatalog && ready && currentAngle != null && !angles.includes(currentAngle) ? angles[0] : currentAngle;
+  const resolveFallbackAngle = () => {
+    if (requiresCatalog && ready && currentAngle != null && !angles.includes(currentAngle)) {
+      return angles[0];
+    }
+    return currentAngle;
+  };
+  const fallbackAngle = resolveFallbackAngle();
   return { angles, snapAngles, ready, loading, requiresCatalog, fallbackAngle };
 }

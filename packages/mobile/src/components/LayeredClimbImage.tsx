@@ -519,6 +519,17 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
     return <View style={[styles.stack, mirrored && styles.mirrored]} />;
   }
 
+  const resolveTransition = () => {
+    if (
+      suppressOverlayTransition ||
+      retainPreviousOverlayFor != null ||
+      retainDisplayedOverlayFor != null ||
+      awaitingOverlay
+    ) {
+      return 0 as const;
+    }
+    return 150 as const;
+  };
   return (
     <View style={[styles.stack, mirrored && styles.mirrored]}>
       {baseLayerStyle && backgroundPaths.length > 0 && (
@@ -620,14 +631,7 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
           // ...and instant while the stack is held back: the reveal is the
           // transition, and a fade starting at `onLoad` would put the bare
           // board on screen after all.
-          transition={
-            suppressOverlayTransition ||
-            retainPreviousOverlayFor != null ||
-            retainDisplayedOverlayFor != null ||
-            awaitingOverlay
-              ? 0
-              : 150
-          }
+          transition={resolveTransition()}
           // Overlay PNG is rasterized at the surface size (small for the
           // list/accessory, native for play) so no main-thread downscale
           // is needed — skip expo-image's resample.

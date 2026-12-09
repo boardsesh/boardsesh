@@ -153,9 +153,22 @@ export const sprayWallLedSetupMutations = {
       }
 
       const now = new Date();
+      const resolveSaveSprayWallLedSetup = () => {
+        if (controllerType != null) {
+          return {
+            controllerType,
+          };
+        }
+        if (controllerUrl != null) {
+          return {
+            controllerType: 'wled',
+          };
+        }
+        return {};
+      };
       const fields = {
         updatedAt: now,
-        ...(controllerType != null ? { controllerType } : controllerUrl != null ? { controllerType: 'wled' } : {}),
+        ...resolveSaveSprayWallLedSetup(),
         ...(controllerUrl != null ? { controllerUrl } : {}),
         ...(enabled != null ? { enabled } : {}),
         ...(brightness != null ? { brightness } : {}),

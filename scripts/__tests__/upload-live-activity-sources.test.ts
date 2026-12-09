@@ -221,12 +221,16 @@ describe('reviewed physical source release transport', () => {
     'rejects unsafe archive contents before extracting any frame: %s',
     async (failure) => {
       const root = temporary();
-      const contents =
-        failure === 'numeric-alias'
-          ? entries(['1.jpg', '01.jpg'])
-          : failure === 'gap'
-            ? entries(['00001.jpg', '00003.jpg'])
-            : entries();
+      const resolveContents = () => {
+        if (failure === 'numeric-alias') {
+          return entries(['1.jpg', '01.jpg']);
+        }
+        if (failure === 'gap') {
+          return entries(['00001.jpg', '00003.jpg']);
+        }
+        return entries();
+      };
+      const contents = resolveContents();
       if (failure === 'path') {
         contents.push({ name: '../escape.jpg', contents: 'no' });
       }

@@ -428,9 +428,17 @@ function rightToLeftDisplayOrder(name: string): string | null {
   if (strong === undefined || !RIGHT_TO_LEFT.test(strong)) {
     return null;
   }
-  const directions = characters.map((character) =>
-    RIGHT_TO_LEFT.test(character) ? 'R' : LETTER_OR_NUMBER.test(character) ? 'L' : 'N',
-  );
+  const directions = characters.map((character) => {
+    if (RIGHT_TO_LEFT.test(character)) {
+      return 'R';
+    } else {
+      if (LETTER_OR_NUMBER.test(character)) {
+        return 'L';
+      } else {
+        return 'N';
+      }
+    }
+  });
   // Neutrals between two left-to-right letters stay with them; any other takes the paragraph's direction.
   const resolved = directions.map((direction, index) => {
     if (direction !== 'N') {
@@ -748,7 +756,17 @@ function oneEditFrom(word: readonly string[], target: readonly string[]): boolea
     return false;
   }
   const distance = Array.from({ length: word.length + 1 }, (_, row) =>
-    Array.from({ length: target.length + 1 }, (_, column) => (row === 0 ? column : column === 0 ? row : 0)),
+    Array.from({ length: target.length + 1 }, (_, column) => {
+      if (row === 0) {
+        return column;
+      } else {
+        if (column === 0) {
+          return row;
+        } else {
+          return 0;
+        }
+      }
+    }),
   );
   for (let row = 1; row <= word.length; row += 1) {
     for (let column = 1; column <= target.length; column += 1) {

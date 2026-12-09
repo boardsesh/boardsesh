@@ -77,7 +77,16 @@ export function buildDiscoverLadder(input: DiscoverLadderInput): DiscoverLadder 
       });
     }
   }
-  const scopedCount = counts ? (width === 'layout' ? counts.layoutCount : counts.boardTypeCount) : countHere;
+  const resolveScopedCount = () => {
+    if (counts) {
+      if (width === 'layout') {
+        return counts.layoutCount;
+      }
+      return counts.boardTypeCount;
+    }
+    return countHere;
+  };
+  const scopedCount = resolveScopedCount();
   if (counts && counts.allBoardsCount > scopedCount) {
     widen.push({ target: 'all' });
   }

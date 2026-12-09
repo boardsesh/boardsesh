@@ -38,11 +38,20 @@ export async function reconcileSprayDetections(boss: PgBoss): Promise<void> {
     if (!expired && !invalid && !failed) {
       continue;
     }
+    const resolveError = () => {
+      if (invalid) {
+        return 'SOURCE_EXPIRED' as const;
+      }
+      if (expired) {
+        return 'QUEUE_EXPIRED' as const;
+      }
+      return 'DETECTION_FAILED' as const;
+    };
     await db
       .update(sprayWallDetections)
       .set({
         status: invalid ? 'cancelled' : 'failed',
-        error: invalid ? 'SOURCE_EXPIRED' : expired ? 'QUEUE_EXPIRED' : 'DETECTION_FAILED',
+        error: resolveError(),
         finishedAt: new Date(),
         attemptToken: null,
       })

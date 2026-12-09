@@ -87,7 +87,16 @@ function readStoredDismissals(stored: unknown): Map<number, HiddenWallClimb> {
   if (stored === null || typeof stored !== 'object' || !('version' in stored)) {
     return new Map();
   }
-  const readEntry = stored.version === 2 ? readHiddenClimb : stored.version === 1 ? readVersionOneEntry : null;
+  const resolveReadEntry = () => {
+    if (stored.version === 2) {
+      return readHiddenClimb;
+    }
+    if (stored.version === 1) {
+      return readVersionOneEntry;
+    }
+    return null;
+  };
+  const readEntry = resolveReadEntry();
   if (readEntry === null) {
     return new Map();
   }

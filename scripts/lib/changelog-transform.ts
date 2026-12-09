@@ -245,7 +245,15 @@ export function buildNativeReleases(tags: RawFingerprintTag[]): NativeRelease[] 
     if (first.date !== second.date) {
       return first.date < second.date ? 1 : -1;
     }
-    return first.sha < second.sha ? 1 : first.sha > second.sha ? -1 : 0;
+    if (first.sha < second.sha) {
+      return 1;
+    } else {
+      if (first.sha > second.sha) {
+        return -1;
+      } else {
+        return 0;
+      }
+    }
   });
 }
 
@@ -322,9 +330,17 @@ export function renderChangelogMarkdown(entries: ChangelogEntry[], nativeRelease
   }
 
   // Newest-first union of every date. ISO YYYY-MM-DD sorts lexicographically.
-  const allDates = [...new Set([...entriesByDate.keys(), ...releasesByDate.keys()])].sort((first, second) =>
-    first < second ? 1 : first > second ? -1 : 0,
-  );
+  const allDates = [...new Set([...entriesByDate.keys(), ...releasesByDate.keys()])].sort((first, second) => {
+    if (first < second) {
+      return 1;
+    } else {
+      if (first > second) {
+        return -1;
+      } else {
+        return 0;
+      }
+    }
+  });
 
   const sections = allDates.map((date) => {
     const blocks: string[] = [];

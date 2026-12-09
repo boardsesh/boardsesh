@@ -913,7 +913,17 @@ describe('Android App Links (verified intent filters)', () => {
     } as Parameters<typeof buildExpoConfig>[0]);
     return (config.android?.intentFilters ?? [])
       .filter((filter) => filter.autoVerify === true)
-      .flatMap((filter) => (Array.isArray(filter.data) ? filter.data : filter.data ? [filter.data] : []));
+      .flatMap((filter) => {
+        if (Array.isArray(filter.data)) {
+          return filter.data;
+        } else {
+          if (filter.data) {
+            return [filter.data];
+          } else {
+            return [];
+          }
+        }
+      });
   }
 
   it('claims one prefix per board with static climb links, and nothing else', () => {

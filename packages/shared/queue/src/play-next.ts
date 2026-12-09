@@ -189,8 +189,16 @@ export function planPlayNext(
   // arm needs the post-removal correction the helper (which places a NEW item)
   // must not apply. Change one and change the other; the orphan-current move
   // test pins them together.
-  const newIndex =
-    currentIndex === -1 ? firstUpNextIndex : existingIndex > currentIndex ? currentIndex + 1 : currentIndex;
+  const resolveNewIndex = () => {
+    if (currentIndex === -1) {
+      return firstUpNextIndex;
+    }
+    if (existingIndex > currentIndex) {
+      return currentIndex + 1;
+    }
+    return currentIndex;
+  };
+  const newIndex = resolveNewIndex();
   const { uuid, suggested } = queue[existingIndex];
 
   if (newIndex === existingIndex) {

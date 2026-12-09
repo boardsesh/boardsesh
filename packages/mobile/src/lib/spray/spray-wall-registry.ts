@@ -458,12 +458,16 @@ export function registerSprayWall(
   const renderSettings = sameLook(previousLook, nextLook) ? previousLook : nextLook;
   const sameWall = previous?.wallUuid === wall.wallUuid;
   const background = wall.background ?? (sameWall ? previous?.background : undefined);
-  const art =
-    wall.art !== undefined
-      ? wall.art
-      : sameWall && previous?.art && previous.art.versionId === wall.versionId
-        ? previous.art
-        : null;
+  const resolveArt = () => {
+    if (wall.art !== undefined) {
+      return wall.art;
+    }
+    if (sameWall && previous?.art && previous.art.versionId === wall.versionId) {
+      return previous.art;
+    }
+    return null;
+  };
+  const art = resolveArt();
   const { viewerAccess, archive: incomingArchive, ...registration } = wall;
   // A payload fetched under an account that has since changed. The wall itself
   // is still the wall (photo and holds do not depend on who is looking), so it

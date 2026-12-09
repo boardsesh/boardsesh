@@ -149,16 +149,30 @@ export function useGymBoardMenu({
   const removeFromGym = useCallback(
     async (board: UserBoard) => {
       const origin = boardOriginFor(board, viewerId);
+      const resolveMessage = () => {
+        if (origin === 'own') {
+          return t('gymBoards.removeBodyOwn', {
+            gym: gymName,
+          });
+        }
+        if (origin === 'synced') {
+          return t('gymBoards.removeBodySynced', {
+            gym: gymName,
+          });
+        }
+        if (origin === 'climber') {
+          return t('gymBoards.removeBodyOther', {
+            name: board.ownerDisplayName ?? '',
+            gym: gymName,
+          });
+        }
+        return t('gymBoards.removeBodyOtherHidden', {
+          gym: gymName,
+        });
+      };
       const confirmed = await confirm({
         title: t('gymBoards.removeTitle', { board: board.name, gym: gymName }),
-        message:
-          origin === 'own'
-            ? t('gymBoards.removeBodyOwn', { gym: gymName })
-            : origin === 'synced'
-              ? t('gymBoards.removeBodySynced', { gym: gymName })
-              : origin === 'climber'
-                ? t('gymBoards.removeBodyOther', { name: board.ownerDisplayName ?? '', gym: gymName })
-                : t('gymBoards.removeBodyOtherHidden', { gym: gymName }),
+        message: resolveMessage(),
         confirmLabel: t('gymBoards.removeConfirm'),
         cancelLabel: t('mobile.manage.cancel'),
       });
@@ -218,17 +232,28 @@ export function useGymBoardMenu({
     async (board: UserBoard) => {
       const origin = boardOriginFor(board, viewerId);
       const isSprayWall = board.boardType === 'spray';
+      const resolveMessage2 = () => {
+        if (isSprayWall) {
+          return t('mobile.manage.deleteWallMessage', {
+            name: board.name,
+          });
+        }
+        if (origin === 'own') {
+          return t('gymBoards.deleteBodyOwn');
+        }
+        if (origin === 'synced') {
+          return t('gymBoards.deleteBodySynced');
+        }
+        if (origin === 'climber') {
+          return t('gymBoards.deleteBodyOther', {
+            name: board.ownerDisplayName ?? '',
+          });
+        }
+        return t('gymBoards.deleteBodyOtherHidden');
+      };
       const confirmed = await confirm({
         title: isSprayWall ? t('mobile.manage.deleteWallTitle') : t('gymBoards.deleteTitle', { board: board.name }),
-        message: isSprayWall
-          ? t('mobile.manage.deleteWallMessage', { name: board.name })
-          : origin === 'own'
-            ? t('gymBoards.deleteBodyOwn')
-            : origin === 'synced'
-              ? t('gymBoards.deleteBodySynced')
-              : origin === 'climber'
-                ? t('gymBoards.deleteBodyOther', { name: board.ownerDisplayName ?? '' })
-                : t('gymBoards.deleteBodyOtherHidden'),
+        message: resolveMessage2(),
         confirmLabel: t('mobile.manage.deleteConfirm'),
         cancelLabel: t('mobile.manage.cancel'),
         destructive: true,

@@ -122,14 +122,16 @@ export function selectNotableAscent(
       }
       const difficulty = tick.difficulty ?? -Infinity;
       const bestDifficulty = best.tick.difficulty ?? -Infinity;
-      const better =
-        difficulty !== bestDifficulty
-          ? difficulty > bestDifficulty
-          : (tick.status === 'flash') !== (best.tick.status === 'flash')
-            ? tick.status === 'flash'
-            : tries !== best.tries
-              ? tries > best.tries
-              : byTime(tick, best.tick) > 0;
+      let better: boolean;
+      if (difficulty !== bestDifficulty) {
+        better = difficulty > bestDifficulty;
+      } else if ((tick.status === 'flash') !== (best.tick.status === 'flash')) {
+        better = tick.status === 'flash';
+      } else if (tries !== best.tries) {
+        better = tries > best.tries;
+      } else {
+        better = byTime(tick, best.tick) > 0;
+      }
       if (better) {
         best = { tick, tries };
       }
@@ -266,11 +268,16 @@ export function describeCardBoardConfig(
       const size = compactSize(details.size_name);
       const brandPrefix = new RegExp(`^${brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s+Board)?\\s*`, 'i');
       const remainder = layoutName.replace(brandPrefix, '').trim();
-      const model = !layoutName
-        ? ''
-        : remainder === layoutName || /^\d/.test(remainder) || remainder === ''
-          ? layoutName
-          : remainder;
+      const resolveModel = () => {
+        if (!layoutName) {
+          return '' as const;
+        }
+        if (remainder === layoutName || /^\d/.test(remainder) || remainder === '') {
+          return layoutName;
+        }
+        return remainder;
+      };
+      const model = resolveModel();
       const modelWithSize = [model, size].filter(Boolean).join(' ');
       if (model && model.toLowerCase().startsWith(brand.toLowerCase())) {
         lead = modelWithSize;

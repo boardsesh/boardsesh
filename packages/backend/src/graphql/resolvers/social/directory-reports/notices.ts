@@ -499,12 +499,19 @@ export async function enrichDirectoryNotices(targets: DirectoryNoticeHolder[], r
     const gym = gymId != null ? gymById.get(gymId) : undefined;
     const resolved = report && isDirectoryReportOutcome(report.status) ? report.status : null;
     const isResolvedNotice = holder.type === 'board_report_resolved' || holder.type === 'gym_report_resolved';
+    const resolveTargetKind = () => {
+      if (holder.entityType === 'gym' || holder.entityType === 'board') {
+        return holder.entityType;
+      }
+      if (board) {
+        return 'board' as const;
+      }
+      return 'gym' as const;
+    };
     holder.directoryNotice = {
       // A gym notice can name a board too (a claim at the gym your board is
       // listed at), so the notification's own entity decides when there is no report.
-      targetKind:
-        report?.targetKind ??
-        (holder.entityType === 'gym' || holder.entityType === 'board' ? holder.entityType : board ? 'board' : 'gym'),
+      targetKind: report?.targetKind ?? resolveTargetKind(),
       boardUuid: board?.uuid ?? null,
       boardName: board?.name ?? null,
       boardType: board?.boardType ?? null,

@@ -369,7 +369,16 @@ describe('aurora-user-sync', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string | URL | Request) => {
-        const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+        const resolveUrl = () => {
+          if (typeof input === 'string') {
+            return input;
+          }
+          if (input instanceof URL) {
+            return input.toString();
+          }
+          return input.url;
+        };
+        const url = resolveUrl();
         if (url.endsWith('/sessions')) {
           return new Response(JSON.stringify({ session: { token: 'aurora-session-token', user_id: AURORA_USER_ID } }), {
             status: 200,

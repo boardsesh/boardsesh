@@ -385,8 +385,16 @@ describe('family grade colour lift', () => {
     if (delta === 0) {
       return 0;
     }
-    const degrees =
-      max === red ? ((green - blue) / delta) % 6 : max === green ? (blue - red) / delta + 2 : (red - green) / delta + 4;
+    const resolveDegrees = () => {
+      if (max === red) {
+        return ((green - blue) / delta) % 6;
+      }
+      if (max === green) {
+        return (blue - red) / delta + 2;
+      }
+      return (red - green) / delta + 4;
+    };
+    const degrees = resolveDegrees();
     return (degrees * 60 + 360) % 360;
   }
 

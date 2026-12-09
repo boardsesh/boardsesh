@@ -167,21 +167,29 @@ function PickerStory({
     }),
     [width, onArtReadinessChange, renderStyle, STORY_BOARD, photo, dims, targets],
   );
-  const title =
-    kind === 'zone'
-      ? t('mobile.zoneFilter.title')
-      : kind === 'holds'
-        ? t('mobile.holdFilter.title')
-        : t('authors.title');
-  return (
-    <View style={{ flex: 1, paddingTop: insets.top }}>
-      <SheetTopBar
-        title={title}
-        leading={{ kind: 'close', onPress: noop, accessibilityLabel: t('mobile.filter.close') }}
-      />
-      {kind === 'holds' ? (
+  const resolveTitle = () => {
+    if (kind === 'zone') {
+      return t('mobile.zoneFilter.title');
+    }
+    if (kind === 'holds') {
+      return t('mobile.holdFilter.title');
+    }
+    return t('authors.title');
+  };
+  const title = resolveTitle();
+  const renderFilterPicker = () => {
+    if (kind === 'holds') {
+      return (
         <HoldFilterView
-          board={fixture.spray && !photo ? null : { ...board, holdsFilter, onHoldTap }}
+          board={
+            fixture.spray && !photo
+              ? null
+              : {
+                  ...board,
+                  holdsFilter,
+                  onHoldTap,
+                }
+          }
           picker={{
             holdStyleOverride: renderStyle.holds,
             boardName: STORY_BOARD.boardName,
@@ -191,39 +199,70 @@ function PickerStory({
             onApplyModeChange: setMode,
           }}
         />
-      ) : kind === 'zone' ? (
+      );
+    }
+    if (kind === 'zone') {
+      return (
         <ZoneFilterView
-          board={{ ...board, renderInTransform: renderZone }}
+          board={{
+            ...board,
+            renderInTransform: renderZone,
+          }}
           zoneActive={zoneBox !== null}
           zoneMode={zoneMode}
           modeOptions={[
-            { key: 'allHolds', label: t('mobile.zoneFilter.allHolds') },
-            { key: 'anyHold', label: t('mobile.zoneFilter.anyHold') },
+            {
+              key: 'allHolds',
+              label: t('mobile.zoneFilter.allHolds'),
+            },
+            {
+              key: 'anyHold',
+              label: t('mobile.zoneFilter.anyHold'),
+            },
           ]}
           onModeChange={setZoneMode}
           onClear={() => setZoneBox(null)}
           onEnable={() => setZoneBox(buildDefaultZone(dims))}
           bottomInset={insets.bottom}
         />
-      ) : (
-        <View style={{ flex: 1 }} onLayout={onReady}>
-          <SetterPickerList
-            setters={setters.filter((setter) => setter.setterUsername.includes(query.toLowerCase()))}
-            isLoading={false}
-            onSearchChange={setQuery}
-            searchPlaceholder={t('authors.searchPlaceholder')}
-            formatCount={(count) => t('authors.climbCount', { count })}
-            selected={selected}
-            onToggle={(name) =>
-              setSelected((previous) =>
-                previous.includes(name) ? previous.filter((item) => item !== name) : [...previous, name],
-              )
-            }
-            onClearAll={() => setSelected([])}
-            emptyLabel={t('authors.empty')}
-          />
-        </View>
-      )}
+      );
+    }
+    return (
+      <View
+        style={{
+          flex: 1,
+        }}
+        onLayout={onReady}
+      >
+        <SetterPickerList
+          setters={setters.filter((setter) => setter.setterUsername.includes(query.toLowerCase()))}
+          isLoading={false}
+          onSearchChange={setQuery}
+          searchPlaceholder={t('authors.searchPlaceholder')}
+          formatCount={(count) =>
+            t('authors.climbCount', {
+              count,
+            })
+          }
+          selected={selected}
+          onToggle={(name) =>
+            setSelected((previous) =>
+              previous.includes(name) ? previous.filter((item) => item !== name) : [...previous, name],
+            )
+          }
+          onClearAll={() => setSelected([])}
+          emptyLabel={t('authors.empty')}
+        />
+      </View>
+    );
+  };
+  return (
+    <View style={{ flex: 1, paddingTop: insets.top }}>
+      <SheetTopBar
+        title={title}
+        leading={{ kind: 'close', onPress: noop, accessibilityLabel: t('mobile.filter.close') }}
+      />
+      {renderFilterPicker()}
     </View>
   );
 }

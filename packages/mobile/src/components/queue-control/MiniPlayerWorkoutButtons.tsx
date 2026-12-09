@@ -75,13 +75,41 @@ export const MiniPlayerWorkoutButtons = memo(function MiniPlayerWorkoutButtons({
         const isFell = buttonId === 'fell';
         const saved = savedStatus !== null && (savedStatus === 'attempt') === isFell;
         const label = isFell ? t('playView.workoutOutcome.fell') : t('playView.workoutOutcome.sent');
-        const hint = isFell
-          ? held
-            ? t('playView.workoutOutcome.fellHintPrevious', { name: target.climb.name })
-            : t('playView.workoutOutcome.fellHint')
-          : held
-            ? t('playView.workoutOutcome.sentHintPrevious', { name: target.climb.name })
-            : t('playView.workoutOutcome.sentHint');
+        const resolveHint = () => {
+          if (isFell) {
+            if (held) {
+              return t('playView.workoutOutcome.fellHintPrevious', {
+                name: target.climb.name,
+              });
+            }
+            return t('playView.workoutOutcome.fellHint');
+          }
+          if (held) {
+            return t('playView.workoutOutcome.sentHintPrevious', {
+              name: target.climb.name,
+            });
+          }
+          return t('playView.workoutOutcome.sentHint');
+        };
+        const hint = resolveHint();
+        const resolveName = () => {
+          if (saved) {
+            return 'checkmark.circle.fill' as const;
+          }
+          if (isFell) {
+            return 'ascent.attempt' as const;
+          }
+          return 'tick' as const;
+        };
+        const resolveColor = () => {
+          if (saved) {
+            return brandColors.success;
+          }
+          if (isFell) {
+            return systemColors.label;
+          }
+          return brandColors.primary;
+        };
         return (
           <View
             key={buttonId}
@@ -100,12 +128,7 @@ export const MiniPlayerWorkoutButtons = memo(function MiniPlayerWorkoutButtons({
               accessibilityHint={hint}
               style={[styles.action, { width: slotWidth, height: slotWidth }]}
             >
-              <Icon
-                maxFontSizeMultiplier={1}
-                name={saved ? 'checkmark.circle.fill' : isFell ? 'ascent.attempt' : 'tick'}
-                size={24}
-                color={saved ? brandColors.success : isFell ? systemColors.label : brandColors.primary}
-              />
+              <Icon maxFontSizeMultiplier={1} name={resolveName()} size={24} color={resolveColor()} />
             </PressableSurface>
           </View>
         );

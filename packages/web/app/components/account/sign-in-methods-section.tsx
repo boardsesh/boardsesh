@@ -310,32 +310,56 @@ export default function SignInMethodsSection() {
           {shownProviders.map((provider) => {
             const method = linked(provider);
             const name = PROVIDER_NAMES[provider];
+            const renderProviderAction = () => {
+              if (method) {
+                return (
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    aria-label={t('signInMethods.disconnectProvider', {
+                      provider: name,
+                    })}
+                    disabled={pending || flow !== null || !method.canUnlink || !canConfirm}
+                    onClick={() =>
+                      void begin(
+                        {
+                          action: 'unlink',
+                          provider,
+                        },
+                        method.methodId,
+                      )
+                    }
+                  >
+                    {t('signInMethods.disconnect')}
+                  </Button>
+                );
+              }
+              if (methods.linking[provider]?.available) {
+                return (
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    disabled={pending || flow !== null || !canConfirm}
+                    onClick={() =>
+                      void begin({
+                        action: 'link',
+                        provider,
+                      })
+                    }
+                  >
+                    {t('signInMethods.connect', {
+                      provider: name,
+                    })}
+                  </Button>
+                );
+              }
+              return <Typography color="text.secondary">{t('signInMethods.notAvailableYet')}</Typography>;
+            };
             return (
               <Box key={provider}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
                   <Typography>{name}</Typography>
-                  {method ? (
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      aria-label={t('signInMethods.disconnectProvider', { provider: name })}
-                      disabled={pending || flow !== null || !method.canUnlink || !canConfirm}
-                      onClick={() => void begin({ action: 'unlink', provider }, method.methodId)}
-                    >
-                      {t('signInMethods.disconnect')}
-                    </Button>
-                  ) : methods.linking[provider]?.available ? (
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      disabled={pending || flow !== null || !canConfirm}
-                      onClick={() => void begin({ action: 'link', provider })}
-                    >
-                      {t('signInMethods.connect', { provider: name })}
-                    </Button>
-                  ) : (
-                    <Typography color="text.secondary">{t('signInMethods.notAvailableYet')}</Typography>
-                  )}
+                  {renderProviderAction()}
                 </Box>
                 {method && !method.canUnlink && (
                   <Typography variant="body2" color="text.secondary">

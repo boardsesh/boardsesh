@@ -139,11 +139,16 @@ function runGitCommand(args: string[]): string | null {
 }
 
 function resolveQaNotes(explicitPath: string | null): { contents: string | null; filePath: string | null } {
-  const resolvedPath = explicitPath
-    ? resolve(ROOT_DIR, explicitPath)
-    : existsSync(DEFAULT_QA_NOTES_PATH)
-      ? DEFAULT_QA_NOTES_PATH
-      : null;
+  const resolveQaNotesPath = () => {
+    if (explicitPath) {
+      return resolve(ROOT_DIR, explicitPath);
+    }
+    if (existsSync(DEFAULT_QA_NOTES_PATH)) {
+      return DEFAULT_QA_NOTES_PATH;
+    }
+    return null;
+  };
+  const resolvedPath = resolveQaNotesPath();
 
   if (!resolvedPath) {
     return { contents: null, filePath: null };

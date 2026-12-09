@@ -11,8 +11,17 @@ const BUNDLE_HASH = 'f'.repeat(64);
 const UPDATE_ID = '12345678-1234-1234-1234-123456789abc';
 const NOW = Date.parse('2026-11-22T00:00:00Z');
 
-const requestUrl = (input: RequestInfo | URL): string =>
-  input instanceof URL ? input.href : typeof input === 'string' ? input : input.url;
+const requestUrl = (input: RequestInfo | URL): string => {
+  if (input instanceof URL) {
+    return input.href;
+  } else {
+    if (typeof input === 'string') {
+      return input;
+    } else {
+      return input.url;
+    }
+  }
+};
 
 function fixture() {
   const bases = { version: 2, mainSha: MAIN_SHA, sourceBaseSha: MAIN_SHA, sourceBaseRef: 'main' };

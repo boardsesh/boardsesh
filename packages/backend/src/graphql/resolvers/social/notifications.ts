@@ -572,12 +572,12 @@ export const socialNotificationQueries = {
           }
         }
       } else if (threadTypes.includes(group.type)) {
-        const thread =
-          group.entityType === 'comment'
-            ? commentThreadMap.get(group.entityId)
-            : group.entityType
-              ? { entityType: group.entityType, entityId: group.entityId }
-              : undefined;
+        let thread: { entityType: string; entityId: string } | undefined;
+        if (group.entityType === 'comment') {
+          thread = commentThreadMap.get(group.entityId);
+        } else if (group.entityType) {
+          thread = { entityType: group.entityType, entityId: group.entityId };
+        }
         if (!thread) {
           continue;
         }

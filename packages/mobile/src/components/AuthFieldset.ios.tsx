@@ -141,6 +141,26 @@ function AuthField({ spec, index, isLast, registerFocus, onAdvance }: AuthFieldP
     ...(editable ? [] : [disabledModifier(true)]),
   ];
 
+  const renderFieldFeedback = () => {
+    if (spec.error) {
+      return <SwiftUIText modifiers={[foregroundStyle(systemColors.error)]}>{spec.error}</SwiftUIText>;
+    }
+    if (spec.hint) {
+      return (
+        <SwiftUIText
+          modifiers={[
+            foregroundStyle({
+              type: 'hierarchical',
+              style: 'secondary',
+            }),
+          ]}
+        >
+          {spec.hint}
+        </SwiftUIText>
+      );
+    }
+    return null;
+  };
   return (
     <VStack alignment="leading" spacing={4}>
       {spec.secureTextEntry ? (
@@ -160,13 +180,7 @@ function AuthField({ spec, index, isLast, registerFocus, onAdvance }: AuthFieldP
           modifiers={modifiers}
         />
       )}
-      {spec.error ? (
-        <SwiftUIText modifiers={[foregroundStyle(systemColors.error)]}>{spec.error}</SwiftUIText>
-      ) : spec.hint ? (
-        <SwiftUIText modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
-          {spec.hint}
-        </SwiftUIText>
-      ) : null}
+      {renderFieldFeedback()}
     </VStack>
   );
 }

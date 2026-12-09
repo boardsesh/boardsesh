@@ -410,6 +410,63 @@ export function BoardForm({
     AccessibilityInfo.announceForAccessibility(errorMessage);
   }, [errorMessage, submitting, submitAttempt]);
 
+  const renderBoardAngleControls = () => {
+    if (builder.angles.length > 0 && !isSprayWall) {
+      return (
+        <>
+          <SectionLabel>{t('mobile.custom.angle')}</SectionLabel>
+          {/* Teaching diagram: tilts the wall to the angle (+ degree readout),
+                reused from the play drawer. */}
+          <View style={styles.angleDiagram}>
+            <AngleBoardDiagram
+              angle={builder.angle}
+              size={140}
+              accessibilityLabel={t('mobile.create.anglePreview', {
+                angle: builder.angle,
+              })}
+            />
+          </View>
+          {/* Reuse the play-drawer angle picker for a consistent feel. */}
+          <AngleSlider angles={builder.angles} value={builder.angle} onChange={builder.setAngle} />
+          {/* Adjustability is a separate capability from the default angle, so
+                it's a toggle (matching the other settings rows), not a chip. */}
+          <SwitchRow
+            label={t('mobile.create.adjustable')}
+            value={builder.isAngleAdjustable}
+            onValueChange={builder.setIsAngleAdjustable}
+          />
+        </>
+      );
+    }
+    if (requiresCatalogAngles && builder.layoutId != null) {
+      return (
+        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.catalogStatusHint}>
+          {catalogAnglesLoading ? t('mobile.create.catalogAnglesLoading') : t('mobile.create.catalogAnglesUnavailable')}
+        </Text>
+      );
+    }
+    return null;
+  };
+  const renderSprayWallSections = () => {
+    if (isSprayWall) {
+      if (privacySettings?.enabled) {
+        return (
+          <>
+            {sprayBackgroundSection}
+            {sprayTrainingSection}
+          </>
+        );
+      }
+      return (
+        <>
+          <SprayWallVisibilityField builder={builder} />
+          {sprayTrainingSection}
+          {sprayBackgroundSection}
+        </>
+      );
+    }
+    return null;
+  };
   return (
     <KeyboardAvoidingView
       keyboardVerticalOffset={headerHeight}
@@ -623,35 +680,7 @@ export function BoardForm({
           />
         ) : null}
 
-        {builder.angles.length > 0 && !isSprayWall ? (
-          <>
-            <SectionLabel>{t('mobile.custom.angle')}</SectionLabel>
-            {/* Teaching diagram: tilts the wall to the angle (+ degree readout),
-                reused from the play drawer. */}
-            <View style={styles.angleDiagram}>
-              <AngleBoardDiagram
-                angle={builder.angle}
-                size={140}
-                accessibilityLabel={t('mobile.create.anglePreview', { angle: builder.angle })}
-              />
-            </View>
-            {/* Reuse the play-drawer angle picker for a consistent feel. */}
-            <AngleSlider angles={builder.angles} value={builder.angle} onChange={builder.setAngle} />
-            {/* Adjustability is a separate capability from the default angle, so
-                it's a toggle (matching the other settings rows), not a chip. */}
-            <SwitchRow
-              label={t('mobile.create.adjustable')}
-              value={builder.isAngleAdjustable}
-              onValueChange={builder.setIsAngleAdjustable}
-            />
-          </>
-        ) : requiresCatalogAngles && builder.layoutId != null ? (
-          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.catalogStatusHint}>
-            {catalogAnglesLoading
-              ? t('mobile.create.catalogAnglesLoading')
-              : t('mobile.create.catalogAnglesUnavailable')}
-          </Text>
-        ) : null}
+        {renderBoardAngleControls()}
 
         {builder.layoutId != null ? (
           <>
@@ -676,20 +705,7 @@ export function BoardForm({
                 so it stays next to that control in both modes. With the privacy
                 rollout on, the audience control is drawn after this block, and
                 the switch goes last here to sit directly above it. */}
-            {isSprayWall ? (
-              privacySettings?.enabled ? (
-                <>
-                  {sprayBackgroundSection}
-                  {sprayTrainingSection}
-                </>
-              ) : (
-                <>
-                  <SprayWallVisibilityField builder={builder} />
-                  {sprayTrainingSection}
-                  {sprayBackgroundSection}
-                </>
-              )
-            ) : null}
+            {renderSprayWallSections()}
           </>
         ) : null}
 

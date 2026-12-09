@@ -166,13 +166,16 @@ function AccountUserDataExportScreen({ userId }: { userId: string }) {
       if (!isAuthCredentialGenerationCurrent(credentialGeneration)) {
         return;
       }
-      setActionError(
-        error instanceof UserDataExportActionError && error.reason === 'offline'
-          ? 'offline'
-          : isGraphqlRateLimitedError(error)
-            ? 'rate_limited'
-            : 'request',
-      );
+      const resolveExportRequestError = () => {
+        if (error instanceof UserDataExportActionError && error.reason === 'offline') {
+          return 'offline' as const;
+        }
+        if (isGraphqlRateLimitedError(error)) {
+          return 'rate_limited' as const;
+        }
+        return 'request' as const;
+      };
+      setActionError(resolveExportRequestError());
     } finally {
       actionInFlight.current = false;
       setPreparingAction(false);
@@ -216,9 +219,16 @@ function AccountUserDataExportScreen({ userId }: { userId: string }) {
             return;
         }
       }
-      setActionError(
-        isGraphqlRateLimitedError(error) ? 'rate_limited' : Platform.OS === 'web' ? 'download' : 'native_download',
-      );
+      const resolveExportDownloadError = () => {
+        if (isGraphqlRateLimitedError(error)) {
+          return 'rate_limited' as const;
+        }
+        if (Platform.OS === 'web') {
+          return 'download' as const;
+        }
+        return 'native_download' as const;
+      };
+      setActionError(resolveExportDownloadError());
     } finally {
       actionInFlight.current = false;
     }

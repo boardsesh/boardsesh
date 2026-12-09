@@ -90,19 +90,20 @@ async function renderFrame(page: Page, frame: number, scene: StageScene): Promis
 }
 
 async function assertSafeText(page: Page): Promise<void> {
-  const overflow = await page.locator('[data-safe]:visible').evaluateAll(
-    (elements, safe) =>
-      elements.flatMap((element) => {
-        const bounds = element.getBoundingClientRect();
-        return bounds.left < safe.left ||
-          bounds.top < safe.top ||
-          bounds.right > 1080 - safe.right ||
-          bounds.bottom > 1920 - safe.bottom
-          ? [element.id]
-          : [];
-      }),
-    TUTORIAL_SAFE_AREA,
-  );
+  const overflow = await page.locator('[data-safe]:visible').evaluateAll((elements, safe) => {
+    return elements.flatMap((element) => {
+      const bounds = element.getBoundingClientRect();
+      if (
+        bounds.left < safe.left ||
+        bounds.top < safe.top ||
+        bounds.right > 1080 - safe.right ||
+        bounds.bottom > 1920 - safe.bottom
+      ) {
+        return [element.id];
+      }
+      return [];
+    });
+  }, TUTORIAL_SAFE_AREA);
   if (overflow.length) {
     throw new Error(`Reel safe area exceeded by: ${overflow.join(', ')}`);
   }

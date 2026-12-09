@@ -98,7 +98,16 @@ describe('NextAuth cookie fetch lock', () => {
     const executionOrder: string[] = [];
     let releaseSessionRead!: () => void;
     originalFetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const requestTarget = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const resolveRequestTarget = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.href;
+        }
+        return input.url;
+      };
+      const requestTarget = resolveRequestTarget();
       executionOrder.push(`${requestTarget}:start`);
       if (requestTarget === '/api/auth/session') {
         await new Promise<void>((resolve) => {
@@ -219,7 +228,16 @@ describe('NextAuth cookie fetch lock', () => {
     );
     vi.stubGlobal('navigator', { locks: { request: requestLock } });
     originalFetchMock.mockImplementation(async (input: RequestInfo | URL) => {
-      const requestTarget = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const resolveRequestTarget2 = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.href;
+        }
+        return input.url;
+      };
+      const requestTarget = resolveRequestTarget2();
       if (requestTarget === '/api/auth/session') {
         return new Response(JSON.stringify({ user: { id: 'user-1' }, authSessionId: 'login-1' }), { status: 200 });
       }

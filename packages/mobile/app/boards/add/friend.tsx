@@ -233,47 +233,72 @@ export default function AddBoardFriend() {
   const searching = trimmedSearch !== query;
   const showSpinner = cells.length === 0 && !viewerUnknown && (searching || (isPending && !offline.isBlocked));
 
-  const listEmpty = showSpinner ? (
-    <View style={styles.centerState}>
-      <ActivityIndicator size="small" />
-    </View>
-  ) : (isError || viewerUnknown) && emptyKind !== 'offline' ? (
-    <EmptyState
-      size="section"
-      title={t('mobile.friendBoards.loadFailed')}
-      actions={<Button title={t('mobile.findWall.retry')} variant="outlined" onPress={retry} />}
-      testID="friend-boards-failed"
-    />
-  ) : emptyKind === 'offline' ? (
-    <EmptyState
-      size="section"
-      title={t('mobile.friendBoards.offline')}
-      actions={<Button title={t('mobile.findWall.retry')} variant="outlined" onPress={retry} />}
-      testID="friend-boards-offline"
-    />
-  ) : emptyKind === 'no_match' ? (
-    <EmptyState size="section" title={t('mobile.friendBoards.noMatch', { query })} testID="friend-boards-no-match" />
-  ) : (
-    <EmptyState
-      size="section"
-      title={t('mobile.friendBoards.noBoardsTitle')}
-      body={t('mobile.friendBoards.noBoardsBody')}
-      actions={
-        <>
-          <Button title={t('mobile.friendBoards.findPeople')} onPress={findPeople} testID="friend-boards-find-people" />
-          {canShareProfile ? (
+  const resolveListEmpty = () => {
+    if (showSpinner) {
+      return (
+        <View style={styles.centerState}>
+          <ActivityIndicator size="small" />
+        </View>
+      );
+    }
+    if ((isError || viewerUnknown) && emptyKind !== 'offline') {
+      return (
+        <EmptyState
+          size="section"
+          title={t('mobile.friendBoards.loadFailed')}
+          actions={<Button title={t('mobile.findWall.retry')} variant="outlined" onPress={retry} />}
+          testID="friend-boards-failed"
+        />
+      );
+    }
+    if (emptyKind === 'offline') {
+      return (
+        <EmptyState
+          size="section"
+          title={t('mobile.friendBoards.offline')}
+          actions={<Button title={t('mobile.findWall.retry')} variant="outlined" onPress={retry} />}
+          testID="friend-boards-offline"
+        />
+      );
+    }
+    if (emptyKind === 'no_match') {
+      return (
+        <EmptyState
+          size="section"
+          title={t('mobile.friendBoards.noMatch', {
+            query,
+          })}
+          testID="friend-boards-no-match"
+        />
+      );
+    }
+    return (
+      <EmptyState
+        size="section"
+        title={t('mobile.friendBoards.noBoardsTitle')}
+        body={t('mobile.friendBoards.noBoardsBody')}
+        actions={
+          <>
             <Button
-              title={t('mobile.friendBoards.shareProfile')}
-              variant="text"
-              onPress={shareProfile}
-              testID="friend-boards-share-profile"
+              title={t('mobile.friendBoards.findPeople')}
+              onPress={findPeople}
+              testID="friend-boards-find-people"
             />
-          ) : null}
-        </>
-      }
-      testID="friend-boards-no-boards"
-    />
-  );
+            {canShareProfile ? (
+              <Button
+                title={t('mobile.friendBoards.shareProfile')}
+                variant="text"
+                onPress={shareProfile}
+                testID="friend-boards-share-profile"
+              />
+            ) : null}
+          </>
+        }
+        testID="friend-boards-no-boards"
+      />
+    );
+  };
+  const listEmpty = resolveListEmpty();
   // The empty placard carries both actions itself.
   const footerActions = emptyKind !== 'no_boards';
 

@@ -83,18 +83,35 @@ export function useRestTimerDisplay(): RestTimerDisplay {
   const remainingSeconds = hasTarget ? targetSeconds - elapsedSeconds : null;
   const leadSeconds = getRestTimerCountdownLeadSeconds(targetSeconds);
 
-  const phase: RestTimerPhase = !isRunning
-    ? 'paused'
-    : anchorMs === null
-      ? 'waiting'
-      : queueEnded
-        ? 'queueEnded'
-        : exceeded
-          ? 'exceeded'
-          : isRestTimerFinalCountdown(remainingSeconds, leadSeconds)
-            ? 'final'
-            : 'running';
+  const resolvePhase = (): RestTimerPhase => {
+    if (!isRunning) {
+      return 'paused' as const;
+    }
+    if (anchorMs === null) {
+      return 'waiting' as const;
+    }
+    if (queueEnded) {
+      return 'queueEnded' as const;
+    }
+    if (exceeded) {
+      return 'exceeded' as const;
+    }
+    if (isRestTimerFinalCountdown(remainingSeconds, leadSeconds)) {
+      return 'final' as const;
+    }
+    return 'running' as const;
+  };
+  const phase: RestTimerPhase = resolvePhase();
 
+  const resolveDisplayLabel = () => {
+    if (phase === 'waiting' && hasTarget) {
+      return formatRestTimerTarget(targetSeconds);
+    }
+    if (remainingSeconds !== null) {
+      return formatRestTimerSigned(remainingSeconds);
+    }
+    return formatRestTimerElapsed(elapsedSeconds);
+  };
   return {
     armed,
     isRunning,
@@ -104,12 +121,7 @@ export function useRestTimerDisplay(): RestTimerDisplay {
     remainingSeconds,
     // Waiting has nothing to count yet, so the number IS the target — a false
     // 0:00 would read as "your rest already started".
-    displayLabel:
-      phase === 'waiting' && hasTarget
-        ? formatRestTimerTarget(targetSeconds)
-        : remainingSeconds !== null
-          ? formatRestTimerSigned(remainingSeconds)
-          : formatRestTimerElapsed(elapsedSeconds),
+    displayLabel: resolveDisplayLabel(),
     targetLabel: hasTarget ? formatRestTimerTarget(targetSeconds) : null,
     listEnded: queueEnded && listEnded,
     leadSeconds,

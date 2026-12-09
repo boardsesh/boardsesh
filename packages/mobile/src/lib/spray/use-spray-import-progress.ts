@@ -39,12 +39,15 @@ export function useSprayImportProgress(boards: UserBoard[]) {
     staleTime: 0,
     refetchInterval: (current) => {
       const imports = current.state.data ?? boards.flatMap((board) => (board.sprayImport ? [board.sprayImport] : []));
-      return focused &&
+      if (
+        focused &&
         foreground &&
         !offline &&
         imports.some((progress) => progress.stage === 'queued' || progress.stage === 'running')
-        ? 5000
-        : false;
+      ) {
+        return 5000;
+      }
+      return false;
     },
     refetchIntervalInBackground: false,
   });

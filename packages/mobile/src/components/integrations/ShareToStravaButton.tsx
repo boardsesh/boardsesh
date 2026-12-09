@@ -113,15 +113,21 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
     }
   }, [exported?.externalActivityId, showToast, t]);
 
-  return (
-    <View style={styles.actions}>
-      {canView ? (
+  const renderStravaExportActions = () => {
+    if (canView) {
+      return (
         <Button title={t('summary.viewOnStrava')} variant="filled" tintColor={STRAVA_ORANGE} onPress={handleView} />
-      ) : succeeded ? (
+      );
+    }
+    if (succeeded) {
+      return (
         <Text variant="footnote" color={systemColors.secondaryLabel}>
           {t('summary.stravaAlreadyShared')}
         </Text>
-      ) : queued || sending ? (
+      );
+    }
+    if (queued || sending) {
+      return (
         <>
           <Button
             title={t('summary.sharingToStrava')}
@@ -138,11 +144,17 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
             disabled={exportQuery.isFetching}
           />
         </>
-      ) : uncertain ? (
+      );
+    }
+    if (uncertain) {
+      return (
         <Text variant="footnote" color={systemColors.secondaryLabel}>
           {t('summary.stravaUncertain')}
         </Text>
-      ) : strava?.connected ? (
+      );
+    }
+    if (strava?.connected) {
+      return (
         <>
           <Button
             title={t('summary.shareToStrava')}
@@ -157,7 +169,13 @@ function EnabledShareToStravaButton({ sessionId, pendingTicks = 0, offline = fal
             </Text>
           ) : null}
         </>
-      ) : null}
+      );
+    }
+    return null;
+  };
+  return (
+    <View style={styles.actions}>
+      {renderStravaExportActions()}
       {exportQuery.isError ? (
         <Button title={t('summary.stravaCheckStatus')} variant="text" onPress={() => void exportQuery.refetch()} />
       ) : null}

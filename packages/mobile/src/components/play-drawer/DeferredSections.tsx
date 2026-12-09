@@ -148,13 +148,21 @@ const SimilarClimbsPeekRequest = memo(function SimilarClimbsPeekRequest({
   const { data: similarClimbs, source, isResolvingSource } = useSimilarClimbs(scope, climbUuid, angle);
   const closestName = similarClimbs ? (rankBySizeCompatibility(similarClimbs, sizeId)[0]?.climb.name ?? null) : null;
   // No answer yet: no line at all, never a spinner.
-  const line = similarClimbs
-    ? closestName
-      ? t('mobile.similarClimbs.collapsedSummary', { name: closestName })
-      : t('mobile.similarClimbs.collapsedEmpty')
-    : source === 'download' && !isResolvingSource
-      ? t('mobile.similarClimbs.collapsedDownload')
-      : null;
+  const resolveLine = () => {
+    if (similarClimbs) {
+      if (closestName) {
+        return t('mobile.similarClimbs.collapsedSummary', {
+          name: closestName,
+        });
+      }
+      return t('mobile.similarClimbs.collapsedEmpty');
+    }
+    if (source === 'download' && !isResolvingSource) {
+      return t('mobile.similarClimbs.collapsedDownload');
+    }
+    return null;
+  };
+  const line = resolveLine();
   useEffect(() => {
     if (line !== null) {
       onAnswer({ climbUuid, angle, line });
@@ -290,13 +298,19 @@ export const DeferredSections = memo(function DeferredSections({
   const { data: followedAuthors, isError: followedAuthorsFailed } = useFollowedAuthorsSnapshot({
     loadWhenMissing: crewWanted && isAuthenticated && settled,
   });
-  const followState: 'none' | 'some' | 'unknown' | 'none-yet' = followedAuthors
-    ? followedAuthors.users.length > 0
-      ? 'some'
-      : 'none'
-    : followedAuthorsFailed
-      ? 'unknown'
-      : 'none-yet';
+  const resolveFollowState = (): 'none' | 'some' | 'unknown' | 'none-yet' => {
+    if (followedAuthors) {
+      if (followedAuthors.users.length > 0) {
+        return 'some' as const;
+      }
+      return 'none' as const;
+    }
+    if (followedAuthorsFailed) {
+      return 'unknown' as const;
+    }
+    return 'none-yet' as const;
+  };
+  const followState: 'none' | 'some' | 'unknown' | 'none-yet' = resolveFollowState();
   const { data: crewLogs } = useFollowingClimbLogs(boardName, climb.uuid, {
     enabled: crewWanted && isAuthenticated && settled && (followState === 'some' || followState === 'unknown'),
   });
@@ -377,18 +391,34 @@ export const DeferredSections = memo(function DeferredSections({
     const formatAngles = (angles: number[]) => angles.map((otherAngle) => `${otherAngle}°`).join(', ');
     // At most 2 angles inline, then collapse to a count so the one line stays
     // scannable. A send elsewhere is the achievement, so its clause leads.
-    const sentClause =
-      sentAngles.length === 0
-        ? null
-        : sentAngles.length <= 2
-          ? t('mobile.logbook.otherAnglesSent', { angles: formatAngles(sentAngles) })
-          : t('mobile.logbook.otherAnglesSentCount', { count: sentAngles.length });
-    const triedClause =
-      triedAngles.length === 0
-        ? null
-        : triedAngles.length <= 2
-          ? t('mobile.logbook.otherAnglesTried', { angles: formatAngles(triedAngles) })
-          : t('mobile.logbook.otherAnglesTriedCount', { count: triedAngles.length });
+    const resolveSentClause = () => {
+      if (sentAngles.length === 0) {
+        return null;
+      }
+      if (sentAngles.length <= 2) {
+        return t('mobile.logbook.otherAnglesSent', {
+          angles: formatAngles(sentAngles),
+        });
+      }
+      return t('mobile.logbook.otherAnglesSentCount', {
+        count: sentAngles.length,
+      });
+    };
+    const sentClause = resolveSentClause();
+    const resolveTriedClause = () => {
+      if (triedAngles.length === 0) {
+        return null;
+      }
+      if (triedAngles.length <= 2) {
+        return t('mobile.logbook.otherAnglesTried', {
+          angles: formatAngles(triedAngles),
+        });
+      }
+      return t('mobile.logbook.otherAnglesTriedCount', {
+        count: triedAngles.length,
+      });
+    };
+    const triedClause = resolveTriedClause();
     const clause = [sentClause, triedClause].filter(Boolean).join(' · ');
 
     return clause ? t('mobile.logbook.summaryWithOtherAngles', { body: lead, clause }) : lead;
@@ -444,11 +474,18 @@ export const DeferredSections = memo(function DeferredSections({
   // Beta Videos' collapsed line: how many there are, so an empty shelf is never
   // opened for nothing. Same hook and key as the shelf, which reads it on open.
   const { data: betaLinks } = useBetaLinks(boardName, climb.uuid, peekMayFetch('betaVideos') && !isOffline);
-  const betaVideosSummary = betaLinks
-    ? betaLinks.length > 0
-      ? t('mobile.betaVideos.videoCount', { count: betaLinks.length })
-      : t('mobile.betaVideos.collapsedEmpty')
-    : null;
+  const resolveBetaVideosSummary = () => {
+    if (betaLinks) {
+      if (betaLinks.length > 0) {
+        return t('mobile.betaVideos.videoCount', {
+          count: betaLinks.length,
+        });
+      }
+      return t('mobile.betaVideos.collapsedEmpty');
+    }
+    return null;
+  };
+  const betaVideosSummary = resolveBetaVideosSummary();
 
   // Similar climbs' collapsed line: the closest match by name.
   const [similarPeek, setSimilarPeek] = useState<SimilarClimbsPeek | null>(null);

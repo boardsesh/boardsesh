@@ -248,11 +248,16 @@ export function buildTimersModel(input: TimersModelInput): MoreFormModel {
     },
   ];
 
-  const autoAdvanceSubtitle = rest.autoAdvanceBlockedByCrew
-    ? t('mobile.settings.timers.autoAdvanceBlocked')
-    : hasLength
-      ? t('mobile.settings.timers.autoAdvanceHint')
-      : t('mobile.settings.timers.autoAdvanceNeedsLength');
+  const resolveAutoAdvanceSubtitle = () => {
+    if (rest.autoAdvanceBlockedByCrew) {
+      return t('mobile.settings.timers.autoAdvanceBlocked');
+    }
+    if (hasLength) {
+      return t('mobile.settings.timers.autoAdvanceHint');
+    }
+    return t('mobile.settings.timers.autoAdvanceNeedsLength');
+  };
+  const autoAdvanceSubtitle = resolveAutoAdvanceSubtitle();
 
   const cueRows: MoreRow[] = [
     {

@@ -340,12 +340,16 @@ export function parseUploadLease(
 ): UploadLease {
   const lease = object(input, 'Upload lease');
   const updateIdRaw = lease.updateId;
-  const updateId =
-    typeof updateIdRaw === 'number' && Number.isSafeInteger(updateIdRaw)
-      ? String(updateIdRaw)
-      : typeof updateIdRaw === 'string' && /^\d+$/.test(updateIdRaw)
-        ? updateIdRaw
-        : null;
+  const resolveUpdateId = () => {
+    if (typeof updateIdRaw === 'number' && Number.isSafeInteger(updateIdRaw)) {
+      return String(updateIdRaw);
+    }
+    if (typeof updateIdRaw === 'string' && /^\d+$/.test(updateIdRaw)) {
+      return updateIdRaw;
+    }
+    return null;
+  };
+  const updateId = resolveUpdateId();
   if (!updateId) {
     throw new Error('Upload lease has no valid updateId.');
   }

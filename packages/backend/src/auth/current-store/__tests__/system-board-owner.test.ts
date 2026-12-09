@@ -296,13 +296,24 @@ describe('fixed shared-board identity authority', () => {
   });
   it.each(['projection', 'normalizer', 'epoch'] as const)('rejects stale %s', async (field) => {
     await prepare();
+    const resolveStaleOwnerExpectation = () => {
+      if (field === 'projection') {
+        return {
+          expectedProjectionId: 'stale',
+        };
+      }
+      if (field === 'normalizer') {
+        return {
+          expectedNormalizerVersion: 'stale',
+        };
+      }
+      return {
+        expectedWriterEpoch: 2,
+      };
+    };
     authority = {
       ...authority,
-      ...(field === 'projection'
-        ? { expectedProjectionId: 'stale' }
-        : field === 'normalizer'
-          ? { expectedNormalizerVersion: 'stale' }
-          : { expectedWriterEpoch: 2 }),
+      ...resolveStaleOwnerExpectation(),
     };
     await expectUnchangedRejection();
   });

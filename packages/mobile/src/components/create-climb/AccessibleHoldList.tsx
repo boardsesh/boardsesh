@@ -24,16 +24,22 @@ const HoldRow = memo(function HoldRow({
 }: { hold: BoardHoldTarget; role: string } & Pick<Props, 'onPaint' | 'onChooseRole'>) {
   const { t } = useTranslation('climbs');
   const { systemColors } = useTheme();
-  const roleLabel =
-    role === 'STARTING'
-      ? t('mobile.create.brush.start')
-      : role === 'HAND'
-        ? t('mobile.create.brush.hand')
-        : role === 'FINISH'
-          ? t('mobile.create.brush.finish')
-          : role === 'FOOT'
-            ? t('mobile.create.brush.foot')
-            : t('mobile.boardAccessibility.unlit');
+  const resolveRoleLabel = () => {
+    if (role === 'STARTING') {
+      return t('mobile.create.brush.start');
+    }
+    if (role === 'HAND') {
+      return t('mobile.create.brush.hand');
+    }
+    if (role === 'FINISH') {
+      return t('mobile.create.brush.finish');
+    }
+    if (role === 'FOOT') {
+      return t('mobile.create.brush.foot');
+    }
+    return t('mobile.boardAccessibility.unlit');
+  };
+  const roleLabel = resolveRoleLabel();
   const paint = useCallback(() => onPaint(hold.id), [hold.id, onPaint]);
   const rowRef = useRef<NativeView>(null);
   const anchorRevision = useRef(0);

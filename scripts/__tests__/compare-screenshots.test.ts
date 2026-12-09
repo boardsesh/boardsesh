@@ -213,8 +213,12 @@ describe('compareScreenshotSets', () => {
     const candidate = directory('candidate');
     const rectangle =
       (left: number) =>
-      (x: number, y: number): number =>
-        x >= left && x < left + 20 && y >= 10 && y < 30 ? 255 : GREY;
+      (x: number, y: number): number => {
+        if (x >= left && x < left + 20 && y >= 10 && y < 30) {
+          return 255;
+        }
+        return GREY;
+      };
     await writePaintedPng(join(baseline, '01-discover.png'), 100, 100, rectangle(10));
     await writePaintedPng(join(candidate, '01-discover.png'), 100, 100, rectangle(15));
 

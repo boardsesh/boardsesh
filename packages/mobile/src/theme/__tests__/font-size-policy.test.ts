@@ -9,7 +9,15 @@ function componentFiles(directory: string): string[] {
       return [];
     }
     const path = join(directory, entry.name);
-    return entry.isDirectory() ? componentFiles(path) : entry.name.endsWith('.tsx') ? [path] : [];
+    if (entry.isDirectory()) {
+      return componentFiles(path);
+    } else {
+      if (entry.name.endsWith('.tsx')) {
+        return [path];
+      } else {
+        return [];
+      }
+    }
   });
 }
 it('mobile content and inputs resolve font sizes through theme tokens', () => {

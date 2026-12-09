@@ -84,8 +84,16 @@ type GymPageListItem = GymPageItem<DiscoveryBoardItem>;
 const keyExtractor = (item: GymPageListItem) => item.key;
 const getItemType = (item: GymPageListItem) => item.kind;
 
-const MAPS_PLATFORM: 'ios' | 'android' | 'web' =
-  Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+const resolveMAPS_PLATFORM = (): 'ios' | 'android' | 'web' => {
+  if (Platform.OS === 'ios') {
+    return 'ios' as const;
+  }
+  if (Platform.OS === 'android') {
+    return 'android' as const;
+  }
+  return 'web' as const;
+};
+const MAPS_PLATFORM: 'ios' | 'android' | 'web' = resolveMAPS_PLATFORM();
 
 /**
  * A gym's page in the app: who runs it, its boards, its details, and a way to
@@ -248,11 +256,16 @@ function GymPageContent({
     [boards, gym.name, activeBoard?.uuid, viewerId, gymLabelOptions, model.staffRole],
   );
   // Cached-roster placeholder rows are not the gym's list: the count waits for the server.
-  const boardsState: GymBoardsState = boardsQuery.isError
-    ? 'error'
-    : boardsQuery.isPending || boardsQuery.isPlaceholderData
-      ? 'loading'
-      : 'ready';
+  const resolveBoardsState = (): GymBoardsState => {
+    if (boardsQuery.isError) {
+      return 'error' as const;
+    }
+    if (boardsQuery.isPending || boardsQuery.isPlaceholderData) {
+      return 'loading' as const;
+    }
+    return 'ready' as const;
+  };
+  const boardsState: GymBoardsState = resolveBoardsState();
   const boardMenu = useGymBoardMenu({
     gymUuid: gym.uuid,
     gymName: gym.name,

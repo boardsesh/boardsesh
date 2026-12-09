@@ -62,13 +62,16 @@ export async function createNativeOAuthProviderFixture(options: { googleAudience
       if (!overrides.omitExpiry && (overrides.expiresAt !== undefined || payload.exp === undefined)) {
         token = token.setExpirationTime(overrides.expiresAt ?? '10m');
       }
-      return token.sign(
-        overrides.algorithm === 'HS256'
-          ? hmacKey
-          : overrides.wrongKey
-            ? wrongPair.privateKey
-            : pairs[provider].privateKey,
-      );
+      const resolveSigningKey = () => {
+        if (overrides.algorithm === 'HS256') {
+          return hmacKey;
+        }
+        if (overrides.wrongKey) {
+          return wrongPair.privateKey;
+        }
+        return pairs[provider].privateKey;
+      };
+      return token.sign(resolveSigningKey());
     },
     installFetch(allowedLoopbackOrigins: string[]) {
       if (restoreActive) {
@@ -95,8 +98,16 @@ export async function createNativeOAuthProviderFixture(options: { googleAudience
       const realFetch = globalThis.fetch;
       const replacement: typeof fetch = async (input, init) => {
         const address = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
-        const provider =
-          address.href === pinnedJwks.google ? 'google' : address.href === pinnedJwks.apple ? 'apple' : null;
+        const resolveProvider = () => {
+          if (address.href === pinnedJwks.google) {
+            return 'google' as const;
+          }
+          if (address.href === pinnedJwks.apple) {
+            return 'apple' as const;
+          }
+          return null;
+        };
+        const provider = resolveProvider();
         if (provider) {
           const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
           if (method.toUpperCase() !== 'GET') {

@@ -198,7 +198,16 @@ function setEngineSpeed(speed: number) {
 function pushEngineFrame(frame: string, isAnimatable: boolean = frame !== '') {
   mocks.playback.currentFrameString = frame;
   mocks.playback.isAnimatable = isAnimatable;
-  mocks.playback.frameCount = isAnimatable ? 3 : frame === '' ? 0 : 1;
+  const resolveExpectedFrameCount = () => {
+    if (isAnimatable) {
+      return 3 as const;
+    }
+    if (frame === '') {
+      return 0 as const;
+    }
+    return 1 as const;
+  };
+  mocks.playback.frameCount = resolveExpectedFrameCount();
 }
 
 /** Push a new current frame and rerender so the BLE effect re-evaluates. */

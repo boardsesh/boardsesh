@@ -82,13 +82,16 @@ export function buildPlayDrawerActionsContext({
     return action;
   };
   primary = primary.map(offered);
-  const secondary = (
-    layout.secondaryRow === 'confirm'
-      ? ['keepTheirs', 'putOnWall']
-      : layout.secondaryRow === 'workoutOutcome'
-        ? ['fell', 'sent']
-        : layout.secondaryRow.filter((action) => action !== 'spacer')
-  )
+  const resolveSecondary = () => {
+    if (layout.secondaryRow === 'confirm') {
+      return ['keepTheirs', 'putOnWall'];
+    }
+    if (layout.secondaryRow === 'workoutOutcome') {
+      return ['fell', 'sent'];
+    }
+    return layout.secondaryRow.filter((action) => action !== 'spacer');
+  };
+  const secondary = resolveSecondary()
     .map(offered)
     .filter((action): action is string => action !== null);
   const visible = [...(primaryVisible ? primary : []), ...(secondaryVisible ? secondary : [])].filter(

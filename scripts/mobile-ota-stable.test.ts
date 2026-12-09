@@ -366,7 +366,16 @@ describe('stable controller execution', () => {
       const statePath = join(root, 'state.json');
       options.save = () => saveState(statePath, options.state, '201');
       const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-        const url = new URL(input instanceof URL ? input.href : typeof input === 'string' ? input : input.url);
+        const resolveUrl = () => {
+          if (input instanceof URL) {
+            return input.href;
+          }
+          if (typeof input === 'string') {
+            return input;
+          }
+          return input.url;
+        };
+        const url = new URL(resolveUrl());
         const platform = (url.searchParams.get('platform') ?? new Headers(init.headers).get('expo-platform')) as
           | 'ios'
           | 'android';
@@ -404,13 +413,18 @@ describe('stable controller execution', () => {
       expect(options.state.active).toMatchObject({ updateIds: {} });
       expect(JSON.parse(readFileSync(join(root, 'rollout-receipt.json'), 'utf8')).updateIds).toEqual({});
       expect(
-        fetchMock.mock.calls.some(
-          ([input, init]) =>
-            init?.method === 'PUT' ||
-            (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).includes(
-              '/markUpdateAsUploaded/',
-            ),
-        ),
+        fetchMock.mock.calls.some(([input, init]) => {
+          const resolveRequestUrl = () => {
+            if (typeof input === 'string') {
+              return input;
+            }
+            if (input instanceof URL) {
+              return input.href;
+            }
+            return input.url;
+          };
+          return init?.method === 'PUT' || resolveRequestUrl().includes('/markUpdateAsUploaded/');
+        }),
       ).toBe(false);
       await abortStable(options);
       expect(options.state.active).toBeNull();
@@ -1046,18 +1060,34 @@ describe('stable controller execution', () => {
     });
     const androidControl = candidateFixture().receipt.baselineProductionUpdateIds.android;
     // The real shape: Android 2.6.0 still a Play draft, canary 0 devices, control 1. Judged by the real judgeCanary.
-    client.getUpdateHealth.mockImplementation(async (ids: string[]) =>
-      Object.fromEntries(
-        ids.map((id) => [
-          id,
-          id === nativeUUIDs.android
-            ? { devicesOnUpdate: 0, successfulDevices: 0, faultyDevices: 0 }
-            : id === androidControl
-              ? { devicesOnUpdate: 1, successfulDevices: 1, faultyDevices: 0 }
-              : { devicesOnUpdate: 20, successfulDevices: 20, faultyDevices: 0 },
-        ]),
-      ),
-    );
+    client.getUpdateHealth.mockImplementation(async (ids: string[]) => {
+      return Object.fromEntries(
+        ids.map((id) => {
+          const resolveFixtureDeviceHealth = () => {
+            if (id === nativeUUIDs.android) {
+              return {
+                devicesOnUpdate: 0,
+                successfulDevices: 0,
+                faultyDevices: 0,
+              };
+            }
+            if (id === androidControl) {
+              return {
+                devicesOnUpdate: 1,
+                successfulDevices: 1,
+                faultyDevices: 0,
+              };
+            }
+            return {
+              devicesOnUpdate: 20,
+              successfulDevices: 20,
+              faultyDevices: 0,
+            };
+          };
+          return [id, resolveFixtureDeviceHealth()];
+        }),
+      );
+    });
     client.getUpdateHealthHistory.mockImplementation(async (ids: string[]) => ({
       source: 'snapshots',
       latest: Object.fromEntries(ids.map((id) => [id, { updateIssues: 0, runtimeIssues: 0 }])),
@@ -1084,18 +1114,34 @@ describe('stable controller execution', () => {
     });
     const androidControl = candidateFixture().receipt.baselineProductionUpdateIds.android;
     // Same no-fleet shape as the finishing case (canary 0, control 1), so only the issue counters decide.
-    client.getUpdateHealth.mockImplementation(async (ids: string[]) =>
-      Object.fromEntries(
-        ids.map((id) => [
-          id,
-          id === nativeUUIDs.android
-            ? { devicesOnUpdate: 0, successfulDevices: 0, faultyDevices: 0 }
-            : id === androidControl
-              ? { devicesOnUpdate: 1, successfulDevices: 1, faultyDevices: 0 }
-              : { devicesOnUpdate: 20, successfulDevices: 20, faultyDevices: 0 },
-        ]),
-      ),
-    );
+    client.getUpdateHealth.mockImplementation(async (ids: string[]) => {
+      return Object.fromEntries(
+        ids.map((id) => {
+          const resolveFixtureControlHealth = () => {
+            if (id === nativeUUIDs.android) {
+              return {
+                devicesOnUpdate: 0,
+                successfulDevices: 0,
+                faultyDevices: 0,
+              };
+            }
+            if (id === androidControl) {
+              return {
+                devicesOnUpdate: 1,
+                successfulDevices: 1,
+                faultyDevices: 0,
+              };
+            }
+            return {
+              devicesOnUpdate: 20,
+              successfulDevices: 20,
+              faultyDevices: 0,
+            };
+          };
+          return [id, resolveFixtureControlHealth()];
+        }),
+      );
+    });
     client.getUpdateHealthHistory.mockImplementation(async (ids: string[]) => ({
       source,
       latest: Object.fromEntries(ids.map((id) => [id, { updateIssues, runtimeIssues: 0 }])),

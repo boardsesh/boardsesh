@@ -168,7 +168,15 @@ function bufferedResponse() {
     response,
     cookies() {
       const stored = headers.get('set-cookie');
-      return Array.isArray(stored) ? [...stored] : typeof stored === 'string' ? [stored] : [];
+      if (Array.isArray(stored)) {
+        return [...stored];
+      } else {
+        if (typeof stored === 'string') {
+          return [stored];
+        } else {
+          return [];
+        }
+      }
     },
     publish(target: ServerResponse, stripSession: boolean) {
       for (const [name, header] of headers) {

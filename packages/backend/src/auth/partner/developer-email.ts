@@ -273,11 +273,16 @@ export async function vouchPartnerDeveloperEmail(
   if (previous?.email === email && previous.verifiedAt) {
     return { alreadyVerified: true };
   }
-  const previousProof: PartnerDeveloperEmailPreviousProof = !previous
-    ? 'none'
-    : previous.email === email
-      ? 'requested'
-      : 'other_address';
+  const resolvePreviousProof = (): PartnerDeveloperEmailPreviousProof => {
+    if (!previous) {
+      return 'none' as const;
+    }
+    if (previous.email === email) {
+      return 'requested' as const;
+    }
+    return 'other_address' as const;
+  };
+  const previousProof: PartnerDeveloperEmailPreviousProof = resolvePreviousProof();
   const liveLink = Boolean(previous?.tokenHash && previous.expiresAt && previous.expiresAt > now);
   if (apply) {
     const proof = { email, tokenHash: null, expiresAt: null, verifiedAt: now };

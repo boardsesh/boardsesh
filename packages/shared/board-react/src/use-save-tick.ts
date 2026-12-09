@@ -162,15 +162,20 @@ export function useSaveTick(boardName: BoardName | null) {
         options.baseAscensionistCount != null && Number.isFinite(options.baseAscensionistCount)
           ? options.baseAscensionistCount
           : null;
-      const statsToken =
-        adapter.supportsClimbStatsOptimism === true &&
-        statsKey &&
-        isAscent &&
-        baseAscensionistCount != null &&
-        fetchedClimbUuids?.has(options.climbUuid) &&
-        !hasKnownPriorAscent
-          ? `${authEpoch}:${tempUuid}`
-          : null;
+      const resolveOnMutate = () => {
+        if (
+          adapter.supportsClimbStatsOptimism === true &&
+          statsKey &&
+          isAscent &&
+          baseAscensionistCount != null &&
+          fetchedClimbUuids?.has(options.climbUuid) &&
+          !hasKnownPriorAscent
+        ) {
+          return `${authEpoch}:${tempUuid}`;
+        }
+        return null;
+      };
+      const statsToken = resolveOnMutate();
       if (statsKey && statsToken && baseAscensionistCount != null) {
         beginOptimisticAscent(statsKey, statsToken, authEpoch, baseAscensionistCount);
       }

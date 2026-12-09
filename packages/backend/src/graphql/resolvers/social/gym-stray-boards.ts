@@ -171,11 +171,16 @@ export async function findStrayBoardCandidates(gym: GymRow, viewerUserId: string
       ),
     ),
   ];
-  const adminBoardScope = rolesGrantAdmin(viewerRoles)
-    ? sql`true`
-    : scopedAdminBoardTypes.length > 0
-      ? inArray(dbSchema.userBoards.boardType, scopedAdminBoardTypes)
-      : undefined;
+  const resolveAdminBoardScope = () => {
+    if (rolesGrantAdmin(viewerRoles)) {
+      return sql`true`;
+    }
+    if (scopedAdminBoardTypes.length > 0) {
+      return inArray(dbSchema.userBoards.boardType, scopedAdminBoardTypes);
+    }
+    return undefined;
+  };
+  const adminBoardScope = resolveAdminBoardScope();
   // Admin status never bypasses resource or location privacy, and does not
   // authorize moving a person's board off another gym's listing.
   const adminCandidateCondition = adminBoardScope

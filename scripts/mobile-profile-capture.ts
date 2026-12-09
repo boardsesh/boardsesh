@@ -41,7 +41,16 @@ export function physicalFootprintMiB(report: string): number | null {
   if (!match) {
     return null;
   }
-  return Number(match[1]) * (match[2] === 'G' ? 1024 : match[2] === 'K' ? 1 / 1024 : 1);
+  const resolveMemoryUnitFactor = () => {
+    if (match[2] === 'G') {
+      return 1024 as const;
+    }
+    if (match[2] === 'K') {
+      return 1 / 1024;
+    }
+    return 1 as const;
+  };
+  return Number(match[1]) * resolveMemoryUnitFactor();
 }
 export function usefulStartup(artifact: unknown, previousRunId: string | null): artifact is StartupArtifact {
   return hasUsefulStartupArtifact(artifact) && (artifact as StartupArtifact).runId !== previousRunId;

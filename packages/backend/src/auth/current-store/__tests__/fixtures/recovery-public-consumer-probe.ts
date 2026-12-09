@@ -392,14 +392,19 @@ process.once('message', (message: unknown) => {
       await consumer(input);
     }
   })().catch((error: unknown) => {
-    const code =
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      typeof error.code === 'string' &&
-      /^ERR_[A-Z_]+$/.test(error.code)
-        ? error.code
-        : 'fixture_failure';
+    const resolveCode = () => {
+      if (
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        typeof error.code === 'string' &&
+        /^ERR_[A-Z_]+$/.test(error.code)
+      ) {
+        return error.code;
+      }
+      return 'fixture_failure' as const;
+    };
+    const code = resolveCode();
     void finish({ kind: 'failure', ok: false, phase, code }, 1);
   });
 });

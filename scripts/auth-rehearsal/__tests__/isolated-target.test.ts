@@ -31,8 +31,26 @@ function fixture(extraMember = false) {
     }
     if (args[0] === 'run') {
       const name = args[args.indexOf('--name') + 1];
-      const service = name.includes('-postgres-') ? 'postgres' : name.includes('-redis-') ? 'redis' : 'runtime';
-      const id = (service === 'postgres' ? '1' : service === 'redis' ? '2' : '3').repeat(64);
+      const resolveService = () => {
+        if (name.includes('-postgres-')) {
+          return 'postgres' as const;
+        }
+        if (name.includes('-redis-')) {
+          return 'redis' as const;
+        }
+        return 'runtime' as const;
+      };
+      const service = resolveService();
+      const resolveId = () => {
+        if (service === 'postgres') {
+          return '1' as const;
+        }
+        if (service === 'redis') {
+          return '2' as const;
+        }
+        return '3' as const;
+      };
+      const id = resolveId().repeat(64);
       services.set(id, service);
       return id;
     }

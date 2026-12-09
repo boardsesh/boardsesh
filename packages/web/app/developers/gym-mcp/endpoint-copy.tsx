@@ -22,6 +22,15 @@ export default function EndpointCopy({ label, copy, copied, failed }: EndpointCo
     }
   }
 
+  const resolveCopyStatusMessage = () => {
+    if (status === 'copied') {
+      return copied;
+    }
+    if (status === 'failed') {
+      return failed;
+    }
+    return null;
+  };
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1.5 }}>
       <TextField
@@ -35,7 +44,7 @@ export default function EndpointCopy({ label, copy, copied, failed }: EndpointCo
         {copy}
       </Button>
       <Typography variant="body2" color="text.secondary" role="status">
-        {status === 'copied' ? copied : status === 'failed' ? failed : null}
+        {resolveCopyStatusMessage()}
       </Typography>
     </Box>
   );

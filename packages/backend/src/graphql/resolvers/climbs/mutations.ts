@@ -301,12 +301,17 @@ export const climbMutations = {
     const storedDescription = usesAuroraNoMatchDescription(boardType)
       ? withNoMatch(validated.description ?? '', false)
       : (validated.description ?? '');
-    const storedCharacteristics =
-      woodsShape ||
-      nextCharacteristics.length > 0 ||
-      (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(storedDescription))
-        ? nextCharacteristics
-        : null;
+    const resolveSaveClimb = () => {
+      if (
+        woodsShape ||
+        nextCharacteristics.length > 0 ||
+        (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(storedDescription))
+      ) {
+        return nextCharacteristics;
+      }
+      return null;
+    };
+    const storedCharacteristics = resolveSaveClimb();
 
     const now = new Date().toISOString();
     const publishedAt = validated.isDraft ? null : now;
@@ -1073,12 +1078,16 @@ export const climbMutations = {
       // description-derived no_match when there is no array yet) so writing an
       // explicit array for the first time carries the legacy flag forward instead
       // of quietly dropping it.
-      let nextCharacteristics =
-        existing.characteristics != null
-          ? [...existing.characteristics]
-          : usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(existing.description)
-            ? [CLIMB_CHARACTERISTICS.NO_MATCH as string]
-            : [];
+      const resolveUpdateClimb = () => {
+        if (existing.characteristics != null) {
+          return [...existing.characteristics];
+        }
+        if (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(existing.description)) {
+          return [CLIMB_CHARACTERISTICS.NO_MATCH as string];
+        }
+        return [];
+      };
+      let nextCharacteristics = resolveUpdateClimb();
       let characteristicsChanged = false;
       let nextDescription = existing.description ?? '';
 
@@ -1145,12 +1154,17 @@ export const climbMutations = {
       }
 
       // Woods persists `[]` where other boards persist NULL — see saveClimb.
-      const storedCharacteristics =
-        woodsSizeId !== undefined ||
-        nextCharacteristics.length > 0 ||
-        (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(nextDescription))
-          ? nextCharacteristics
-          : null;
+      const resolveUpdateClimb2 = () => {
+        if (
+          woodsSizeId !== undefined ||
+          nextCharacteristics.length > 0 ||
+          (usesAuroraNoMatchDescription(boardType) && isNoMatchClimb(nextDescription))
+        ) {
+          return nextCharacteristics;
+        }
+        return null;
+      };
+      const storedCharacteristics = resolveUpdateClimb2();
 
       // Both signatures are read off the row as it is and as it will be, not off
       // the request: the gate query computes its side from the stored columns, so

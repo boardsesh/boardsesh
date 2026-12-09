@@ -107,7 +107,16 @@ export function resolveTopBarActionLook(
   const filled = emphasised && !destructive && spec.prominentFilled && drawsShapes;
   // The brand colour is for the surface's main action (and red for a destructive
   // one); every other bar action is in the label colour.
-  const enabledColor = filled ? colors.onPrimary : emphasised || destructive ? accent : colors.label;
+  const resolveEnabledColor = () => {
+    if (filled) {
+      return colors.onPrimary;
+    }
+    if (emphasised || destructive) {
+      return accent;
+    }
+    return colors.label;
+  };
+  const enabledColor = resolveEnabledColor();
   const labelColor = disabled && spec.disabledInLabelColor && !filled ? colors.label : enabledColor;
   return {
     glyph: undefined,

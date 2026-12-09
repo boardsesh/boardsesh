@@ -71,6 +71,17 @@ export const issueNativeOAuthTransferToken = ({
   if (proof && (proof.userId !== userId || (authSessionId !== undefined && authSessionId !== proof.authSessionId))) {
     throw new Error('Transfer proof identity mismatch');
   }
+  const resolvePayload = () => {
+    if (accountCreation && authSessionId && attemptId && provider) {
+      return {
+        accountCreation,
+        authSessionId,
+        attemptId,
+        provider,
+      };
+    }
+    return {};
+  };
   const payload: NativeOAuthTransferPayload = {
     userId,
     nextPath: sanitizeNextPath(nextPath),
@@ -86,9 +97,7 @@ export const issueNativeOAuthTransferToken = ({
           ...(proof.requiresAccountCutoff ? { legacy_no_sid: true as const } : {}),
         }
       : {}),
-    ...(accountCreation && authSessionId && attemptId && provider
-      ? { accountCreation, authSessionId, attemptId, provider }
-      : {}),
+    ...resolvePayload(),
   };
 
   const encodedPayload = base64UrlEncode(JSON.stringify(payload));
@@ -201,15 +210,20 @@ export const verifyNativeOAuthTransferToken = (
     credentialProof = parsed.data;
   }
   const receipt = parseAccountCreationReceipt(payload.accountCreation);
-  const verifiedReceipt =
-    receipt?.userId === payload.userId &&
-    receipt.provider === payload.provider &&
-    typeof payload.authSessionId === 'string' &&
-    payload.authSessionId.length > 0 &&
-    typeof payload.attemptId === 'string' &&
-    /^[0-9a-f]{32}$/.test(payload.attemptId)
-      ? receipt
-      : undefined;
+  const resolveVerifiedReceipt = () => {
+    if (
+      receipt?.userId === payload.userId &&
+      receipt.provider === payload.provider &&
+      typeof payload.authSessionId === 'string' &&
+      payload.authSessionId.length > 0 &&
+      typeof payload.attemptId === 'string' &&
+      /^[0-9a-f]{32}$/.test(payload.attemptId)
+    ) {
+      return receipt;
+    }
+    return undefined;
+  };
+  const verifiedReceipt = resolveVerifiedReceipt();
   return {
     userId: payload.userId,
     nextPath: sanitizeNextPath(payload.nextPath),

@@ -75,22 +75,25 @@ export function usePlayOpeningLayout({
       if (width <= 0 || height <= 0) {
         return;
       }
-      setBoardContainerMeasurement((previous) =>
-        previous !== null &&
-        previous.layoutKey === openingLayoutKey &&
-        previous.viewportWidth === windowWidth &&
-        previous.viewportHeight === windowHeight &&
-        previous.width === width &&
-        previous.height === height
-          ? previous
-          : {
-              layoutKey: openingLayoutKey,
-              viewportWidth: windowWidth,
-              viewportHeight: windowHeight,
-              width,
-              height,
-            },
-      );
+      setBoardContainerMeasurement((previous) => {
+        if (
+          previous !== null &&
+          previous.layoutKey === openingLayoutKey &&
+          previous.viewportWidth === windowWidth &&
+          previous.viewportHeight === windowHeight &&
+          previous.width === width &&
+          previous.height === height
+        ) {
+          return previous;
+        }
+        return {
+          layoutKey: openingLayoutKey,
+          viewportWidth: windowWidth,
+          viewportHeight: windowHeight,
+          width,
+          height,
+        };
+      });
     },
     [openingLayoutKey, windowWidth, windowHeight],
   );

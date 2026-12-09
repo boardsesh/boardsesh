@@ -240,6 +240,51 @@ export function AppMenu(props: AppMenuProps) {
   const disabledColor = systemColors.tertiaryLabel as string;
   const headline = props.iconName == null ? props.headline : undefined;
 
+  const resolveAnchor = () => {
+    if (headline != null) {
+      return (
+        // The Material title-menu: the app bar's title over the active scope.
+        <>
+          <Text numberOfLines={1} variant="title2" color={labelColor}>
+            {headline}
+          </Text>
+          <Text numberOfLines={1} variant="subheadline" color={caretColor}>
+            {props.label}
+            {props.showCaret !== false ? ` ${CARET}` : ''}
+          </Text>
+        </>
+      );
+    }
+    if (props.iconName != null) {
+      return (
+        <Text
+          emphasized
+          style={[
+            styles.anchorLabel,
+            {
+              color: labelColor,
+            },
+          ]}
+        >
+          {anchorGlyphForIcon(props.iconName)}
+        </Text>
+      );
+    }
+    return (
+      <Text
+        emphasized
+        numberOfLines={1}
+        style={[
+          styles.anchorLabel,
+          {
+            color: labelColor,
+          },
+        ]}
+      >
+        {props.label}
+      </Text>
+    );
+  };
   const anchor =
     props.trigger === 'longPress' ? (
       <LongPressMenuAnchor enabled={hasRows} onOpen={openMenu} anchorRef={anchorRef}>
@@ -267,26 +312,7 @@ export function AppMenu(props: AppMenuProps) {
           style,
         ]}
       >
-        {headline != null ? (
-          // The Material title-menu: the app bar's title over the active scope.
-          <>
-            <Text numberOfLines={1} variant="title2" color={labelColor}>
-              {headline}
-            </Text>
-            <Text numberOfLines={1} variant="subheadline" color={caretColor}>
-              {props.label}
-              {props.showCaret !== false ? ` ${CARET}` : ''}
-            </Text>
-          </>
-        ) : props.iconName != null ? (
-          <Text emphasized style={[styles.anchorLabel, { color: labelColor }]}>
-            {anchorGlyphForIcon(props.iconName)}
-          </Text>
-        ) : (
-          <Text emphasized numberOfLines={1} style={[styles.anchorLabel, { color: labelColor }]}>
-            {props.label}
-          </Text>
-        )}
+        {resolveAnchor()}
         {props.iconName == null && headline == null && props.showCaret !== false ? (
           <Text emphasized style={[styles.caret, { color: caretColor }]}>{` ${CARET}`}</Text>
         ) : null}
@@ -320,29 +346,40 @@ export function AppMenu(props: AppMenuProps) {
       style={menuLeft === undefined ? undefined : { left: menuLeft }}
     >
       <View onLayout={visible ? onMenuLayout : undefined} {...menuBrowserProps}>
-        {resolved.map((action, index) => (
-          // Composite key: scope entries can share a display name (two gyms named
-          // the same), so the label alone isn't unique — pair it with the position.
-          <Fragment key={`${index}-${action.label}`}>
-            {/* A menu group divider. Not an item, so it takes no index. */}
-            {action.dividerBefore ? <Divider /> : null}
-            <Menu.Item
-              title={action.label}
-              leadingIcon={action.showCheck ? 'check' : undefined}
-              disabled={action.isDisabled}
-              titleStyle={{
-                color: action.isDisabled ? disabledColor : action.isDestructive ? (m3.error as string) : labelColor,
-              }}
-              onPress={() => {
-                if (!isMenuActionSelectable(resolved, index)) {
-                  return;
-                }
-                closeMenu();
-                onSelectIndex(index);
-              }}
-            />
-          </Fragment>
-        ))}
+        {resolved.map((action, index) => {
+          const resolveColor = () => {
+            if (action.isDisabled) {
+              return disabledColor;
+            }
+            if (action.isDestructive) {
+              return m3.error as string;
+            }
+            return labelColor;
+          };
+          return (
+            // Composite key: scope entries can share a display name (two gyms named
+            // the same), so the label alone isn't unique — pair it with the position.
+            <Fragment key={`${index}-${action.label}`}>
+              {/* A menu group divider. Not an item, so it takes no index. */}
+              {action.dividerBefore ? <Divider /> : null}
+              <Menu.Item
+                title={action.label}
+                leadingIcon={action.showCheck ? 'check' : undefined}
+                disabled={action.isDisabled}
+                titleStyle={{
+                  color: resolveColor(),
+                }}
+                onPress={() => {
+                  if (!isMenuActionSelectable(resolved, index)) {
+                    return;
+                  }
+                  closeMenu();
+                  onSelectIndex(index);
+                }}
+              />
+            </Fragment>
+          );
+        })}
       </View>
     </Menu>
   );

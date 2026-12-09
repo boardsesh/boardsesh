@@ -44,13 +44,42 @@ export default function EmbedLeaderboard({
 
   // Literal keys only (the i18n linter rejects t(variable)); 'day' is a
   // ROLLING 24 hours, so the copy says "Last 24 hours", never "Today".
-  const periodTitle =
-    period === 'day'
-      ? t('leaderboard.periodLast24h')
-      : period === 'week'
-        ? t('leaderboard.periodWeek')
-        : t('leaderboard.periodMonth');
+  const resolvePeriodTitle = () => {
+    if (period === 'day') {
+      return t('leaderboard.periodLast24h');
+    }
+    if (period === 'week') {
+      return t('leaderboard.periodWeek');
+    }
+    return t('leaderboard.periodMonth');
+  };
+  const periodTitle = resolvePeriodTitle();
 
+  const renderEmbedLeaderboard = () => {
+    if (showError) {
+      return (
+        <div className={styles.empty}>
+          <p className={styles.emptyTitle}>{t('embed.leaderboard.errorTitle')}</p>
+          <p className={styles.emptyBody}>{t('embed.leaderboard.errorBody')}</p>
+        </div>
+      );
+    }
+    if (showEmptyState) {
+      return (
+        <div className={styles.empty}>
+          <p className={styles.emptyTitle}>{t('leaderboard.emptyTitle')}</p>
+          <p className={styles.emptyBody}>{t('leaderboard.emptyBody')}</p>
+        </div>
+      );
+    }
+    return (
+      <ol className={styles.rows}>
+        {rows.map((row, index) => (
+          <LeaderboardRow key={row.key} rank={index + 1} row={row} />
+        ))}
+      </ol>
+    );
+  };
   return (
     <section className={styles.panel}>
       <header className={styles.header}>
@@ -58,23 +87,7 @@ export default function EmbedLeaderboard({
         <span className={styles.scope}>{scopeName ?? t('leaderboard.allBoards')}</span>
       </header>
 
-      {showError ? (
-        <div className={styles.empty}>
-          <p className={styles.emptyTitle}>{t('embed.leaderboard.errorTitle')}</p>
-          <p className={styles.emptyBody}>{t('embed.leaderboard.errorBody')}</p>
-        </div>
-      ) : showEmptyState ? (
-        <div className={styles.empty}>
-          <p className={styles.emptyTitle}>{t('leaderboard.emptyTitle')}</p>
-          <p className={styles.emptyBody}>{t('leaderboard.emptyBody')}</p>
-        </div>
-      ) : (
-        <ol className={styles.rows}>
-          {rows.map((row, index) => (
-            <LeaderboardRow key={row.key} rank={index + 1} row={row} />
-          ))}
-        </ol>
-      )}
+      {renderEmbedLeaderboard()}
 
       <footer className={styles.footer}>
         {updatedAtLabel !== null ? t('leaderboard.updatedAt', { time: updatedAtLabel }) : null}

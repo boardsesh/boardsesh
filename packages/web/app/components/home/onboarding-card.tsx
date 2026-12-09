@@ -107,25 +107,47 @@ export default function OnboardingCard({
 
   // A card that goes somewhere is an anchor, not a click handler on a div:
   // that is what makes it crawlable, middle-clickable and keyboard-reachable.
-  const action = external ? (
-    <CardActionArea
-      component="a"
-      href={href}
-      target={newTab ? '_blank' : undefined}
-      rel={newTab ? 'noopener noreferrer' : undefined}
-      sx={{ p: 0 }}
-    >
-      {cardBody}
-    </CardActionArea>
-  ) : href ? (
-    <CardActionArea component={LocaleLink} href={href} sx={{ p: 0 }}>
-      {cardBody}
-    </CardActionArea>
-  ) : (
-    <CardActionArea onClick={onClick} sx={{ p: 0 }}>
-      {cardBody}
-    </CardActionArea>
-  );
+  const resolveAction = () => {
+    if (external) {
+      return (
+        <CardActionArea
+          component="a"
+          href={href}
+          target={newTab ? '_blank' : undefined}
+          rel={newTab ? 'noopener noreferrer' : undefined}
+          sx={{
+            p: 0,
+          }}
+        >
+          {cardBody}
+        </CardActionArea>
+      );
+    }
+    if (href) {
+      return (
+        <CardActionArea
+          component={LocaleLink}
+          href={href}
+          sx={{
+            p: 0,
+          }}
+        >
+          {cardBody}
+        </CardActionArea>
+      );
+    }
+    return (
+      <CardActionArea
+        onClick={onClick}
+        sx={{
+          p: 0,
+        }}
+      >
+        {cardBody}
+      </CardActionArea>
+    );
+  };
+  const action = resolveAction();
 
   return (
     <Card

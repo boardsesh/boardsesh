@@ -62,7 +62,16 @@ function describeMonth(communityMonth: CommunityMonth): string {
     (climber) =>
       `${climber.rank}. ${climber.climberName === null ? '<anonymous>' : '<named>'} (${climber.sends} sends, ${climber.flashes} flashes, ${climber.sendDays} days)`,
   );
-  const state = communityMonth.namesRetired ? ' (names retired)' : communityMonth.complete ? '' : ' (partial)';
+  const resolveState = () => {
+    if (communityMonth.namesRetired) {
+      return ' (names retired)' as const;
+    }
+    if (communityMonth.complete) {
+      return '' as const;
+    }
+    return ' (partial)' as const;
+  };
+  const state = resolveState();
   return `${communityMonth.month}${state}: ${JSON.stringify(communityMonth.summary)}; gyms: ${gyms.join('; ') || 'none'}; climbers: ${climbers.join('; ') || 'none'}`;
 }
 

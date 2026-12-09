@@ -130,11 +130,16 @@ export function classifyWithdrawnClimbs(listed: ListedClimb[], index: CatalogPro
     if (index.liveUuids.has(climb.uuid)) {
       continue;
     }
-    const reason: WithdrawnReason = index.withdrawnUuids.has(climb.uuid)
-      ? 'withdrawn-upstream'
-      : index.vanishedUuids.has(climb.uuid)
-        ? 'vanished-from-capture'
-        : 'no-catalog-alias';
+    const resolveReason = (): WithdrawnReason => {
+      if (index.withdrawnUuids.has(climb.uuid)) {
+        return 'withdrawn-upstream' as const;
+      }
+      if (index.vanishedUuids.has(climb.uuid)) {
+        return 'vanished-from-capture' as const;
+      }
+      return 'no-catalog-alias' as const;
+    };
+    const reason: WithdrawnReason = resolveReason();
     classified.push({ ...climb, reason });
   }
   return classified;

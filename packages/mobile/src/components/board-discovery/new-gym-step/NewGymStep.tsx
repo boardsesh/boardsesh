@@ -462,7 +462,17 @@ export function NewGymStep({
   }, []);
   // The towns it suggests are the first rows, right under the map.
   const onSearchFocusChange = useCallback((focused: boolean) => {
-    setRowsField((current) => (focused ? 'search' : current === 'search' ? null : current));
+    setRowsField((current) => {
+      if (focused) {
+        return 'search';
+      } else {
+        if (current === 'search') {
+          return null;
+        } else {
+          return current;
+        }
+      }
+    });
     if (focused) {
       listRef.current?.scrollToTop();
     }
@@ -484,7 +494,17 @@ export function NewGymStep({
     setAddress(text);
   }, []);
   const onAddressFocusChange = useCallback((focused: boolean) => {
-    setRowsField((current) => (focused ? 'address' : current === 'address' ? null : current));
+    setRowsField((current) => {
+      if (focused) {
+        return 'address';
+      } else {
+        if (current === 'address') {
+          return null;
+        } else {
+          return current;
+        }
+      }
+    });
     if (!focused) {
       return;
     }

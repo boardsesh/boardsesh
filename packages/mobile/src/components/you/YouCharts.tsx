@@ -112,7 +112,16 @@ function fitBars(width: number, count: number, minBar = 3): { barWidth: number; 
   if (count <= 0 || width <= 0) {
     return { barWidth: minBar, spacing: 2 };
   }
-  const spacing = count > 26 ? 2 : count > 12 ? 4 : 8;
+  const resolveSpacing = () => {
+    if (count > 26) {
+      return 2 as const;
+    }
+    if (count > 12) {
+      return 4 as const;
+    }
+    return 8 as const;
+  };
+  const spacing = resolveSpacing();
   const available = width - CHART_INITIAL_SPACING - spacing * (count - 1);
   const barWidth = Math.max(minBar, Math.floor(available / count));
   return { barWidth, spacing };
@@ -236,6 +245,25 @@ function ChartFrame({ height, loading, emptyLabel, isEmpty, zoomable, onWidthCha
 
   const isZoomed = zoomScale > MIN_ZOOM_SCALE + 0.01;
 
+  const renderChartLoadState = () => {
+    if (loading) {
+      return <ActivityIndicator size="small" color={chartColors.secondaryLabel} />;
+    }
+    if (isEmpty) {
+      return (
+        <View style={styles.emptyState} accessibilityRole="image" accessibilityLabel={emptyLabel}>
+          <Icon name="chart.bar" size={22} color={systemColors.tertiaryLabel} />
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            {emptyLabel}
+          </Text>
+        </View>
+      );
+    }
+    if (width > 0) {
+      return children(width, zoomScale, canZoom && isZoomed);
+    }
+    return null;
+  };
   return (
     <View
       style={[styles.frame, { height }]}
@@ -248,18 +276,7 @@ function ChartFrame({ height, loading, emptyLabel, isEmpty, zoomable, onWidthCha
       onResponderTerminate={endPinch}
       onResponderTerminationRequest={shouldReleaseResponder}
     >
-      {loading ? (
-        <ActivityIndicator size="small" color={chartColors.secondaryLabel} />
-      ) : isEmpty ? (
-        <View style={styles.emptyState} accessibilityRole="image" accessibilityLabel={emptyLabel}>
-          <Icon name="chart.bar" size={22} color={systemColors.tertiaryLabel} />
-          <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {emptyLabel}
-          </Text>
-        </View>
-      ) : width > 0 ? (
-        children(width, zoomScale, canZoom && isZoomed)
-      ) : null}
+      {renderChartLoadState()}
       {canZoom && isZoomed ? (
         <PressableSurface
           onPress={resetZoom}

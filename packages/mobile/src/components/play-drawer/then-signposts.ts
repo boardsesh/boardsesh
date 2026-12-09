@@ -138,9 +138,9 @@ export function resolvePreviewNoteOnLine({
   /** The climb is drawn on a board the climber isn't at (#8510): that caption outranks the note. */
   otherBoardCaption?: string | null;
 }): string | null {
-  return busyWallUp || letsGoCaption !== null || crewPutUpCaption !== null || otherBoardCaption !== null
-    ? null
-    : previewNote;
+  const hasHigherPriorityCaption =
+    busyWallUp || letsGoCaption !== null || crewPutUpCaption !== null || otherBoardCaption !== null;
+  return hasHigherPriorityCaption ? null : previewNote;
 }
 
 /** What the step did to the walk, for `Queue Navigation`'s `track`, `from`, `upNextBucket` and `crossed`. */

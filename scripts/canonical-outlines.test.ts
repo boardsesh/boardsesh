@@ -23,8 +23,16 @@ function discPlane(width: number, height: number, discs: Array<{ x: number; y: n
       let best = 0;
       for (const disc of discs) {
         const distance = Math.hypot(x - disc.x, y - disc.y);
-        const value =
-          distance <= disc.r ? 255 : distance >= disc.r + 2 ? 0 : Math.round(255 * (1 - (distance - disc.r) / 2));
+        const resolveValue = () => {
+          if (distance <= disc.r) {
+            return 255 as const;
+          }
+          if (distance >= disc.r + 2) {
+            return 0 as const;
+          }
+          return Math.round(255 * (1 - (distance - disc.r) / 2));
+        };
+        const value = resolveValue();
         if (value > best) {
           best = value;
         }

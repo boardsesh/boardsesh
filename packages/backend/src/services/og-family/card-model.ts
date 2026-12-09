@@ -835,7 +835,16 @@ function recapAside(recap: SessionRecapRead): OgFamilyCardContent['aside'] {
   if (!title) {
     return undefined;
   }
-  const statusWord = featured.status === 'flash' ? 'Flashed' : featured.status === 'send' ? 'Sent' : null;
+  const resolveStatusWord = () => {
+    if (featured.status === 'flash') {
+      return 'Flashed' as const;
+    }
+    if (featured.status === 'send') {
+      return 'Sent' as const;
+    }
+    return null;
+  };
+  const statusWord = resolveStatusWord();
   // On a solo card "by Name" would only repeat the headline.
   const credit =
     participants.length > 1 && featured.climberName

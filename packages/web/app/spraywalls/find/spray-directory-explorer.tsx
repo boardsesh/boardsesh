@@ -98,11 +98,16 @@ export default function SprayDirectoryExplorer({
     },
   });
 
-  const shownWalls = nearMeActive
-    ? nearby.isError || nearby.isFetching
-      ? NO_WALLS
-      : (nearby.data?.boards ?? NO_WALLS)
-    : walls;
+  const resolveShownWalls = () => {
+    if (nearMeActive) {
+      if (nearby.isError || nearby.isFetching) {
+        return NO_WALLS;
+      }
+      return nearby.data?.boards ?? NO_WALLS;
+    }
+    return walls;
+  };
+  const shownWalls = resolveShownWalls();
   const pins = useMemo(() => sprayDirectoryPins(shownWalls), [shownWalls]);
   const clusterLabel = useCallback((count: number) => t('sprayDirectory.results', { count }), [t]);
   const mapLabels = useMemo(
@@ -132,6 +137,67 @@ export default function SprayDirectoryExplorer({
     window.history.replaceState(window.history.state, '', nextUrl);
   };
 
+  const resolveNearbyFallbackMessage = () => {
+    if (fallbackReason === 'denied') {
+      return gyms('nearMe.deniedBody');
+    }
+    if (fallbackReason === 'unsupported') {
+      return gyms('nearMe.unsupportedBody');
+    }
+    return gyms('nearMe.unavailableBody');
+  };
+  const renderNearbyRequestState = () => {
+    if (nearby.isFetching) {
+      return <CircularProgress size={24} aria-label={t('sprayDirectory.nearbyTitle')} />;
+    }
+    if (nearby.isError) {
+      return (
+        <Alert
+          severity="warning"
+          action={<Button onClick={() => void nearby.refetch()}>{t('sprayDirectory.retry')}</Button>}
+        >
+          {t('sprayDirectory.errorBody')}
+        </Alert>
+      );
+    }
+    if (nearby.data?.boards.length === 0) {
+      return <Typography>{t('sprayDirectory.nearbyEmpty')}</Typography>;
+    }
+    return null;
+  };
+  const renderDirectoryResults = () => {
+    if (nearMeActive) {
+      if (!nearby.isFetching && !nearby.isError && nearby.data) {
+        return (
+          <>
+            <Typography
+              component="h2"
+              variant="h6"
+              sx={{
+                mb: 2,
+              }}
+            >
+              {t('sprayDirectory.nearbyCount', {
+                count: nearby.data.totalCount,
+                radius: radiusKm,
+              })}
+            </Typography>
+            {nearby.data.hasMore && (
+              <Typography variant="body2">
+                {t('sprayDirectory.nearbyCapped', {
+                  shown: nearby.data.boards.length,
+                  total: nearby.data.totalCount,
+                })}
+              </Typography>
+            )}
+            <SprayDirectoryRows walls={nearby.data.boards} locale={locale} />
+          </>
+        );
+      }
+      return null;
+    }
+    return children;
+  };
   return (
     <>
       <GymPlaceSearch
@@ -184,11 +250,7 @@ export default function SprayDirectoryExplorer({
       {nearMe && location.loading && <CircularProgress size={24} aria-label={gyms('nearMe.locating')} />}
       {nearMe && fallbackReason && (
         <Alert severity="info" sx={{ mb: 2 }}>
-          {fallbackReason === 'denied'
-            ? gyms('nearMe.deniedBody')
-            : fallbackReason === 'unsupported'
-              ? gyms('nearMe.unsupportedBody')
-              : gyms('nearMe.unavailableBody')}
+          {resolveNearbyFallbackMessage()}
         </Alert>
       )}
       {(nearMeActive || selectedArea) && (
@@ -235,18 +297,7 @@ export default function SprayDirectoryExplorer({
 
       {nearMeActive && (
         <Box aria-live="polite" sx={{ mb: 2 }}>
-          {nearby.isFetching ? (
-            <CircularProgress size={24} aria-label={t('sprayDirectory.nearbyTitle')} />
-          ) : nearby.isError ? (
-            <Alert
-              severity="warning"
-              action={<Button onClick={() => void nearby.refetch()}>{t('sprayDirectory.retry')}</Button>}
-            >
-              {t('sprayDirectory.errorBody')}
-            </Alert>
-          ) : nearby.data?.boards.length === 0 ? (
-            <Typography>{t('sprayDirectory.nearbyEmpty')}</Typography>
-          ) : null}
+          {renderNearbyRequestState()}
         </Box>
       )}
       <Box
@@ -262,26 +313,7 @@ export default function SprayDirectoryExplorer({
           sx={{ minWidth: 0, display: mapOpen ? 'none' : 'block', [WIDE_LAYOUT]: { display: 'block' } }}
           aria-live="polite"
         >
-          {nearMeActive ? (
-            !nearby.isFetching && !nearby.isError && nearby.data ? (
-              <>
-                <Typography component="h2" variant="h6" sx={{ mb: 2 }}>
-                  {t('sprayDirectory.nearbyCount', { count: nearby.data.totalCount, radius: radiusKm })}
-                </Typography>
-                {nearby.data.hasMore && (
-                  <Typography variant="body2">
-                    {t('sprayDirectory.nearbyCapped', {
-                      shown: nearby.data.boards.length,
-                      total: nearby.data.totalCount,
-                    })}
-                  </Typography>
-                )}
-                <SprayDirectoryRows walls={nearby.data.boards} locale={locale} />
-              </>
-            ) : null
-          ) : (
-            children
-          )}
+          {renderDirectoryResults()}
         </Box>
         <Box
           id="spray-directory-map"

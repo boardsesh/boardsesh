@@ -172,8 +172,16 @@ function ActionRow({ row, iconColors }: { row: SwitcherActionRow; iconColors: Ac
   // Semantic tint for the Sentry glyphs, matching the original RN icon colours:
   // warning amber, flame red, everything else the control tint (a glyph on the
   // card, so the foreground violet, not the fill).
-  const iconColor =
-    row.icon === 'warning' ? iconColors.warning : row.icon === 'flame' ? iconColors.error : iconColors.accent;
+  const resolveIconColor = () => {
+    if (row.icon === 'warning') {
+      return iconColors.warning;
+    }
+    if (row.icon === 'flame') {
+      return iconColors.error;
+    }
+    return iconColors.accent;
+  };
+  const iconColor = resolveIconColor();
   return (
     <Button role={row.destructive ? 'destructive' : undefined} onPress={row.onPress} modifiers={modifiers}>
       <HStack spacing={spacing[3]}>

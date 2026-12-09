@@ -60,21 +60,33 @@ export function SprayDetectionStep({
   // The full-screen scan is the add-a-wall flow's alone, with its own short
   // lines. The spinner below is also the reset flow's, and keeps the wording
   // that says what is being waited on.
-  const message = unreachable
-    ? t('sprayDetection.connection')
-    : failed
-      ? t('sprayDetection.failed')
-      : !running && detection?.retryAt
-        ? t('sprayDetection.retrying')
-        : !running && detection?.queuePosition != null
-          ? t('sprayDetection.queuePosition', { position: detection.queuePosition })
-          : photo
-            ? running
-              ? t('sprayWizard.scan.running')
-              : t('sprayWizard.scan.queued')
-            : running
-              ? t('sprayDetection.running')
-              : t('sprayDetection.queued');
+  const resolveMessage = () => {
+    if (unreachable) {
+      return t('sprayDetection.connection');
+    }
+    if (failed) {
+      return t('sprayDetection.failed');
+    }
+    if (!running && detection?.retryAt) {
+      return t('sprayDetection.retrying');
+    }
+    if (!running && detection?.queuePosition != null) {
+      return t('sprayDetection.queuePosition', {
+        position: detection.queuePosition,
+      });
+    }
+    if (photo) {
+      if (running) {
+        return t('sprayWizard.scan.running');
+      }
+      return t('sprayWizard.scan.queued');
+    }
+    if (running) {
+      return t('sprayDetection.running');
+    }
+    return t('sprayDetection.queued');
+  };
+  const message = resolveMessage();
 
   // Restarted by every retry, so a second attempt gets its own eight seconds.
   const [slowEpoch, setSlowEpoch] = useState(0);

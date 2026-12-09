@@ -47,14 +47,19 @@ export async function handleGuessLimitCommand(
     return;
   }
   const path = new URL(request.url ?? '/', 'http://private.invalid').pathname;
-  const schema =
-    path === GUESS_LIMIT_PATHS.reserve
-      ? guessReserveCommandSchema
-      : path === GUESS_LIMIT_PATHS['give-back']
-        ? guessGiveBackCommandSchema
-        : path === GUESS_LIMIT_PATHS.clear
-          ? guessClearCommandSchema
-          : undefined;
+  const resolveSchema = () => {
+    if (path === GUESS_LIMIT_PATHS.reserve) {
+      return guessReserveCommandSchema;
+    }
+    if (path === GUESS_LIMIT_PATHS['give-back']) {
+      return guessGiveBackCommandSchema;
+    }
+    if (path === GUESS_LIMIT_PATHS.clear) {
+      return guessClearCommandSchema;
+    }
+    return undefined;
+  };
+  const schema = resolveSchema();
   if (!schema) {
     sendJson(response, 404, { error: 'disabled' });
     return;

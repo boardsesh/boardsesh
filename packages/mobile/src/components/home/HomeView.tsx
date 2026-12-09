@@ -113,6 +113,69 @@ export function HomeView({
     );
   }
 
+  const resolveListEmptyComponent = () => {
+    if (feedOffline.isBlocked && feedOffline.reason) {
+      return (
+        <OfflineStateView
+          reason={feedOffline.reason}
+          effectiveOffline={feedOffline.isOffline}
+          onRetry={handleRefresh}
+        />
+      );
+    }
+    if (feed.isLoading || !scopeReady) {
+      return <ActivitySkeletonList skeletonKeys={INITIAL_FEED_SKELETON_KEYS} />;
+    }
+    if (feed.isError) {
+      return (
+        <View style={styles.feedState}>
+          <Icon name="error" size={32} color={systemColors.error} />
+          <Text variant="headline" style={styles.emptyTitle}>
+            {t('errors.loadActivity')}
+          </Text>
+          <View style={styles.emptyCta}>
+            <Button title={tCommon('actions.retry')} onPress={() => void feed.refetch()} />
+          </View>
+        </View>
+      );
+    }
+    if (requiresManualPage) {
+      return null;
+    }
+    if (mode === 'gym' && selectedBoard != null) {
+      return (
+        <EmptyState
+          size="section"
+          icon="boards"
+          title={t('mobile.home.boardEmptyTitle', {
+            board: selectedBoard.gymName ?? selectedBoard.name,
+          })}
+          body={t('mobile.home.boardEmptyBody')}
+          actions={<Button title={t('mobile.home.boardEmptyCta')} onPress={handleBrowseEveryone} />}
+        />
+      );
+    }
+    if (mode === 'crew') {
+      return (
+        <EmptyState
+          size="section"
+          icon="people"
+          title={t('mobile.home.emptyTitle')}
+          body={t('mobile.home.emptyBody')}
+        />
+      );
+    }
+    return <EmptyState size="section" icon="people" title={t('emptyStates.noRecentActivity')} />;
+  };
+  const resolveListFooterComponent = () => {
+    if (feed.isFetchingNextPage) {
+      return <ActivitySkeletonList skeletonKeys={NEXT_PAGE_FEED_SKELETON_KEYS} />;
+    }
+    if (requiresManualPage) {
+      return <Button title={t('crewLoadMore')} onPress={loadNextPage} />;
+    }
+    return null;
+  };
   return (
     <View testID="home-screen" style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <ContentRenderMarker route="/home" count={feedItems.length} />
@@ -156,52 +219,11 @@ export function HomeView({
             ) : (
               <>
                 {emptyMarker}
-                {feedOffline.isBlocked && feedOffline.reason ? (
-                  <OfflineStateView
-                    reason={feedOffline.reason}
-                    effectiveOffline={feedOffline.isOffline}
-                    onRetry={handleRefresh}
-                  />
-                ) : feed.isLoading || !scopeReady ? (
-                  <ActivitySkeletonList skeletonKeys={INITIAL_FEED_SKELETON_KEYS} />
-                ) : feed.isError ? (
-                  <View style={styles.feedState}>
-                    <Icon name="error" size={32} color={systemColors.error} />
-                    <Text variant="headline" style={styles.emptyTitle}>
-                      {t('errors.loadActivity')}
-                    </Text>
-                    <View style={styles.emptyCta}>
-                      <Button title={tCommon('actions.retry')} onPress={() => void feed.refetch()} />
-                    </View>
-                  </View>
-                ) : requiresManualPage ? null : mode === 'gym' && selectedBoard != null ? (
-                  <EmptyState
-                    size="section"
-                    icon="boards"
-                    title={t('mobile.home.boardEmptyTitle', { board: selectedBoard.gymName ?? selectedBoard.name })}
-                    body={t('mobile.home.boardEmptyBody')}
-                    actions={<Button title={t('mobile.home.boardEmptyCta')} onPress={handleBrowseEveryone} />}
-                  />
-                ) : mode === 'crew' ? (
-                  <EmptyState
-                    size="section"
-                    icon="people"
-                    title={t('mobile.home.emptyTitle')}
-                    body={t('mobile.home.emptyBody')}
-                  />
-                ) : (
-                  <EmptyState size="section" icon="people" title={t('emptyStates.noRecentActivity')} />
-                )}
+                {resolveListEmptyComponent()}
               </>
             )
           }
-          ListFooterComponent={
-            feed.isFetchingNextPage ? (
-              <ActivitySkeletonList skeletonKeys={NEXT_PAGE_FEED_SKELETON_KEYS} />
-            ) : requiresManualPage ? (
-              <Button title={t('crewLoadMore')} onPress={loadNextPage} />
-            ) : null
-          }
+          ListFooterComponent={resolveListFooterComponent()}
         />
       </ReadableColumn>
       {chrome}

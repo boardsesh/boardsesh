@@ -235,11 +235,16 @@ export async function readSignInStartCallbackUrl(request: NextRequest): Promise<
   }
   const fromQuery = lastValue(request.nextUrl.searchParams, 'callbackUrl');
   const contentType = request.headers.get('content-type');
-  const kind = contentType?.includes('application/json')
-    ? 'json'
-    : contentType?.includes('application/x-www-form-urlencoded')
-      ? 'form'
-      : null;
+  const resolveKind = () => {
+    if (contentType?.includes('application/json')) {
+      return 'json' as const;
+    }
+    if (contentType?.includes('application/x-www-form-urlencoded')) {
+      return 'form' as const;
+    }
+    return null;
+  };
+  const kind = resolveKind();
 
   let fromBody: unknown;
   if (request.body && kind) {

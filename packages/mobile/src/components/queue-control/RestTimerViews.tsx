@@ -218,20 +218,30 @@ export function RestTimerHeroClockView({ display, pacer }: { display: RestTimerD
   // `formatRestTimerElapsed`, so the caption is byte-identical to the rail chip
   // the climber tapped; `formatRestTimerTarget` would print "2m" beside a "2:00"
   // chip and read as a different setting.
-  const caption =
-    phase === 'waiting'
-      ? t('mobile.restTimer.waitingForTick')
-      : phase === 'paused'
-        ? t('mobile.restTimer.clockCaptionPaused')
-        : phase === 'queueEnded'
-          ? listEnded
-            ? t('mobile.restTimer.listEnded')
-            : t('mobile.restTimer.queueEnded')
-          : phase === 'exceeded'
-            ? t('mobile.restTimer.clockCaptionOver')
-            : targetSeconds !== null && targetSeconds > 0
-              ? t('mobile.restTimer.clockCaptionRest', { target: formatRestTimerElapsed(targetSeconds) })
-              : t('mobile.restTimer.clockCaptionCountUp');
+  const resolveCaption = () => {
+    if (phase === 'waiting') {
+      return t('mobile.restTimer.waitingForTick');
+    }
+    if (phase === 'paused') {
+      return t('mobile.restTimer.clockCaptionPaused');
+    }
+    if (phase === 'queueEnded') {
+      if (listEnded) {
+        return t('mobile.restTimer.listEnded');
+      }
+      return t('mobile.restTimer.queueEnded');
+    }
+    if (phase === 'exceeded') {
+      return t('mobile.restTimer.clockCaptionOver');
+    }
+    if (targetSeconds !== null && targetSeconds > 0) {
+      return t('mobile.restTimer.clockCaptionRest', {
+        target: formatRestTimerElapsed(targetSeconds),
+      });
+    }
+    return t('mobile.restTimer.clockCaptionCountUp');
+  };
+  const caption = resolveCaption();
 
   return (
     <View style={styles.heroGroup}>
@@ -380,14 +390,19 @@ export function RestTimerPillView({
   // clock counts DOWN, the rest length is implicit in it — a "Rest · 1m" caption
   // beside a ticking 0:41 just repeats itself — so only the two states with no
   // meaningful number of their own carry a caption.
-  const secondaryLabel =
-    phase === 'waiting'
-      ? t('mobile.restTimer.waitingForTick')
-      : phase === 'queueEnded'
-        ? listEnded
-          ? t('mobile.restTimer.listEnded')
-          : t('mobile.restTimer.queueEnded')
-        : null;
+  const resolveSecondaryLabel = () => {
+    if (phase === 'waiting') {
+      return t('mobile.restTimer.waitingForTick');
+    }
+    if (phase === 'queueEnded') {
+      if (listEnded) {
+        return t('mobile.restTimer.listEnded');
+      }
+      return t('mobile.restTimer.queueEnded');
+    }
+    return null;
+  };
+  const secondaryLabel = resolveSecondaryLabel();
 
   // Shared with the sheet's hero clock — see restTimerClockAccessibilityLabel.
   const accessibilityLabel = restTimerClockAccessibilityLabel(

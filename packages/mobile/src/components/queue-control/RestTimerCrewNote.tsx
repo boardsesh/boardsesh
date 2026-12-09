@@ -28,16 +28,22 @@ export function RestTimerCrewNoteView({
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
 
-  const note =
-    status === 'unsupported'
-      ? t('mobile.restTimer.crew.unsupported')
-      : !isCrewSession
-        ? null
-        : placement === 'armRow'
-          ? t('mobile.restTimer.crew.armNote')
-          : status === 'shared'
-            ? t('mobile.restTimer.crew.sheetNote')
-            : null;
+  const resolveNote = () => {
+    if (status === 'unsupported') {
+      return t('mobile.restTimer.crew.unsupported');
+    }
+    if (!isCrewSession) {
+      return null;
+    }
+    if (placement === 'armRow') {
+      return t('mobile.restTimer.crew.armNote');
+    }
+    if (status === 'shared') {
+      return t('mobile.restTimer.crew.sheetNote');
+    }
+    return null;
+  };
+  const note = resolveNote();
   if (note === null) {
     return null;
   }

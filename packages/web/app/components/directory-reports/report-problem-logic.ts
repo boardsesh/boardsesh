@@ -189,11 +189,16 @@ export function buildReportBoardInput(
   const pick = draft.duplicateBoardPick;
   const selection = setupBoard ? draftSetupSelection(draft, setupBoard) : null;
   const suggestedSetup = selection ? toSuggestedSetup(selection) : null;
+  const resolveDuplicateOfBoardUuid = () => {
+    if (reason === 'duplicate' && pick !== null && pick !== NOT_SURE_DUPLICATE && pick !== boardUuid) {
+      return pick;
+    }
+    return null;
+  };
   return {
     boardUuid,
     reason,
-    duplicateOfBoardUuid:
-      reason === 'duplicate' && pick !== null && pick !== NOT_SURE_DUPLICATE && pick !== boardUuid ? pick : null,
+    duplicateOfBoardUuid: resolveDuplicateOfBoardUuid(),
     note: normalizeReportNote(draft.note),
     ...(suggestedSetup ? { suggestedSetup } : {}),
   };

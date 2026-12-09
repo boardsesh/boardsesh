@@ -175,7 +175,16 @@ export function useGymPanelGesture({
 
   const snapTo = useCallback(
     (detent: GymPanelDetent) => {
-      const target = detent === 'high' ? highTopY : detent === 'medium' ? mediumTopY : lowTopY;
+      const resolveTarget = () => {
+        if (detent === 'high') {
+          return highTopY;
+        }
+        if (detent === 'medium') {
+          return mediumTopY;
+        }
+        return lowTopY;
+      };
+      const target = resolveTarget();
       translateY.value = withSpring(target, { ...springs.gentle, overshootClamping: true });
       atHighAtStart.value = detent === 'high';
       handleSettleRef.current(detent);
@@ -192,7 +201,16 @@ export function useGymPanelGesture({
       return;
     }
     const detent = settledDetentRef.current;
-    translateY.value = detent === 'high' ? highTopY : detent === 'medium' ? mediumTopY : lowTopY;
+    const resolveDetentTopPosition = () => {
+      if (detent === 'high') {
+        return highTopY;
+      }
+      if (detent === 'medium') {
+        return mediumTopY;
+      }
+      return lowTopY;
+    };
+    translateY.value = resolveDetentTopPosition();
   }, [measuredBox, highTopY, mediumTopY, lowTopY, translateY]);
 
   const ensureVisible = useCallback(() => {

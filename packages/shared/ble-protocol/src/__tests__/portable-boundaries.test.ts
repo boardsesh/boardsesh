@@ -22,7 +22,15 @@ function sourceFiles(directory: string): string[] {
       return [];
     }
     const path = join(directory, entry.name);
-    return entry.isDirectory() ? sourceFiles(path) : entry.name.endsWith('.ts') ? [path] : [];
+    if (entry.isDirectory()) {
+      return sourceFiles(path);
+    } else {
+      if (entry.name.endsWith('.ts')) {
+        return [path];
+      } else {
+        return [];
+      }
+    }
   });
 }
 

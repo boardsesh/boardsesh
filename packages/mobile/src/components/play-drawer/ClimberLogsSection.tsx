@@ -154,16 +154,21 @@ const ClimberLogsBlocked = memo(function ClimberLogsBlocked({
     }
   })();
 
+  const resolveClimberLogsBlocked = () => {
+    if (reason === 'error') {
+      return tCommon('mobile.offlineState.errorBody');
+    }
+    if (reason === 'backend_unreachable') {
+      return tCommon('mobile.offlineState.serverBody');
+    }
+    return t('mobile.climberLogs.offlineBody');
+  };
   return (
     <View style={styles.empty}>
       <Text variant="headline">{title}</Text>
       <Text variant="subheadline" color={systemColors.secondaryLabel}>
         {/* A failed request or our server being down is not a signal problem. */}
-        {reason === 'error'
-          ? tCommon('mobile.offlineState.errorBody')
-          : reason === 'backend_unreachable'
-            ? tCommon('mobile.offlineState.serverBody')
-            : t('mobile.climberLogs.offlineBody')}
+        {resolveClimberLogsBlocked()}
       </Text>
       <View style={styles.cta}>
         <Button title={tCommon('mobile.offlineState.retry')} variant="tonal" size="small" onPress={onRetry} />

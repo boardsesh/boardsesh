@@ -680,6 +680,15 @@ export function useEffectiveClimbStats(
   const canonical = snapshot.canonical;
   const canonicalCount = canonical?.ascensionistCount ?? 0;
   const baseCount = base.ascensionistCount ?? 0;
+  const resolveQualityAverage = () => {
+    if (canonical) {
+      if (canonical.qualityAverage == null) {
+        return null;
+      }
+      return String(canonical.qualityAverage);
+    }
+    return base.qualityAverage ?? null;
+  };
   return {
     // The list/search base is only bootstrap data. Once a revision-gated
     // canonical row exists it is authoritative even when the count decreased
@@ -689,11 +698,7 @@ export function useEffectiveClimbStats(
       : Math.max(baseCount, snapshot.optimisticFloor ?? baseCount),
     // Once a canonical object exists, its nulls are authoritative removals.
     // Falling back field-by-field would resurrect a stale list/search value.
-    qualityAverage: canonical
-      ? canonical.qualityAverage == null
-        ? null
-        : String(canonical.qualityAverage)
-      : (base.qualityAverage ?? null),
+    qualityAverage: resolveQualityAverage(),
     difficulty: canonical ? canonical.difficulty : (base.difficulty ?? null),
   };
 }

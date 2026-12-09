@@ -209,12 +209,23 @@ describe('tick mutations reconcile mounted logbooks', () => {
       if (reads === 2) {
         return oldRead;
       }
+      const resolveTicks = () => {
+        if (!mutated) {
+          return [serverTick()];
+        }
+        if (kind === 'delete') {
+          return [];
+        }
+        return [
+          serverTick({
+            ...updatedTick(),
+            status: 'attempt',
+            effectiveQuality: 4,
+          }),
+        ];
+      };
       return {
-        ticks: !mutated
-          ? [serverTick()]
-          : kind === 'delete'
-            ? []
-            : [serverTick({ ...updatedTick(), status: 'attempt', effectiveQuality: 4 })],
+        ticks: resolveTicks(),
       };
     });
     const { wrapper, queryClient } = createWrapper({ executeHttp: executeHttp as unknown as ExecuteHttp });

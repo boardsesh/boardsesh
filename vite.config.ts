@@ -67,6 +67,7 @@ export default defineConfig({
     ],
   },
   lint: {
+    jsPlugins: ['./scripts/lint/readable-ternaries.ts'],
     // Keep this list in lock-step with `ignorePatterns` in .oxlintrc.json.
     // `vp check` — the pre-commit hook and CI's only linter — reads THIS block,
     // not .oxlintrc.json (see issue #4548), so the two drifted: main's full-repo
@@ -94,6 +95,8 @@ export default defineConfig({
     },
     rules: {
       curly: ['error', 'all'],
+      'eslint/no-nested-ternary': 'error',
+      'boardsesh/readable-ternary': 'error',
       // Catch unmemoized React context values (the inline `value={{ ... }}`
       // anti-pattern that re-renders every consumer). Warn repo-wide so the
       // pre-existing web/test violations don't fail CI; promoted to `error` for

@@ -767,12 +767,16 @@ function recoveryLine({ decision }) {
       ];
     default: {
       // No @here: the webhook post sets allowed_mentions.parse=[].
-      const why =
-        decision.action === 'retry-spent'
-          ? 'it already had its one retry'
-          : decision.action === 'dispatch-failed'
-            ? 'the dispatch failed'
-            : decision.reason;
+      const resolveWhy = () => {
+        if (decision.action === 'retry-spent') {
+          return 'it already had its one retry';
+        }
+        if (decision.action === 'dispatch-failed') {
+          return 'the dispatch failed';
+        }
+        return decision.reason;
+      };
+      const why = resolveWhy();
       return [`🚨 **${label} was NOT re-dispatched** (${why}). Run it by hand:`, `\`${decision.command}\``];
     }
   }
@@ -1366,15 +1370,22 @@ async function runCli({
       plan.recoveringCancelledRun = isLatestRunCancelled(freshHistory.runs);
       const recoveryStillNeeded = hadCandidates || plan.recoveringCancelledRun;
       plan.redispatch = recoveryStillNeeded && !survivor && !headDeployed && !retried && currentHeadSha !== '';
-      plan.followUp = !recoveryStillNeeded
-        ? 'none'
-        : survivor
-          ? 'queued-run-takes-over'
-          : headDeployed
-            ? 'head-already-deployed'
-            : plan.redispatch
-              ? 'redispatched'
-              : 'needs-intervention';
+      const resolveRecoveryAction = () => {
+        if (!recoveryStillNeeded) {
+          return 'none';
+        }
+        if (survivor) {
+          return 'queued-run-takes-over';
+        }
+        if (headDeployed) {
+          return 'head-already-deployed';
+        }
+        if (plan.redispatch) {
+          return 'redispatched';
+        }
+        return 'needs-intervention';
+      };
+      plan.followUp = resolveRecoveryAction();
     } catch (error) {
       historyOk = false;
       console.error(`${logPrefix} could not refresh run history: ${error.message}`);

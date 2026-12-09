@@ -156,67 +156,78 @@ vi.mock('../../lib/board-render/gpu-failure-store', () => ({
   recordGpuPresentationTimeout: controls.recordTimeout,
   recordGpuPresented: controls.recordPresented,
 }));
-vi.mock('../../hooks/use-native-climb-render', () => ({
-  useNativeClimbRender: (props: {
-    frames: string;
-    gpuSurface?: boolean;
-    gpuAllowEmpty?: boolean;
-    gpuFallbackConfigJson?: string | null;
-    gpuHedgeCacheKey?: string | null;
-    fieldColorOverride?: string;
-    maxVeilOpacity?: number;
-  }) => {
-    controls.hookInputs.push(props);
-    const overlayCacheKey = `png-key:${props.frames}`;
-    const gpuWarmKey = props.gpuSurface
-      ? `drawing:${props.maxVeilOpacity ?? 'player'}:${props.fieldColorOverride ?? 'default'}`
-      : null;
-    const gpuProcessCold = gpuWarmKey !== null && controls.coldRegistry && !controls.isWarm(gpuWarmKey);
-    const gpu =
-      props.gpuSurface &&
-      props.gpuFallbackConfigJson !== 'static-config' &&
-      (props.frames !== '' || props.gpuAllowEmpty) &&
-      controls.gpuStatus === 'ready';
-    // The real hook adopts a cached PNG for free, and renders one while no GPU
-    // request is pending or for a hedged key; here a render lands at once.
-    const gpuPending = props.gpuSurface && (gpu || controls.gpuStatus === 'loading');
-    const overlayAvailable =
-      props.frames !== '' &&
-      (controls.cachedFrames === null ||
-        controls.cachedFrames.has(props.frames) ||
-        !gpuPending ||
-        gpuProcessCold ||
-        props.gpuHedgeCacheKey === overlayCacheKey);
-    return {
-      gpuConfigJson: gpu ? 'static-config' : null,
-      gpuStatus: controls.gpuStatus === 'loading' ? 'loading' : gpu ? 'ready' : 'unavailable',
-      gpuFrames: props.frames,
-      gpuWarmKey,
-      gpuProcessCold,
-      overlayUri: overlayAvailable ? 'file:///cached-overlay.png' : null,
-      overlayCacheKey,
-      overlayLoadKey: overlayAvailable ? 'cached' : null,
-      overlayUnavailable: false,
-      overlayFailed: false,
-      overlayImmediate: true,
-      onOverlayLoad: vi.fn(),
-      onOverlayError: vi.fn(),
-      onOverlayMounted: controls.pngMounted,
-      backgroundPaths: ['/board.jpg'],
-      missingBackgroundCount: 0,
-      rendererUnavailable: false,
-      artworkIdentity: {
-        boardName: 'kilter',
-        layoutId: 8,
-        sizeId: 25,
-        setIds: '26,27,28,29',
-        frames: props.frames,
-        renderSignature: props.fieldColorOverride ? `aura.field-${props.fieldColorOverride}` : 'aura',
-        colorScheme: 'dark',
-      },
-    };
-  },
-}));
+vi.mock('../../hooks/use-native-climb-render', () => {
+  return {
+    useNativeClimbRender: (props: {
+      frames: string;
+      gpuSurface?: boolean;
+      gpuAllowEmpty?: boolean;
+      gpuFallbackConfigJson?: string | null;
+      gpuHedgeCacheKey?: string | null;
+      fieldColorOverride?: string;
+      maxVeilOpacity?: number;
+    }) => {
+      controls.hookInputs.push(props);
+      const overlayCacheKey = `png-key:${props.frames}`;
+      const gpuWarmKey = props.gpuSurface
+        ? `drawing:${props.maxVeilOpacity ?? 'player'}:${props.fieldColorOverride ?? 'default'}`
+        : null;
+      const gpuProcessCold = gpuWarmKey !== null && controls.coldRegistry && !controls.isWarm(gpuWarmKey);
+      const gpu =
+        props.gpuSurface &&
+        props.gpuFallbackConfigJson !== 'static-config' &&
+        (props.frames !== '' || props.gpuAllowEmpty) &&
+        controls.gpuStatus === 'ready';
+      // The real hook adopts a cached PNG for free, and renders one while no GPU
+      // request is pending or for a hedged key; here a render lands at once.
+      const gpuPending = props.gpuSurface && (gpu || controls.gpuStatus === 'loading');
+      const overlayAvailable =
+        props.frames !== '' &&
+        (controls.cachedFrames === null ||
+          controls.cachedFrames.has(props.frames) ||
+          !gpuPending ||
+          gpuProcessCold ||
+          props.gpuHedgeCacheKey === overlayCacheKey);
+      const resolveGpuStatus = () => {
+        if (controls.gpuStatus === 'loading') {
+          return 'loading' as const;
+        }
+        if (gpu) {
+          return 'ready' as const;
+        }
+        return 'unavailable' as const;
+      };
+      return {
+        gpuConfigJson: gpu ? 'static-config' : null,
+        gpuStatus: resolveGpuStatus(),
+        gpuFrames: props.frames,
+        gpuWarmKey,
+        gpuProcessCold,
+        overlayUri: overlayAvailable ? 'file:///cached-overlay.png' : null,
+        overlayCacheKey,
+        overlayLoadKey: overlayAvailable ? 'cached' : null,
+        overlayUnavailable: false,
+        overlayFailed: false,
+        overlayImmediate: true,
+        onOverlayLoad: vi.fn(),
+        onOverlayError: vi.fn(),
+        onOverlayMounted: controls.pngMounted,
+        backgroundPaths: ['/board.jpg'],
+        missingBackgroundCount: 0,
+        rendererUnavailable: false,
+        artworkIdentity: {
+          boardName: 'kilter',
+          layoutId: 8,
+          sizeId: 25,
+          setIds: '26,27,28,29',
+          frames: props.frames,
+          renderSignature: props.fieldColorOverride ? `aura.field-${props.fieldColorOverride}` : 'aura',
+          colorScheme: 'dark',
+        },
+      };
+    },
+  };
+});
 import { BoardImageNative, GPU_PNG_HEDGE_DELAY_MS } from '../BoardImageNative';
 import { _resetGpuWarmConfigsForTests, isGpuConfigWarm } from '../../lib/board-render/gpu-warm-configs';
 import { cacheRenderedOverlay } from '../../lib/overlay-index';

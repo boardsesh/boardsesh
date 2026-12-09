@@ -129,6 +129,17 @@ export async function authorizationUrl(
 ): Promise<string> {
   const { authorizationEndpoint } = await discover(client);
   const url = new URL(authorizationEndpoint);
+  const resolveParameters = (): Record<string, string> => {
+    if (client.provider === 'google') {
+      if (purpose === 'reauthenticate') {
+        return GOOGLE_FORCED_REAUTHENTICATION;
+      }
+      return {
+        prompt: 'select_account',
+      };
+    }
+    return {};
+  };
   const parameters: Record<string, string> = {
     client_id: client.clientId,
     redirect_uri: redirectUri,
@@ -140,11 +151,7 @@ export async function authorizationUrl(
     ...(client.provider === 'apple'
       ? { scope: 'name email', response_mode: 'form_post' }
       : { scope: 'openid email profile' }),
-    ...(client.provider === 'google'
-      ? purpose === 'reauthenticate'
-        ? GOOGLE_FORCED_REAUTHENTICATION
-        : { prompt: 'select_account' }
-      : {}),
+    ...resolveParameters(),
   };
   for (const [name, content] of Object.entries(parameters)) {
     url.searchParams.set(name, content);

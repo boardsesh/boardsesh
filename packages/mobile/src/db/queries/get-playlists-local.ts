@@ -532,15 +532,25 @@ export async function canServePlaylistSettersLocal(
 }
 
 function playlistBase(input: GetPlaylistClimbsInput, viewerId: string): SqlFragment {
-  const preferred: SqlFragment =
-    input.boardName && input.angle != null
-      ? { sql: '?', binds: [input.angle] }
-      : input.activeBoardName != null && input.activeAngle != null
-        ? {
-            sql: 'CASE WHEN c.board_type = ? THEN ? ELSE pc.angle END',
-            binds: [input.activeBoardName, input.activeAngle],
-          }
-        : { sql: 'pc.angle', binds: [] };
+  const resolvePreferred = (): SqlFragment => {
+    if (input.boardName && input.angle != null) {
+      return {
+        sql: '?',
+        binds: [input.angle],
+      };
+    }
+    if (input.activeBoardName != null && input.activeAngle != null) {
+      return {
+        sql: 'CASE WHEN c.board_type = ? THEN ? ELSE pc.angle END',
+        binds: [input.activeBoardName, input.activeAngle],
+      };
+    }
+    return {
+      sql: 'pc.angle',
+      binds: [],
+    };
+  };
+  const preferred: SqlFragment = resolvePreferred();
   const scope = input.boardName
     ? boardScope({ boardName: input.boardName, layoutId: input.layoutId, sizeId: input.sizeId, setIds: input.setIds })
     : { sql: '1 = 1', binds: [] };

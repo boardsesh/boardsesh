@@ -63,32 +63,51 @@ function BoardDriverAvatarComponent({
   const hasLabel = cornerLabel != null && cornerLabel !== '';
   const showBadge = hasLabel || status !== 'none';
 
+  const renderDriverStatusBadge = () => {
+    if (hasLabel) {
+      return (
+        <Text
+          variant="caption2"
+          color={brandColors.warning}
+          numberOfLines={1}
+          style={[
+            styles.labelText,
+            {
+              fontSize: labelSize,
+              lineHeight: labelSize + 1,
+            },
+          ]}
+        >
+          {cornerLabel}
+        </Text>
+      );
+    }
+    if (status === 'idle') {
+      return (
+        <Text
+          variant="caption2"
+          color={systemColors.secondaryLabel}
+          style={[
+            styles.idleGlyph,
+            {
+              fontSize: glyphSize,
+              lineHeight: glyphSize,
+            },
+          ]}
+        >
+          {'?'}
+        </Text>
+      );
+    }
+    return <Icon name="bluetooth.connected" size={glyphSize} color={brandColors.warning} />;
+  };
   return (
     <View style={styles.container}>
       <PressableAvatar userId={userId} uri={uri} name={name} size={size} accessibilityLabel={accessibilityLabel} />
       {showBadge ? (
         // Decorative: the avatar's own label already carries identity + driver context.
         <CornerStatusDisc size={badgeSize} paddingHorizontal={hasLabel ? 4 : 0}>
-          {hasLabel ? (
-            <Text
-              variant="caption2"
-              color={brandColors.warning}
-              numberOfLines={1}
-              style={[styles.labelText, { fontSize: labelSize, lineHeight: labelSize + 1 }]}
-            >
-              {cornerLabel}
-            </Text>
-          ) : status === 'idle' ? (
-            <Text
-              variant="caption2"
-              color={systemColors.secondaryLabel}
-              style={[styles.idleGlyph, { fontSize: glyphSize, lineHeight: glyphSize }]}
-            >
-              {'?'}
-            </Text>
-          ) : (
-            <Icon name="bluetooth.connected" size={glyphSize} color={brandColors.warning} />
-          )}
+          {renderDriverStatusBadge()}
         </CornerStatusDisc>
       ) : null}
     </View>

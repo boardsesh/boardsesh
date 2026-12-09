@@ -19,6 +19,7 @@ import {
   resetPasswordCommandSchema,
   webSessionMode,
   type AuthCommand,
+  type AuthCommandReply,
 } from '@boardsesh/auth-protocol';
 import { getCredentialDatabase } from '../auth/credential-database';
 import { databaseErrorCode } from '../auth/current-store/database-error-code';
@@ -111,22 +112,31 @@ export async function handleCurrentStoreWebAuth(
     return;
   }
   const path = new URL(request.url ?? '/', 'http://private.invalid').pathname;
-  const operation =
-    path === AUTH_COMMAND_PATHS.register
-      ? 'register'
-      : path === AUTH_COMMAND_PATHS.password
-        ? 'password'
-        : path === AUTH_COMMAND_PATHS['verify-email']
-          ? 'verify-email'
-          : path === AUTH_COMMAND_PATHS['resend-verification']
-            ? 'resend-verification'
-            : path === AUTH_COMMAND_PATHS['forgot-password']
-              ? 'forgot-password'
-              : path === AUTH_COMMAND_PATHS['reset-password']
-                ? 'reset-password'
-                : path === AUTH_COMMAND_PATHS['set-password']
-                  ? 'set-password'
-                  : undefined;
+  const resolveOperation = () => {
+    if (path === AUTH_COMMAND_PATHS.register) {
+      return 'register' as const;
+    }
+    if (path === AUTH_COMMAND_PATHS.password) {
+      return 'password' as const;
+    }
+    if (path === AUTH_COMMAND_PATHS['verify-email']) {
+      return 'verify-email' as const;
+    }
+    if (path === AUTH_COMMAND_PATHS['resend-verification']) {
+      return 'resend-verification' as const;
+    }
+    if (path === AUTH_COMMAND_PATHS['forgot-password']) {
+      return 'forgot-password' as const;
+    }
+    if (path === AUTH_COMMAND_PATHS['reset-password']) {
+      return 'reset-password' as const;
+    }
+    if (path === AUTH_COMMAND_PATHS['set-password']) {
+      return 'set-password' as const;
+    }
+    return undefined;
+  };
+  const operation = resolveOperation();
   if (!operation) {
     sendJson(response, 404, { error: 'disabled' });
     return;
@@ -142,21 +152,28 @@ export async function handleCurrentStoreWebAuth(
   }
   let command: Exclude<AuthCommand, { operation: 'signout' }>;
   try {
-    const parsed = (
-      operation === 'register'
-        ? registerCommandSchema
-        : operation === 'password'
-          ? passwordCommandSchema
-          : operation === 'verify-email'
-            ? verifyEmailCommandSchema
-            : operation === 'resend-verification'
-              ? resendVerificationCommandSchema
-              : operation === 'forgot-password'
-                ? forgotPasswordCommandSchema
-                : operation === 'set-password'
-                  ? setPasswordCommandSchema
-                  : resetPasswordCommandSchema
-    ).safeParse(await readPrivateAuthCommand(request));
+    const resolveParsed = () => {
+      if (operation === 'register') {
+        return registerCommandSchema;
+      }
+      if (operation === 'password') {
+        return passwordCommandSchema;
+      }
+      if (operation === 'verify-email') {
+        return verifyEmailCommandSchema;
+      }
+      if (operation === 'resend-verification') {
+        return resendVerificationCommandSchema;
+      }
+      if (operation === 'forgot-password') {
+        return forgotPasswordCommandSchema;
+      }
+      if (operation === 'set-password') {
+        return setPasswordCommandSchema;
+      }
+      return resetPasswordCommandSchema;
+    };
+    const parsed = resolveParsed().safeParse(await readPrivateAuthCommand(request));
     if (!parsed.success) {
       sendJson(response, 400, { error: 'invalid_request' });
       return;
@@ -248,25 +265,27 @@ export async function handleCurrentStoreWebAuth(
       checkRateLimit(`current-store-web-auth:${operation}`, operation === 'register' ? 60 : 180, 60_000);
     }
     const commandDatabase = database ?? (await getCredentialDatabase());
-    const result = authCommandReplySchema.parse(
-      command.operation === 'register'
-        ? await registerWebPassword(commandDatabase, configuration.authority, command)
-        : command.operation === 'password'
-          ? await authenticateWebPassword(commandDatabase, configuration.authority, command, (compares) =>
-              signInGuards.gate.run(compares, callerGone.signal),
-            )
-          : command.operation === 'verify-email'
-            ? await consumeEmailVerification(commandDatabase, configuration.authority, command)
-            : command.operation === 'resend-verification'
-              ? await resendEmailVerification(commandDatabase, configuration.authority, command)
-              : command.operation === 'forgot-password'
-                ? await requestPasswordRecovery(commandDatabase, configuration.authority, command)
-                : command.operation === 'set-password'
-                  ? await setWebPassword(commandDatabase, configuration.authority, command)
-                  : await consumePasswordRecovery(commandDatabase, configuration.authority, command, {
-                      issueDeviceToken: request.headers[PASSWORD_RESET_DEVICE_TOKEN_CAPABILITY_HEADER] === '1',
-                    }),
-    );
+    let operationReply: AuthCommandReply;
+    if (command.operation === 'register') {
+      operationReply = await registerWebPassword(commandDatabase, configuration.authority, command);
+    } else if (command.operation === 'password') {
+      operationReply = await authenticateWebPassword(commandDatabase, configuration.authority, command, (compares) =>
+        signInGuards.gate.run(compares, callerGone.signal),
+      );
+    } else if (command.operation === 'verify-email') {
+      operationReply = await consumeEmailVerification(commandDatabase, configuration.authority, command);
+    } else if (command.operation === 'resend-verification') {
+      operationReply = await resendEmailVerification(commandDatabase, configuration.authority, command);
+    } else if (command.operation === 'forgot-password') {
+      operationReply = await requestPasswordRecovery(commandDatabase, configuration.authority, command);
+    } else if (command.operation === 'set-password') {
+      operationReply = await setWebPassword(commandDatabase, configuration.authority, command);
+    } else {
+      operationReply = await consumePasswordRecovery(commandDatabase, configuration.authority, command, {
+        issueDeviceToken: request.headers[PASSWORD_RESET_DEVICE_TOKEN_CAPABILITY_HEADER] === '1',
+      });
+    }
+    const result = authCommandReplySchema.parse(operationReply);
     // Only a rejected password stays counted; a right one never uses up a limit.
     if (!(result.operation === 'password' && result.outcome === 'invalid_credentials')) {
       await passwordAttempt?.giveBack();
@@ -275,13 +294,16 @@ export async function handleCurrentStoreWebAuth(
       const settling = guess;
       // Settled once: a failure after this point must not give back a rejected guess.
       guess = undefined;
-      await settling?.settle(
-        result.outcome === 'invalid_credentials'
-          ? 'rejected'
-          : result.outcome === 'authenticated'
-            ? 'accepted'
-            : 'no_verdict',
-      );
+      const resolveCredentialVerdict = () => {
+        if (result.outcome === 'invalid_credentials') {
+          return 'rejected' as const;
+        }
+        if (result.outcome === 'authenticated') {
+          return 'accepted' as const;
+        }
+        return 'no_verdict' as const;
+      };
+      await settling?.settle(resolveCredentialVerdict());
     }
     sendJson(response, authCommandReplyStatus(result), result);
   } catch (error) {

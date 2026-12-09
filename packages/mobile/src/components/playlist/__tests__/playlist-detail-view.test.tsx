@@ -1421,13 +1421,17 @@ describe('PlaylistDetailView', () => {
         container.querySelectorAll('[data-filter-bar], [data-add-to-queue-row], [data-discussion-slot]'),
       );
       expect(
-        nodes.map((node) =>
-          node.hasAttribute('data-filter-bar')
-            ? 'filters'
-            : node.hasAttribute('data-add-to-queue-row')
-              ? 'queue'
-              : 'discussion',
-        ),
+        nodes.map((node) => {
+          if (node.hasAttribute('data-filter-bar')) {
+            return 'filters';
+          } else {
+            if (node.hasAttribute('data-add-to-queue-row')) {
+              return 'queue';
+            } else {
+              return 'discussion';
+            }
+          }
+        }),
       ).toEqual(['filters', 'queue', 'discussion']);
     });
 

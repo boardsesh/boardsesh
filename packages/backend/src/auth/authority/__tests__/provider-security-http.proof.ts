@@ -65,14 +65,19 @@ if (
 ) {
   throw new Error('OWNED_CREDENTIAL_HTTP_CONTRACT_REQUIRED');
 }
-const httpContract =
-  selectedHttpContract === 'private-browser-renewal-v1'
-    ? 'private-browser-renewal-v1'
-    : selectedHttpContract === 'private-native-handoff-v1'
-      ? 'private-native-handoff-v1'
-      : selectedHttpContract === 'private-first-password-v1'
-        ? 'private-first-password-v1'
-        : 'private-provider-v1';
+const resolveHttpContract = () => {
+  if (selectedHttpContract === 'private-browser-renewal-v1') {
+    return 'private-browser-renewal-v1' as const;
+  }
+  if (selectedHttpContract === 'private-native-handoff-v1') {
+    return 'private-native-handoff-v1' as const;
+  }
+  if (selectedHttpContract === 'private-first-password-v1') {
+    return 'private-first-password-v1' as const;
+  }
+  return 'private-provider-v1' as const;
+};
+const httpContract = resolveHttpContract();
 let environment: Awaited<ReturnType<typeof createCredentialWriterEnvironment>>;
 let server: Server;
 let origin: string;

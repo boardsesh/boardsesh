@@ -605,14 +605,19 @@ function NotListedRow({
   if (state === 'hidden' || state === 'direct' || (state === 'report' && !canReport)) {
     return null;
   }
-  const title =
-    state === 'sign_in'
-      ? t('mobile.findWall.signInToAdd')
-      : state === 'report'
-        ? t('mobile.gymPage.report')
-        : state === 'add_anyway' || walls === 'failed'
-          ? t('mobile.findWall.addAnyway')
-          : t('mobile.findWall.boardNotListed');
+  const resolveTitle = () => {
+    if (state === 'sign_in') {
+      return t('mobile.findWall.signInToAdd');
+    }
+    if (state === 'report') {
+      return t('mobile.gymPage.report');
+    }
+    if (state === 'add_anyway' || walls === 'failed') {
+      return t('mobile.findWall.addAnyway');
+    }
+    return t('mobile.findWall.boardNotListed');
+  };
+  const title = resolveTitle();
   return (
     <View style={styles.notListed}>
       <Button title={title} variant="text" onPress={onPress} testID="gym-walls-not-listed" />

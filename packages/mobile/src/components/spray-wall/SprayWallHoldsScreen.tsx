@@ -409,31 +409,62 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
   // Only coded backend guidance is suitable for displaying verbatim.
   const schemaOrUncodedError =
     isGraphqlValidationFailedError(failure) || (graphqlMessage !== null && extractGraphqlCode(failure) === null);
-  const failureText =
-    failure instanceof SprayHoldMaintenanceError
-      ? maintenanceFailureText(failure.reason, t)
-      : lifecycleRefusal
-        ? sprayWallLifecycleMessage(lifecycleRefusal, t)
-        : schemaOrUncodedError
-          ? t('sprayMaintenance.temporarilyUnavailable')
-          : (graphqlMessage ??
-            (draft
-              ? publishedRef.current
-                ? t('sprayMaintenance.refreshFailed')
-                : t('sprayMaintenance.publishFailed')
-              : t('sprayMaintenance.loadFailed')));
-  const workingText =
-    status === 'preparing'
-      ? t('sprayMaintenance.preparing')
-      : status === 'publishing'
-        ? t('sprayMaintenance.publishing')
-        : t('sprayMaintenance.refreshing');
+  const resolveFailureText = () => {
+    if (failure instanceof SprayHoldMaintenanceError) {
+      return maintenanceFailureText(failure.reason, t);
+    }
+    if (lifecycleRefusal) {
+      return sprayWallLifecycleMessage(lifecycleRefusal, t);
+    }
+    if (schemaOrUncodedError) {
+      return t('sprayMaintenance.temporarilyUnavailable');
+    }
+    const resolveMaintenanceFailureMessage = () => {
+      if (draft) {
+        if (publishedRef.current) {
+          return t('sprayMaintenance.refreshFailed');
+        } else {
+          return t('sprayMaintenance.publishFailed');
+        }
+      } else {
+        return t('sprayMaintenance.loadFailed');
+      }
+    };
+    return graphqlMessage ?? resolveMaintenanceFailureMessage();
+  };
+  const failureText = resolveFailureText();
+  const resolveWorkingText = () => {
+    if (status === 'preparing') {
+      return t('sprayMaintenance.preparing');
+    }
+    if (status === 'publishing') {
+      return t('sprayMaintenance.publishing');
+    }
+    return t('sprayMaintenance.refreshing');
+  };
+  const workingText = resolveWorkingText();
   const leftoverVersionId =
     failure instanceof SprayHoldMaintenanceError && failure.reason === 'leftoverPhotoDraft'
       ? failure.leftoverVersionId
       : null;
   const finalRefusal = isFinalRefusal(failure);
 
+  const renderMaintenanceRecoveryAction = () => {
+    if (leftoverVersionId) {
+      return (
+        <Button
+          title={t('sprayMaintenance.discardLeftover')}
+          onPress={() => void discardOpenDraft(leftoverVersionId)}
+          loading={discardLeftover.isPending}
+          disabled={discardLeftover.isPending}
+        />
+      );
+    }
+    if (finalRefusal) {
+      return null;
+    }
+    return <Button title={t('sprayMaintenance.retry')} onPress={() => void (draft ? finish() : prepare())} />;
+  };
   return (
     <View style={styles.screen}>
       {editorNode ? <View style={status === 'editing' ? styles.screen : styles.hidden}>{editorNode}</View> : null}
@@ -449,16 +480,7 @@ export function SprayWallHoldsScreen({ wallUuid, entry }: { wallUuid: string; en
                   {t('sprayMaintenance.discardLeftoverFailed')}
                 </Text>
               ) : null}
-              {leftoverVersionId ? (
-                <Button
-                  title={t('sprayMaintenance.discardLeftover')}
-                  onPress={() => void discardOpenDraft(leftoverVersionId)}
-                  loading={discardLeftover.isPending}
-                  disabled={discardLeftover.isPending}
-                />
-              ) : finalRefusal ? null : (
-                <Button title={t('sprayMaintenance.retry')} onPress={() => void (draft ? finish() : prepare())} />
-              )}
+              {renderMaintenanceRecoveryAction()}
               <Button title={t('sprayWizard.back')} variant="text" onPress={returnToBoards} />
             </>
           ) : (

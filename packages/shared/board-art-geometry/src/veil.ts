@@ -105,11 +105,15 @@ export function veilOpacityFor({ wallLightness, coverage, fieldColor }: VeilInpu
     return 0;
   }
   const gap = wallLightness - oklabLightness(fieldColor);
-  const bucket =
-    gap >= VEIL_TUNING.veilStrongGap
-      ? VEIL_TUNING.veilStrongOpacity
-      : gap >= VEIL_TUNING.veilSoftGap
-        ? VEIL_TUNING.veilSoftOpacity
-        : 0;
+  const resolveBucket = () => {
+    if (gap >= VEIL_TUNING.veilStrongGap) {
+      return VEIL_TUNING.veilStrongOpacity;
+    }
+    if (gap >= VEIL_TUNING.veilSoftGap) {
+      return VEIL_TUNING.veilSoftOpacity;
+    }
+    return 0 as const;
+  };
+  const bucket = resolveBucket();
   return coverage < VEIL_TUNING.veilMinCoverage ? Math.min(bucket, VEIL_TUNING.veilSoftOpacity) : bucket;
 }

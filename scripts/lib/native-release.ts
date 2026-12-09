@@ -135,10 +135,19 @@ export function nativeReleaseMessage(metadata: NativeReleaseMetadata, kind: 'bas
   } else if (metadata.supersedes) {
     throw new Error('Only a restoration may supersede a native stamp.');
   }
+  const resolveRecoveryVerb = () => {
+    if (kind === 'version-restoration') {
+      return 'restore' as const;
+    }
+    if (kind === 'version-adoption') {
+      return 'adopt' as const;
+    }
+    return 'open' as const;
+  };
   return [
     kind === 'baseline'
       ? 'Native release baseline'
-      : `chore(mobile): ${kind === 'version-restoration' ? 'restore' : kind === 'version-adoption' ? 'adopt' : 'open'} native v${metadata.version}`,
+      : `chore(mobile): ${resolveRecoveryVerb()} native v${metadata.version}`,
     '',
     `Native-Release: ${kind}`,
     `Native-Source: ${metadata.sourceSha}`,

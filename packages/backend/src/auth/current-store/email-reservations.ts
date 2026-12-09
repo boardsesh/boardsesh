@@ -243,8 +243,16 @@ export async function rebuildLiveProjection(transaction: CurrentStoreTransaction
     if (owners.length > 1) {
       ambiguousKeyCount += 1;
     }
-    const state =
-      normalizedEmail.length === 0 ? 'blocked_invalid' : owners.length === 1 ? 'owned' : 'blocked_ambiguous';
+    const resolveState = () => {
+      if (normalizedEmail.length === 0) {
+        return 'blocked_invalid' as const;
+      }
+      if (owners.length === 1) {
+        return 'owned' as const;
+      }
+      return 'blocked_ambiguous' as const;
+    };
+    const state = resolveState();
     reservations.push({
       normalizedEmail,
       basisProjectionId: projectionId,

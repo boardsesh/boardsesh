@@ -170,15 +170,23 @@ export function ReportReviewSheet({
   const offersUseSetup = board.canEdit === true && suggestionLines.length > 0;
   const footnote = reviewFootnote(waiting);
   const locale = i18n.resolvedLanguage ?? i18n.language;
-  const footnoteText =
-    footnote?.kind === 'team_looking'
-      ? t('reportReview.teamLooking')
-      : footnote?.kind === 'team_date'
-        ? (() => {
-            const date = formatReviewDate(footnote.escalatesAt, locale);
-            return date ? t('reportReview.teamDate', { date }) : null;
-          })()
-        : null;
+  const resolveFootnoteText = () => {
+    if (footnote?.kind === 'team_looking') {
+      return t('reportReview.teamLooking');
+    }
+    if (footnote?.kind === 'team_date') {
+      return (() => {
+        const date = formatReviewDate(footnote.escalatesAt, locale);
+        return date
+          ? t('reportReview.teamDate', {
+              date,
+            })
+          : null;
+      })();
+    }
+    return null;
+  };
+  const footnoteText = resolveFootnoteText();
 
   // "Use this setup": the edit screen's save, with its question when the owner
   // already has a board with this setup at this place.
@@ -254,16 +262,23 @@ export function ReportReviewSheet({
             // Null whenever the viewer is not the board's owner: the server
             // keeps the other board's name and place from staff.
             const duplicate = readDuplicateBoardError(error);
+            const resolveMessage = () => {
+              if (duplicate?.boardName) {
+                if (duplicate.locationName) {
+                  return t('mobile.edit.duplicate.bodyWithLocation', {
+                    name: duplicate.boardName,
+                    location: duplicate.locationName,
+                  });
+                }
+                return t('mobile.edit.duplicate.body', {
+                  name: duplicate.boardName,
+                });
+              }
+              return t('mobile.edit.duplicate.bodyGeneric');
+            };
             const saveAnyway = await confirm({
               title: t('mobile.edit.duplicate.title'),
-              message: duplicate?.boardName
-                ? duplicate.locationName
-                  ? t('mobile.edit.duplicate.bodyWithLocation', {
-                      name: duplicate.boardName,
-                      location: duplicate.locationName,
-                    })
-                  : t('mobile.edit.duplicate.body', { name: duplicate.boardName })
-                : t('mobile.edit.duplicate.bodyGeneric'),
+              message: resolveMessage(),
               confirmLabel: t('mobile.edit.duplicate.saveAnyway'),
               cancelLabel: tCommon('actions.cancel'),
             });
@@ -334,12 +349,103 @@ export function ReportReviewSheet({
 
   const isOwn = viewerUserId !== null && board.ownerId === viewerUserId;
   const gymName = board.gymName ?? '';
-  const removeHint = isOwn
-    ? t('reportReview.removeHintOwn')
-    : board.ownerDisplayName
-      ? t('reportReview.removeHintOther', { name: board.ownerDisplayName })
-      : t('reportReview.removeHintOtherHidden');
+  const resolveRemoveHint = () => {
+    if (isOwn) {
+      return t('reportReview.removeHintOwn');
+    }
+    if (board.ownerDisplayName) {
+      return t('reportReview.removeHintOther', {
+        name: board.ownerDisplayName,
+      });
+    }
+    return t('reportReview.removeHintOtherHidden');
+  };
+  const removeHint = resolveRemoveHint();
 
+  const renderPendingReports = () => {
+    if (isLoading) {
+      return <ActivityIndicator />;
+    }
+    if (isError) {
+      return <Text tone="secondary">{t('reportReview.loadError')}</Text>;
+    }
+    if (waiting.length === 0) {
+      return (
+        <Text tone="secondary" testID="report-review-empty">
+          {t('reportReview.nothingOpen')}
+        </Text>
+      );
+    }
+    return (
+      <>
+        <View style={styles.reasons}>
+          {waiting.map((report: DirectoryReport) => (
+            <Text key={report.uuid} variant="body">
+              {t('reportReview.reasonCount', {
+                reason: reasonLabel(report.reason, t),
+                count: report.reporterCount,
+              })}
+            </Text>
+          ))}
+        </View>
+        {suggestionLines.length > 0 ? (
+          <View style={styles.reasons} testID="report-review-suggestions">
+            <Text variant="subheadline" tone="secondary" accessibilityRole="header">
+              {t('mobile.setupSuggestion.suggestedHeading')}
+            </Text>
+            {suggestionLines.map(({ group, text }) => (
+              <View key={group.key} style={styles.suggestion}>
+                <Text variant="body">{text}</Text>
+                {offersUseSetup ? (
+                  <Button
+                    title={t('mobile.setupSuggestion.useSetup')}
+                    accessibilityLabel={t('mobile.setupSuggestion.useSetupLabel', {
+                      setup: formatSetupSummary(boardType, group.setup) ?? '',
+                    })}
+                    variant="tonal"
+                    size="small"
+                    loading={usingKey === group.key}
+                    disabled={applyingSetup}
+                    onPress={() => void applySuggestedSetup(group)}
+                    testID={`report-review-use-setup-${group.key}`}
+                  />
+                ) : null}
+              </View>
+            ))}
+            {otherSuggestionCount > 0 ? (
+              <Text variant="body" tone="secondary" testID="report-review-other-suggestions">
+                {t('mobile.setupSuggestion.otherSuggested', {
+                  count: otherSuggestionCount,
+                })}
+              </Text>
+            ) : null}
+            {useSetupFailed ? (
+              <Text accessibilityLiveRegion="polite" color={brandColors.error} testID="report-review-use-setup-error">
+                {t('reportReview.keepError')}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+        {notes.length > 0 ? (
+          <View style={styles.reasons}>
+            <Text variant="subheadline" tone="secondary" accessibilityRole="header">
+              {t('reportReview.notesHeading')}
+            </Text>
+            {notes.map((note) => (
+              <Text key={note.key} variant="body">
+                {`“${note.note}”`}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+        {footnoteText ? (
+          <Text variant="footnote" tone="secondary" testID="report-review-footnote">
+            {footnoteText}
+          </Text>
+        ) : null}
+      </>
+    );
+  };
   return (
     <ModalSheet
       ref={sheetRef}
@@ -379,85 +485,7 @@ export function ReportReviewSheet({
           <Text variant="headline" accessibilityRole="header">
             {t('reportReview.title')}
           </Text>
-          {isLoading ? (
-            <ActivityIndicator />
-          ) : isError ? (
-            <Text tone="secondary">{t('reportReview.loadError')}</Text>
-          ) : waiting.length === 0 ? (
-            <Text tone="secondary" testID="report-review-empty">
-              {t('reportReview.nothingOpen')}
-            </Text>
-          ) : (
-            <>
-              <View style={styles.reasons}>
-                {waiting.map((report: DirectoryReport) => (
-                  <Text key={report.uuid} variant="body">
-                    {t('reportReview.reasonCount', {
-                      reason: reasonLabel(report.reason, t),
-                      count: report.reporterCount,
-                    })}
-                  </Text>
-                ))}
-              </View>
-              {suggestionLines.length > 0 ? (
-                <View style={styles.reasons} testID="report-review-suggestions">
-                  <Text variant="subheadline" tone="secondary" accessibilityRole="header">
-                    {t('mobile.setupSuggestion.suggestedHeading')}
-                  </Text>
-                  {suggestionLines.map(({ group, text }) => (
-                    <View key={group.key} style={styles.suggestion}>
-                      <Text variant="body">{text}</Text>
-                      {offersUseSetup ? (
-                        <Button
-                          title={t('mobile.setupSuggestion.useSetup')}
-                          accessibilityLabel={t('mobile.setupSuggestion.useSetupLabel', {
-                            setup: formatSetupSummary(boardType, group.setup) ?? '',
-                          })}
-                          variant="tonal"
-                          size="small"
-                          loading={usingKey === group.key}
-                          disabled={applyingSetup}
-                          onPress={() => void applySuggestedSetup(group)}
-                          testID={`report-review-use-setup-${group.key}`}
-                        />
-                      ) : null}
-                    </View>
-                  ))}
-                  {otherSuggestionCount > 0 ? (
-                    <Text variant="body" tone="secondary" testID="report-review-other-suggestions">
-                      {t('mobile.setupSuggestion.otherSuggested', { count: otherSuggestionCount })}
-                    </Text>
-                  ) : null}
-                  {useSetupFailed ? (
-                    <Text
-                      accessibilityLiveRegion="polite"
-                      color={brandColors.error}
-                      testID="report-review-use-setup-error"
-                    >
-                      {t('reportReview.keepError')}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-              {notes.length > 0 ? (
-                <View style={styles.reasons}>
-                  <Text variant="subheadline" tone="secondary" accessibilityRole="header">
-                    {t('reportReview.notesHeading')}
-                  </Text>
-                  {notes.map((note) => (
-                    <Text key={note.key} variant="body">
-                      {`“${note.note}”`}
-                    </Text>
-                  ))}
-                </View>
-              ) : null}
-              {footnoteText ? (
-                <Text variant="footnote" tone="secondary" testID="report-review-footnote">
-                  {footnoteText}
-                </Text>
-              ) : null}
-            </>
-          )}
+          {renderPendingReports()}
           <InsetGroupedList separatorInset="regular">
             {board.canEdit ? (
               <ReviewActionRow

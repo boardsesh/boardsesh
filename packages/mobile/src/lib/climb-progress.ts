@@ -129,15 +129,36 @@ export function deriveClimbProgress(
 
   const hasMirrored = sentMirrored || triedMirrored;
   const hasOriginal = sentOriginal || triedOriginal;
-  const mirror: ClimbProgressMirror =
-    hasMirrored && hasOriginal ? 'both' : hasMirrored ? 'mirror' : ('original' as const);
+  const resolveMirror = (): ClimbProgressMirror => {
+    if (hasMirrored && hasOriginal) {
+      return 'both' as const;
+    }
+    if (hasMirrored) {
+      return 'mirror' as const;
+    }
+    return 'original' as const;
+  };
+  const mirror: ClimbProgressMirror = resolveMirror();
 
-  const outcome: ClimbProgressOutcome =
-    status === 'flash'
-      ? { kind: 'flash', sendCount }
-      : status === 'send'
-        ? { kind: 'send', sendCount }
-        : { kind: 'attempt', tries: attemptTries };
+  const resolveOutcome = (): ClimbProgressOutcome => {
+    if (status === 'flash') {
+      return {
+        kind: 'flash',
+        sendCount,
+      };
+    }
+    if (status === 'send') {
+      return {
+        kind: 'send',
+        sendCount,
+      };
+    }
+    return {
+      kind: 'attempt',
+      tries: attemptTries,
+    };
+  };
+  const outcome: ClimbProgressOutcome = resolveOutcome();
 
   return {
     status,

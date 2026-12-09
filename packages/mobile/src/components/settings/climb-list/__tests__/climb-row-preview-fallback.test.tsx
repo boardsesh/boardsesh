@@ -54,12 +54,23 @@ vi.mock('react-native', async () => {
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     i18n: { language: 'en-US' },
-    t: (key: string, options?: { formattedCount?: string; count?: number }) =>
-      key === 'sends' && options?.formattedCount
-        ? `${options.formattedCount} sends`
-        : key === 'mobile.climbRow.progress.sentTimes'
-          ? `Sent ×${options?.count}`
-          : key,
+    t: (
+      key: string,
+      options?: {
+        formattedCount?: string;
+        count?: number;
+      },
+    ) => {
+      if (key === 'sends' && options?.formattedCount) {
+        return `${options.formattedCount} sends`;
+      } else {
+        if (key === 'mobile.climbRow.progress.sentTimes') {
+          return `Sent ×${options?.count}`;
+        } else {
+          return key;
+        }
+      }
+    },
   }),
 }));
 

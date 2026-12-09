@@ -356,7 +356,16 @@ export function buildCorrection(
 
   const idDelta = clampDifficultyId(crowdDifficulty) - clampDifficultyId(boardseshValue);
   const steps = Math.abs(idDelta) / 2;
-  const direction: DeltaDirection = idDelta > 0 ? 'easier' : idDelta < 0 ? 'stiffer' : 'equal';
+  const resolveDirection = (): DeltaDirection => {
+    if (idDelta > 0) {
+      return 'easier' as const;
+    }
+    if (idDelta < 0) {
+      return 'stiffer' as const;
+    }
+    return 'equal' as const;
+  };
+  const direction: DeltaDirection = resolveDirection();
   return { crowd, steps, label: formatHalfGrades(steps), direction };
 }
 

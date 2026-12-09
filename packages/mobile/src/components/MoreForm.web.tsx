@@ -284,6 +284,30 @@ export function MoreForm({ model }: MoreFormProps) {
       {model.sections.map((section) => {
         const allButtons = section.rows.every((row) => row.kind === 'button');
         const fullBleed = section.rows.some((row) => row.kind === 'custom' && row.fullBleed);
+        const renderSectionRows = () => {
+          if (fullBleed) {
+            return (
+              <View style={styles.fullBleed}>
+                {section.rows.map((row) => (
+                  <RenderRow key={row.key} row={row} />
+                ))}
+              </View>
+            );
+          }
+          if (allButtons) {
+            return section.rows.map((row) => <RenderRow key={row.key} row={row} />);
+          }
+          return (
+            <Surface style={styles.card} elevation={1}>
+              {section.rows.map((row, index) => (
+                <View key={row.key}>
+                  {index > 0 ? <Divider /> : null}
+                  {<RenderRow key={row.key} row={row} />}
+                </View>
+              ))}
+            </Surface>
+          );
+        };
         return (
           <View key={section.key} style={styles.section}>
             {section.title ? (
@@ -291,24 +315,7 @@ export function MoreForm({ model }: MoreFormProps) {
                 {section.title}
               </Text>
             ) : null}
-            {fullBleed ? (
-              <View style={styles.fullBleed}>
-                {section.rows.map((row) => (
-                  <RenderRow key={row.key} row={row} />
-                ))}
-              </View>
-            ) : allButtons ? (
-              section.rows.map((row) => <RenderRow key={row.key} row={row} />)
-            ) : (
-              <Surface style={styles.card} elevation={1}>
-                {section.rows.map((row, index) => (
-                  <View key={row.key}>
-                    {index > 0 ? <Divider /> : null}
-                    {<RenderRow key={row.key} row={row} />}
-                  </View>
-                ))}
-              </Surface>
-            )}
+            {renderSectionRows()}
             {section.footer ? (
               <Text style={[styles.sectionFooter, { color: systemColors.secondaryLabel as string }]}>
                 {section.footer}

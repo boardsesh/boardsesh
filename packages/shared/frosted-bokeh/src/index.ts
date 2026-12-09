@@ -224,7 +224,16 @@ export function bokehPixel(
     for (let channel = 0; channel < 3; channel += 1) {
       const dst = value[channel] ?? 0;
       const src = colour[channel] ?? 0;
-      const blended = blend === 'screen' ? 1 - (1 - dst) * (1 - src) : blend === 'multiply' ? dst * src : src;
+      const resolveBlended = () => {
+        if (blend === 'screen') {
+          return 1 - (1 - dst) * (1 - src);
+        }
+        if (blend === 'multiply') {
+          return dst * src;
+        }
+        return src;
+      };
+      const blended = resolveBlended();
       value[channel] = dst * (1 - alpha) + blended * alpha;
     }
   }

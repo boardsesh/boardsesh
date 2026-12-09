@@ -385,12 +385,16 @@ async function registerApp(kind: AppKind = 'confidential-basic', target: Running
     const pair = `${encodeURIComponent(created.client.clientId)}:${encodeURIComponent(created.clientSecret)}`;
     remember(pair, Buffer.from(pair).toString('base64'));
   }
-  const auth =
-    kind === 'confidential-basic' || kind === 'confidential-native'
-      ? oauth.ClientSecretBasic(created.clientSecret ?? '')
-      : kind === 'confidential-post'
-        ? oauth.ClientSecretPost(created.clientSecret ?? '')
-        : oauth.None();
+  const resolveAuth = () => {
+    if (kind === 'confidential-basic' || kind === 'confidential-native') {
+      return oauth.ClientSecretBasic(created.clientSecret ?? '');
+    }
+    if (kind === 'confidential-post') {
+      return oauth.ClientSecretPost(created.clientSecret ?? '');
+    }
+    return oauth.None();
+  };
+  const auth = resolveAuth();
   return {
     kind,
     clientId: created.client.clientId,

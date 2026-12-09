@@ -676,14 +676,19 @@ export class IosDriver implements Driver {
       if (failureKind !== 'http' && failureKind !== 'webdriver' && timeoutCause) {
         failureKind = 'timeout';
       }
-      const errorName =
-        failureKind === 'webdriver'
-          ? 'WebDriverError'
-          : failureKind === 'http'
-            ? 'HttpError'
-            : ['Error', 'TypeError', 'SyntaxError', 'AbortError', 'TimeoutError'].includes(nativeName)
-              ? nativeName
-              : 'Error';
+      const resolveErrorName = () => {
+        if (failureKind === 'webdriver') {
+          return 'WebDriverError' as const;
+        }
+        if (failureKind === 'http') {
+          return 'HttpError' as const;
+        }
+        if (['Error', 'TypeError', 'SyntaxError', 'AbortError', 'TimeoutError'].includes(nativeName)) {
+          return nativeName;
+        }
+        return 'Error' as const;
+      };
+      const errorName = resolveErrorName();
       const elapsedMs = Date.now() - startedAt;
       this.evidence.event('ios-request', {
         ...this.requestContext,

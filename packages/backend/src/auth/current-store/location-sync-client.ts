@@ -15,14 +15,21 @@ import { AuthBackendUnavailableError, createPrivateAuthCommandTransport } from '
 import type { LocationBatchWriter, PublicBoardLocationInput } from '@boardsesh/location-sync';
 
 type Environment = Readonly<Record<string, string | undefined>>;
-const wireCoordinate = (coordinate: number): number | 'NaN' | 'Infinity' | '-Infinity' =>
-  Number.isFinite(coordinate)
-    ? coordinate
-    : Number.isNaN(coordinate)
-      ? 'NaN'
-      : coordinate > 0
-        ? 'Infinity'
-        : '-Infinity';
+const wireCoordinate = (coordinate: number): number | 'NaN' | 'Infinity' | '-Infinity' => {
+  if (Number.isFinite(coordinate)) {
+    return coordinate;
+  } else {
+    if (Number.isNaN(coordinate)) {
+      return 'NaN';
+    } else {
+      if (coordinate > 0) {
+        return 'Infinity';
+      } else {
+        return '-Infinity';
+      }
+    }
+  }
+};
 
 /** Explicit projection excludes provider-only catalog fields such as layoutName. */
 function wireRecord(record: PublicBoardLocationInput): LocationSyncWireRecord {

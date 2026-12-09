@@ -212,14 +212,19 @@ async function actualWebClientProbe(email: string, password: string): Promise<un
       if (code === 0) {
         resolve();
       } else {
-        const phase =
-          result &&
-          typeof result === 'object' &&
-          'phase' in result &&
-          typeof result.phase === 'string' &&
-          ['input', 'load', 'register', 'password', 'mail', 'public-verify'].includes(result.phase)
-            ? result.phase
-            : 'unknown';
+        const resolvePhase = () => {
+          if (
+            result &&
+            typeof result === 'object' &&
+            'phase' in result &&
+            typeof result.phase === 'string' &&
+            ['input', 'load', 'register', 'password', 'mail', 'public-verify'].includes(result.phase)
+          ) {
+            return result.phase;
+          }
+          return 'unknown' as const;
+        };
+        const phase = resolvePhase();
         reject(new Error(`Owned web client probe failed during ${phase}`));
       }
     });

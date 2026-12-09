@@ -233,12 +233,16 @@ const CheckForUpdatesButton = memo(function CheckForUpdatesButton({
     return null;
   }
 
-  const title =
-    status === 'checking'
-      ? t('mobile.changelog.checking')
-      : status === 'downloading'
-        ? t('mobile.changelog.downloading')
-        : t('mobile.changelog.checkForUpdates');
+  const resolveTitle = () => {
+    if (status === 'checking') {
+      return t('mobile.changelog.checking');
+    }
+    if (status === 'downloading') {
+      return t('mobile.changelog.downloading');
+    }
+    return t('mobile.changelog.checkForUpdates');
+  };
+  const title = resolveTitle();
 
   return (
     <Button

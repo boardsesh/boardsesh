@@ -167,32 +167,47 @@ export function storeSearchRecordingProblems(
   ) {
     problems.push('MoonBoard history must not claim another native board family');
   }
-  const crewFamily =
-    takeId === 'crew'
-      ? variant === 'default' || variant === 'kilter'
-        ? 'kilter'
-        : variant === 'tension'
-          ? 'tension'
-          : undefined
-      : undefined;
-  const boardFamily = takeId.startsWith('boards-')
-    ? takeId.slice('boards-'.length)
-    : takeId.startsWith('moonboard-')
-      ? 'moonboard'
-      : takeId === 'spray'
-        ? 'spray'
-        : crewFamily;
+  const resolveCrewFamily = () => {
+    if (takeId === 'crew') {
+      if (variant === 'default' || variant === 'kilter') {
+        return 'kilter' as const;
+      }
+      if (variant === 'tension') {
+        return 'tension' as const;
+      }
+      return undefined;
+    }
+    return undefined;
+  };
+  const crewFamily = resolveCrewFamily();
+  const resolveBoardFamily = () => {
+    if (takeId.startsWith('boards-')) {
+      return takeId.slice('boards-'.length);
+    }
+    if (takeId.startsWith('moonboard-')) {
+      return 'moonboard' as const;
+    }
+    if (takeId === 'spray') {
+      return 'spray' as const;
+    }
+    return crewFamily;
+  };
+  const boardFamily = resolveBoardFamily();
   if (boardFamily && metadata.boardKind !== boardFamily) {
     problems.push(`native board ${metadata.boardKind ?? 'missing'}, expected ${boardFamily}`);
   }
 
   if (takeId === 'lock-screen') {
-    const surface =
-      metadata.presentation === 'native-lock-screen'
-        ? 'lock-screen'
-        : metadata.presentation === 'native-notification-center'
-          ? 'notification-center'
-          : undefined;
+    const resolveSurface = () => {
+      if (metadata.presentation === 'native-lock-screen') {
+        return 'lock-screen' as const;
+      }
+      if (metadata.presentation === 'native-notification-center') {
+        return 'notification-center' as const;
+      }
+      return undefined;
+    };
+    const surface = resolveSurface();
     if (!surface) {
       problems.push('Ending requires a complete native system screen');
     }
@@ -370,14 +385,19 @@ export function storeSearchTakeSegments(
   }
   let mark: string | undefined;
   if (takeId === 'log') {
-    mark =
-      variant === 'kilter'
-        ? 'filter-kilter'
-        : variant === 'tension'
-          ? 'filter-tension'
-          : variant === 'moonboard'
-            ? 'filter-moonboard'
-            : 'scrolled';
+    const resolveBoardFilterStage = () => {
+      if (variant === 'kilter') {
+        return 'filter-kilter' as const;
+      }
+      if (variant === 'tension') {
+        return 'filter-tension' as const;
+      }
+      if (variant === 'moonboard') {
+        return 'filter-moonboard' as const;
+      }
+      return 'scrolled' as const;
+    };
+    mark = resolveBoardFilterStage();
   }
   if (takeId === 'crew') {
     mark = 'row-landed';

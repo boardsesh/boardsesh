@@ -57,7 +57,16 @@ describe('durable climb write dependencies', () => {
           ...(query.includes('updateClimb') ? { clientMutationId: 'edit' } : {}),
         });
       }
-      deliveries.push(query.includes('saveClimb') ? 'create' : query.includes('updateClimb') ? 'edit' : 'tick');
+      const resolveGraphqlFetch = () => {
+        if (query.includes('saveClimb')) {
+          return 'create' as const;
+        }
+        if (query.includes('updateClimb')) {
+          return 'edit' as const;
+        }
+        return 'tick' as const;
+      };
+      deliveries.push(resolveGraphqlFetch());
       return {} as T;
     };
     await drainMutationQueue(db, { invalidateQueries: vi.fn() }, graphqlFetch, {

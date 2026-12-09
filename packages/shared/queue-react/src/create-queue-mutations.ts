@@ -93,7 +93,16 @@ export type SessionRestCadenceSendOptions = {
  * retried on the legacy document.
  */
 function isUnknownBaselineArgumentError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const resolveMessage = () => {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    return '' as const;
+  };
+  const message = resolveMessage();
   if (!message.includes('baselineSequence')) {
     return false;
   }
@@ -123,7 +132,16 @@ const NOW_SLOT_SCHEMA_NAMES = [
  * (which runs its own document) applies the same rule.
  */
 export function isNowSlotValidationError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  const resolveMessage2 = () => {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    return '' as const;
+  };
+  const message = resolveMessage2();
   if (!NOW_SLOT_SCHEMA_NAMES.some((name) => message.includes(name))) {
     return false;
   }
@@ -792,12 +810,29 @@ export function createQueueMutations<TItem>(deps: QueueMutationsDeps<TItem>): Qu
         queue: queueInputs,
         currentClimbQueueItem: currentClimbQueueItem ? toQueueItemInput(currentClimbQueueItem) : undefined,
       };
-      const nowSlotOperation =
-        historyCount == null
-          ? null
-          : baselineSequence !== null
-            ? { query: SET_QUEUE_WITH_BASELINE_NOW_SLOT, variables: { ...variables, baselineSequence, historyCount } }
-            : { query: SET_QUEUE_NOW_SLOT, variables: { ...variables, historyCount } };
+      const resolveSetQueue = () => {
+        if (historyCount == null) {
+          return null;
+        }
+        if (baselineSequence !== null) {
+          return {
+            query: SET_QUEUE_WITH_BASELINE_NOW_SLOT,
+            variables: {
+              ...variables,
+              baselineSequence,
+              historyCount,
+            },
+          };
+        }
+        return {
+          query: SET_QUEUE_NOW_SLOT,
+          variables: {
+            ...variables,
+            historyCount,
+          },
+        };
+      };
+      const nowSlotOperation = resolveSetQueue();
       await runWithNowSlotFallback(ready.client, nowSlotOperation, async () => {
         if (baselineSequence !== null) {
           try {

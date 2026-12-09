@@ -39,7 +39,16 @@ export function swapLabelFade(frame: BoardSwapFrame | null, fades: SwapLabelFade
   }
   const from = Math.round(frame[0]);
   const lean = frame[0] - from;
-  const direction = lean > 0.01 ? 1 : lean < -0.01 ? -1 : 0;
+  const resolveDirection = () => {
+    if (lean > 0.01) {
+      return 1 as const;
+    }
+    if (lean < -0.01) {
+      return -1;
+    }
+    return 0 as const;
+  };
+  const direction = resolveDirection();
   const own = fadeOnPage(from, fades);
   const resting = direction === 0 || (frame[1] >= 1 && frame[2] <= 0);
   return resting ? own : Math.max(own, fadeOnPage(from + direction, fades));

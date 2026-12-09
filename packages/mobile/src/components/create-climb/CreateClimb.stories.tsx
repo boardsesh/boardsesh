@@ -44,13 +44,16 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
   const windowDimensions = useWindowDimensions();
   const initialClimb = fixture.climbs[0];
   const initialFrames = state === 'empty' ? '' : initialClimb.frames;
-  const [name, setName] = useState(
-    state === 'empty'
-      ? ''
-      : state === 'longTitle'
-        ? 'The very long traverse past the blue pinch and all the way back home'
-        : initialClimb.name,
-  );
+  const resolveFixtureClimbName = () => {
+    if (state === 'empty') {
+      return '' as const;
+    }
+    if (state === 'longTitle') {
+      return 'The very long traverse past the blue pinch and all the way back home' as const;
+    }
+    return initialClimb.name;
+  };
+  const [name, setName] = useState(resolveFixtureClimbName());
   const [description, setDescription] = useState(
     state === 'empty' ? '' : 'Keep the left heel high, then match the pinch.',
   );
@@ -65,9 +68,16 @@ function CreateClimbStory({ state, onReady, onError }: StoryRenderControls & { s
     () => !parseFramesToHoldRows('spray', initialFrames).some((hold) => hold.holdState === 'FOOT'),
   );
   const [isDraft, setIsDraft] = useState(false);
-  const [holdEditorState, setHoldEditorState] = useState<HoldEditorState>(
-    state === 'loading' ? 'opening' : state === 'error' ? 'failed' : 'idle',
-  );
+  const resolveFixtureEditorState = () => {
+    if (state === 'loading') {
+      return 'opening' as const;
+    }
+    if (state === 'error') {
+      return 'failed' as const;
+    }
+    return 'idle' as const;
+  };
+  const [holdEditorState, setHoldEditorState] = useState<HoldEditorState>(resolveFixtureEditorState());
   const [host, setHost] = useState({ width: windowDimensions.width, height: windowDimensions.height });
   const [actionBarHeight, setActionBarHeight] = useState<number | undefined>(undefined);
   const frames = cleared ? '' : initialFrames;

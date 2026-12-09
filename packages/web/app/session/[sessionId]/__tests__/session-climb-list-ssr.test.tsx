@@ -327,18 +327,26 @@ describe('session climb list server render', () => {
       const withUuids: SessionWorkoutResult = {
         ...workout,
         offPlanTickUuids: ['t-off'],
-        stages: workout.stages.map((stage) => ({
-          ...stage,
-          climbs: stage.climbs.map((climb) => ({
-            ...climb,
-            tickUuids:
-              climb.climbUuid === 'CLIMB1'
-                ? ['t-warm']
-                : climb.climbUuid === 'CLIMB4X4'
-                  ? ['t-4x4-0', 't-4x4-1', 't-4x4-2', 't-4x4-3']
-                  : [],
-          })),
-        })),
+        stages: workout.stages.map((stage) => {
+          return {
+            ...stage,
+            climbs: stage.climbs.map((climb) => {
+              const resolveTickUuids = () => {
+                if (climb.climbUuid === 'CLIMB1') {
+                  return ['t-warm'];
+                }
+                if (climb.climbUuid === 'CLIMB4X4') {
+                  return ['t-4x4-0', 't-4x4-1', 't-4x4-2', 't-4x4-3'];
+                }
+                return [];
+              };
+              return {
+                ...climb,
+                tickUuids: resolveTickUuids(),
+              };
+            }),
+          };
+        }),
       };
       const crewOnPlanned = makeTick({
         uuid: 't-crew-planned',

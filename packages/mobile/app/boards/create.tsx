@@ -1194,28 +1194,54 @@ export default function CreateBoard() {
     return null;
   }
 
+  const resolveErrorMessage = () => {
+    if (prefillGone) {
+      return t('mobile.create.gymUnavailable');
+    }
+    if (prefillFailed) {
+      return t('mobile.findWall.gymFailed');
+    }
+    return null;
+  };
+  const resolveErrorAction = () => {
+    if (createError) {
+      return undefined;
+    }
+    if (prefillGone) {
+      return {
+        label: t('mobile.create.chooseAnotherGym'),
+        onPress: clearPrefillGym,
+        opensGymPicker: true,
+      };
+    }
+    if (prefillFailed) {
+      return {
+        label: t('mobile.findWall.retry'),
+        onPress: retryPrefillGym,
+      };
+    }
+    return undefined;
+  };
+  const resolveGymLockedHint = () => {
+    if (wizardEntry === 'gym_page') {
+      return t('mobile.addWizard.gymLockedHintGymPage');
+    }
+    if (addedGymInWizard) {
+      return t('mobile.addWizard.gymLockedHintNewGym');
+    }
+    return undefined;
+  };
   return (
     <>
       <BoardForm
         builder={builder}
         defaultName={defaultName}
         submitting={submitting}
-        errorMessage={
-          createError ??
-          (prefillGone ? t('mobile.create.gymUnavailable') : prefillFailed ? t('mobile.findWall.gymFailed') : null)
-        }
+        errorMessage={createError ?? resolveErrorMessage()}
         onSubmit={() => void handleCreate()}
         submitLabel={t('mobile.create.save')}
         submitBlocked={prefillPending}
-        errorAction={
-          createError
-            ? undefined
-            : prefillGone
-              ? { label: t('mobile.create.chooseAnotherGym'), onPress: clearPrefillGym, opensGymPicker: true }
-              : prefillFailed
-                ? { label: t('mobile.findWall.retry'), onPress: retryPrefillGym }
-                : undefined
-        }
+        errorAction={resolveErrorAction()}
         configError={shownConfigError}
         setupStyle={wizardEnabled ? 'rows' : 'chips'}
         // The gym the wizard's earlier step picked stays put; one that turned
@@ -1223,13 +1249,7 @@ export default function CreateBoard() {
         gymLocked={wizardEnabled && kind === 'gym' && prefillGymUuid !== null && gymPrefilled}
         // From a gym page there is no earlier step to go back to; a gym the
         // climber just added is theirs, and Back leads to Which gym?.
-        gymLockedHint={
-          wizardEntry === 'gym_page'
-            ? t('mobile.addWizard.gymLockedHintGymPage')
-            : addedGymInWizard
-              ? t('mobile.addWizard.gymLockedHintNewGym')
-              : undefined
-        }
+        gymLockedHint={resolveGymLockedHint()}
         stepLabel={stepPosition ? t('mobile.addWizard.stepCounter', stepPosition) : null}
       />
       {existingWalls && (
