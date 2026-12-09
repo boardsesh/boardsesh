@@ -1,14 +1,20 @@
 /// <reference types="node" />
 
-import { createServer } from 'node:http';
+import { channel } from 'node:diagnostics_channel';
+import { ClientRequest, createServer, request as httpRequest } from 'node:http';
 import https from 'node:https';
 import { once } from 'node:events';
-import { syncBuiltinESMExports } from 'node:module';
-import { connect, type AddressInfo, type Socket } from 'node:net';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
+import { connect, Socket, type AddressInfo } from 'node:net';
 import { connect as connectTls, type TLSSocket } from 'node:tls';
 import { pathToFileURL } from 'node:url';
 import { createCertificate } from '../../../packages/web/e2e/browser-session/certificate';
 import type { Edge, EdgeOptions, EdgeTransportObservation } from '../../../packages/web/partner-oauth-e2e/edge';
+import {
+  withNativeHttpDiagnostics,
+  type NativeHttpObservation,
+  type PartnerPlaywright,
+} from '../../../packages/web/partner-oauth-e2e/http-transport-diagnostics';
 
 const APPROVED_HOST = 'www.boardsesh.test';
 type Scenario = 'connect-host' | 'connect-port' | 'upgrade-host';
@@ -92,8 +98,170 @@ async function rejectedTlsRequest(edge: Edge): Promise<void> {
   }
 }
 
+async function nativeHttpFixture(certificateDirectory: string, mode: string | undefined): Promise<void> {
+  const observations: NativeHttpObservation[] = [];
+  const observer =
+    mode === 'default'
+      ? undefined
+      : (observation: NativeHttpObservation) => {
+          observations.push(observation);
+          if (mode === 'throw') {
+            throw new Error('fixture-observer-secret');
+          }
+        };
+  if (mode === 'fatal' || mode === 'fatal-default') {
+    // No ordinary error listener: errorMonitor must leave Node's fatal
+    // unhandled-error semantics intact, even when its own sink throws.
+    await withNativeHttpDiagnostics(
+      'chromium',
+      () =>
+        new Promise<void>(() => {
+          const outgoing = httpRequest({
+            hostname: 'api.boardsesh.test',
+            path: '/api/auth/oauth2/authorize',
+            createConnection: () => new Socket(),
+          });
+          setImmediate(() =>
+            outgoing.emit('error', Object.assign(new Error('fixture-unhandled'), { code: 'ECONNRESET' })),
+          );
+        }),
+      mode === 'fatal-default'
+        ? undefined
+        : () => {
+            throw new Error('fixture-observer-secret');
+          },
+    );
+    return;
+  }
+  const webRequire = createRequire(new URL('../../../packages/web/package.json', import.meta.url));
+  // The web package owns this dependency; the scripts package does not install it.
+  const { request } = webRequire('@playwright/test') as PartnerPlaywright;
+  const { startEdge } = await import('../../../packages/web/partner-oauth-e2e/edge');
+  const certificate = createCertificate(certificateDirectory);
+  const edgeObservations: EdgeTransportObservation[] = [];
+  const upstream = createServer((_incoming, outgoing) => {
+    outgoing.writeHead(302);
+    outgoing.end();
+  });
+  upstream.listen(0, '127.0.0.1');
+  await once(upstream, 'listening');
+  const edge = await startEdge({
+    ...certificate,
+    upstreams: { 'api.boardsesh.test': (upstream.address() as AddressInfo).port },
+    onTransport: (observation) => edgeObservations.push(observation),
+  });
+  const options = { proxy: { server: edge.proxyServer }, ignoreHTTPSErrors: true };
+  const context = await request.newContext(options);
+  const strict = await request.newContext({ ...options, ignoreHTTPSErrors: false });
+  const target = 'https://api.boardsesh.test/api/auth/oauth2/authorize?code=fixture-query-secret';
+  const createdChannel = channel('http.client.request.created');
+  const startChannel = channel('http.client.request.start');
+  const channelsBefore = { created: createdChannel.hasSubscribers, start: startChannel.hasSubscribers };
+  let status = 0;
+  let rejected = false;
+  let unchangedError = false;
+  let afterSettleCount = 0;
+  const strictObservations: NativeHttpObservation[] = [];
+  const budgetObservations: NativeHttpObservation[] = [];
+  const requestBudgetObservations: NativeHttpObservation[] = [];
+  let observedRequest: ClientRequest | undefined;
+  const captureRequest = (message: unknown) => {
+    if (
+      typeof message === 'object' &&
+      message !== null &&
+      'request' in message &&
+      message.request instanceof ClientRequest &&
+      message.request.host === 'api.boardsesh.test'
+    ) {
+      observedRequest = message.request;
+    }
+  };
+  try {
+    status = await withNativeHttpDiagnostics(
+      'chromium',
+      async () => (await context.get(target, { maxRedirects: 0, maxRetries: 0 })).status(),
+      observer,
+    );
+    afterSettleCount = observations.length;
+    // Same matching target after seal must not be captured by a stale observer.
+    await context.get(target, { maxRedirects: 0, maxRetries: 0 });
+    try {
+      await withNativeHttpDiagnostics(
+        'webkit',
+        () => strict.get(target, { maxRedirects: 0, maxRetries: 0 }),
+        (observation) => strictObservations.push(observation),
+      );
+    } catch {
+      rejected = true;
+    }
+    const marker = new Error('fixture-operation-secret');
+    try {
+      await withNativeHttpDiagnostics('unknown-browser-secret', () => Promise.reject(marker), observer);
+    } catch (error) {
+      unchangedError = error === marker;
+    }
+    // Remove the expected marker-only settled observation from the first window.
+    if (mode !== 'default') {
+      observations.pop();
+    }
+    createdChannel.subscribe(captureRequest);
+    try {
+      await withNativeHttpDiagnostics(
+        'chromium',
+        async () => {
+          await context.get(target, { maxRedirects: 0, maxRetries: 0 });
+          // Exercise the fixed event budget without sending additional requests.
+          for (let index = 0; index < 100; index++) {
+            startChannel.publish({ request: observedRequest });
+          }
+        },
+        (observation) => budgetObservations.push(observation),
+        true,
+      );
+      await withNativeHttpDiagnostics(
+        'chromium',
+        async () => {
+          for (let index = 0; index < 5; index++) {
+            await context.get(target, { maxRedirects: 0, maxRetries: 0 });
+          }
+        },
+        (observation) => requestBudgetObservations.push(observation),
+        false,
+      );
+    } finally {
+      createdChannel.unsubscribe(captureRequest);
+    }
+  } finally {
+    await context.dispose();
+    await strict.dispose();
+    await edge.close();
+    upstream.closeAllConnections();
+    await new Promise<void>((resolve) => upstream.close(() => resolve()));
+  }
+  process.stdout.write(
+    `${JSON.stringify({
+      status,
+      rejected,
+      unchangedError,
+      observations,
+      strictObservations,
+      budgetObservations,
+      requestBudgetObservations,
+      edgeObservations,
+      afterSettleCount,
+      channelsBefore,
+      channelsAfter: { created: createdChannel.hasSubscribers, start: startChannel.hasSubscribers },
+      closed: true,
+    })}\n`,
+  );
+}
+
 async function main(): Promise<void> {
   const [edgePath, scenarioText, resetMode, certificateDirectory, observationMode] = process.argv.slice(2);
+  if (scenarioText === 'native-http' && certificateDirectory) {
+    await nativeHttpFixture(certificateDirectory, observationMode);
+    return;
+  }
   if (
     !edgePath ||
     !certificateDirectory ||

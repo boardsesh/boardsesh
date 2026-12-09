@@ -159,6 +159,17 @@ export interface EdgeTransportObservation {
   status?: number;
   errorCode?: (typeof TRANSPORT_ERROR_CODES)[number] | 'other';
   hadError?: boolean;
+  /** Numeric loopback ports join the client, CONNECT tunnel and TLS listener. */
+  clientPort?: number;
+  tunnelPort?: number;
+  remotePort?: number;
+}
+
+export function describeTransportPort(port: unknown): number | undefined {
+  if (typeof port === 'number' && Number.isInteger(port) && port >= 1 && port <= 65535) {
+    return port;
+  }
+  return undefined;
 }
 
 function transportRequest(hostname: string, method: string | undefined, url?: string) {
@@ -278,18 +289,31 @@ function tlsServer(options: EdgeOptions, clientAddress: string, sockets: Set<Soc
   );
   const listener = clientAddress === BROWSER_CLIENT_ADDRESS ? 'browser' : 'app';
   if (options.onTransport) {
-    server.on('secureConnection', () => observeTransport(options, { event: 'tls-secure', listener }));
+    server.on('secureConnection', (socket) => {
+      observeTransport(options, {
+        event: 'tls-secure',
+        listener,
+        remotePort: describeTransportPort(socket.remotePort),
+      });
+    });
     // Append after HTTPS's built-in tlsClientError handler. Its clientError
     // refusal/destroy action remains in charge; this observer never handles it.
-    server.on('tlsClientError', (error) => {
-      observeTransport(options, { event: 'tls-client-error', listener, errorCode: describeTransportError(error) });
+    server.on('tlsClientError', (error, socket) => {
+      observeTransport(options, {
+        event: 'tls-client-error',
+        listener,
+        remotePort: describeTransportPort(socket.remotePort),
+        errorCode: describeTransportError(error),
+      });
     });
   }
   server.on('connection', (socket: Socket) => {
     sockets.add(socket);
-    observeTransport(options, { event: 'tls-tcp-connected', listener });
+    // Capture before close/destroy clears the socket's address getters.
+    const remotePort = describeTransportPort(socket.remotePort);
+    observeTransport(options, { event: 'tls-tcp-connected', listener, remotePort });
     socket.on('close', (hadError) => {
-      observeTransport(options, { event: 'tls-tcp-closed', listener, hadError });
+      observeTransport(options, { event: 'tls-tcp-closed', listener, remotePort, hadError });
       sockets.delete(socket);
     });
   });
@@ -341,7 +365,10 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
   const ownedTag = incoming.headers[OWNED_CONTROLLER_HOLD_HEADER];
   delete incoming.headers[OWNED_CONTROLLER_HOLD_HEADER];
   const hostname = hostnameOf(incoming.headers.host);
-  const transport = transportRequest(hostname, incoming.method, incoming.url);
+  const transport = {
+    ...transportRequest(hostname, incoming.method, incoming.url),
+    remotePort: describeTransportPort(incoming.socket.remotePort),
+  };
   observeTransport(options, { event: 'http-received', ...transport });
   const port = options.upstreams[hostname];
   if (!port) {
@@ -631,13 +658,14 @@ export async function startEdge(options: EdgeOptions): Promise<Edge> {
     socket.on('close', () => sockets.delete(socket));
   });
   proxy.on('connect', (request: IncomingMessage, clientSocket: Duplex, head: Buffer) => {
+    const clientPort = describeTransportPort(request.socket.remotePort);
     // CONNECT removes Node's HTTP error listener before handing us the socket.
     clientSocket.on('error', (error) => {
-      observeTransport(options, { event: 'client-error', errorCode: describeTransportError(error) });
+      observeTransport(options, { event: 'client-error', clientPort, errorCode: describeTransportError(error) });
       clientSocket.destroy();
     });
     const [hostname, port] = (request.url ?? '').toLowerCase().split(':');
-    const transport = transportRequest(hostname, 'CONNECT');
+    const transport = { ...transportRequest(hostname, 'CONNECT'), clientPort };
     observeTransport(options, { event: 'connect-received', ...transport });
     if (port !== '443' || !(hostname in options.upstreams)) {
       observeTransport(options, { event: 'connect-refused', ...transport, status: 403 });
@@ -645,7 +673,11 @@ export async function startEdge(options: EdgeOptions): Promise<Edge> {
       return;
     }
     const tunnel = connect(browserTlsPort, '127.0.0.1', () => {
-      observeTransport(options, { event: 'tunnel-connected', ...transport });
+      observeTransport(options, {
+        event: 'tunnel-connected',
+        ...transport,
+        tunnelPort: describeTransportPort(tunnel.localPort),
+      });
       clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       if (head.length > 0) {
         tunnel.write(head);

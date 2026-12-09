@@ -498,7 +498,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
         }
         // Keep an independent error budget so late resets survive a busy run.
         const isError = observation.errorCode !== undefined || observation.hadError === true;
-        const limit = isError ? 64 : 4096;
+        const limit = 4096;
         const count = isError ? transportErrorCount++ : transportCount++;
         if (count < limit) {
           console.info('[partner-oauth-edge]', JSON.stringify(observation));
