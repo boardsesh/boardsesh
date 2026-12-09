@@ -12,7 +12,10 @@ import {
   describeTransportPort,
   type EdgeTransportObservation,
 } from '../../packages/web/partner-oauth-e2e/edge';
-import type { NativeHttpObservation } from '../../packages/web/partner-oauth-e2e/http-transport-diagnostics';
+import {
+  describeHttpErrorFrame,
+  type NativeHttpObservation,
+} from '../../packages/web/partner-oauth-e2e/http-transport-diagnostics';
 
 const fixturePath = fileURLToPath(new URL('./fixtures/edge-socket.ts', import.meta.url));
 const edgePath = fileURLToPath(new URL('../../packages/web/partner-oauth-e2e/edge.ts', import.meta.url));
@@ -193,6 +196,7 @@ describe('edge ownership of rejected connection errors', () => {
         unchangedError: boolean;
         observations: NativeHttpObservation[];
         strictObservations: NativeHttpObservation[];
+        destroyedRequestObservations: NativeHttpObservation[];
         budgetObservations: NativeHttpObservation[];
         requestBudgetObservations: NativeHttpObservation[];
         edgeObservations: EdgeTransportObservation[];
@@ -210,7 +214,20 @@ describe('edge ownership of rejected connection errors', () => {
       } else {
         expect(result.observations).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({ event: 'request-created', requestId: 1 }),
+            expect.objectContaining({
+              event: 'request-created',
+              requestId: 1,
+              requestDestroyed: false,
+              requestAborted: false,
+              hasAssignedSocket: false,
+            }),
+            expect.objectContaining({
+              event: 'proxy-socket',
+              requestId: 1,
+              requestDestroyed: false,
+              requestAborted: false,
+              hasAssignedSocket: false,
+            }),
             expect.objectContaining({ event: 'request-start', requestId: 1 }),
             expect.objectContaining({ event: 'socket-secure', requestId: 1 }),
             expect.objectContaining({ event: 'operation-settled', matchedRequests: 1 }),
@@ -240,6 +257,36 @@ describe('edge ownership of rejected connection errors', () => {
         ]),
       );
       expect(result.strictObservations.some(({ event }) => event === 'socket-secure')).toBe(false);
+      expect(result.strictObservations).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            event: 'request-error',
+            httpFrame: expect.any(String),
+            requestDestroyed: expect.any(Boolean),
+            requestAborted: expect.any(Boolean),
+            hasAssignedSocket: expect.any(Boolean),
+          }),
+        ]),
+      );
+      expect(result.destroyedRequestObservations).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            event: 'request-created',
+            requestDestroyed: false,
+            requestAborted: false,
+            hasAssignedSocket: false,
+          }),
+          expect.objectContaining({
+            event: 'request-error',
+            errorCode: 'ECONNRESET',
+            httpFrame: 'on-socket-destroy',
+            requestDestroyed: true,
+            requestAborted: false,
+            hasAssignedSocket: false,
+          }),
+          expect.objectContaining({ event: 'operation-settled', matchedRequests: 1 }),
+        ]),
+      );
       expect(result.budgetObservations).toHaveLength(64);
       expect(result.budgetObservations.at(-1)).toMatchObject({
         event: 'diagnostics-truncated',
@@ -274,5 +321,46 @@ describe('edge ownership of rejected connection errors', () => {
     for (const port of [undefined, null, 0, -1, 65536, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 'fixture-secret']) {
       expect(describeTransportPort(port)).toBeUndefined();
     }
+  });
+
+  it.each([
+    ['onSocketNT', 'on-socket-nt'],
+    ['_destroy', 'on-socket-destroy'],
+    ['Socket.socketOnEnd', 'socket-end'],
+    ['TLSSocket.socketCloseListener', 'socket-close'],
+    ['Socket.socketErrorListener [as onerror]', 'socket-error'],
+  ])('reduces the first internal HTTP frame %s to its fixed tag', (frameName, expected) => {
+    const error = new Error('fixture-message-secret');
+    error.stack = `Error: fixture-message-secret\n    at ${frameName} (node:_http_client:988:15)\n    at socketCloseListener (node:_http_client:521:9)`;
+    expect(describeHttpErrorFrame(error)).toBe(expected);
+  });
+
+  it('stops at an unknown first HTTP frame and ignores error text and external frames', () => {
+    expect(
+      describeHttpErrorFrame({
+        stack:
+          'Error: onSocketNT (node:_http_client:988:15)\n    at unknown (node:_http_client:1:1)\n    at onSocketNT (node:_http_client:988:15)',
+      }),
+    ).toBe('other');
+    expect(
+      describeHttpErrorFrame({
+        stack:
+          'Error: fixture-message-secret\n    at onSocketNT (/fixture-secret:988:15)\n    at socketOnEnd (node:_http_client:1:1)',
+      }),
+    ).toBe('socket-end');
+    expect(
+      describeHttpErrorFrame({
+        stack:
+          'Error: fixture-message-secret\n    at node:_http_client:1:1\n    at onSocketNT (node:_http_client:988:15)',
+      }),
+    ).toBe('other');
+    expect(describeHttpErrorFrame(new Error('onSocketNT fixture-message-secret'))).toBe('other');
+    expect(
+      describeHttpErrorFrame({
+        get stack() {
+          throw new Error('fixture-getter-secret');
+        },
+      }),
+    ).toBe('other');
   });
 });

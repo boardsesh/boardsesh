@@ -162,6 +162,7 @@ async function nativeHttpFixture(certificateDirectory: string, mode: string | un
   let unchangedError = false;
   let afterSettleCount = 0;
   const strictObservations: NativeHttpObservation[] = [];
+  const destroyedRequestObservations: NativeHttpObservation[] = [];
   const budgetObservations: NativeHttpObservation[] = [];
   const requestBudgetObservations: NativeHttpObservation[] = [];
   let observedRequest: ClientRequest | undefined;
@@ -204,6 +205,22 @@ async function nativeHttpFixture(certificateDirectory: string, mode: string | un
     if (mode !== 'default') {
       observations.pop();
     }
+    await withNativeHttpDiagnostics(
+      'chromium',
+      () =>
+        new Promise<void>((resolve) => {
+          // A real Node early-destroy error, before request.socket assignment.
+          // The custom inert socket prevents DNS or outbound network access.
+          const outgoing = httpRequest({
+            hostname: 'api.boardsesh.test',
+            path: '/api/auth/oauth2/authorize',
+            createConnection: () => new Socket(),
+          });
+          outgoing.once('error', () => resolve());
+          outgoing.destroy();
+        }),
+      (observation) => destroyedRequestObservations.push(observation),
+    );
     createdChannel.subscribe(captureRequest);
     try {
       await withNativeHttpDiagnostics(
@@ -245,6 +262,7 @@ async function nativeHttpFixture(certificateDirectory: string, mode: string | un
       unchangedError,
       observations,
       strictObservations,
+      destroyedRequestObservations,
       budgetObservations,
       requestBudgetObservations,
       edgeObservations,

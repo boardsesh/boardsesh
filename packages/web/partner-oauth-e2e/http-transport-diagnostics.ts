@@ -36,8 +36,53 @@ export interface NativeHttpObservation {
   hadError?: boolean;
   errorCode?: ReturnType<typeof describeTransportError>;
   stackCategory?: 'node-http' | 'node-tls' | 'proxy-agent' | 'other';
+  /** First internal HTTP frame only; never a raw frame, line or error message. */
+  httpFrame?: 'on-socket-nt' | 'on-socket-destroy' | 'socket-end' | 'socket-close' | 'socket-error' | 'other';
+  requestDestroyed?: boolean;
+  requestAborted?: boolean;
+  hasAssignedSocket?: boolean;
   matchedRequests?: number;
   targetMatchesExpected?: boolean;
+}
+
+export function describeHttpErrorFrame(error: unknown): NativeHttpObservation['httpFrame'] {
+  try {
+    if (typeof error !== 'object' || error === null || !('stack' in error) || typeof error.stack !== 'string') {
+      return 'other';
+    }
+    for (const frame of error.stack.split('\n')) {
+      const internalHttp = /^\s*at (?:(.*?) \()?node:_http_client:\d+:\d+\)?\s*$/.exec(frame);
+      if (!internalHttp) {
+        continue;
+      }
+      // Stop at the FIRST frame in this module, including unknown functions.
+      switch (internalHttp[1]?.split(' ')[0]?.split('.').at(-1)) {
+        case 'onSocketNT':
+          return 'on-socket-nt';
+        case '_destroy':
+          return 'on-socket-destroy';
+        case 'socketOnEnd':
+          return 'socket-end';
+        case 'socketCloseListener':
+          return 'socket-close';
+        case 'socketErrorListener':
+          return 'socket-error';
+        default:
+          return 'other';
+      }
+    }
+  } catch {
+    // Stack getters and formatting are diagnostics, never a request action.
+  }
+  return 'other';
+}
+
+function requestState(request: ClientRequest) {
+  return {
+    requestDestroyed: request.destroyed === true,
+    requestAborted: request.aborted === true,
+    hasAssignedSocket: request.socket !== null && request.socket !== undefined,
+  };
 }
 
 function stackCategory(error: unknown): NativeHttpObservation['stackCategory'] {
@@ -145,7 +190,7 @@ export async function withNativeHttpDiagnostics<Result>(
     }
     disposers.push(() => emitter.off(event, safeCallback));
   };
-  const observeSocket = (socket: Socket, requestId: number, kind: 'proxy' | 'tls') => {
+  const observeSocket = (socket: Socket, requestId: number, kind: 'proxy' | 'tls', request: ClientRequest) => {
     let localPort = describeTransportPort(socket.localPort);
     let remotePort = describeTransportPort(socket.remotePort);
     const ports = () => {
@@ -153,7 +198,13 @@ export async function withNativeHttpDiagnostics<Result>(
       remotePort = describeTransportPort(socket.remotePort) ?? remotePort;
       return { localPort, remotePort };
     };
-    observe({ event: kind === 'proxy' ? 'proxy-socket' : 'request-socket', requestId, socket: kind, ...ports() });
+    observe({
+      event: kind === 'proxy' ? 'proxy-socket' : 'request-socket',
+      requestId,
+      socket: kind,
+      ...ports(),
+      ...(kind === 'proxy' ? requestState(request) : {}),
+    });
     listen(socket, 'connect', () => {
       observe({ event: 'socket-connected', requestId, socket: kind, ...ports() });
     });
@@ -170,6 +221,7 @@ export async function withNativeHttpDiagnostics<Result>(
         ...ports(),
         errorCode: describeTransportError(error),
         stackCategory: stackCategory(error),
+        httpFrame: describeHttpErrorFrame(error),
       });
     });
     listen(socket, 'close', (hadError) => {
@@ -201,13 +253,15 @@ export async function withNativeHttpDiagnostics<Result>(
         return;
       }
       requests.set(request, requestId);
-      observe({ event: 'request-created', requestId });
+      observe({ event: 'request-created', requestId, ...requestState(request) });
       listen(request, errorMonitor, (error) => {
         observe({
           event: 'request-error',
           requestId,
           errorCode: describeTransportError(error),
           stackCategory: stackCategory(error),
+          httpFrame: describeHttpErrorFrame(error),
+          ...requestState(request),
         });
       });
       // proxy-agent emits this BEFORE returning the wrapped TLS socket. The
@@ -222,7 +276,7 @@ export async function withNativeHttpDiagnostics<Result>(
             'socket' in payload &&
             payload.socket instanceof Socket
           ) {
-            observeSocket(payload.socket, requestId, 'proxy');
+            observeSocket(payload.socket, requestId, 'proxy', request);
           }
         },
         true,
@@ -232,7 +286,7 @@ export async function withNativeHttpDiagnostics<Result>(
         'socket',
         (socket) => {
           if (socket instanceof Socket) {
-            observeSocket(socket, requestId, 'tls');
+            observeSocket(socket, requestId, 'tls', request);
           }
         },
         true,
