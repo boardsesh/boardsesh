@@ -153,6 +153,48 @@ describe('PlaylistCoverArt', () => {
   });
 });
 
+describe('PlaylistCoverArt on the playlist screen', () => {
+  it('draws a 65pt spine beside the climb in a 240pt cover', () => {
+    const { container } = render(
+      <PlaylistCoverArt coverId="p1" color="#0000FF" icon="🔥" surface="detail" {...COVER_PROPS} />,
+    );
+    const colors = playlistCoverColors({ color: '#0000FF', playlistId: 'p1' });
+    const styles = [...container.querySelectorAll('[data-style]')].map((node) =>
+      JSON.parse(node.getAttribute('data-style') ?? '{}'),
+    );
+    expect(styles).toContainEqual(expect.objectContaining({ width: 240, height: 240 }));
+    expect(styles).toContainEqual(expect.objectContaining({ width: 65, backgroundColor: colors.spine }));
+    expect(screen.getByText('🔥')).toBeTruthy();
+    expect(lastThumbnail().size).toEqual(coverRenderBox(EVEN_KEEL, 240 - 65, 240));
+  });
+
+  it('keeps the spine and an empty ground while the climb loads, not the colour cover', () => {
+    const { container } = render(<PlaylistCoverArt coverId="p1" color="#0000FF" icon="🔥" surface="detail" pending />);
+    const colors = playlistCoverColors({ color: '#0000FF', playlistId: 'p1' });
+    expect(screen.queryByTestId('colour-cover')).toBeNull();
+    expect(ctrl.thumbnails).toHaveLength(0);
+    expect(container.innerHTML).toContain(colors.ground);
+    expect(screen.getByText('🔥')).toBeTruthy();
+  });
+
+  it('draws the colour cover once loading ends with no climb', () => {
+    render(<PlaylistCoverArt coverId="p1" color="#0000FF" icon="🔥" surface="detail" pending={false} />);
+    expect(screen.getByTestId('colour-cover')).toBeTruthy();
+    expect(ctrl.colourCovers[ctrl.colourCovers.length - 1]).toMatchObject({ size: 240 });
+  });
+
+  it('hands a failed climb to the screen, which picks the next one', () => {
+    const onRenderError = vi.fn();
+    render(
+      <PlaylistCoverArt coverId="p1" color="#0000FF" surface="detail" onRenderError={onRenderError} {...COVER_PROPS} />,
+    );
+    act(() => (lastThumbnail().onArtError as (error: unknown) => void)(new Error('no art')));
+    expect(onRenderError).toHaveBeenCalledWith('even-keel');
+    // The screen owns the failure: the cover doesn't fall back on its own.
+    expect(screen.queryByTestId('colour-cover')).toBeNull();
+  });
+});
+
 describe('PlaylistCoverTriptych', () => {
   const three: PlaylistCoverRender[] = [
     EVEN_KEEL,

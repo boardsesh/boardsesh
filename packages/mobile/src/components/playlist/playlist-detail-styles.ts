@@ -30,32 +30,28 @@ export const createStyles = (textStyles: TypographyScale) =>
     hero: {
       marginBottom: spacing[2],
     },
-    heroBanner: {
-      borderBottomLeftRadius: borderRadius.xl,
-      borderBottomRightRadius: borderRadius.xl,
-      overflow: 'hidden',
-      paddingBottom: spacing[5],
+    // The cover centred in the page's colour wash, which runs up under the header.
+    coverWash: {
+      alignItems: 'center',
+      paddingBottom: spacing[2],
     },
-    heroBannerContent: {
-      paddingHorizontal: spacing[4],
-    },
-    heroEmoji: {
-      fontSize: textStyles.largeTitle.fontSize,
-      lineHeight: textStyles.largeTitle.lineHeight,
-      marginBottom: spacing[2],
-    },
-    heroName: {
-      textShadowColor: 'rgba(0, 0, 0, 0.35)',
-      textShadowOffset: { width: 0, height: 1 },
-      textShadowRadius: 3,
-    },
-    heroNameRow: {
+    heroTitleRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing[2],
+      paddingHorizontal: spacing[4],
+      paddingTop: spacing[4],
     },
     heroNameFlex: {
       flexShrink: 1,
+    },
+    // The creator, the muted line, then the description, at the title's gutter.
+    heroMeta: {
+      alignItems: 'flex-start',
+      gap: spacing[2],
+      paddingHorizontal: spacing[4],
+      paddingTop: spacing[2],
+      paddingBottom: spacing[4],
     },
     heroCog: {
       width: 32,
@@ -63,10 +59,6 @@ export const createStyles = (textStyles: TypographyScale) =>
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
-    },
-    heroBannerMeta: {
-      marginTop: 2,
-      opacity: 0.85,
     },
     heroBelow: {
       paddingHorizontal: spacing[4],
@@ -102,22 +94,15 @@ export const createStyles = (textStyles: TypographyScale) =>
     },
     materialHeroBand: {
       alignItems: 'center',
+      gap: spacing[2],
       paddingHorizontal: spacing[5],
       paddingBottom: spacing[6],
       borderBottomLeftRadius: borderRadius.xl,
       borderBottomRightRadius: borderRadius.xl,
     },
-    materialHeroEmojiCircle: {
-      width: 72,
-      height: 72,
-      borderRadius: 36,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: spacing[3],
-    },
-    materialHeroEmoji: {
-      fontSize: textStyles.largeTitle.fontSize,
-      lineHeight: textStyles.largeTitle.lineHeight,
+    // The 240pt cover, with the band's gap making 16pt to the title.
+    coverFrame: {
+      marginBottom: spacing[2],
     },
     materialHeroNameRow: {
       flexDirection: 'row',
@@ -130,7 +115,6 @@ export const createStyles = (textStyles: TypographyScale) =>
       flexShrink: 1,
     },
     materialHeroMeta: {
-      marginTop: 2,
       textAlign: 'center',
     },
     materialEmptyTitle: {
