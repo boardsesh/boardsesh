@@ -66,11 +66,11 @@ Nothing turns it on but the owner. Before setting it, the owner (runbook #7430):
    `prompt=select_account consent` forces a password), real Apple sign-in and
    link in Safari and Chrome (the form_post hold and resume; a second sign-in
    with no name), app.boardsesh.com signed in after a Google and an Apple
-   return, and a full partner OAuth grant under the first-party browser mode.
+   return, and the deployed partner grant under the mode.
    `partner-consent.spec.ts` checks the consent page in Chromium and WebKit
    with a real first-party session and local app metadata. A signed-out browser
-   sees the sign-in prompt. The partner journey exercises real grants in its
-   own allowlist and open-registration runs.
+   sees the sign-in prompt. The [partner journey](../integrations/integration-platform.md#end-to-end-journey)
+   exercises a real password sign-in, consent and PKCE exchange against local services.
 6. **Decide the WebKit finding** (#7880, `cookie-order.spec.ts`): WebKit keeps
    a host-only login copy on www after a login sent from the app host, so such
    a browser stays signed out until it logs in on www. Production www should
@@ -2153,8 +2153,9 @@ cutover lists after run 44397800602 passed five attempts in a row on one head
 rerun after a lost context; the others 48 passed and no harness retry). The
 nightly first runs the legacy baseline. Google and Apple sign-in in a browser
 and the cookie-order rerun are covered since #7880 (the table above). The
-partner journey exercises grant issuance and exchange on its own stack.
-A full partner grant with first-party Better Auth still needs qualification. A lost WebKit
+[partner OAuth journey](../integrations/integration-platform.md#end-to-end-journey)
+has a separate canonical-session run for local grant issuance and exchange.
+A lost WebKit
 context counts once against the retry budget however many of its pages see it
 (`firstLossOfContext`).
 

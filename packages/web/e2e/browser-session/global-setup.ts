@@ -318,8 +318,13 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
         backendRelayOrigin: backendRelay.origin,
         certificatePath: certificate.certificatePath,
       });
-      Object.assign(backendEnvironment.environment, betterAuth.backend);
-      Object.assign(webEnvironment.environment, betterAuth.web);
+      Object.assign(backendEnvironment.environment, betterAuth.backend, {
+        BACKEND_PUBLIC_URL: BACKEND_ORIGIN,
+        BOARDSESH_URL: WWW_ORIGIN,
+        APP_ORIGIN,
+        BOARDSESH_E2E_BROWSER_SESSION_CUTOVER: 'allow',
+      });
+      Object.assign(webEnvironment.environment, betterAuth.web, { BOARDSESH_E2E_BROWSER_SESSION_CUTOVER: 'allow' });
       // www's shared mailer sends the first-password link here, over TLS with the run's certificate.
       mailSink = await startMailSink(certificate, {
         user: 'browser-session-e2e',
