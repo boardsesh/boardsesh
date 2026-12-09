@@ -2085,6 +2085,95 @@ describe('QuantumBluetoothProvider', () => {
       },
     );
 
+    it.each(['initial target', 'queued target'] as const)(
+      'permanently cancels a superseded %s when the queue returns before GATT submission',
+      async (stage) => {
+        const harness = drivingHarness();
+        await connectForDriving();
+        if (stage === 'queued target') {
+          await act(async () => {
+            await latestActions!.startDriving(ACTIVATION);
+          });
+        }
+        const targetRoute = stage === 'initial target' ? ROUTE_UUID : ACTIVE_ROUTE_UUID;
+        const activate = controller.activate.getMockImplementation()!;
+        let pendingTarget: QuantumActivateTransaction | undefined;
+        let finishPreflight!: () => void;
+        const submittedRoutes: string[] = [];
+        controller.activate.mockImplementation(async (input: QuantumActivateTransaction) => {
+          if (!pendingTarget && input.routeId === targetRoute) {
+            pendingTarget = input;
+            await new Promise<void>((resolve) => {
+              finishPreflight = resolve;
+            });
+          }
+          if (input.isEligible?.() === false) throw new Error('superseded before GATT submission');
+          const snapshot = await activate(input);
+          submittedRoutes.push(input.routeId);
+          return snapshot;
+        });
+        let initialStart: Promise<void> | undefined;
+        if (stage === 'initial target') {
+          act(() => {
+            initialStart = latestActions!.startDriving(ACTIVATION);
+          });
+        } else {
+          harness.changeClimb(targetRoute);
+        }
+        await waitFor(() => expect(finishPreflight).toBeTypeOf('function'));
+        harness.changeClimb(targetRoute);
+        expect(pendingTarget!.isEligible?.()).toBe(true);
+        harness.changeClimb(THIRD_ROUTE_UUID);
+        harness.changeClimb(targetRoute);
+        const oldTargetStillEligible = pendingTarget!.isEligible?.();
+        await act(async () => {
+          finishPreflight();
+          await initialStart;
+        });
+        await waitFor(() => expect(controller.activate).toHaveBeenCalledTimes(stage === 'initial target' ? 2 : 3));
+        await waitFor(() => expect(latestState?.drivingPhase).toBe('live'));
+        expect(oldTargetStillEligible).toBe(false);
+        expect(submittedRoutes).toEqual([targetRoute]);
+        expect(harness.snapshot().players).toEqual([
+          expect.objectContaining({ routeId: targetRoute, userId: CONTROLLER_USER_UUID, color: 0x00ff00 }),
+        ]);
+      },
+    );
+
+    it('only submits the latest B after B to C to B during asynchronous availability preflight', async () => {
+      const harness = drivingHarness();
+      await connectForDriving();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      let finishPreflight!: () => void;
+      let blocked = false;
+      localRecovery.isClimbWithdrawn.mockImplementation(async (climbUuid: string) => {
+        if (climbUuid === ACTIVE_ROUTE_UUID && !blocked) {
+          blocked = true;
+          await new Promise<void>((resolve) => {
+            finishPreflight = resolve;
+          });
+        }
+        return false;
+      });
+      harness.changeClimb(ACTIVE_ROUTE_UUID);
+      await waitFor(() => expect(finishPreflight).toBeTypeOf('function'));
+      harness.changeClimb(THIRD_ROUTE_UUID);
+      harness.changeClimb(ACTIVE_ROUTE_UUID);
+      await act(async () => {
+        finishPreflight();
+      });
+      await waitFor(() => expect(controller.activate).toHaveBeenCalledTimes(2));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(controller.activate).toHaveBeenCalledTimes(2);
+      expect(controller.activate).toHaveBeenLastCalledWith(expect.objectContaining({ routeId: ACTIVE_ROUTE_UUID }));
+      expect(latestState?.drivingPhase).toBe('live');
+      expect(controller.remove).not.toHaveBeenCalled();
+    });
+
     it('ignores an unchanged cloned current climb from a full queue sync', async () => {
       const harness = drivingHarness();
       await connectForDriving();
@@ -2143,43 +2232,57 @@ describe('QuantumBluetoothProvider', () => {
       expect(latestState?.drivingSlot).toBeNull();
     });
 
-    it('uses the latest queue target after a color change waits for the old write', async () => {
-      const harness = drivingHarness();
-      await connectForDriving();
-      let finishWrite!: () => void;
-      controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
-        input.onMutationSubmitted?.();
-        input.onActivationSubmitted?.();
-        harness.setPlayers([
-          { userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 },
-        ]);
-        await new Promise<void>((resolve) => {
-          finishWrite = resolve;
+    it.each(['queue moves', 'queue returns', 'unchanged clone'] as const)(
+      'reconciles an explicit preview after a color change waits while the %s',
+      async (queueChange) => {
+        const harness = drivingHarness();
+        await connectForDriving();
+        let finishWrite!: () => void;
+        controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
+          input.onMutationSubmitted?.();
+          input.onActivationSubmitted?.();
+          harness.setPlayers([
+            { userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 },
+          ]);
+          await new Promise<void>((resolve) => {
+            finishWrite = resolve;
+          });
+          return harness.snapshot();
         });
-        return harness.snapshot();
-      });
-      let first!: Promise<void>;
-      act(() => {
-        first = latestActions!.startDriving(ACTIVATION);
-      });
-      await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
-      let second!: Promise<void>;
-      act(() => {
-        second = latestActions!.startDriving({ ...ACTIVATION, slot: 1 });
-      });
-      harness.changeClimb(ACTIVE_ROUTE_UUID);
-      await act(async () => {
-        finishWrite();
-        await first;
-        await second;
-      });
-      expect(controller.activate).toHaveBeenCalledTimes(2);
-      expect(controller.activate).toHaveBeenLastCalledWith(
-        expect.objectContaining({ routeId: ACTIVE_ROUTE_UUID, color: 0x00ffff }),
-      );
-      expect(latestState?.selectedSlot).toBe(1);
-      expect(latestState?.drivingPhase).toBe('live');
-    });
+        let first!: Promise<void>;
+        act(() => {
+          first = latestActions!.startDriving(ACTIVATION);
+        });
+        await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
+        let second!: Promise<void>;
+        act(() => {
+          second = latestActions!.startDriving({ ...ACTIVATION, controllerRouteUuid: THIRD_ROUTE_UUID, slot: 1 });
+        });
+        let expectedRoute = ACTIVE_ROUTE_UUID;
+        if (queueChange !== 'unchanged clone') {
+          harness.changeClimb(ACTIVE_ROUTE_UUID);
+        }
+        if (queueChange === 'queue returns') {
+          harness.changeClimb(ROUTE_UUID);
+          expectedRoute = ROUTE_UUID;
+        }
+        if (queueChange === 'unchanged clone') {
+          harness.changeClimb(ROUTE_UUID);
+          expectedRoute = THIRD_ROUTE_UUID;
+        }
+        await act(async () => {
+          finishWrite();
+          await first;
+          await second;
+        });
+        expect(controller.activate).toHaveBeenCalledTimes(2);
+        expect(controller.activate).toHaveBeenLastCalledWith(
+          expect.objectContaining({ routeId: expectedRoute, color: 0x00ffff }),
+        );
+        expect(latestState?.selectedSlot).toBe(1);
+        expect(latestState?.drivingPhase).toBe('live');
+      },
+    );
 
     it('ignores a retained stop from the previous physical connection', async () => {
       drivingHarness();

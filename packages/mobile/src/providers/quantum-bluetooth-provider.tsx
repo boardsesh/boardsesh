@@ -2,6 +2,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -351,11 +352,19 @@ export function QuantumBluetoothProvider({
   const driveTailRef = useRef<Promise<void>>(Promise.resolve());
   const queueClimb = useContext(QueueDataContext)?.currentClimbQueueItem?.climb ?? null;
   const queueClimbRef = useRef(queueClimb);
-  queueClimbRef.current = queueClimb;
   const queueKey = drivingClimbKey(queueClimb);
   const queueKeyRef = useRef(queueKey);
-  queueKeyRef.current = queueKey;
+  const queueGenerationRef = useRef(0);
   const lastDrivenQueueKeyRef = useRef(queueKey);
+  useLayoutEffect(() => {
+    // Only committed physical-target changes retire work. A full-sync clone
+    // keeps its generation; returning to an earlier target never restores one.
+    if (queueKeyRef.current !== queueKey) {
+      queueGenerationRef.current += 1;
+    }
+    queueKeyRef.current = queueKey;
+    queueClimbRef.current = queueClimb;
+  }, [queueClimb, queueKey]);
   const clearDrivingIntent = useCallback(() => {
     driveRequestRef.current += 1;
     driveIntentRef.current = null;
@@ -1189,7 +1198,7 @@ export function QuantumBluetoothProvider({
       const player = requireCurrentPlayer();
       const owner = activeConnectionOwnerRef.current;
       if (owner === null || !BOARD_LAYER_COLORS[input.slot]) throw new Error('Quantum driving color is unavailable');
-      const queueAtInvocation = queueKeyRef.current;
+      const queueGenerationAtInvocation = queueGenerationRef.current;
       const cleanup = stopDriving();
       const request = ++driveRequestRef.current;
       await cleanup;
@@ -1200,8 +1209,9 @@ export function QuantumBluetoothProvider({
       // latest climb rather than silently lighting the stale selection.
       const initialQueueClimb = queueClimbRef.current;
       const initialQueueKey = queueKeyRef.current;
+      const initialQueueGeneration = queueGenerationRef.current;
       let initialTarget = input;
-      if (initialQueueKey !== queueAtInvocation) {
+      if (initialQueueGeneration !== queueGenerationAtInvocation) {
         const modelId = selectedModelIdRef.current;
         if (!modelId || !initialQueueClimb) return;
         const model = QUANTUM_MODELS[modelId];
@@ -1220,7 +1230,11 @@ export function QuantumBluetoothProvider({
       setSelectedSlot(input.slot);
       setDrivingSlot(input.slot);
       setDrivingPhase('arming');
-      await enqueueDrive(initialTarget, intent, () => queueKeyRef.current === initialQueueKey);
+      await enqueueDrive(
+        initialTarget,
+        intent,
+        () => queueGenerationRef.current === initialQueueGeneration && queueKeyRef.current === initialQueueKey,
+      );
     },
     [canUseConnection, enqueueDrive, requireCurrentPlayer, stopDriving],
   );
@@ -1229,6 +1243,7 @@ export function QuantumBluetoothProvider({
     const intent = driveIntentRef.current;
     if (!intent || queueKey === lastDrivenQueueKeyRef.current) return;
     lastDrivenQueueKeyRef.current = queueKey;
+    const queueGeneration = queueGenerationRef.current;
     const modelId = selectedModelIdRef.current;
     if (!modelId || !queueClimb) {
       void stopDriving().catch(() => {});
@@ -1245,9 +1260,11 @@ export function QuantumBluetoothProvider({
       void stopDriving().catch(() => {});
       return;
     }
-    void enqueueDrive({ slot: intent.slot, ...target.target }, intent, () => queueKeyRef.current === queueKey).catch(
-      () => {},
-    );
+    void enqueueDrive(
+      { slot: intent.slot, ...target.target },
+      intent,
+      () => queueGenerationRef.current === queueGeneration && queueKeyRef.current === queueKey,
+    ).catch(() => {});
   }, [enqueueDrive, queueClimb, queueKey, stopDriving]);
 
   useEffect(() => {
