@@ -10,6 +10,7 @@ Code map:
 
 - Model math: `packages/db/src/queries/grade-model/` — `constants.ts` (every
   threshold), `coefficients.ts` (the estimators), `blend.ts` (the posterior),
+  `angle-surface.ts` (coverage-adjusted Kilter/Tension curves),
   `gates.ts` (validation), `types.ts`.
 - Pipeline: `packages/db/src/jobs/refresh-climb-grades.ts`, run nightly by the
   `refresh-climb-grades` GitHub Actions workflow through the CLI
@@ -256,6 +257,121 @@ label is right" vote. A synced exact-echo is treated as "no opinion expressed"
 Closed-form empirical Bayes, one climb+angle at a time. All boards with a crowd
 mean (everything except Moon) go through the same posterior.
 
+### v2.2: angle coverage and fractional grades
+
+The Kilter/Tension angle surface now fits a climb intercept and an angle effect
+jointly. A single pass subtracting each climb's observed mean underestimated
+angle differences when different climbs had different sampled angles. The
+alternating fit retains each climb's observations, uses 40° as the common zero
+for every grade band, and stops after convergence (maximum 100 iterations,
+maximum offset change ≤1e-6).
+
+Only cells supported by at least 30 distinct climb IDs survive. Removing a
+thin cell can leave singleton climbs, so support is pruned again until stable.
+Only the angle component connected to 40° is identifiable and retained. A
+missing band uses the adjusted `all` curve; no adjusted curve is mixed with a
+legacy curve inside one board. An unusable board fit retains the entire legacy
+surface. Other boards keep the existing estimator: the experiment did not
+establish broad enough gains there.
+
+Grade bands are continuous: [0,16), [16,21), [21,25), and [25,∞). Previously,
+15.5, 20.5 and 24.5 fell through integer-range comparisons into `v9+`. This
+contaminated both fitted cross-angle averages and fractional display/projection
+lookups. Integer grade labels are unchanged. SQL and TypeScript share the
+same boundaries and middle-band fallback for null/nonfinite inputs.
+
+The τ² estimator also converts PostgreSQL bigint ascent counts to numbers
+before summing sibling weights. The old addition concatenated string counts
+when a target had multiple siblings, often driving τ² to its upper clamp.
+The fitted variance now determines missing-angle uncertainty. For observed
+angles on Kilter, Tension, Grasshopper and Decoy, the blend deliberately uses
+`max(fitted τ², 4)` before adding sibling sampling variance. All four boards'
+previous fitted values were saturated at 4; preserving that effective pooling
+strength avoids silently overriding existing crowd opinions more strongly when
+the arithmetic is fixed. This is an explicit conservative policy, not a claim
+that the residual variance is 4. The mean and its interval use the same prior
+variance. Other boards retain their fitted observed-angle variance.
+
+Frozen coefficients are reused only when a stored successful gate run names
+the current model version. v2.2 therefore refits before publishing even if
+v2.1 coefficients are less than a week old. Stale-row cleanup owns the explicit
+historical nightly versions as well as the current one; it excludes both
+standalone MoonBoard producers and unknown future versions. Publication still
+uses the existing gates, hysteresis, no-shock clamp and projection rollout flag.
+MoonBoard's standalone wide-angle job still fits the legacy surface directly;
+it receives the fractional-band correction, not the adjusted Kilter/Tension fit.
+
+### Replica evaluation, 2026-12-09
+
+All research reads used `boardsesh_homelab_readonly` over the homelab SSH tunnel,
+with standby and read-only mode verified in a `REPEATABLE READ READ ONLY`
+transaction. No production grades or coefficients were written. The main
+comparison snapshot was 2026-12-09 04:24:17 UTC, about three seconds behind replay.
+
+| Board | Ticks | Climbers | Native ticks |
+|---|---:|---:|---:|
+| Kilter | 515,752 | 3,816 | 106,717 |
+| Tension | 135,538 | 916 | 15,367 |
+| MoonBoard | 46,559 | 1,983 | 42,810 |
+
+History contained 21,021,955 snapshots; only 1,579 climb-angle series satisfied
+the existing sparse-to-established history test. More rows do not imply that
+every row is an independent grade opinion. Moon still had only 11 eligible
+paired users against its 50-user cross-board threshold. Tension behavior was
+still withheld because its largest contributor exceeded the concentration cap.
+Neither threshold nor any rater/behavior weight was relaxed.
+
+The angle experiment split physical climbs by SHA-256 of
+`board:layout:(hold_fingerprint || climb_uuid)`, first unsigned big-endian word
+modulo five. Folds 2–4 fitted the surface and τ²; fold 0 was development and fold
+1 was evaluation. The fingerprint mapping was read separately at the same
+session's current replica state. All angles and duplicate IDs of a physical
+climb stayed together. Each evaluated target angle was hidden before calling
+the actual production projection path; its label was not used to select a band.
+Echo/σ coefficients used the common full snapshot, so interval coverage is a
+diagnostic, not a completely independent uncertainty-validation claim.
+
+The comparison below isolates the new angle fit against the existing fit
+**with both numeric/fractional defects corrected**. Errors are internal
+difficulty units, not V grades. Metrics use the same scorable targets on each
+side; nine additional Tension targets were withheld by the stricter support
+rules (1,805 of 1,814 eligible targets scored).
+
+| Held-out board | Matched angles | Existing-fit MAE | Adjusted-fit MAE | Reduction | Adjusted 95% interval coverage |
+|---|---:|---:|---:|---:|---:|
+| Kilter | 3,912 | 1.0031 | 0.8809 | 12.2% | 95.0% |
+| Tension | 1,805 | 0.9461 | 0.8336 | 11.9% | 95.7% |
+
+A paired 1,000-draw bootstrap resampled physical climbs, not individual angles:
+the 95% interval for MAE improvement was [0.0977, 0.1477] for Kilter (786
+clusters) and [0.0832, 0.1425] for Tension (400 clusters). No evaluated angle or
+grade-band segment with at least 50 matched rows regressed by >0.05 MAE. These
+are current-data model comparisons, not a prospective trial. The final support
+and convergence guards were checked on the same evaluation split after the
+prototype; they were not tuned for a score.
+
+On the 949 multi-angle historical sparse targets, the original production math
+scored **0.5760 MAE**; the final v2.2 candidate scored **0.5256** (8.8% lower),
+versus **0.6100** for the raw early mean. Single-angle MAE remained **0.5945**
+over 630 rows. These numbers compare the complete final candidate to original
+math on identical cached inputs.
+
+The observed-angle floor matters: immediately applying the smaller corrected
+variance to every existing grade produced **0.5886** history MAE and worsened
+Tension benchmark error. That variant was rejected. A single compatibility
+policy preserved the previously validated pooling strength; no floor sweep was
+used to optimize the score. Because these checks informed that choice, treat
+them as development evidence, not an untouched final trial. Current coefficient
+fitting also sees later data, as in the existing history gate; this is not a
+fully time-isolated backtest. The separately held-out missing-angle comparison
+is unchanged by the observed-angle policy.
+
+The full existing validation gates must also pass before publication. A wider
+behavior/rater upgrade needs a new time-cutoff holdout: the history scorer
+currently exercises the Stage 1 posterior, while the Stage 2 accuracy gate is
+Tension benchmarks. That cannot establish Kilter/Moon behavior accuracy merely
+because their outcome samples grew.
+
 ### Echo fraction λ (deconvolution)
 
 λ(board) is the share of logged grades that are quick-ascent auto-copies. We
@@ -310,10 +426,13 @@ fake a tighter CI. This is why the middle regime below leaves the mean alone.
    variance includes the siblings' own sampling error — when a climb is new its
    other angles are thin too, and must not masquerade as head-quality evidence:
    ```
-   V0      = τ² + σ²/n_eff(siblings)          — the prior's real variance
+   V0      = τ²_used + σ²/n_eff(siblings)
    shrunk  = (V0·mean + se²·μ0) / (V0 + se²)
    post_sd = sqrt(V0·se² / (V0 + se²))
    ```
+   For observed Kilter, Tension, Grasshopper and Decoy rows,
+   `τ²_used = max(τ², 4)` preserves the conservative pooling policy described
+   above; other boards use fitted τ². Both the grade and its SD use this V0.
    (Ignoring the sibling sampling term was the first prod validation's failure:
    thin siblings dragged grades with unearned confidence, and the backtest
    showed zero improvement over raw. With V0 correct it beats raw.)
@@ -322,7 +441,8 @@ fake a tighter CI. This is why the middle regime below leaves the mean alone.
    already spoken.
 2. **Crowd mean only** → the mean stands as-is with an honest `se = σ/√n_eff`.
    No shrinking toward display (same signal).
-3. **No crowd mean** → the cross-angle prior if one exists (SD √V0), else the
+3. **No crowd mean** → the cross-angle prior if one exists (SD √V0 using
+   fitted τ² without the observed-angle floor), else the
    display grade passed through **with no CI**, always tiered `setter_only`.
 
 ### Projected grades for unclimbed angles (v2.1)
@@ -593,7 +713,9 @@ Per board, offsets are fit on 5° angle bins × grade bands, using only climbs
 with ≥2 angles at ≥10 ascents each — so the surface measures re-grading of a
 fixed climb, not which climbs happen to exist at each angle. Cells need ≥30
 climbs to be trusted; lookups fall back band → `all` → 0, never extrapolating to
-an unobserved angle. Estimator: `estimateAngleSurface`.
+an unobserved angle. Kilter and Tension use `estimateAdjustedAngleSurface`
+with a common 40° reference and connected support; other boards use
+`estimateAngleSurface`. See the v2.2 section for fit guards and fallback rules.
 
 ### τ² (between-climb prior variance)
 
@@ -602,6 +724,9 @@ on ≥20-ascent multi-angle head climbs, predict each angle's mean from its
 siblings via the frozen surface, and take the variance of the residuals per
 board × band. That makes τ² the honest uncertainty of the prior itself, not a
 guessed hyperparameter. Clamped to [0.05, 4.0]. Estimator: `estimateTauSquared`.
+Observed angles on the four compatibility-policy boards use a separate floor
+of 4 in their posterior; the stored fitted τ² still determines projection
+uncertainty.
 
 ### Cross-board offset (Tension anchor)
 
@@ -898,9 +1023,10 @@ vp run db:refresh-moonboard-wide-angle-estimates -- --publish
   `from25:<band>` / `from40:<band>`). Plain table, `pg_dump`-portable. The
   nightly refresh ignores the MoonBoard kind when it picks a frozen coefficient
   set — that job mints its own `coeff_version` on its own schedule. The
-  wide-angle estimate mints its own `coeff_version` too (a timestamp) but reads
-  its shape straight from the nightly job's own `angle_offset` rows for Kilter
-  and Tension rather than writing a coefficient kind of its own.
+  wide-angle estimate mints its own `coeff_version` too (a timestamp) and
+  recomputes the legacy `buildAngleSurfaceSql` / `estimateAngleSurface` fit for
+  Kilter and Tension. It neither reads frozen nightly angle coefficients nor
+  writes a coefficient kind of its own.
 - Climb and tick/session GraphQL payloads (`climb`, `searchClimbs`, `ticks`,
   `sessionGroupedFeed`, `sessionDetail`, and friends) each embed
   `boardseshDifficulty` (`COALESCE(universal_grade, local_grade)`) and

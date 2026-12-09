@@ -39,6 +39,7 @@ import {
   type AngleGradeRow,
   applyDisplayDeltaHygiene,
   buildAngleSurfaceSql,
+  buildAdjustedAngleSurfaceSql,
   buildBacktestSampleSql,
   buildBehaviorEvidence,
   buildBehaviorSampleSql,
@@ -55,10 +56,12 @@ import {
   buildTensionBenchmarkHoldoutSql,
   buildZeroEvidenceSampleSql,
   computePosteriorGrade,
+  coefficientModelMatches,
   contentPriorKey,
   createDisplayDeltaHygieneStats,
   deherdCrowdMean,
   estimateAngleSurface,
+  estimateAdjustedAngleSurface,
   estimateBehaviorModels,
   estimateBoardOffsets,
   estimateEchoFractions,
@@ -91,6 +94,7 @@ import {
   STAGE2_RATER_MAX_EFFECTIVE_N,
   STAGE2_RATER_MAX_MOVE,
   type AngleSurfaceRow,
+  type AdjustedAngleSampleRow,
   type BacktestSampleRow,
   type BehaviorSampleRow,
   type BoardOffsetSampleRow,
@@ -111,6 +115,7 @@ import {
   type TauSampleRow,
 } from '../queries/grade-model';
 import { rowsOf } from '../queries/util/rows';
+import { nightlyGradeOwnership } from '../queries/grade-model/ownership';
 import {
   findReusableBacktest,
   gradeModelCodeHash,
@@ -237,7 +242,7 @@ async function persistCoefficients(db: JobDatabase, coefficients: GradeCoefficie
 
 /**
  * The newest frozen coefficient set this pipeline wrote, or null when it is
- * older than a week (refit instead).
+ * older than a week or was fitted for a different model (refit instead).
  *
  * `moonboard_angle_offset` is excluded alongside `gate_results`: the MoonBoard
  * angle-estimate job shares this table but mints its own coeff_version on its
@@ -264,6 +269,9 @@ async function loadFrozenCoefficients(db: JobDatabase): Promise<GradeCoefficient
     db,
     sql`SELECT coeff_version, kind, key, payload FROM board_grade_coefficients WHERE coeff_version = ${latest[0].coeff_version}`,
   );
+  if (!rows.some((row) => row.kind === 'gate_results' && coefficientModelMatches(row.payload, GRADE_MODEL_VERSION))) {
+    return null;
+  }
   // Payload-shape-by-kind knowledge lives next to the model rather than in this
   // script, so a reader of `board_grade_coefficients` doesn't have to restate it.
   return foldCoefficientRows(latest[0].coeff_version, rows);
@@ -281,7 +289,11 @@ async function refitCoefficients(db: JobDatabase, log: JobLogger): Promise<Grade
   const sigmaWithin = estimateSigmaWithin(sigmaRows);
 
   const angleRows = await readRows<AngleSurfaceRow>(db, buildAngleSurfaceSql());
-  const angleOffset = estimateAngleSurface(angleRows);
+  const adjustedAngleRows = await readRows<AdjustedAngleSampleRow>(db, buildAdjustedAngleSurfaceSql());
+  const angleOffset = {
+    ...estimateAngleSurface(angleRows),
+    ...estimateAdjustedAngleSurface(adjustedAngleRows),
+  };
 
   const tauRows = await readRows<TauSampleRow>(db, buildTauSampleSql());
   const tauSquared = estimateTauSquared(tauRows, angleOffset);
@@ -1082,7 +1094,7 @@ async function insertRefreshKeys(db: JobDatabase, boardType: string, computed: C
 }
 
 /**
- * Reaps only rows THIS pipeline published (`model_version = GRADE_MODEL_VERSION`).
+ * Reaps only rows this pipeline published, including its previous model versions.
  *
  * MoonBoard shares `board_climb_grades` with two other, independent jobs —
  * moonboard-angle-model.ts (`moonboard-angle-v1`, transposes between 25°/40°)
@@ -1101,7 +1113,7 @@ async function deleteStaleGrades(db: JobDatabase, boardType: string): Promise<nu
       WITH deleted AS (
         DELETE FROM board_climb_grades g
         WHERE g.board_type = ${boardType}
-          AND g.model_version = ${GRADE_MODEL_VERSION}
+          AND ${nightlyGradeOwnership(sql`g.model_version`)}
           AND NOT EXISTS (
             SELECT 1
             FROM pg_temp.boardsesh_grade_refresh_keys k

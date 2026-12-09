@@ -1,4 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
+import { gradeBandForDifficulty } from './blend';
 import {
   ANGLE_CELL_MIN_CLIMBS,
   ANGLE_FIT_MIN_ASCENTS,
@@ -13,10 +14,22 @@ import {
   type GradeBandKey,
 } from './constants';
 
+/** A model change must refit its coefficient definitions, even within a week. */
+export function coefficientModelMatches(payload: unknown, modelVersion: string): boolean {
+  return (
+    typeof payload === 'object' &&
+    payload !== null &&
+    'modelVersion' in payload &&
+    payload.modelVersion === modelVersion
+  );
+}
+
 /** SQL CASE mapping a display difficulty to its grade-band key. */
-function gradeBandCase(column: SQL): SQL {
-  const cases = GRADE_BANDS.map((band) => sql`WHEN ${column} BETWEEN ${band.min} AND ${band.max} THEN ${band.key}`);
-  return sql`CASE ${sql.join(cases, sql` `)} ELSE 'v9+' END`;
+export function gradeBandCase(column: SQL): SQL {
+  const cases = [...GRADE_BANDS].reverse().map((band) => sql`WHEN ${column} >= ${band.min} THEN ${band.key}`);
+  return sql`CASE
+    WHEN ${column} IS NULL OR ${column} IN ('NaN'::float8, 'Infinity'::float8, '-Infinity'::float8) THEN 'v3-5'
+    ${sql.join(cases, sql` `)} ELSE 'v9+' END`;
 }
 
 /**
@@ -217,7 +230,7 @@ export function estimateAngleSurface(
       const perBoard = (result[row.board_type] ??= {});
       ((perBoard[row.grade_band] ??= {}) as Record<number, number>)[row.angle] = offset;
     }
-    const key = `${row.board_type} ${row.angle}`;
+    const key = `${row.board_type}\u0000${row.angle}`;
     const acc = allAccumulator.get(key) ?? { weighted: 0, n: 0 };
     acc.weighted += offset * row.n_climbs;
     acc.n += row.n_climbs;
@@ -225,7 +238,7 @@ export function estimateAngleSurface(
   }
   for (const [key, acc] of allAccumulator) {
     if (acc.n < ANGLE_CELL_MIN_CLIMBS) continue;
-    const [boardType, angleText] = key.split(' ');
+    const [boardType, angleText] = key.split('\u0000');
     const perBoard = (result[boardType] ??= {});
     ((perBoard.all ??= {}) as Record<number, number>)[Number(angleText)] = acc.weighted / acc.n;
   }
@@ -260,7 +273,7 @@ export interface TauSampleRow {
   angle: number;
   difficulty_average: number;
   display_difficulty: number | null;
-  ascensionist_count: number;
+  ascensionist_count: number | string;
 }
 
 /**
@@ -291,25 +304,23 @@ export function estimateTauSquared(
       for (const sibling of group) {
         if (sibling.angle === target.angle) continue;
         const band = gradeBandFor(sibling);
+        // PostgreSQL bigint counts arrive as strings with postgres-js. Adding
+        // them directly concatenates the denominator and inflates τ².
+        const ascentCount = Number(sibling.ascensionist_count);
         weightedSum +=
-          (sibling.difficulty_average - lookupOffset(sibling.board_type, band, sibling.angle)) *
-          sibling.ascensionist_count;
-        weightTotal += sibling.ascensionist_count;
+          (sibling.difficulty_average - lookupOffset(sibling.board_type, band, sibling.angle)) * ascentCount;
+        weightTotal += ascentCount;
       }
       if (weightTotal <= 0) continue;
       const targetBand = gradeBandFor(target);
       const predicted = weightedSum / weightTotal + lookupOffset(target.board_type, targetBand, target.angle);
-      const key = `${target.board_type} ${targetBand}`;
+      const key = `${target.board_type}\u0000${targetBand}`;
       (residuals.get(key) ?? residuals.set(key, []).get(key)!).push(target.difficulty_average - predicted);
     }
     group = [];
   };
   const gradeBandFor = (row: TauSampleRow): GradeBandKey => {
-    const difficulty = row.display_difficulty ?? row.difficulty_average;
-    for (const band of GRADE_BANDS) {
-      if (difficulty >= band.min && difficulty <= band.max) return band.key;
-    }
-    return 'v9+';
+    return gradeBandForDifficulty(row.display_difficulty ?? row.difficulty_average);
   };
   for (const row of rows) {
     const last = group[group.length - 1];
@@ -321,7 +332,7 @@ export function estimateTauSquared(
   const result: Record<string, Record<GradeBandKey, number>> = {};
   for (const [key, values] of residuals) {
     if (values.length < 30) continue;
-    const [boardType, band] = key.split(' ') as [string, GradeBandKey];
+    const [boardType, band] = key.split('\u0000') as [string, GradeBandKey];
     const mean = values.reduce((a, b) => a + b, 0) / values.length;
     const variance = values.reduce((a, b) => a + (b - mean) * (b - mean), 0) / (values.length - 1);
     (result[boardType] ??= {} as Record<GradeBandKey, number>)[band] = Math.min(
