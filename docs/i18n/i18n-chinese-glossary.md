@@ -112,7 +112,12 @@ the same change. The copy surfaces are `packages/shared/i18n/locales/zh-CN/`,
 `fastlane/metadata/zh-Hans/`, and `fastlane/metadata/android/zh-CN/`.
 Keep Chinese search synonyms such as 喷点墙 in store `keywords.txt` even when
 visible copy uses Spraywall. Preserve keys, placeholders, markup, links, code
-samples and the distinction between attempts and successful ascents. Native permission copy
+samples and the distinction between attempts and successful ascents.
+Store listing descriptions under `fastlane/metadata/` and screenshot captions
+under `app-stores/presentation/` are not native fingerprint inputs; they ship
+through store metadata or screenshot workflows separately from the app binary.
+Shared in-app translation catalogs are JavaScript changes and can ship by OTA.
+Native permission copy
 in `packages/mobile/locales/zh-Hans.json` is a separate binary-release surface;
 include terminology updates there with a planned native release, since it changes
 the native fingerprint. Keep the AI-assisted translation invitation accurate:
