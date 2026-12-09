@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-09T00:59:24.287Z",
+  "generatedAt": "2026-12-09T01:18:07.198Z",
   "entries": [
+    {
+      "prNumber": 8476,
+      "category": "new",
+      "title": "Discover covers show a climb from each playlist, beside its colour",
+      "mergedAt": "2026-12-09T01:11:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8476",
+      "body": "Boardsesh mixes show three of their climbs side by side\nYour playlists keep their covers when you're offline"
+    },
     {
       "prNumber": 8219,
       "category": "new",

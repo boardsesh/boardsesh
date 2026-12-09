@@ -8,6 +8,9 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- Discover covers show a climb from each playlist, beside its colour ([#8476](https://github.com/boardsesh/boardsesh/pull/8476))
+  Boardsesh mixes show three of their climbs side by side
+  Your playlists keep their covers when you're offline
 - Get a phone alert when someone asks to follow you or climb on your board. Open it to approve or decline. ([#8219](https://github.com/boardsesh/boardsesh/pull/8219))
 
 ## 2026-12-08
