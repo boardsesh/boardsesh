@@ -11,6 +11,7 @@ export interface MemberSpec {
   providers?: string[];
   ticks?: number;
   otherData?: boolean;
+  requestPushBudget?: boolean;
 }
 export function evidenceFixture(members: MemberSpec[]) {
   const facts = members.map((member): [string, EvidenceMemberFacts] => [
@@ -36,6 +37,7 @@ export function evidenceFixture(members: MemberSpec[]) {
       rowsByColumn: {
         ...(member.ticks ? { 'public.boardsesh_ticks.user_id': member.ticks } : {}),
         ...(member.otherData ? { 'public.board_sessions.created_by_user_id': 1 } : {}),
+        ...(member.requestPushBudget ? { 'public.request_notification_push_budgets.recipient_id': 1 } : {}),
       },
     },
   ]);
@@ -52,6 +54,7 @@ export function evidenceFixture(members: MemberSpec[]) {
     referencingColumns: [
       { schema: 'public', table: 'boardsesh_ticks', column: 'user_id', indexed: true },
       { schema: 'public', table: 'board_sessions', column: 'created_by_user_id', indexed: true },
+      { schema: 'public', table: 'request_notification_push_budgets', column: 'recipient_id', indexed: true },
     ],
     users: members.map((member) => ({
       userId: member.userId,

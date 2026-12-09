@@ -143,6 +143,9 @@ Keep source user rows as disabled tombstones. Source devices use ordinary
 fresh sign-in and account-boundary behavior; this repair does not transfer
 sessions or promise preservation of unsynced device queues. Review unsynced device queues and the exact mappings before any cutover.
 
+The planner blocks a group when a source account has a request-notification
+push budget. The repair preserves a budget belonging to the survivor.
+
 Keep one exact duplicate tick with provider identities/provenance preserved.
 Planning blocks a group if retiring a tick would discard gym reporting evidence or changing the retained tick’s board would reattribute that evidence. Apply checks both conditions again on locked rows. Unexpected payload or upstream identity conflicts block the group. Preserve
 inferred session names, goals, notes and social history with deterministic

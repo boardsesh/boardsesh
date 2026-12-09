@@ -36,6 +36,36 @@ describe('account consolidation planner', () => {
     const second = buildAccountConsolidationPlan(evidenceFixture([...pair].reverse()), [...ticks].reverse(), options);
     expect(fingerprintConsolidationPlan(first)).toBe(fingerprintConsolidationPlan(second));
   });
+  it.each([
+    ['source', ['SOURCE_REQUEST_NOTIFICATION_PUSH_BUDGET']],
+    ['canonical', []],
+  ] as const)('checks the request push budget on %s before offering the plan', (budgetOwner, blockers) => {
+    const evidence = evidenceFixture(
+      pair.map((member) => ({ ...member, requestPushBudget: member.userId === budgetOwner })),
+    );
+    const member = evidence.groups[0]?.members.find((candidate) => candidate.userId === budgetOwner);
+    expect(member?.excludedRows['public.request_notification_push_budgets.recipient_id']).toBe(1);
+    expect(buildAccountConsolidationPlan(evidence, ticks, options).groups[0]).toMatchObject({
+      survivorUserId: 'canonical',
+      sourceUserIds: ['source'],
+      blockers,
+    });
+  });
+  it('also refuses a source budget previously classified as own data', () => {
+    const evidence = evidenceFixture(pair);
+    const budgetColumn = 'public.request_notification_push_budgets.recipient_id';
+    const groups = evidence.groups.map((group) => ({
+      ...group,
+      members: group.members.map((member) =>
+        member.userId === 'source'
+          ? { ...member, ownData: { ...member.ownData, rows: { ...member.ownData.rows, [budgetColumn]: 1 } } }
+          : member,
+      ),
+    }));
+    expect(buildAccountConsolidationPlan({ ...evidence, groups }, ticks, options).groups[0]?.blockers).toContain(
+      'SOURCE_REQUEST_NOTIFICATION_PUSH_BUDGET',
+    );
+  });
   it('does not pick a first or oldest account when no exact lowercase member exists', () => {
     const plan = buildAccountConsolidationPlan(
       evidenceFixture(pair.map((member) => ({ ...member, email: 'Case@Example.test' }))),

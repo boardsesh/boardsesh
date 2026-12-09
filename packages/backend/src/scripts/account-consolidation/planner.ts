@@ -265,8 +265,20 @@ export function buildAccountConsolidationPlan(
     .map((group): ConsolidationGroupPlan => {
       const selected = chooseSurvivor(group, options.approvedExceptions ?? []);
       const members = orderedMembers(group);
+      const sources = selected ? members.filter((member) => member.userId !== selected.member.userId) : [];
       const blockers: string[] = [];
       if (!selected) blockers.push('SURVIVOR_AMBIGUOUS');
+      // A worksheet collected before the table was classified as housekeeping
+      // can count its rows as own data. Either count preserves the budget.
+      const requestPushBudgetColumn = 'public.request_notification_push_budgets.recipient_id';
+      if (
+        sources.some(
+          (member) =>
+            (member.excludedRows[requestPushBudgetColumn] ?? member.ownData.rows[requestPushBudgetColumn] ?? 0) > 0,
+        )
+      ) {
+        blockers.push('SOURCE_REQUEST_NOTIFICATION_PUSH_BUDGET');
+      }
       const groupTicks = ticksByAddress.get(group.address) ?? [];
       const expectedTicks = members.reduce(
         (total, member) => total + (member.ownData.rows['public.boardsesh_ticks.user_id'] ?? 0),
@@ -358,9 +370,7 @@ export function buildAccountConsolidationPlan(
         normalizedEmail: group.address,
         memberUserIds: members.map((member) => member.userId),
         survivorUserId: selected?.member.userId ?? null,
-        sourceUserIds: selected
-          ? members.filter((member) => member.userId !== selected.member.userId).map((member) => member.userId)
-          : [],
+        sourceUserIds: sources.map((member) => member.userId),
         survivorPolicy: selected?.policy ?? null,
         password: !selected ? 'unresolved' : selected.member.hasPassword ? 'retain-survivor-only' : 'provider-only',
         preserveProviderLinks: members
