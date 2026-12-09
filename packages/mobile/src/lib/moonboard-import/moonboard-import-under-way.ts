@@ -1,11 +1,11 @@
 // Which accounts on this install had a MoonBoard import under way when the app
 // last saw their status.
 //
-// The root poller (`MoonBoardImportStatusPoller`) follows only what is in the
-// status cache, and the cache starts empty on every launch. Without this record
+// The root poller (`MoonBoardImportStatusPoller`) normally follows the status
+// cache, which starts empty on every launch. Without this record
 // a copy still running after a relaunch would never be read again unless the
 // climber opened Connected apps. With it, launch or sign-in reads the status
-// once for a listed account, which fills the cache and hands over to the poller.
+// for a listed account, retrying in the foreground until the cache is filled.
 // An account that is not listed sends nothing.
 //
 // Kept in the synchronous settings store, like `moonboardImportInviteSeenBy`:

@@ -183,6 +183,7 @@ const STAMP_CHUNK = 5_000;
  *   1. ticks (stampTicksForOfflineSync);
  *   2. the statistics recompute;
  *   3. the recomputed statistics (stampStatsForOfflineSync), straight after it.
+ *   4. favourites and lists, after the statistics row locks have been acquired.
  *
  * Ticks go first so each statistics row ends newer than the imported ticks it
  * counts, and the hourly self-heal (findStaleClimbStatsKeys) does not see them
@@ -202,7 +203,9 @@ const STAMP_CHUNK = 5_000;
  * new session), because the partner feeds treat `updated_at` as a field.
  *
  * Favourites, playlists and playlist climbs need no pass here. lists.ts writes
- * them with `clock_timestamp()` in the import's last phase, after every wait.
+ * them with `clock_timestamp()` in the import's last phase, after potentially
+ * blocking statistics work. Writing them before the recompute would let their
+ * stamps age behind a device's cursor while another climber holds a stats row.
  */
 
 /** Step 1: the ticks this import inserted or claimed. */
@@ -374,8 +377,7 @@ export async function applyMoonBoardLogbook(
         await connection`INSERT INTO moonboard_logbook_entries (user_id, account_id, entry_id, tick_uuid)
           VALUES (${userId}, ${accountId}, ${row.entryId}, ${tickUuid})`;
       }
-      if (lists) listResult = await applyMoonBoardLists(db, userId, accountId, lists, byAlias);
-      // The last writes, in the order the re-dating comment above explains.
+      // Keep the tick/statistics stamps ordered before the final list writes.
       await stampTicksForOfflineSync(
         db,
         userId,
@@ -385,6 +387,7 @@ export async function applyMoonBoardLogbook(
         await recomputeClimbStatsBulk(db, changes);
         await stampStatsForOfflineSync(db, changes);
       }
+      if (lists) listResult = await applyMoonBoardLists(db, userId, accountId, lists, byAlias);
       await options.beforeCommit?.(connection);
       if (options.dryRun) throw rollback;
     });

@@ -147,13 +147,14 @@ async function readFeed(cursor: LogbookFeedCursor): Promise<{ cursor: LogbookFee
 }
 
 /** The import's transaction start, once it is waiting on a lock. */
-async function importWaitingSince(): Promise<string> {
+async function importWaitingSince(blockerPid?: number): Promise<string> {
   const deadline = Date.now() + 30_000;
   for (;;) {
     const [waiting] = (await db.execute(sql`
       SELECT xact_start::timestamp::text AS started FROM pg_stat_activity
       WHERE datname = current_database() AND application_name = ${IMPORT_APPLICATION}
         AND wait_event_type = 'Lock'
+        AND (${blockerPid ?? null}::integer IS NULL OR ${blockerPid ?? null} = ANY(pg_blocking_pids(pid)))
     `)) as unknown as Array<{ started: string }>;
     if (waiting) return waiting.started;
     if (Date.now() > deadline) throw new Error('The import never waited on its lock');
@@ -289,6 +290,70 @@ async function savePhoneWrites(): Promise<{ tick: string; playlist: string }> {
 }
 
 describe('MoonBoard import against concurrent offline sync and the partner feed', () => {
+  it('delivers imported lists after waiting on another writer’s statistics row lock', async () => {
+    const claimedTick = await seed();
+    const empty: Cursors = { ticks: null, favourites: null, playlists: null, playlistClimbs: null, stats: null };
+    const before = await pullAll(empty);
+    const locked = deferred();
+    const release = deferred();
+    let blockerPid: number | undefined;
+    const holding = openClient().begin(async (transaction) => {
+      const [backend] = await transaction<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      blockerPid = backend.pid;
+      await transaction`SELECT climb_uuid FROM board_climb_stats
+        WHERE board_type = 'moonboard' AND climb_uuid = ${CLAIMED} AND angle = 40 FOR UPDATE`;
+      locked.resolve();
+      await release.promise;
+    });
+    let importing: ReturnType<typeof applyMoonBoardLogbook> | undefined;
+    try {
+      await Promise.race([locked.promise, holding]);
+      expect(blockerPid).toBeTypeOf('number');
+      importing = applyMoonBoardLogbook(openClient(IMPORT_APPLICATION), CLIMBER, 'account', snapshot);
+      // Wait for this specific row-lock holder, not the import's advisory lock.
+      // The harness sets the sync stability window to zero, so advancing these
+      // real cursors reproduces an arbitrarily long statistics wait without a sleep.
+      await importWaitingSince(blockerPid);
+      const phone = await savePhoneWrites();
+      const during = await pullAll(before.cursors);
+      expect(during.documents.favourites).toEqual([`${NATIVE}:40`]);
+      expect(during.documents.playlists).toEqual([phone.playlist]);
+      expect(during.documents.playlistClimbs).toEqual([`${phone.playlist}:${NATIVE}`]);
+
+      release.resolve();
+      await holding;
+      const imported = await importing;
+      expect(imported.lists).toEqual({
+        count: 2,
+        favouritesAdded: 1,
+        playlistsCreated: 1,
+        playlistItemsAdded: 1,
+        unmatched: 0,
+      });
+      const [{ playlist_uuid: importedPlaylist }] = (await db.execute(
+        sql`SELECT playlist_uuid FROM moonboard_list_receipts WHERE list_id = '11'`,
+      )) as unknown as Array<{ playlist_uuid: string }>;
+      const after = await pullAll(during.cursors);
+      expect(after.documents.favourites).toEqual([`${LOGGED}:40`]);
+      expect(after.documents.playlists).toEqual([importedPlaylist]);
+      expect(after.documents.playlistClimbs).toEqual([`${importedPlaylist}:${CLAIMED}`]);
+
+      // Moving lists must keep the claim's statistics newer than its tick, so
+      // the hourly self-heal does not mistake this import for a lost recompute.
+      const [{ stats_are_newer: statsAreNewer }] = (await db.execute(sql`
+        SELECT stats.updated_at > tick.updated_at AS stats_are_newer
+        FROM board_climb_stats stats JOIN boardsesh_ticks tick
+          ON tick.board_type = stats.board_type AND tick.climb_uuid = stats.climb_uuid AND tick.angle = stats.angle
+        WHERE tick.uuid = ${claimedTick}
+      `)) as unknown as Array<{ stats_are_newer: boolean }>;
+      expect(statsAreNewer).toBe(true);
+    } finally {
+      release.resolve();
+      await holding;
+      await importing;
+    }
+  }, 120_000);
+
   it('delivers every imported row to a device and a partner that read while the import was open', async () => {
     const claimedTick = await seed();
     const empty: Cursors = { ticks: null, favourites: null, playlists: null, playlistClimbs: null, stats: null };

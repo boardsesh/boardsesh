@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useSyncExternalStore } from 'react';
+import { focusManager, useQuery } from '@tanstack/react-query';
 import { fetchMoonBoardImportStatus, type MoonBoardImportStatus } from './moonboard-import-api';
 import { MOONBOARD_IMPORT_STATUS_QUERY_KEY } from './moonboard-import-query-keys';
 
@@ -7,6 +8,9 @@ export { MOONBOARD_IMPORT_STATUS_QUERY_KEY };
 const STATUS_STALE_MS = 30_000;
 /** While an import runs and the app is in the foreground, ask again this often. */
 export const MOONBOARD_IMPORT_POLL_MS = 30_000;
+
+const subscribeToFocus = (onChange: () => void) => focusManager.subscribe(onChange);
+const isAppFocused = () => focusManager.isFocused();
 
 export function moonBoardImportStatusQueryOptions() {
   return {
@@ -41,20 +45,27 @@ export function useMoonBoardImportStatus({ enabled }: { enabled: boolean }) {
  * (`MoonBoardImportStatusPoller`). The status cache's completion watcher
  * (`moonboard-import-completion.ts`) then refreshes the logbook when it lands.
  *
- * Reads the cache only: it asks nothing until something else has put an
- * under-way status there (the screen's request, the card's or the invite's
- * read), so an idle climber costs no request. It stops once the status settles,
- * and never polls in the background: `refetchIntervalInBackground` is off and
+ * Follows an under-way cached status, or restores the status of an account
+ * remembered as importing after a relaunch. An unsuccessful bootstrap leaves
+ * that observer enabled, so a later poll, foreground or reconnect can recover
+ * without another launch. An unlisted idle climber costs no request.
+ * It stops once the status settles and never polls in the background:
+ * `refetchIntervalInBackground` is off and
  * `focusManager` follows AppState (`providers/query-provider.tsx`). Coming back
  * to the foreground reads a stale under-way status again.
  */
-export function useMoonBoardImportStatusPoll(): void {
+export function useMoonBoardImportStatusPoll({ resumeRememberedImport }: { resumeRememberedImport: boolean }): void {
+  // Also gate the initial read: refetchIntervalInBackground alone only stops
+  // interval requests, not a fetch when an enabled observer first mounts.
+  const focused = useSyncExternalStore(subscribeToFocus, isAppFocused, isAppFocused);
+  const shouldPoll = (status: MoonBoardImportStatus | undefined) =>
+    isMoonBoardImportUnderWay(status) || (status === undefined && resumeRememberedImport);
   useQuery({
     ...moonBoardImportStatusQueryOptions(),
-    enabled: (query) => isMoonBoardImportUnderWay(query.state.data),
-    refetchInterval: (query) => (isMoonBoardImportUnderWay(query.state.data) ? MOONBOARD_IMPORT_POLL_MS : false),
+    enabled: (query) => focused && shouldPoll(query.state.data),
+    refetchInterval: (query) => (shouldPoll(query.state.data) ? MOONBOARD_IMPORT_POLL_MS : false),
     refetchIntervalInBackground: false,
-    // Nothing on screen reads this result, so the root never re-renders for it.
+    // Cache updates need no render; only foreground changes re-render this hook.
     notifyOnChangeProps: [],
   });
 }

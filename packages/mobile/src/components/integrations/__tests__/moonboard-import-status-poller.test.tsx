@@ -190,6 +190,106 @@ describe('MoonBoardImportStatusPoller', () => {
       expect(refreshes()).toBe(1);
     });
 
+    it('recovers after the initial read and retry fail without remounting', async () => {
+      setSetting('moonboardImportUnderWayFor', ['user-1']);
+      api.fetchStatus
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockRejectedValueOnce(new Error('still offline'))
+        .mockRejectedValueOnce(new Error('backend still unavailable'))
+        .mockRejectedValueOnce(new Error('retry also unavailable'))
+        .mockResolvedValueOnce(statusOf('running'));
+      const { queryClient, refreshes } = renderRoot();
+
+      await advance(1000);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(2);
+      expect(queryClient.getQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY)).toBeUndefined();
+      expect(getSetting('moonboardImportUnderWayFor')).toEqual(['user-1']);
+
+      // Exhausting the request's retry budget must not strand the root observer.
+      await advance(MOONBOARD_IMPORT_POLL_MS - 1);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(2);
+      await advance(1);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(3);
+      await advance(1000);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(4);
+      expect(queryClient.getQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY)).toBeUndefined();
+      await advance(MOONBOARD_IMPORT_POLL_MS);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(5);
+      expect(refreshes()).toBe(0);
+
+      await advance(MOONBOARD_IMPORT_POLL_MS);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(6);
+      expect(refreshes()).toBe(1);
+      expect(getSetting('moonboardImportUnderWayFor')).toEqual([]);
+      await advance(MOONBOARD_IMPORT_POLL_MS * 4);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(6);
+      expect(refreshes()).toBe(1);
+    });
+
+    it('waits in the background and recovers a failed bootstrap on foreground', async () => {
+      setSetting('moonboardImportUnderWayFor', ['user-1']);
+      focusManager.setFocused(false);
+      api.fetchStatus.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('still offline'));
+      const { refreshes } = renderRoot();
+      await advance(MOONBOARD_IMPORT_POLL_MS * 4);
+      expect(api.fetchStatus).not.toHaveBeenCalled();
+
+      act(() => focusManager.setFocused(true));
+      await advance(1000);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(2);
+      act(() => focusManager.setFocused(false));
+      await advance(MOONBOARD_IMPORT_POLL_MS * 4);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(2);
+
+      act(() => focusManager.setFocused(true));
+      await advance(0);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(3);
+      expect(refreshes()).toBe(1);
+      expect(getSetting('moonboardImportUnderWayFor')).toEqual([]);
+      await advance(MOONBOARD_IMPORT_POLL_MS * 2);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not let a late recovery response restart polling for the next account', async () => {
+      setSetting('moonboardImportUnderWayFor', ['user-1']);
+      let resolveStatus: (status: MoonBoardImportStatus) => void = () => {
+        throw new Error('recovery request has not started');
+      };
+      const recoveryResponse = new Promise<MoonBoardImportStatus>((resolve) => {
+        resolveStatus = resolve;
+      });
+      api.fetchStatus
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockRejectedValueOnce(new Error('still offline'))
+        .mockReturnValueOnce(recoveryResponse);
+      const { queryClient, refreshes, rerender } = renderRoot();
+      await advance(1000 + MOONBOARD_IMPORT_POLL_MS);
+      expect(api.fetchStatus).toHaveBeenCalledTimes(3);
+
+      ctrl.authenticated = false;
+      rerender(
+        <QueryClientProvider client={queryClient}>
+          <MoonBoardImportStatusPoller />
+        </QueryClientProvider>,
+      );
+      // AuthProvider clears the shared cache before the next account signs in.
+      act(() => queryClient.clear());
+      ctrl.authenticated = true;
+      ctrl.userId = 'user-2';
+      rerender(
+        <QueryClientProvider client={queryClient}>
+          <MoonBoardImportStatusPoller />
+        </QueryClientProvider>,
+      );
+      await act(async () => resolveStatus(statusOf('complete')));
+      await advance(MOONBOARD_IMPORT_POLL_MS * 4);
+
+      expect(api.fetchStatus).toHaveBeenCalledTimes(3);
+      expect(queryClient.getQueryData(MOONBOARD_IMPORT_STATUS_QUERY_KEY)).toBeUndefined();
+      expect(refreshes()).toBe(0);
+      expect(getSetting('moonboardImportUnderWayFor')).toEqual(['user-1']);
+    });
+
     it('sends no request for an account with nothing under way', async () => {
       setSetting('moonboardImportUnderWayFor', ['user-2']);
       renderRoot();
