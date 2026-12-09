@@ -72,6 +72,15 @@ def asc_api_key
   )
 end
 
+# Long App Store readbacks can outlive Apple's acceptance of a locally valid JWT.
+def store_readback_client(client_class)
+  token = Spaceship::ConnectAPI.token
+  client_class.new(
+    token: -> { token.refresh! if token.expired?; token.text },
+    refresh_token: -> { token.refresh! }
+  )
+end
+
 # The App Store version deliver would edit (Prepare for Submission / a rejected
 # state), nil when there is none, or :unknown when App Store Connect could not be
 # asked. Mirrors deliver's own lookup (App#get_edit_app_store_version), with one
@@ -363,7 +372,7 @@ platform :ios do
     asc_api_key
     app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
     UI.user_error!("App not found for review submission") unless app
-    client = BoardseshStoreReview::Client.new(token: -> { Spaceship::ConnectAPI.token.refresh! if Spaceship::ConnectAPI.token.expired?; Spaceship::ConnectAPI.token.text })
+    client = store_readback_client(BoardseshStoreReview::Client)
     audit = -> do
       BoardseshStoreAudit::Apple.new(
         client: client, app_id: app.id, version: ENV.fetch("RELEASE_VERSION"),
@@ -396,7 +405,7 @@ platform :ios do
     require "spaceship"
     app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
     UI.user_error!("App not found for store audit") unless app
-    client = BoardseshASC::Client.new(token: -> { Spaceship::ConnectAPI.token.refresh! if Spaceship::ConnectAPI.token.expired?; Spaceship::ConnectAPI.token.text })
+    client = store_readback_client(BoardseshASC::Client)
     report = BoardseshStoreAudit::Apple.new(
       client: client, app_id: app.id, version: ENV.fetch("RELEASE_VERSION"),
       build_number: ENV.fetch("IOS_BUILD_NUMBER"), cpp_targets: cpp_targets,
