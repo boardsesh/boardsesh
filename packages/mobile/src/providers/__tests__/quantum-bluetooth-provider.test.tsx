@@ -1902,7 +1902,7 @@ describe('QuantumBluetoothProvider', () => {
       harness.setPlayers([
         { userId: CONTROLLER_USER_UUID, routeId: ROUTE_UUID, color: 0x00ff00, remainingSeconds: 90 },
       ]);
-      localRecovery.isQuantumClimbRetired.mockResolvedValue(true);
+      localRecovery.isClimbWithdrawn.mockResolvedValue(true);
       await act(async () => {
         await expect(latestActions!.startDriving({ ...ACTIVATION, climbUuid: ROUTE_UUID })).rejects.toThrow(
           'no longer',
@@ -1917,7 +1917,7 @@ describe('QuantumBluetoothProvider', () => {
       drivingHarness();
       await connectForDriving();
       let finishPreflight!: (retired: boolean) => void;
-      localRecovery.isQuantumClimbRetired.mockImplementationOnce(
+      localRecovery.isClimbWithdrawn.mockImplementationOnce(
         () =>
           new Promise<boolean>((resolve) => {
             finishPreflight = resolve;
