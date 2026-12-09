@@ -151,6 +151,8 @@ export type QuantumActivateTransaction = QuantumActivation & {
   expectedPlayers?: readonly QuantumActivePlayer[];
   /** Called inside the physical write lane immediately before either mutation. */
   onMutationSubmitted?: () => void;
+  /** Called only for the activation frame, never its preliminary owned release. */
+  onActivationSubmitted?: () => void;
 };
 
 export type QuantumRemoveTransaction = {
@@ -243,12 +245,10 @@ export class QuantumRosterTransactionMachine {
         });
       }
       this.transition('mutating', 'activate');
-      await this.writeAtomic(
-        activationFrame,
-        request.isEligible,
-        request.assertTargetAvailable,
-        request.onMutationSubmitted,
-      );
+      await this.writeAtomic(activationFrame, request.isEligible, request.assertTargetAvailable, () => {
+        request.onMutationSubmitted?.();
+        request.onActivationSubmitted?.();
+      });
       await this.time.sleep(this.activationSettleDelayMs);
       const command = request.swipe ? QuantumCommand.BOARD_SWIPE : QuantumCommand.ACTIVATE_WALL;
       const after = await this.requestFreshRoster('activate', request.isEligible, command);

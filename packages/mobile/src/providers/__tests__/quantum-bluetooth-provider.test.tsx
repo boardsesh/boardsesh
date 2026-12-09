@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runMigrations } from '@boardsesh/offline-sync';
 import { createTestDatabase } from '@boardsesh/offline-sync/testing';
 import { getQuantumBundledGeometry } from '@boardsesh/board-constants/quantum';
-import type { QuantumActivateTransaction } from '@boardsesh/ble-protocol/quantum';
+import { QuantumRosterTransactionError, type QuantumActivateTransaction } from '@boardsesh/ble-protocol/quantum';
 import type { ClimbQueueItem, UserBoard } from '@boardsesh/shared-schema';
 import { useQuantumBluetoothSelection } from '../use-quantum-bluetooth-selection';
 import { QueueDataContext, QueueRestoredContext, QueueSessionIdContext } from '../queue/queue-contexts';
@@ -1848,6 +1848,7 @@ describe('QuantumBluetoothProvider', () => {
       controller.activate.mockReset().mockImplementation(async (input: QuantumActivateTransaction) => {
         if (input.isEligible?.() === false) throw new Error('cancelled');
         input.onMutationSubmitted?.();
+        input.onActivationSubmitted?.();
         physicalPlayers = [{ userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 }];
         return snapshot();
       });
@@ -1913,6 +1914,33 @@ describe('QuantumBluetoothProvider', () => {
       expect(latestState?.drivingSlot).toBeNull();
     });
 
+    it.each(['transport-failed', 'controller-refused'] as const)(
+      'preserves the stopped live layer when same-route resume ends with %s before activation',
+      async (failure) => {
+        const harness = drivingHarness();
+        await connectForDriving();
+        await act(async () => {
+          await latestActions!.startDriving(ACTIVATION);
+          await latestActions!.stopDriving();
+        });
+        const previousPlayers = harness.snapshot().players;
+        controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
+          // The release entered its physical write lane, but did not remove the old layer.
+          input.onMutationSubmitted?.();
+          throw new QuantumRosterTransactionError(failure, failure);
+        });
+        await act(async () => {
+          await expect(latestActions!.startDriving(ACTIVATION)).rejects.toMatchObject({ code: failure });
+        });
+        expect(controller.activate).toHaveBeenLastCalledWith(
+          expect.objectContaining({ expectedOwnedRouteId: ROUTE_UUID }),
+        );
+        expect(controller.remove).not.toHaveBeenCalled();
+        expect(harness.snapshot().players).toEqual(previousPlayers);
+        expect(latestState?.drivingSlot).toBeNull();
+      },
+    );
+
     it('stops during asynchronous availability checks before any controller mutation', async () => {
       drivingHarness();
       await connectForDriving();
@@ -1941,41 +1969,51 @@ describe('QuantumBluetoothProvider', () => {
       expect(controller.remove).not.toHaveBeenCalled();
     });
 
-    it('waits for an issued activation then removes only the confirmed owned target', async () => {
-      const harness = drivingHarness();
-      await connectForDriving();
-      let finishWrite!: () => void;
-      controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
-        input.onMutationSubmitted?.();
-        harness.setPlayers([
-          { userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 },
-        ]);
-        await new Promise<void>((resolve) => {
-          finishWrite = resolve;
+    it.each(['fresh drive', 'same-route resume'] as const)(
+      'waits for an issued activation in %s then removes only the confirmed owned target',
+      async (startMode) => {
+        const harness = drivingHarness();
+        await connectForDriving();
+        if (startMode === 'same-route resume') {
+          await act(async () => {
+            await latestActions!.startDriving(ACTIVATION);
+            await latestActions!.stopDriving();
+          });
+        }
+        let finishWrite!: () => void;
+        controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
+          input.onMutationSubmitted?.();
+          input.onActivationSubmitted?.();
+          harness.setPlayers([
+            { userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 },
+          ]);
+          await new Promise<void>((resolve) => {
+            finishWrite = resolve;
+          });
+          return harness.snapshot();
         });
-        return harness.snapshot();
-      });
-      let start!: Promise<void>;
-      act(() => {
-        start = latestActions!.startDriving(ACTIVATION);
-      });
-      await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
-      let stop!: Promise<void>;
-      act(() => {
-        stop = latestActions!.stopDriving();
-      });
-      expect(controller.remove).not.toHaveBeenCalled();
-      await act(async () => {
-        finishWrite();
-        await start;
-        await stop;
-      });
-      expect(controller.remove).toHaveBeenCalledOnce();
-      expect(controller.remove).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: CONTROLLER_USER_UUID, routeId: ROUTE_UUID }),
-      );
-      expect(latestState?.drivingSlot).toBeNull();
-    });
+        let start!: Promise<void>;
+        act(() => {
+          start = latestActions!.startDriving(ACTIVATION);
+        });
+        await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
+        let stop!: Promise<void>;
+        act(() => {
+          stop = latestActions!.stopDriving();
+        });
+        expect(controller.remove).not.toHaveBeenCalled();
+        await act(async () => {
+          finishWrite();
+          await start;
+          await stop;
+        });
+        expect(controller.remove).toHaveBeenCalledOnce();
+        expect(controller.remove).toHaveBeenCalledWith(
+          expect.objectContaining({ userId: CONTROLLER_USER_UUID, routeId: ROUTE_UUID }),
+        );
+        expect(latestState?.drivingSlot).toBeNull();
+      },
+    );
 
     it('preserves a foreign takeover when stopping an already-issued activation', async () => {
       const harness = drivingHarness();
@@ -1983,6 +2021,7 @@ describe('QuantumBluetoothProvider', () => {
       let finishWrite!: () => void;
       controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
         input.onMutationSubmitted?.();
+        input.onActivationSubmitted?.();
         await new Promise<void>((resolve) => {
           finishWrite = resolve;
         });
@@ -2019,6 +2058,7 @@ describe('QuantumBluetoothProvider', () => {
         let finishWrite!: () => void;
         controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
           input.onMutationSubmitted?.();
+          if (stage === 'activation') input.onActivationSubmitted?.();
           harness.setPlayers(
             stage === 'activation'
               ? [{ userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 }]
@@ -2085,6 +2125,7 @@ describe('QuantumBluetoothProvider', () => {
         });
         if (input.isEligible?.() === false) throw new Error('cancelled geometry');
         input.onMutationSubmitted?.();
+        input.onActivationSubmitted?.();
         throw new Error('stale geometry was allowed');
       });
       let start!: Promise<void>;
@@ -2108,6 +2149,7 @@ describe('QuantumBluetoothProvider', () => {
       let finishWrite!: () => void;
       controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
         input.onMutationSubmitted?.();
+        input.onActivationSubmitted?.();
         harness.setPlayers([
           { userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 },
         ]);

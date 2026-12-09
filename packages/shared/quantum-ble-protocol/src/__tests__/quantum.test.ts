@@ -454,17 +454,20 @@ describe('Quantum roster transaction machine', () => {
     const transport = new ScriptedQuantumTransport(244, [rosterFrame([])]);
     const machine = new QuantumRosterTransactionMachine(transport, new ManualQuantumTime());
     const onMutationSubmitted = vi.fn();
+    const onActivationSubmitted = vi.fn();
     await expect(
       machine.activate({
         ...target,
         diodeIds: [1],
         onMutationSubmitted,
+        onActivationSubmitted,
         assertTargetAvailable: async () => {
           throw new Error('withdrawn');
         },
       }),
     ).rejects.toMatchObject({ code: 'transport-failed' });
     expect(onMutationSubmitted).not.toHaveBeenCalled();
+    expect(onActivationSubmitted).not.toHaveBeenCalled();
     expect(transport.writes.map((frame) => frame[1])).toEqual([QuantumCommand.REQUEST_USER_ROUTE_LIST]);
   });
 
@@ -474,9 +477,50 @@ describe('Quantum roster transaction machine', () => {
     const transport = new ScriptedQuantumTransport(244, [rosterFrame([owned]), rosterFrame([]), rosterFrame([target])]);
     const machine = new QuantumRosterTransactionMachine(transport, new ManualQuantumTime());
     const onMutationSubmitted = vi.fn();
-    await machine.activate({ ...target, diodeIds: [1], expectedOwnedRouteId: ROUTE_ONE, onMutationSubmitted });
+    const onActivationSubmitted = vi.fn();
+    await machine.activate({
+      ...target,
+      diodeIds: [1],
+      expectedOwnedRouteId: ROUTE_ONE,
+      onMutationSubmitted,
+      onActivationSubmitted,
+    });
     expect(onMutationSubmitted).toHaveBeenCalledTimes(2);
+    expect(onActivationSubmitted).toHaveBeenCalledOnce();
   });
+
+  it.each(['transport-failed', 'controller-refused'] as const)(
+    'does not report activation submission after an owned release is %s',
+    async (failure) => {
+      const owned = player(ROUTE_ONE, USER_ONE, 0x00ff00);
+      const transport = new ScriptedQuantumTransport(244, [
+        rosterFrame([owned]),
+        Uint8Array.of(1, QuantumCommand.TURN_OFF_BY_USER | 0x80, 9),
+      ]);
+      const writeFrame = transport.writeFrame.bind(transport);
+      vi.spyOn(transport, 'writeFrame').mockImplementation(async (frame, ...callbacks) => {
+        await writeFrame(frame, ...callbacks);
+        if (failure === 'transport-failed' && frame[1] === QuantumCommand.TURN_OFF_BY_USER) {
+          throw new Error('release write failed');
+        }
+      });
+      const machine = new QuantumRosterTransactionMachine(transport, new ManualQuantumTime());
+      const onMutationSubmitted = vi.fn();
+      const onActivationSubmitted = vi.fn();
+      await expect(
+        machine.activate({
+          ...owned,
+          diodeIds: [1],
+          expectedOwnedRouteId: ROUTE_ONE,
+          onMutationSubmitted,
+          onActivationSubmitted,
+        }),
+      ).rejects.toMatchObject({ code: failure });
+      expect(onMutationSubmitted).toHaveBeenCalledOnce();
+      expect(onActivationSubmitted).not.toHaveBeenCalled();
+      expect(transport.writes.some((frame) => frame[1] === QuantumCommand.ACTIVATE_WALL)).toBe(false);
+    },
+  );
 
   it('confirms the expected owned route is released before changing its color', async () => {
     const owned = player(ROUTE_ONE, USER_ONE, 0x00ff00);

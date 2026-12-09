@@ -112,6 +112,8 @@ export type QuantumActivateLayerInput = {
   /** Checked again in the physical GATT lane, not just before preflight. */
   isEligible?: () => boolean;
   onMutationSubmitted?: () => void;
+  /** Activation-only physical submission, excluding its preliminary release. */
+  onActivationSubmitted?: () => void;
 };
 
 export type QuantumRemoveLayerInput = {
@@ -1002,6 +1004,7 @@ export function QuantumBluetoothProvider({
           expectedPlayers: confirmedSnapshot.players,
           isEligible,
           onMutationSubmitted: input.onMutationSubmitted,
+          onActivationSubmitted: input.onActivationSubmitted,
           ...(assertTargetAvailable ? { assertTargetAvailable } : {}),
         });
         if (!isEligible()) return snapshot;
@@ -1064,7 +1067,11 @@ export function QuantumBluetoothProvider({
   // synchronously; a later color choice waits for an already-issued write and
   // its narrowly scoped cleanup before it can start.
   const cleanupDrive = useCallback(
-    async (intent: NonNullable<typeof driveIntentRef.current>, routeUuid = intent.routeUuid): Promise<boolean> => {
+    async (
+      intent: NonNullable<typeof driveIntentRef.current>,
+      routeUuid: string,
+      activationSubmitted: boolean,
+    ): Promise<boolean> => {
       if (!canUseConnection() || activeConnectionOwnerRef.current !== intent.owner || !routeUuid) return false;
       const controller = controllerRef.current;
       if (!controller) return false;
@@ -1072,6 +1079,11 @@ export function QuantumBluetoothProvider({
       if (!canUseConnection() || activeConnectionOwnerRef.current !== intent.owner) return false;
       const owned = snapshot.players.filter((player) => quantumUuidsEqual(player.userId, intent.userUuid));
       if (owned.length === 0) return true;
+      // A failed preliminary release may leave the previous, same-route layer
+      // intact. Only a submitted activation authorizes removing that target.
+      if (!activationSubmitted) {
+        return false;
+      }
       const color = BOARD_LAYER_COLORS[intent.slot];
       if (
         owned.length !== 1 ||
@@ -1116,6 +1128,7 @@ export function QuantumBluetoothProvider({
       const operation = driveTailRef.current.then(async () => {
         if (!isEligible()) return;
         let mutationSubmitted = false;
+        let activationSubmitted = false;
         driveWritingRef.current = true;
         try {
           // Derive replacement ownership from a fresh controller roster. A stale
@@ -1140,9 +1153,14 @@ export function QuantumBluetoothProvider({
             onMutationSubmitted: () => {
               mutationSubmitted = true;
             },
+            onActivationSubmitted: () => {
+              activationSubmitted = true;
+            },
           });
           if (!isEligible()) {
-            if (mutationSubmitted && (await cleanupDrive(intent, input.controllerRouteUuid))) intent.routeUuid = null;
+            if (mutationSubmitted && (await cleanupDrive(intent, input.controllerRouteUuid, activationSubmitted))) {
+              intent.routeUuid = null;
+            }
           } else {
             intent.routeUuid = input.controllerRouteUuid;
             setDrivingPhase('live');
@@ -1152,7 +1170,9 @@ export function QuantumBluetoothProvider({
           // already-issued write may have lit the target: refresh and remove it
           // only if this phone still owns that exact route and color.
           if (driveIntentRef.current === intent && currentTarget()) clearDrivingIntent();
-          if (mutationSubmitted && (await cleanupDrive(intent, input.controllerRouteUuid))) intent.routeUuid = null;
+          if (mutationSubmitted && (await cleanupDrive(intent, input.controllerRouteUuid, activationSubmitted))) {
+            intent.routeUuid = null;
+          }
           if (currentTarget()) throw error;
         } finally {
           driveWritingRef.current = false;
