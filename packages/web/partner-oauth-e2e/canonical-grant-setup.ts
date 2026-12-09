@@ -42,8 +42,8 @@ export default async function setup(config: FullConfig) {
     const redisUrl = `redis://127.0.0.1:${port('redis', '6379')}`;
     // Run under tsx: the shared migration script uses import.meta.url, which
     // Playwright cannot load in this CommonJS global setup.
-    execFileSync('vp', ['exec', 'tsx', 'partner-oauth-e2e/prepare-canonical-grant.ts', project], {
-      cwd: resolve(root, 'packages/web'),
+    execFileSync('vp', ['exec', 'tsx', 'scripts/partner-oauth-e2e-prepare-database.ts', project], {
+      cwd: root,
       env: environment,
       stdio: 'inherit',
     });

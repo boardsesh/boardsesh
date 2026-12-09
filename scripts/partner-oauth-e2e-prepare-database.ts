@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { prepareMigrations } from '../../../scripts/dev-db-discover';
-import { inheritedEnvironment } from './server-environment';
+import { prepareMigrations } from './dev-db-discover';
+import { inheritedEnvironment } from '../packages/web/partner-oauth-e2e/server-environment';
 
 async function prepare(): Promise<void> {
   const project = process.argv[2] ?? '';
   if (!/^partner-grant-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(project))
     throw new Error('Expected the disposable grant fixture’s Compose project name.');
-  const root = resolve(__dirname, '../../..');
+  const root = resolve(__dirname, '..');
   const environment = inheritedEnvironment(process.env) as NodeJS.ProcessEnv;
   const published = execFileSync(
     'docker',

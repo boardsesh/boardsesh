@@ -53,6 +53,7 @@ describe('partner-oauth-e2e.yml', () => {
       'packages/web/e2e/browser-session/better-auth-environment.ts',
       'packages/backend/src/auth/authority/__tests__/fixtures/browser-session-e2e-database.ts',
       'scripts/partner-oauth-e2e.ts',
+      'scripts/partner-oauth-e2e-prepare-database.ts',
       '.github/workflows/partner-oauth-e2e.yml',
     ]);
   });

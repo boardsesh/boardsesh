@@ -342,7 +342,10 @@ export async function startPartnerStack(
       if (!prepared) throw new Error('The disposable credential database did not return its authority receipt.');
       const database = JSON.parse(prepared.slice('BROWSER_SESSION_E2E_SEED='.length)) as BetterAuthDatabase;
       // next dev permits a private HTTP transport only on loopback.
-      canonical = betterAuthEnvironments(database, { backendRelayOrigin: `http://127.0.0.1:${backendPort}` });
+      const backendRelayOrigin = `http://127.0.0.1:${backendPort}`;
+      canonical = betterAuthEnvironments(database, { backendRelayOrigin });
+      // Keep the backend on ordinary startup checks, even with a local dotenv override.
+      canonical.backend.BACKEND_PUBLIC_URL = backendRelayOrigin;
     }
     const mailDirectory = join(workDirectory, 'mail');
     if (mode === 'open') mailSink = await startMailSink(mailDirectory);
@@ -463,8 +466,6 @@ export async function startPartnerStack(
           if (resolved[name] !== setting)
             throw new Error(`A local override replaced the disposable fixture's ${name}.`);
         }
-        if (resolved.BOARDSESH_E2E_BROWSER_SESSION_CUTOVER)
-          throw new Error('The combined grant uses the ordinary first-party startup checks.');
       }
     }
     // The backend loads `.env.development.local` over its environment at startup
