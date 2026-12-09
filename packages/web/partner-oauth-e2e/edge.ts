@@ -90,6 +90,8 @@ export interface EdgeOptions {
    * Observation only: nothing it does changes the response.
    */
   onResponse?: (observation: EdgeResponseObservation) => void;
+  /** Optional fixture diagnostics. Values are reduced to fixed labels before observation. */
+  onTransport?: (observation: EdgeTransportObservation) => void;
   /**
    * Asked once for every response, after the upstream server answered and
    * before a byte of it goes to the client. A promise holds the response
@@ -113,6 +115,69 @@ export interface EdgeRequestObservation {
   method: string;
   /** The path without its query string. */
   path: string;
+}
+
+const TRANSPORT_PATHS = [
+  '/api/auth/oauth2/authorize',
+  '/api/auth/oauth2/consent',
+  '/api/auth/oauth2/token',
+  '/v1/me',
+] as const;
+const TRANSPORT_METHODS = ['CONNECT', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const;
+const TRANSPORT_ERROR_CODES = ['ECONNRESET', 'ECONNREFUSED', 'EPIPE', 'ETIMEDOUT', 'ERR_STREAM_DESTROYED'] as const;
+
+export interface EdgeTransportObservation {
+  event:
+    | 'connect-received'
+    | 'connect-refused'
+    | 'tunnel-connected'
+    | 'client-error'
+    | 'tunnel-error'
+    | 'tls-tcp-connected'
+    | 'tls-tcp-closed'
+    | 'http-received'
+    | 'http-refused'
+    | 'upstream-response'
+    | 'upstream-error';
+  listener?: 'browser' | 'app';
+  host?: 'www' | 'api' | 'ws' | 'other';
+  method?: (typeof TRANSPORT_METHODS)[number] | 'other';
+  path?: (typeof TRANSPORT_PATHS)[number] | 'other';
+  status?: number;
+  errorCode?: (typeof TRANSPORT_ERROR_CODES)[number] | 'other';
+  hadError?: boolean;
+}
+
+function transportRequest(hostname: string, method: string | undefined, url?: string) {
+  const host = (['www', 'api', 'ws'] as const).find(
+    (candidate) => hostname === `${candidate}.boardsesh.com` || hostname === `${candidate}.boardsesh.test`,
+  );
+  const pathname = (url ?? '').split('?')[0];
+  return {
+    host: host ?? 'other',
+    method: TRANSPORT_METHODS.find((candidate) => candidate === method) ?? 'other',
+    path: TRANSPORT_PATHS.find((candidate) => candidate === pathname) ?? 'other',
+  } satisfies Pick<EdgeTransportObservation, 'host' | 'method' | 'path'>;
+}
+
+export function describeTransportError(error: unknown): EdgeTransportObservation['errorCode'] {
+  try {
+    if (typeof error === 'object' && error !== null && 'code' in error) {
+      const code = error.code;
+      return TRANSPORT_ERROR_CODES.find((candidate) => candidate === code) ?? 'other';
+    }
+  } catch {
+    // Inspecting an unusual error object is diagnostics, never a transport action.
+  }
+  return 'other';
+}
+
+function observeTransport(options: EdgeOptions, observation: EdgeTransportObservation) {
+  try {
+    options.onTransport?.(observation);
+  } catch {
+    // A new diagnostics sink must never change existing transport/error handling.
+  }
 }
 
 /** One Set-Cookie header, as names and attributes only. The value never leaves this file. */
@@ -200,7 +265,12 @@ function tlsServer(options: EdgeOptions, clientAddress: string, sockets: Set<Soc
   );
   server.on('connection', (socket: Socket) => {
     sockets.add(socket);
-    socket.on('close', () => sockets.delete(socket));
+    const listener = clientAddress === BROWSER_CLIENT_ADDRESS ? 'browser' : 'app';
+    observeTransport(options, { event: 'tls-tcp-connected', listener });
+    socket.on('close', (hadError) => {
+      observeTransport(options, { event: 'tls-tcp-closed', listener, hadError });
+      sockets.delete(socket);
+    });
   });
   // Node closes an idle keep-alive connection after 5 s by default, and a browser that reuses it in
   // that instant sees a network error (WebKit: "internal error"), which the specs then read as an
@@ -250,13 +320,17 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
   const ownedTag = incoming.headers[OWNED_CONTROLLER_HOLD_HEADER];
   delete incoming.headers[OWNED_CONTROLLER_HOLD_HEADER];
   const hostname = hostnameOf(incoming.headers.host);
+  const transport = transportRequest(hostname, incoming.method, incoming.url);
+  observeTransport(options, { event: 'http-received', ...transport });
   const port = options.upstreams[hostname];
   if (!port) {
+    observeTransport(options, { event: 'http-refused', ...transport, status: 421 });
     outgoing.writeHead(421, { 'content-type': 'text/plain' });
     outgoing.end('This edge only serves the Boardsesh test hosts.');
     return;
   }
   if (isRefused(options, hostname, incoming.url)) {
+    observeTransport(options, { event: 'http-refused', ...transport, status: 403 });
     incoming.resume();
     outgoing.writeHead(403, { 'content-type': 'text/plain' });
     outgoing.end('Refused by the test edge: this path would leave the machine.');
@@ -324,6 +398,7 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
       agent: false,
     },
     (response) => {
+      observeTransport(options, { event: 'upstream-response', ...transport, status: response.statusCode ?? 502 });
       if (profileOwned) {
         profileOwned.trackResponse(relayProfile(response, profileOwned));
       } else {
@@ -486,7 +561,8 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
     });
     response.pipe(outgoing);
   }
-  upstream.on('error', () => {
+  upstream.on('error', (error) => {
+    observeTransport(options, { event: 'upstream-error', ...transport, errorCode: describeTransportError(error) });
     owned?.failed('upstream-error');
     if (profileOwned) {
       profileOwned.failed('upstream-error');
@@ -535,13 +611,20 @@ export async function startEdge(options: EdgeOptions): Promise<Edge> {
   });
   proxy.on('connect', (request: IncomingMessage, clientSocket: Duplex, head: Buffer) => {
     // CONNECT removes Node's HTTP error listener before handing us the socket.
-    clientSocket.on('error', () => clientSocket.destroy());
+    clientSocket.on('error', (error) => {
+      observeTransport(options, { event: 'client-error', errorCode: describeTransportError(error) });
+      clientSocket.destroy();
+    });
     const [hostname, port] = (request.url ?? '').toLowerCase().split(':');
+    const transport = transportRequest(hostname, 'CONNECT');
+    observeTransport(options, { event: 'connect-received', ...transport });
     if (port !== '443' || !(hostname in options.upstreams)) {
+      observeTransport(options, { event: 'connect-refused', ...transport, status: 403 });
       clientSocket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }
     const tunnel = connect(browserTlsPort, '127.0.0.1', () => {
+      observeTransport(options, { event: 'tunnel-connected', ...transport });
       clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       if (head.length > 0) {
         tunnel.write(head);
@@ -553,7 +636,10 @@ export async function startEdge(options: EdgeOptions): Promise<Edge> {
       tunnel.destroy();
       clientSocket.destroy();
     };
-    tunnel.on('error', destroyBoth);
+    tunnel.on('error', (error) => {
+      observeTransport(options, { event: 'tunnel-error', ...transport, errorCode: describeTransportError(error) });
+      destroyBoth();
+    });
     clientSocket.on('error', destroyBoth);
   });
   const proxyPort = await listen(proxy);
