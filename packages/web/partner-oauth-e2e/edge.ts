@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { once } from 'node:events';
+import { errorMonitor, once } from 'node:events';
 import {
   createServer as createHttpServer,
   request as httpRequest,
@@ -30,6 +30,27 @@ import type { Duplex } from 'node:stream';
 /** Documentation addresses (RFC 5737), never routed: one for the climber's browser, one for the app's server. */
 export const BROWSER_CLIENT_ADDRESS = '198.51.100.7';
 export const APP_SERVER_CLIENT_ADDRESS = '203.0.113.9';
+
+/** Private harness tag; never forwarded to an application or reflected in a response. */
+export const OWNED_CONTROLLER_HOLD_HEADER = 'x-boardsesh-e2e-owned-controller-hold';
+
+export type EdgeOwnedResponseFailure =
+  | 'request-aborted'
+  | 'response-closed'
+  | 'response-error'
+  | 'upstream-error'
+  | 'upstream-response-error';
+
+export type EdgeOwnedRequestReservation =
+  | { accepted: false }
+  | {
+      accepted: true;
+      response: {
+        answered(status: number): Promise<void>;
+        failed(failure: EdgeOwnedResponseFailure): void;
+        finished(): void;
+      };
+    };
 
 /** Hop-by-hop and forwarding headers the edge never passes on as the client sent them. */
 const DROPPED_REQUEST_HEADERS = new Set([
@@ -75,6 +96,11 @@ export interface EdgeOptions {
    * spec uses it to deliver a login's reply after a later one.
    */
   holdResponse?: (request: EdgeRequestObservation) => Promise<void> | undefined;
+  /** Reserves a tagged request on arrival, before any upstream request exists. */
+  reserveOwnedRequest?: (
+    request: EdgeRequestObservation,
+    tag: string | string[] | undefined,
+  ) => EdgeOwnedRequestReservation | undefined;
 }
 
 /** What the edge knows of a request when its response comes back. */
@@ -175,6 +201,7 @@ function tlsServer(options: EdgeOptions, clientAddress: string, sockets: Set<Soc
   server.headersTimeout = 125_000;
   // Next's dev server keeps a WebSocket open for hot reload; pass upgrades straight through.
   server.on('upgrade', (incoming: IncomingMessage, clientSocket: Duplex, head: Buffer) => {
+    delete incoming.headers[OWNED_CONTROLLER_HOLD_HEADER];
     const hostname = hostnameOf(incoming.headers.host);
     const port = options.upstreams[hostname];
     if (!port) {
@@ -208,6 +235,8 @@ function isRefused(options: EdgeOptions, hostname: string, url: string | undefin
 }
 
 function forward(options: EdgeOptions, clientAddress: string, incoming: IncomingMessage, outgoing: ServerResponse) {
+  const ownedTag = incoming.headers[OWNED_CONTROLLER_HOLD_HEADER];
+  delete incoming.headers[OWNED_CONTROLLER_HOLD_HEADER];
   const hostname = hostnameOf(incoming.headers.host);
   const port = options.upstreams[hostname];
   if (!port) {
@@ -220,6 +249,29 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
     outgoing.writeHead(403, { 'content-type': 'text/plain' });
     outgoing.end('Refused by the test edge: this path would leave the machine.');
     return;
+  }
+  const observation = {
+    host: hostname,
+    method: incoming.method ?? 'GET',
+    path: (incoming.url ?? '/').split('?')[0],
+  };
+  const reservation = options.reserveOwnedRequest?.(observation, ownedTag);
+  if (ownedTag !== undefined && !reservation?.accepted) {
+    incoming.resume();
+    outgoing.writeHead(409, { 'content-type': 'text/plain' });
+    outgoing.end('The owned test request was refused.');
+    return;
+  }
+  const owned = reservation?.accepted ? reservation.response : undefined;
+  if (owned) {
+    incoming.once('aborted', () => owned.failed('request-aborted'));
+    outgoing.once('finish', () => owned.finished());
+    outgoing.once('close', () => {
+      if (!outgoing.writableFinished) {
+        owned.failed('response-closed');
+      }
+    });
+    outgoing.once(errorMonitor, () => owned.failed('response-error'));
   }
   const upstream = httpRequest(
     {
@@ -235,11 +287,10 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
     },
   );
   async function relay(response: IncomingMessage) {
-    const held = options.holdResponse?.({
-      host: hostname,
-      method: incoming.method ?? 'GET',
-      path: (incoming.url ?? '/').split('?')[0],
-    });
+    response.once(errorMonitor, () => owned?.failed('upstream-response-error'));
+    const ownedGate = owned?.answered(response.statusCode ?? 502);
+    if (ownedGate) await ownedGate;
+    const held = options.holdResponse?.(observation);
     if (held) await held;
     const headers: OutgoingHttpHeaders = {};
     for (const [name, headerValue] of Object.entries(response.headers)) {
@@ -256,6 +307,7 @@ function forward(options: EdgeOptions, clientAddress: string, incoming: Incoming
     response.pipe(outgoing);
   }
   upstream.on('error', () => {
+    owned?.failed('upstream-error');
     if (!outgoing.headersSent) outgoing.writeHead(502, { 'content-type': 'text/plain' });
     outgoing.end('The upstream server did not answer.');
   });

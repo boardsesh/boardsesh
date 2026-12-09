@@ -8,6 +8,11 @@ import { firstLossOfContext, NETWORK_PROCESS_LOST_LOG_MARKER } from './harness-r
 import { addLegacySession, type LegacySessionShape, type MintedLegacySession } from './legacy-session';
 import type { CapturedMail } from './mail-sink';
 import {
+  armOwnedControllerReply,
+  disposeOwnedControllerReplies,
+  type OwnedControllerReply,
+} from './owned-controller-reply';
+import {
   MARKER_COOKIE,
   PARENT_DOMAIN,
   readStack,
@@ -119,6 +124,7 @@ interface Fixtures {
   accountDatabase: AccountDatabase;
   mailbox: Mailbox;
   responseHolds: ResponseHoldsFixture;
+  controllerReplyHolds: { arm(page: Page): Promise<OwnedControllerReply> };
 }
 
 const WEB_DIRECTORY = resolve(__dirname, '../..');
@@ -379,6 +385,24 @@ export const test = base.extend<Fixtures>({
         }
       },
     });
+  },
+
+  controllerReplyHolds: async ({ stack }, use) => {
+    const armed: OwnedControllerReply[] = [];
+    const failures: unknown[] = [];
+    try {
+      await use({
+        arm: async (page) => {
+          const held = await armOwnedControllerReply(page, (path, init) => control(stack, path, init));
+          armed.push(held);
+          return held;
+        },
+      });
+    } catch (error) {
+      failures.push(error);
+    } finally {
+      await disposeOwnedControllerReplies(armed, failures);
+    }
   },
 
   responseHolds: async ({ stack }, use) => {
