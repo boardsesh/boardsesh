@@ -1,4 +1,4 @@
-import type { BrowserContext, Page, Route, WebSocketRoute } from '@playwright/test';
+import type { APIResponse, BrowserContext, Page, Request, Route, WebSocketRoute } from '@playwright/test';
 import {
   expectSessionReadNames,
   isSameDocument,
@@ -38,8 +38,131 @@ test.skip(process.env.AUTH_BROWSER_SESSION_MODE !== 'better-auth', 'Runs under A
 
 const DELETED = 'Controller deleted successfully';
 
+type HeldReplyEvent =
+  | 'request-observed'
+  | 'route-matched'
+  | 'fetch-entered'
+  | 'fetch-succeeded'
+  | 'fetch-failed'
+  | 'reply-queued'
+  | 'fulfillment-entered'
+  | 'fulfillment-succeeded'
+  | 'fulfillment-failed'
+  | 'request-failed';
+
+type HeldReplyErrorCode =
+  | 'timeout'
+  | 'aborted'
+  | 'connection-reset'
+  | 'connection-refused'
+  | 'webkit-internal-error'
+  | 'other';
+
+function heldReplyErrorCode(error: unknown): HeldReplyErrorCode {
+  if (error instanceof Error && error.name === 'TimeoutError') {
+    return 'timeout';
+  }
+  if (error instanceof Error && error.name === 'AbortError') {
+    return 'aborted';
+  }
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    switch (error.code) {
+      case 'ECONNRESET':
+        return 'connection-reset';
+      case 'ECONNREFUSED':
+        return 'connection-refused';
+      case 'ETIMEDOUT':
+        return 'timeout';
+    }
+  }
+  // Playwright's requestfailed event supplies text, not an Error. Never print it.
+  if (typeof error === 'string') {
+    if (/cancelled|canceled|ERR_ABORTED/i.test(error)) {
+      return 'aborted';
+    }
+    if (/WebKit encountered an internal error/.test(error)) {
+      return 'webkit-internal-error';
+    }
+  }
+  return 'other';
+}
+
 /** Holds every matching reply after the server answered it, until `release()`; `delivered()` once all landed. */
 async function holdReplies(page: Page, url: string | RegExp, method?: string) {
+  const requestIds = new WeakMap<Request, number>();
+  let nextRequestId = 0;
+  let diagnosticCount = 0;
+  const observe = (
+    event: HeldReplyEvent,
+    request: Request,
+    detail: { response?: APIResponse; error?: unknown } = {},
+  ) => {
+    try {
+      if (diagnosticCount >= 64 || (typeof url === 'string' && request.url() !== url)) {
+        return;
+      }
+      const requestMethod = request.method();
+      const pathname = new URL(request.url()).pathname;
+      // Only these two fixed targets are safe to include, regardless of future callers.
+      let target: { method: 'DELETE' | 'POST'; path: '/api/internal/controllers' | '/graphql' };
+      if (pathname === '/api/internal/controllers' && requestMethod === 'DELETE') {
+        target = { method: 'DELETE', path: '/api/internal/controllers' };
+      } else if (pathname === '/graphql' && requestMethod === 'POST') {
+        target = { method: 'POST', path: '/graphql' };
+      } else {
+        return;
+      }
+      let requestId = requestIds.get(request);
+      if (requestId === undefined) {
+        requestId = ++nextRequestId;
+        requestIds.set(request, requestId);
+      }
+      const fields: { status?: number; errorCode?: HeldReplyErrorCode } = {};
+      if (detail.response) {
+        fields.status = detail.response.status();
+      }
+      if ('error' in detail) {
+        fields.errorCode = heldReplyErrorCode(detail.error);
+      }
+      if (event === 'request-failed') {
+        fields.errorCode = heldReplyErrorCode(request.failure()?.errorText);
+      }
+      diagnosticCount += 1;
+      // Remove listeners when the page closes or its 64-event budget runs out.
+      if (diagnosticCount === 64) {
+        stopObserving();
+      }
+      console.info('[held-reply]', {
+        event,
+        requestId,
+        ...target,
+        ...fields,
+        pageClosed: page.isClosed(),
+        browserConnected: page.context().browser()?.isConnected() ?? false,
+      });
+    } catch {
+      // Diagnostics must never change the intercepted request's result.
+    }
+  };
+  const observeRequest = (request: Request) => observe('request-observed', request);
+  const observeFailure = (request: Request) => observe('request-failed', request);
+  function stopObserving() {
+    try {
+      page.off('request', observeRequest);
+      page.off('requestfailed', observeFailure);
+      page.off('close', stopObserving);
+    } catch {
+      // Listener cleanup is diagnostic-only too.
+    }
+  }
+  try {
+    page.on('request', observeRequest);
+    page.on('requestfailed', observeFailure);
+    page.once('close', stopObserving);
+  } catch {
+    stopObserving();
+  }
+
   let release: () => void = () => undefined;
   const released = new Promise<void>((resolve) => {
     release = resolve;
@@ -49,13 +172,33 @@ async function holdReplies(page: Page, url: string | RegExp, method?: string) {
     if (method && route.request().method() !== method) {
       return route.fallback();
     }
+    const request = route.request();
+    observe('route-matched', request);
     // A page closed with a reply in flight disposes its request context; that reply goes nowhere.
-    const response = await route.fetch().catch(() => undefined);
+    observe('fetch-entered', request);
+    const response = await route.fetch().catch((error: unknown) => {
+      observe('fetch-failed', request, { error });
+      return undefined;
+    });
     if (!response) {
       return;
     }
-    const delivery = released.then(() => route.fulfill({ response }).catch(() => undefined));
+    observe('fetch-succeeded', request, { response });
+    const delivery = released.then(() => {
+      observe('fulfillment-entered', request);
+      const fulfillment = route.fulfill({ response });
+      // Observe success separately so the existing awaited fulfillment/catch stays the same.
+      void fulfillment.then(
+        () => observe('fulfillment-succeeded', request),
+        () => undefined,
+      );
+      return fulfillment.catch((error: unknown) => {
+        observe('fulfillment-failed', request, { error });
+        return undefined;
+      });
+    });
     deliveries.push(delivery);
+    observe('reply-queued', request);
     await delivery;
   });
   return { release, count: () => deliveries.length, delivered: () => Promise.all(deliveries) };
