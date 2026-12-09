@@ -1,5 +1,5 @@
 import { Readable } from 'stream';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const awsMocks = vi.hoisted(() => ({
   clientConfig: vi.fn(),
@@ -41,7 +41,7 @@ vi.mock('../../utils/logger', () => ({
 
 const ORIGINAL_ENV = { ...process.env };
 
-/** The pre-named-buckets `AWS_*` shape, which every handle still falls back to. */
+/** Retained bare variables must never be used by a named bucket. */
 const LEGACY_ENV = {
   AWS_ACCESS_KEY_ID: 'test-access-key',
   AWS_SECRET_ACCESS_KEY: 'test-secret-key',
@@ -49,6 +49,18 @@ const LEGACY_ENV = {
   AWS_ENDPOINT_URL: 'http://s3.test',
   AWS_S3_BUCKET_NAME: 'boardsesh-test-bucket',
 };
+
+/** Explicit named S3 configuration keeps local object-store support portable. */
+const TEST_STORAGE_ENV = Object.fromEntries(
+  ['MEDIA', 'PRIVATE', 'SNAPSHOTS'].flatMap((prefix) => [
+    [`${prefix}_S3_BUCKET_NAME`, `boardsesh-test-${prefix.toLowerCase()}`],
+    [`${prefix}_AWS_ENDPOINT_URL`, 'http://s3.test'],
+    [`${prefix}_AWS_REGION`, 'us-east-1'],
+    [`${prefix}_AWS_ACCESS_KEY_ID`, 'test-access-key'],
+    [`${prefix}_AWS_SECRET_ACCESS_KEY`, 'test-secret-key'],
+    [`${prefix}_S3_FORCE_PATH_STYLE`, 'true'],
+  ]),
+);
 
 /** A Cloudflare R2 bucket: virtual-hosted, no ACLs, public URL only via the CDN domain. */
 const R2_MEDIA_ENV = {
@@ -71,7 +83,11 @@ const R2_PRIVATE_ENV = {
 };
 
 function setEnv(...overlays: Record<string, string>[]): void {
-  process.env = Object.assign({ ...ORIGINAL_ENV }, ...overlays);
+  const cleanEnv = { ...ORIGINAL_ENV };
+  for (const name of Object.keys(cleanEnv)) {
+    if (/^(MEDIA|PRIVATE|SNAPSHOTS)_/.test(name)) delete cleanEnv[name];
+  }
+  process.env = Object.assign(cleanEnv, ...overlays);
 }
 
 function lastCommandInput(index = 0): Record<string, unknown> {
@@ -81,32 +97,35 @@ function lastCommandInput(index = 0): Record<string, unknown> {
 describe('s3 storage', () => {
   beforeEach(() => {
     vi.resetModules();
-    setEnv(LEGACY_ENV);
+    setEnv(TEST_STORAGE_ENV);
     awsMocks.clientConfig.mockClear();
     awsMocks.send.mockReset();
     signerMocks.getSignedUrl.mockReset().mockResolvedValue('https://storage.test/signed');
   });
 
-  describe('legacy AWS_* fallback', () => {
-    // These cases are the contract that lets the named-bucket refactor deploy
-    // as a genuine no-op: with only AWS_* set, every handle must behave exactly
-    // as the single-client module did.
+  afterEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+  });
 
-    it('treats fake AWS environment variables as configured storage', async () => {
-      const { getPublicUrl, isS3Configured } = await import('../s3');
+  describe('explicit bucket configuration', () => {
+    it('ignores retained bare AWS_* variables without sending storage requests', async () => {
+      const { getBucketName, isS3Configured } = await import('../s3');
+      setEnv(LEGACY_ENV);
 
-      expect(isS3Configured()).toBe(true);
-      expect(getPublicUrl('private', 'user-data-exports/user-1/kilter/2026-W19.json')).toBe(
-        'http://s3.test/boardsesh-test-bucket/user-data-exports/user-1/kilter/2026-W19.json',
-      );
+      for (const bucket of ['media', 'private', 'snapshots'] as const) {
+        expect(isS3Configured(bucket)).toBe(false);
+        expect(() => getBucketName(bucket)).toThrow(/is not configured/);
+      }
+      expect(awsMocks.clientConfig).not.toHaveBeenCalled();
+      expect(awsMocks.send).not.toHaveBeenCalled();
     });
 
-    it('builds a path-style client for every handle', async () => {
+    it('keeps explicitly configured named S3 buckets separate', async () => {
       const { getBucketName } = await import('../s3');
 
-      expect(getBucketName('media')).toBe('boardsesh-test-bucket');
-      expect(getBucketName('private')).toBe('boardsesh-test-bucket');
-      expect(getBucketName('snapshots')).toBe('boardsesh-test-bucket');
+      expect(getBucketName('media')).toBe('boardsesh-test-media');
+      expect(getBucketName('private')).toBe('boardsesh-test-private');
+      expect(getBucketName('snapshots')).toBe('boardsesh-test-snapshots');
     });
 
     it('uploads private user exports to the fake bucket without a public ACL', async () => {
@@ -134,7 +153,7 @@ describe('s3 storage', () => {
       });
       expect(awsMocks.send).toHaveBeenCalledTimes(1);
       expect(lastCommandInput()).toEqual({
-        Bucket: 'boardsesh-test-bucket',
+        Bucket: 'boardsesh-test-private',
         Key: key,
         Body: body,
         ContentType: 'application/json',
@@ -144,9 +163,7 @@ describe('s3 storage', () => {
     });
 
     it('sends no ACL for the private bucket even without an explicit override', async () => {
-      // The OCR test-data path uploads with no options at all. Before named
-      // buckets that meant public-read, which was survivable only because the
-      // Railway bucket ignores ACLs.
+      // The OCR test-data path uploads with no options at all.
       const { uploadToS3 } = await import('../s3');
 
       awsMocks.send.mockResolvedValueOnce({});
@@ -155,7 +172,7 @@ describe('s3 storage', () => {
       expect(Object.keys(lastCommandInput())).not.toContain('ACL');
     });
 
-    it('still sends public-read by default, as it did before named buckets', async () => {
+    it('keeps ACL support for explicitly configured non-R2 snapshots', async () => {
       const { uploadToS3 } = await import('../s3');
 
       awsMocks.send.mockResolvedValueOnce({});
@@ -173,8 +190,7 @@ describe('s3 storage', () => {
 
       expect(getBucketName('media')).toBe('boardsesh-user-media');
       expect(getBucketName('private')).toBe('boardsesh-user-private');
-      // Not given a SNAPSHOTS_* prefix, so it keeps falling back to AWS_*.
-      expect(getBucketName('snapshots')).toBe('boardsesh-test-bucket');
+      expect(() => getBucketName('snapshots')).toThrow(/SNAPSHOTS_S3_BUCKET_NAME/);
     });
 
     it('constructs a distinct virtual-hosted client per handle', async () => {
@@ -214,9 +230,7 @@ describe('s3 storage', () => {
     });
 
     it('sends no ACL for a prefixed private bucket with PRIVATE_DISABLE_ACL absent', async () => {
-      // The legacy-mode equivalent of this case exists above. Both matter: the
-      // OCR test-data path uploads with no options, so on any ACL-honouring
-      // store a `public-read` default would publish user screenshots.
+      // The OCR test-data path uploads without options; its bucket stays private.
       const { uploadToS3 } = await import('../s3');
       const { PRIVATE_DISABLE_ACL: _omitted, ...privateWithoutFlag } = R2_PRIVATE_ENV;
       setEnv(LEGACY_ENV, privateWithoutFlag);
@@ -248,6 +262,11 @@ describe('s3 storage', () => {
       );
     });
 
+    it('requires an explicit public base for named non-R2 storage too', async () => {
+      const { getPublicUrl } = await import('../s3');
+      expect(() => getPublicUrl('media', 'avatars/u1.jpg')).toThrow(/MEDIA_PUBLIC_BASE_URL/);
+    });
+
     it('refuses to mix a prefixed bucket name with legacy credentials', async () => {
       const { getBucketName } = await import('../s3');
       setEnv(LEGACY_ENV, { MEDIA_S3_BUCKET_NAME: 'boardsesh-user-media' });
@@ -255,13 +274,30 @@ describe('s3 storage', () => {
       expect(() => getBucketName('media')).toThrow(/MEDIA_AWS_ACCESS_KEY_ID and MEDIA_AWS_SECRET_ACCESS_KEY/);
     });
 
+    it('uploads R2 snapshots without an ACL and serves their configured public domain', async () => {
+      const { getPublicUrl, uploadToS3 } = await import('../s3');
+      setEnv({
+        SNAPSHOTS_S3_BUCKET_NAME: 'boardsesh-board-snapshots',
+        SNAPSHOTS_AWS_ENDPOINT_URL: 'https://acct123.r2.cloudflarestorage.com',
+        SNAPSHOTS_AWS_ACCESS_KEY_ID: 'snapshot-key',
+        SNAPSHOTS_AWS_SECRET_ACCESS_KEY: 'snapshot-secret',
+        SNAPSHOTS_PUBLIC_BASE_URL: 'https://snapshots.boardsesh.com',
+      });
+      await uploadToS3('snapshots', Buffer.from('{}'), 'board-snapshots/v1/manifest.json', 'application/json');
+      expect(lastCommandInput().Bucket).toBe('boardsesh-board-snapshots');
+      expect(lastCommandInput()).not.toHaveProperty('ACL');
+      expect(getPublicUrl('snapshots', 'board-snapshots/v1/manifest.json')).toBe(
+        'https://snapshots.boardsesh.com/board-snapshots/v1/manifest.json',
+      );
+    });
+
     it('resetStorageClients drops the cached config so a changed env is observed', async () => {
       const { getBucketName, resetStorageClients } = await import('../s3');
 
-      expect(getBucketName('media')).toBe('boardsesh-test-bucket');
+      expect(getBucketName('media')).toBe('boardsesh-test-media');
 
       setEnv(LEGACY_ENV, R2_MEDIA_ENV);
-      expect(getBucketName('media')).toBe('boardsesh-test-bucket'); // still cached
+      expect(getBucketName('media')).toBe('boardsesh-test-media'); // still cached
 
       resetStorageClients();
       expect(getBucketName('media')).toBe('boardsesh-user-media');
@@ -286,7 +322,7 @@ describe('s3 storage', () => {
       lastModified,
     });
     expect(lastCommandInput()).toEqual({
-      Bucket: 'boardsesh-test-bucket',
+      Bucket: 'boardsesh-test-private',
       Key: 'user-data-exports/user-1/kilter/2026-W19.json',
     });
   });

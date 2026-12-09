@@ -263,6 +263,26 @@ describe('betaLinks resolver', () => {
     expect(fetchInstagramMetaMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['https://www.instagram.com/p/ABC/', 'instagram/ABC.jpg'],
+    ['https://www.tiktok.com/@climber/video/123456789', 'tiktok/123456789.jpg'],
+    ['https://www.youtube.com/watch?v=ABC', 'instagram/ABC.jpg'],
+  ])('serves a retired bucket thumbnail for %s from current media without enrichment', async (link, thumbnailKey) => {
+    const persistedThumbnail = `https://t3.storageapi.dev/structured-parcel-ei3jl8g/beta-link-thumbnails/${thumbnailKey}`;
+    const storedRow = row({ link, thumbnail: persistedThumbnail });
+    selectMock.mockReturnValueOnce([storedRow]);
+
+    const result = await betaLinkQueries.betaLinks(undefined, { boardType: 'kilter', climbUuid: 'climb-1' });
+
+    expect(result[0]?.thumbnail).toBe(`/static/beta-link-thumbnails/${thumbnailKey}`);
+    expect(storedRow.thumbnail).toBe(persistedThumbnail);
+    expect(fetchInstagramMetaMock).not.toHaveBeenCalled();
+    expect(fetchTikTokMetaMock).not.toHaveBeenCalled();
+    expect(cacheInstagramMock).not.toHaveBeenCalled();
+    expect(cacheTikTokMock).not.toHaveBeenCalled();
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+
   it('passes through transient_error rows with no cached thumbnail (keeps them in the slider with thumbnail: null)', async () => {
     selectMock.mockReturnValueOnce([row({ link: 'https://www.instagram.com/p/ABC/', thumbnail: null })]);
     fetchInstagramMetaMock.mockResolvedValueOnce({ status: 'transient_error' });

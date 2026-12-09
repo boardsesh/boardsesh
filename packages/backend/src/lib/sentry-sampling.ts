@@ -129,7 +129,7 @@ export const BACKEND_DEFAULT_SAMPLE_RATE = 0.1;
  * in @sentry/core short-circuits to `true` when the option is falsy, and nothing
  * in @sentry/node supplies a default. The backend calls the Aurora APIs, the
  * Instagram oEmbed endpoint (`src/lib/instagram-meta.ts`), the TikTok oEmbed
- * endpoint (`src/lib/tiktok-meta.ts`) and Tigris object storage. None of them
+ * endpoint (`src/lib/tiktok-meta.ts`) and R2 object storage. None of them
  * should see our trace ids.
  */
 export const BACKEND_TRACE_PROPAGATION_TARGETS: (string | RegExp)[] = [/^\//, 'www.boardsesh.com'];
