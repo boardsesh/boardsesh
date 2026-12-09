@@ -5,6 +5,9 @@ import {
   resetCriticalOtaNotificationCacheForTests,
 } from '../critical-ota-notification';
 
+const rollout = vi.hoisted(() => ({ enrich: vi.fn() }));
+vi.mock('../mobile-release-status', () => ({ enrichReleaseContext: rollout.enrich }));
+
 const github = vi.hoisted(() => ({ request: vi.fn(), token: vi.fn(async () => 'read-token') }));
 vi.mock('../../lib/github-client', () => ({
   githubRequest: github.request,
@@ -37,6 +40,7 @@ const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
   resetCriticalOtaNotificationCacheForTests();
+  rollout.enrich.mockReset().mockResolvedValue({ automaticCanary: false });
   github.request.mockReset();
   github.token.mockClear();
   fetchMock.mockReset().mockResolvedValue(Response.json(manifest));
@@ -78,6 +82,29 @@ describe('critical OTA notification', () => {
   ])('suppresses superseded, wrong runtime, preview and rollback responses', async (response) => {
     fetchMock.mockResolvedValue(Response.json(response));
     expect(await readCriticalOtaNotification('ios', RUNTIME, RUNNING_ID)).toBeNull();
+  });
+
+  it('suppresses a newer canary while the anonymous manifest still serves the critical control', async () => {
+    rollout.enrich.mockResolvedValue({ automaticCanary: true });
+    expect(await readCriticalOtaNotification('ios', RUNTIME, RUNNING_ID)).toBeNull();
+    expect(rollout.enrich).toHaveBeenCalledWith(
+      expect.objectContaining({ updateId: RUNNING_ID, runtimeVersion: RUNTIME }),
+      'ios',
+    );
+    // An old/reverted canary is eligible once verified as outside the active rollout.
+    rollout.enrich.mockResolvedValue({ automaticCanary: false });
+    expect(await readCriticalOtaNotification('ios', RUNTIME, RUNNING_ID)).toEqual(announcement);
+  });
+
+  it.each([null, { automaticCanary: null }])('suppresses uncertain canary membership: %j', async (status) => {
+    rollout.enrich.mockResolvedValue(status);
+    expect(await readCriticalOtaNotification('ios', RUNTIME, RUNNING_ID)).toBeNull();
+  });
+
+  it('keeps no-ID launch advice available and suppresses failed rollout reads', async () => {
+    rollout.enrich.mockRejectedValue(new Error('unavailable'));
+    expect(await readCriticalOtaNotification('ios', RUNTIME, RUNNING_ID)).toBeNull();
+    expect(await readCriticalOtaNotification('ios', RUNTIME, null)).toEqual(announcement);
   });
 
   it('does not fall back past a successful withdrawn or malformed announcement', async () => {

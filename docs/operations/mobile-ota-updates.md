@@ -3964,3 +3964,11 @@ node --experimental-strip-types scripts/mobile-ota-critical-announce.ts \
 
 This requires matching completed supersession evidence and rechecks both archived
 exports against their current production heads before writing GitHub metadata.
+
+Launches with a running update UUID also use the existing read-only rollout viewer
+(`OTA_STATUS_EMAIL` and `OTA_STATUS_PASSWORD`, alongside the URL and app ID) to
+verify that the running UUID is outside the current automatic canary. An anonymous
+manifest may still serve the critical stable control while a phone runs a newer
+canary. Active canaries and unknown membership suppress advice; older/reverted
+canaries become eligible when the viewer confirms they are no longer active.
+Launches without a running update UUID do not need that membership lookup.

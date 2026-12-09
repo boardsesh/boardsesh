@@ -6,6 +6,7 @@ import {
   type CriticalOtaNotification,
 } from '@boardsesh/shared-schema/critical-ota-notification';
 import { githubRequest, resolveGithubRepo, resolveGithubToken } from '../lib/github-client';
+import { enrichReleaseContext } from './mobile-release-status';
 
 const CACHE_MS = 60_000;
 const CACHE_LIMIT = 100;
@@ -147,7 +148,24 @@ export async function readCriticalOtaNotification(
     cache.set(key, cached);
   }
   const announcement = await cached.pending;
-  return announcement && announcement.updateId.toLowerCase() !== runningUpdateId?.toLowerCase() ? announcement : null;
+  if (!announcement || announcement.updateId.toLowerCase() === runningUpdateId?.toLowerCase()) return null;
+  if (runningUpdateId) {
+    // An anonymous manifest can still serve the stable control while this phone
+    // runs a newer automatic canary. Require verified non-canary membership;
+    // an unavailable rollout lookup must not offer older advice.
+    const runningRelease = await enrichReleaseContext(
+      {
+        channel: 'production',
+        branch: 'production',
+        updateId: runningUpdateId,
+        runtimeVersion,
+        isEmbeddedLaunch: false,
+      },
+      platform,
+    ).catch(() => null);
+    if (runningRelease?.automaticCanary !== false) return null;
+  }
+  return announcement;
 }
 
 export function resetCriticalOtaNotificationCacheForTests(): void {
