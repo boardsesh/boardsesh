@@ -37,6 +37,7 @@ import type {
   ConnectionContext,
 } from '@boardsesh/shared-schema';
 import { logger } from '../../../utils/logger';
+import { normalizeBetaThumbnailUrl } from '../../../lib/beta-link-thumbnails';
 import { eligiblePartnerSessionCondition, recordedSessionDuration } from '../../../services/public-api/sessions';
 import {
   canViewBoardTickOverride,
@@ -1913,7 +1914,7 @@ function mapBetaLinkRow(row: BetaLinkRow): BetaLinksGqlRow {
     link: row.link,
     foreignUsername: row.foreignUsername,
     angle: row.angle,
-    thumbnail: row.thumbnail,
+    thumbnail: normalizeBetaThumbnailUrl(row.thumbnail),
     isListed: row.isListed,
     createdAt: row.createdAt,
     tickUuid: row.betaLinkTickUuid ?? null,

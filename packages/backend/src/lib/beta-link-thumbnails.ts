@@ -34,9 +34,8 @@ export const LEGACY_THUMBNAIL_URL_PREFIXES: readonly string[] = [
 
 /**
  * URL we surface to clients for a cached thumbnail. Mirrors the avatar
- * pattern: backend-relative `/static/...` path that the backend proxies out
- * of S3 (Tigris on Railway doesn't honor `ACL: 'public-read'`, so direct
- * bucket URLs 403 in the browser).
+ * pattern: backend-relative `/static/...` path that the backend redirects to
+ * the R2 media domain, or proxies from an explicitly configured local store.
  *
  * Strips a leading slash from the key so we never produce `/static//...`
  * if a future refactor changes how keys are constructed — that mismatched
@@ -52,7 +51,7 @@ function getStaticThumbnailUrl(key: string): string {
  * Dev-only thumbnail proxy. Used by both Instagram and TikTok branches when
  * S3 is not configured — lets the browser fetch CDN thumbnails through our
  * backend instead of cross-origin. The matching route is 410'd in production
- * whenever AWS_S3_BUCKET_NAME is set.
+ * for every production request.
  */
 export function getDevProxyThumbnailUrl(remoteUrl: string): string {
   return `/api/internal/beta-link-thumbnail?url=${encodeURIComponent(remoteUrl)}`;
@@ -70,6 +69,20 @@ export function tiktokThumbnailKey(cacheId: string): string {
   return `beta-link-thumbnails/tiktok/${cacheId}.jpg`;
 }
 
+/** Route historical bucket URLs through the media bucket without rewriting stored rows. */
+export function normalizeBetaThumbnailUrl(thumbnail: string | null): string | null {
+  if (!thumbnail) return thumbnail;
+  const legacyPrefix = LEGACY_THUMBNAIL_URL_PREFIXES.find((prefix) => thumbnail.startsWith(prefix));
+  if (!legacyPrefix) return thumbnail;
+  const objectPath = thumbnail.slice(legacyPrefix.length);
+  // Only the thumbnail keys our cache creates belong on this public route.
+  // Reject traversal, encoded separators, other prefixes and arbitrary file types.
+  if (!/^beta-link-thumbnails\/(?:instagram|tiktok)\/[A-Za-z0-9_-]+\.jpg(?:[?#].*)?$/.test(objectPath)) {
+    return thumbnail;
+  }
+  return `/static/${objectPath}`;
+}
+
 export function isOurS3Url(url: string | null): boolean {
   if (!url) return false;
   // New canonical form: backend-relative `/static/beta-link-thumbnails/...`
@@ -78,8 +91,8 @@ export function isOurS3Url(url: string | null): boolean {
   // Legacy form (pre-#1734-fix): direct Tigris/S3 URL persisted from
   // getPublicUrl. These objects exist in our bucket but 403 in the browser
   // because Tigris ignores public-read ACLs. We still recognize them as
-  // "ours" so the resolver short-circuit holds during/after the backfill;
-  // the backfill rewrites these to the new prefix.
+  // "ours" so the resolver short-circuit holds. Response normalization routes
+  // them through the current media bucket without a database backfill.
   if (LEGACY_THUMBNAIL_URL_PREFIXES.some((prefix) => url.startsWith(prefix))) return true;
   try {
     const ourPrefix = getPublicUrl('media', '');

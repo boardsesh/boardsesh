@@ -186,7 +186,7 @@ Ad-hoc edits and direct feature requests don't trigger this workflow. If the use
 Read relevant `docs/` before working on the matching area; update docs when the system changes.
 
 - `docs/backend/websocket-implementation.md` — WebSocket party session architecture
-- `docs/operations/user-media-storage.md` — the two Cloudflare R2 buckets behind avatars, gym images, beta thumbnails and user data exports: why R2 rather than Tigris, the named-bucket env contract, the no-ACL rule R2 forces, and the legacy `AWS_*` fallback (the finished Railway-bucket migration runbook is in git history)
+- `docs/operations/user-media-storage.md` — the two Cloudflare R2 buckets behind avatars, gym images, beta thumbnails and user data exports: why R2 rather than Tigris, the named-bucket env contract, the no-ACL rule R2 forces, and historical thumbnail URL compatibility (the finished Railway-bucket migration runbook is in git history)
 - `docs/data/boardsesh-grade.md` — Boardsesh grade: the data-science-backed universal climb grade (data sources + quirks, the empirical-Bayes model and every coefficient, validation gates, limitations, rejected alternatives, contributor roadmap)
 - `docs/design/ai-design-guidelines.md` — Velvet Send design system (mobile-canonical: palette, typography, tokens, Liquid Glass / Material variants; web consumes it dark-only; chrome, motion, accessibility and web wiring live in `docs/design/mobile-chrome.md`, `docs/design/mobile-motion.md`, `docs/design/mobile-accessibility.md`, `docs/design/web-velvet-send.md`)
 - `docs/qa/live-activity-push-testing.md` — APNs Live Activity push testing

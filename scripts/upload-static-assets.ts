@@ -272,11 +272,9 @@ export async function assertCorsHeaderWithoutOrigin(
 /**
  * Where the public read validation points.
  *
- * Defaults to the baked catalogue origin. `STATIC_ASSETS_PUBLIC_BASE_URL`
- * overrides it so the R2 bucket can be published and fully validated through a
- * staging hostname — all 365 objects, signed HEAD and public GET, SHA-256, MIME,
- * cache headers and CORS — while every reader is still on Tigris. That dry run
- * is the gate on the cutover.
+ * Defaults to the baked catalogue origin. STATIC_ASSETS_PUBLIC_BASE_URL can
+ * select the R2 staging hostname for signed and public verification before
+ * publishing through the live domain.
  *
  * `scripts/__tests__/static-asset-deploy-origin.test.ts` asserts the production
  * workflow never sets it, so a staging value cannot leak into a real publish.

@@ -53,7 +53,7 @@ export function webApiUrl(path: string): string {
 // is an absolute artifact URL, so this constant is only used for the manifest
 // fetch. Mirrors one of packages/backend/src/scripts/export-board-snapshots.ts's
 // key prefixes — the CI workflows point it at the gzip-encoded catalog,
-// `board-snapshots/v1-gzip` — served from the same Tigris/S3 bucket
+// `board-snapshots/v1-gzip` — served from the R2 snapshot bucket
 // packages/backend/src/storage/s3.ts uploads to. This must be supplied by the
 // EAS build environment; there is deliberately no guessed production fallback.
 //

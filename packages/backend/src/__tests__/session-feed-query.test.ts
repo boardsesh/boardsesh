@@ -68,6 +68,11 @@ vi.mock('../db/client', () => {
   };
 });
 
+vi.mock('../graphql/resolvers/shared/render-board', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../graphql/resolvers/shared/render-board')>()),
+  fetchOwnerBoards: vi.fn(async () => new Map()),
+}));
+
 const { sessionGroupedFeed } = await import('../graphql/resolvers/social/session-feed').then(
   (module) => module.sessionFeedQueries,
 );
@@ -236,6 +241,84 @@ describe('sessionGroupedFeed user filtering', () => {
 
     expect(result.sessions).toHaveLength(1);
     expect(result.sessions[0].sessionId).toBe('party-1');
+  });
+});
+
+describe('sessionGroupedFeed historical beta thumbnails', () => {
+  beforeEach(() => {
+    sessionFeedTestState.executeMock.mockReset();
+    sessionFeedTestState.selectWhereMock.mockReset().mockResolvedValue([]);
+  });
+
+  it.each([
+    ['party', 'instagram'],
+    ['daily_highlight', 'tiktok'],
+  ])('routes the %s card featured %s thumbnail through current media', async (sessionType, platform) => {
+    const persistedThumbnail = `https://t3.storageapi.dev/structured-parcel-ei3jl8g/beta-link-thumbnails/${platform}/ABC.jpg`;
+    const featuredBeta = {
+      groupId: 'card-1',
+      tickUuid: 'tick-1',
+      climbUuid: 'climb-1',
+      link: platform === 'instagram' ? 'https://www.instagram.com/p/ABC/' : 'https://www.tiktok.com/@climber/video/123',
+      foreignUsername: 'climber',
+      angle: 40,
+      thumbnail: persistedThumbnail,
+      isListed: true,
+      createdAt: '2024-01-15T11:00:00.000Z',
+      betaLinkTickUuid: 'tick-1',
+      boardId: null,
+    };
+    sessionFeedTestState.executeMock.mockImplementation(async (statement: unknown) => {
+      const queryText = sqlToText(statement);
+      if (queryText.includes('FROM combined')) {
+        return [
+          {
+            session_id: 'card-1',
+            session_type: sessionType,
+            session_first_tick: '2024-01-15T10:00:00.000Z',
+            session_last_tick: '2024-01-15T12:00:00.000Z',
+            tick_count: 1,
+            total_sends: 1,
+            total_flashes: 0,
+            total_attempts: 0,
+            vote_score: 0,
+            vote_up: 0,
+            vote_down: 0,
+            comment_count: 0,
+            daily_user_id: sessionType === 'daily_highlight' ? 'user-1' : null,
+            daily_date: sessionType === 'daily_highlight' ? '2024-01-15' : null,
+            daily_board_types: ['kilter'],
+            highlight_tick_uuid: null,
+          },
+        ];
+      }
+      if (queryText.includes('bl.thumbnail')) return [featuredBeta];
+      if (queryText.includes('WHERE t.uuid IN')) {
+        return [
+          {
+            uuid: 'tick-1',
+            userId: 'user-1',
+            climbUuid: 'climb-1',
+            climbName: 'Crimpathon',
+            boardType: 'kilter',
+            layoutId: 1,
+            angle: 40,
+            status: 'send',
+            attemptCount: 1,
+            difficulty: 10,
+            climbedAt: '2024-01-15T11:00:00.000Z',
+          },
+        ];
+      }
+      return [];
+    });
+
+    const result = await sessionGroupedFeed(undefined, { input: { limit: 20 } });
+
+    expect(result.sessions[0]?.featuredBeta?.betaLink.thumbnail).toBe(
+      `/static/beta-link-thumbnails/${platform}/ABC.jpg`,
+    );
+    expect(featuredBeta.thumbnail).toBe(persistedThumbnail);
   });
 });
 

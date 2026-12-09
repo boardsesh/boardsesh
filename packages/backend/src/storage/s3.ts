@@ -57,8 +57,8 @@ function getConfig(bucket: StorageBucket): BucketConfig {
   const config = readBucketConfig(bucket);
   if (!config) {
     throw new Error(
-      `Storage bucket '${bucket}' is not configured. Set ${bucket.toUpperCase()}_S3_BUCKET_NAME with its ` +
-        `matching credentials, or the legacy AWS_S3_BUCKET_NAME / AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY.`,
+      `Storage bucket '${bucket}' is not configured. Set ${BUCKET_ENV_PREFIX[bucket]}_S3_BUCKET_NAME with its ` +
+        `matching ${BUCKET_ENV_PREFIX[bucket]}_AWS_ACCESS_KEY_ID / ${BUCKET_ENV_PREFIX[bucket]}_AWS_SECRET_ACCESS_KEY.`,
     );
   }
 
@@ -129,27 +129,10 @@ export function getPublicUrl(bucket: StorageBucket, key: string): string {
     return `${config.publicBaseUrl}/${key}`;
   }
 
-  // A prefixed bucket must DECLARE its public base; the S3 endpoint is never
-  // assumed to be publicly fetchable. R2's requires SigV4 and always 401s, and
-  // Tigris only serves public objects on the bucket's virtual-host domain — so
-  // deriving one from the endpoint produces a URL that looks right and fails
-  // for every anonymous reader.
-  if (config.source === 'prefixed') {
-    throw new Error(
-      `Storage bucket '${bucket}' has no public URL base. Set ${BUCKET_ENV_PREFIX[bucket]}_PUBLIC_BASE_URL — ` +
-        `an object-storage S3 endpoint is not publicly fetchable, so there is nothing safe to derive.`,
-    );
-  }
-
-  if (config.endpointUrl) {
-    if (config.forcePathStyle) {
-      return `${config.endpointUrl}/${config.bucketName}/${key}`;
-    }
-    const endpoint = new URL(config.endpointUrl);
-    return `${endpoint.protocol}//${config.bucketName}.${endpoint.host}/${key}`;
-  }
-
-  return `https://${config.bucketName}.s3.${config.region}.amazonaws.com/${key}`;
+  throw new Error(
+    `Storage bucket '${bucket}' has no public URL base. Set ${BUCKET_ENV_PREFIX[bucket]}_PUBLIC_BASE_URL — ` +
+      `an object-storage S3 endpoint is not publicly fetchable, so there is nothing safe to derive.`,
+  );
 }
 
 /**
