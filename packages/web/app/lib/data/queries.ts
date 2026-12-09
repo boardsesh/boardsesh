@@ -13,11 +13,12 @@ import {
   getGradeLabel,
   privateSafeFirstAscentAt,
   privateSafeFirstAscentName,
-  unavailableQuantumClimbCondition,
+  unavailableCatalogClimbCondition,
 } from '@boardsesh/db/queries';
 import { and, eq, isNull, not, or, sql as drizzleSql } from 'drizzle-orm';
 import { PgDialect, QueryBuilder } from 'drizzle-orm/pg-core';
 import { boardClimbs } from '@boardsesh/db/schema';
+import { hidesWithdrawnCatalogClimbs } from '@boardsesh/board-config';
 
 import type { Climb, ParsedBoardRouteParametersWithUuid, BoardName, LayoutId, Size } from '../types';
 import { getSizesForLayoutId, getAllLayouts, getSetsForLayoutAndSize } from '@/app/lib/board-constants';
@@ -126,7 +127,7 @@ async function fetchClimbFromDb(
         -- A draft is its owner's alone, and this read has no viewer: it backs
         -- public pages and a cache keyed on the uuid. NULL is not a draft.
         AND climbs.is_draft IS NOT TRUE
-        AND NOT ${unavailableQuantumClimbCondition(drizzleSql`climbs.`)}
+        AND NOT ${unavailableCatalogClimbCondition(drizzleSql`climbs.`)}
         limit 1
       `);
   const result = rowsFromResult<Climb & { difficulty_id: number | null }>(
@@ -176,19 +177,19 @@ async function cachedClimbFetch(
   }
 }
 
-/** Catalogue withdrawals must take effect even while the climb content is cached.
+/** Catalogue withdrawals and Quantum model release rules apply even while content is cached.
  * Check the resolved canonical identity on every request, outside unstable_cache.
  * A failed read rejects rather than falling back to previously public content. */
-async function isQuantumClimbCurrentlyPublic(climbUuid: string): Promise<boolean> {
+async function isClimbCurrentlyPublic(boardName: BoardName, climbUuid: string): Promise<boolean> {
   const query = new QueryBuilder()
     .select({ uuid: boardClimbs.uuid })
     .from(boardClimbs)
     .where(
       and(
-        eq(boardClimbs.boardType, 'quantum'),
+        eq(boardClimbs.boardType, boardName),
         eq(boardClimbs.uuid, climbUuid),
         or(isNull(boardClimbs.isDraft), eq(boardClimbs.isDraft, false)),
-        not(unavailableQuantumClimbCondition()),
+        not(unavailableCatalogClimbCondition()),
       ),
     )
     .limit(1)
@@ -226,7 +227,13 @@ const getClimbCached = cache(
     // rare (the sitemap never emits them), so the extra read on a cold alias
     // entry is cheap. There are no alias chains, so one hop is enough.
     if (climb.uuid !== climbUuid) climb = await cachedClimbFetch(boardName, layoutId, angle, climb.uuid);
-    if (climb && boardName === 'quantum' && !(await isQuantumClimbCurrentlyPublic(climb.uuid))) return null;
+    if (
+      climb &&
+      (boardName === 'quantum' || hidesWithdrawnCatalogClimbs(boardName)) &&
+      !(await isClimbCurrentlyPublic(boardName, climb.uuid))
+    ) {
+      return null;
+    }
     return climb;
   },
 );

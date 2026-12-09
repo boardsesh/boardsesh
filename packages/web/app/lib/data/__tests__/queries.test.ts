@@ -1,5 +1,7 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { HIDDEN_WITHDRAWN_CLIMB_BOARD_NAMES } from '@boardsesh/board-config';
+import type { BoardName } from '@boardsesh/shared-schema';
 import { getClimb, getClimbStatsForAllAngles } from '../queries';
 import type { Climb } from '@/app/lib/types';
 
@@ -63,6 +65,11 @@ const canonicalRow9 = {
   characteristics: null,
 };
 
+// Both the SQL predicate and the live guard read this capability-derived list.
+// Extend it in a test to exercise a future board without copying either rule.
+const hiddenWithdrawnBoardNames = HIDDEN_WITHDRAWN_CLIMB_BOARD_NAMES as BoardName[];
+const originalHiddenWithdrawnBoardNames = [...hiddenWithdrawnBoardNames];
+
 describe('getClimb', () => {
   beforeEach(() => {
     mockSqlTag.mockReset();
@@ -70,6 +77,10 @@ describe('getClimb', () => {
     mockSqlTag.unsafe.mockImplementation((queryText: string, params: unknown[]) => mockSqlTag(queryText, ...params));
     contentCache.enabled = false;
     contentCache.entries.clear();
+  });
+
+  afterEach(() => {
+    hiddenWithdrawnBoardNames.splice(0, hiddenWithdrawnBoardNames.length, ...originalHiddenWithdrawnBoardNames);
   });
 
   it('maps layoutId, boardType, and derives difficulty/is_no_match from characteristics', async () => {
@@ -315,7 +326,8 @@ describe('getClimb', () => {
     ).toBeNull();
     const [queryText, ...params] = mockSqlTag.mock.calls[0];
     const normalized = String(queryText).replace(/\s+/g, ' ');
-    expect(normalized).toContain("AND NOT (climbs.board_type IS NOT DISTINCT FROM 'quantum'");
+    expect(normalized).toContain("climbs.board_type IS NOT DISTINCT FROM 'quantum' AND climbs.layout_id NOT IN");
+    expect(normalized).toContain("climbs.board_type IN ('quantum')");
     expect(normalized).toContain('climbs.is_listed IS NOT TRUE');
     expect(normalized).toContain('climbs.is_boardsesh_authored IS FALSE');
     expect(normalized).toContain('climbs.controller_route_uuid IS NOT NULL');
@@ -325,17 +337,25 @@ describe('getClimb', () => {
     expect(params).not.toContain(9105);
   });
 
-  it.each(['canonical', 'alias'])('rechecks %s Quantum visibility after a cached public read', async (urlKind) => {
+  it.each([
+    ['quantum', 'canonical'],
+    ['quantum', 'alias'],
+    ['tension', 'canonical'],
+    ['tension', 'alias'],
+  ] as const)('rechecks %s %s visibility after a cached public read', async (boardName, urlKind) => {
+    if (boardName === 'tension') hiddenWithdrawnBoardNames.push(boardName);
     contentCache.enabled = true;
-    const climbUuid = 'quantum-canonical';
-    const publishedClimb = { ...canonicalRow9, uuid: climbUuid, boardType: 'quantum', layoutId: 9101 };
+    const climbUuid = `${boardName}-canonical`;
+    const aliasUuid = `${boardName}-alias`;
+    const layoutId = boardName === 'quantum' ? 9101 : 1;
+    const publishedClimb = { ...canonicalRow9, uuid: climbUuid, boardType: boardName, layoutId };
     const params = {
-      board_name: 'quantum' as const,
-      layout_id: 9101,
-      size_id: 9201,
+      board_name: boardName,
+      layout_id: layoutId,
+      size_id: boardName === 'quantum' ? 9201 : 1,
       set_ids: [1],
       angle: 40,
-      climb_uuid: urlKind === 'alias' ? 'quantum-alias' : climbUuid,
+      climb_uuid: urlKind === 'alias' ? aliasUuid : climbUuid,
     };
     mockSqlTag.mockResolvedValueOnce([publishedClimb]);
     if (urlKind === 'alias') mockSqlTag.mockResolvedValueOnce([publishedClimb]);
@@ -343,18 +363,61 @@ describe('getClimb', () => {
     expect((await getClimb(params))?.name).toBe('Merged Climb');
     const readsBeforeWithdrawal = mockSqlTag.mock.calls.length;
 
-    // eWalls withdraws the supplier route. Its cached title/frames still exist,
+    // The supplier withdraws the route. Its cached title/frames still exist,
     // but only the live eligibility read executes and the page gets no content.
     mockSqlTag.mockResolvedValueOnce([]);
     expect(await getClimb(params)).toBeNull();
     expect(mockSqlTag).toHaveBeenCalledTimes(readsBeforeWithdrawal + 1);
     const [visibilitySql, ...visibilityParams] = mockSqlTag.mock.calls.at(-1)!;
     expect(visibilitySql).toContain('is_listed IS NOT TRUE');
+    expect(visibilitySql).toContain(boardName === 'tension' ? "IN ('quantum', 'tension')" : "IN ('quantum')");
+    expect(visibilityParams).toContain(boardName);
     expect(visibilityParams).toContain(climbUuid);
-    expect(visibilityParams).not.toContain('quantum-alias');
+    expect(visibilityParams).not.toContain(aliasUuid);
 
     mockSqlTag.mockRejectedValueOnce(new Error('Current eligibility unavailable'));
     await expect(getClimb(params)).rejects.toThrow('Current eligibility unavailable');
+  });
+
+  it('keeps checking Quantum model release when its withdrawal capability is readable', async () => {
+    hiddenWithdrawnBoardNames.splice(hiddenWithdrawnBoardNames.indexOf('quantum'), 1);
+    const climbUuid = 'quantum-model-gate';
+    mockSqlTag
+      .mockResolvedValueOnce([{ ...canonicalRow9, uuid: climbUuid, boardType: 'quantum', layoutId: 9101 }])
+      .mockResolvedValueOnce([]);
+
+    expect(
+      await getClimb({
+        board_name: 'quantum',
+        layout_id: 9101,
+        size_id: 9201,
+        set_ids: [1],
+        angle: 40,
+        climb_uuid: climbUuid,
+      }),
+    ).toBeNull();
+    expect(mockSqlTag).toHaveBeenCalledTimes(2);
+    const [visibilitySql] = mockSqlTag.mock.calls[1];
+    expect(visibilitySql).toContain("board_type IS NOT DISTINCT FROM 'quantum'");
+    expect(visibilitySql).not.toContain("IN ('quantum')");
+  });
+
+  it.each(['kilter', 'moonboard'] as const)('keeps withdrawn %s climbs readable by cached link', async (boardName) => {
+    contentCache.enabled = true;
+    const climbUuid = `${boardName}-withdrawn-readable`;
+    mockSqlTag.mockResolvedValueOnce([{ ...canonicalRow9, uuid: climbUuid, boardType: boardName }]);
+    const params = {
+      board_name: boardName,
+      layout_id: 3,
+      size_id: 1,
+      set_ids: [1],
+      angle: 40,
+      climb_uuid: climbUuid,
+    };
+
+    expect((await getClimb(params))?.uuid).toBe(climbUuid);
+    expect((await getClimb(params))?.uuid).toBe(climbUuid);
+    expect(mockSqlTag).toHaveBeenCalledTimes(1);
   });
 
   it('never sends the author account id: the page has no viewer and a shared cache', async () => {
