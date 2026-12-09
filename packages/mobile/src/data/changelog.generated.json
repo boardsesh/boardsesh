@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-08T22:59:09.476Z",
+  "generatedAt": "2026-12-09T00:59:24.287Z",
   "entries": [
+    {
+      "prNumber": 8219,
+      "category": "new",
+      "title": "Get a phone alert when someone asks to follow you or climb on your board. Open it to approve or decline.",
+      "mergedAt": "2026-12-09T00:53:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8219"
+    },
     {
       "prNumber": 8467,
       "category": "fixed",
