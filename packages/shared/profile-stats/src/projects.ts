@@ -48,7 +48,11 @@ export function deriveProjects<T extends ProjectTickEntry>(entries: readonly T[]
     }
   }
   const projects: ClimbProject<T>[] = [];
-  for (const { sent, ...project } of byClimb.values()) if (!sent) projects.push(project);
+  for (const { sent, ...project } of byClimb.values()) {
+    if (!sent) {
+      projects.push(project);
+    }
+  }
   // Ties break on board and climb, as the server's list does, so the order is stable.
   return projects.sort(
     (left, right) =>

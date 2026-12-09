@@ -81,7 +81,9 @@ const NIGHTLIGHT_ATTEMPTS = 3;
 type Nightlight = { on: boolean; dur?: number; mode?: number; tbri?: number; rem?: number };
 
 function readNightlight(state: unknown): Nightlight | null {
-  if (!isRecord(state) || !isRecord(state.nl) || typeof state.nl.on !== 'boolean') return null;
+  if (!isRecord(state) || !isRecord(state.nl) || typeof state.nl.on !== 'boolean') {
+    return null;
+  }
   const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
   const { on, dur, mode, tbri, rem } = state.nl;
   return { on, dur: number(dur), mode: number(mode), tbri: number(tbri), rem: number(rem) };
@@ -158,14 +160,18 @@ export function createWledCommandDriver(request: WledRequest, options: WledComma
 
   async function waitForNightlightTick(signal?: AbortSignal) {
     await sleep(NIGHTLIGHT_TICK_MS);
-    if (signal?.aborted) throw new LedControllerError('cancelled');
+    if (signal?.aborted) {
+      throw new LedControllerError('cancelled');
+    }
   }
 
   async function readCountdown(url: string, signal?: AbortSignal): Promise<Nightlight | null> {
     try {
       return readNightlight(await request(url, 'state', signal));
     } catch (error) {
-      if (error instanceof LedControllerError && error.code === 'cancelled') throw error;
+      if (error instanceof LedControllerError && error.code === 'cancelled') {
+        throw error;
+      }
       return null;
     }
   }
@@ -178,7 +184,9 @@ export function createWledCommandDriver(request: WledRequest, options: WledComma
    */
   async function stopStaleCountdown(url: string, minutes: number, signal?: AbortSignal, state?: unknown) {
     const nightlight = state === undefined ? await readCountdown(url, signal) : readNightlight(state);
-    if (nightlight && countdownIsCurrent(nightlight, minutes)) return false;
+    if (nightlight && countdownIsCurrent(nightlight, minutes)) {
+      return false;
+    }
     if (!nightlight || nightlight.on) {
       await send(url, { nl: { on: false }, udpn: { nn: true } }, signal);
       await waitForNightlightTick(signal);
@@ -195,7 +203,9 @@ export function createWledCommandDriver(request: WledRequest, options: WledComma
     try {
       await armCountdown(url, minutes, signal);
     } catch (error) {
-      if (error instanceof LedControllerError && error.code === 'cancelled') throw error;
+      if (error instanceof LedControllerError && error.code === 'cancelled') {
+        throw error;
+      }
       onAutoOffNotSet(error);
     }
   }
@@ -207,9 +217,12 @@ export function createWledCommandDriver(request: WledRequest, options: WledComma
       await waitForNightlightTick(signal);
       const nightlight = await readCountdown(url, signal);
       // Firmware that does not report the time left cannot be checked.
-      if (nightlight?.rem === undefined || countdownIsCurrent(nightlight, minutes, NIGHTLIGHT_ARMED_SLACK_SECONDS))
+      if (nightlight?.rem === undefined || countdownIsCurrent(nightlight, minutes, NIGHTLIGHT_ARMED_SLACK_SECONDS)) {
         return;
-      if (attempt >= NIGHTLIGHT_ATTEMPTS) throw new LedControllerError('command-failed');
+      }
+      if (attempt >= NIGHTLIGHT_ATTEMPTS) {
+        throw new LedControllerError('command-failed');
+      }
       // The handler had not seen the old countdown off yet, so it kept running.
       await send(url, { nl: { on: false }, udpn: { nn: true } }, signal);
       await waitForNightlightTick(signal);
@@ -260,7 +273,9 @@ export function createWledCommandDriver(request: WledRequest, options: WledComma
         },
         signal,
       );
-      if (arm) await armCountdownAfterLighting(url, minutes, signal);
+      if (arm) {
+        await armCountdownAfterLighting(url, minutes, signal);
+      }
     },
     async turnOff(url, signal) {
       await send(url, { on: false, tt: 0, live: false, udpn: { nn: true } }, signal);
@@ -287,7 +302,9 @@ export function createWledCommandDriver(request: WledRequest, options: WledComma
             );
           }
           const checkIndices = (ledCount: number) => {
-            if (next.some((index) => index >= ledCount)) throw new LedControllerError('invalid-indices');
+            if (next.some((index) => index >= ledCount)) {
+              throw new LedControllerError('invalid-indices');
+            }
             return ledCount;
           };
           // One state read per tap serves the off check, the countdown and the segments.
@@ -340,14 +357,20 @@ export function createWledCommandDriver(request: WledRequest, options: WledComma
             });
           }
           const colors: (number | string)[] = count === null ? [0, ledCount, '00000000'] : [];
-          for (const index of previous) colors.push(index, '00000000');
-          for (const index of next) colors.push(index, pixelColors.get(index) ?? 'FFFFFFFF');
+          for (const index of previous) {
+            colors.push(index, '00000000');
+          }
+          for (const index of next) {
+            colors.push(index, pixelColors.get(index) ?? 'FFFFFFFF');
+          }
           // Keep requests below WLED's JSON buffer even for a large selection.
           for (let offset = 0; offset < colors.length; offset += offset === 0 && count === null ? 259 : 256) {
             const size = offset === 0 && count === null ? 259 : 256;
             await send(url, { tt: 0, udpn: { nn: true }, seg: [{ id: 0, i: colors.slice(offset, offset + size) }] });
           }
-          if (arm) await armCountdownAfterLighting(url, minutes);
+          if (arm) {
+            await armCountdownAfterLighting(url, minutes);
+          }
           count = ledCount;
           previous = next;
         },
@@ -358,7 +381,9 @@ export function createWledCommandDriver(request: WledRequest, options: WledComma
           await driver.lightAll(url, undefined, lighting);
         },
         async turnOff() {
-          if (!mayBeLit) return;
+          if (!mayBeLit) {
+            return;
+          }
           count = null;
           previous = [];
           await driver.turnOff(url);

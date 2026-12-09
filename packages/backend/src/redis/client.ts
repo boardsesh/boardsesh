@@ -18,7 +18,9 @@ function parseRedisVersion(infoBlock: string): { major: number; minor: number; p
   // `INFO server` returns lines like "redis_version:7.2.4\r\n". Parse the
   // first matching line; ignore patch beyond what we need.
   const match = infoBlock.match(/^redis_version:(\d+)\.(\d+)\.(\d+)/m);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
 }
 
@@ -99,7 +101,9 @@ export class RedisClientManager {
           throw new Error(`Redis recovery handlers did not settle after ${MAX_READY_HANDLER_PASSES} passes`);
         }
         handlerPasses += 1;
-        for (const handler of pendingHandlers) completedHandlers.add(handler);
+        for (const handler of pendingHandlers) {
+          completedHandlers.add(handler);
+        }
         await Promise.all(pendingHandlers.map((handler) => this.runReadyHandler(handler, publisher)));
         continue;
       }
@@ -137,15 +141,23 @@ export class RedisClientManager {
     return new Promise((resolve, reject) => {
       let connectionSettled = false;
       const resolveConnection = (connected: boolean) => {
-        if (connectionSettled) return;
+        if (connectionSettled) {
+          return;
+        }
         connectionSettled = true;
-        if (this.cancelPendingConnection === cancelConnection) this.cancelPendingConnection = null;
+        if (this.cancelPendingConnection === cancelConnection) {
+          this.cancelPendingConnection = null;
+        }
         resolve(connected);
       };
       const rejectConnection = (error: Error) => {
-        if (connectionSettled) return;
+        if (connectionSettled) {
+          return;
+        }
         connectionSettled = true;
-        if (this.cancelPendingConnection === cancelConnection) this.cancelPendingConnection = null;
+        if (this.cancelPendingConnection === cancelConnection) {
+          this.cancelPendingConnection = null;
+        }
         reject(error);
       };
       const cancelConnection = () => resolveConnection(false);
@@ -198,9 +210,15 @@ export class RedisClientManager {
       let readinessEpoch = 0;
 
       const checkAllReady = () => {
-        if (this.connectionLifecycleEpoch !== lifecycleEpoch) return;
-        if (!(publisherReady && subscriberReady && streamConsumerReady)) return;
-        if (this.isConnected || this.finishingConnection) return;
+        if (this.connectionLifecycleEpoch !== lifecycleEpoch) {
+          return;
+        }
+        if (!(publisherReady && subscriberReady && streamConsumerReady)) {
+          return;
+        }
+        if (this.isConnected || this.finishingConnection) {
+          return;
+        }
         this.finishingConnection = true;
         const reconciliationEpoch = readinessEpoch;
         logger.info('[Redis] Connected successfully (3 connections: publisher, subscriber, streamConsumer)');
@@ -217,8 +235,9 @@ export class RedisClientManager {
                 !subscriberReady ||
                 !streamConsumerReady ||
                 readinessEpoch !== reconciliationEpoch
-              )
+              ) {
                 return false;
+              }
               // Publish connected state and release the re-entrance guard in
               // the same synchronous callback as the final handler-set check.
               // A close/ready edge after this point can therefore start its
@@ -230,7 +249,9 @@ export class RedisClientManager {
             }),
           )
           .then((connected) => {
-            if (connected) return;
+            if (connected) {
+              return;
+            }
             // A connection can close while an async recovery handler is
             // running. Do not advertise a stale ready state; the next `ready`
             // event will run version checks and reconciliation again.

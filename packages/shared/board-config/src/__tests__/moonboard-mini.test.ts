@@ -52,7 +52,9 @@ describe('MoonBoard per-layout geometry', () => {
     const xs = 'ABCDEFGHIJK'
       .split('')
       .map((col) => getGridPosition(coordinateToHoldId(`${col}10` as MoonBoardCoordinate), MINI_MOONBOARD_GEOMETRY).x);
-    for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
+    for (let i = 1; i < xs.length; i++) {
+      expect(xs[i]).toBeGreaterThan(xs[i - 1]);
+    }
     // Outermost columns sit inside the board with margins.
     expect(xs[0]).toBeGreaterThan(0.1);
     expect(xs[xs.length - 1]).toBeLessThan(0.95);

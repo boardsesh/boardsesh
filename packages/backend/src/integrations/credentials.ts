@@ -25,7 +25,9 @@ function isTokenFresh(row: IntegrationCredentialRow): boolean {
 
 export async function upsertCredential(userId: string, provider: ProviderName, tokens: ProviderTokens): Promise<void> {
   assertIntegrationAvailable(userId, provider);
-  if (!tokens.externalAccountId) throw new Error('Integration account identity is missing');
+  if (!tokens.externalAccountId) {
+    throw new Error('Integration account identity is missing');
+  }
   await db.transaction(async (transaction) => {
     // Admission is shared by every backend replica. Counting outside this lock
     // would let two OAuth callbacks spend the last approved slot.
@@ -54,13 +56,17 @@ export async function upsertCredential(userId: string, provider: ProviderName, t
         ),
       )
       .limit(1);
-    if (otherAccount) throw new Error('This athlete is already connected to another account');
+    if (otherAccount) {
+      throw new Error('This athlete is already connected to another account');
+    }
     if (!existing || existing.status === 'revoked') {
       const [usage] = await transaction
         .select({ total: count() })
         .from(integrationCredentials)
         .where(and(eq(integrationCredentials.provider, provider), ne(integrationCredentials.status, 'revoked')));
-      if (usage.total >= integrationAthleteCapacity()) throw new Error('Integration beta is full');
+      if (usage.total >= integrationAthleteCapacity()) {
+        throw new Error('Integration beta is full');
+      }
     }
     const credentials = {
       userId,
@@ -128,10 +134,13 @@ export async function getFreshAccessToken(
   const write = <Result>(action: (writer: Pick<typeof db, 'update'>) => Promise<Result>): Promise<Result> =>
     context ? context.transaction(action) : db.transaction(action);
   const current = await readCurrent();
-  if (!options.verifyAuthorization && isTokenFresh(current))
+  if (!options.verifyAuthorization && isTokenFresh(current)) {
     return decryptStravaCredential(current.encryptedAccessToken!);
+  }
   const provider = getProvider(current.provider);
-  if (!provider) throw new Error('Unsupported integration provider');
+  if (!provider) {
+    throw new Error('Unsupported integration provider');
+  }
   const refreshCiphertext = current.encryptedRefreshToken!;
   const unchanged = and(
     eq(integrationCredentials.id, current.id),
@@ -171,9 +180,13 @@ export async function getFreshAccessToken(
       .where(unchanged)
       .returning({ id: integrationCredentials.id }),
   );
-  if (updated.length > 0) return refreshed.accessToken;
+  if (updated.length > 0) {
+    return refreshed.accessToken;
+  }
   const winner = await readCurrent();
-  if (!isTokenFresh(winner)) throw new Error('Integration token refresh must be retried');
+  if (!isTokenFresh(winner)) {
+    throw new Error('Integration token refresh must be retried');
+  }
   return decryptStravaCredential(winner.encryptedAccessToken!);
 }
 
@@ -184,7 +197,9 @@ export async function disconnect(userId: string, provider: ProviderName): Promis
     .from(integrationCredentials)
     .where(and(eq(integrationCredentials.userId, userId), eq(integrationCredentials.provider, provider)))
     .limit(1);
-  if (!credential || credential.status === 'revoked' || credential.status === 'disconnecting') return false;
+  if (!credential || credential.status === 'revoked' || credential.status === 'disconnecting') {
+    return false;
+  }
   const generation = randomUUID();
   const removed = await db.transaction(async (transaction) => {
     const changed = await transaction
@@ -211,14 +226,20 @@ export async function disconnect(userId: string, provider: ProviderName): Promis
         ),
       )
       .returning({ id: integrationCredentials.id });
-    if (!changed.length) return false;
+    if (!changed.length) {
+      return false;
+    }
     await redactIntegrationExports(transaction, userId, provider);
     return true;
   });
-  if (!removed) return false;
+  if (!removed) {
+    return false;
+  }
   try {
     const storedToken = credential.encryptedRefreshToken ?? credential.encryptedAccessToken;
-    if (storedToken) await getProvider(provider)?.revoke(decryptStravaCredential(storedToken));
+    if (storedToken) {
+      await getProvider(provider)?.revoke(decryptStravaCredential(storedToken));
+    }
   } catch {
     logger.warn('[Integrations] Provider revocation failed; local connection is disabled');
   } finally {
@@ -237,7 +258,9 @@ export async function setAutoSync(
   provider: ProviderName,
   enabled: boolean,
 ): Promise<IntegrationCredentialRow | null> {
-  if (enabled) assertIntegrationAvailable(userId, provider);
+  if (enabled) {
+    assertIntegrationAvailable(userId, provider);
+  }
   const updated = await db
     .update(integrationCredentials)
     .set({ autoSyncEnabled: enabled, autoSyncEnabledAt: enabled ? new Date() : null, updatedAt: new Date() })

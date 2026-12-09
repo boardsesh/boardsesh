@@ -9,7 +9,9 @@ export function parseAuroraCheckpoint(encoded: string | null, binding: string): 
   const empty: AuroraCatchupCheckpoint = { binding, completeThrough: null, pending: null };
   try {
     const parsed: unknown = encoded ? JSON.parse(encoded) : null;
-    if (!parsed || typeof parsed !== 'object') return empty;
+    if (!parsed || typeof parsed !== 'object') {
+      return empty;
+    }
     const checkpoint = parsed as Record<string, unknown>;
     const timestamp = (input: unknown): input is string =>
       typeof input === 'string' &&
@@ -18,13 +20,17 @@ export function parseAuroraCheckpoint(encoded: string | null, binding: string): 
     if (
       checkpoint.binding !== binding ||
       (checkpoint.completeThrough !== null && !timestamp(checkpoint.completeThrough))
-    )
+    ) {
       return empty;
+    }
     if (checkpoint.pending !== null) {
-      if (!checkpoint.pending || typeof checkpoint.pending !== 'object') return empty;
-      const pending = checkpoint.pending as Record<string, unknown>;
-      if (typeof pending.before !== 'string' || !timestamp(pending.targetNewest) || !timestamp(pending.lowerBound))
+      if (!checkpoint.pending || typeof checkpoint.pending !== 'object') {
         return empty;
+      }
+      const pending = checkpoint.pending as Record<string, unknown>;
+      if (typeof pending.before !== 'string' || !timestamp(pending.targetNewest) || !timestamp(pending.lowerBound)) {
+        return empty;
+      }
     }
     return checkpoint as AuroraCatchupCheckpoint;
   } catch {
@@ -43,17 +49,27 @@ export async function catchUpAuroraHistory(options: {
   const { checkpoint } = options;
   let state: AuroraCatchupCheckpoint = { ...checkpoint, pending: checkpoint.pending && { ...checkpoint.pending } };
   const newestPage = await options.fetchPage();
-  if (!(await options.isCurrent())) return null;
+  if (!(await options.isCurrent())) {
+    return null;
+  }
   await options.importPage(newestPage);
-  if (!(await options.isCurrent())) return null;
+  if (!(await options.isCurrent())) {
+    return null;
+  }
   const newestFirst = [...newestPage].sort((left, right) => right.displayedAt.localeCompare(left.displayedAt));
   const newest = newestFirst[0];
   const oldest = newestFirst.at(-1);
-  if (!newest || !oldest) return state;
+  if (!newest || !oldest) {
+    return state;
+  }
   // Bootstrap is deliberately the sampled latest page, not a claim to full upstream retention.
-  if (!state.completeThrough) return { ...state, completeThrough: newest.displayedAt, pending: null };
+  if (!state.completeThrough) {
+    return { ...state, completeThrough: newest.displayedAt, pending: null };
+  }
   if (!state.pending && newest.displayedAt > state.completeThrough) {
-    if (oldest.displayedAt <= state.completeThrough) return { ...state, completeThrough: newest.displayedAt };
+    if (oldest.displayedAt <= state.completeThrough) {
+      return { ...state, completeThrough: newest.displayedAt };
+    }
     state.pending = {
       before: oldest.rawTimestamp,
       targetNewest: newest.displayedAt,
@@ -61,15 +77,23 @@ export async function catchUpAuroraHistory(options: {
     };
   }
   for (let pages = 0; state.pending && pages < 2; pages++) {
-    if (!(await options.isCurrent())) return null;
+    if (!(await options.isCurrent())) {
+      return null;
+    }
     const page = await options.fetchPage(state.pending.before);
-    if (!(await options.isCurrent())) return null;
+    if (!(await options.isCurrent())) {
+      return null;
+    }
     await options.importPage(page);
-    if (!(await options.isCurrent())) return null;
+    if (!(await options.isCurrent())) {
+      return null;
+    }
     const ordered = [...page].sort((left, right) => right.displayedAt.localeCompare(left.displayedAt));
     const last = ordered.at(-1);
     if (!last || last.displayedAt <= state.pending.lowerBound) {
-      if (!last) options.onGap();
+      if (!last) {
+        options.onGap();
+      }
       state = { ...state, completeThrough: state.pending.targetNewest, pending: null };
       break;
     }
@@ -80,6 +104,8 @@ export async function catchUpAuroraHistory(options: {
     }
     state.pending = { ...state.pending, before: last.rawTimestamp };
   }
-  if (state.pending) options.onGap();
+  if (state.pending) {
+    options.onGap();
+  }
   return state;
 }

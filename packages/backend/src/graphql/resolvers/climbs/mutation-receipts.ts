@@ -51,7 +51,9 @@ export async function withClimbUpdateReceipt(
             sprayClimbVisibilityCondition(boardClimbs, identity.userId, identity.sprayWallUuid),
           ),
         );
-      if (!climb) throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+      if (!climb) {
+        throw new GraphQLError('Climb not found', { extensions: { code: 'CLIMB_NOT_FOUND' } });
+      }
       return receipt.result;
     }
     const result = await update(transaction);

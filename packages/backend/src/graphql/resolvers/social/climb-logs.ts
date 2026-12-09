@@ -40,11 +40,17 @@ function climbLogFilterConditions(
   viewerUserId: string | null,
 ): SQL[] {
   const conditions: SQL[] = [];
-  if (angle != null) conditions.push(eq(ticks.angle, angle));
-  if (sendsOnly) conditions.push(sentStatusCondition(ticks));
+  if (angle != null) {
+    conditions.push(eq(ticks.angle, angle));
+  }
+  if (sendsOnly) {
+    conditions.push(sentStatusCondition(ticks));
+  }
   // A regex, not btrim: btrim only strips spaces, and a note of newlines or
   // tabs is still no note. A null comment is no match.
-  if (withNotes) conditions.push(sql`${ticks.comment} ~ '\\S'`);
+  if (withNotes) {
+    conditions.push(sql`${ticks.comment} ~ '\\S'`);
+  }
   // Needs somebody to exclude FOR: an anonymous caller follows nobody and has
   // no logs of their own, so the flag does nothing for them.
   if (excludeFollowed && viewerUserId) {
@@ -70,7 +76,9 @@ function climbLogFilterConditions(
  * back and the id never becomes a JS number.
  */
 function afterCursor(climbedAt: AnyColumn, id: AnyColumn, cursor: ClimbLogsCursor | null): SQL | undefined {
-  if (!cursor) return undefined;
+  if (!cursor) {
+    return undefined;
+  }
   return sql`(${climbedAt}, ${id}) < (${cursor.climbedAt}::timestamp, ${cursor.id.toString()}::bigint)`;
 }
 
@@ -178,7 +186,9 @@ async function anonymousSprayWallClimbers(
   userIds: readonly string[],
   viewerUserId: string | null,
 ): Promise<ReadonlySet<string>> {
-  if (boardType !== 'spray' || userIds.length === 0) return new Set();
+  if (boardType !== 'spray' || userIds.length === 0) {
+    return new Set();
+  }
   const [wall] = await db
     .select({ boardId: dbSchema.userBoards.id })
     .from(dbSchema.boardClimbs)

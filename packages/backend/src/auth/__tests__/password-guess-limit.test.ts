@@ -68,7 +68,9 @@ async function wrongPassword(
   deviceToken?: string,
 ): Promise<PasswordGuessAdmission['outcome']> {
   const admission = await guard.admit({ email, deviceToken });
-  if (admission.outcome === 'proceed') await admission.settle('rejected');
+  if (admission.outcome === 'proceed') {
+    await admission.settle('rejected');
+  }
   return admission.outcome;
 }
 
@@ -78,10 +80,11 @@ describe('account guess limit mode (#7656)', () => {
     expect(parseAccountGuessLimitMode({ [ACCOUNT_GUESS_LIMIT_MODE_ENV]: '' })).toBe('off');
     expect(parseAccountGuessLimitMode({ [ACCOUNT_GUESS_LIMIT_MODE_ENV]: 'off' })).toBe('off');
     expect(parseAccountGuessLimitMode({ [ACCOUNT_GUESS_LIMIT_MODE_ENV]: 'observe' })).toBe('observe');
-    for (const typo of ['Observe', 'on', 'true', ' enforce'])
+    for (const typo of ['Observe', 'on', 'true', ' enforce']) {
       expect(() => parseAccountGuessLimitMode({ [ACCOUNT_GUESS_LIMIT_MODE_ENV]: typo })).toThrow(
         'Invalid AUTH_ACCOUNT_GUESS_LIMIT_MODE',
       );
+    }
   });
 
   it('keeps enforce behind a code gate no environment value opens', () => {
@@ -101,10 +104,11 @@ describe('account guess limit mode (#7656)', () => {
 
   it('refuses a pool size that is not 1 to 4', () => {
     expect(() => assertAccountGuessLimitConfiguration({ [PASSWORD_GUESS_POOL_MAX_ENV]: '3' })).not.toThrow();
-    for (const size of ['0', '5', 'two', '2.5', '-1'])
+    for (const size of ['0', '5', 'two', '2.5', '-1']) {
       expect(() => assertAccountGuessLimitConfiguration({ [PASSWORD_GUESS_POOL_MAX_ENV]: size })).toThrow(
         'Invalid AUTH_ACCOUNT_GUESS_LIMIT_POOL_MAX',
       );
+    }
   });
 });
 
@@ -114,12 +118,16 @@ describe('account guess limit against Postgres (#7656)', () => {
     __resetPasswordGuessStateForTests();
   });
   afterEach(async () => {
-    for (const release of releaseHungStores.splice(0)) release();
+    for (const release of releaseHungStores.splice(0)) {
+      release();
+    }
     await vi.waitFor(() => expect(__passwordGuessTransactionLifetimesForTests()).toBe(0));
     vi.restoreAllMocks();
   });
   afterAll(async () => {
-    if (createdUserIds.length) await db.delete(users).where(inArray(users.id, createdUserIds));
+    if (createdUserIds.length) {
+      await db.delete(users).where(inArray(users.id, createdUserIds));
+    }
   });
 
   it('touches nothing when off', async () => {
@@ -135,7 +143,9 @@ describe('account guess limit against Postgres (#7656)', () => {
     const unknown = `nobody-${randomUUID()}@example.test`;
     for (const email of [known, unknown]) {
       const outcomes = [];
-      for (let attempt = 0; attempt < 11; attempt += 1) outcomes.push(await wrongPassword(guard, email));
+      for (let attempt = 0; attempt < 11; attempt += 1) {
+        outcomes.push(await wrongPassword(guard, email));
+      }
       expect(outcomes).toEqual([...Array(10).fill('proceed'), 'refused']);
       const refused = await guard.admit({ email });
       expect(refused).toMatchObject({ outcome: 'refused' });
@@ -151,16 +161,22 @@ describe('account guess limit against Postgres (#7656)', () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
     const info = vi.spyOn(logger, 'info').mockImplementation(() => logger);
     const { email } = await createAccount();
-    for (let attempt = 0; attempt < 15; attempt += 1) expect(await wrongPassword(guard, email)).toBe('proceed');
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      expect(await wrongPassword(guard, email)).toBe('proceed');
+    }
     expect(passwordGuessLimitMetrics().wouldRefuse).toBe(5);
     const owner = await guard.admit({ email });
     expect(owner.outcome).toBe('proceed');
-    if (owner.outcome === 'proceed') await owner.settle('accepted');
+    if (owner.outcome === 'proceed') {
+      await owner.settle('accepted');
+    }
     expect(passwordGuessLimitMetrics().wouldRefuseThenAccepted).toBe(1);
     // An account holder repeating "10 wrong, then right" adds to a count, never a log line each.
     for (let round = 0; round < 3; round += 1) {
       const again = await guard.admit({ email });
-      if (again.outcome === 'proceed') await again.settle('accepted');
+      if (again.outcome === 'proceed') {
+        await again.settle('accepted');
+      }
     }
     expect(passwordGuessLimitMetrics().wouldRefuseThenAccepted).toBe(4);
     expect(warn).not.toHaveBeenCalled();
@@ -172,11 +188,15 @@ describe('account guess limit against Postgres (#7656)', () => {
   it('gives a right password back, so the owner never uses up the budget', async () => {
     const guard = limiter('enforce');
     const { email } = await createAccount();
-    for (let attempt = 0; attempt < 9; attempt += 1) await wrongPassword(guard, email);
+    for (let attempt = 0; attempt < 9; attempt += 1) {
+      await wrongPassword(guard, email);
+    }
     for (let signIn = 0; signIn < 5; signIn += 1) {
       const admission = await guard.admit({ email });
       expect(admission.outcome).toBe('proceed');
-      if (admission.outcome === 'proceed') await admission.settle('accepted');
+      if (admission.outcome === 'proceed') {
+        await admission.settle('accepted');
+      }
     }
     expect(await wrongPassword(guard, email)).toBe('proceed');
     expect(await wrongPassword(guard, email)).toBe('refused');
@@ -185,11 +205,15 @@ describe('account guess limit against Postgres (#7656)', () => {
   it('lets the owner with a device token sign in while an attacker holds the email at its cap', async () => {
     const guard = limiter('enforce');
     const { userId, email } = await createAccount();
-    for (let attempt = 0; attempt < 12; attempt += 1) await wrongPassword(guard, email);
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      await wrongPassword(guard, email);
+    }
     expect((await guard.admit({ email })).outcome).toBe('refused');
     const owner = await guard.admit({ email, deviceToken: await deviceTokenFor(userId) });
     expect(owner.outcome).toBe('proceed');
-    if (owner.outcome === 'proceed') await owner.settle('accepted');
+    if (owner.outcome === 'proceed') {
+      await owner.settle('accepted');
+    }
     expect(passwordGuessLimitMetrics().deviceRecognised).toBe(1);
     // The owner's own typo on a recognised device is not refused for the email either.
     expect(await wrongPassword(guard, email, await deviceTokenFor(userId))).toBe('proceed');
@@ -199,7 +223,9 @@ describe('account guess limit against Postgres (#7656)', () => {
     const guard = limiter('enforce');
     const { email } = await createAccount();
     const other = await createAccount();
-    for (let attempt = 0; attempt < 10; attempt += 1) await wrongPassword(guard, email);
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await wrongPassword(guard, email);
+    }
     expect((await guard.admit({ email, deviceToken: await deviceTokenFor(other.userId) })).outcome).toBe('refused');
     expect(
       (await guard.admit({ email, deviceToken: `v1.${'A'.repeat(22)}.1795000000.${'B'.repeat(43)}` })).outcome,
@@ -207,7 +233,9 @@ describe('account guess limit against Postgres (#7656)', () => {
 
     const changedAt = new Date(Date.now() - 60_000);
     const reset = await createAccount(changedAt);
-    for (let attempt = 0; attempt < 10; attempt += 1) await wrongPassword(guard, reset.email);
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await wrongPassword(guard, reset.email);
+    }
     const beforeChange = await deviceTokenFor(reset.userId, new Date(changedAt.getTime() - 10_000));
     expect((await guard.admit({ email: reset.email, deviceToken: beforeChange })).outcome).toBe('refused');
     // Within 5 s of the change counts as after it (clock difference between services).
@@ -221,7 +249,9 @@ describe('account guess limit against Postgres (#7656)', () => {
     const email = `guess-limit-${userId}@example.test`;
     await db.insert(users).values({ id: userId, email, name: 'No password row' });
     createdUserIds.push(userId);
-    for (let attempt = 0; attempt < 10; attempt += 1) await wrongPassword(guard, email);
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await wrongPassword(guard, email);
+    }
     expect((await guard.admit({ email, deviceToken: await deviceTokenFor(userId) })).outcome).toBe('refused');
   });
 
@@ -256,11 +286,13 @@ describe('account guess limit against Postgres (#7656)', () => {
     const guard = limiter('enforce');
     const { userId, email } = await createAccount();
     // Every refresh mints a new token id; the bucket is the account's, not the token's.
-    for (let attempt = 0; attempt < 20; attempt += 1)
+    for (let attempt = 0; attempt < 20; attempt += 1) {
       expect(await wrongPassword(guard, email, await deviceTokenFor(userId))).toBe('proceed');
+    }
     expect(passwordGuessLimitMetrics().deviceRecognised).toBe(20);
-    for (let attempt = 0; attempt < 10; attempt += 1)
+    for (let attempt = 0; attempt < 10; attempt += 1) {
       expect(await wrongPassword(guard, email, await deviceTokenFor(userId))).toBe('proceed');
+    }
     expect(passwordGuessLimitMetrics().deviceSuspended).toBe(10);
     expect(await wrongPassword(guard, email, await deviceTokenFor(userId))).toBe('refused');
   });
@@ -276,7 +308,9 @@ describe('account guess limit against Postgres (#7656)', () => {
     expect(passwordGuessLimitMetrics().failOpen).toBe(0);
     // A second burst finds the store's cap too.
     const later = [];
-    for (let attempt = 0; attempt < 15; attempt += 1) later.push(await wrongPassword(guard, email));
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      later.push(await wrongPassword(guard, email));
+    }
     expect(later.filter((outcome) => outcome === 'proceed').length).toBe(10 - proceeded);
   });
 
@@ -343,7 +377,9 @@ describe('account guess limit against Postgres (#7656)', () => {
   it('opens the email again after a completed reset', async () => {
     const guard = limiter('enforce');
     const { email } = await createAccount();
-    for (let attempt = 0; attempt < 10; attempt += 1) await wrongPassword(guard, email);
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await wrongPassword(guard, email);
+    }
     expect((await guard.admit({ email })).outcome).toBe('refused');
     await guard.clearEmail(email.toUpperCase());
     expect((await guard.admit({ email })).outcome).toBe('proceed');

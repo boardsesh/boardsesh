@@ -157,7 +157,9 @@ export type ServerResources = {
 async function dispatchLiveActivityForSession(sessionId: string): Promise<void> {
   const queueState = await roomManager.getQueueState(sessionId);
   const contentState = buildContentStateFromQueueState(queueState);
-  if (!contentState) return;
+  if (!contentState) {
+    return;
+  }
   sendLiveActivityUpdate(sessionId, contentState);
 }
 
@@ -238,11 +240,15 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
   // in which case boardConnection is omitted and the device keeps its own state.
   setSessionHolderResolver(async (sessionId: string) => {
     const boardId = await pubsub.getSessionBoard(sessionId);
-    if (boardId === null) return null;
+    if (boardId === null) {
+      return null;
+    }
     const holder = await resolveBoardHolder(Number(boardId));
     // No holder, or an anonymous (`conn:`) holder (null userId): we can't tell
     // whether it's this device or a peer, so omit boardConnection.
-    if (!holder || holder.userId == null) return null;
+    if (!holder || holder.userId == null) {
+      return null;
+    }
     return { holderUserId: holder.userId, holderDisplayName: holder.displayName ?? null };
   });
 
@@ -289,7 +295,9 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
     const APNS_INSTANCE_REFRESH_MS = 30 * 1000;
 
     async function refreshApnsInstanceConfigMarker(): Promise<void> {
-      if (!redisClientManager.isRedisConnected()) return;
+      if (!redisClientManager.isRedisConnected()) {
+        return;
+      }
       try {
         const { publisher } = redisClientManager.getClients();
         const now = Date.now();
@@ -301,15 +309,20 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         let unconfiguredPeers = 0;
         const stalePeers: string[] = [];
         for (const [peerId, raw] of Object.entries(all)) {
-          if (peerId === instanceId) continue;
+          if (peerId === instanceId) {
+            continue;
+          }
           try {
             const parsed = JSON.parse(raw) as { configured: boolean; ts: number };
             if (now - parsed.ts > APNS_INSTANCE_STALE_MS) {
               stalePeers.push(peerId);
               continue;
             }
-            if (parsed.configured) configuredPeers++;
-            else unconfiguredPeers++;
+            if (parsed.configured) {
+              configuredPeers++;
+            } else {
+              unconfiguredPeers++;
+            }
           } catch {
             stalePeers.push(peerId);
           }
@@ -339,14 +352,18 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         logger.warn('[APNs] Initial config marker refresh failed:', err);
       });
     }, 5_000);
-    if (typeof initialApnsConfigDelay.unref === 'function') initialApnsConfigDelay.unref();
+    if (typeof initialApnsConfigDelay.unref === 'function') {
+      initialApnsConfigDelay.unref();
+    }
 
     apnsInstanceConfigInterval = setInterval(() => {
       refreshApnsInstanceConfigMarker().catch((err) => {
         logger.warn('[APNs] Config marker refresh failed:', err);
       });
     }, APNS_INSTANCE_REFRESH_MS);
-    if (typeof apnsInstanceConfigInterval.unref === 'function') apnsInstanceConfigInterval.unref();
+    if (typeof apnsInstanceConfigInterval.unref === 'function') {
+      apnsInstanceConfigInterval.unref();
+    }
   }
 
   // Wire PubSub queue events to APNs Live Activity updates.
@@ -362,12 +379,16 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
   ]);
 
   pubsub.addQueueEventHook((sessionId: string, event: QueueEvent) => {
-    if (!APNS_RELEVANT_EVENTS.has(event.__typename)) return;
+    if (!APNS_RELEVANT_EVENTS.has(event.__typename)) {
+      return;
+    }
     // Skip the queue-state read entirely when APNs is disabled —
     // sendLiveActivityUpdate would be a no-op, so the getQueueState round-trip
     // (Postgres read on miss, Redis on hit) is pure waste on every queue
     // mutation when env vars aren't configured.
-    if (!isApnsConfigured()) return;
+    if (!isApnsConfigured()) {
+      return;
+    }
 
     // Errors are intentionally swallowed: a failed Live Activity dispatch must
     // not crash the queue-event consumer or surface to the originating GraphQL
@@ -421,13 +442,21 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
       // Partner OAuth's exact routes and the public /v1 API on
       // api.boardsesh.com. With the mode off, the default, both answer false
       // for everything.
-      if (await handlePartnerAuth(req, res)) return;
-      if (await handlePublicApi(req, res)) return;
-      if (await handleGymMcp(req, res)) return;
+      if (await handlePartnerAuth(req, res)) {
+        return;
+      }
+      if (await handlePublicApi(req, res)) {
+        return;
+      }
+      if (await handleGymMcp(req, res)) {
+        return;
+      }
 
       // api.boardsesh.com answers only its own route list, so this stays ahead
       // of every route below.
-      if (rejectApiHostRequest(req, res, pathname)) return;
+      if (rejectApiHostRequest(req, res, pathname)) {
+        return;
+      }
 
       // Health check endpoint
       if (pathname === '/health' && req.method === 'GET') {
@@ -731,7 +760,9 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
           // A path this does not recognise falls through to the proxy below,
           // which applies the same validation — so a null here is never a hole.
           if (target) {
-            if (!applyCorsHeaders(req, res)) return;
+            if (!applyCorsHeaders(req, res)) {
+              return;
+            }
             res.writeHead(302, { Location: target, 'Cache-Control': 'public, max-age=3600' });
             res.end();
             return;
@@ -946,14 +977,18 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
       // GraphQL endpoint - delegate to Yoga
       if (pathname === '/graphql') {
         // Apply CORS for GraphQL requests
-        if (!applyCorsHeaders(req, res)) return;
+        if (!applyCorsHeaders(req, res)) {
+          return;
+        }
 
         // Yoga builds its URL as `http://<Host><target>`, which an absolute-form
         // target turns into an invalid URL and a 500 carrying a stack trace. It
         // reads `originalUrl` first, so `req.url` stays as sent: the region trust
         // check in utils/flag-country.ts compares it to the path Cloudflare clears
         // that header on, and a rewrite would make other forms pass as that path.
-        if (!req.url?.startsWith('/')) Object.assign(req, { originalUrl: url.pathname + url.search });
+        if (!req.url?.startsWith('/')) {
+          Object.assign(req, { originalUrl: url.pathname + url.search });
+        }
 
         // Yoga handles the request and writes directly to the response
         await yoga.handle(req, res);
@@ -1068,7 +1103,9 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
 
     // Once-a-minute per-client operation summary (services/client-usage.ts).
     startClientUsageReporter();
-    if (readPartnerOAuthMode() !== 'off') startPublicApiUsageReporter();
+    if (readPartnerOAuthMode() !== 'off') {
+      startPublicApiUsageReporter();
+    }
 
     // Popular board configs have no boot step: a pg-boss job refreshes them
     // (services/popular-board-configs.ts), so a deploy costs the database
@@ -1191,13 +1228,17 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
   const runSyncDeletionsPrune = async () => {
     try {
       const prunedCount = await pruneSyncDeletions();
-      if (prunedCount > 0) logger.info(`[Sync] Pruned ${prunedCount} expired sync_deletions tombstones`);
+      if (prunedCount > 0) {
+        logger.info(`[Sync] Pruned ${prunedCount} expired sync_deletions tombstones`);
+      }
     } catch (error) {
       logger.error('[Sync] sync_deletions prune failed:', error);
     }
   };
   const initialPruneDelay = setTimeout(() => void runSyncDeletionsPrune(), 5 * 60 * 1000);
-  if (typeof initialPruneDelay.unref === 'function') initialPruneDelay.unref();
+  if (typeof initialPruneDelay.unref === 'function') {
+    initialPruneDelay.unref();
+  }
   // Node Timeouts clear with clearInterval too, so the one-shot delay joins the
   // same cleanup list — a shutdown inside the 5-minute window must not fire the
   // prune against a closing DB pool.

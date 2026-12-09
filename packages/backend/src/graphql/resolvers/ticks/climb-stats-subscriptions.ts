@@ -28,7 +28,9 @@ function mapClimbStatsIterator(
   });
 
   const close = (_value?: unknown): Promise<IteratorResult<ClimbStatsSubscriptionPayload>> => {
-    if (closePromise) return closePromise;
+    if (closePromise) {
+      return closePromise;
+    }
     closed = true;
     // Release the connection slot as soon as graphql-ws asks the iterator to
     // stop. The source return below synchronously unsubscribes and resolves any
@@ -40,7 +42,9 @@ function mapClimbStatsIterator(
 
   const iterator: CancellableAsyncIterator<ClimbStatsSubscriptionPayload> = {
     async next(): Promise<IteratorResult<ClimbStatsSubscriptionPayload>> {
-      if (closed) return completedResult();
+      if (closed) {
+        return completedResult();
+      }
       try {
         const result = await source.next();
         if (closed || result.done) {
@@ -82,7 +86,9 @@ export const climbStatsSubscriptions = {
       ctx: ConnectionContext,
     ): Promise<CancellableAsyncIterator<ClimbStatsSubscriptionPayload>> => {
       requireAuthenticated(ctx);
-      if (!VALID_BOARD_TYPES.has(boardType)) throw new Error(`Invalid board type: ${boardType}`);
+      if (!VALID_BOARD_TYPES.has(boardType)) {
+        throw new Error(`Invalid board type: ${boardType}`);
+      }
       if (!Number.isInteger(layoutId) || layoutId < 1 || layoutId > MAX_LAYOUT_ID) {
         throw new Error(`Invalid layout id: ${layoutId}`);
       }
@@ -100,7 +106,9 @@ export const climbStatsSubscriptions = {
       acquireClimbStatsSubscription(ctx.connectionId);
       let capacityReleased = false;
       const releaseCapacity = () => {
-        if (capacityReleased) return;
+        if (capacityReleased) {
+          return;
+        }
         capacityReleased = true;
         releaseClimbStatsSubscription(ctx.connectionId);
       };

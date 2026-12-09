@@ -11,7 +11,9 @@
  * hold could be any shape and we don't guess.
  */
 export function coarseTypeFromSetName(name: string | null | undefined): 'foot' | null {
-  if (!name) return null;
+  if (!name) {
+    return null;
+  }
   return /\bfoot\b|screw[\s-]?on/i.test(name) ? 'foot' : null;
 }
 
@@ -20,7 +22,11 @@ export function coarseTypeFromSetName(name: string | null | undefined): 'foot' |
  * them in the hole grid name ("35,KB1") and in kickboard set names.
  */
 export function isKickboardHole(holeName: string | null | undefined, setName: string | null | undefined): boolean {
-  if (holeName && /\bKB\d*\b/i.test(holeName)) return true;
-  if (setName && /kickboard|kicker/i.test(setName)) return true;
+  if (holeName && /\bKB\d*\b/i.test(holeName)) {
+    return true;
+  }
+  if (setName && /kickboard|kicker/i.test(setName)) {
+    return true;
+  }
   return false;
 }

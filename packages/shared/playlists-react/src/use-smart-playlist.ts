@@ -73,7 +73,9 @@ export function smartPlaylistQueryKey({
  * a view sends it, so only that request's key carries it.
  */
 export function smartPlaylistGeometryKey(activeBoardInput: SmartPlaylistActiveBoardInput | undefined): string | null {
-  if (!activeBoardInput?.activeBoardName) return null;
+  if (!activeBoardInput?.activeBoardName) {
+    return null;
+  }
   const { activeBoardName, activeAngle, activeLayoutId, activeSizeId, activeSetIds } = activeBoardInput;
   return [activeBoardName, activeAngle ?? '', activeLayoutId ?? '', activeSizeId ?? '', activeSetIds ?? ''].join('|');
 }
@@ -277,10 +279,14 @@ export function removeClimbFromLikedList(queryClient: QueryClient, climbUuid: st
   for (const [queryKey, cached] of queryClient.getQueriesData<InfiniteData<SmartPlaylistResult>>({
     queryKey: LIKED_LIST_QUERY_KEY_PREFIX,
   })) {
-    if (!cached) continue;
+    if (!cached) {
+      continue;
+    }
     for (const [pageIndex, page] of cached.pages.entries()) {
       const climbIndex = page.climbs.findIndex((climb) => climb.uuid === climbUuid);
-      if (climbIndex === -1) continue;
+      if (climbIndex === -1) {
+        continue;
+      }
       removed.push({ queryKey, pageIndex, climbIndex, climb: page.climbs[climbIndex] });
       // The counts drop with the row, so the header never says "1 climb" over an
       // empty list while the un-like waits offline (#7024).
@@ -298,13 +304,17 @@ export function removeClimbFromLikedList(queryClient: QueryClient, climbUuid: st
       break;
     }
   }
-  if (removed.length === 0) return;
+  if (removed.length === 0) {
+    return;
+  }
   const rowsByClimb = removedRowsFor(queryClient);
   // Re-insert so the Map's order is oldest first, then drop past the cap.
   rowsByClimb.delete(climbUuid);
   rowsByClimb.set(climbUuid, removed);
   for (const oldestUuid of rowsByClimb.keys()) {
-    if (rowsByClimb.size <= MAX_REMEMBERED_UNLIKED_CLIMBS) break;
+    if (rowsByClimb.size <= MAX_REMEMBERED_UNLIKED_CLIMBS) {
+      break;
+    }
     rowsByClimb.delete(oldestUuid);
   }
 }
@@ -318,11 +328,15 @@ export function removeClimbFromLikedList(queryClient: QueryClient, climbUuid: st
 export function restoreClimbToLikedList(queryClient: QueryClient, climbUuid: string): void {
   const rowsByClimb = removedLikedRows.get(queryClient);
   const removed = rowsByClimb?.get(climbUuid);
-  if (!rowsByClimb || !removed) return;
+  if (!rowsByClimb || !removed) {
+    return;
+  }
   rowsByClimb.delete(climbUuid);
   for (const { queryKey, pageIndex, climbIndex, climb } of removed) {
     queryClient.setQueryData<InfiniteData<SmartPlaylistResult>>(queryKey, (cached) => {
-      if (!cached || cached.pages.length === 0) return cached;
+      if (!cached || cached.pages.length === 0) {
+        return cached;
+      }
       if (cached.pages.some((page) => page.climbs.some((cachedClimb) => cachedClimb.uuid === climbUuid))) {
         return cached;
       }

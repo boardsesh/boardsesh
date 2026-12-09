@@ -60,7 +60,9 @@ const BOARD_LAYOUT_KEYWORDS: Record<(typeof AURORA_BOARDS)[number], string[]> = 
 };
 
 function readStringProperty(value: unknown, property: string): string | undefined {
-  if (!value || typeof value !== 'object') return undefined;
+  if (!value || typeof value !== 'object') {
+    return undefined;
+  }
   const record = value as Record<string, unknown>;
   return typeof record[property] === 'string' ? record[property] : undefined;
 }
@@ -73,7 +75,9 @@ function readStringProperty(value: unknown, property: string): string | undefine
  * counts honest. Exported so web's `parse-aurora-export.ts` shares one copy. #3301
  */
 export function isMergedShapeAttempt(value: unknown): boolean {
-  if (!value || typeof value !== 'object') return false;
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
   return (value as Record<string, unknown>).is_ascent === false;
 }
 

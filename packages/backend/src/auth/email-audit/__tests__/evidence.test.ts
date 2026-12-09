@@ -128,7 +128,9 @@ function onlyGroup(collected: CollectedEvidence) {
   const { worksheet } = buildAccountEmailEvidence(collected);
   expect(worksheet.groups).toHaveLength(1);
   const [group] = worksheet.groups;
-  if (!group) throw new Error('Expected one group.');
+  if (!group) {
+    throw new Error('Expected one group.');
+  }
   return group;
 }
 
@@ -505,11 +507,15 @@ describe('address and login checks', () => {
     const collected = collect([pair({ data: true }, { data: true })]);
     const [first] = collected.members.keys();
     const withoutFacts = new Map(collected.members);
-    if (first) withoutFacts.delete(first);
+    if (first) {
+      withoutFacts.delete(first);
+    }
     expect(() => buildAccountEmailEvidence({ ...collected, members: withoutFacts })).toThrow(AccountEmailEvidenceError);
     const unknownColumn = new Map(collected.members);
     const facts = first ? unknownColumn.get(first) : undefined;
-    if (first && facts) unknownColumn.set(first, { ...facts, rowsByColumn: { 'public.nowhere.user_id': 1 } });
+    if (first && facts) {
+      unknownColumn.set(first, { ...facts, rowsByColumn: { 'public.nowhere.user_id': 1 } });
+    }
     expect(() => buildAccountEmailEvidence({ ...collected, members: unknownColumn })).toThrow(
       AccountEmailEvidenceError,
     );
@@ -532,7 +538,8 @@ describe('session guard', () => {
       { isolation: 'repeatable read', readOnly: 'off', inRecovery: true },
       { isolation: 'read committed', readOnly: 'on', inRecovery: true },
       { isolation: 'repeatable read', readOnly: 'off', inRecovery: false },
-    ])
+    ]) {
       expect(() => assertEvidenceSession(session, true)).toThrow(expect.objectContaining({ code: 'NOT_READ_ONLY' }));
+    }
   });
 });

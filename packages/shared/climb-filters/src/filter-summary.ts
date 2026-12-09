@@ -70,7 +70,9 @@ export function getBaseFilterParts(
   sortLabel?: (sortBy: string) => string | undefined,
 ): string[] {
   const parts: string[] = [];
-  if (filters.onlyFollowedAuthors && labels.onlyFollowedAuthors) parts.push(labels.onlyFollowedAuthors());
+  if (filters.onlyFollowedAuthors && labels.onlyFollowedAuthors) {
+    parts.push(labels.onlyFollowedAuthors());
+  }
 
   if (filters.name && filters.name.length > 0) {
     parts.push(`"${filters.name}"`);
@@ -183,7 +185,9 @@ export function formatFilterSummary(
   maxParts: number | null = 2,
   maxChars?: number | null,
 ): string | null {
-  if (parts.length === 0) return null;
+  if (parts.length === 0) {
+    return null;
+  }
 
   // Character-budget mode (takes precedence over maxParts): include whole parts
   // until the next one would push the joined string past maxChars, then summarise
@@ -198,12 +202,16 @@ export function formatFilterSummary(
     let length = 0;
     for (const part of parts) {
       const nextLength = included.length === 0 ? part.length : length + SUMMARY_SEPARATOR.length + part.length;
-      if (included.length > 0 && nextLength > maxChars) break;
+      if (included.length > 0 && nextLength > maxChars) {
+        break;
+      }
       included.push(part);
       length = nextLength;
     }
     const remaining = parts.length - included.length;
-    if (remaining <= 1) return parts.join(SUMMARY_SEPARATOR);
+    if (remaining <= 1) {
+      return parts.join(SUMMARY_SEPARATOR);
+    }
     return `${included.join(SUMMARY_SEPARATOR)}${SUMMARY_SEPARATOR}${labels.more(remaining)}`;
   }
 

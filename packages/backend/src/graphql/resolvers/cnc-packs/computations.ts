@@ -24,7 +24,9 @@ export const cncComputationMutations = {
     context: ConnectionContext,
   ) => {
     const wantsHoles = includeHoles ?? false;
-    if (wantsHoles) requireAuthenticated(context);
+    if (wantsHoles) {
+      requireAuthenticated(context);
+    }
     await requireCncCreationAccess(context.isAuthenticated ? (context.userId ?? null) : null);
     await applyRateLimit(context, wantsHoles ? 10 : 30, 'requestCncLayout');
     try {
@@ -35,8 +37,12 @@ export const cncComputationMutations = {
         request: { layoutRequest, includeHoles: wantsHoles },
       });
     } catch (error) {
-      if (error instanceof GraphQLError) throw error;
-      if (error instanceof Error && error.message === 'CNC_WORKER_UNAVAILABLE') throw unavailable();
+      if (error instanceof GraphQLError) {
+        throw error;
+      }
+      if (error instanceof Error && error.message === 'CNC_WORKER_UNAVAILABLE') {
+        throw unavailable();
+      }
       throw toGraphQLWorkerError(error);
     }
   },
@@ -49,8 +55,9 @@ export const cncComputationMutations = {
       await resolveArtworkAssets(context.userId!, artworkInput);
       const owned = await getOwnedArtAssets(context.userId!, artworkAssetIds(artworkInput));
       const assetKeys: CncComputationAssets = {};
-      for (const [assetId, asset] of owned)
+      for (const [assetId, asset] of owned) {
         assetKeys[assetId] = { key: asset.key, mime: asset.mime, sha256: asset.sha256 };
+      }
       return await submitCncComputation({
         operation: 'artwork',
         ownerId: context.userId!,
@@ -58,8 +65,12 @@ export const cncComputationMutations = {
         assetKeys,
       });
     } catch (error) {
-      if (error instanceof GraphQLError) throw error;
-      if (error instanceof Error && error.message === 'CNC_WORKER_UNAVAILABLE') throw unavailable();
+      if (error instanceof GraphQLError) {
+        throw error;
+      }
+      if (error instanceof Error && error.message === 'CNC_WORKER_UNAVAILABLE') {
+        throw unavailable();
+      }
       throw toGraphQLWorkerError(error);
     }
   },

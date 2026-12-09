@@ -16,7 +16,9 @@ const REMAP = new Map<number, number>([
 /** Decode or fail loudly — keeps the happy-path tests free of null checks. */
 function decodeOk(concat: string, remap: Map<number, number>, frameCount: number) {
   const result = decodeGripsClimbConcat(concat, remap, frameCount);
-  if (!result.ok) throw new Error(`expected a successful decode, got ${result.reason}`);
+  if (!result.ok) {
+    throw new Error(`expected a successful decode, got ${result.reason}`);
+  }
   return result;
 }
 
@@ -24,7 +26,9 @@ type FixtureClimb = (typeof fixture.climbs)[number];
 
 function fixtureClimb(climbUuid: string): FixtureClimb {
   const climb = fixture.climbs.find((entry) => entry.climbUuid === climbUuid);
-  if (!climb) throw new Error(`fixture is missing climb ${climbUuid}`);
+  if (!climb) {
+    throw new Error(`fixture is missing climb ${climbUuid}`);
+  }
   return climb;
 }
 
@@ -42,7 +46,9 @@ function fixtureRemap(climb: FixtureClimb): Map<number, number> {
  * it cannot pass by restating our own decode.
  */
 function auroraOracle(climb: FixtureClimb): string {
-  if (climb.auroraRoleCodeShift === 0) return climb.auroraFrames;
+  if (climb.auroraRoleCodeShift === 0) {
+    return climb.auroraFrames;
+  }
   return climb.auroraFrames.replace(/r(\d+)/g, (_, code: string) => `r${Number(code) - climb.auroraRoleCodeShift}`);
 }
 

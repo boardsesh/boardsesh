@@ -96,9 +96,13 @@ async function active(family = 'refresh-recommendations', payload: Record<string
   });
   await boss.send(BACKGROUND_JOB_QUEUES.batch, { runId }, { id: runId, singletonKey: runId, expireInSeconds: 600 });
   const [job] = await boss.fetch(BACKGROUND_JOB_QUEUES.batch, { includeMetadata: true, batchSize: 1 });
-  if (!job || job.id !== runId) throw new Error('Owned fixture queue did not fetch its actual new attempt');
+  if (!job || job.id !== runId) {
+    throw new Error('Owned fixture queue did not fetch its actual new attempt');
+  }
   const token = await claimBackgroundJobRun(environment.database, runId, job.name, job.retryCount);
-  if (!token) throw new Error('Owned fixture queue attempt did not become current');
+  if (!token) {
+    throw new Error('Owned fixture queue attempt did not become current');
+  }
   return {
     runId,
     token,
@@ -216,7 +220,9 @@ describe('actual mounted selected-system consumers on a fresh PostgreSQL fixture
   it.each(['current-store', 'better-auth'] as const)(
     'mounted board consumer follows %s with the original process epoch and keeps feed policy',
     async (selected) => {
-      if (selected === 'better-auth') await chooseCanonical();
+      if (selected === 'better-auth') {
+        await chooseCanonical();
+      }
       const pending = resolve();
       await expect(pending).resolves.toMatchObject({ boardType: config.boardType });
       const board = await pending;
@@ -257,7 +263,9 @@ describe('actual mounted selected-system consumers on a fresh PostgreSQL fixture
   it.each(['current-store', 'better-auth'] as const)(
     'mounted private batch handler follows %s with the original process epoch1',
     async (selected) => {
-      if (selected === 'better-auth') await chooseCanonical();
+      if (selected === 'better-auth') {
+        await chooseCanonical();
+      }
       const { command } = await active();
       expect(await post(command)).toMatchObject({
         status: 200,
@@ -286,24 +294,30 @@ describe('actual mounted selected-system consumers on a fresh PostgreSQL fixture
         classifier ? 'refresh-hold-features' : 'refresh-recommendations',
         fault === 'dry-run' ? { dryRun: true } : fault === 'no-shadow' ? { shadow: false } : {},
       );
-      if (fault === 'wrong-attempt') current.command.payload.attemptToken = randomUUID();
-      if (fault === 'expired-run')
+      if (fault === 'wrong-attempt') {
+        current.command.payload.attemptToken = randomUUID();
+      }
+      if (fault === 'expired-run') {
         await environment.database
           .update(backgroundJobRuns)
           .set({ deadlineAt: new Date(Date.now() - 1000) })
           .where(eq(backgroundJobRuns.id, current.runId));
-      if (fault === 'expired-queue')
+      }
+      if (fault === 'expired-queue') {
         await ownerPool`UPDATE pgboss.job SET started_on = now() - interval '1 day' WHERE id = ${current.runId}`;
-      if (fault === 'wrong-role')
+      }
+      if (fault === 'wrong-role') {
         await environment.database
           .update(backgroundJobRuns)
           .set({ role: 'interactive-import' })
           .where(eq(backgroundJobRuns.id, current.runId));
-      if (fault === 'wrong-family')
+      }
+      if (fault === 'wrong-family') {
         await environment.database
           .update(backgroundJobRuns)
           .set({ family: 'worker-probe' })
           .where(eq(backgroundJobRuns.id, current.runId));
+      }
       const before = await state();
       const reply = await post(current.command);
       expect(reply.body.outcome).toBe('rejected');
@@ -314,7 +328,9 @@ describe('actual mounted selected-system consumers on a fresh PostgreSQL fixture
   it.each(['current-store', 'better-auth'] as const)(
     'mounted classifier write flags permit a valid %s system request',
     async (selected) => {
-      if (selected === 'better-auth') await chooseCanonical();
+      if (selected === 'better-auth') {
+        await chooseCanonical();
+      }
       const current = await active('refresh-hold-features', { dryRun: false, shadow: true });
       expect(await post(current.command)).toMatchObject({ status: 200, body: { outcome: 'ensured' } });
       const saved = await state();

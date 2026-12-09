@@ -30,7 +30,9 @@ vi.mock('ioredis', () => {
     }
 
     emit(event: string, ...arguments_: unknown[]): void {
-      for (const handler of this.handlers.get(event) ?? []) handler(...arguments_);
+      for (const handler of this.handlers.get(event) ?? []) {
+        handler(...arguments_);
+      }
     }
 
     async info(): Promise<string> {
@@ -199,7 +201,9 @@ describe('RedisClientManager recovery readiness', () => {
     await Promise.resolve();
     expect(manager.isRedisConnected()).toBe(false);
 
-    for (const emitClose of redisMockState.pendingQuitClosures.splice(0)) emitClose();
+    for (const emitClose of redisMockState.pendingQuitClosures.splice(0)) {
+      emitClose();
+    }
     await disconnection;
     await expect(connection).resolves.toBe(false);
     expect(manager.isRedisConnected()).toBe(false);
@@ -234,8 +238,12 @@ describe('RedisClientManager recovery readiness', () => {
     let finishSecondPromotion: (() => void) | undefined;
     redisMockState.setHandler = (key) =>
       new Promise<'OK'>((resolve) => {
-        if (key === firstKey) finishFirstPromotion = () => resolve('OK');
-        if (key === secondKey) finishSecondPromotion = () => resolve('OK');
+        if (key === firstKey) {
+          finishFirstPromotion = () => resolve('OK');
+        }
+        if (key === secondKey) {
+          finishSecondPromotion = () => resolve('OK');
+        }
       });
     const disconnectedDependencies = (ownerToken: string) => ({
       isRedisConnected: () => false,

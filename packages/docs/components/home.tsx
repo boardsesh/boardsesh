@@ -16,7 +16,9 @@ function markdownList(items: readonly LinkItem[]): string {
 }
 
 export function HomeSearch({ label }: { label: string }) {
-  if (asMarkdown()) return '';
+  if (asMarkdown()) {
+    return '';
+  }
   return <HomeSearchButton label={label} />;
 }
 
@@ -68,7 +70,9 @@ export function GuideCards({
 
 /** Developer guides and API references as plain text cards. */
 export function LinkCards({ items }: { items: readonly LinkItem[] }) {
-  if (asMarkdown()) return markdownList(items);
+  if (asMarkdown()) {
+    return markdownList(items);
+  }
   return (
     <div className={`not-prose ${styles.links}`}>
       {items.map(({ href, title, body }) => (

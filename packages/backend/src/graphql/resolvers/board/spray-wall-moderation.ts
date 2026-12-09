@@ -136,7 +136,9 @@ export const sprayWallModerationMutations = {
 
     const validated = validateInput(ReportSprayWallInputSchema, input, 'input');
     const loaded = await loadWallForModeration(validated.wallUuid);
-    if (!loaded || !(await viewerCanReport(loaded.wall, loaded.board, ctx.userId!))) throw notFoundError();
+    if (!loaded || !(await viewerCanReport(loaded.wall, loaded.board, ctx.userId!))) {
+      throw notFoundError();
+    }
 
     const reason = REPORT_REASON_BY_WIRE_NAME[validated.reason];
     const releaseContext = await enrichReleaseContext(validated.releaseContext, ctx.clientIdentity?.platform);
@@ -180,7 +182,9 @@ export const sprayWallModerationMutations = {
 
     const validated = validateInput(SetSprayWallHiddenInputSchema, input, 'input');
     const loaded = await loadWallForModeration(validated.uuid);
-    if (!loaded) throw notFoundError();
+    if (!loaded) {
+      throw notFoundError();
+    }
 
     const now = new Date();
     await db.transaction(async (tx) => {
@@ -202,7 +206,9 @@ export const sprayWallModerationMutations = {
         })
         .where(hideGuard);
 
-      if (validated.hidden) await purgeSprayWallFeedItems(tx, loaded.wall.layoutId);
+      if (validated.hidden) {
+        await purgeSprayWallFeedItems(tx, loaded.wall.layoutId);
+      }
 
       // Acting on the wall answers every report waiting on it, whichever way the
       // admin went: an unhide is "looked at it, it is fine", and leaving those
@@ -389,7 +395,9 @@ export async function purgeDeletedSprayWallPhotos({
         // A late uploader that could not erase its bytes marks retry under this
         // same lock. Never stamp success over a listing older than that marker.
         // Text preserves DB microseconds; JavaScript Date would lose them.
-        if (!wallNow || wallNow.updatedAtToken !== candidate.updatedAtToken) return false;
+        if (!wallNow || wallNow.updatedAtToken !== candidate.updatedAtToken) {
+          return false;
+        }
         await tx
           .update(dbSchema.sprayWallVersions)
           // `art` names objects under the same prefix (the generated wall looks).
@@ -401,7 +409,9 @@ export async function purgeDeletedSprayWallPhotos({
           .where(eq(dbSchema.sprayWalls.id, candidate.id));
         return true;
       });
-      if (recorded) wallsPurged += 1;
+      if (recorded) {
+        wallsPurged += 1;
+      }
     } catch (error) {
       // One wall's storage failure must not stop the batch, and it must not stamp
       // `photos_purged_at`: nothing was cleared, so the next run takes the wall
@@ -417,7 +427,9 @@ export async function purgeDeletedSprayWallPhotos({
     wallsConsidered: work.length,
     durationMs: Date.now() - startedAt,
   };
-  if (wallsPurged > 0) logger.info('Spray wall photos purged', { ...result });
+  if (wallsPurged > 0) {
+    logger.info('Spray wall photos purged', { ...result });
+  }
   return result;
 }
 
@@ -445,7 +457,9 @@ async function deletePrefixFromBothBuckets(prefix: string): Promise<number> {
 
   let deleted = 0;
   for (const bucket of ['private', 'media'] as const) {
-    if (!isS3Configured(bucket)) continue;
+    if (!isS3Configured(bucket)) {
+      continue;
+    }
     const objects = await listS3Objects(bucket, prefix);
     for (const object of objects) {
       await deleteFromS3(bucket, object.key);
@@ -494,7 +508,9 @@ export const sprayWallModerationQueries = {
       .orderBy(sql`${dbSchema.sprayWallReports.createdAt} DESC`)
       .limit(200);
 
-    if (rows.length === 0) return [];
+    if (rows.length === 0) {
+      return [];
+    }
 
     // This read is intentionally admin-only rather than a normal wall read:
     // private and hidden photographs are precisely what the queue must review.

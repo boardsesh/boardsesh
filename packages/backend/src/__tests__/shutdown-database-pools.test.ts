@@ -8,7 +8,9 @@ describe('database pool shutdown ownership', () => {
       const attempted: string[] = [];
       const close = (owner: string) => async () => {
         attempted.push(owner);
-        if (owner === failedOwner) throw new Error('Owned close failure');
+        if (owner === failedOwner) {
+          throw new Error('Owned close failure');
+        }
       };
       expect(
         await closeDatabasePools({

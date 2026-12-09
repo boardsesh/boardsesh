@@ -127,7 +127,9 @@ export type ColumnPlan = { name: string; formatType: string; read: (row: SqliteR
  * null marker can.
  */
 export function encodeCopyField(value: string | null): string {
-  if (value === null) return '\\N';
+  if (value === null) {
+    return '\\N';
+  }
   return value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
 }
 
@@ -141,25 +143,39 @@ function quoteArrayElement(element: string): string {
 }
 
 export function jsonArrayToPgArray(raw: SqliteValue, quoteElements: boolean): string | null {
-  if (raw === null || raw === undefined) return null;
+  if (raw === null || raw === undefined) {
+    return null;
+  }
   const text = String(raw);
-  if (text === '') return null;
+  if (text === '') {
+    return null;
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
     throw new Error(`expected a JSON array, got: ${text.slice(0, 80)}`);
   }
-  if (!Array.isArray(parsed)) throw new Error(`expected a JSON array, got: ${text.slice(0, 80)}`);
+  if (!Array.isArray(parsed)) {
+    throw new Error(`expected a JSON array, got: ${text.slice(0, 80)}`);
+  }
   return `{${parsed.map((element) => (quoteElements ? quoteArrayElement(String(element)) : String(element))).join(',')}}`;
 }
 
 export function booleanToPg(raw: SqliteValue): string | null {
-  if (raw === null || raw === undefined) return null;
-  if (typeof raw === 'boolean') return raw ? 't' : 'f';
+  if (raw === null || raw === undefined) {
+    return null;
+  }
+  if (typeof raw === 'boolean') {
+    return raw ? 't' : 'f';
+  }
   const text = String(raw);
-  if (text === '1' || text === 'true' || text === 't') return 't';
-  if (text === '0' || text === 'false' || text === 'f') return 'f';
+  if (text === '1' || text === 'true' || text === 't') {
+    return 't';
+  }
+  if (text === '0' || text === 'false' || text === 'f') {
+    return 'f';
+  }
   throw new Error(`expected a boolean, got: ${text.slice(0, 40)}`);
 }
 
@@ -175,7 +191,9 @@ export function readerFor(column: PgColumn): (row: SqliteRow) => string | null {
   }
   return (row) => {
     const value = row[column.name];
-    if (value === null || value === undefined) return null;
+    if (value === null || value === undefined) {
+      return null;
+    }
     return typeof value === 'string' ? value : String(value);
   };
 }
@@ -217,7 +235,9 @@ async function withRetry<T>(label: string, attempt: () => Promise<T>): Promise<T
       return await attempt();
     } catch (error) {
       lastError = error;
-      if (tries === maxAttempts) break;
+      if (tries === maxAttempts) {
+        break;
+      }
       // Exponential: 2s, 4s, 8s. Linear gave a 12s total window, which is tight
       // against a CDN that just refused a 100 MB transfer.
       const delayMs = 2000 * 2 ** (tries - 1);
@@ -312,12 +332,16 @@ export function verifyArtifact(db: DatabaseSync, label: string): void {
     table_name: string;
     row_count: number | null;
   }[];
-  if (metaRows.length === 0) throw new Error(`${label}: snapshot_meta is empty`);
+  if (metaRows.length === 0) {
+    throw new Error(`${label}: snapshot_meta is empty`);
+  }
 
   for (const meta of metaRows) {
     // `sync_deletions` is a metadata-only row in the climb artifacts: it carries
     // the deletion replay boundary, never a table.
-    if (meta.table_name === 'sync_deletions') continue;
+    if (meta.table_name === 'sync_deletions') {
+      continue;
+    }
     const actual = db.prepare(`SELECT count(*) AS n FROM ${meta.table_name}`).get() as { n: number };
     if (Number(actual.n) !== Number(meta.row_count ?? -1)) {
       throw new Error(`${label}: ${meta.table_name} has ${actual.n} rows, snapshot_meta says ${meta.row_count}`);
@@ -352,7 +376,9 @@ async function pgColumns(sqlClient: Sql, tableName: string): Promise<PgColumn[]>
       AND NOT attribute.attisdropped
     ORDER BY attribute.attnum
   `;
-  if (rows.length === 0) throw new Error(`table ${tableName} has no columns — is the schema migrated?`);
+  if (rows.length === 0) {
+    throw new Error(`table ${tableName} has no columns — is the schema migrated?`);
+  }
   return rows.map((row) => ({
     name: row.name,
     formatType: row.format_type,
@@ -363,7 +389,9 @@ async function pgColumns(sqlClient: Sql, tableName: string): Promise<PgColumn[]>
 
 export function sqliteColumns(db: DatabaseSync, tableName: string): string[] {
   const rows = db.prepare(`PRAGMA table_info(${tableName})`).all() as { name: string }[];
-  if (rows.length === 0) throw new Error(`artifact has no table ${tableName}`);
+  if (rows.length === 0) {
+    throw new Error(`artifact has no table ${tableName}`);
+  }
   return rows.map((row) => row.name);
 }
 
@@ -386,7 +414,9 @@ export function buildColumnPlans(
       plans.push({ name: column.name, formatType: column.formatType, read: () => null });
       continue;
     }
-    if (!artifactColumnSet.has(column.name)) continue;
+    if (!artifactColumnSet.has(column.name)) {
+      continue;
+    }
     plans.push({ name: column.name, formatType: column.formatType, read: readerFor(column) });
   }
   return plans;
@@ -412,7 +442,9 @@ async function copyIntoStaging(
   rows: Iterable<readonly (string | null)[]>,
 ): Promise<number> {
   assertSafeIdentifier(stagingTable, 'staging table');
-  for (const column of columns) assertSafeIdentifier(column, 'column');
+  for (const column of columns) {
+    assertSafeIdentifier(column, 'column');
+  }
   await sqlClient.unsafe(`DROP TABLE IF EXISTS ${stagingTable}`);
   await sqlClient.unsafe(
     `CREATE UNLOGGED TABLE ${stagingTable} (${columns.map((column) => `${column} text`).join(', ')})`,
@@ -439,7 +471,9 @@ async function copyIntoStaging(
         buffer = '';
       }
     }
-    if (buffer !== '') yield Buffer.from(buffer, 'utf8');
+    if (buffer !== '') {
+      yield Buffer.from(buffer, 'utf8');
+    }
   };
 
   const writable = await sqlClient.unsafe(`COPY ${stagingTable} (${columns.join(', ')}) FROM STDIN`).writable();
@@ -516,7 +550,9 @@ async function loadArtifactTable(params: {
   const pgCols = await pgColumns(sqlClient, table);
   const artifactCols = sqliteColumns(db, table);
   const plans = [...buildColumnPlans(pgCols, artifactCols, table), ...extraColumns];
-  if (plans.length === 0) throw new Error(`no shared columns between the artifact and table ${table}`);
+  if (plans.length === 0) {
+    throw new Error(`no shared columns between the artifact and table ${table}`);
+  }
 
   return loadRows({
     sqlClient,
@@ -551,9 +587,13 @@ export function holdRowsForClimb(boardType: string, climbUuid: string, frames: s
   for (const [frameKey, holdsMap] of Object.entries(frameMap)) {
     const frameNumber = Number(frameKey);
     for (const [holdKey, hold] of Object.entries(holdsMap)) {
-      if (isSentinelHoldState(hold.state)) continue;
+      if (isSentinelHoldState(hold.state)) {
+        continue;
+      }
       const holdId = Number(holdKey);
-      if (!Number.isFinite(holdId)) continue;
+      if (!Number.isFinite(holdId)) {
+        continue;
+      }
       holds.set(holdId, { frameNumber, state: hold.state });
     }
   }
@@ -664,7 +704,9 @@ export function parseArgs(argv: readonly string[]): Options {
     const next = (): string => {
       index += 1;
       const value = argv[index];
-      if (!value) throw new Error(`${arg} requires a value`);
+      if (!value) {
+        throw new Error(`${arg} requires a value`);
+      }
       return value;
     };
     switch (arg) {
@@ -687,7 +729,9 @@ export function parseArgs(argv: readonly string[]): Options {
         break;
       case '--layout': {
         const parsed = Number(next());
-        if (!Number.isInteger(parsed)) throw new Error('--layout must be an integer');
+        if (!Number.isInteger(parsed)) {
+          throw new Error('--layout must be an integer');
+        }
         options.layout = parsed;
         break;
       }
@@ -795,7 +839,9 @@ async function main(): Promise<void> {
           ? left.layoutId - right.layoutId
           : left.boardType.localeCompare(right.boardType),
       );
-    if (entries.length === 0) throw new Error('no manifest entries matched the --board/--layout filter');
+    if (entries.length === 0) {
+      throw new Error('no manifest entries matched the --board/--layout filter');
+    }
 
     resolvedSources.climbs = {
       generatedAt: climbsManifest.generatedAt,
@@ -907,7 +953,9 @@ async function main(): Promise<void> {
     );
   } finally {
     await sqlClient.end();
-    if (!options.workDir) await rm(workDir, { recursive: true, force: true });
+    if (!options.workDir) {
+      await rm(workDir, { recursive: true, force: true });
+    }
   }
 }
 
@@ -920,7 +968,9 @@ if (invokedPath === import.meta.url) {
   // resolves, exit non-zero rather than letting a build declare success over a
   // half-filled database.
   process.on('beforeExit', () => {
-    if (completed) return;
+    if (completed) {
+      return;
+    }
     console.error('load-board-snapshots exited before finishing — treating as a failure');
     process.exit(1);
   });

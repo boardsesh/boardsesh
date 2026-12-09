@@ -13,7 +13,9 @@ import { auditIdentitySnapshot } from '../auth/identity-audit';
 
 export function auditDatabaseUrl(environment: Readonly<Record<string, string | undefined>>): string {
   const databaseUrl = environment.AUTH_IDENTITY_AUDIT_DATABASE_URL;
-  if (!databaseUrl) throw new Error('AUTH_IDENTITY_AUDIT_DATABASE_URL is required; no default database is used');
+  if (!databaseUrl) {
+    throw new Error('AUTH_IDENTITY_AUDIT_DATABASE_URL is required; no default database is used');
+  }
   let parsedUrl: URL;
   try {
     parsedUrl = new URL(databaseUrl);
@@ -87,4 +89,6 @@ async function main(): Promise<void> {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main();
+}

@@ -233,7 +233,9 @@ const withInterceptedGymUpdate = async <T>(
   // How many payloads were recorded when the interleave ran; null until it has.
   let payloadsBeforeInterleave: number | null = null;
   const runInterleave = async () => {
-    if (!interleave || payloadsBeforeInterleave !== null) return;
+    if (!interleave || payloadsBeforeInterleave !== null) {
+      return;
+    }
     payloadsBeforeInterleave = setPayloads.length;
     await interleave();
   };
@@ -242,7 +244,9 @@ const withInterceptedGymUpdate = async <T>(
   const recordingUpdate =
     (realUpdate: typeof db.update, interleaveBeforeWrite: boolean) =>
     (table: unknown): unknown => {
-      if (table !== dbSchema.gyms) return realUpdate(table as typeof dbSchema.gyms);
+      if (table !== dbSchema.gyms) {
+        return realUpdate(table as typeof dbSchema.gyms);
+      }
       let captured: Record<string, unknown> = {};
       let condition: SQL | undefined;
       const standIn = {
@@ -256,7 +260,9 @@ const withInterceptedGymUpdate = async <T>(
           return standIn;
         },
         async returning() {
-          if (interleaveBeforeWrite) await runInterleave();
+          if (interleaveBeforeWrite) {
+            await runInterleave();
+          }
           return realUpdate(dbSchema.gyms).set(captured).where(condition).returning();
         },
       };

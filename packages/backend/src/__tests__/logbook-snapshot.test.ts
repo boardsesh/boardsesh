@@ -149,7 +149,9 @@ async function ensureConnection(binding: LogbookSnapshotBinding): Promise<void> 
 async function startSnapshot(binding: LogbookSnapshotBinding = BINDING): Promise<LogbookSnapshotCursor> {
   await ensureConnection(binding);
   const started = await startLogbookSnapshot(db, binding);
-  if (started.status !== 'started') throw new Error('snapshot did not start');
+  if (started.status !== 'started') {
+    throw new Error('snapshot did not start');
+  }
   return started.cursor;
 }
 
@@ -168,8 +170,12 @@ async function buildChunkByChunk(
       snapshotId: cursor.snapshotId,
       timeBudgetMs: 0,
     });
-    if (progress.status === 'ready') return;
-    if (progress.status !== 'building') throw new Error(`build stopped: ${progress.status}`);
+    if (progress.status === 'ready') {
+      return;
+    }
+    if (progress.status !== 'building') {
+      throw new Error(`build stopped: ${progress.status}`);
+    }
     await afterChunk?.(chunkIndex);
   }
 }
@@ -183,18 +189,26 @@ async function downloadSnapshot(
   let current = cursor;
   for (;;) {
     const page = await readLogbookSnapshotPage(db, { binding, cursor: current, limit });
-    if (page.status !== 'ok') throw new Error(`snapshot read failed: ${JSON.stringify(page)}`);
+    if (page.status !== 'ok') {
+      throw new Error(`snapshot read failed: ${JSON.stringify(page)}`);
+    }
     expect(page.hasMore).toBe(true);
     for (const entry of page.entries) {
-      if (entry.type === 'tick') ticks.push(entry.tick);
+      if (entry.type === 'tick') {
+        ticks.push(entry.tick);
+      }
     }
-    if (page.next.kind === 'changes') return { ticks, changeCursor: page.next.cursor };
+    if (page.next.kind === 'changes') {
+      return { ticks, changeCursor: page.next.cursor };
+    }
     current = page.next.cursor;
   }
 }
 
 function applyTo(reader: Map<string, LogbookFeedTick>, ticks: LogbookFeedTick[]): void {
-  for (const tick of ticks) reader.set(tick.uuid, tick);
+  for (const tick of ticks) {
+    reader.set(tick.uuid, tick);
+  }
 }
 
 /**
@@ -210,13 +224,20 @@ async function catchUp(
   let current = cursor;
   for (;;) {
     const page = await readLogbookFeedPage(db, { userId, cursor: current, limit: 100 });
-    if (page.status !== 'ok') throw new Error(`Feed expired: ${page.reason}`);
+    if (page.status !== 'ok') {
+      throw new Error(`Feed expired: ${page.reason}`);
+    }
     for (const entry of page.entries) {
-      if (entry.type === 'tick') reader.set(entry.tick.uuid, entry.tick);
-      else reader.delete(entry.id);
+      if (entry.type === 'tick') {
+        reader.set(entry.tick.uuid, entry.tick);
+      } else {
+        reader.delete(entry.id);
+      }
     }
     current = { generation: page.generation, ...page.next };
-    if (!page.hasMore) return current;
+    if (!page.hasMore) {
+      return current;
+    }
   }
 }
 
@@ -230,8 +251,12 @@ async function waitForWritesToSettle(): Promise<void> {
     const [snapshot] = (await db.execute(
       sql`SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS horizon`,
     )) as unknown as Array<{ horizon: string }>;
-    if (BigInt(snapshot.horizon) > BigInt(fence.txid)) return;
-    if (Date.now() > deadline) throw new Error(`Horizon stuck at ${snapshot.horizon}, waiting for ${fence.txid}`);
+    if (BigInt(snapshot.horizon) > BigInt(fence.txid)) {
+      return;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Horizon stuck at ${snapshot.horizon}, waiting for ${fence.txid}`);
+    }
     await delay(20);
   }
 }
@@ -331,7 +356,9 @@ describe('hand-off from snapshot to feed', { timeout: 120_000 }, () => {
     const cursor = await startSnapshot();
     await buildChunkByChunk(BINDING, cursor);
     const page = await readLogbookSnapshotPage(db, { binding: BINDING, cursor, limit: 50 });
-    if (page.status !== 'ok') throw new Error('expected a page');
+    if (page.status !== 'ok') {
+      throw new Error('expected a page');
+    }
     expect(page.entries).toEqual([]);
     expect(page.hasMore).toBe(true);
     expect(page.next.kind).toBe('changes');
@@ -406,7 +433,9 @@ describe('hand-off from snapshot to feed', { timeout: 120_000 }, () => {
 
     const cursor = await startSnapshot();
     await buildChunkByChunk(BINDING, cursor, async (chunkIndex) => {
-      if (chunkIndex !== 0) return;
+      if (chunkIndex !== 0) {
+        return;
+      }
       // Written after the first chunk commits: each change is behind or ahead
       // of the build's position in a way that a single read of the logbook
       // would either miss or double-count.
@@ -430,7 +459,9 @@ describe('hand-off from snapshot to feed', { timeout: 120_000 }, () => {
     // copy is the newer state. Nothing is lost, and nothing untouched repeats.
     const writtenDuringBuild = new Set([editedAlreadyCopied, movedForwardPastCursor, movedBackIntoCopiedRange]);
     const copies = new Map<string, number>();
-    for (const tick of ticks) copies.set(tick.uuid, (copies.get(tick.uuid) ?? 0) + 1);
+    for (const tick of ticks) {
+      copies.set(tick.uuid, (copies.get(tick.uuid) ?? 0) + 1);
+    }
     const repeated = [...copies.entries()].filter(([, count]) => count > 1).map(([uuid]) => uuid);
     expect(repeated.length).toBeGreaterThan(0);
     expect(repeated.filter((uuid) => !writtenDuringBuild.has(uuid))).toEqual([]);
@@ -458,7 +489,9 @@ describe('hand-off from snapshot to feed', { timeout: 120_000 }, () => {
     await buildChunkByChunk(BINDING, cursor, async (chunkIndex) => {
       // The survivor was copied in the first chunk. Deleting it now reveals
       // the hidden twin, which the build will not read again.
-      if (chunkIndex === 0) await db.delete(boardseshTicks).where(eq(boardseshTicks.uuid, survivor));
+      if (chunkIndex === 0) {
+        await db.delete(boardseshTicks).where(eq(boardseshTicks.uuid, survivor));
+      }
     });
     const { ticks, changeCursor } = await downloadSnapshot(BINDING, cursor);
     expect(ticks.map((tick) => tick.uuid)).toContain(survivor);
@@ -589,7 +622,9 @@ describe('hand-off from snapshot to feed', { timeout: 120_000 }, () => {
         while (!stop) {
           const action = randomInt(8);
           const target = [...live][randomInt(live.size)];
-          if (target) touched.add(target);
+          if (target) {
+            touched.add(target);
+          }
           try {
             if (action === 5) {
               const uuids = [uniqueId('r-twin'), uniqueId('r-twin')];
@@ -645,7 +680,9 @@ describe('hand-off from snapshot to feed', { timeout: 120_000 }, () => {
             writeCount += 1;
           } catch (error) {
             // A row deleted by a sibling writer is fine. Anything else fails the run.
-            if (!/could not serialize|does not exist/.test(String(error))) writerErrors.push(error);
+            if (!/could not serialize|does not exist/.test(String(error))) {
+              writerErrors.push(error);
+            }
           }
         }
       }
@@ -669,7 +706,9 @@ describe('hand-off from snapshot to feed', { timeout: 120_000 }, () => {
       const databaseView = new Map((await publicLogbookView(CLIMBER_A)).map((tick) => [tick.uuid, tick]));
       const untouchedSeed = baseRows.map((row) => row.uuid).filter((uuid) => !touched.has(uuid));
       expect(untouchedSeed.length).toBeGreaterThan(100);
-      for (const uuid of untouchedSeed) expect(copied.get(uuid)).toEqual(databaseView.get(uuid));
+      for (const uuid of untouchedSeed) {
+        expect(copied.get(uuid)).toEqual(databaseView.get(uuid));
+      }
 
       const reader = new Map<string, LogbookFeedTick>();
       applyTo(reader, ticks);
@@ -720,7 +759,9 @@ describe('bounded build', { timeout: 60_000 }, () => {
       cursor: { snapshotId: cursor.snapshotId, position: LOGBOOK_SNAPSHOT_CHUNK_TICKS - 5 },
       limit: 10,
     });
-    if (spanning.status !== 'ok') throw new Error('expected a page');
+    if (spanning.status !== 'ok') {
+      throw new Error('expected a page');
+    }
     expect(spanning.entries).toHaveLength(10);
   });
 
@@ -931,7 +972,9 @@ describe('bounded build', { timeout: 60_000 }, () => {
     const observed: TransactionSettings[] = [];
     const observingDatabase = new Proxy(db, {
       get(target, property, receiver) {
-        if (property !== 'transaction') return Reflect.get(target, property, receiver);
+        if (property !== 'transaction') {
+          return Reflect.get(target, property, receiver);
+        }
         return async (
           callback: Parameters<typeof db.transaction>[0],
           config?: Parameters<typeof db.transaction>[1],
@@ -1071,7 +1114,9 @@ describe('bounded build', { timeout: 60_000 }, () => {
     function failingDatabase(error: unknown): typeof db {
       return new Proxy(db, {
         get(target, property, receiver) {
-          if (property === 'transaction') return () => Promise.reject(error);
+          if (property === 'transaction') {
+            return () => Promise.reject(error);
+          }
           return Reflect.get(target, property, receiver);
         },
       });
@@ -1205,7 +1250,9 @@ describe('starting snapshots', { timeout: 60_000 }, () => {
     expect(first).toMatchObject({ status: 'started', created: true });
     const second = await startLogbookSnapshot(db, BINDING);
     expect(second).toMatchObject({ status: 'started', created: false });
-    if (first.status !== 'started' || second.status !== 'started') throw new Error('expected both to start');
+    if (first.status !== 'started' || second.status !== 'started') {
+      throw new Error('expected both to start');
+    }
     expect(second.cursor.snapshotId).toBe(first.cursor.snapshotId);
     expect(await db.select().from(logbookSnapshots)).toHaveLength(1);
   });
@@ -1235,7 +1282,9 @@ describe('starting snapshots', { timeout: 60_000 }, () => {
 
     const started = await startLogbookSnapshot(db, BINDING);
     expect(started).toMatchObject({ status: 'started', created: true });
-    if (started.status !== 'started') throw new Error('expected a start');
+    if (started.status !== 'started') {
+      throw new Error('expected a start');
+    }
     expect(started.cursor.snapshotId).not.toBe(expired.snapshotId);
     const [old] = await db.select().from(logbookSnapshots).where(eq(logbookSnapshots.id, expired.snapshotId));
     expect(old.status).toBe('retired');
@@ -1247,7 +1296,9 @@ describe('starting snapshots', { timeout: 60_000 }, () => {
 
     const started = await startLogbookSnapshot(db, reconnected);
     expect(started).toMatchObject({ status: 'started', created: true });
-    if (started.status !== 'started') throw new Error('expected a start');
+    if (started.status !== 'started') {
+      throw new Error('expected a start');
+    }
     expect(started.cursor.snapshotId).not.toBe(old.snapshotId);
     const [row] = await db.select().from(logbookSnapshots).where(eq(logbookSnapshots.id, old.snapshotId));
     expect(row.status).toBe('retired');
@@ -1266,7 +1317,9 @@ describe('starting snapshots', { timeout: 60_000 }, () => {
 
       const started = await startLogbookSnapshot(db, BINDING);
       expect(started).toMatchObject({ status: 'started', created: true });
-      if (started.status !== 'started') throw new Error('expected a start');
+      if (started.status !== 'started') {
+        throw new Error('expected a start');
+      }
       expect(started.cursor.snapshotId).not.toBe(stale.snapshotId);
 
       await buildChunkByChunk(BINDING, started.cursor);
@@ -1288,7 +1341,9 @@ describe('starting snapshots', { timeout: 60_000 }, () => {
 
     const started = await startLogbookSnapshot(db, BINDING);
     expect(started).toMatchObject({ status: 'started', created: true });
-    if (started.status !== 'started') throw new Error('expected a start');
+    if (started.status !== 'started') {
+      throw new Error('expected a start');
+    }
     expect(started.cursor.snapshotId).not.toBe(stale.snapshotId);
   });
 

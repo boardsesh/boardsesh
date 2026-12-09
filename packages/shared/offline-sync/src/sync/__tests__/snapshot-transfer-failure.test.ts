@@ -97,7 +97,9 @@ describe('snapshot transfer failures', () => {
     expect(classifySnapshotTransferFailure(cyclicCause)).toBeNull();
     expect(isSnapshotBackgroundDecodeError(cyclicCause)).toBe(false);
     let deeplyWrapped: unknown = new Error('Unable to download a file: Connection reset');
-    for (let depth = 0; depth < 4; depth += 1) deeplyWrapped = new Error('wrapper', { cause: deeplyWrapped });
+    for (let depth = 0; depth < 4; depth += 1) {
+      deeplyWrapped = new Error('wrapper', { cause: deeplyWrapped });
+    }
     expect(classifySnapshotTransferFailure(deeplyWrapped)).toBeNull();
   });
 });

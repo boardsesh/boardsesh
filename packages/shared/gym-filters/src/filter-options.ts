@@ -32,7 +32,9 @@ function soleBoardType(filter: GymBoardFilter) {
  */
 export function buildLayoutOptions(filter: GymBoardFilter): LayoutFilterOption[] {
   const boardType = soleBoardType(filter);
-  if (!boardType) return [];
+  if (!boardType) {
+    return [];
+  }
   return getBoardLayouts(boardType).map((layout) => ({ id: layout.id, label: layout.name }));
 }
 
@@ -47,12 +49,17 @@ export function buildLayoutOptions(filter: GymBoardFilter): LayoutFilterOption[]
 export function buildSizeOptions(filter: GymBoardFilter): SizeFilterOption[] {
   const boardType = soleBoardType(filter);
   const layouts = filter.layoutIds ?? [];
-  if (!boardType || layouts.length !== 1) return [];
+  if (!boardType || layouts.length !== 1) {
+    return [];
+  }
   const byName = new Map<string, number[]>();
   for (const size of getBoardSizesForLayoutId(boardType, layouts[0])) {
     const existing = byName.get(size.name);
-    if (existing) existing.push(size.id);
-    else byName.set(size.name, [size.id]);
+    if (existing) {
+      existing.push(size.id);
+    } else {
+      byName.set(size.name, [size.id]);
+    }
   }
   return Array.from(byName, ([label, sizeIds]) => ({ label, sizeIds }));
 }
@@ -72,7 +79,9 @@ export function buildSizeOptions(filter: GymBoardFilter): SizeFilterOption[] {
  */
 export function buildAngleOptions(filter: GymBoardFilter): AngleFilterOption[] {
   const boardType = soleBoardType(filter);
-  if (!boardType) return [];
+  if (!boardType) {
+    return [];
+  }
   return ANGLES[boardType].map((angle) => ({ angle }));
 }
 
@@ -86,13 +95,19 @@ export function buildAngleOptions(filter: GymBoardFilter): AngleFilterOption[] {
  */
 export function countSelectedSizeGroups(filter: GymBoardFilter): number {
   const selected = new Set(filter.sizeIds ?? []);
-  if (selected.size === 0) return 0;
+  if (selected.size === 0) {
+    return 0;
+  }
   const options = buildSizeOptions(filter);
   let groups = 0;
   for (const option of options) {
-    if (!option.sizeIds.every((sizeId) => selected.has(sizeId))) continue;
+    if (!option.sizeIds.every((sizeId) => selected.has(sizeId))) {
+      continue;
+    }
     groups += 1;
-    for (const sizeId of option.sizeIds) selected.delete(sizeId);
+    for (const sizeId of option.sizeIds) {
+      selected.delete(sizeId);
+    }
   }
   // Anything the current option tree cannot place still counts as one choice
   // each, so a stale link never reports zero active filters while filtering.

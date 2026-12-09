@@ -40,7 +40,9 @@ export type HelpWalkthroughName = (typeof HELP_WALKTHROUGHS)[number];
 /** A missing immutable asset is a build error, never a broken public URL. */
 export function resolveHelpAssetUrl(logicalPath: string): string {
   const objectKey = getStaticAssetObjectKey(logicalPath);
-  if (!objectKey) throw new Error(`Missing help asset: ${logicalPath}`);
+  if (!objectKey) {
+    throw new Error(`Missing help asset: ${logicalPath}`);
+  }
   return `${STATIC_ASSET_ORIGIN}/${objectKey}`;
 }
 

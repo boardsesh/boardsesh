@@ -62,7 +62,9 @@ async function signed(subject: string, nonce: string, authenticatedAt?: number) 
 function actualGoogleKeys() {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const address = input instanceof Request ? input.url : String(input);
-    if (address !== 'https://www.googleapis.com/oauth2/v3/certs') throw new Error('Unexpected provider test URL');
+    if (address !== 'https://www.googleapis.com/oauth2/v3/certs') {
+      throw new Error('Unexpected provider test URL');
+    }
     await duringVerification?.();
     return Response.json({ keys: [{ ...publicKey, kid: keyId, alg: 'RS256', use: 'sig' }] });
   });
@@ -118,12 +120,13 @@ describe('durable qualified Google authentication proof with actual provider sig
       duringVerification = async () => {
         duringVerification = undefined;
         holding = observer.begin(async (transaction) => {
-          if (selected === 'better-auth')
+          if (selected === 'better-auth') {
             await transaction`UPDATE auth_account SET user_id = ${foreign.userId}
             WHERE provider_id = 'google' AND account_id = ${command.subject}`;
-          else
+          } else {
             await transaction`UPDATE accounts SET "userId" = ${foreign.userId}
             WHERE provider = 'google' AND "providerAccountId" = ${command.subject}`;
+          }
           ready();
           await released;
         });
@@ -153,7 +156,9 @@ describe('durable qualified Google authentication proof with actual provider sig
               AND (query ILIKE '%auth_account%' OR query ILIKE '%accounts%')
           ) AS waiting`;
           observedWait = state.waiting;
-          if (!observedWait) await new Promise((resolve) => setTimeout(resolve, 10));
+          if (!observedWait) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
         }
         expect(observedWait).toBe(true);
         expect(completed).toBe(false);
@@ -197,13 +202,14 @@ describe('durable qualified Google authentication proof with actual provider sig
       await environment.actor(selected, 'canonical-token', { provider: 'google', subject: foreignSubject });
       actualGoogleKeys();
       const before = await intentState(command.intentToken);
-      for (const subject of [foreignSubject, randomUUID()])
+      for (const subject of [foreignSubject, randomUUID()]) {
         await expect(
           reauthenticateProviderWithGoogle(environment.database, environment.runtime, {
             ...command,
             idToken: await signed(subject, command.nonce),
           }),
         ).rejects.toMatchObject({ outcome: 'identity_changed' });
+      }
       await noProof(command.intentToken);
       expect(await intentState(command.intentToken)).toEqual(before);
     });
@@ -225,12 +231,12 @@ describe('durable qualified Google authentication proof with actual provider sig
       const before = await intentState(command.intentToken);
       duringVerification = async () => {
         duringVerification = undefined;
-        if (selected === 'better-auth')
+        if (selected === 'better-auth') {
           await environment.database
             .update(authAccount)
             .set({ sourceGeneration: 1 })
             .where(and(eq(authAccount.providerId, 'google'), eq(authAccount.accountId, command.subject)));
-        else {
+        } else {
           const { authSubjectCutoffs } = await import('@boardsesh/db/schema/auth');
           await environment.database.insert(authSubjectCutoffs).values({
             userId: command.userId,

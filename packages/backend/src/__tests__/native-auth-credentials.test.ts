@@ -46,9 +46,15 @@ vi.mock('../db/client', async () => {
     function selectedRows(): unknown[] {
       // This unit fixture models the pre-activation legacy deployment. Actual
       // current-store/BA manifest selection is covered by owned-PG HTTP tests.
-      if (selectedTable === authEmailProjection) return [];
-      if (proofProjection) return proofRows();
-      if (admissionProjection) return [{ id: 'unit-subject', deletedAt: null }];
+      if (selectedTable === authEmailProjection) {
+        return [];
+      }
+      if (proofProjection) {
+        return proofRows();
+      }
+      if (admissionProjection) {
+        return [{ id: 'unit-subject', deletedAt: null }];
+      }
       const rows = mockDbSelectQueue.shift() ?? [];
       mockLastCandidates.splice(0, mockLastCandidates.length, ...(rows as { passwordHash?: unknown }[]));
       return rows;
@@ -158,10 +164,14 @@ function makeResponse(): MockRes {
     writeHead(status, headers) {
       this.statusCode = status;
       this.headersSent = true;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name, value) {
       this.headers[name] = value;
@@ -176,9 +186,13 @@ function parseBody(res: MockRes): Record<string, unknown> {
 
 function parseJwtSubject(res: MockRes): unknown {
   const jwt = parseBody(res).jwt;
-  if (typeof jwt !== 'string') throw new Error('Expected JWT response');
+  if (typeof jwt !== 'string') {
+    throw new Error('Expected JWT response');
+  }
   const encodedPayload = jwt.split('.')[1];
-  if (!encodedPayload) throw new Error('Expected JWT payload');
+  if (!encodedPayload) {
+    throw new Error('Expected JWT payload');
+  }
   const payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as { sub?: unknown };
   return payload.sub;
 }

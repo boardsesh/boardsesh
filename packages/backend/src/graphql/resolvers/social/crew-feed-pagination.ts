@@ -12,10 +12,14 @@ export type CrewCursor = z.infer<typeof cursorSchema>;
 export type CrewCandidate = { id: string; occurredAt: string; kind: 'session' | 'climb'; sourceId: string };
 
 export function decodeCrewCursor(cursor: string | null | undefined, viewerId: string): CrewCursor | null {
-  if (!cursor) return null;
+  if (!cursor) {
+    return null;
+  }
   try {
     const parsed = cursorSchema.parse(JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')));
-    if (parsed.viewerId !== viewerId || Date.parse(parsed.snapshotAt) > Date.now()) throw new Error('Invalid cursor');
+    if (parsed.viewerId !== viewerId || Date.parse(parsed.snapshotAt) > Date.now()) {
+      throw new Error('Invalid cursor');
+    }
     return parsed;
   } catch {
     throw new Error('Invalid Crew feed cursor');
@@ -45,7 +49,9 @@ function compareIdsLikePostgres(left: string, right: string): number {
 export function selectCrewCandidates(candidates: CrewCandidate[], limit: number) {
   const sorted = [...candidates].sort((left, right) => {
     // Timestamps are ASCII ISO-8601, so a plain compare already matches SQL.
-    if (left.occurredAt !== right.occurredAt) return left.occurredAt < right.occurredAt ? 1 : -1;
+    if (left.occurredAt !== right.occurredAt) {
+      return left.occurredAt < right.occurredAt ? 1 : -1;
+    }
     return -compareIdsLikePostgres(left.id, right.id);
   });
   return { selected: sorted.slice(0, limit), hasMore: sorted.length > limit };

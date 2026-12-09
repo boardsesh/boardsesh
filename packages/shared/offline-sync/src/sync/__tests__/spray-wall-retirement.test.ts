@@ -43,11 +43,16 @@ function fetchPages(
 ): Fetch {
   return (async (query: string, variables?: Record<string, unknown>) => {
     await hook?.(query, variables);
-    if (query.includes('ConfirmSprayWallVisibility')) return { sprayWallByLayout: confirmation };
-    if (query.includes('syncDeletions')) return { syncDeletions: { deletions: [], cursor: null, hasMore: false } };
+    if (query.includes('ConfirmSprayWallVisibility')) {
+      return { sprayWallByLayout: confirmation };
+    }
+    if (query.includes('syncDeletions')) {
+      return { syncDeletions: { deletions: [], cursor: null, hasMore: false } };
+    }
     for (const config of Object.values(TABLE_CONFIGS)) {
-      if (query.includes(config.queryName))
+      if (query.includes(config.queryName)) {
         return { [config.queryName]: { documents: [], cursor: null, hasMore: false } };
+      }
     }
     throw new Error('Unexpected query');
   }) as Fetch;
@@ -138,8 +143,9 @@ describe('confirmed inaccessible spray walls', () => {
     expect(await db.getFirstAsync("SELECT 1 FROM sync_meta WHERE key = 'checkpoint:deletions'")).not.toBeNull();
     expect(deleted).toMatchObject([{ board_uuid: 'board-4', photo_key: 'photo-4' }]);
     expect(await db.getFirstAsync("SELECT 1 FROM boardsesh_ticks WHERE uuid = 'tick'")).not.toBeNull();
-    for (const key of scopeSyncMetaKeys(scopeKeys[0]))
+    for (const key of scopeSyncMetaKeys(scopeKeys[0])) {
       expect(await db.getFirstAsync('SELECT 1 FROM sync_meta WHERE key = ?', [key])).toBeNull();
+    }
     expect(await db.getFirstAsync('SELECT 1 FROM board_climb_hold_sets WHERE climb_id = 4')).toBeNull();
     expect(await db.getFirstAsync('SELECT 1 FROM board_climb_hold_sets WHERE climb_id = 5')).not.toBeNull();
     expect(await db.getFirstAsync('SELECT 1 FROM board_climb_hold_postings WHERE layout_id = 4')).toBeNull();
@@ -195,7 +201,7 @@ describe('confirmed inaccessible spray walls', () => {
     await seed();
     const sink = vi.fn();
     const fetch = vi.fn(async (query: string, variables?: Record<string, unknown>) => {
-      if (query.includes('syncDeletions'))
+      if (query.includes('syncDeletions')) {
         return {
           syncDeletions: {
             deletions: [{ tableName: 'spray_walls', recordId: '4', deletedAt: '2026-06-02T00:00:00Z' }],
@@ -203,6 +209,7 @@ describe('confirmed inaccessible spray walls', () => {
             hasMore: false,
           },
         };
+      }
       return fetchPages()(query, variables);
     });
     const invalidateQueries = vi.fn();
@@ -269,7 +276,9 @@ describe('confirmed inaccessible spray walls', () => {
         db,
         queryClient,
         fetchPages(null, async (query) => {
-          if (query.includes('ConfirmSprayWallVisibility')) throw new Error('lookup offline');
+          if (query.includes('ConfirmSprayWallVisibility')) {
+            throw new Error('lookup offline');
+          }
         }),
         { enabledBoards: [scopeKeys[0]] },
       ),
@@ -284,7 +293,9 @@ describe('confirmed inaccessible spray walls', () => {
         db,
         queryClient,
         fetchPages(null, async (query, variables) => {
-          if (query.includes('syncSprayWalls') && variables?.layoutId === 5) throw new Error('offline');
+          if (query.includes('syncSprayWalls') && variables?.layoutId === 5) {
+            throw new Error('offline');
+          }
         }),
         { enabledBoards: scopeKeys },
       ),
@@ -315,8 +326,9 @@ describe('confirmed inaccessible spray walls', () => {
       db,
       queryClient,
       fetchPages(null, async (query, variables) => {
-        if (query.includes('ConfirmSprayWallVisibility') && variables?.layoutId === 5)
+        if (query.includes('ConfirmSprayWallVisibility') && variables?.layoutId === 5) {
           await db.runAsync('UPDATE spray_walls SET sync_seq = 2 WHERE layout_id = 4');
+        }
       }),
       { enabledBoards: scopeKeys },
     );
@@ -338,8 +350,9 @@ describe('confirmed inaccessible spray walls', () => {
             runAsync: async (sql, ...params) => {
               const result = await transaction.runAsync(sql, ...params);
               if (sql.startsWith('DELETE FROM spray_walls')) {
-                if (interrupt === 'purge') beginScopePurge('spray:4')();
-                else {
+                if (interrupt === 'purge') {
+                  beginScopePurge('spray:4')();
+                } else {
                   setBackgrounded(true);
                   setBackgrounded(false);
                 }

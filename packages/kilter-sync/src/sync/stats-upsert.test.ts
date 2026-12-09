@@ -117,8 +117,12 @@ describe('Kilter stats upsert', () => {
     );
     const arrays = params.filter((param): param is unknown[] => Array.isArray(param));
     expect(arrays).toHaveLength(8);
-    for (const values of arrays) expect(values).not.toContain(undefined);
+    for (const values of arrays) {
+      expect(values).not.toContain(undefined);
+    }
     // display_difficulty, difficulty_average, quality_average, fa_username, fa_at
-    for (const index of [4, 5, 6, 7, 8]) expect((params[index] as unknown[])[0]).toBeNull();
+    for (const index of [4, 5, 6, 7, 8]) {
+      expect((params[index] as unknown[])[0]).toBeNull();
+    }
   });
 });

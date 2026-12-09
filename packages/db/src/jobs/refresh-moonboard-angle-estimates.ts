@@ -120,7 +120,9 @@ async function loadSingleAngleTargets(db: JobDatabase): Promise<MoonboardSingleA
     const rows = rowsOf<{ climb_uuid: string; known_angle: number; known_grade: number }>(
       await db.execute(buildMoonboardSingleAngleTargetSql(lastClimbUuid, READ_PAGE_ROWS)),
     );
-    if (rows.length === 0) break;
+    if (rows.length === 0) {
+      break;
+    }
     for (const row of rows) {
       targets.push({
         climbUuid: row.climb_uuid,
@@ -129,7 +131,9 @@ async function loadSingleAngleTargets(db: JobDatabase): Promise<MoonboardSingleA
       });
     }
     lastClimbUuid = rows[rows.length - 1].climb_uuid;
-    if (rows.length < READ_PAGE_ROWS) break;
+    if (rows.length < READ_PAGE_ROWS) {
+      break;
+    }
   }
   return targets;
 }

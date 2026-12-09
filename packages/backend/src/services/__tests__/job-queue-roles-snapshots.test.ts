@@ -54,7 +54,9 @@ function lastUploadOf(key: string): Buffer {
     .mocked(uploadToS3)
     .mock.calls.filter(([, , uploadedKey]) => uploadedKey === key)
     .at(-1);
-  if (!call) throw new Error(`nothing uploaded at ${key}`);
+  if (!call) {
+    throw new Error(`nothing uploaded at ${key}`);
+  }
   return call[1];
 }
 

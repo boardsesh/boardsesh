@@ -31,7 +31,9 @@ const boundedPoint = (point: TnutPoint) =>
 const record = (candidate: unknown): candidate is Record<string, unknown> =>
   typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate);
 export function readLedPositions(candidate: unknown): LedPosition[] | null {
-  if (!Array.isArray(candidate) || candidate.length > MAX_LED_POSITIONS) return null;
+  if (!Array.isArray(candidate) || candidate.length > MAX_LED_POSITIONS) {
+    return null;
+  }
   const ids = new Set<string>();
   const result: LedPosition[] = [];
   for (const point of candidate) {
@@ -59,8 +61,9 @@ export function readLedPositions(candidate: unknown): LedPosition[] | null {
           typeof point.origin.x !== 'number' ||
           typeof point.origin.y !== 'number' ||
           !boundedPoint({ x: point.origin.x, y: point.origin.y })))
-    )
+    ) {
       return null;
+    }
     ids.add(point.id);
     result.push({
       id: point.id,
@@ -93,16 +96,21 @@ export function readTnutWiring(candidate: unknown, leds: LedPosition[]): TnutWir
     (candidate.initialSkip !== undefined && !validSkipCount(candidate.initialSkip)) ||
     candidate.paths.length > leds.length ||
     candidate.skips.length > leds.length
-  )
+  ) {
     return null;
+  }
   const available = new Set(leds.map((point) => point.id));
   const used = new Set<string>();
   const paths: string[][] = [];
   for (const path of candidate.paths) {
-    if (!Array.isArray(path) || !path.length || path.length > leds.length) return null;
+    if (!Array.isArray(path) || !path.length || path.length > leds.length) {
+      return null;
+    }
     const copy: string[] = [];
     for (const id of path) {
-      if (typeof id !== 'string' || !available.has(id) || used.has(id)) return null;
+      if (typeof id !== 'string' || !available.has(id) || used.has(id)) {
+        return null;
+      }
       used.add(id);
       copy.push(id);
     }
@@ -121,11 +129,14 @@ export function readTnutWiring(candidate: unknown, leds: LedPosition[]): TnutWir
       !Number.isInteger(skip.count) ||
       skip.count < 1 ||
       skip.count > MAX_WIRING_SKIP
-    )
+    ) {
       return null;
+    }
     const key = edgeKey(skip.from, skip.to);
     total += skip.count;
-    if (!edges.has(key) || seen.has(key) || total > MAX_WIRING_TOTAL_SKIPS) return null;
+    if (!edges.has(key) || seen.has(key) || total > MAX_WIRING_TOTAL_SKIPS) {
+      return null;
+    }
     seen.add(key);
     skips.push({ from: skip.from, to: skip.to, count: skip.count });
   }
@@ -139,7 +150,9 @@ export function readTnutWiring(candidate: unknown, leds: LedPosition[]): TnutWir
 }
 function wallFrame(layout: TnutLayout) {
   const { topLeft, topRight, bottomRight, bottomLeft } = layout.corners;
-  if (!isValidTnutCorners(layout.corners)) return null;
+  if (!isValidTnutCorners(layout.corners)) {
+    return null;
+  }
   const toUnit = homographyFromAnchors(
     [topLeft, topRight, bottomRight, bottomLeft].map(({ x, y }) => [x, y]),
     { width: 1, height: 1 },
@@ -148,12 +161,16 @@ function wallFrame(layout: TnutLayout) {
 }
 /** Offsets are applied in the calibrated grid plane, as in CRUX, before projection. */
 export function generateLedPositions(layout: TnutLayout): LedPosition[] {
-  if (!layout.ledPlacement) return [];
-  if (layout.ledPlacement === 'stripe') return layout.ledPositions ?? [];
+  if (!layout.ledPlacement) {
+    return [];
+  }
+  if (layout.ledPlacement === 'stripe') {
+    return layout.ledPositions ?? [];
+  }
   let points: (TnutPoint & { hole?: TnutPoint })[] = [];
-  if (layout.ledPlacement === 'alternating' && layout.pattern === 'offset')
+  if (layout.ledPlacement === 'alternating' && layout.pattern === 'offset') {
     points = generateTnutGrid({ ...layout, pattern: 'offset', firstRowOffset: !layout.firstRowOffset });
-  else {
+  } else {
     const frame = wallFrame(layout);
     const customDistances =
       layout.pattern === 'custom'
@@ -218,7 +235,9 @@ export function generateLedPositions(layout: TnutLayout): LedPosition[] {
   return points
     .filter((point) => {
       const key = `${point.x.toFixed(8)}:${point.y.toFixed(8)}`;
-      if (!boundedPoint(point) || seen.has(key)) return false;
+      if (!boundedPoint(point) || seen.has(key)) {
+        return false;
+      }
       seen.add(key);
       return true;
     })
@@ -240,10 +259,15 @@ function ledGroups(leds: LedPosition[], direction: 'horizontal' | 'vertical', la
   const groups: (typeof projected)[] = [];
   for (const point of sorted) {
     const group = groups.at(-1);
-    if (!group || Math.abs(point[primary] - group[0][primary]) > tolerance) groups.push([point]);
-    else group.push(point);
+    if (!group || Math.abs(point[primary] - group[0][primary]) > tolerance) {
+      groups.push([point]);
+    } else {
+      group.push(point);
+    }
   }
-  for (const group of groups) group.sort((left, right) => left[secondary] - right[secondary]);
+  for (const group of groups) {
+    group.sort((left, right) => left[secondary] - right[secondary]);
+  }
   return groups;
 }
 export function createWiring(
@@ -254,7 +278,9 @@ export function createWiring(
   units: readonly (readonly string[])[] = [],
 ): TnutWiring {
   const wiring: TnutWiring = { direction, startCorner, paths: [], skips: [] };
-  if (direction === 'custom' || !leds.length) return wiring;
+  if (direction === 'custom' || !leds.length) {
+    return wiring;
+  }
   const byId = new Map(leds.map((led) => [led.id, led]));
   const stripes =
     layout?.ledPlacement === 'stripe' ? (layout.ledStripes?.stripes.map((stripe) => stripe.ledIds) ?? []) : [];
@@ -265,8 +291,9 @@ export function createWiring(
   const usedMembers = new Set<string>();
   const frame = cableUnits.length && layout ? wallFrame(layout) : null;
   for (const unit of cableUnits) {
-    if (!unit.length || new Set(unit).size !== unit.length || unit.some((id) => !byId.has(id) || usedMembers.has(id)))
+    if (!unit.length || new Set(unit).size !== unit.length || unit.some((id) => !byId.has(id) || usedMembers.has(id))) {
       continue;
+    }
     const firstId = unit[0];
     const first = byId.get(firstId)!;
     const second = byId.get(unit[unit.length - 1])!;
@@ -282,18 +309,26 @@ export function createWiring(
       },
       members: (Math.abs(along) > 1e-8 ? along : across) <= 0 ? [...unit] : [...unit].reverse(),
     });
-    for (const id of unit) usedMembers.add(id);
-    for (const id of unit.slice(1)) unitEnds.add(id);
+    for (const id of unit) {
+      usedMembers.add(id);
+    }
+    for (const id of unit.slice(1)) {
+      unitEnds.add(id);
+    }
   }
   const stops = leds.filter(({ id }) => !unitEnds.has(id)).map((led) => unitStarts.get(led.id)?.midpoint ?? led);
   const groups = ledGroups(stops, direction, layout);
   const reversePrimary = direction === 'horizontal' ? startCorner[0] === 'b' : startCorner[1] === 'r';
   const reverseSecondary = direction === 'horizontal' ? startCorner[1] === 'r' : startCorner[0] === 'b';
-  if (reversePrimary) groups.reverse();
+  if (reversePrimary) {
+    groups.reverse();
+  }
   const path: string[] = [];
   groups.forEach((group, index) => {
     const backwards = reverseSecondary !== (index % 2 === 1);
-    if (backwards) group.reverse();
+    if (backwards) {
+      group.reverse();
+    }
     for (const { id } of group) {
       const members = unitStarts.get(id)?.members;
       if (members && stripeMembers.has(id)) {
@@ -319,19 +354,30 @@ export function extendWiring(wiring: TnutWiring, ids: string[], from?: string): 
   const section = from === undefined ? wiring.paths.length - 1 : wiring.paths.findIndex((path) => path.at(-1) === from);
   // A selected end can disappear after Undo or another cable edit. Do not move
   // that edit silently to a different section or turn an interior LED into a branch.
-  if (from !== undefined && section < 0) return wiring;
+  if (from !== undefined && section < 0) {
+    return wiring;
+  }
   const used = new Set(wiring.paths.flat());
   const additions: string[] = [];
   for (const id of ids) {
-    if (used.size >= MAX_LED_POSITIONS) break;
-    if (!id || id.length > 100 || used.has(id)) continue;
+    if (used.size >= MAX_LED_POSITIONS) {
+      break;
+    }
+    if (!id || id.length > 100 || used.has(id)) {
+      continue;
+    }
     used.add(id);
     additions.push(id);
   }
-  if (!additions.length) return wiring;
+  if (!additions.length) {
+    return wiring;
+  }
   const paths = wiring.paths.slice();
-  if (section >= 0) paths[section] = [...paths[section], ...additions];
-  else paths.push(additions);
+  if (section >= 0) {
+    paths[section] = [...paths[section], ...additions];
+  } else {
+    paths.push(additions);
+  }
   return { ...wiring, paths };
 }
 function withPaths(wiring: TnutWiring, paths: string[][]): TnutWiring {
@@ -344,11 +390,15 @@ function withPaths(wiring: TnutWiring, paths: string[][]): TnutWiring {
  * cannot renumber the physical LEDs.
  */
 export function connectWiring(wiring: TnutWiring, from: string, to: string): TnutWiring {
-  if (from === to) return wiring;
+  if (from === to) {
+    return wiring;
+  }
   const paths = wiring.paths.map((path) => [...path]);
   let first = paths.findIndex((path) => path.includes(from));
   let second = paths.findIndex((path) => path.includes(to));
-  if (paths.length && first < 0 && second < 0) return wiring;
+  if (paths.length && first < 0 && second < 0) {
+    return wiring;
+  }
   if (first < 0) {
     paths.push([from]);
     first = paths.length - 1;
@@ -357,14 +407,21 @@ export function connectWiring(wiring: TnutWiring, from: string, to: string): Tnu
     paths.push([to]);
     second = paths.length - 1;
   }
-  if (first === second) return wiring;
+  if (first === second) {
+    return wiring;
+  }
   const [earlier, later, earlierEnd, laterEnd] = first < second ? [first, second, from, to] : [second, first, to, from];
   const head = paths[earlier],
     tail = paths[later];
-  if ((head[0] !== earlierEnd && head.at(-1) !== earlierEnd) || (tail[0] !== laterEnd && tail.at(-1) !== laterEnd))
+  if ((head[0] !== earlierEnd && head.at(-1) !== earlierEnd) || (tail[0] !== laterEnd && tail.at(-1) !== laterEnd)) {
     return wiring;
-  if (head[0] === earlierEnd) head.reverse();
-  if (tail.at(-1) === laterEnd) tail.reverse();
+  }
+  if (head[0] === earlierEnd) {
+    head.reverse();
+  }
+  if (tail.at(-1) === laterEnd) {
+    tail.reverse();
+  }
   head.push(...tail);
   return withPaths(
     wiring,
@@ -377,13 +434,14 @@ export function cutWiring(wiring: TnutWiring, from: string, to: string): TnutWir
     const index = path.findIndex(
       (id, index) => index < path.length - 1 && edgeKey(id, path[index + 1]) === edgeKey(from, to),
     );
-    if (index >= 0)
+    if (index >= 0) {
       return withPaths(
         wiring,
         wiring.paths.flatMap((entry, position) =>
           position === pathIndex ? [path.slice(0, index + 1), path.slice(index + 1)] : [[...entry]],
         ),
       );
+    }
   }
   return wiring;
 }
@@ -393,12 +451,16 @@ export function wiringSkipCount(wiring: TnutWiring | undefined, from: string, to
   return wiring?.skips.find((skip) => edgeKey(skip.from, skip.to) === key)?.count ?? 0;
 }
 export function setWiringSkip(wiring: TnutWiring, from: string, to: string, count: number): TnutWiring {
-  if (!validSkipCount(count) || !edgeSet(wiring.paths).has(edgeKey(from, to))) return wiring;
+  if (!validSkipCount(count) || !edgeSet(wiring.paths).has(edgeKey(from, to))) {
+    return wiring;
+  }
   const aggregate =
     wiring.skips
       .filter((skip) => edgeKey(skip.from, skip.to) !== edgeKey(from, to))
       .reduce((total, skip) => total + skip.count, wiring.initialSkip ?? 0) + count;
-  if (aggregate > MAX_WIRING_TOTAL_SKIPS) return wiring;
+  if (aggregate > MAX_WIRING_TOTAL_SKIPS) {
+    return wiring;
+  }
   return {
     ...wiring,
     skips: [
@@ -409,8 +471,12 @@ export function setWiringSkip(wiring: TnutWiring, from: string, to: string, coun
 }
 /** Invalid edits are no-ops, matching edge-gap edits and persisted bounds. */
 export function setWiringInitialSkip(wiring: TnutWiring, count: number): TnutWiring {
-  if (!validSkipCount(count) || (wiring.initialSkip ?? 0) === count) return wiring;
-  if (wiring.skips.reduce((total, skip) => total + skip.count, count) > MAX_WIRING_TOTAL_SKIPS) return wiring;
+  if (!validSkipCount(count) || (wiring.initialSkip ?? 0) === count) {
+    return wiring;
+  }
+  if (wiring.skips.reduce((total, skip) => total + skip.count, count) > MAX_WIRING_TOTAL_SKIPS) {
+    return wiring;
+  }
   return { ...wiring, initialSkip: count };
 }
 export function assignLedIndices(wiring: TnutWiring): { id: string; index: number }[] {
@@ -418,7 +484,9 @@ export function assignLedIndices(wiring: TnutWiring): { id: string; index: numbe
   let index = wiring.initialSkip ?? 0;
   return wiring.paths.flatMap((path) =>
     path.map((id, position) => {
-      if (position) index += skips.get(edgeKey(path[position - 1], id)) ?? 0;
+      if (position) {
+        index += skips.get(edgeKey(path[position - 1], id)) ?? 0;
+      }
       return { id, index: index++ };
     }),
   );
@@ -428,9 +496,13 @@ export function assignLedIndices(wiring: TnutWiring): { id: string; index: numbe
  * so skipped LEDs count too. `null` when nothing is wired yet.
  */
 export function requiredLedCount(wiring: TnutWiring | undefined): number | null {
-  if (!wiring) return null;
+  if (!wiring) {
+    return null;
+  }
   let highest = -1;
-  for (const { index } of assignLedIndices(wiring)) highest = Math.max(highest, index);
+  for (const { index } of assignLedIndices(wiring)) {
+    highest = Math.max(highest, index);
+  }
   return highest < 0 ? null : highest + 1;
 }
 /** Physical LED indices in top-to-bottom rows, left-to-right within every row. */
@@ -440,14 +512,18 @@ export function rowMajorLedIndices(leds: LedPosition[], wiring: TnutWiring, layo
   for (const group of ledGroups(leds, 'horizontal', layout)) {
     for (const point of group) {
       const index = indices.get(point.id);
-      if (index !== undefined) ordered.push(index);
+      if (index !== undefined) {
+        ordered.push(index);
+      }
     }
   }
   return ordered;
 }
 /** Hits along the stroke are ordered by traversal, with each LED visited once. */
 export function traceLedPath(leds: LedPosition[], polyline: TnutPoint[], tolerance: number): string[] {
-  if (!(tolerance >= 0) || !polyline.length || !leds.length) return [];
+  if (!(tolerance >= 0) || !polyline.length || !leds.length) {
+    return [];
+  }
   const hits: string[] = [];
   const seen = new Set<string>();
   // Index once per completed gesture. Each short segment only visits LEDs in
@@ -465,8 +541,11 @@ export function traceLedPath(leds: LedPosition[], polyline: TnutPoint[], toleran
       last = byX.length;
     while (first < last) {
       const middle = (first + last) >>> 1;
-      if (byX[middle].point.x < minX) first = middle + 1;
-      else last = middle;
+      if (byX[middle].point.x < minX) {
+        first = middle + 1;
+      } else {
+        last = middle;
+      }
     }
     const dx = end.x - start.x,
       dy = end.y - start.y,
@@ -474,22 +553,30 @@ export function traceLedPath(leds: LedPosition[], polyline: TnutPoint[], toleran
     const candidates: { id: string; order: number; progress: number; distanceSquared: number }[] = [];
     for (let candidate = first; candidate < byX.length; candidate++) {
       const { point, order } = byX[candidate];
-      if (point.x > maxX) break;
-      if (point.y < minY || point.y > maxY || seen.has(point.id)) continue;
+      if (point.x > maxX) {
+        break;
+      }
+      if (point.y < minY || point.y > maxY || seen.has(point.id)) {
+        continue;
+      }
       const progress = lengthSquared
         ? Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared))
         : 0;
       const offsetX = point.x - start.x - progress * dx,
         offsetY = point.y - start.y - progress * dy;
       const distanceSquared = offsetX * offsetX + offsetY * offsetY;
-      if (distanceSquared <= toleranceSquared) candidates.push({ id: point.id, order, progress, distanceSquared });
+      if (distanceSquared <= toleranceSquared) {
+        candidates.push({ id: point.id, order, progress, distanceSquared });
+      }
     }
     candidates.sort(
       (left, right) =>
         left.progress - right.progress || left.distanceSquared - right.distanceSquared || left.order - right.order,
     );
     for (const hit of candidates) {
-      if (seen.has(hit.id)) continue;
+      if (seen.has(hit.id)) {
+        continue;
+      }
       seen.add(hit.id);
       hits.push(hit.id);
     }

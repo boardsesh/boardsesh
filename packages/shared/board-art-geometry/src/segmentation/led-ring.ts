@@ -170,8 +170,12 @@ export function warmMask(
 ): Uint8Array {
   const mask = new Uint8Array(inside.length);
   for (let index = 0; index < inside.length; index += 1) {
-    if (inside[index] !== 1) continue;
-    if (normalisedWarmth(pixels[index * 4], pixels[index * 4 + 2]) >= threshold) mask[index] = 1;
+    if (inside[index] !== 1) {
+      continue;
+    }
+    if (normalisedWarmth(pixels[index * 4], pixels[index * 4 + 2]) >= threshold) {
+      mask[index] = 1;
+    }
   }
   return mask;
 }
@@ -184,11 +188,15 @@ export function warmMask(
 const discCache = new Map<number, Array<readonly [number, number]>>();
 function disc(radius: number): Array<readonly [number, number]> {
   const cached = discCache.get(radius);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
   const offsets: Array<readonly [number, number]> = [];
   for (let dy = -radius; dy <= radius; dy += 1) {
     for (let dx = -radius; dx <= radius; dx += 1) {
-      if (dx * dx + dy * dy <= radius * radius) offsets.push([dx, dy]);
+      if (dx * dx + dy * dy <= radius * radius) {
+        offsets.push([dx, dy]);
+      }
     }
   }
   discCache.set(radius, offsets);
@@ -209,13 +217,17 @@ export function dilate(mask: Uint8Array, width: number, height: number, radius: 
   const out = new Uint8Array(mask.length);
   const offsets = disc(radius);
   for (let index = 0; index < mask.length; index += 1) {
-    if (mask[index] !== 1) continue;
+    if (mask[index] !== 1) {
+      continue;
+    }
     const x = index % width;
     const y = (index - x) / width;
     for (const [stepX, stepY] of offsets) {
       const nextX = x + stepX;
       const nextY = y + stepY;
-      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) continue;
+      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) {
+        continue;
+      }
       out[nextY * width + nextX] = 1;
     }
   }
@@ -227,7 +239,9 @@ export function erode(mask: Uint8Array, width: number, height: number, radius: n
   const out = new Uint8Array(mask.length);
   const offsets = disc(radius);
   for (let index = 0; index < mask.length; index += 1) {
-    if (mask[index] !== 1) continue;
+    if (mask[index] !== 1) {
+      continue;
+    }
     const x = index % width;
     const y = (index - x) / width;
     let clear = true;
@@ -239,7 +253,9 @@ export function erode(mask: Uint8Array, width: number, height: number, radius: n
         break;
       }
     }
-    if (clear) out[index] = 1;
+    if (clear) {
+      out[index] = 1;
+    }
   }
   return out;
 }
@@ -256,9 +272,13 @@ function component(mask: Uint8Array, width: number, height: number, start: numbe
     for (const [stepX, stepY] of ORTHOGONAL) {
       const nextX = x + stepX;
       const nextY = y + stepY;
-      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) continue;
+      if (nextX < 0 || nextY < 0 || nextX >= width || nextY >= height) {
+        continue;
+      }
       const neighbour = nextY * width + nextX;
-      if (visited[neighbour] === 1 || mask[neighbour] !== 1) continue;
+      if (visited[neighbour] === 1 || mask[neighbour] !== 1) {
+        continue;
+      }
       visited[neighbour] = 1;
       members.push(neighbour);
       stack.push(neighbour);
@@ -272,7 +292,9 @@ export function components(mask: Uint8Array, width: number, height: number): num
   const visited = new Uint8Array(mask.length);
   const found: number[][] = [];
   for (let index = 0; index < mask.length; index += 1) {
-    if (mask[index] !== 1 || visited[index] === 1) continue;
+    if (mask[index] !== 1 || visited[index] === 1) {
+      continue;
+    }
     found.push(component(mask, width, height, index, visited));
   }
   return found;
@@ -282,8 +304,12 @@ export function components(mask: Uint8Array, width: number, height: number): num
 export function dropSmallComponents(mask: Uint8Array, width: number, height: number, minimumArea: number): Uint8Array {
   const out = new Uint8Array(mask.length);
   for (const members of components(mask, width, height)) {
-    if (members.length < minimumArea) continue;
-    for (const index of members) out[index] = 1;
+    if (members.length < minimumArea) {
+      continue;
+    }
+    for (const index of members) {
+      out[index] = 1;
+    }
   }
   return out;
 }
@@ -342,7 +368,9 @@ export function blurAndThreshold(
   const kernel = gaussianKernel(sigma);
   const radius = (kernel.length - 1) / 2;
   let kernelSum = 0;
-  for (const weight of kernel) kernelSum += weight;
+  for (const weight of kernel) {
+    kernelSum += weight;
+  }
 
   const horizontal = new Float64Array(mask.length);
   for (let y = 0; y < height; y += 1) {
@@ -352,7 +380,9 @@ export function blurAndThreshold(
       const from = Math.max(0, x - radius);
       const to = Math.min(width - 1, x + radius);
       for (let sampleX = from; sampleX <= to; sampleX += 1) {
-        if (mask[row + sampleX] === 1) total += kernel[sampleX - x + radius];
+        if (mask[row + sampleX] === 1) {
+          total += kernel[sampleX - x + radius];
+        }
       }
       horizontal[row + x] = total;
     }
@@ -367,9 +397,13 @@ export function blurAndThreshold(
       let total = 0;
       for (let sampleY = from; sampleY <= to; sampleY += 1) {
         const value = horizontal[sampleY * width + x];
-        if (value !== 0) total += kernel[sampleY - y + radius] * value;
+        if (value !== 0) {
+          total += kernel[sampleY - y + radius] * value;
+        }
       }
-      if (total * 2 >= halfLevel) out[y * width + x] = 1;
+      if (total * 2 >= halfLevel) {
+        out[y * width + x] = 1;
+      }
     }
   }
   return out;
@@ -392,12 +426,16 @@ export function blurAndThreshold(
 export function traceMaskBorder(mask: Uint8Array, width: number, height: number): RingPoint[] {
   let start: RingPoint | null = null;
   for (let index = 0; index < mask.length; index += 1) {
-    if (mask[index] !== 1) continue;
+    if (mask[index] !== 1) {
+      continue;
+    }
     const x = index % width;
     start = [x, (index - x) / width];
     break;
   }
-  if (start === null) return [];
+  if (start === null) {
+    return [];
+  }
 
   const at = (x: number, y: number): boolean =>
     x >= 0 && y >= 0 && x < width && y < height && mask[y * width + x] === 1;
@@ -422,14 +460,20 @@ export function traceMaskBorder(mask: Uint8Array, width: number, height: number)
     for (let turn = 1; turn <= 8; turn += 1) {
       const index = (backtrackIndex + turn) % 8;
       const candidate: RingPoint = [current[0] + offsets[index][0], current[1] + offsets[index][1]];
-      if (!at(candidate[0], candidate[1])) continue;
+      if (!at(candidate[0], candidate[1])) {
+        continue;
+      }
       backtrackIndex = (index + 5) % 8;
       current = candidate;
       moved = true;
       break;
     }
-    if (!moved) break;
-    if (current[0] === start[0] && current[1] === start[1] && border.length > 2) break;
+    if (!moved) {
+      break;
+    }
+    if (current[0] === start[0] && current[1] === start[1] && border.length > 2) {
+      break;
+    }
   }
   return border;
 }
@@ -444,17 +488,25 @@ export function traceMaskBorder(mask: Uint8Array, width: number, height: number)
  */
 export function fillHoles(mask: Uint8Array, width: number, height: number): Uint8Array {
   const background = new Uint8Array(mask.length);
-  for (let index = 0; index < mask.length; index += 1) background[index] = mask[index] === 1 ? 0 : 1;
+  for (let index = 0; index < mask.length; index += 1) {
+    background[index] = mask[index] === 1 ? 0 : 1;
+  }
   const outside = new Uint8Array(mask.length);
   for (let index = 0; index < mask.length; index += 1) {
     const x = index % width;
     const y = (index - x) / width;
-    if (x !== 0 && y !== 0 && x !== width - 1 && y !== height - 1) continue;
-    if (background[index] !== 1 || outside[index] === 1) continue;
+    if (x !== 0 && y !== 0 && x !== width - 1 && y !== height - 1) {
+      continue;
+    }
+    if (background[index] !== 1 || outside[index] === 1) {
+      continue;
+    }
     component(background, width, height, index, outside);
   }
   const filled = new Uint8Array(mask.length);
-  for (let index = 0; index < mask.length; index += 1) filled[index] = outside[index] === 1 ? 0 : 1;
+  for (let index = 0; index < mask.length; index += 1) {
+    filled[index] = outside[index] === 1 ? 0 : 1;
+  }
   return filled;
 }
 
@@ -500,7 +552,9 @@ export function rasteriseRing(flat: number[]): {
     for (let index = 0, previous = count - 1; index < count; previous = index, index += 1) {
       const currentY = flat[index * 2 + 1];
       const previousY = flat[previous * 2 + 1];
-      if (currentY > scanY === previousY > scanY) continue;
+      if (currentY > scanY === previousY > scanY) {
+        continue;
+      }
       const currentX = flat[index * 2];
       const previousX = flat[previous * 2];
       crossings.push(((previousX - currentX) * (scanY - currentY)) / (previousY - currentY) + currentX);
@@ -509,7 +563,9 @@ export function rasteriseRing(flat: number[]): {
     for (let pair = 0; pair + 1 < crossings.length; pair += 2) {
       const from = Math.max(0, Math.ceil(crossings[pair] - originX));
       const to = Math.min(width - 1, Math.floor(crossings[pair + 1] - originX));
-      for (let x = from; x <= to; x += 1) mask[y * width + x] = 1;
+      for (let x = from; x <= to; x += 1) {
+        mask[y * width + x] = 1;
+      }
     }
   }
 
@@ -523,7 +579,9 @@ export function rasteriseRing(flat: number[]): {
     for (let step = 0; step <= steps; step += 1) {
       const x = Math.round(fromX + ((toX - fromX) * step) / steps);
       const y = Math.round(fromY + ((toY - fromY) * step) / steps);
-      if (x >= 0 && y >= 0 && x < width && y < height) mask[y * width + x] = 1;
+      if (x >= 0 && y >= 0 && x < width && y < height) {
+        mask[y * width + x] = 1;
+      }
     }
   }
 
@@ -551,11 +609,15 @@ function erodeOpenDisc(mask: Uint8Array, width: number, height: number, radius: 
   const offsets: Array<readonly [number, number]> = [];
   for (let dy = -radius; dy <= radius; dy += 1) {
     for (let dx = -radius; dx <= radius; dx += 1) {
-      if (dx * dx + dy * dy < radius * radius) offsets.push([dx, dy]);
+      if (dx * dx + dy * dy < radius * radius) {
+        offsets.push([dx, dy]);
+      }
     }
   }
   for (let index = 0; index < mask.length; index += 1) {
-    if (mask[index] !== 1) continue;
+    if (mask[index] !== 1) {
+      continue;
+    }
     const x = index % width;
     const y = (index - x) / width;
     let clear = true;
@@ -567,7 +629,9 @@ function erodeOpenDisc(mask: Uint8Array, width: number, height: number, radius: 
         break;
       }
     }
-    if (clear) out[index] = 1;
+    if (clear) {
+      out[index] = 1;
+    }
   }
   return out;
 }
@@ -603,7 +667,9 @@ export function trimNecks(mask: Uint8Array, width: number, height: number, ancho
       break;
     }
   }
-  if (!hasCore) return mask;
+  if (!hasCore) {
+    return mask;
+  }
 
   const coreVisited = new Uint8Array(core.length);
   let body: number[] = [];
@@ -613,24 +679,34 @@ export function trimNecks(mask: Uint8Array, width: number, height: number, ancho
     // The anchor sits on art thinner than the radius. The largest core stands in
     // — not a tie-break but the only anchor those holds have.
     for (let index = 0; index < core.length; index += 1) {
-      if (core[index] !== 1 || coreVisited[index] === 1) continue;
+      if (core[index] !== 1 || coreVisited[index] === 1) {
+        continue;
+      }
       const candidate = component(core, width, height, index, coreVisited);
-      if (candidate.length > body.length) body = candidate;
+      if (candidate.length > body.length) {
+        body = candidate;
+      }
     }
   }
 
   const bodyMask = new Uint8Array(core.length);
-  for (const index of body) bodyMask[index] = 1;
+  for (const index of body) {
+    bodyMask[index] = 1;
+  }
   const grown = dilate(bodyMask, width, height, radius);
   const kept = new Uint8Array(mask.length);
   for (let index = 0; index < mask.length; index += 1) {
     kept[index] = mask[index] === 1 && grown[index] === 1 ? 1 : 0;
   }
-  if (kept[anchor] !== 1) return mask;
+  if (kept[anchor] !== 1) {
+    return mask;
+  }
   const reachable = new Uint8Array(kept.length);
   const members = component(kept, width, height, anchor, reachable);
   const out = new Uint8Array(kept.length);
-  for (const index of members) out[index] = 1;
+  for (const index of members) {
+    out[index] = 1;
+  }
   return out;
 }
 
@@ -659,11 +735,21 @@ function segmentsCross(
   const second = orientation(fromAX, fromAY, toAX, toAY, toBX, toBY);
   const third = orientation(fromBX, fromBY, toBX, toBY, fromAX, fromAY);
   const fourth = orientation(fromBX, fromBY, toBX, toBY, toAX, toAY);
-  if (first !== second && third !== fourth) return true;
-  if (first === 0 && onSegment(fromAX, fromAY, toAX, toAY, fromBX, fromBY)) return true;
-  if (second === 0 && onSegment(fromAX, fromAY, toAX, toAY, toBX, toBY)) return true;
-  if (third === 0 && onSegment(fromBX, fromBY, toBX, toBY, fromAX, fromAY)) return true;
-  if (fourth === 0 && onSegment(fromBX, fromBY, toBX, toBY, toAX, toAY)) return true;
+  if (first !== second && third !== fourth) {
+    return true;
+  }
+  if (first === 0 && onSegment(fromAX, fromAY, toAX, toAY, fromBX, fromBY)) {
+    return true;
+  }
+  if (second === 0 && onSegment(fromAX, fromAY, toAX, toAY, toBX, toBY)) {
+    return true;
+  }
+  if (third === 0 && onSegment(fromBX, fromBY, toBX, toBY, fromAX, fromAY)) {
+    return true;
+  }
+  if (fourth === 0 && onSegment(fromBX, fromBY, toBX, toBY, toAX, toAY)) {
+    return true;
+  }
   return false;
 }
 
@@ -677,15 +763,21 @@ function segmentsCross(
  */
 export function isSimpleRing(points: ReadonlyArray<RingPoint>): boolean {
   const count = points.length;
-  if (count < 3) return false;
+  if (count < 3) {
+    return false;
+  }
   for (let first = 0; first < count; first += 1) {
     const firstEnd = (first + 1) % count;
     for (let second = first + 1; second < count; second += 1) {
       const secondEnd = (second + 1) % count;
       // Adjacent edges share an endpoint by construction, including the pair
       // either side of the implicit closing edge.
-      if (secondEnd === first || firstEnd === second) continue;
-      if (segmentsCross(points[first], points[firstEnd], points[second], points[secondEnd])) return false;
+      if (secondEnd === first || firstEnd === second) {
+        continue;
+      }
+      if (segmentsCross(points[first], points[firstEnd], points[second], points[secondEnd])) {
+        return false;
+      }
     }
   }
   return true;
@@ -795,12 +887,18 @@ export function extractLedInner(
   const neckRadius = options.neckTrimRadius ?? null;
 
   let silhouetteArea = 0;
-  for (let index = 0; index < silhouette.length; index += 1) silhouetteArea += silhouette[index];
+  for (let index = 0; index < silhouette.length; index += 1) {
+    silhouetteArea += silhouette[index];
+  }
 
   const warm = warmMask(pixels, silhouette, warmThreshold);
   let warmArea = 0;
-  for (let index = 0; index < warm.length; index += 1) warmArea += warm[index];
-  if (warmArea === 0) return { accepted: false, reason: 'no-warm-pixels' };
+  for (let index = 0; index < warm.length; index += 1) {
+    warmArea += warm[index];
+  }
+  if (warmArea === 0) {
+    return { accepted: false, reason: 'no-warm-pixels' };
+  }
 
   // close(r) = dilate then erode: bridge the pinholes a hard threshold leaves in
   // a band that is nearly but not quite uniform.
@@ -835,22 +933,34 @@ export function extractLedInner(
           break;
         }
       }
-      if (touchesBoundary) break;
+      if (touchesBoundary) {
+        break;
+      }
     }
-    if (!touchesBoundary) continue;
-    for (const index of members) boundaryBand[index] = 1;
+    if (!touchesBoundary) {
+      continue;
+    }
+    for (const index of members) {
+      boundaryBand[index] = 1;
+    }
     bandArea += members.length;
   }
-  if (bandArea === 0) return { accepted: false, reason: 'ring-not-at-boundary' };
+  if (bandArea === 0) {
+    return { accepted: false, reason: 'ring-not-at-boundary' };
+  }
 
   const interior = new Uint8Array(band.length);
   let interiorArea = 0;
   for (let index = 0; index < interior.length; index += 1) {
-    if (silhouette[index] !== 1 || boundaryBand[index] === 1) continue;
+    if (silhouette[index] !== 1 || boundaryBand[index] === 1) {
+      continue;
+    }
     interior[index] = 1;
     interiorArea += 1;
   }
-  if (interiorArea === 0) return { accepted: false, reason: 'interior-empty' };
+  if (interiorArea === 0) {
+    return { accepted: false, reason: 'interior-empty' };
+  }
 
   // The body around the bolt. Where the bolt itself is not interior — a hold
   // whose plate covers the placement, or a silhouette registered against the
@@ -881,12 +991,18 @@ export function extractLedInner(
     // Ties go to the component whose first pixel comes first in scan order, so
     // the choice is reproducible rather than dependent on visit order.
     for (let index = 0; index < interior.length; index += 1) {
-      if (interior[index] !== 1 || visited[index] === 1) continue;
+      if (interior[index] !== 1 || visited[index] === 1) {
+        continue;
+      }
       const candidate = component(interior, width, height, index, visited);
-      if (candidate.length > body.length) body = candidate;
+      if (candidate.length > body.length) {
+        body = candidate;
+      }
     }
   }
-  if (body.length === 0) return { accepted: false, reason: 'interior-empty' };
+  if (body.length === 0) {
+    return { accepted: false, reason: 'interior-empty' };
+  }
   // The body member nearest the placement — the centre pixel itself whenever it
   // is interior, which is almost always. `trimNecks` anchors on it, and its own
   // fallbacks cover the rest: an anchor that is not core hands over to the
@@ -897,7 +1013,9 @@ export function extractLedInner(
     const x = index % width;
     const y = (index - x) / width;
     const distance = (x - centreX) ** 2 + (y - centreY) ** 2;
-    if (distance >= bestDistance) continue;
+    if (distance >= bestDistance) {
+      continue;
+    }
     bestDistance = distance;
     anchor = index;
   }
@@ -907,7 +1025,9 @@ export function extractLedInner(
   }
 
   const bodyMask = new Uint8Array(interior.length);
-  for (const index of body) bodyMask[index] = 1;
+  for (const index of body) {
+    bodyMask[index] = 1;
+  }
   // Fill first, THEN trim, in that order and for the tracer's reason: the
   // erosion eats the rim around a punched-out bolt hole from both sides at
   // once, so on a small hold with a big hole the whole rim would go.
@@ -919,7 +1039,9 @@ export function extractLedInner(
     neckRadius === null ? filled : fillHoles(trimNecks(filled, width, height, anchor, neckRadius), width, height);
   const solid = trimmed;
   let solidArea = 0;
-  for (let index = 0; index < solid.length; index += 1) solidArea += solid[index];
+  for (let index = 0; index < solid.length; index += 1) {
+    solidArea += solid[index];
+  }
 
   const share = silhouetteArea === 0 ? 0 : solidArea / silhouetteArea;
   if (share < minShare || share > maxShare) {

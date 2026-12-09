@@ -255,8 +255,12 @@ describe('the erasure worker', () => {
     const deadline = Date.now() + 20_000;
     for (;;) {
       const value = await read();
-      if (done(value)) return value;
-      if (Date.now() > deadline) throw new Error(`still waiting: ${JSON.stringify(value)}`);
+      if (done(value)) {
+        return value;
+      }
+      if (Date.now() > deadline) {
+        throw new Error(`still waiting: ${JSON.stringify(value)}`);
+      }
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
   }
@@ -266,7 +270,9 @@ describe('the erasure worker', () => {
   /** Send one job due now and wait until the worker has settled it. */
   async function workOne(data: PosthogPersonDeletionJob, options: { startAfter?: number } = {}): Promise<JobState> {
     const jobId = await requireJobQueue().send(POSTHOG_PERSON_DELETION_QUEUE, data, options);
-    if (!jobId) throw new Error('job not queued');
+    if (!jobId) {
+      throw new Error('job not queued');
+    }
     return waitUntil(() => jobState(jobId), settled);
   }
 
@@ -420,7 +426,9 @@ describe('the erasure worker', () => {
       { distinctId, reason: 'account_deleted', pass: 'late' },
       { startAfter: LATE_PASS_DELAY_SECONDS },
     );
-    if (!lateId) throw new Error('late pass not queued');
+    if (!lateId) {
+      throw new Error('late pass not queued');
+    }
     replies.anonymousIds = ['x'.repeat(300), 'sdk-anon-split'];
 
     const first = await workOne({ distinctId, reason: 'account_deleted', pass: 'first' });
@@ -445,7 +453,9 @@ describe('the erasure worker', () => {
       { distinctId, reason: 'account_deleted', pass: 'late', anonymousIds: ['sdk-anon-\u0001', 'sdk-anon-old'] },
       { startAfter: LATE_PASS_DELAY_SECONDS },
     );
-    if (!lateId) throw new Error('late pass not queued');
+    if (!lateId) {
+      throw new Error('late pass not queued');
+    }
     const warnLog = vi.spyOn(logger, 'warn');
     replies.anonymousIds = ['sdk-anon-split'];
 
@@ -498,7 +508,9 @@ describe('the erasure worker', () => {
     const boss = requireJobQueue();
     const findJobs = boss.findJobs.bind(boss);
     vi.spyOn(boss, 'findJobs').mockImplementation(async (name, options) => {
-      if (JSON.stringify(options?.data ?? {}).includes(distinctId)) throw error;
+      if (JSON.stringify(options?.data ?? {}).includes(distinctId)) {
+        throw error;
+      }
       return findJobs(name, options);
     });
   }
@@ -573,7 +585,9 @@ describe('the erasure worker', () => {
       { distinctId, reason: 'consent_withdrawn', pass: 'late' },
       { startAfter: LATE_PASS_DELAY_SECONDS },
     );
-    if (!lateId) throw new Error('late pass not queued');
+    if (!lateId) {
+      throw new Error('late pass not queued');
+    }
 
     // First pass: the lookup finds a split person.
     replies.anonymousIds = ['sdk-anon-split'];

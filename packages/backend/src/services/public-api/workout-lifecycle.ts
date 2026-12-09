@@ -9,7 +9,9 @@ import { lockAppWorkoutSession, type AppWorkoutRow } from './workouts';
 
 /** Lock the whole party before any connection; an app owner may also be a participant. */
 export async function lockSessionAppWorkoutUsers(transaction: PartnerDatabase, sessionIds: string[]): Promise<void> {
-  if (sessionIds.length === 0) return;
+  if (sessionIds.length === 0) {
+    return;
+  }
   await transaction
     .select({ id: users.id })
     .from(users)
@@ -41,13 +43,17 @@ export async function lockSessionAppWorkouts(
   const locked: AppWorkoutRow[] = [];
   for (const candidate of candidates) {
     const connection = await lockPartnerConnection(transaction, candidate.userId, candidate.clientId);
-    if (!connection || connection.revokedAt || connection.generation !== candidate.connectionGeneration) continue;
+    if (!connection || connection.revokedAt || connection.generation !== candidate.connectionGeneration) {
+      continue;
+    }
     const [workout] = await transaction
       .select()
       .from(appWorkouts)
       .where(and(eq(appWorkouts.id, candidate.id), eq(appWorkouts.status, 'started')))
       .for('update');
-    if (workout) locked.push(workout);
+    if (workout) {
+      locked.push(workout);
+    }
   }
   return locked;
 }
@@ -64,7 +70,7 @@ export async function completeSessionAppWorkouts(
       .set({ status: completion, completedAt: now })
       .where(and(eq(appWorkouts.id, workout.id), eq(appWorkouts.status, 'started')))
       .returning({ id: appWorkouts.id });
-    if (updated.length)
+    if (updated.length) {
       await enqueuePartnerWebhookEvent(transaction, {
         clientId: workout.clientId,
         connectionId: workout.connectionId,
@@ -73,6 +79,7 @@ export async function completeSessionAppWorkouts(
         workoutId: workout.id,
         occurredAt: now,
       });
+    }
   }
 }
 
@@ -115,7 +122,9 @@ export async function expireAppWorkouts(transaction: PartnerDatabase, now = new 
  */
 export function scrubbedWorkoutSpec(stored: unknown): unknown {
   const parsed = CreateWorkoutSchema.safeParse(stored);
-  if (!parsed.success) return stored;
+  if (!parsed.success) {
+    return stored;
+  }
   const { notes: _notes, blocks, ...kept } = parsed.data;
   return {
     ...kept,
@@ -164,7 +173,7 @@ export async function expireAppWorkoutBatch(
     .orderBy(asc(appWorkoutRequests.expiresAt))
     .limit(APP_WORKOUT_MAINTENANCE_BATCH)
     .for('update', { skipLocked: true });
-  if (requests.length)
+  if (requests.length) {
     await transaction
       .delete(appWorkoutRequests)
       .where(
@@ -178,14 +187,17 @@ export async function expireAppWorkoutBatch(
           ),
         ),
       );
-  if (!retention) return { expired: expired.length, receipts: requests.length, stamped: 0, scrubbed: 0 };
+  }
+  if (!retention) {
+    return { expired: expired.length, receipts: requests.length, stamped: 0, scrubbed: 0 };
+  }
   const unstamped = await transaction
     .select({ id: appWorkouts.id })
     .from(appWorkouts)
     .where(and(STOPPED_WITHOUT_RUNNING, isNull(appWorkouts.completedAt)))
     .limit(APP_WORKOUT_MAINTENANCE_BATCH)
     .for('update', { skipLocked: true });
-  if (unstamped.length)
+  if (unstamped.length) {
     await transaction
       .update(appWorkouts)
       .set({ completedAt: now })
@@ -195,6 +207,7 @@ export async function expireAppWorkoutBatch(
           unstamped.map((workout) => workout.id),
         ),
       );
+  }
   const due = await transaction
     .select({ id: appWorkouts.id, spec: appWorkouts.spec })
     .from(appWorkouts)
@@ -207,11 +220,12 @@ export async function expireAppWorkoutBatch(
     .orderBy(asc(appWorkouts.completedAt), asc(appWorkouts.id))
     .limit(APP_WORKOUT_MAINTENANCE_BATCH)
     .for('update', { skipLocked: true });
-  for (const workout of due)
+  for (const workout of due) {
     await transaction
       .update(appWorkouts)
       .set({ spec: scrubbedWorkoutSpec(workout.spec), scrubbedAt: now })
       .where(and(eq(appWorkouts.id, workout.id), STOPPED_WITHOUT_RUNNING));
+  }
   return { expired: expired.length, receipts: requests.length, stamped: unstamped.length, scrubbed: due.length };
 }
 

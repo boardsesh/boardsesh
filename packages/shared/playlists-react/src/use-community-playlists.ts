@@ -54,7 +54,9 @@ function appendUnique(previous: DiscoverablePlaylist[], incoming: DiscoverablePl
   const seen = new Set(previous.map((playlist) => playlist.uuid));
   const fresh: DiscoverablePlaylist[] = [];
   for (const playlist of incoming) {
-    if (seen.has(playlist.uuid)) continue;
+    if (seen.has(playlist.uuid)) {
+      continue;
+    }
     seen.add(playlist.uuid);
     fresh.push(playlist);
   }
@@ -112,8 +114,12 @@ export function useCommunityPlaylists({
 
   const fetchPage = useCallback(
     async (page: number, isInitial: boolean) => {
-      if (!enabled) return;
-      if (!isInitial && isFetchingRef.current) return;
+      if (!enabled) {
+        return;
+      }
+      if (!isInitial && isFetchingRef.current) {
+        return;
+      }
 
       const fetchId = activeFetchIdRef.current + 1;
       activeFetchIdRef.current = fetchId;
@@ -131,7 +137,9 @@ export function useCommunityPlaylists({
           document,
           { input: { ...stableInput, page, pageSize } },
         );
-        if (activeFetchIdRef.current !== fetchId) return;
+        if (activeFetchIdRef.current !== fetchId) {
+          return;
+        }
 
         const { playlists: pagePlaylists, totalCount: total, hasMore: more } = response.discoverPlaylists;
         // A co-owned playlist can come back once per owner row, so the page
@@ -144,7 +152,9 @@ export function useCommunityPlaylists({
         setHasError(false);
         setHasLoadMoreError(false);
       } catch (err: unknown) {
-        if (activeFetchIdRef.current !== fetchId) return;
+        if (activeFetchIdRef.current !== fetchId) {
+          return;
+        }
         console.error('Failed to fetch community playlists:', err);
         if (isInitial) {
           setHasError(true);
@@ -155,8 +165,11 @@ export function useCommunityPlaylists({
         }
       } finally {
         if (activeFetchIdRef.current === fetchId) {
-          if (isInitial) setIsLoading(false);
-          else setIsLoadingMore(false);
+          if (isInitial) {
+            setIsLoading(false);
+          } else {
+            setIsLoadingMore(false);
+          }
           isFetchingRef.current = false;
         }
       }
@@ -191,12 +204,16 @@ export function useCommunityPlaylists({
   }, [enabled, fetchKey, fetchPage, resetState]);
 
   const loadMore = useCallback(() => {
-    if (isFetchingRef.current || !hasMoreRef.current) return;
+    if (isFetchingRef.current || !hasMoreRef.current) {
+      return;
+    }
     void fetchPage(pageRef.current, false);
   }, [fetchPage]);
 
   const retryLoadMore = useCallback(() => {
-    if (isFetchingRef.current) return;
+    if (isFetchingRef.current) {
+      return;
+    }
     setHasLoadMoreError(false);
     setHasMore(true);
     hasMoreRef.current = true;

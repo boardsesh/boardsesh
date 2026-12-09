@@ -12,7 +12,9 @@ import type { DetectionRuntime, RfDetrOutputs, RgbaImage } from '../types';
 function greyImage(width: number, height: number): RgbaImage {
   const rgba = new Uint8ClampedArray(width * height * 4);
   rgba.fill(120);
-  for (let index = 3; index < rgba.length; index += 4) rgba[index] = 255;
+  for (let index = 3; index < rgba.length; index += 4) {
+    rgba[index] = 255;
+  }
   return { width, height, rgba };
 }
 
@@ -211,7 +213,9 @@ describe('runDetection against the real ONNX', () => {
           const tensors = Object.values(results);
           const boxes = tensors.find((tensor) => tensor.dims[tensor.dims.length - 1] === 4);
           const logits = tensors.find((tensor) => tensor.dims[tensor.dims.length - 1] !== 4);
-          if (!boxes || !logits) throw new Error('unexpected ONNX output shapes');
+          if (!boxes || !logits) {
+            throw new Error('unexpected ONNX output shapes');
+          }
           return { boxes: boxes.data, boxesShape: boxes.dims, logits: logits.data, logitsShape: logits.dims };
         },
       },

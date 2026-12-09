@@ -119,7 +119,9 @@ export class EventBroker {
   }
 
   private async reclaimPendingEvents(handler: (event: SocialEvent) => Promise<void>): Promise<void> {
-    if (!this.consumer || !this.publisher) return;
+    if (!this.consumer || !this.publisher) {
+      return;
+    }
 
     try {
       const result = await this.consumer.xautoclaim(
@@ -166,7 +168,9 @@ export class EventBroker {
   }
 
   private async readNewEvents(handler: (event: SocialEvent) => Promise<void>): Promise<void> {
-    if (!this.consumer || !this.publisher) return;
+    if (!this.consumer || !this.publisher) {
+      return;
+    }
 
     const result = await this.consumer.xreadgroup(
       'GROUP',
@@ -181,7 +185,9 @@ export class EventBroker {
       '>',
     );
 
-    if (!result) return; // Timed out with no new events
+    if (!result) {
+      return;
+    } // Timed out with no new events
 
     const streams = result as Array<[string, Array<[string, string[]]>]>;
     for (const [, entries] of streams) {

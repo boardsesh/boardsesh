@@ -153,6 +153,8 @@ describe('board-aware angle validation', () => {
       angle: -5,
     });
     expect(feedback.success).toBe(true);
-    if (feedback.success) expect(feedback.data.angle).toBe(-5);
+    if (feedback.success) {
+      expect(feedback.data.angle).toBe(-5);
+    }
   });
 });

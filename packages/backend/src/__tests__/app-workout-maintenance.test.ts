@@ -6,7 +6,9 @@ import { startAppWorkoutMaintenance, startSessionInactivityMaintenance } from '.
 describe('workout and session maintenance registration', () => {
   it('registers inactivity independently when workout scheduling fails', async () => {
     const schedule = vi.fn(async (name: string) => {
-      if (name === APP_WORKOUT_EXPIRY_QUEUE) throw new Error('schedule unavailable');
+      if (name === APP_WORKOUT_EXPIRY_QUEUE) {
+        throw new Error('schedule unavailable');
+      }
     });
     const work = vi.fn(async () => undefined);
     const boss = { schedule, work } as unknown as PgBoss;

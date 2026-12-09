@@ -31,9 +31,13 @@ export const DEFAULT_MIN_RATING = 2;
  */
 export function tierOf(value: number | null, thresholds: readonly number[]): number {
   let tier = 0;
-  if (value === null || Number.isNaN(value)) return tier;
+  if (value === null || Number.isNaN(value)) {
+    return tier;
+  }
   for (const [index, threshold] of thresholds.entries()) {
-    if (value >= threshold) tier = index;
+    if (value >= threshold) {
+      tier = index;
+    }
   }
   return tier;
 }
@@ -72,7 +76,9 @@ export function allFilterCombos(): FilterCombo[] {
  */
 function thresholdTier(name: string, value: number, thresholds: readonly number[]): number {
   const tier = thresholds.indexOf(value);
-  if (tier === -1) throw new Error(`${name} ${value} is not one of the measured thresholds (${thresholds.join(', ')})`);
+  if (tier === -1) {
+    throw new Error(`${name} ${value} is not one of the measured thresholds (${thresholds.join(', ')})`);
+  }
   return tier;
 }
 
@@ -82,9 +88,15 @@ export function countByGrade(groups: readonly TierGroup[], combo: FilterCombo): 
   const ratingTier = thresholdTier('minRating', combo.minRating, MIN_RATING_THRESHOLDS);
   const counts = new Map<number, number>();
   for (const group of groups) {
-    if (group.ascentsTier < ascentsTier) continue;
-    if (group.ratingTier < ratingTier) continue;
-    if (combo.benchmarksOnly && !group.isBenchmark) continue;
+    if (group.ascentsTier < ascentsTier) {
+      continue;
+    }
+    if (group.ratingTier < ratingTier) {
+      continue;
+    }
+    if (combo.benchmarksOnly && !group.isBenchmark) {
+      continue;
+    }
     counts.set(group.grade, (counts.get(group.grade) ?? 0) + group.climbs);
   }
   return counts;
@@ -112,7 +124,9 @@ export const PLAN_SHAPES: readonly PlanShape[] = [
 export function planDemand(scale: GeneratorGradeScale, targetGrade: number, shape: PlanShape): Map<number, number> {
   const slots = generateWorkoutPlan({ ...shape.options, targetGrade } as GeneratorOptions, scale);
   const demand = new Map<number, number>();
-  for (const slot of slots) demand.set(slot.grade, (demand.get(slot.grade) ?? 0) + 1);
+  for (const slot of slots) {
+    demand.set(slot.grade, (demand.get(slot.grade) ?? 0) + 1);
+  }
   return demand;
 }
 
@@ -129,7 +143,9 @@ export function planFills(
   shape: PlanShape,
 ): boolean {
   const demand = planDemand(scale, targetGrade, shape);
-  if (demand.size === 0) return false;
+  if (demand.size === 0) {
+    return false;
+  }
   return [...demand].every(([grade, needed]) => (counts.get(grade) ?? 0) >= needed);
 }
 
@@ -143,7 +159,9 @@ export function coreGradeBand(groups: readonly TierGroup[]): number[] {
   const perGrade = countByGrade(groups, { minAscents: 0, minRating: 0, benchmarksOnly: false });
   const grades = [...perGrade.keys()].sort((first, second) => first - second);
   const total = grades.reduce((sum, grade) => sum + (perGrade.get(grade) ?? 0), 0);
-  if (total === 0) return [];
+  if (total === 0) {
+    return [];
+  }
   let running = 0;
   let low = grades[0];
   let high = grades[grades.length - 1];
@@ -174,7 +192,9 @@ export interface ComboResult {
 }
 
 function median(values: number[]): number {
-  if (values.length === 0) return 0;
+  if (values.length === 0) {
+    return 0;
+  }
   const sorted = [...values].sort((first, second) => first - second);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
@@ -254,7 +274,9 @@ export function findResult(catalogue: CatalogueResult, combo: FilterCombo): Comb
 /** One markdown row per catalogue for a given filter combo. */
 export function summaryRow(catalogue: CatalogueResult, combo: FilterCombo): string {
   const result = findResult(catalogue, combo);
-  if (!result) return '';
+  if (!result) {
+    return '';
+  }
   const { boardType, layoutId, angle } = catalogue.target;
   const band = catalogue.band.length === 0 ? '-' : `${catalogue.band[0]}-${catalogue.band[catalogue.band.length - 1]}`;
   const fills = PLAN_SHAPES.map((shape) => percent(result.fillRates[shape.name] ?? 0));

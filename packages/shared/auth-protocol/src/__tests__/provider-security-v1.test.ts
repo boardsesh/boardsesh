@@ -88,8 +88,9 @@ it('preserves actual password bytes and captures a nested request copy', () => {
   const parsed = providerSecurityCommandSchema.parse(submitted);
   submitted.payload.actor.presented.token = 'later-cookie';
   submitted.payload.password = 'later-password';
-  if (parsed.operation !== 'reauthenticate-password' || parsed.payload.actor.presented.kind !== 'canonical-token')
+  if (parsed.operation !== 'reauthenticate-password' || parsed.payload.actor.presented.kind !== 'canonical-token') {
     throw new Error('Unexpected command narrowing');
+  }
   expect(parsed.payload.actor.presented.token).toBe(actor.presented.token);
   expect(parsed.payload.password).toBe(' exact password bytes ');
 });
@@ -104,7 +105,7 @@ it('does not accept a caller-supplied verified subject or authentication time in
     { subject: 'claimed-subject' },
     { authenticatedAt: metadata.issuedAt },
     { prompt: 'login' },
-  ])
+  ]) {
     expect(
       providerSecurityCommandSchema.safeParse({
         ...metadata,
@@ -112,6 +113,7 @@ it('does not accept a caller-supplied verified subject or authentication time in
         payload: { ...payload, ...extra },
       }).success,
     ).toBe(false);
+  }
 });
 
 it('link, unlink and their ACK recovery keep the session token: no candidate credential is accepted', () => {
@@ -126,10 +128,11 @@ it('link, unlink and their ACK recovery keep the session token: no candidate cre
   for (const [operation, payload] of [
     ['recover', recover],
     ['finalize', finalize],
-  ] as const)
+  ] as const) {
     expect(
       providerSecurityCommandSchema.safeParse({ ...metadata, operation, payload: { ...payload, candidate } }).success,
     ).toBe(false);
+  }
 });
 
 it('provider security takes the web session, never a browser binding or a browser intent', () => {
@@ -138,10 +141,11 @@ it('provider security takes the web session, never a browser binding or a browse
   for (const stale of [
     { ...payload, actor: bindingActor },
     { ...payload, actor: { ...actor, browserBindingToken: token, browserVersion: 7 } },
-  ])
+  ]) {
     expect(providerSecurityCommandSchema.safeParse({ ...metadata, operation: 'intent', payload: stale }).success).toBe(
       false,
     );
+  }
   expect(
     providerSecurityCommandSchema.safeParse({
       ...metadata,

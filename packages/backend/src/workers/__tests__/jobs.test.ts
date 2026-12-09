@@ -165,7 +165,9 @@ describe('durable worker jobs', () => {
       probeHandlerWith(async () => {
         entered();
         await gate;
-        if (throws) throw new Error('old handler failed');
+        if (throws) {
+          throw new Error('old handler failed');
+        }
       }),
       new AbortController().signal,
     );
@@ -225,14 +227,21 @@ describe('durable worker jobs', () => {
     'reconciles %s jobs independently of workers',
     async (state) => {
       const id = await enqueueWorkerProbe(database, boss, role);
-      if (state === 'missing') await boss.deleteJob(queue, id);
-      if (state === 'failed') await owner`UPDATE pgboss.job SET state = 'failed' WHERE name = ${queue} AND id = ${id}`;
-      if (state === 'cancelled') await boss.cancel(queue, id);
-      if (state === 'expired')
+      if (state === 'missing') {
+        await boss.deleteJob(queue, id);
+      }
+      if (state === 'failed') {
+        await owner`UPDATE pgboss.job SET state = 'failed' WHERE name = ${queue} AND id = ${id}`;
+      }
+      if (state === 'cancelled') {
+        await boss.cancel(queue, id);
+      }
+      if (state === 'expired') {
         await database
           .update(backgroundJobRuns)
           .set({ deadlineAt: new Date(0) })
           .where(eq(backgroundJobRuns.id, id));
+      }
       expect(await reconcileBackgroundJobRun(database, id)).toBe(true);
       expect((await run(id)).status).toBe(state === 'cancelled' ? 'cancelled' : 'failed');
     },
@@ -420,7 +429,9 @@ describe('durable worker jobs', () => {
       const password = randomUUID();
       let child: ChildProcess | undefined;
       const stopChild = async () => {
-        if (!child || child.exitCode !== null) return;
+        if (!child || child.exitCode !== null) {
+          return;
+        }
         const running = child;
         const exited = new Promise<void>((resolve) => running.once('exit', () => resolve()));
         running.kill('SIGTERM');
@@ -471,7 +482,9 @@ describe('durable worker jobs', () => {
         const socket = createServer();
         await new Promise<void>((resolve) => socket.listen(0, '127.0.0.1', resolve));
         const address = socket.address();
-        if (!address || typeof address === 'string') throw new Error('Missing test port');
+        if (!address || typeof address === 'string') {
+          throw new Error('Missing test port');
+        }
         await new Promise<void>((resolve) => socket.close(() => resolve()));
         const loginUrl = new URL(process.env.DATABASE_URL!);
         loginUrl.username = roleName;

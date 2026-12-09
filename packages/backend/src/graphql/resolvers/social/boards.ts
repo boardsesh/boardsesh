@@ -326,7 +326,9 @@ export async function requireBoardDeleteAccess(
   executor: BoardEditExecutor = db,
   options: { deletedReceiptReplay?: boolean } = {},
 ): Promise<BoardModerationActorRole> {
-  if (board.ownerId === userId) return 'board_owner';
+  if (board.ownerId === userId) {
+    return 'board_owner';
+  }
   const actorRole = await boardDeleteAuthority(userId, board, executor);
   if (!actorRole) {
     throw new Error('Not authorized to delete this board');
@@ -349,12 +351,18 @@ async function boardDeleteAuthority(
     const gymRole = await viewerGymManagerRole(board.gymId, userId, executor);
     if (gymRole) {
       const probationEndsAt = await gymClaimProbationEndsAt(board.gymId, executor);
-      if (probationEndsAt === null) return gymRole;
-      if (rolesGrantAdmin(await getUserCommunityRoles(userId, executor), null)) return 'global_admin';
+      if (probationEndsAt === null) {
+        return gymRole;
+      }
+      if (rolesGrantAdmin(await getUserCommunityRoles(userId, executor), null)) {
+        return 'global_admin';
+      }
       throw gymClaimProbationError(probationEndsAt);
     }
   }
-  if (rolesGrantAdmin(await getUserCommunityRoles(userId, executor), null)) return 'global_admin';
+  if (rolesGrantAdmin(await getUserCommunityRoles(userId, executor), null)) {
+    return 'global_admin';
+  }
   return null;
 }
 
@@ -367,8 +375,12 @@ function viewerMayDeleteBoard(
   authority: ViewerGymAuthority,
   viewerRoles: readonly CommunityRoleScope[],
 ): boolean {
-  if (board.deletedAt != null) return false;
-  if (board.ownerId === viewerId) return true;
+  if (board.deletedAt != null) {
+    return false;
+  }
+  if (board.ownerId === viewerId) {
+    return true;
+  }
   if (
     board.ownerId === SYSTEM_BOARD_OWNER_ID &&
     board.gymId != null &&
@@ -393,9 +405,15 @@ function viewerMayRemoveBoardFromGym(
   authority: ViewerGymAuthority,
   viewerRoles: readonly CommunityRoleScope[],
 ): boolean {
-  if (board.deletedAt != null || board.gymId == null) return false;
-  if (board.ownerId === viewerId) return true;
-  if (!authority.editableGymIds.has(board.gymId)) return false;
+  if (board.deletedAt != null || board.gymId == null) {
+    return false;
+  }
+  if (board.ownerId === viewerId) {
+    return true;
+  }
+  if (!authority.editableGymIds.has(board.gymId)) {
+    return false;
+  }
   return board.ownerId !== SYSTEM_BOARD_OWNER_ID || rolesGrantAdmin(viewerRoles, null);
 }
 
@@ -423,7 +441,9 @@ async function loadViewerGymRows(
   viewerId: string,
   executor: BoardEditExecutor = db,
 ): Promise<ViewerGymRow[]> {
-  if (gymIds.length === 0) return [];
+  if (gymIds.length === 0) {
+    return [];
+  }
   return executor
     .select({ id: dbSchema.gyms.id, ownerId: dbSchema.gyms.ownerId, memberRole: dbSchema.gymMembers.role })
     .from(dbSchema.gyms)
@@ -451,15 +471,23 @@ async function resolveViewerGymAuthority(
   const liveGymIds = [...new Set(gymRows.map((row) => row.id))];
   for (const row of gymRows) {
     const isOwner = row.ownerId === viewerId;
-    if (isOwner || row.memberRole === 'admin') managedGymIds.add(row.id);
-    if (isOwner || row.memberRole === 'admin' || row.memberRole === 'editor') editableGymIds.add(row.id);
+    if (isOwner || row.memberRole === 'admin') {
+      managedGymIds.add(row.id);
+    }
+    if (isOwner || row.memberRole === 'admin' || row.memberRole === 'editor') {
+      editableGymIds.add(row.id);
+    }
   }
   // One read for every managed gym, only when the viewer manages any.
   const probationGymIds = new Set((await loadGymClaimProbations([...managedGymIds], executor)).keys());
-  if (liveGymIds.length === 0) return { managedGymIds, editableGymIds, probationGymIds };
+  if (liveGymIds.length === 0) {
+    return { managedGymIds, editableGymIds, probationGymIds };
+  }
 
   if (rolesGrantAdminOrLeader([...viewerRoles], null)) {
-    for (const gymId of liveGymIds) editableGymIds.add(gymId);
+    for (const gymId of liveGymIds) {
+      editableGymIds.add(gymId);
+    }
     return { managedGymIds, editableGymIds, probationGymIds };
   }
   const scopedBoardTypes = [
@@ -481,7 +509,9 @@ async function resolveViewerGymAuthority(
         ),
       );
     for (const { gymId } of coveredGyms) {
-      if (gymId != null) editableGymIds.add(gymId);
+      if (gymId != null) {
+        editableGymIds.add(gymId);
+      }
     }
   }
   return { managedGymIds, editableGymIds, probationGymIds };
@@ -511,13 +541,18 @@ export async function canEditBoard(
   board: Pick<typeof dbSchema.userBoards.$inferSelect, 'ownerId' | 'isPublic' | 'boardType' | 'gymId'>,
   executor: BoardEditExecutor = db,
 ): Promise<boolean> {
-  if (board.ownerId === userId) return true;
+  if (board.ownerId === userId) {
+    return true;
+  }
   if (
     boardIsRoleEditable(board) &&
     rolesGrantAdminOrLeader(await getUserCommunityRoles(userId, executor), board.boardType)
-  )
+  ) {
     return true;
-  if (board.gymId != null && (await viewerCanAdminGym(board.gymId, userId, executor))) return true;
+  }
+  if (board.gymId != null && (await viewerCanAdminGym(board.gymId, userId, executor))) {
+    return true;
+  }
   return false;
 }
 
@@ -535,7 +570,9 @@ export async function requireBoardEditAccess(
   board: typeof dbSchema.userBoards.$inferSelect,
   executor: BoardEditExecutor = db,
 ): Promise<void> {
-  if (await canEditBoard(ctx.userId!, board, executor)) return;
+  if (await canEditBoard(ctx.userId!, board, executor)) {
+    return;
+  }
   throw new Error('Not authorized to update this board');
 }
 
@@ -545,7 +582,9 @@ export async function filterEditableBoards(
   userId: string,
 ): Promise<Array<typeof dbSchema.userBoards.$inferSelect>> {
   const nonOwnedBoards = boards.filter((board) => board.ownerId !== userId);
-  if (nonOwnedBoards.length === 0) return boards;
+  if (nonOwnedBoards.length === 0) {
+    return boards;
+  }
   const gymIds = [...new Set(nonOwnedBoards.flatMap((board) => (board.gymId !== null ? [board.gymId] : [])))];
   const [roles, editableGyms] = await Promise.all([
     getUserCommunityRoles(userId),
@@ -611,8 +650,12 @@ function boardPresenceChannelId(board: { id: number }, viewerMayRead: boolean, c
 async function resolveBoardFollowingMerges(
   boardRow: typeof dbSchema.userBoards.$inferSelect,
 ): Promise<typeof dbSchema.userBoards.$inferSelect | null> {
-  if (!boardRow.deletedAt) return boardRow;
-  if (!boardRow.mergedIntoBoardUuid) return null;
+  if (!boardRow.deletedAt) {
+    return boardRow;
+  }
+  if (!boardRow.mergedIntoBoardUuid) {
+    return null;
+  }
   return (await followBoardMergeChain(boardRow.mergedIntoBoardUuid)) ?? null;
 }
 
@@ -836,7 +879,9 @@ export async function enrichBoards(
   const accessUserId = options.accessUserId ?? authenticatedUserId;
   const access = await Promise.all(boards.map(({ board }) => checkAccess('board', board.uuid, accessUserId)));
   boards = boards.filter((_, index) => access[index]);
-  if (boards.length === 0) return [];
+  if (boards.length === 0) {
+    return [];
+  }
 
   const boardIds = boards.map((b) => b.board.id);
   const boardUuids = boards.map((b) => b.board.uuid);
@@ -1360,9 +1405,13 @@ export const socialBoardQueries = {
     // soft-delete (no tombstone) resolves to null, as before.
     const [board] = await db.select().from(dbSchema.userBoards).where(eq(dbSchema.userBoards.uuid, boardUuid)).limit(1);
 
-    if (!board) return null;
+    if (!board) {
+      return null;
+    }
     const canonical = board.deletedAt ? await resolveBoardFollowingMerges(board) : board;
-    if (!canonical) return null;
+    if (!canonical) {
+      return null;
+    }
     const uuidIsLink = !board.deletedAt || board.ownerId === canonical.ownerId;
     const viewerId = ctx.isAuthenticated ? ctx.userId : undefined;
     // Gate before enrichment so a masked read never runs the owner/count/follow
@@ -1372,9 +1421,12 @@ export const socialBoardQueries = {
     // capability whether or not you are signed in, so an UNLISTED wall opens for
     // an anonymous caller too (122 unguessable bits, the same wall
     // `sprayWall(uuid)` hands them), and a PRIVATE wall stays with its owner.
-    if (isSprayBoardType(canonical.boardType) && !(await sprayBoardRowIsReadable(canonical, viewerId, 'capability')))
+    if (isSprayBoardType(canonical.boardType) && !(await sprayBoardRowIsReadable(canonical, viewerId, 'capability'))) {
       return null;
-    if (!(await canAccessBoard(canonical.uuid, viewerId, uuidIsLink ? canonical.uuid : null))) return null;
+    }
+    if (!(await canAccessBoard(canonical.uuid, viewerId, uuidIsLink ? canonical.uuid : null))) {
+      return null;
+    }
     return enrichBoard(canonical, viewerId);
   },
 
@@ -1406,23 +1458,37 @@ export const socialBoardQueries = {
   ) => {
     const viewerId = ctx.isAuthenticated ? ctx.userId : undefined;
     const resolved = await resolveBoardLinkBySlug(slug);
-    if (!resolved) return null;
+    if (!resolved) {
+      return null;
+    }
     const { board: canonical, slugIsLink } = resolved;
     if (isSprayBoardType(canonical.boardType)) {
       if (typeof wallUuid === 'string' && wallUuid === canonical.uuid) {
-        if (!(await sprayBoardRowIsReadable(canonical, viewerId, 'capability'))) return null;
-        if (!(await canAccessResource('board', canonical.uuid, viewerId))) return null;
+        if (!(await sprayBoardRowIsReadable(canonical, viewerId, 'capability'))) {
+          return null;
+        }
+        if (!(await canAccessResource('board', canonical.uuid, viewerId))) {
+          return null;
+        }
         return enrichBoard(canonical, viewerId);
       }
       // A spray wall's slug is derived from the wall's NAME and, unlike a home
       // board's, was never its link: the wall's enumerable rule and the no-link
       // reading, behind the legacy anonymous mask.
-      if (!viewerId && !isRowAnonReadable(canonical)) return null;
-      if (!(await sprayBoardRowIsReadable(canonical, viewerId, 'enumerable'))) return null;
-      if (!(await canAccessResourceWithoutLink('board', canonical.uuid, viewerId))) return null;
+      if (!viewerId && !isRowAnonReadable(canonical)) {
+        return null;
+      }
+      if (!(await sprayBoardRowIsReadable(canonical, viewerId, 'enumerable'))) {
+        return null;
+      }
+      if (!(await canAccessResourceWithoutLink('board', canonical.uuid, viewerId))) {
+        return null;
+      }
       return enrichBoard(canonical, viewerId);
     }
-    if (!(await canAccessBoard(canonical.uuid, viewerId, slugIsLink ? canonical.uuid : null))) return null;
+    if (!(await canAccessBoard(canonical.uuid, viewerId, slugIsLink ? canonical.uuid : null))) {
+      return null;
+    }
     return enrichBoard(canonical, viewerId);
   },
 
@@ -1522,7 +1588,9 @@ export const socialBoardQueries = {
       'serialNumbers',
     );
     const cleaned = validated.serialNumbers.filter((s) => s.length > 0);
-    if (cleaned.length === 0) return [];
+    if (cleaned.length === 0) {
+      return [];
+    }
 
     // A serial identifies a controller only WITHIN a board type — Aurora runs a
     // separate sequence per board app. Without this filter a Tension controller
@@ -1540,7 +1608,9 @@ export const socialBoardQueries = {
       );
 
     // Keep the existing geometry-only fallback for hidden controllers.
-    if (!ctx.isAuthenticated) return projectAnonymousSerialBoards(boards);
+    if (!ctx.isAuthenticated) {
+      return projectAnonymousSerialBoards(boards);
+    }
 
     const enriched = await enrichBoards(
       boards.map((board) => ({ board })),
@@ -1630,7 +1700,9 @@ export const socialBoardQueries = {
     }
     return unique.map((entry) => {
       const matched = rows.flatMap((board) => {
-        if (board.boardType !== entry.boardType || board.serialNumber !== entry.observedSerialNumber) return [];
+        if (board.boardType !== entry.boardType || board.serialNumber !== entry.observedSerialNumber) {
+          return [];
+        }
         const candidate = candidatesByUuid.get(board.uuid);
         return candidate ? [{ candidate, requestCard: requestCards.get(board.uuid) ?? null }] : [];
       });
@@ -1653,7 +1725,9 @@ export const socialBoardQueries = {
 
     const validated = validateInput(SerialNumberLookupSchema, { serialNumbers }, 'serialNumbers');
     const cleaned = validated.serialNumbers.filter((s) => s.length > 0);
-    if (cleaned.length === 0) return [];
+    if (cleaned.length === 0) {
+      return [];
+    }
 
     // requireAuthenticated only checks the isAuthenticated flag; explicitly
     // guard userId so a malformed context can't slip undefined into the query.
@@ -2095,12 +2169,15 @@ async function mutateBoardPreference(
         .where(eq(dbSchema.userBoards.uuid, boardUuid))
         .for('share')
         .limit(1);
-      if (board?.mergedIntoBoardUuid)
+      if (board?.mergedIntoBoardUuid) {
         throw new GraphQLError('This board was merged. Refresh your boards before changing this preference.', {
           extensions: { code: 'CONFLICT' },
         });
+      }
       if (!board || (requireActive && board.deletedAt)) {
-        if (requireActive) throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+        if (requireActive) {
+          throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
+        }
         return true;
       }
       await work(transaction, board.uuid);
@@ -2151,7 +2228,9 @@ function changedBoardFields(input: Record<string, unknown>, before: typeof dbSch
   const previousValues: Record<string, unknown> = { ...before };
   return Object.entries(input)
     .filter(([field, value]) => {
-      if (value === undefined || BOARD_EDIT_CONTROL_KEYS.has(field)) return false;
+      if (value === undefined || BOARD_EDIT_CONTROL_KEYS.has(field)) {
+        return false;
+      }
       const previous = previousValues[field];
       if (field === 'setIds' && typeof value === 'string' && typeof previous === 'string') {
         return normaliseSetIds(value) !== normaliseSetIds(previous);
@@ -2170,7 +2249,9 @@ export async function updateBoardRecord(
   audit?: { reason: string; details?: BoardModerationEventDetails },
 ): Promise<typeof dbSchema.userBoards.$inferSelect> {
   requireAuthenticated(ctx);
-  if (access === 'admin') await requireAdmin(ctx);
+  if (access === 'admin') {
+    await requireAdmin(ctx);
+  }
   await applyRateLimit(ctx, 20, access === 'admin' ? 'adminUpdateBoard' : 'updateBoard');
 
   const validatedInput = validateInput(UpdateBoardInputSchema, input, 'input');
@@ -2240,11 +2321,21 @@ export async function updateBoardRecord(
     syncFrozenAt: new Date(),
   };
 
-  if (validatedInput.name !== undefined) updateValues.name = validatedInput.name;
-  if (validatedInput.description !== undefined) updateValues.description = validatedInput.description;
-  if (validatedInput.locationName !== undefined) updateValues.locationName = validatedInput.locationName;
-  if (validatedInput.latitude !== undefined) updateValues.latitude = validatedInput.latitude;
-  if (validatedInput.longitude !== undefined) updateValues.longitude = validatedInput.longitude;
+  if (validatedInput.name !== undefined) {
+    updateValues.name = validatedInput.name;
+  }
+  if (validatedInput.description !== undefined) {
+    updateValues.description = validatedInput.description;
+  }
+  if (validatedInput.locationName !== undefined) {
+    updateValues.locationName = validatedInput.locationName;
+  }
+  if (validatedInput.latitude !== undefined) {
+    updateValues.latitude = validatedInput.latitude;
+  }
+  if (validatedInput.longitude !== undefined) {
+    updateValues.longitude = validatedInput.longitude;
+  }
   // A spray wall's visibility is not an ordinary board flag: flipping it public
   // copies the wall photo into the world-readable bucket, and flipping it back
   // deletes that copy and retracts the climbs already fanned out to feeds
@@ -2291,23 +2382,49 @@ export async function updateBoardRecord(
     });
   }
 
-  if (validatedInput.isPublic !== undefined) updateValues.isPublic = validatedInput.isPublic;
-  if (validatedInput.isUnlisted !== undefined) updateValues.isUnlisted = validatedInput.isUnlisted;
-  if (validatedInput.hideLocation !== undefined) updateValues.hideLocation = validatedInput.hideLocation;
-  if (validatedInput.isOwned !== undefined) updateValues.isOwned = validatedInput.isOwned;
-  if (validatedInput.angle !== undefined) updateValues.angle = validatedInput.angle;
-  if (validatedInput.isAngleAdjustable !== undefined) updateValues.isAngleAdjustable = validatedInput.isAngleAdjustable;
-  if (validatedInput.hasLeds !== undefined) updateValues.hasLeds = validatedInput.hasLeds;
+  if (validatedInput.isPublic !== undefined) {
+    updateValues.isPublic = validatedInput.isPublic;
+  }
+  if (validatedInput.isUnlisted !== undefined) {
+    updateValues.isUnlisted = validatedInput.isUnlisted;
+  }
+  if (validatedInput.hideLocation !== undefined) {
+    updateValues.hideLocation = validatedInput.hideLocation;
+  }
+  if (validatedInput.isOwned !== undefined) {
+    updateValues.isOwned = validatedInput.isOwned;
+  }
+  if (validatedInput.angle !== undefined) {
+    updateValues.angle = validatedInput.angle;
+  }
+  if (validatedInput.isAngleAdjustable !== undefined) {
+    updateValues.isAngleAdjustable = validatedInput.isAngleAdjustable;
+  }
+  if (validatedInput.hasLeds !== undefined) {
+    updateValues.hasLeds = validatedInput.hasLeds;
+  }
   // Not a spray-wall hardware lie like `hasLeds`: a laser projector lights a
   // photographed wall as well as a catalogue board, so a wall may carry it.
-  if (validatedInput.litByWallDevice !== undefined) updateValues.litByWallDevice = validatedInput.litByWallDevice;
-  if (validatedInput.serialNumber !== undefined) updateValues.serialNumber = validatedInput.serialNumber;
-  if (validatedInput.timerName !== undefined) updateValues.timerName = validatedInput.timerName;
+  if (validatedInput.litByWallDevice !== undefined) {
+    updateValues.litByWallDevice = validatedInput.litByWallDevice;
+  }
+  if (validatedInput.serialNumber !== undefined) {
+    updateValues.serialNumber = validatedInput.serialNumber;
+  }
+  if (validatedInput.timerName !== undefined) {
+    updateValues.timerName = validatedInput.timerName;
+  }
 
   if (hasConfigChange) {
-    if (validatedInput.layoutId !== undefined) updateValues.layoutId = validatedInput.layoutId;
-    if (validatedInput.sizeId !== undefined) updateValues.sizeId = validatedInput.sizeId;
-    if (validatedInput.setIds !== undefined) updateValues.setIds = validatedInput.setIds;
+    if (validatedInput.layoutId !== undefined) {
+      updateValues.layoutId = validatedInput.layoutId;
+    }
+    if (validatedInput.sizeId !== undefined) {
+      updateValues.sizeId = validatedInput.sizeId;
+    }
+    if (validatedInput.setIds !== undefined) {
+      updateValues.setIds = validatedInput.setIds;
+    }
   }
 
   // Handle slug update
@@ -2398,7 +2515,9 @@ export async function updateBoardRecord(
       }
 
       if (access === 'admin') {
-        if (lockedBoard.deletedAt || lockedBoard.mergedIntoBoardUuid) throw new Error('Board not found');
+        if (lockedBoard.deletedAt || lockedBoard.mergedIntoBoardUuid) {
+          throw new Error('Board not found');
+        }
         assertAdminBoardFields(validatedInput, lockedBoard, userId);
       } else if (lockedBoard.ownerId !== userId && !(await canAccessResource('board', board.uuid, userId))) {
         throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
@@ -2452,8 +2571,9 @@ export async function updateBoardRecord(
             );
             // A non-owner may not learn a private sibling's identity through an
             // edit error. Ownership is the locked value, just like the probe.
-            if (existing)
+            if (existing) {
               throw duplicateBoardConfigError(existing, { includeIdentity: lockedBoard.ownerId === userId });
+            }
           }
         }
       }
@@ -2504,7 +2624,9 @@ export async function updateBoardRecord(
             // the policy and its legacy projection consistent after revocation.
             updateValues.isPublic = audience === 'public';
             updateValues.isUnlisted = audience === 'unlisted';
-            if (audience !== policy.audience) privacyUpdates.audience = audience;
+            if (audience !== policy.audience) {
+              privacyUpdates.audience = audience;
+            }
           }
         }
         if (policy && validatedInput.hideLocation !== undefined) {
@@ -2514,7 +2636,9 @@ export async function updateBoardRecord(
             lockedBoard.hideLocation,
           );
           updateValues.hideLocation = locationAudience !== 'public';
-          if (locationAudience !== policy.locationAudience) privacyUpdates.locationAudience = locationAudience;
+          if (locationAudience !== policy.locationAudience) {
+            privacyUpdates.locationAudience = locationAudience;
+          }
         }
         // Read the audience the way the read gates do. System-owned boards
         // stay anon-readable whatever their flags say.
@@ -2534,8 +2658,9 @@ export async function updateBoardRecord(
           (updateValues.isUnlisted !== undefined && updateValues.isUnlisted !== lockedBoard.isUnlisted) ||
           (updateValues.hideLocation !== undefined && updateValues.hideLocation !== lockedBoard.hideLocation) ||
           Object.keys(privacyUpdates).length > 0;
-        if (changesPrivacy && lockedBoard.ownerId !== userId)
+        if (changesPrivacy && lockedBoard.ownerId !== userId) {
           throw new GraphQLError('Only the owner can change board privacy', { extensions: { code: 'FORBIDDEN' } });
+        }
         if (Object.keys(privacyUpdates).length > 0) {
           await tx
             .update(dbSchema.resourcePrivacy)
@@ -2989,7 +3114,9 @@ export const socialBoardMutations = {
           // The resolver just picked this gym as live. Gone a moment later means
           // it was deleted or merged in between; fail rather than create without
           // the check the client asked for.
-          if (!attachedGym) throw new Error('The gym for this board changed while it was being added. Try again.');
+          if (!attachedGym) {
+            throw new Error('The gym for this board changed while it was being added. Try again.');
+          }
           wallCheckScope = await collectWallScope({ kind: 'gym', gym: attachedGym });
         }
       } else if (resolution.action === 'mint') {
@@ -3078,7 +3205,9 @@ export const socialBoardMutations = {
             .insert(dbSchema.userBoards)
             .values({ ...boardValues, gymId: linkedGymId })
             .returning();
-          if (hasPrivacyInput) await tx.insert(dbSchema.resourcePrivacy).values(privacyValues);
+          if (hasPrivacyInput) {
+            await tx.insert(dbSchema.resourcePrivacy).values(privacyValues);
+          }
           return insertedBoard;
         });
       } catch (error) {
@@ -3129,7 +3258,9 @@ export const socialBoardMutations = {
             .values({ ...boardValues, gymId: newGym.id })
             .returning();
 
-          if (hasPrivacyInput) await tx.insert(dbSchema.resourcePrivacy).values(privacyValues);
+          if (hasPrivacyInput) {
+            await tx.insert(dbSchema.resourcePrivacy).values(privacyValues);
+          }
           return { newGym, newBoard };
         });
         mintedGymId = result.newGym.id;
@@ -3139,13 +3270,17 @@ export const socialBoardMutations = {
         // The serial guard is a product decision, not an auto-gym failure. Never
         // swallow it and retry the insert below — that fallback would create the
         // very cross-owner duplicate the guard just refused.
-        if (error instanceof GraphQLError && error.extensions.code === 'BOARD_SERIAL_EXISTS') throw error;
+        if (error instanceof GraphQLError && error.extensions.code === 'BOARD_SERIAL_EXISTS') {
+          throw error;
+        }
         // Likewise ANY failure of the existing-wall recheck the client asked for:
         // its refusal, and equally a lookup or lock that failed. The fallback
         // inserts the board with no gym, so it never runs the check; falling back
         // would create the board unchecked. The fallback is for gym creation
         // failing, nothing else.
-        if (wallRecheckFailed) throw error;
+        if (wallRecheckFailed) {
+          throw error;
+        }
         // The gym couldn't be minted; still create the board, unlinked, rather
         // than failing the whole create.
         logger.error('Auto-gym creation failed, creating board without gym:', error);
@@ -3247,7 +3382,9 @@ export const socialBoardMutations = {
           .where(and(eq(dbSchema.userBoards.id, board.id), isNull(dbSchema.userBoards.deletedAt)))
           .limit(1)
           .for('update');
-        if (!currentBoard) throw new Error('Board not found');
+        if (!currentBoard) {
+          throw new Error('Board not found');
+        }
         const actorRole = await requireBoardDeleteAccess(userId, currentBoard, tx);
         retractPreview = await canAccessResource('board', boardUuid, null, tx);
 

@@ -124,8 +124,12 @@ export function useUserPlaylists({
 
   const fetchPage = useCallback(
     async (page: number, isInitial: boolean): Promise<void> => {
-      if (!token) return;
-      if (isFetchingRef.current) return;
+      if (!token) {
+        return;
+      }
+      if (isFetchingRef.current) {
+        return;
+      }
       isFetchingRef.current = true;
 
       if (isInitial) {
@@ -145,12 +149,16 @@ export function useUserPlaylists({
         );
         // A refresh supersedes this page. Keep the old library until page 0
         // replaces it, rather than appending a page from a different order.
-        if (currentFetchPageRef.current !== fetchPage || queuedRefreshRef.current) return;
+        if (currentFetchPageRef.current !== fetchPage || queuedRefreshRef.current) {
+          return;
+        }
         const { playlists: newPlaylists, totalCount: nextTotal, hasMore: more } = response.allUserPlaylists;
 
         setPlaylists((prev) => (isInitial ? newPlaylists : [...prev, ...newPlaylists]));
         setTotalCount(nextTotal);
-        if (isInitial) setOtherBoardsCount(response.allUserPlaylists.otherBoardsCount ?? null);
+        if (isInitial) {
+          setOtherBoardsCount(response.allUserPlaylists.otherBoardsCount ?? null);
+        }
         setHasMore(more);
         hasMoreRef.current = more;
         pageRef.current = page + 1;
@@ -158,7 +166,9 @@ export function useUserPlaylists({
         setHasError(false);
         setHasLoadMoreError(false);
       } catch (err: unknown) {
-        if (currentFetchPageRef.current !== fetchPage || queuedRefreshRef.current) return;
+        if (currentFetchPageRef.current !== fetchPage || queuedRefreshRef.current) {
+          return;
+        }
         console.error('Failed to fetch user playlists:', err);
         if (isInitial) {
           setHasError(true);
@@ -191,7 +201,9 @@ export function useUserPlaylists({
   const refetch = useCallback(() => {
     const refresh = () => {
       // The token or board may have changed while the previous page settled.
-      if (currentFetchPageRef.current !== fetchPage) return;
+      if (currentFetchPageRef.current !== fetchPage) {
+        return;
+      }
       pageRef.current = 0;
       void fetchPage(0, true);
     };
@@ -245,7 +257,9 @@ export function useUserPlaylists({
   // re-arm pagination, and re-fetch the page that failed (pageRef wasn't
   // advanced on failure). Draining then resumes on its own.
   const retryLoadMore = useCallback(() => {
-    if (isFetchingRef.current) return;
+    if (isFetchingRef.current) {
+      return;
+    }
     loadMoreFailCountRef.current = 0;
     setHasLoadMoreError(false);
     setHasMore(true);

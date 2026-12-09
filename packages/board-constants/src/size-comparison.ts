@@ -43,7 +43,9 @@ export function getSizeFullnessTiers(boardName: BoardName, targetSizeId: number)
   const narrowerSameHeightSizeIds: number[] = [];
 
   for (const size of Object.values(sizes)) {
-    if (size.id === target.id || size.productId !== target.productId || !hasProductSizeEdges(size)) continue;
+    if (size.id === target.id || size.productId !== target.productId || !hasProductSizeEdges(size)) {
+      continue;
+    }
     const height = sizeHeight(size);
     if (height < targetHeight) {
       shorterSizeIds.push(size.id);
@@ -69,7 +71,9 @@ export function getSizeFullnessTiers(boardName: BoardName, targetSizeId: number)
  */
 export function getSizeRank(boardName: BoardName, sizeId: number): number {
   const size = PRODUCT_SIZES[boardName]?.[sizeId];
-  if (!size || !hasProductSizeEdges(size)) return -1;
+  if (!size || !hasProductSizeEdges(size)) {
+    return -1;
+  }
   return sizeHeight(size) * 100000 + sizeWidth(size);
 }
 
@@ -84,7 +88,11 @@ export const FULLNESS_SHORTER = 0.3;
  */
 export function fullnessFactor(compatibleSizeIds: readonly number[], tiers: SizeFullnessTiers): number {
   const compatible = new Set(compatibleSizeIds);
-  if (tiers.shorterSizeIds.some((id) => compatible.has(id))) return FULLNESS_SHORTER;
-  if (tiers.narrowerSameHeightSizeIds.some((id) => compatible.has(id))) return FULLNESS_NARROWER;
+  if (tiers.shorterSizeIds.some((id) => compatible.has(id))) {
+    return FULLNESS_SHORTER;
+  }
+  if (tiers.narrowerSameHeightSizeIds.some((id) => compatible.has(id))) {
+    return FULLNESS_NARROWER;
+  }
   return FULLNESS_FULL;
 }

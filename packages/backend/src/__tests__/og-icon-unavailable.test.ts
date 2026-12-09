@@ -45,7 +45,9 @@ async function textColumnDifference(first: Buffer, second: Buffer): Promise<numb
     [first, second].map((buffer) => sharp(buffer).extract(region).raw().toBuffer()),
   );
   let total = 0;
-  for (let index = 0; index < firstPixels.length; index++) total += Math.abs(firstPixels[index] - secondPixels[index]);
+  for (let index = 0; index < firstPixels.length; index++) {
+    total += Math.abs(firstPixels[index] - secondPixels[index]);
+  }
   return total / firstPixels.length;
 }
 

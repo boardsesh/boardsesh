@@ -121,7 +121,9 @@ async function readAll(
   let current = cursor;
   for (;;) {
     const page = await readLogbookFeedPage(db, { userId, cursor: current, limit: 100 });
-    if (page.status !== 'ok') throw new Error(`Feed expired: ${page.reason}`);
+    if (page.status !== 'ok') {
+      throw new Error(`Feed expired: ${page.reason}`);
+    }
     for (const entry of page.entries) {
       if (entry.type === 'tick') {
         deleted.delete(entry.tick.uuid);
@@ -132,7 +134,9 @@ async function readAll(
       }
     }
     current = { generation: page.generation, ...page.next };
-    if (!page.hasMore) break;
+    if (!page.hasMore) {
+      break;
+    }
   }
   return { cursor: current, ticks: [...ticks.values()], deleted: [...deleted] };
 }
@@ -151,8 +155,12 @@ async function waitForWritesToSettle(): Promise<void> {
     const [snapshot] = (await db.execute(
       sql`SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS horizon`,
     )) as unknown as Array<{ horizon: string }>;
-    if (BigInt(snapshot.horizon) > BigInt(fence.txid)) return;
-    if (Date.now() > deadline) throw new Error(`Horizon stuck at ${snapshot.horizon}, waiting for ${fence.txid}`);
+    if (BigInt(snapshot.horizon) > BigInt(fence.txid)) {
+      return;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Horizon stuck at ${snapshot.horizon}, waiting for ${fence.txid}`);
+    }
     await delay(25);
   }
 }
@@ -406,7 +414,9 @@ describe('aurora twin fan-out', { timeout: 90_000 }, () => {
     await waitForWritesToSettle();
 
     const page = await readLogbookFeedPage(db, { userId: CLIMBER_A, cursor: await currentFeedCursor(), limit: 50 });
-    if (page.status !== 'ok') throw new Error('expired');
+    if (page.status !== 'ok') {
+      throw new Error('expired');
+    }
     expect(page.entries.map((entry) => (entry.type === 'tick' ? entry.tick.uuid : entry.id))).toEqual([
       'tick-middle',
       firstRow,
@@ -502,7 +512,9 @@ describe('feed read', { timeout: 90_000 }, () => {
     const cursor = await currentFeedCursor();
 
     const firstPage = await readLogbookFeedPage(db, { userId: CLIMBER_A, cursor, limit: 2 });
-    if (firstPage.status !== 'ok') throw new Error('expired');
+    if (firstPage.status !== 'ok') {
+      throw new Error('expired');
+    }
     expect(firstPage.hasMore).toBe(true);
     expect(firstPage.entries.map((entry) => (entry.type === 'tick' ? entry.tick.uuid : entry.id))).toEqual([
       first,
@@ -514,7 +526,9 @@ describe('feed read', { timeout: 90_000 }, () => {
       cursor: { generation: firstPage.generation, ...firstPage.next },
       limit: 2,
     });
-    if (lastPage.status !== 'ok') throw new Error('expired');
+    if (lastPage.status !== 'ok') {
+      throw new Error('expired');
+    }
     expect(lastPage.hasMore).toBe(false);
     expect(lastPage.next).toEqual({ txid: lastPage.horizon, seq: '0' });
     expect(lastPage.entries.map((entry) => (entry.type === 'tick' ? entry.tick.uuid : entry.id))).toEqual([third]);
@@ -602,7 +616,9 @@ async function drainUntilHorizonPasses(
   const deadline = Date.now() + 60_000;
   for (;;) {
     const page = await readLogbookFeedPage(db, { userId, cursor: current, limit: 200 });
-    if (page.status !== 'ok') throw new Error(`Feed expired: ${page.reason}`);
+    if (page.status !== 'ok') {
+      throw new Error(`Feed expired: ${page.reason}`);
+    }
     for (const entry of page.entries) {
       if (entry.type === 'tick') {
         deleted.delete(entry.tick.uuid);
@@ -614,9 +630,15 @@ async function drainUntilHorizonPasses(
     }
     current = { generation: page.generation, ...page.next };
     const horizonPassedFence = BigInt(page.horizon) > BigInt(fenceTxid);
-    if (!page.hasMore && horizonPassedFence) break;
-    if (Date.now() > deadline) throw new Error(`Horizon stuck below ${fenceTxid} at ${page.horizon}`);
-    if (!page.hasMore) await delay(25);
+    if (!page.hasMore && horizonPassedFence) {
+      break;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Horizon stuck below ${fenceTxid} at ${page.horizon}`);
+    }
+    if (!page.hasMore) {
+      await delay(25);
+    }
   }
   return { cursor: current, ticks, deleted };
 }
@@ -719,7 +741,9 @@ describe('concurrent transactions', { timeout: 120_000 }, () => {
       let beforeMerge = await readAll(CLIMBER_A, await currentFeedCursor());
       const readDeadline = Date.now() + 20_000;
       while (!beforeMerge.ticks.some((tick) => tick.uuid === racingTick)) {
-        if (Date.now() > readDeadline) throw new Error('Horizon held back; the tick was never served');
+        if (Date.now() > readDeadline) {
+          throw new Error('Horizon held back; the tick was never served');
+        }
         await delay(25);
         beforeMerge = await readAll(CLIMBER_A, await currentFeedCursor());
       }
@@ -834,12 +858,16 @@ describe('randomized concurrent writers', () => {
           }
         });
       });
-      for (const uuid of uuids) liveTicks.set(uuid, { uuid, userId });
+      for (const uuid of uuids) {
+        liveTicks.set(uuid, { uuid, userId });
+      }
     };
 
     const deleteRandomTick = async (): Promise<void> => {
       const ticks = [...liveTicks.values()];
-      if (ticks.length === 0) return;
+      if (ticks.length === 0) {
+        return;
+      }
       const target = randomElement(random, ticks);
       liveTicks.delete(target.uuid);
       await nextWriter().begin(async (transaction) => {
@@ -850,7 +878,9 @@ describe('randomized concurrent writers', () => {
 
     const editRandomTick = async (): Promise<void> => {
       const ticks = [...liveTicks.values()];
-      if (ticks.length === 0) return;
+      if (ticks.length === 0) {
+        return;
+      }
       const target = randomElement(random, ticks);
       const comment = `edit-${randomInt(random, 1000)}`;
       await nextWriter().begin(async (transaction) => {
@@ -862,7 +892,9 @@ describe('randomized concurrent writers', () => {
     const mergeRandomClimb = (): Promise<unknown> => {
       const aliasUuid = randomElement(random, climbs);
       const canonicalUuid = randomElement(random, climbs);
-      if (aliasUuid === canonicalUuid) return Promise.resolve();
+      if (aliasUuid === canonicalUuid) {
+        return Promise.resolve();
+      }
       // A merge overlapping a tick on its own climb is the narrow race the
       // deferred fan-out closes to its commit gap (covered by the interleaved
       // test). Here a merge never overlaps its own climb, so that window can't
@@ -889,12 +921,19 @@ describe('randomized concurrent writers', () => {
     for (let index = 0; index < 90; index += 1) {
       const userId = randomElement(random, climbers);
       const roll = random();
-      if (roll < 0.35) operations.push(() => insertNative(userId));
-      else if (roll < 0.5) operations.push(() => insertTwinPair(userId));
-      else if (roll < 0.7) operations.push(editRandomTick);
-      else if (roll < 0.85) operations.push(deleteRandomTick);
-      else if (roll < 0.95) operations.push(mergeRandomClimb);
-      else operations.push(unmergeRandomClimb);
+      if (roll < 0.35) {
+        operations.push(() => insertNative(userId));
+      } else if (roll < 0.5) {
+        operations.push(() => insertTwinPair(userId));
+      } else if (roll < 0.7) {
+        operations.push(editRandomTick);
+      } else if (roll < 0.85) {
+        operations.push(deleteRandomTick);
+      } else if (roll < 0.95) {
+        operations.push(mergeRandomClimb);
+      } else {
+        operations.push(unmergeRandomClimb);
+      }
     }
 
     const copies = new Map<string, Map<string, LogbookFeedTick>>();
@@ -909,11 +948,16 @@ describe('randomized concurrent writers', () => {
       while (!writersDone) {
         for (const userId of climbers) {
           const page = await readLogbookFeedPage(db, { userId, cursor: cursors.get(userId)!, limit: 50 });
-          if (page.status !== 'ok') throw new Error(`Feed expired: ${page.reason}`);
+          if (page.status !== 'ok') {
+            throw new Error(`Feed expired: ${page.reason}`);
+          }
           const copy = copies.get(userId)!;
           for (const entry of page.entries) {
-            if (entry.type === 'tick') copy.set(entry.tick.uuid, entry.tick);
-            else copy.delete(entry.id);
+            if (entry.type === 'tick') {
+              copy.set(entry.tick.uuid, entry.tick);
+            } else {
+              copy.delete(entry.id);
+            }
           }
           cursors.set(userId, { generation: page.generation, ...page.next });
         }
@@ -926,7 +970,9 @@ describe('randomized concurrent writers', () => {
     const workers = Array.from({ length: 4 }, async () => {
       for (;;) {
         const operation = queue.shift();
-        if (!operation) return;
+        if (!operation) {
+          return;
+        }
         await operation();
       }
     });
@@ -941,8 +987,12 @@ describe('randomized concurrent writers', () => {
     for (const userId of climbers) {
       const drained = await drainUntilHorizonPasses(userId, cursors.get(userId)!, fence);
       const copy = copies.get(userId)!;
-      for (const tickUuid of drained.deleted) copy.delete(tickUuid);
-      for (const [tickUuid, tick] of drained.ticks) copy.set(tickUuid, tick);
+      for (const tickUuid of drained.deleted) {
+        copy.delete(tickUuid);
+      }
+      for (const [tickUuid, tick] of drained.ticks) {
+        copy.set(tickUuid, tick);
+      }
 
       const expected = await publicLogbookView(userId);
       const actual = [...copy.values()].sort(byUuid);

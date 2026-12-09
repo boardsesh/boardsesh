@@ -27,7 +27,9 @@ export async function readCredentials(directory: string): Promise<Credentials | 
     try {
       return await readCredentialSnapshot(directory);
     } catch (error) {
-      if (!(error instanceof McpError) || error.code !== 'credentials_changed' || attempt === 2) throw error;
+      if (!(error instanceof McpError) || error.code !== 'credentials_changed' || attempt === 2) {
+        throw error;
+      }
     }
   }
   throw new McpError('credentials_changed', 'Credentials changed while being opened. Retry the operation.');
@@ -36,10 +38,14 @@ export async function readCredentials(directory: string): Promise<Credentials | 
 async function readCredentialSnapshot(directory: string): Promise<Credentials | undefined> {
   const filename = join(directory, 'credentials.json');
   const attributes = await lstat(filename).catch((error: unknown) => {
-    if (isMissing(error)) return undefined;
+    if (isMissing(error)) {
+      return undefined;
+    }
     throw error;
   });
-  if (!attributes) return undefined;
+  if (!attributes) {
+    return undefined;
+  }
   const assertSafe = (entry: typeof attributes) => {
     if (
       !entry.isFile() ||
@@ -65,10 +71,14 @@ async function readCredentialSnapshot(directory: string): Promise<Credentials | 
     }
     const parsed: unknown = JSON.parse(await handle.readFile('utf8'));
     const result = CredentialsSchema.safeParse(parsed);
-    if (!result.success) throw new Error('Invalid credential shape');
+    if (!result.success) {
+      throw new Error('Invalid credential shape');
+    }
     return result.data;
   } catch (error) {
-    if (error instanceof McpError) throw error;
+    if (error instanceof McpError) {
+      throw error;
+    }
     throw new McpError('invalid_credentials', 'Saved credentials are invalid. Run boardsesh-mcp login again.');
   } finally {
     await handle.close();
@@ -78,7 +88,9 @@ async function readCredentialSnapshot(directory: string): Promise<Credentials | 
 export async function writeCredentials(directory: string, credentials: Credentials, guard: ProfileLock): Promise<void> {
   guard.assertHeld();
   const temporary = join(directory, `.credentials-${randomUUID()}.json`);
-  if (process.platform === 'win32') await createPrivateWindowsFile(temporary);
+  if (process.platform === 'win32') {
+    await createPrivateWindowsFile(temporary);
+  }
   const handle = await open(temporary, process.platform === 'win32' ? 'r+' : 'wx', 0o600);
   try {
     await handle.writeFile(JSON.stringify(CredentialsSchema.parse(credentials)));

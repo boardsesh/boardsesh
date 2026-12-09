@@ -84,8 +84,9 @@ describe('public climb related content', () => {
   });
 
   it('allows weekly or monthly freshness only, rejecting invalid TTL settings safely', () => {
-    for (const invalid of [undefined, '', 'NaN', '-1', '999999', 'Infinity', '7.5'])
+    for (const invalid of [undefined, '', 'NaN', '-1', '999999', 'Infinity', '7.5']) {
       expect(publicRelatedCacheTtlSeconds(invalid)).toBe(604800);
+    }
     expect(publicRelatedCacheTtlSeconds('7')).toBe(604800);
     expect(publicRelatedCacheTtlSeconds('30')).toBe(2592000);
   });
@@ -110,8 +111,9 @@ describe('public climb related content', () => {
       { angle: 30 },
       { minGrade: 13 },
       { maxGrade: 19 },
-    ])
+    ]) {
       expect(publicRelatedNearbyCacheKey({ ...nearbyInput, ...changed })).not.toBe(key);
+    }
   });
 
   it('shares cached IDs across service instances while hydrating current visibility every time', async () => {
@@ -279,7 +281,9 @@ describe('public climb related content', () => {
     const { service, dependencies } = setup({
       buildSnapshot: vi.fn(async () => EMPTY_SNAPSHOT),
       readCache: vi.fn(async (key) => {
-        if (key.includes(':nearby:')) throw new Error('Redis unavailable');
+        if (key.includes(':nearby:')) {
+          throw new Error('Redis unavailable');
+        }
         return EMPTY_SNAPSHOT;
       }),
     });

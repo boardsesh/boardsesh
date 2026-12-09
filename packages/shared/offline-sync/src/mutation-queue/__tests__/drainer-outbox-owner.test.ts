@@ -38,7 +38,9 @@ const queryClient: QueryInvalidator = { invalidateQueries: vi.fn() };
 
 const graphqlFetch = (async (_query: string, variables?: Record<string, unknown>) => {
   const input = variables?.input as { uuid?: string } | undefined;
-  if (input?.uuid) sentTicks.push(input.uuid);
+  if (input?.uuid) {
+    sentTicks.push(input.uuid);
+  }
   return { saveTick: { uuid: input?.uuid } };
 }) as GraphQLFetch;
 

@@ -24,7 +24,9 @@ export function estimateHoldDifficulty(
 ): Map<number, HoldDifficulty> {
   const { lambda, iterations, minSamples } = { ...DEFAULT_RIDGE_OPTIONS, ...options };
   const result = new Map<number, HoldDifficulty>();
-  if (climbs.length === 0) return result;
+  if (climbs.length === 0) {
+    return result;
+  }
 
   // Namespaced feature ids so a placement used as both hand and foot gets two
   // independent coefficients: `${placementId}` (hand) vs `-1 - placementId` (foot).
@@ -58,27 +60,37 @@ export function estimateHoldDifficulty(
     const seen = new Set<number>();
     for (const placementId of climb.handPlacementIds) {
       const feature = handKey(placementId);
-      if (seen.has(feature)) continue;
+      if (seen.has(feature)) {
+        continue;
+      }
       seen.add(feature);
       pushFeatureClimb(feature, climbIndex, weight);
     }
     for (const placementId of climb.footPlacementIds) {
       const feature = footKey(placementId);
-      if (seen.has(feature)) continue;
+      if (seen.has(feature)) {
+        continue;
+      }
       seen.add(feature);
       pushFeatureClimb(feature, climbIndex, weight);
     }
   }
 
-  if (totalWeight === 0) return result;
+  if (totalWeight === 0) {
+    return result;
+  }
 
   const coefficient = new Map<number, number>();
-  for (const feature of featureClimbs.keys()) coefficient.set(feature, 0);
+  for (const feature of featureClimbs.keys()) {
+    coefficient.set(feature, 0);
+  }
 
   // pred_c = μ + Σ current coefficients touching c. Maintained incrementally.
   let intercept = weightedLabelSum / totalWeight;
   const prediction = new Float64Array(climbs.length);
-  for (let climbIndex = 0; climbIndex < climbs.length; climbIndex++) prediction[climbIndex] = intercept;
+  for (let climbIndex = 0; climbIndex < climbs.length; climbIndex++) {
+    prediction[climbIndex] = intercept;
+  }
 
   const weightOf = (climbIndex: number): number => (climbs[climbIndex].weight > 0 ? climbs[climbIndex].weight : 0);
 
@@ -91,7 +103,9 @@ export function estimateHoldDifficulty(
     const interceptDelta = weightedResidual / totalWeight;
     if (interceptDelta !== 0) {
       intercept += interceptDelta;
-      for (let climbIndex = 0; climbIndex < climbs.length; climbIndex++) prediction[climbIndex] += interceptDelta;
+      for (let climbIndex = 0; climbIndex < climbs.length; climbIndex++) {
+        prediction[climbIndex] += interceptDelta;
+      }
     }
 
     // One Gauss–Seidel sweep over every feature.
@@ -109,7 +123,9 @@ export function estimateHoldDifficulty(
       const delta = updated - current;
       if (delta !== 0) {
         coefficient.set(feature, updated);
-        for (const climbIndex of climbList) prediction[climbIndex] += delta;
+        for (const climbIndex of climbList) {
+          prediction[climbIndex] += delta;
+        }
       }
     }
   }
@@ -142,18 +158,30 @@ export function estimateHoldDifficulty(
  */
 export function makeQuintileScaler(values: readonly number[]): (value: number) => number {
   const sorted = [...values].filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
-  if (sorted.length === 0) return () => 3;
+  if (sorted.length === 0) {
+    return () => 3;
+  }
   const cut = (fraction: number): number => sorted[Math.min(sorted.length - 1, Math.floor(fraction * sorted.length))];
   const q20 = cut(0.2);
   const q40 = cut(0.4);
   const q60 = cut(0.6);
   const q80 = cut(0.8);
   return (value: number): number => {
-    if (!Number.isFinite(value)) return 3;
-    if (value <= q20) return 1;
-    if (value <= q40) return 2;
-    if (value <= q60) return 3;
-    if (value <= q80) return 4;
+    if (!Number.isFinite(value)) {
+      return 3;
+    }
+    if (value <= q20) {
+      return 1;
+    }
+    if (value <= q40) {
+      return 2;
+    }
+    if (value <= q60) {
+      return 3;
+    }
+    if (value <= q80) {
+      return 4;
+    }
     return 5;
   };
 }

@@ -83,7 +83,9 @@ const NEIGHBOUR_HUE_STEP = MONOGRAM_HUES.length / 2;
  * round the ring when the two match. Pass `null` for the first item in a row.
  */
 export function distinctMonogramHueIndex(hueIndex: number, previousHueIndex: number | null | undefined): number {
-  if (hueIndex !== previousHueIndex) return hueIndex;
+  if (hueIndex !== previousHueIndex) {
+    return hueIndex;
+  }
   return (hueIndex + NEIGHBOUR_HUE_STEP) % MONOGRAM_HUES.length;
 }
 
@@ -113,7 +115,9 @@ const CAMEL_CASE_BOUNDARY = /([a-z0-9])([A-Z])/g;
  */
 function canStartMonogram(character: string): boolean {
   const codePoint = character.codePointAt(0) ?? 0;
-  if (codePoint > 0x7f) return true;
+  if (codePoint > 0x7f) {
+    return true;
+  }
   return /[0-9A-Za-z]/.test(character);
 }
 

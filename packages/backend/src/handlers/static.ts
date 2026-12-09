@@ -67,7 +67,9 @@ async function serveResizedImageFromS3(
   }
 
   const original = await getFromS3('media', baseKey);
-  if (!original) return false;
+  if (!original) {
+    return false;
+  }
 
   // The one S3 body not routed through `pipeStreamToResponse`, and `for await`
   // rethrows. Unguarded, an R2 body that died here unwound past the router,
@@ -84,7 +86,9 @@ async function serveResizedImageFromS3(
     return true;
   }
 
-  if (originalBuffer.length === 0) return false;
+  if (originalBuffer.length === 0) {
+    return false;
+  }
   let body = originalBuffer;
   let contentType = original.contentType || 'application/octet-stream';
   try {
@@ -128,7 +132,9 @@ export async function handleStaticAvatar(
   fileName: string,
   size: AllowedImageSize | null = null,
 ): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
   // Security: validate filename to prevent path traversal
@@ -260,7 +266,9 @@ async function serveStaticGymImage(
   fileName: string,
   size: AllowedImageSize | null,
 ): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   // These render on unauthenticated kiosk/embed/gym-page surfaces. The upload
   // allowlist already guarantees the stored Content-Type is a raster image type
@@ -411,7 +419,9 @@ export async function handleStaticBetaThumbnail(
   fileName: string,
   size: AllowedImageSize | null = null,
 ): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
   if (!BETA_THUMBNAIL_PLATFORMS.has(platform) || !BETA_THUMBNAIL_FILENAME.test(fileName)) {

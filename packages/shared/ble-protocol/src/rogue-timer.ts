@@ -83,7 +83,9 @@ export function buildRogueTimerFrame(code: RogueTimerCommandCode): Uint8Array {
 // true for Echo cardio too (rower/bike/skier). Pair it with
 // `detectRogueDeviceType(name) === 'timer'` to isolate drivable timers.
 export function isRogueEchoDeviceName(name: string | null | undefined): boolean {
-  if (!name) return false;
+  if (!name) {
+    return false;
+  }
   const lower = name.toLowerCase();
   return lower.includes('rogue') || lower.includes('echo');
 }
@@ -94,11 +96,21 @@ export type RogueDeviceType = 'timer' | 'rower' | 'bike' | 'skier' | 'unknown';
 // case-insensitive). Only `timer` is a device this protocol module drives; the
 // console family (rower/bike/skier) uses a different, heavier protocol.
 export function detectRogueDeviceType(name: string | null | undefined): RogueDeviceType {
-  if (!name) return 'unknown';
+  if (!name) {
+    return 'unknown';
+  }
   const lower = name.toLowerCase();
-  if (lower.includes('timer') || lower.includes('home tim') || lower.includes('gym tim')) return 'timer';
-  if (lower.includes('console') || lower.includes('rower') || lower.includes('echo_rower')) return 'rower';
-  if (lower.includes('bike') || lower.includes('echo_bike')) return 'bike';
-  if (lower.includes('ski') || lower.includes('echo_skier')) return 'skier';
+  if (lower.includes('timer') || lower.includes('home tim') || lower.includes('gym tim')) {
+    return 'timer';
+  }
+  if (lower.includes('console') || lower.includes('rower') || lower.includes('echo_rower')) {
+    return 'rower';
+  }
+  if (lower.includes('bike') || lower.includes('echo_bike')) {
+    return 'bike';
+  }
+  if (lower.includes('ski') || lower.includes('echo_skier')) {
+    return 'skier';
+  }
   return 'unknown';
 }

@@ -33,7 +33,9 @@ export const socialCommentSubscriptions = {
 
       const entityKey = `${entityType}:${entityId}`;
       const viewerId = ctx.isAuthenticated ? ctx.userId : null;
-      if (!(await canReadSocialEntity(entityType, entityId, viewerId))) return;
+      if (!(await canReadSocialEntity(entityType, entityId, viewerId))) {
+        return;
+      }
 
       const asyncIterator = await lifetime.own(
         createEagerAsyncIterator<CommentEvent>((push) => {
@@ -42,8 +44,12 @@ export const socialCommentSubscriptions = {
       );
 
       for await (const event of asyncIterator) {
-        if (!(await canReadSocialEntity(entityType, entityId, viewerId))) return;
-        if ('comment' in event && !(await canReadSocialEntity('comment', event.comment.uuid, viewerId))) continue;
+        if (!(await canReadSocialEntity(entityType, entityId, viewerId))) {
+          return;
+        }
+        if ('comment' in event && !(await canReadSocialEntity('comment', event.comment.uuid, viewerId))) {
+          continue;
+        }
         if (
           event.__typename === 'CommentDeleted' &&
           (!event.authorUserId ||
@@ -58,8 +64,9 @@ export const socialCommentSubscriptions = {
               },
               viewerId,
             )))
-        )
+        ) {
           continue;
+        }
         yield { commentUpdates: event };
       }
     }),

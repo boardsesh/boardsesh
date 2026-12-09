@@ -473,7 +473,9 @@ describe('direct eWalls catalog normalization', () => {
     for (const invalid of [NaN, Infinity, true, '', ' ', '0x10', -1, 2.5, 2_147_483_648]) {
       const result = prepareEwallsCatalog(bootstrap(route({ ascents: invalid, rating: invalid })), [], NOW);
       expect(result.catalog.stats[0]!.ascensionistCount).toBeNull();
-      if (invalid !== 2.5) expect(result.catalog.stats[0]!.qualityAverage).toBeNull();
+      if (invalid !== 2.5) {
+        expect(result.catalog.stats[0]!.qualityAverage).toBeNull();
+      }
     }
     expect(prepareEwallsCatalog(bootstrap(route({ angle: 91 })), [], NOW).catalog.climbs[0]!.angle).toBeNull();
   });
@@ -554,8 +556,9 @@ describe('direct eWalls catalog normalization', () => {
         NOW,
       ),
     ).toThrow(/duplicate route UUID/);
-    for (const invalid of ['not-a-uuid', raw + '00', 'abcdef01---23456789abcdef0123456789'])
+    for (const invalid of ['not-a-uuid', raw + '00', 'abcdef01---23456789abcdef0123456789']) {
       expect(() => normalizeEwallsRouteId(invalid)).toThrow(/binary route\/diode UUID/);
+    }
   });
 
   it.each([false, true])(

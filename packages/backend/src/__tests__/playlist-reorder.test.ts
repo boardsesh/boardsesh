@@ -37,7 +37,9 @@ function createMockChain(resolveValue: unknown = []): Record<string, unknown> {
   const chain: Record<string, unknown> = {};
   const methods = ['select', 'from', 'where', 'innerJoin', 'limit', 'orderBy', 'for', 'set', 'update', 'returning'];
   chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(resolveValue).then(resolve);
-  for (const method of methods) chain[method] = vi.fn((..._args: unknown[]) => chain);
+  for (const method of methods) {
+    chain[method] = vi.fn((..._args: unknown[]) => chain);
+  }
   return chain;
 }
 
@@ -57,8 +59,12 @@ function primeTransaction(rows: ClimbRow[], resolvableClimbUuids: string[] = row
     // Dispatch on the projection, not on call order: a third select added later
     // throws here instead of quietly being served another query's rows.
     select: vi.fn((projection: Record<string, unknown>) => {
-      if ('uuid' in projection) return createMockChain(resolvableClimbUuids.map((uuid) => ({ uuid })));
-      if ('climbUuid' in projection) return createMockChain(rows);
+      if ('uuid' in projection) {
+        return createMockChain(resolvableClimbUuids.map((uuid) => ({ uuid })));
+      }
+      if ('climbUuid' in projection) {
+        return createMockChain(rows);
+      }
       throw new Error(`Unexpected select in reorder transaction: ${Object.keys(projection).join(', ')}`);
     }),
     update: vi.fn(() => {

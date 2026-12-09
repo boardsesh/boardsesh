@@ -36,7 +36,9 @@ const sourceIndices = new WeakMap<
 function indexClimbs(climbs: Climb[]): ReadonlyMap<string, number> {
   const firstIndexByUuid = new Map<string, number>();
   climbs.forEach((climb, index) => {
-    if (!firstIndexByUuid.has(climb.uuid)) firstIndexByUuid.set(climb.uuid, index);
+    if (!firstIndexByUuid.has(climb.uuid)) {
+      firstIndexByUuid.set(climb.uuid, index);
+    }
   });
   return firstIndexByUuid;
 }
@@ -49,9 +51,13 @@ export function preparePlaylistClimbs(
   const compatibleClimbs: Climb[] = [];
   const firstIndexByUuid = new Map<string, number>();
   for (const climb of climbs) {
-    if (seen.has(climb.uuid)) continue;
+    if (seen.has(climb.uuid)) {
+      continue;
+    }
     seen.add(climb.uuid);
-    if (!isClimbable(climb)) continue;
+    if (!isClimbable(climb)) {
+      continue;
+    }
     firstIndexByUuid.set(climb.uuid, compatibleClimbs.length);
     compatibleClimbs.push(climb);
   }
@@ -68,7 +74,9 @@ const lazyClimbIndices = new WeakMap<Climb[], ReadonlyMap<string, number>>();
 /** Where `climbUuid` first sits on the track, or -1. No serialized metadata. */
 export function findPlaylistClimbIndex(source: PlaylistSuggestionSource, climbUuid: string): number {
   const prepared = sourceIndices.get(source);
-  if (prepared?.climbs === source.climbs) return prepared.firstIndexByUuid.get(climbUuid) ?? -1;
+  if (prepared?.climbs === source.climbs) {
+    return prepared.firstIndexByUuid.get(climbUuid) ?? -1;
+  }
   let lazyIndex = lazyClimbIndices.get(source.climbs);
   if (!lazyIndex) {
     lazyIndex = indexClimbs(source.climbs);
@@ -87,7 +95,9 @@ export function mergeUniquePlaylistClimbs(activatedClimb: Climb, climbs: Climb[]
   let includesActivatedClimb = false;
 
   for (const climb of climbs) {
-    if (seen.has(climb.uuid)) continue;
+    if (seen.has(climb.uuid)) {
+      continue;
+    }
     if (climb.uuid === activatedClimb.uuid) {
       includesActivatedClimb = true;
     }
@@ -122,17 +132,23 @@ export function playlistSuggestionSourceMatches(
  * the activated climb and are not already in the queue.
  */
 export function getPlaylistSuggestedClimbs(source: PlaylistSuggestionSource | null, queue: ClimbQueue): Climb[] {
-  if (!source) return [];
+  if (!source) {
+    return [];
+  }
 
   const activatedIndex = findPlaylistClimbIndex(source, source.activatedClimbUuid);
-  if (activatedIndex === -1) return [];
+  if (activatedIndex === -1) {
+    return [];
+  }
   const startIndex = activatedIndex + 1;
   const queuedClimbUuids = new Set(queue.map((item) => item.climb?.uuid).filter((uuid): uuid is string => !!uuid));
   const seen = new Set<string>();
   const suggestions: Climb[] = [];
 
   for (const climb of source.climbs.slice(startIndex)) {
-    if (queuedClimbUuids.has(climb.uuid) || seen.has(climb.uuid)) continue;
+    if (queuedClimbUuids.has(climb.uuid) || seen.has(climb.uuid)) {
+      continue;
+    }
     seen.add(climb.uuid);
     suggestions.push(climb);
   }
@@ -176,12 +192,20 @@ export function reanchorPlaylistSuggestionSource(
   source: PlaylistSuggestionSource | null,
   activatedClimbUuid: string | undefined,
 ): PlaylistSuggestionSource | null {
-  if (!source || !activatedClimbUuid) return source;
-  if (source.activatedClimbUuid === activatedClimbUuid) return source;
-  if (findPlaylistClimbIndex(source, activatedClimbUuid) < 0) return source;
+  if (!source || !activatedClimbUuid) {
+    return source;
+  }
+  if (source.activatedClimbUuid === activatedClimbUuid) {
+    return source;
+  }
+  if (findPlaylistClimbIndex(source, activatedClimbUuid) < 0) {
+    return source;
+  }
   const reanchoredSource = { ...source, activatedClimbUuid };
   const preparedIndex = sourceIndices.get(source);
-  if (preparedIndex?.climbs === source.climbs) sourceIndices.set(reanchoredSource, preparedIndex);
+  if (preparedIndex?.climbs === source.climbs) {
+    sourceIndices.set(reanchoredSource, preparedIndex);
+  }
   return reanchoredSource;
 }
 
@@ -273,9 +297,15 @@ export function createPlaylistSuggestionSource({
     boardKey,
     climbs: climbableClimbs,
   };
-  if (label) source.label = label;
-  if (total !== undefined && keepsListPositions(climbableClimbs, climbs, total)) source.total = total;
-  if (continuation) source.continuation = continuation;
+  if (label) {
+    source.label = label;
+  }
+  if (total !== undefined && keepsListPositions(climbableClimbs, climbs, total)) {
+    source.total = total;
+  }
+  if (continuation) {
+    source.continuation = continuation;
+  }
   sourceIndices.set(source, {
     climbs: climbableClimbs,
     firstIndexByUuid: canReuse ? preparedClimbs.firstIndexByUuid : indexClimbs(climbableClimbs),
@@ -285,9 +315,13 @@ export function createPlaylistSuggestionSource({
 
 /** True when `track` is `list` climb for climb, so an index in one is a place in the other. */
 function keepsListPositions(track: Climb[], list: Climb[], total: number): boolean {
-  if (track.length !== list.length || total < track.length) return false;
+  if (track.length !== list.length || total < track.length) {
+    return false;
+  }
   for (let index = 0; index < track.length; index += 1) {
-    if (track[index].uuid !== list[index].uuid) return false;
+    if (track[index].uuid !== list[index].uuid) {
+      return false;
+    }
   }
   return true;
 }
@@ -352,7 +386,9 @@ export function appendPlaylistTrackPage(
  */
 export function withPlaylistTrackClimbs(source: PlaylistSuggestionSource, climbs: Climb[]): PlaylistSuggestionSource {
   const next: PlaylistSuggestionSource = { ...source, climbs };
-  if (climbs.length !== source.climbs.length) delete next.total;
+  if (climbs.length !== source.climbs.length) {
+    delete next.total;
+  }
   return next;
 }
 
@@ -361,7 +397,9 @@ export function samePlaylistTrackResume(
   first: PlaylistTrackResume | null | undefined,
   second: PlaylistTrackResume | null | undefined,
 ): boolean {
-  if (!first || !second) return !first && !second;
+  if (!first || !second) {
+    return !first && !second;
+  }
   return first.climbUuid === second.climbUuid && first.queueItemUuid === second.queueItemUuid;
 }
 
@@ -384,7 +422,9 @@ export function withPlaylistTrackResume(
   resume: PlaylistTrackResume | null,
   steppedOffQueueItemUuid?: string,
 ): PlaylistSuggestionSource {
-  if (samePlaylistTrackResume(source.resume, resume)) return source;
+  if (samePlaylistTrackResume(source.resume, resume)) {
+    return source;
+  }
   const next: PlaylistSuggestionSource = { ...source };
   if (resume) {
     next.resume = resume;
@@ -408,7 +448,9 @@ export function withPlaylistTrackResume(
  * when it already says so. The copy keeps the source's prepared index.
  */
 export function asLookOffWall(source: PlaylistSuggestionSource): PlaylistSuggestionSource {
-  if (source.lookOffWall) return source;
+  if (source.lookOffWall) {
+    return source;
+  }
   return keepPreparedIndex(source, { ...source, lookOffWall: true });
 }
 
@@ -418,7 +460,9 @@ export function asLookOffWall(source: PlaylistSuggestionSource): PlaylistSuggest
  * never is. `source` itself when it has no mark.
  */
 export function withoutLookOffWall(source: PlaylistSuggestionSource): PlaylistSuggestionSource {
-  if (!source.lookOffWall) return source;
+  if (!source.lookOffWall) {
+    return source;
+  }
   const next: PlaylistSuggestionSource = { ...source };
   delete next.lookOffWall;
   return keepPreparedIndex(source, next);
@@ -441,16 +485,24 @@ export function withPlaylistTrackPlace(
     return source;
   }
   const next: PlaylistSuggestionSource = { ...source };
-  if (held.resume) next.resume = held.resume;
-  else delete next.resume;
-  if (held.detour) next.detour = held.detour;
-  else delete next.detour;
+  if (held.resume) {
+    next.resume = held.resume;
+  } else {
+    delete next.resume;
+  }
+  if (held.detour) {
+    next.detour = held.detour;
+  } else {
+    delete next.detour;
+  }
   return keepPreparedIndex(source, next);
 }
 
 /** Hand `source`'s prepared index to `next`, a copy walking the same climbs. */
 function keepPreparedIndex(source: PlaylistSuggestionSource, next: PlaylistSuggestionSource): PlaylistSuggestionSource {
   const preparedIndex = sourceIndices.get(source);
-  if (preparedIndex?.climbs === source.climbs) sourceIndices.set(next, preparedIndex);
+  if (preparedIndex?.climbs === source.climbs) {
+    sourceIndices.set(next, preparedIndex);
+  }
   return next;
 }

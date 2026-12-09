@@ -17,8 +17,9 @@ vi.mock('../../handlers/native-auth', () => {
 
 it('a failed startup removes only its newly-created synthetic database', async () => {
   const adminUrl = process.env.NATIVE_CONTRACT_DATABASE_URL;
-  if (!adminUrl || !['127.0.0.1', 'localhost'].includes(new URL(adminUrl).hostname))
+  if (!adminUrl || !['127.0.0.1', 'localhost'].includes(new URL(adminUrl).hostname)) {
     throw new Error('Explicit loopback synthetic admin URL required');
+  }
   const databaseName = `native_contract_${invocationId.replaceAll('-', '')}`;
   const admin = postgres(adminUrl, { max: 1, connect_timeout: 3, onnotice: () => {} });
   try {

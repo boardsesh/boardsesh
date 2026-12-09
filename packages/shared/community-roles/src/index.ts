@@ -89,9 +89,15 @@ export function voteWeightForRoles(roles: readonly CommunityRoleScope[], boardTy
   let maxWeight: number = DEFAULT_VOTE_WEIGHT;
 
   for (const entry of roles) {
-    if (!roleAppliesToBoard(entry, boardType)) continue;
-    if (entry.role === ADMIN_ROLE) maxWeight = Math.max(maxWeight, ADMIN_VOTE_WEIGHT);
-    if (entry.role === COMMUNITY_LEADER_ROLE) maxWeight = Math.max(maxWeight, LEADER_VOTE_WEIGHT);
+    if (!roleAppliesToBoard(entry, boardType)) {
+      continue;
+    }
+    if (entry.role === ADMIN_ROLE) {
+      maxWeight = Math.max(maxWeight, ADMIN_VOTE_WEIGHT);
+    }
+    if (entry.role === COMMUNITY_LEADER_ROLE) {
+      maxWeight = Math.max(maxWeight, LEADER_VOTE_WEIGHT);
+    }
   }
 
   return maxWeight;

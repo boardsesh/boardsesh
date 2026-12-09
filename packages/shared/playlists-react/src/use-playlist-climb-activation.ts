@@ -115,7 +115,9 @@ export function usePlaylistClimbActivation({
 
   return useCallback(
     async (climb: Climb): Promise<void> => {
-      if (!queueApi) return;
+      if (!queueApi) {
+        return;
+      }
 
       const target = resolveTarget(climb);
 
@@ -126,7 +128,9 @@ export function usePlaylistClimbActivation({
       // validator when the active board can't accept the climb.
       if (!target) {
         const activated = await queueApi.setCurrentClimb(climb, { playlistSuggestionSource: null });
-        if (activated) onActivated?.(climb);
+        if (activated) {
+          onActivated?.(climb);
+        }
         return;
       }
 
@@ -174,7 +178,9 @@ export function usePlaylistClimbActivation({
             activatedClimbUuid: climb.uuid,
             signal: abortController.signal,
           });
-          if (abortController.signal.aborted) return;
+          if (abortController.signal.aborted) {
+            return;
+          }
           const refreshedSource = createPlaylistSuggestionSource({
             playlistUuid: sourceId,
             activatedClimb: climb,
@@ -192,7 +198,9 @@ export function usePlaylistClimbActivation({
           // wait on a load that will never land on it.
           refreshed = queueApi.refreshPlaylistSuggestionSource(refreshedSource);
         } catch (err: unknown) {
-          if (isAbortError(err)) return;
+          if (isAbortError(err)) {
+            return;
+          }
           console.error(refreshErrorMessage, err);
         } finally {
           settleRefresh(refreshed);

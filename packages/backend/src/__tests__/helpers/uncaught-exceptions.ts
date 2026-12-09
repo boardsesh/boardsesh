@@ -24,7 +24,9 @@ export async function recordUncaughtExceptions(body: () => Promise<void>): Promi
     await delay(100);
   } finally {
     process.removeAllListeners('uncaughtException');
-    for (const listener of original) process.on('uncaughtException', listener);
+    for (const listener of original) {
+      process.on('uncaughtException', listener);
+    }
   }
 
   return recorded;

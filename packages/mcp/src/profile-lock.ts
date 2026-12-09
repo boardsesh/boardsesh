@@ -12,7 +12,9 @@ export interface ProfileLock {
 export async function ensurePrivateDirectory(directory: string): Promise<void> {
   const absolute = resolve(directory);
   const existing = await lstat(absolute).catch((error: unknown) => {
-    if (isMissing(error)) return undefined;
+    if (isMissing(error)) {
+      return undefined;
+    }
     throw error;
   });
   if (existing?.isSymbolicLink() || (existing && !existing.isDirectory())) {
@@ -26,7 +28,9 @@ export async function ensurePrivateDirectory(directory: string): Promise<void> {
     await mkdir(absolute, { recursive: true, mode: 0o700 });
   }
   const canonical = join(await realpath(dirname(absolute)), basename(absolute));
-  if (process.platform === 'win32') await secureWindowsDirectory(canonical);
+  if (process.platform === 'win32') {
+    await secureWindowsDirectory(canonical);
+  }
   const attributes = await lstat(canonical);
   if (attributes.isSymbolicLink() || !attributes.isDirectory()) {
     throw new McpError('unsafe_directory', 'The data directory must be a real directory.');
@@ -34,7 +38,9 @@ export async function ensurePrivateDirectory(directory: string): Promise<void> {
   if (process.getuid && attributes.uid !== process.getuid()) {
     throw new McpError('unsafe_directory', 'The data directory must belong to the current user.');
   }
-  if (process.platform !== 'win32') await chmod(canonical, 0o700);
+  if (process.platform !== 'win32') {
+    await chmod(canonical, 0o700);
+  }
 }
 
 export function isMissing(error: unknown): boolean {

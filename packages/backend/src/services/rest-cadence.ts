@@ -246,8 +246,12 @@ function withoutAdvanceOnce(state: RestCadenceState): RestCadenceState {
  * contracts §4).
  */
 function anchorAfterFire(state: RestCadenceState): 'now' | 'keep' | 'clear' {
-  if (state.mode === 'afterTick' && state.advanceOn === 'deadline') return 'now';
-  if (state.mode === 'onTheMinute') return 'keep';
+  if (state.mode === 'afterTick' && state.advanceOn === 'deadline') {
+    return 'now';
+  }
+  if (state.mode === 'onTheMinute') {
+    return 'keep';
+  }
   return 'clear';
 }
 
@@ -259,8 +263,12 @@ function anchorAfterFire(state: RestCadenceState): 'now' | 'keep' | 'clear' {
  * it was a flash or send.
  */
 function hasQualifyingTick(state: RestCadenceState): boolean {
-  if (state.advanceOn === 'deadline') return true;
-  if (!state.lastTick) return false;
+  if (state.advanceOn === 'deadline') {
+    return true;
+  }
+  if (!state.lastTick) {
+    return false;
+  }
   return state.advanceOn === 'tick' || state.lastTick.status !== 'attempt';
 }
 
@@ -292,17 +300,22 @@ export function claimableRestCadenceBeatMs(state: RestCadenceState, nowMs: numbe
         state.advanceOn !== 'deadline' &&
         state.qualifyingTickAcceptedAtMs != null
       ))
-  )
+  ) {
     return null;
+  }
   const intervalMs = state.targetSeconds * 1000;
   const dueByMs = nowMs + REST_CADENCE_FIRE_EARLY_TOLERANCE_MS;
   let beatMs: number;
   if (state.mode === 'afterTick') {
     beatMs = Math.max(state.anchorMs + intervalMs, state.qualifyingTickAcceptedAtMs ?? -Infinity);
-    if (beatMs > dueByMs) return null;
+    if (beatMs > dueByMs) {
+      return null;
+    }
   } else {
     const beatsDue = Math.floor((dueByMs - state.anchorMs) / intervalMs);
-    if (beatsDue < 1) return null;
+    if (beatsDue < 1) {
+      return null;
+    }
     beatMs = state.anchorMs + beatsDue * intervalMs;
   }
   return nowMs - beatMs > REST_CADENCE_FIRE_LATE_TOLERANCE_MS ? null : beatMs;
@@ -362,11 +375,17 @@ function restCadenceTickAnchorMs(
 function restFromLastAdvance(
   previous: Pick<RestCadenceState, 'anchorMs' | 'lastFiredBeatMs' | 'isRunning' | 'pausedElapsedSeconds'>,
 ): Partial<Pick<RestCadenceState, 'anchorMs' | 'pausedElapsedSeconds'>> {
-  if (previous.anchorMs === null || previous.lastFiredBeatMs === null) return {};
+  if (previous.anchorMs === null || previous.lastFiredBeatMs === null) {
+    return {};
+  }
   const shiftMs = Math.max(0, previous.lastFiredBeatMs - previous.anchorMs);
-  if (shiftMs === 0) return {};
+  if (shiftMs === 0) {
+    return {};
+  }
   const anchorMs = previous.anchorMs + shiftMs;
-  if (previous.isRunning) return { anchorMs };
+  if (previous.isRunning) {
+    return { anchorMs };
+  }
   return { anchorMs, pausedElapsedSeconds: Math.max(0, previous.pausedElapsedSeconds - Math.ceil(shiftMs / 1000)) };
 }
 
@@ -386,7 +405,9 @@ function tooSoonAfterLastBeat(
   previous: Pick<RestCadenceState, 'mode' | 'lastFiredBeatMs' | 'targetSeconds'>,
   beatMs: number,
 ): boolean {
-  if (previous.lastFiredBeatMs === null || previous.targetSeconds === null) return false;
+  if (previous.lastFiredBeatMs === null || previous.targetSeconds === null) {
+    return false;
+  }
   const minSpacingMs =
     previous.mode === 'afterTick'
       ? previous.targetSeconds * 1000 - REST_CADENCE_AFTER_TICK_SPACING_SLACK_MS
@@ -421,8 +442,12 @@ function historicalTickChangesNothing(
   previous: Pick<RestCadenceState, 'mode' | 'isRunning' | 'anchorMs'>,
   elapsedMs: number | null | undefined,
 ): boolean {
-  if (!isHistoricalRestCadenceTick(elapsedMs)) return false;
-  if (previous.mode === 'afterTick' && !previous.isRunning) return true;
+  if (!isHistoricalRestCadenceTick(elapsedMs)) {
+    return false;
+  }
+  if (previous.mode === 'afterTick' && !previous.isRunning) {
+    return true;
+  }
   return previous.anchorMs === null && (elapsedMs ?? 0) > REST_CADENCE_OLDER_THAN_ANY_REST_MS;
 }
 
@@ -446,8 +471,9 @@ function restCadenceLastTickAfter(
   status: RestCadenceTickStatus,
 ): RestCadenceLastTick | null {
   const queueItemUuid = input.tickQueueItemUuid ?? null;
-  if (isHistoricalRestCadenceTick(input.tickAgeAtLogMs ?? input.elapsedMs) || queueItemUuid === null)
+  if (isHistoricalRestCadenceTick(input.tickAgeAtLogMs ?? input.elapsedMs) || queueItemUuid === null) {
     return previous.lastTick;
+  }
   return { queueItemUuid, status };
 }
 
@@ -463,7 +489,9 @@ export function applyRestCadenceAction(
   participantId: string,
 ): RestCadenceReduction {
   if (input.action === 'ARM') {
-    if (!input.config) return NOT_APPLICABLE;
+    if (!input.config) {
+      return NOT_APPLICABLE;
+    }
     return {
       applicable: true,
       next: {
@@ -478,14 +506,18 @@ export function applyRestCadenceAction(
     };
   }
 
-  if (!previous) return NOT_APPLICABLE;
+  if (!previous) {
+    return NOT_APPLICABLE;
+  }
 
   switch (input.action) {
     case 'DISARM':
       return { applicable: true, next: null };
 
     case 'CONFIGURE': {
-      if (!input.config) return NOT_APPLICABLE;
+      if (!input.config) {
+        return NOT_APPLICABLE;
+      }
       const anchor = input.anchor ?? 'KEEP';
       const reanchored =
         anchor === 'NOW'
@@ -509,10 +541,13 @@ export function applyRestCadenceAction(
     }
 
     case 'TICK': {
-      if (!input.tickStatus) return NOT_APPLICABLE;
+      if (!input.tickStatus) {
+        return NOT_APPLICABLE;
+      }
       // Applicable but unchanged, so nothing is written or published.
-      if (historicalTickChangesNothing(previous, input.tickAgeAtLogMs ?? input.elapsedMs))
+      if (historicalTickChangesNothing(previous, input.tickAgeAtLogMs ?? input.elapsedMs)) {
         return { applicable: true, next: previous };
+      }
       const lastTick = restCadenceLastTickAfter(previous, input, input.tickStatus);
       if (previous.mode === 'onTheMinute') {
         // Holding the beat is the whole mode: a tick only starts a clock that has no anchor yet.
@@ -548,13 +583,25 @@ export function applyRestCadenceAction(
       // first FIRE's revision holds a valid one. lastFiredBeatMs lives in the
       // same revisioned doc, so the store's compare-and-set makes this check
       // atomic across instances.
-      if (input.expectedRevision == null) return NOT_APPLICABLE;
-      if (!previous.isRunning || !previous.autoAdvance || previous.targetSeconds === null) return NOT_APPLICABLE;
-      if (previous.anchorMs === null || !hasQualifyingTick(previous)) return NOT_APPLICABLE;
+      if (input.expectedRevision == null) {
+        return NOT_APPLICABLE;
+      }
+      if (!previous.isRunning || !previous.autoAdvance || previous.targetSeconds === null) {
+        return NOT_APPLICABLE;
+      }
+      if (previous.anchorMs === null || !hasQualifyingTick(previous)) {
+        return NOT_APPLICABLE;
+      }
       const beatMs = claimableRestCadenceBeatMs(previous, nowMs);
-      if (beatMs === null) return NOT_APPLICABLE;
-      if (previous.lastFiredBeatMs !== null && beatMs <= previous.lastFiredBeatMs) return NOT_APPLICABLE;
-      if (tooSoonAfterLastBeat(previous, beatMs)) return NOT_APPLICABLE;
+      if (beatMs === null) {
+        return NOT_APPLICABLE;
+      }
+      if (previous.lastFiredBeatMs !== null && beatMs <= previous.lastFiredBeatMs) {
+        return NOT_APPLICABLE;
+      }
+      if (tooSoonAfterLastBeat(previous, beatMs)) {
+        return NOT_APPLICABLE;
+      }
       // A once-only clock spends its advance here, in this same write:
       // auto-advance goes off, so the check above refuses every later FIRE
       // until a CONFIGURE turns it back on.
@@ -571,12 +618,16 @@ export function applyRestCadenceAction(
         // deadline, not from the FIRE, so the next rest is a full interval.
         return { applicable: true, next: { ...fired, anchorMs: Math.max(nowMs, beatMs), pausedElapsedSeconds: 0 } };
       }
-      if (anchor === 'keep') return { applicable: true, next: fired };
+      if (anchor === 'keep') {
+        return { applicable: true, next: fired };
+      }
       return { applicable: true, next: { ...fired, anchorMs: null, lastTick: null } };
     }
 
     case 'PAUSE': {
-      if (!previous.isRunning) return NOT_APPLICABLE;
+      if (!previous.isRunning) {
+        return NOT_APPLICABLE;
+      }
       // A pause freezes no more rest than the shared clock has run. The phone
       // reports its own elapsed, which can be from before an advance it has
       // not heard of yet: frozen as sent, RESUME would put the anchor (and the
@@ -602,7 +653,9 @@ export function applyRestCadenceAction(
     }
 
     case 'RESUME': {
-      if (previous.isRunning) return NOT_APPLICABLE;
+      if (previous.isRunning) {
+        return NOT_APPLICABLE;
+      }
       const anchorMs = nowMs - previous.pausedElapsedSeconds * 1000;
       // The grid moves by however long the pause lasted, so the fired beat
       // moves with it: otherwise the beat fired just before a pause comes due
@@ -669,14 +722,20 @@ function isNullableString(candidate: unknown): candidate is string | null {
 }
 
 function isLastTick(candidate: unknown): candidate is RestCadenceLastTick | null {
-  if (candidate === null) return true;
-  if (typeof candidate !== 'object') return false;
+  if (candidate === null) {
+    return true;
+  }
+  if (typeof candidate !== 'object') {
+    return false;
+  }
   const tick = candidate as Record<string, unknown>;
   return isNullableString(tick.queueItemUuid) && isOneOf(REST_CADENCE_TICK_STATUSES, tick.status);
 }
 
 export function isRestCadenceState(candidate: unknown): candidate is RestCadenceState {
-  if (typeof candidate !== 'object' || candidate === null) return false;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return false;
+  }
   const state = candidate as Record<string, unknown>;
   return (
     isOneOf(REST_CADENCE_MODES, state.mode) &&
@@ -703,7 +762,9 @@ export function serializeRestCadence(cadence: RestCadenceState | null): string {
 
 /** A doc that is empty or unreadable reads as "off", so the next ARM starts clean. */
 export function parseRestCadence(doc: string | null | undefined): RestCadenceState | null {
-  if (!doc) return null;
+  if (!doc) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(doc);
     return isRestCadenceState(parsed) ? parsed : null;
@@ -713,7 +774,9 @@ export function parseRestCadence(doc: string | null | undefined): RestCadenceSta
 }
 
 export function sameRestCadence(left: RestCadenceState | null, right: RestCadenceState | null): boolean {
-  if (left === null || right === null) return left === right;
+  if (left === null || right === null) {
+    return left === right;
+  }
   return (
     left.mode === right.mode &&
     left.targetSeconds === right.targetSeconds &&
@@ -740,7 +803,9 @@ export function sameRestCadence(left: RestCadenceState | null, right: RestCadenc
 const msToWire = (ms: number | null): string | null => (ms === null ? null : String(ms));
 
 export function toWireRestCadence(cadence: RestCadenceState | null): SessionRestCadence | null {
-  if (!cadence) return null;
+  if (!cadence) {
+    return null;
+  }
   return {
     __typename: 'SessionRestCadence',
     mode: cadence.mode,
@@ -831,15 +896,21 @@ export async function commitRestCadenceAction(
   });
   let current = await store.read();
   for (let attempt = 0; attempt < REST_CADENCE_CAS_ATTEMPTS; attempt++) {
-    if (expectedRevision !== null && current.revision !== expectedRevision) return refused(current);
+    if (expectedRevision !== null && current.revision !== expectedRevision) {
+      return refused(current);
+    }
     const reduction = applyRestCadenceAction(current.cadence, input, nowMs, participantId);
-    if (!reduction.applicable || sameRestCadence(reduction.next, current.cadence)) return refused(current);
+    if (!reduction.applicable || sameRestCadence(reduction.next, current.cadence)) {
+      return refused(current);
+    }
     const result = await store.compareAndSet(current.revision, serializeRestCadence(reduction.next), minimumRevision);
     if (result.ok) {
       return { applied: true, rewound: false, stored: { revision: result.revision, cadence: reduction.next } };
     }
     current = { revision: result.revision, cadence: parseRestCadence(result.doc) };
-    if (expectedRevision !== null) return refused(current);
+    if (expectedRevision !== null) {
+      return refused(current);
+    }
   }
   return refused(current);
 }

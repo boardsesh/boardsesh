@@ -44,7 +44,9 @@ describe('PR4 dedup migration replay (0164→0166)', () => {
   });
 
   afterAll(async () => {
-    if (db) await db.end().catch(() => {});
+    if (db) {
+      await db.end().catch(() => {});
+    }
     if (admin) {
       await admin.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`).catch(() => {});
       await admin.end().catch(() => {});

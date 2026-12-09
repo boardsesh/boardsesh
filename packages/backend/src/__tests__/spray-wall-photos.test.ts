@@ -25,13 +25,19 @@ vi.mock('../storage/s3', () => ({
   isS3Configured: isS3ConfiguredMock,
   uploadToS3: vi.fn(async (bucket: string, body: Buffer, key: string, contentType: string, options: unknown = {}) => {
     uploadedObjects.push({ bucket, key, body, contentType, options });
-    if (!key.includes('@') && uploadRace.onUpload) await uploadRace.onUpload();
+    if (!key.includes('@') && uploadRace.onUpload) {
+      await uploadRace.onUpload();
+    }
     return { key };
   }),
   deleteFromS3: vi.fn(async (_bucket: string, key: string) => {
-    if (uploadRace.failDelete) throw new Error('synthetic erase failure');
+    if (uploadRace.failDelete) {
+      throw new Error('synthetic erase failure');
+    }
     const index = uploadedObjects.findIndex((object) => object.key === key);
-    if (index >= 0) uploadedObjects.splice(index, 1);
+    if (index >= 0) {
+      uploadedObjects.splice(index, 1);
+    }
   }),
 }));
 
@@ -157,7 +163,9 @@ function uploadPhoto(
   },
 ): Promise<Response> {
   const formData = new FormData();
-  if (opts.wallUuid !== undefined) formData.set('wallUuid', opts.wallUuid);
+  if (opts.wallUuid !== undefined) {
+    formData.set('wallUuid', opts.wallUuid);
+  }
   const bytes = opts.bytes ?? Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0x00, 0x43, 0xff, 0xd9]);
   formData.set(
     'photo',
@@ -376,10 +384,11 @@ describe('POST /api/spray-wall-photos', () => {
         await db.execute(
           sql`UPDATE spray_walls SET deleted_at = now(), photos_purged_at = now() WHERE board_uuid = ${wallUuid}`,
         );
-        if (lookupThrows)
+        if (lookupThrows) {
           vi.spyOn(db, 'select').mockImplementationOnce(() => {
             throw new Error('synthetic ownership lookup failure');
           });
+        }
         vi.spyOn(db, 'transaction').mockRejectedValue(new Error('synthetic retry transaction failure'));
       };
       try {

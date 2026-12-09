@@ -37,11 +37,21 @@ export function computeCanUpdate(
   boardType: string,
   now: number = Date.now(),
 ): boolean {
-  if (!saved) return false;
-  if (saved.boardType !== boardType) return false;
-  if (saved.boardType === 'spray' && saved.delivery === 'queued') return true;
-  if (saved.isDraft) return true;
-  if (!saved.publishedAt) return false;
+  if (!saved) {
+    return false;
+  }
+  if (saved.boardType !== boardType) {
+    return false;
+  }
+  if (saved.boardType === 'spray' && saved.delivery === 'queued') {
+    return true;
+  }
+  if (saved.isDraft) {
+    return true;
+  }
+  if (!saved.publishedAt) {
+    return false;
+  }
   const publishedMs = Date.parse(saved.publishedAt);
   return Number.isFinite(publishedMs) && now - publishedMs <= EDIT_WINDOW_MS;
 }
@@ -51,8 +61,12 @@ export function computeCanUpdate(
  * Drafts are never locked.
  */
 export function computeEditLocked(saved: SavedClimbSnapshot | null, now: number = Date.now()): boolean {
-  if (!saved || saved.isDraft || !saved.publishedAt) return false;
-  if (saved.boardType === 'spray' && saved.delivery === 'queued') return false;
+  if (!saved || saved.isDraft || !saved.publishedAt) {
+    return false;
+  }
+  if (saved.boardType === 'spray' && saved.delivery === 'queued') {
+    return false;
+  }
   const publishedMs = Date.parse(saved.publishedAt);
   return Number.isFinite(publishedMs) && now - publishedMs > EDIT_WINDOW_MS;
 }
@@ -91,10 +105,14 @@ export type CanEditClimbInput = {
  * meets the server's refusal in the editor.
  */
 export function canEditClimb({ climb, boardType, currentUserId, now = Date.now() }: CanEditClimbInput): boolean {
-  if (!climb || !currentUserId) return false;
+  if (!climb || !currentUserId) {
+    return false;
+  }
   const isDraft = climb.is_draft ?? false;
   const isSetter = !!climb.userId && climb.userId === currentUserId;
-  if (!isSetter) return false;
+  if (!isSetter) {
+    return false;
+  }
 
   return computeCanUpdate(
     {
@@ -120,7 +138,9 @@ export function canEditClimb({ climb, boardType, currentUserId, now = Date.now()
  * brand-new climb's starting state.
  */
 export function buildInitialFrames(frames: string, board: BoardName): LitUpHoldsMap[] {
-  if (!frames) return [{}];
+  if (!frames) {
+    return [{}];
+  }
   const maps = accumulateFramesToMaps(frames, board);
   return maps.length > 0 ? maps : [{}];
 }

@@ -9,7 +9,9 @@ import { boardTypeLabel } from '@boardsesh/board-constants/board-type-labels';
 import { getLayout } from '@boardsesh/board-constants/product-sizes';
 
 function layoutName(boardType: string, layoutId: number): string {
-  if (boardType === 'moonboard') return getLayoutById(layoutId)?.[1].name ?? '';
+  if (boardType === 'moonboard') {
+    return getLayoutById(layoutId)?.[1].name ?? '';
+  }
   const boardName = toBoardName(boardType);
   return boardName ? (getLayout(boardName, layoutId)?.name ?? '') : '';
 }

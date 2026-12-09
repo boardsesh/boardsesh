@@ -164,14 +164,18 @@ export type BackendSamplingRequest = {
 /** Path being sampled, without origin or query string. `''` when undeterminable. */
 export function resolveBackendRequestPath(request: BackendSamplingRequest): string {
   const attributePath = request.attributes?.['url.path'];
-  if (typeof attributePath === 'string' && attributePath.length > 0) return attributePath;
+  if (typeof attributePath === 'string' && attributePath.length > 0) {
+    return attributePath;
+  }
 
   const attributeUrl = request.attributes?.['http.url'];
   const candidateUrl =
     (typeof attributeUrl === 'string' ? attributeUrl : undefined) ??
     request.normalizedRequest?.url ??
     stripLeadingMethod(request.name);
-  if (!candidateUrl) return '';
+  if (!candidateUrl) {
+    return '';
+  }
 
   try {
     return new URL(candidateUrl, 'http://sampler.invalid').pathname;
@@ -184,10 +188,14 @@ export function resolveBackendRequestPath(request: BackendSamplingRequest): stri
 /** Uppercased HTTP method for the request being sampled. `''` when undeterminable. */
 export function resolveBackendRequestMethod(request: BackendSamplingRequest): string {
   const attributeMethod = request.attributes?.['http.request.method'] ?? request.attributes?.['http.method'];
-  if (typeof attributeMethod === 'string' && attributeMethod.length > 0) return attributeMethod.toUpperCase();
+  if (typeof attributeMethod === 'string' && attributeMethod.length > 0) {
+    return attributeMethod.toUpperCase();
+  }
 
   const normalizedMethod = request.normalizedRequest?.method;
-  if (normalizedMethod) return normalizedMethod.toUpperCase();
+  if (normalizedMethod) {
+    return normalizedMethod.toUpperCase();
+  }
 
   const firstToken = request.name?.split(' ')[0]?.toUpperCase();
   return firstToken && HTTP_METHODS.has(firstToken) ? firstToken : '';
@@ -203,9 +211,13 @@ export function resolveBackendRequestMethod(request: BackendSamplingRequest): st
  */
 export function isWebSocketUpgrade(request: BackendSamplingRequest): boolean {
   const headers = request.normalizedRequest?.headers;
-  if (!headers) return false;
+  if (!headers) {
+    return false;
+  }
 
-  if (headers.upgrade?.toLowerCase() === 'websocket') return true;
+  if (headers.upgrade?.toLowerCase() === 'websocket') {
+    return true;
+  }
   return headers.connection?.toLowerCase().includes('upgrade') ?? false;
 }
 
@@ -266,7 +278,9 @@ export function hasHttpRequest(request: BackendSamplingRequest): boolean {
  * hypothetical HTTP root carrying a redis attribute is never zeroed by it.
  */
 export function isRedisDiagnosticRoot(request: BackendSamplingRequest): boolean {
-  if (request.attributes?.['sentry.origin'] === REDIS_DIAGNOSTIC_CHANNEL_ORIGIN) return true;
+  if (request.attributes?.['sentry.origin'] === REDIS_DIAGNOSTIC_CHANNEL_ORIGIN) {
+    return true;
+  }
   return request.attributes?.['db.system.name'] === 'redis' && !hasRequestUrl(request);
 }
 
@@ -276,13 +290,17 @@ export function isRedisDiagnosticRoot(request: BackendSamplingRequest): boolean 
  * graphql 17 diagnostics channels.
  */
 export function isGraphqlWsOperation(name: string | undefined): boolean {
-  if (name === undefined) return false;
+  if (name === undefined) {
+    return false;
+  }
   return name === GRAPHQL_EXECUTE_SPAN_NAME || GRAPHQL_WS_OPERATION_NAME.test(name);
 }
 
 /** The target out of Sentry's `<proto>://<authority><target>`, or the whole URL when it has no such prefix. */
 function targetFromSampledUrl(sampledUrl: string, authority: string | undefined): string {
-  if (!authority) return sampledUrl;
+  if (!authority) {
+    return sampledUrl;
+  }
   const authorityPrefix = `://${authority}`;
   const prefixIndex = sampledUrl.indexOf(authorityPrefix);
   return prefixIndex === -1 ? sampledUrl : sampledUrl.slice(prefixIndex + authorityPrefix.length);
@@ -302,7 +320,9 @@ function targetFromSampledUrl(sampledUrl: string, authority: string | undefined)
 export function isRefusedRequest(request: BackendSamplingRequest): boolean {
   const attributeUrl = request.attributes?.['http.url'];
   const sampledUrl = typeof attributeUrl === 'string' ? attributeUrl : request.normalizedRequest?.url;
-  if (!sampledUrl) return false;
+  if (!sampledUrl) {
+    return false;
+  }
 
   const headers = request.normalizedRequest?.headers;
   const attributeHost = request.attributes?.['http.host'];
@@ -312,7 +332,9 @@ export function isRefusedRequest(request: BackendSamplingRequest): boolean {
 }
 
 function stripLeadingMethod(name: string | undefined): string {
-  if (!name) return '';
+  if (!name) {
+    return '';
+  }
 
   const [firstToken, ...rest] = name.split(' ');
   return HTTP_METHODS.has(firstToken.toUpperCase()) ? rest.join(' ') : name;
@@ -336,25 +358,39 @@ function stripLeadingMethod(name: string | undefined): string {
  * propagating the trace id, it just doesn't record a segment of its own.
  */
 export function resolveBackendTracesSampleRate(request: BackendSamplingRequest): number {
-  if (isWebSocketUpgrade(request)) return 0;
+  if (isWebSocketUpgrade(request)) {
+    return 0;
+  }
 
   // Background redis commands, matched by origin rather than by name so a
   // renamed span (or a new command) cannot reopen the ~1M spans/14d leak.
-  if (isRedisDiagnosticRoot(request)) return 0;
+  if (isRedisDiagnosticRoot(request)) {
+    return 0;
+  }
 
   if (!hasHttpRequest(request)) {
     return isGraphqlWsOperation(request.name) ? GRAPHQL_SAMPLE_RATE : 0;
   }
 
-  if (isRefusedRequest(request)) return 0;
+  if (isRefusedRequest(request)) {
+    return 0;
+  }
 
   const path = resolveBackendRequestPath(request);
 
-  if (ZERO_RATE_PATHS.has(path)) return 0;
-  if (ZERO_RATE_PATH_PREFIXES.some((prefix) => path.startsWith(prefix))) return 0;
+  if (ZERO_RATE_PATHS.has(path)) {
+    return 0;
+  }
+  if (ZERO_RATE_PATH_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+    return 0;
+  }
 
-  if (path === GRAPHQL_PATH) return GRAPHQL_SAMPLE_RATE;
-  if (OG_CARD_PATHS.has(path)) return OG_CARD_SAMPLE_RATE;
+  if (path === GRAPHQL_PATH) {
+    return GRAPHQL_SAMPLE_RATE;
+  }
+  if (OG_CARD_PATHS.has(path)) {
+    return OG_CARD_SAMPLE_RATE;
+  }
 
   return BACKEND_DEFAULT_SAMPLE_RATE;
 }

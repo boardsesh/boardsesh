@@ -78,7 +78,9 @@ export function historyRowToClimb(row: HistoryRow): BoardPresenceClimb {
 
 export function parseHistoryPageCursor(cursor: string, boardId: number): { timestamp: string; seq: number } {
   try {
-    if (cursor.length > 512) throw new Error('Too long');
+    if (cursor.length > 512) {
+      throw new Error('Too long');
+    }
     const decoded: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
     if (
       !Array.isArray(decoded) ||
@@ -89,8 +91,9 @@ export function parseHistoryPageCursor(cursor: string, boardId: number): { times
       !Number.isFinite(Date.parse(`${decoded[1].replace(' ', 'T')}Z`)) ||
       !Number.isSafeInteger(decoded[2]) ||
       decoded[2] < 1
-    )
+    ) {
       throw new Error('Invalid cursor');
+    }
     return { timestamp: decoded[1], seq: decoded[2] };
   } catch {
     throw new GraphQLError('Invalid history cursor', { extensions: { code: 'BAD_USER_INPUT' } });
@@ -158,7 +161,9 @@ export async function readImportedRecentClimbs(
 }
 
 function isImportedHistoryEntry(entry: unknown, source: 'kilter' | 'aurora'): entry is BoardPresenceClimb {
-  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+    return false;
+  }
   const cachedEntry = entry as Record<string, unknown>;
   const nullableStringFields = [
     'queueItemUuid',

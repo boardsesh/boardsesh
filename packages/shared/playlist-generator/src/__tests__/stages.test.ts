@@ -143,7 +143,9 @@ describe('generateStagedPlan matches generateWorkoutPlan', () => {
     expect(pyramid.map((slot) => slot.index)).toEqual([4, 5, 6, 7, 8]);
     expect(pyramid.map((slot) => slot.repeatOfIndex)).toEqual([undefined, undefined, undefined, 5, 4]);
     for (const slot of pyramid) {
-      if (slot.repeatOfIndex === undefined) continue;
+      if (slot.repeatOfIndex === undefined) {
+        continue;
+      }
       expect(staged.find((twin) => twin.index === slot.repeatOfIndex)?.grade).toBe(slot.grade);
     }
   });
@@ -1189,7 +1191,9 @@ describe('the run carries pacing', () => {
       PLAN,
     );
 
-    for (const stage of run.stages) expect('pacing' in stage).toBe(false);
+    for (const stage of run.stages) {
+      expect('pacing' in stage).toBe(false);
+    }
     expect(workoutRunHasPacing(run)).toBe(false);
   });
 

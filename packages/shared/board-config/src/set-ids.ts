@@ -4,7 +4,9 @@
  * can share this helper.
  */
 export function parseSetIds(setIds: string | number[]): number[] {
-  if (Array.isArray(setIds)) return setIds;
+  if (Array.isArray(setIds)) {
+    return setIds;
+  }
   return setIds
     .split(',')
     .map((part) => part.trim())

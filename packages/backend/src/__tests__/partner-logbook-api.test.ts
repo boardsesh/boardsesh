@@ -94,7 +94,9 @@ async function limiterCount(identity: string, operation: string): Promise<number
 /** Limits use fixed one-minute windows, so a counting test must not straddle a rollover. */
 async function enoughWindowLeft(minimumMs = 20_000): Promise<void> {
   const remainingMs = MINUTE_MS - (Date.now() % MINUTE_MS);
-  if (remainingMs < minimumMs) await new Promise((resolve) => setTimeout(resolve, remainingMs + 50));
+  if (remainingMs < minimumMs) {
+    await new Promise((resolve) => setTimeout(resolve, remainingMs + 50));
+  }
 }
 
 function randomClientIp(): string {
@@ -118,9 +120,13 @@ async function startApiHost(options: PublicApiHandlerOptions) {
   const handler = createPublicApiHandler(options);
   const server = createServer((req, res) => {
     void (async () => {
-      if (await handler(req, res)) return;
+      if (await handler(req, res)) {
+        return;
+      }
       const pathname = new URL(req.url ?? '/', 'http://backend.internal').pathname;
-      if (rejectApiHostRequest(req, res, pathname)) return;
+      if (rejectApiHostRequest(req, res, pathname)) {
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ reachedDispatcher: true }));
     })();
@@ -170,7 +176,9 @@ async function startApiHost(options: PublicApiHandlerOptions) {
   return {
     send,
     async close() {
-      for (const socket of openSockets) socket.destroy();
+      for (const socket of openSockets) {
+        socket.destroy();
+      }
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };
@@ -180,8 +188,12 @@ type ApiHost = Awaited<ReturnType<typeof startApiHost>>;
 
 function changesPath(query: { cursor?: string; limit?: number } = {}): string {
   const search = new URLSearchParams();
-  if (query.cursor !== undefined) search.set('cursor', query.cursor);
-  if (query.limit !== undefined) search.set('limit', String(query.limit));
+  if (query.cursor !== undefined) {
+    search.set('cursor', query.cursor);
+  }
+  if (query.limit !== undefined) {
+    search.set('limit', String(query.limit));
+  }
   const encoded = search.toString();
   return encoded ? `${CHANGES_PATH}?${encoded}` : CHANGES_PATH;
 }
@@ -194,7 +206,9 @@ function pageOf(response: SentResponse): LogbookChangesResponse {
   const body = JSON.parse(response.body) as LogbookChangesResponse;
   expect(LogbookChangesResponseSchema.parse(body)).toEqual(body);
   for (const change of body.changes) {
-    if (change.type === 'tick') expect(TickSchema.parse(change.tick)).toEqual(change.tick);
+    if (change.type === 'tick') {
+      expect(TickSchema.parse(change.tick)).toEqual(change.tick);
+    }
   }
   expect(body.cursor).toMatch(/^c3\./);
   return body;
@@ -247,8 +261,12 @@ async function waitForWritesToSettle(): Promise<void> {
     const [snapshot] = (await db.execute(
       sql`SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS horizon`,
     )) as unknown as Array<{ horizon: string }>;
-    if (BigInt(snapshot.horizon) > BigInt(fence.txid)) return;
-    if (Date.now() > deadline) throw new Error(`Horizon stuck at ${snapshot.horizon}`);
+    if (BigInt(snapshot.horizon) > BigInt(fence.txid)) {
+      return;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Horizon stuck at ${snapshot.horizon}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
@@ -316,7 +334,9 @@ describe('the logbook routes', () => {
 
   afterAll(async () => {
     vi.restoreAllMocks();
-    for (const host of extraHosts) await host.close();
+    for (const host of extraHosts) {
+      await host.close();
+    }
     await apiHost?.close();
     await environment?.close();
   });
@@ -382,11 +402,16 @@ describe('the logbook routes', () => {
       const body = pageOf(await getChanges(host, token, { cursor: current, limit }));
       pages.push(body);
       for (const change of body.changes) {
-        if (change.type === 'tick') copy.set(change.tick.id, change.tick);
-        else if (change.type === 'tick.deleted') copy.delete(change.id);
+        if (change.type === 'tick') {
+          copy.set(change.tick.id, change.tick);
+        } else if (change.type === 'tick.deleted') {
+          copy.delete(change.id);
+        }
       }
       current = body.cursor;
-      if (!body.hasMore) return { copy, cursor: current, pages };
+      if (!body.hasMore) {
+        return { copy, cursor: current, pages };
+      }
     }
     throw new Error('The feed never finished');
   }
@@ -528,7 +553,9 @@ describe('the logbook routes', () => {
       expect(pages.slice(0, -1).every((body) => body.hasMore)).toBe(true);
       expect(pages.at(-1)?.hasMore).toBe(false);
       expect(pages.length).toBeGreaterThanOrEqual(4);
-      for (const body of pages) expect(body.changes.length).toBeLessThanOrEqual(3);
+      for (const body of pages) {
+        expect(body.changes.length).toBeLessThanOrEqual(3);
+      }
     });
 
     it('serves edits, deletions and new ticks after the snapshot, at least once, and never another climber', async () => {
@@ -556,8 +583,11 @@ describe('the logbook routes', () => {
 
       const applied = new Map(first.copy);
       for (const change of changes) {
-        if (change.type === 'tick') applied.set(change.tick.id, change.tick);
-        else if (change.type === 'tick.deleted') applied.delete(change.id);
+        if (change.type === 'tick') {
+          applied.set(change.tick.id, change.tick);
+        } else if (change.type === 'tick.deleted') {
+          applied.delete(change.id);
+        }
       }
       expect([...applied.keys()].sort()).toEqual([edited, kept, added].sort());
     });
@@ -572,7 +602,9 @@ describe('the logbook routes', () => {
       await waitForWritesToSettle();
       const again = pageOf(await getChanges(apiHost, token, { cursor: first.cursor }));
       expect(again).toMatchObject({ changes: [], hasMore: false });
-      for (const body of [...first.pages, again]) expect(JSON.stringify(body)).not.toContain(climber.userId);
+      for (const body of [...first.pages, again]) {
+        expect(JSON.stringify(body)).not.toContain(climber.userId);
+      }
     });
 
     it('includes ticks the climber keeps to "only me" (decision 21)', async () => {
@@ -729,7 +761,9 @@ describe('the logbook routes', () => {
 
       // The watermark is exactly the second tick's change, the cursor the app holds.
       const decoded = decodeLogbookCursor(throughSecond.cursor, TEST_CONFIGURATION.secrets);
-      if (decoded.status !== 'ok' || decoded.cursor.kind !== 'changes') throw new Error('expected a change cursor');
+      if (decoded.status !== 'ok' || decoded.cursor.kind !== 'changes') {
+        throw new Error('expected a change cursor');
+      }
       const atWatermark = decoded.cursor;
       expect(pruned.prunedThrough).toEqual({ txid: atWatermark.txid, seq: atWatermark.seq });
       expect(BigInt(atWatermark.txid)).toBeGreaterThan(0n);
@@ -876,8 +910,12 @@ describe('the logbook routes', () => {
         Array.from({ length: 3 }, () => host.send('GET', '/v1/me', { token: apps[2].token })),
       );
       expect(Date.now() - startedAt).toBeLessThan(1000);
-      for (const other of others) expect(other.status).toBe(200);
-      for (const answered of await Promise.all(snapshots)) expect(answered.status).toBe(200);
+      for (const other of others) {
+        expect(other.status).toBe(200);
+      }
+      for (const answered of await Promise.all(snapshots)) {
+        expect(answered.status).toBe(200);
+      }
     });
   });
 
@@ -1302,7 +1340,9 @@ describe('the logbook routes', () => {
     };
 
     const decoded = decodeLogbookCursor(cursor, TEST_CONFIGURATION.secrets);
-    if (decoded.status !== 'ok' || decoded.cursor.kind !== 'changes') throw new Error('expected a change cursor');
+    if (decoded.status !== 'ok' || decoded.cursor.kind !== 'changes') {
+      throw new Error('expected a change cursor');
+    }
     const { feedGeneration, txid, seq } = decoded.cursor;
     await readLogbookFeedPage(db, {
       userId: climber.userId,

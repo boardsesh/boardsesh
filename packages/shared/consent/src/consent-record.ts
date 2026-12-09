@@ -97,7 +97,9 @@ export function isConsentRecordOwnedBy(record: DeviceConsentRecord | null, accou
  * fields (`__typename`) do not matter.
  */
 export function isSameConsentRecord(left: DeviceConsentRecord | null, right: DeviceConsentRecord | null): boolean {
-  if (left === null || right === null) return left === right;
+  if (left === null || right === null) {
+    return left === right;
+  }
   return (
     left.analytics === right.analytics &&
     left.version === right.version &&
@@ -170,9 +172,12 @@ export function resolveConsent(local: ConsentRecord | null, server: ConsentRecor
   const currentLocal = isCurrentConsentRecord(local) ? local : null;
   const currentServer = isCurrentConsentRecord(server) ? server : null;
 
-  if (currentServer?.analytics === 'denied') return currentServer;
-  if (currentServer?.analytics === 'granted' && (currentLocal === null || isRegionDefaultConsent(currentLocal)))
+  if (currentServer?.analytics === 'denied') {
     return currentServer;
+  }
+  if (currentServer?.analytics === 'granted' && (currentLocal === null || isRegionDefaultConsent(currentLocal))) {
+    return currentServer;
+  }
   return currentLocal;
 }
 

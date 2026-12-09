@@ -84,7 +84,9 @@ function present(value: string | null | undefined): string | null {
  * own label lives in `name`, which `stripGymNamePrefix` surfaces.
  */
 export function boardPlaceLabel(board: BoardLabelSource, options?: BoardLabelOptions): string | null {
-  if (options?.scope === 'within-gym') return null;
+  if (options?.scope === 'within-gym') {
+    return null;
+  }
   return present(board.gymName) ?? present(board.locationName);
 }
 
@@ -115,7 +117,9 @@ export function formatSizeDimensions(size: { name: string }): string {
 /** The board's cleaned layout name ("Kilter Board Original" → "Original"), or null. */
 function layoutFacet(board: BoardLabelSource): string | null {
   const boardName = toBoardName(board.boardType);
-  if (boardName === null) return null;
+  if (boardName === null) {
+    return null;
+  }
   const rawName = present(getLayoutName(boardName, board.layoutId));
   return rawName === null ? null : present(cleanLayoutName(rawName, boardName));
 }
@@ -123,7 +127,9 @@ function layoutFacet(board: BoardLabelSource): string | null {
 /** The board's size dimensions ("12 x 14" → "12×14"), or null. */
 function sizeFacet(board: BoardLabelSource): string | null {
   const boardName = toBoardName(board.boardType);
-  if (boardName === null) return null;
+  if (boardName === null) {
+    return null;
+  }
   const size = getProductSize(boardName, board.sizeId);
   return size === null ? null : present(formatSizeDimensions(size));
 }
@@ -153,7 +159,9 @@ export function boardConfigLabel(board: BoardLabelSource): string | null {
   // instead of some raw id a future table might start returning. The wall's own
   // name is the row title, and the angle is still available as a disambiguation
   // facet when two of a climber's walls collide.
-  if (toBoardName(board.boardType) === 'spray') return null;
+  if (toBoardName(board.boardType) === 'spray') {
+    return null;
+  }
 
   const parts = [layoutFacet(board), sizeFacet(board)].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(' ') : null;
@@ -218,12 +226,17 @@ export function disambiguateBoardSubtitles(boards: BoardLabelSource[], options?:
   const indicesBySubtitle = new Map<string, number[]>();
   subtitles.forEach((subtitle, index) => {
     const group = indicesBySubtitle.get(subtitle);
-    if (group) group.push(index);
-    else indicesBySubtitle.set(subtitle, [index]);
+    if (group) {
+      group.push(index);
+    } else {
+      indicesBySubtitle.set(subtitle, [index]);
+    }
   });
 
   for (const group of indicesBySubtitle.values()) {
-    if (group.length < 2) continue;
+    if (group.length < 2) {
+      continue;
+    }
     const base = subtitles[group[0]];
     // The best labelling found so far — splits the group, but not completely.
     let bestLabelling: string[] | null = null;
@@ -241,9 +254,13 @@ export function disambiguateBoardSubtitles(boards: BoardLabelSource[], options?:
         break;
       }
       // A facet every member shares (or none of them has) separates nothing.
-      if (distinct > 1 && bestLabelling === null) bestLabelling = labelling;
+      if (distinct > 1 && bestLabelling === null) {
+        bestLabelling = labelling;
+      }
     }
-    if (bestLabelling === null) continue;
+    if (bestLabelling === null) {
+      continue;
+    }
     const chosen = bestLabelling;
     group.forEach((index, position) => {
       subtitles[index] = chosen[position];
@@ -270,7 +287,9 @@ function escapeForRegExp(value: string): string {
  */
 export function stripGymNamePrefix(boardName: string, gymName: string | null | undefined): string {
   const gym = present(gymName);
-  if (gym === null) return boardName;
+  if (gym === null) {
+    return boardName;
+  }
   const stripped = boardName.replace(new RegExp(`^\\s*${escapeForRegExp(gym)}\\s*[-–—]\\s*`, 'i'), '').trim();
   return stripped || boardName;
 }
@@ -292,9 +311,13 @@ export function playlistBoardLabel(playlist: {
   const rawName =
     present(playlist.layoutName) ??
     (boardName !== null && playlist.layoutId != null ? present(getLayoutName(boardName, playlist.layoutId)) : null);
-  if (rawName === null) return brand;
+  if (rawName === null) {
+    return brand;
+  }
   const layout = present(cleanLayoutName(rawName, playlist.boardType));
-  if (layout === null) return brand;
+  if (layout === null) {
+    return brand;
+  }
   // A layout whose own name is the brand ("MoonBoard 2016" cleans to "2016").
   return layout.toLowerCase().startsWith(brand.toLowerCase()) ? layout : `${brand} ${layout}`;
 }

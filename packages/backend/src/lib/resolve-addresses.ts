@@ -9,7 +9,9 @@ async function records(query: Promise<string[]>, family: number): Promise<Resolv
   try {
     return (await query).map((address) => ({ address, family }));
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENODATA') return [];
+    if (error instanceof Error && 'code' in error && error.code === 'ENODATA') {
+      return [];
+    }
     throw error;
   }
 }
@@ -29,7 +31,9 @@ export async function resolveAddresses(
   hostname: string,
   { tolerateOneFamily = false }: { tolerateOneFamily?: boolean } = {},
 ): Promise<ResolvedAddress[]> {
-  if (tolerateOneFamily) return resolveEachFamily(hostname);
+  if (tolerateOneFamily) {
+    return resolveEachFamily(hostname);
+  }
   const resolver = new Resolver({ timeout: 2500, tries: 2 });
   const deadline = setTimeout(() => resolver.cancel(), 5000);
   deadline.unref();
@@ -37,7 +41,9 @@ export async function resolveAddresses(
     const addresses = (
       await Promise.all([records(resolver.resolve4(hostname), 4), records(resolver.resolve6(hostname), 6)])
     ).flat();
-    if (!addresses.length) throw new Error('DNS returned no addresses');
+    if (!addresses.length) {
+      throw new Error('DNS returned no addresses');
+    }
     return addresses;
   } finally {
     clearTimeout(deadline);

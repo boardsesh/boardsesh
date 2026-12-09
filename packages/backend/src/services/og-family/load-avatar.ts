@@ -45,7 +45,9 @@ export function resetAvatarCache(): void {
  */
 export function resolveAvatarFetchUrl(avatarUrl: string, mediaBaseUrl: string | null): string | null {
   const trimmed = avatarUrl.trim();
-  if (trimmed === '') return null;
+  if (trimmed === '') {
+    return null;
+  }
   let parsed: URL;
   try {
     parsed = new URL(trimmed, `https://${OWN_BACKEND_HOST}`);
@@ -55,12 +57,16 @@ export function resolveAvatarFetchUrl(avatarUrl: string, mediaBaseUrl: string | 
   if (parsed.hostname !== OWN_BACKEND_HOST || !parsed.pathname.startsWith(STATIC_AVATAR_PREFIX)) {
     return trimmed.startsWith('/') ? null : parsed.href;
   }
-  if (!mediaBaseUrl) return null;
+  if (!mediaBaseUrl) {
+    return null;
+  }
   // Only the version is carried across: `?size=` is a backend resize instruction
   // and the original is what a share card wants to decode.
   const search = new URLSearchParams();
   const version = parsed.searchParams.get(VERSION_QUERY_PARAM);
-  if (version) search.set(VERSION_QUERY_PARAM, version);
+  if (version) {
+    search.set(VERSION_QUERY_PARAM, version);
+  }
   return staticPathToMediaRedirect(parsed.pathname, search, mediaBaseUrl);
 }
 
@@ -88,7 +94,9 @@ export function isDecodableAvatarBytes(bytes: Buffer): boolean {
  * @throws when sharp cannot decode the bytes or they break the pixel or time limit.
  */
 export async function decodeCardAvatar(bytes: Buffer): Promise<CardAvatar | null> {
-  if (!isDecodableAvatarBytes(bytes)) return null;
+  if (!isDecodableAvatarBytes(bytes)) {
+    return null;
+  }
   const png = await sharp(bytes, { limitInputPixels: AVATAR_MAX_INPUT_PIXELS, failOn: 'error', pages: 1 })
     .timeout({ seconds: AVATAR_DECODE_TIMEOUT_SECONDS })
     .rotate()
@@ -100,7 +108,9 @@ export async function decodeCardAvatar(bytes: Buffer): Promise<CardAvatar | null
 
 async function readAvatar(avatarUrl: string): Promise<CardAvatar | null> {
   const fetchUrl = resolveAvatarFetchUrl(avatarUrl, getMediaPublicBaseUrl());
-  if (!fetchUrl) return null;
+  if (!fetchUrl) {
+    return null;
+  }
   try {
     const bytes = await fetchAllowedImage(fetchUrl, 'avatar', {
       timeoutMs: AVATAR_FETCH_TIMEOUT_MS,
@@ -124,6 +134,8 @@ async function readAvatar(avatarUrl: string): Promise<CardAvatar | null> {
  * host costs one timeout per link every ten minutes rather than one per request.
  */
 export function loadCardAvatar(avatarUrl: string | null | undefined): Promise<CardAvatar | null> {
-  if (!avatarUrl) return Promise.resolve(null);
+  if (!avatarUrl) {
+    return Promise.resolve(null);
+  }
   return avatarCache.read(avatarUrl, () => readAvatar(avatarUrl));
 }

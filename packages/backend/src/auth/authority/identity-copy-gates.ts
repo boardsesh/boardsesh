@@ -21,5 +21,7 @@ import { LEGACY_WEB_IDENTITY_WRITERS } from '@boardsesh/db/client/config';
 export const IDENTITY_COPY_BLOCKERS: readonly string[] = Object.freeze([LEGACY_WEB_IDENTITY_WRITERS]);
 
 export function assertIdentityCopyGates(): void {
-  if (IDENTITY_COPY_BLOCKERS.length) throw new Error('IDENTITY_COPY_CODE_GATES_OPEN');
+  if (IDENTITY_COPY_BLOCKERS.length) {
+    throw new Error('IDENTITY_COPY_CODE_GATES_OPEN');
+  }
 }

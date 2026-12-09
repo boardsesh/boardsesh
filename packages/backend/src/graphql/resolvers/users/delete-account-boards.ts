@@ -28,7 +28,9 @@ export async function deleteAccountBoards(tx: Transaction, userId: string): Prom
     .where(eq(schema.userBoards.ownerId, userId))
     .orderBy(asc(schema.userBoards.id))
     .for('update');
-  if (boards.length === 0) return [];
+  if (boards.length === 0) {
+    return [];
+  }
   // Read under the board row locks, which privacy edits also take.
   const policies = await tx
     .select({ resourceId: schema.resourcePrivacy.resourceId, audience: schema.resourcePrivacy.audience })
@@ -45,7 +47,9 @@ export async function deleteAccountBoards(tx: Transaction, userId: string): Prom
   const policyAudience = new Map(policies.map((policy) => [policy.resourceId, policy.audience]));
   const previewBoardIds = boards
     .filter((board) => {
-      if (board.deletedAt !== null) return false;
+      if (board.deletedAt !== null) {
+        return false;
+      }
       const audience = effectiveBoardAudience(policyAudience.get(board.uuid), board);
       return audience === 'public' || audience === 'unlisted';
     })
@@ -55,8 +59,9 @@ export async function deleteAccountBoards(tx: Transaction, userId: string): Prom
     .from(schema.users)
     .where(eq(schema.users.id, SYSTEM_BOARD_OWNER_ID))
     .limit(1);
-  if (!systemOwner || userId === SYSTEM_BOARD_OWNER_ID)
+  if (!systemOwner || userId === SYSTEM_BOARD_OWNER_ID) {
     throw new Error('Board deletion requires the existing system owner');
+  }
 
   const deletedAt = new Date();
   await tx

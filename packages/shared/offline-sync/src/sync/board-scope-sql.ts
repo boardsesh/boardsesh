@@ -42,7 +42,9 @@ export function sizeMembershipClause(
   qualifier: string,
   sizeIds: readonly number[],
 ): { sql: string; params: ScopeBind[] } | null {
-  if (sizeIds.length === 0) return null;
+  if (sizeIds.length === 0) {
+    return null;
+  }
   const placeholders = sizeIds.map(() => '?').join(', ');
   return {
     sql:

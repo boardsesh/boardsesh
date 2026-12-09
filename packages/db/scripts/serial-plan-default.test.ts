@@ -61,8 +61,12 @@ function fakeClient(
     unsafe(statement: string) {
       statements.push(statement);
       if (statement.startsWith('ALTER DATABASE')) {
-        if (options.alterError) return Promise.reject(options.alterError);
-        if (!options.alterIsNoOp) state.databaseDefault = SERIAL_PLAN_TARGET_VALUE;
+        if (options.alterError) {
+          return Promise.reject(options.alterError);
+        }
+        if (!options.alterIsNoOp) {
+          state.databaseDefault = SERIAL_PLAN_TARGET_VALUE;
+        }
         return Promise.resolve([]);
       }
       return Promise.resolve([{ ...state }]);

@@ -158,7 +158,9 @@ export async function findSerialBackfills(database: Database | Transaction = db)
       boardName: row.boardName,
       serialNumber: row.serialNumber,
     }));
-  if (unambiguous.length === 0) return [];
+  if (unambiguous.length === 0) {
+    return [];
+  }
 
   // Finally, never stamp a serial that some other ACTIVE board already carries —
   // that would create the many-boards-one-serial case the prompt exists for.
@@ -451,7 +453,9 @@ export async function mergeClonePair(pair: ClonePair, tx: Transaction): Promise<
  * The stats cache is just staleness (60s TTL), cleared for tidiness.
  */
 export async function resetBoardCaches(redis: Redis, boardIds: number[]): Promise<void> {
-  if (boardIds.length === 0) return;
+  if (boardIds.length === 0) {
+    return;
+  }
   const keys = boardIds.flatMap((boardId) => [`board:${boardId}:seq`, `boardsesh:board-stats:v1:${boardId}`]);
   await redis.del(...keys);
 }
@@ -459,7 +463,9 @@ export async function resetBoardCaches(redis: Redis, boardIds: number[]): Promis
 // --- CLI ----------------------------------------------------------------------
 
 function csvCell(value: string | number | null): string {
-  if (value === null) return '';
+  if (value === null) {
+    return '';
+  }
   const text = String(value);
   return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
@@ -512,7 +518,9 @@ export async function runMerge(argv: string[]): Promise<void> {
     }
   }
 
-  if (!doMerge) return;
+  if (!doMerge) {
+    return;
+  }
 
   const pairs = await findClonePairs();
   logger.info(`[merge-clone-boards] DRY RUN: ${pairs.length} clone boards to merge`);
@@ -520,7 +528,9 @@ export async function runMerge(argv: string[]): Promise<void> {
     writeReport(reportPath, pairs);
     logger.info(`[merge-clone-boards] wrote report to ${reportPath}`);
   }
-  if (pairs.length === 0) return;
+  if (pairs.length === 0) {
+    return;
+  }
 
   for (const pair of pairs) {
     const counts = rowsOf<{ events: string; ticks: string }>(

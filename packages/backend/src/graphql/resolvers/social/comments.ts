@@ -49,8 +49,9 @@ type CommentRow = {
 
 /** Author-only edits and removals, including receipt reauthorization, share this rule. */
 export function requireCommentAuthor(comment: { userId: string }, userId: string, action: 'edit' | 'delete'): void {
-  if (comment.userId !== userId)
+  if (comment.userId !== userId) {
     throw new GraphQLError(`You can only ${action} your own comments`, { extensions: { code: 'FORBIDDEN' } });
+  }
 }
 
 function mapCommentRow(row: CommentRow) {
@@ -539,7 +540,9 @@ export const socialCommentMutations = {
     const userId = ctx.userId!;
 
     await validateEntityExists(entityType, entityId, userId);
-    if (!(await canReadSocialEntity(entityType, entityId, userId))) throw new Error('Content not available');
+    if (!(await canReadSocialEntity(entityType, entityId, userId))) {
+      throw new Error('Content not available');
+    }
 
     let parentCommentId: number | null = null;
     if (parentCommentUuid) {
@@ -577,9 +580,13 @@ export const socialCommentMutations = {
     // until the insert commits stops a comment landing after the delete's sweep,
     // where it would be orphaned and could notify about a climb that is gone.
     const commentResult = await db.transaction(async (tx) => {
-      if (entityType === 'climb') await lockReferencedClimb(tx, entityId);
+      if (entityType === 'climb') {
+        await lockReferencedClimb(tx, entityId);
+      }
       if (entityType === 'board') {
-        if (!(await lockActiveBoardForWrite(tx, { uuid: entityId }))) throw new Error('Content not available');
+        if (!(await lockActiveBoardForWrite(tx, { uuid: entityId }))) {
+          throw new Error('Content not available');
+        }
       } else if (entityType === 'gym') {
         const [gym] = await tx
           .select({ id: dbSchema.gyms.id })
@@ -593,7 +600,9 @@ export const socialCommentMutations = {
           )
           .for('share')
           .limit(1);
-        if (!gym) throw new Error('Content not available');
+        if (!gym) {
+          throw new Error('Content not available');
+        }
       }
       if (entityType === 'board' || entityType === 'gym') {
         // A merge either waits for this insert or wins first and refuses the
@@ -603,7 +612,9 @@ export const socialCommentMutations = {
             allowed: socialEntityPrivacyCondition(sql`${entityType}`, sql`${entityId}`, userId, 'by-reference'),
           })
           .from(sql`(SELECT 1) privacy_check`);
-        if (visibility?.allowed !== true) throw new Error('Content not available');
+        if (visibility?.allowed !== true) {
+          throw new Error('Content not available');
+        }
         if (parentCommentUuid) {
           const [parent] = await tx
             .select({ id: dbSchema.comments.id })
@@ -619,7 +630,9 @@ export const socialCommentMutations = {
             )
             .for('share')
             .limit(1);
-          if (!parent) throw new Error('Parent comment not found');
+          if (!parent) {
+            throw new Error('Parent comment not found');
+          }
         }
       }
       const inserted = await insertComment({ ...commentParams, executor: tx });

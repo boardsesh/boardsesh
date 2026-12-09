@@ -103,13 +103,19 @@ describe('bounded first-password pending-hash scrubbing', () => {
   });
   it('processes at most the fixed batch and makes progress on the next tick', async () => {
     const rows = [];
-    for (let index = 0; index < FIRST_PASSWORD_SCRUB_BATCH_SIZE + 2; index++) rows.push(await seedPrepared());
+    for (let index = 0; index < FIRST_PASSWORD_SCRUB_BATCH_SIZE + 2; index++) {
+      rows.push(await seedPrepared());
+    }
     const first = await scrub();
     expect(first.observed).toBe(FIRST_PASSWORD_SCRUB_BATCH_SIZE);
     expect(first.scrubbed).toBeGreaterThan(0);
     expect(first.scrubbed).toBeLessThanOrEqual(FIRST_PASSWORD_SCRUB_BATCH_SIZE);
     const remaining = [];
-    for (const row of rows) if ((await stored(row.challengeHash)).pendingPasswordHash !== null) remaining.push(row);
+    for (const row of rows) {
+      if ((await stored(row.challengeHash)).pendingPasswordHash !== null) {
+        remaining.push(row);
+      }
+    }
     expect(remaining).toHaveLength(rows.length - first.scrubbed);
     expect(remaining.length).toBeGreaterThanOrEqual(2);
     let cleared = first.scrubbed;
@@ -134,7 +140,9 @@ describe('bounded first-password pending-hash scrubbing', () => {
     expect((await stored(old.challengeHash)).pendingPasswordHash).toBeNull();
   });
   it('stops by its database-clock work budget during observed real per-write delay rather than draining every candidate', async () => {
-    for (let index = 0; index < FIRST_PASSWORD_SCRUB_BATCH_SIZE; index++) await seedPrepared();
+    for (let index = 0; index < FIRST_PASSWORD_SCRUB_BATCH_SIZE; index++) {
+      await seedPrepared();
+    }
     await environment.database.execute(
       sql`CREATE FUNCTION delay_first_password_scrub() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.phase='terminal' THEN PERFORM pg_sleep(0.075); END IF; RETURN NEW; END $$`,
     );
@@ -151,7 +159,9 @@ describe('bounded first-password pending-hash scrubbing', () => {
           { sleeping: boolean }[]
         >`SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event='PgSleep') AS sleeping`;
         observed = state.sleeping;
-        if (!observed) await new Promise((resolve) => setTimeout(resolve, 10));
+        if (!observed) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
       }
       expect(observed).toBe(true);
       const result = await pending;
@@ -260,14 +270,18 @@ describe('bounded first-password pending-hash scrubbing', () => {
             { waiting: boolean }[]
           >`SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%update%auth_first_password_challenges%') AS waiting`;
           observed = state.waiting;
-          if (!observed) await new Promise((resolve) => setTimeout(resolve, 10));
+          if (!observed) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
         }
         expect(observed).toBe(true);
         while (true) {
           const [clock] = await connection<
             { milliseconds: number }[]
           >`SELECT floor(extract(epoch FROM clock_timestamp())*1000)::double precision AS milliseconds`;
-          if (clock.milliseconds > expiresAt.getTime()) break;
+          if (clock.milliseconds > expiresAt.getTime()) {
+            break;
+          }
           await new Promise((resolve) => setTimeout(resolve, 10));
         }
         expect(await scrub()).toEqual({ observed: 1, scrubbed: 0 });

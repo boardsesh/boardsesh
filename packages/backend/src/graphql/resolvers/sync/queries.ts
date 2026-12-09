@@ -103,7 +103,9 @@ function cursorBounds(cursor: SyncCursorInput | null | undefined): { ts: string;
  * stays valid once those are dropped.
  */
 async function deletionResumeTimestamp(userId: string, ts: string, seq: string): Promise<string> {
-  if (seq === EPOCH_SEQ) return ts;
+  if (seq === EPOCH_SEQ) {
+    return ts;
+  }
   const [cursorRow] = rowsFromResult<{ resume_ts: string }>(
     await db.execute(sql`
       SELECT LEAST(${ts}::timestamp, deleted_at)::text AS resume_ts
@@ -249,7 +251,9 @@ function boardClimbsLayoutSizeConditions(
           .map((model) => model.layoutId),
       ),
     ];
-    if (allowedLayouts.length === 0) return [sql`false`];
+    if (allowedLayouts.length === 0) {
+      return [sql`false`];
+    }
     conditions.push(sql`${prefix}layout_id IN ${allowedLayouts}`);
   }
   if (layoutId !== null) {
@@ -333,7 +337,9 @@ function prepareSnapshotSupplement(
     throw new Error('Invalid audience: expected ALL or SNAPSHOT_SUPPLEMENTAL');
   }
   const watermark = validateInput(SyncCursorInputSchema, snapshotClimbWatermark, 'snapshotClimbWatermark');
-  if (audience !== 'SNAPSHOT_SUPPLEMENTAL') return undefined;
+  if (audience !== 'SNAPSHOT_SUPPLEMENTAL') {
+    return undefined;
+  }
   if (!watermark?.updatedAt || !watermark.syncSeq) {
     throw new Error('Invalid snapshotClimbWatermark: both updatedAt and syncSeq are required');
   }

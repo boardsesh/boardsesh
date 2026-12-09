@@ -125,7 +125,9 @@ async function readWatermark(transaction: BackgroundJobTransaction): Promise<Log
     })
     .from(logbookChangeWatermark)
     .where(eq(logbookChangeWatermark.id, LOGBOOK_CHANGE_WATERMARK_SINGLETON_ID));
-  if (!state) throw new Error('logbook_change_watermark has no row: the logbook trigger migration has not run');
+  if (!state) {
+    throw new Error('logbook_change_watermark has no row: the logbook trigger migration has not run');
+  }
   return state;
 }
 
@@ -185,7 +187,9 @@ async function deleteBatch(transaction: BackgroundJobTransaction, seqs: bigint[]
       seq: sql<string>`${logbookSessionChanges.seq}::text`,
     });
   const deleted = [...deletedTicks, ...deletedSessions];
-  if (deleted.length === 0) return 0;
+  if (deleted.length === 0) {
+    return 0;
+  }
 
   const last = deleted.reduce((highest, row) => (positionIsBefore(highest, row) ? row : highest));
   // Never backwards: a batch that deleted only rows already below the watermark
@@ -241,8 +245,11 @@ export async function pruneLogbookChanges(
     const walked = await walk(read, afterSeq, rowsPerBatch);
     const firstKept = walked.findIndex((row) => !row.expired || !row.settled);
     const deletable = firstKept === -1 ? walked : walked.slice(0, firstKept);
-    if (firstKept !== -1) stoppedBy = walked[firstKept].expired ? 'unsettled_row' : 'young_row';
-    else if (walked.length < rowsPerBatch) stoppedBy = 'caught_up';
+    if (firstKept !== -1) {
+      stoppedBy = walked[firstKept].expired ? 'unsettled_row' : 'young_row';
+    } else if (walked.length < rowsPerBatch) {
+      stoppedBy = 'caught_up';
+    }
 
     if (deletable.length > 0) {
       const seqs = deletable.map((row) => BigInt(row.seq));

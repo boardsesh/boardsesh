@@ -255,8 +255,11 @@ beforeEach(async () => {
 });
 
 afterAll(() => {
-  if (savedOverrides === undefined) delete process.env.FEATURE_FLAG_OVERRIDES;
-  else process.env.FEATURE_FLAG_OVERRIDES = savedOverrides;
+  if (savedOverrides === undefined) {
+    delete process.env.FEATURE_FLAG_OVERRIDES;
+  } else {
+    process.env.FEATURE_FLAG_OVERRIDES = savedOverrides;
+  }
   __resetDirectoryReportsFlagForTests();
 });
 

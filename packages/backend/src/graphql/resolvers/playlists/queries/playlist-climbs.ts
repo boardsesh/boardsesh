@@ -115,7 +115,9 @@ function specificBoardHydrateOptions(
   boardName: BoardName,
   items: ReadonlyArray<Pick<PlaylistRefRow, 'climbUuid' | 'playlistAngle'>>,
 ): HydrateClimbsOptions {
-  if (input.angle != null) return { wallAngle: input.angle };
+  if (input.angle != null) {
+    return { wallAngle: input.angle };
+  }
   const angleOverrides = new Map<string, number | null>();
   for (const row of items) {
     angleOverrides.set(`${boardName}:${row.climbUuid}`, row.playlistAngle ?? null);
@@ -366,7 +368,9 @@ export const playlistClimbs = async (
   // A view sorts the whole playlist before it pages, and the play drawer pages
   // it as the climber swipes: the same cadence and budget as searchClimbs, and
   // charged before any database work, as there.
-  if (parsedInput.view) await applyRateLimit(ctx, 120, 'playlist-climbs-view');
+  if (parsedInput.view) {
+    await applyRateLimit(ctx, 120, 'playlist-climbs-view');
+  }
 
   // Verify access (throws if denied)
   const playlistId = await verifyPlaylistAccess(input.playlistId, ctx.userId ?? null);

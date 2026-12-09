@@ -138,7 +138,9 @@ async function clock(transaction: CurrentStoreTransaction) {
     sql`SELECT floor(extract(epoch FROM clock_timestamp())*1000) AS milliseconds`,
   );
   const milliseconds = Number(instant?.milliseconds);
-  if (!Number.isSafeInteger(milliseconds)) throw new Rejected(503);
+  if (!Number.isSafeInteger(milliseconds)) {
+    throw new Rejected(503);
+  }
   return milliseconds;
 }
 async function bounded<T>(pending: Promise<T>, milliseconds = 10000): Promise<T> {
@@ -151,7 +153,9 @@ async function bounded<T>(pending: Promise<T>, milliseconds = 10000): Promise<T>
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 async function readBody(request: IncomingMessage) {
@@ -160,9 +164,13 @@ async function readBody(request: IncomingMessage) {
   const timer = setTimeout(() => request.destroy(), 2000);
   try {
     for await (const chunk of request as AsyncIterable<unknown>) {
-      if (!Buffer.isBuffer(chunk)) throw new Rejected(400);
+      if (!Buffer.isBuffer(chunk)) {
+        throw new Rejected(400);
+      }
       bytes += chunk.length;
-      if (bytes > 32768) throw new Rejected(400);
+      if (bytes > 32768) {
+        throw new Rejected(400);
+      }
       chunks.push(chunk);
     }
     return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
@@ -189,7 +197,9 @@ export async function startAppRouterCompound(options: {
   const database = options.database;
   const authority = captureExpectedAuthority(options.authority);
   const nextAuthSecret = options.nextAuthSecret;
-  if (Buffer.byteLength(nextAuthSecret, 'utf8') < 32) throw new Error('Invalid synthetic signing key');
+  if (Buffer.byteLength(nextAuthSecret, 'utf8') < 32) {
+    throw new Error('Invalid synthetic signing key');
+  }
   const secret = randomBytes(32).toString('base64url');
   // Fixture-only purpose separation; deterministic across the fixture's own
   // instances, never a production signing/bridge configuration.
@@ -224,13 +234,17 @@ export async function startAppRouterCompound(options: {
       .select()
       .from(verificationTokens)
       .where(eq(verificationTokens.identifier, identifier));
-    if (rows.length > 1) throw new Rejected(503);
+    if (rows.length > 1) {
+      throw new Rejected(503);
+    }
     return rows[0];
   }
   function storedReceipt<T>(schema: z.ZodType<T>, text: string): T {
     try {
       const parsed = schema.safeParse(JSON.parse(text) as unknown);
-      if (parsed.success) return parsed.data;
+      if (parsed.success) {
+        return parsed.data;
+      }
     } catch {
       /* A corrupt stored receipt is authority uncertainty. */
     }
@@ -247,7 +261,9 @@ export async function startAppRouterCompound(options: {
       });
       const { iss: _issuer, aud: _audience, sub, iat: _issued, exp: _expiry, ...binding } = verified.payload;
       const parsed = signedSourceSchema.parse(binding);
-      if (sub !== parsed.userId) throw new Rejected(403);
+      if (sub !== parsed.userId) {
+        throw new Rejected(403);
+      }
       return sourceSchema.parse({ ...parsed, sourceHash: digest(proof) });
     } catch {
       throw new Rejected(403);
@@ -265,8 +281,9 @@ export async function startAppRouterCompound(options: {
       typeof claims.sub !== 'string' ||
       typeof claims.authSessionId !== 'string' ||
       !proofSchema.safeParse(claims.sourceProof).success
-    )
+    ) {
       throw new Rejected(403);
+    }
     const sourceHash = digest(claims.sourceProof as string);
     const signed = await signedBinding(claims.sourceProof as string, current);
     const stored = await record(transaction, sourceKey(sourceHash));
@@ -278,15 +295,17 @@ export async function startAppRouterCompound(options: {
       source.userId !== claims.sub ||
       source.sid !== claims.authSessionId ||
       stored!.expires.getTime() !== source.expires
-    )
+    ) {
       throw new Rejected(403);
+    }
     const binding = source;
     if (
       binding.expires <= binding.issuedAt ||
       binding.expires - binding.issuedAt !== sourceLifetime ||
       (binding.originalAuthenticatedAt !== null && binding.originalAuthenticatedAt > binding.issuedAt)
-    )
+    ) {
       throw new Rejected(403);
+    }
     if (current) {
       const [user] = await transaction.select().from(users).where(eq(users.id, binding.userId)).for('update');
       const [cutoff] = await transaction
@@ -308,8 +327,9 @@ export async function startAppRouterCompound(options: {
         cutoff?.deletedAt ||
         (cutoff?.generation ?? 0) !== binding.generation ||
         binding.expires <= now
-      )
+      ) {
         throw new Rejected(403);
+      }
     }
     return {
       userId: binding.userId,
@@ -331,15 +351,20 @@ export async function startAppRouterCompound(options: {
       // cookie when current. Its hash may target only this flow's issuance;
       // expiry/revocation never makes it a current actor or a new credential.
       if (cookie === null) {
-        if (intent.actor !== null || intent.actorCookieHash !== null) throw new Rejected(403);
+        if (intent.actor !== null || intent.actorCookieHash !== null) {
+          throw new Rejected(403);
+        }
         return null;
       }
-      if (!intent.actor || !intent.actorCookieHash || !equal(digest(cookie), intent.actorCookieHash))
+      if (!intent.actor || !intent.actorCookieHash || !equal(digest(cookie), intent.actorCookieHash)) {
         throw new Rejected(403);
+      }
       return intent.actor;
     }
     const actor = cookie === null ? null : await sourceFor(transaction, cookie, current);
-    if (JSON.stringify(actor) !== JSON.stringify(intent.actor)) throw new Rejected(403);
+    if (JSON.stringify(actor) !== JSON.stringify(intent.actor)) {
+      throw new Rejected(403);
+    }
     return actor;
   }
   async function loadIntent(
@@ -348,11 +373,15 @@ export async function startAppRouterCompound(options: {
     flow: string,
   ) {
     const row = await record(transaction, intentKey(flow));
-    if (!row && (await record(transaction, flowKey(flow)))) throw new Rejected(503);
+    if (!row && (await record(transaction, flowKey(flow)))) {
+      throw new Rejected(503);
+    }
     const parsed = row ? storedReceipt(intentSchema, row.token) : undefined;
     if (parsed) {
       const { seal, ...binding } = parsed;
-      if (!equal(seal, mac('intent', binding))) throw new Rejected(503);
+      if (!equal(seal, mac('intent', binding))) {
+        throw new Rejected(503);
+      }
     }
     if (
       !parsed ||
@@ -361,8 +390,9 @@ export async function startAppRouterCompound(options: {
       row!.expires.getTime() !== parsed.expires + sourceLifetime ||
       parsed.expires <= parsed.issuedAt ||
       parsed.expires - parsed.issuedAt > intentLifetime
-    )
+    ) {
       throw new Rejected(403);
+    }
     return { intent: parsed, hash: digest(row!.token) };
   }
   async function linkedMembership(transaction: CurrentStoreTransaction, userId: string, email: string) {
@@ -381,11 +411,15 @@ export async function startAppRouterCompound(options: {
       !reservation ||
       reservation.basisProjectionId !== authority.expectedProjectionId ||
       !members.some((member) => member.userId === userId)
-    )
+    ) {
       throw new Rejected(503);
-    if (reservation.state === 'blocked_ambiguous') return;
-    if (reservation.state !== 'owned' || reservation.ownerUserId !== userId || members.length !== 1)
+    }
+    if (reservation.state === 'blocked_ambiguous') {
+      return;
+    }
+    if (reservation.state !== 'owned' || reservation.ownerUserId !== userId || members.length !== 1) {
       throw new Rejected(503);
+    }
   }
   async function createSource(
     transaction: CurrentStoreTransaction,
@@ -408,8 +442,9 @@ export async function startAppRouterCompound(options: {
         (!Number.isSafeInteger(originalAuthenticatedAt) ||
           originalAuthenticatedAt < 0 ||
           originalAuthenticatedAt > issuedAt))
-    )
+    ) {
       throw new Rejected(403);
+    }
     const sourceSid = randomUUID();
     const signed = {
       kind: purpose,
@@ -449,32 +484,44 @@ export async function startAppRouterCompound(options: {
   }
   async function abortProof(transaction: CurrentStoreTransaction, proof: string) {
     const stored = await record(transaction, sourceKey(digest(proof)));
-    if (!stored) return;
+    if (!stored) {
+      return;
+    }
     const parsed = storedReceipt(sourceSchema, stored.token);
-    if (JSON.stringify(parsed) !== JSON.stringify(await signedBinding(proof, false))) throw new Rejected(403);
+    if (JSON.stringify(parsed) !== JSON.stringify(await signedBinding(proof, false))) {
+      throw new Rejected(403);
+    }
     await transaction
       .delete(sessions)
       .where(and(eq(sessions.sessionToken, sourceKey(parsed.sourceHash)), eq(sessions.userId, parsed.userId)));
   }
   async function handle(request: IncomingMessage, response: ServerResponse) {
-    if (!equal(request.headers.authorization ?? '', `Bearer ${secret}`) || request.headers.origin !== undefined)
+    if (!equal(request.headers.authorization ?? '', `Bearer ${secret}`) || request.headers.origin !== undefined) {
       return json(response, 401, { error: 'denied' });
+    }
     if (
       request.method !== 'POST' ||
       request.headers['content-type']?.split(';')[0].trim() !== 'application/json' ||
       !['/intent', '/compound', '/abort', '/validate'].includes(request.url ?? '')
-    )
+    ) {
       return json(response, 400, { error: 'denied' });
+    }
     const input = await readBody(request);
     if (request.url === '/intent') {
       const command = intentCommand.parse(input);
       await write(async (transaction) => {
-        if ((await record(transaction, intentKey(command.flow))) || (await record(transaction, flowKey(command.flow))))
+        if (
+          (await record(transaction, intentKey(command.flow))) ||
+          (await record(transaction, flowKey(command.flow)))
+        ) {
           throw new Rejected(409);
+        }
         const actor = command.actorCookie === null ? null : await sourceFor(transaction, command.actorCookie, true);
         const issuedAt = await clock(transaction);
         const expires = Math.min(issuedAt + intentLifetime, actor?.expires ?? Infinity);
-        if (expires <= issuedAt) throw new Rejected(403);
+        if (expires <= issuedAt) {
+          throw new Rejected(403);
+        }
         const binding = {
           kind: 'synthetic-intent-v1',
           provider: command.provider,
@@ -508,19 +555,26 @@ export async function startAppRouterCompound(options: {
     if (request.url === '/abort') {
       const command = abortCommand.parse(input);
       await write(async (transaction) => {
-        if ('sourceProof' in command) return abortProof(transaction, command.sourceProof);
+        if ('sourceProof' in command) {
+          return abortProof(transaction, command.sourceProof);
+        }
         const { intent, hash } = await loadIntent(transaction, command.provider, command.flow);
         await boundActor(transaction, intent, command.actorCookie, false);
         const terminal = await record(transaction, flowKey(command.flow));
         if (terminal) {
           const receipt = storedReceipt(flowReceiptSchema, terminal.token);
           const { seal, ...binding } = receipt;
-          if (!equal(seal, mac('flow', binding))) throw new Rejected(503);
-          if (receipt.provider !== command.provider || receipt.flow !== command.flow || receipt.intentHash !== hash)
+          if (!equal(seal, mac('flow', binding))) {
+            throw new Rejected(503);
+          }
+          if (receipt.provider !== command.provider || receipt.flow !== command.flow || receipt.intentHash !== hash) {
             throw new Rejected(403);
+          }
           // A losing callback's unknown reply cannot cancel the winning
           // sibling, even though both share the verified flow and actor.
-          if (receipt.attemptId !== command.attemptId) return;
+          if (receipt.attemptId !== command.attemptId) {
+            return;
+          }
           if (receipt.issuance) {
             const lineage = await record(transaction, sourceKey(receipt.issuance.sourceHash));
             const source = lineage ? storedReceipt(sourceSchema, lineage.token) : undefined;
@@ -530,8 +584,9 @@ export async function startAppRouterCompound(options: {
               source.sid !== receipt.issuance.sid ||
               source.flow !== command.flow ||
               source.attemptId !== command.attemptId
-            )
+            ) {
               throw new Rejected(503);
+            }
             await transaction
               .delete(sessions)
               .where(
@@ -542,7 +597,9 @@ export async function startAppRouterCompound(options: {
               );
           }
         } else {
-          if (intent.expires <= (await clock(transaction))) throw new Rejected(403);
+          if (intent.expires <= (await clock(transaction))) {
+            throw new Rejected(403);
+          }
           const previous = await record(transaction, abortedKey(command.flow, command.attemptId));
           if (previous) {
             const stored = storedReceipt(abortedReceiptSchema, previous.token);
@@ -553,8 +610,9 @@ export async function startAppRouterCompound(options: {
               stored.flow !== command.flow ||
               stored.attemptId !== command.attemptId ||
               stored.intentHash !== hash
-            )
+            ) {
               throw new Rejected(503);
+            }
             return;
           }
           await transaction.insert(verificationTokens).values({
@@ -579,7 +637,9 @@ export async function startAppRouterCompound(options: {
     facts.compoundCalls += 1;
     const result = await write(async (transaction) => {
       const { intent, hash } = await loadIntent(transaction, command.provider, command.flow);
-      if (await record(transaction, flowKey(command.flow))) throw new Rejected(409);
+      if (await record(transaction, flowKey(command.flow))) {
+        throw new Rejected(409);
+      }
       const aborted = await record(transaction, abortedKey(command.flow, command.attemptId));
       if (aborted) {
         const stored = storedReceipt(abortedReceiptSchema, aborted.token);
@@ -590,12 +650,15 @@ export async function startAppRouterCompound(options: {
           stored.flow !== command.flow ||
           stored.attemptId !== command.attemptId ||
           stored.intentHash !== hash
-        )
+        ) {
           throw new Rejected(503);
+        }
         throw new Rejected(409);
       }
       const actor = await boundActor(transaction, intent, command.actorCookie, true);
-      if (intent.expires <= (await clock(transaction))) throw new Rejected(403);
+      if (intent.expires <= (await clock(transaction))) {
+        throw new Rejected(403);
+      }
       const [link] = await transaction
         .select()
         .from(accounts)
@@ -605,12 +668,18 @@ export async function startAppRouterCompound(options: {
       let createdUser = false;
       if (link) {
         const [stored] = await transaction.select().from(users).where(eq(users.id, link.userId)).for('update');
-        if (!stored) throw new Rejected(503);
-        if (actor && actor.userId !== stored.id) throw new Rejected(403);
+        if (!stored) {
+          throw new Rejected(503);
+        }
+        if (actor && actor.userId !== stored.id) {
+          throw new Rejected(403);
+        }
         await linkedMembership(transaction, stored.id, stored.email);
         user = stored;
       } else {
-        if (actor || !command.email || !z.email().safeParse(command.email).success) throw new Rejected(403);
+        if (actor || !command.email || !z.email().safeParse(command.email).success) {
+          throw new Rejected(403);
+        }
         const key = normalizeAccountEmail(command.email);
         const [occupied] = await transaction
           .select()
@@ -618,7 +687,9 @@ export async function startAppRouterCompound(options: {
           .where(eq(authEmailReservations.normalizedEmail, key))
           .for('update');
         if (occupied) {
-          if (occupied.basisProjectionId !== authority.expectedProjectionId) throw new Rejected(503);
+          if (occupied.basisProjectionId !== authority.expectedProjectionId) {
+            throw new Rejected(503);
+          }
           throw new Rejected(409);
         }
         const userId = randomUUID();
@@ -633,7 +704,9 @@ export async function startAppRouterCompound(options: {
             emailVerified: null,
           })
           .returning();
-        if (!inserted) throw new Rejected(503);
+        if (!inserted) {
+          throw new Rejected(503);
+        }
         user = inserted;
         await transaction.insert(userProfiles).values({ userId, displayName: user.name, avatarUrl: user.image });
         await transaction
@@ -648,7 +721,9 @@ export async function startAppRouterCompound(options: {
         command.flow,
         command.attemptId,
       );
-      if (intent.expires <= (await clock(transaction))) throw new Rejected(403);
+      if (intent.expires <= (await clock(transaction))) {
+        throw new Rejected(403);
+      }
       await transaction.insert(verificationTokens).values({
         identifier: flowKey(command.flow),
         token: JSON.stringify(
@@ -682,7 +757,9 @@ export async function startAppRouterCompound(options: {
       };
     });
     facts.sources += 1;
-    if (result.createdUser) facts.createdUsers += 1;
+    if (result.createdUser) {
+      facts.createdUsers += 1;
+    }
     return json(response, 200, result);
   }
   let accepting = true;
@@ -709,7 +786,7 @@ export async function startAppRouterCompound(options: {
         }
         failure = candidate.cause;
       }
-      if (!response.destroyed && !response.headersSent)
+      if (!response.destroyed && !response.headersSent) {
         json(
           response,
           error instanceof Rejected
@@ -719,7 +796,9 @@ export async function startAppRouterCompound(options: {
               : 503,
           { error: 'denied' },
         );
-      else response.destroy();
+      } else {
+        response.destroy();
+      }
     });
     active.add(pending);
     void pending.finally(() => active.delete(pending));
@@ -737,11 +816,15 @@ export async function startAppRouterCompound(options: {
     });
   } catch (error) {
     accepting = false;
-    for (const socket of sockets) socket.destroy();
+    for (const socket of sockets) {
+      socket.destroy();
+    }
     throw error;
   }
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Synthetic listener unavailable');
+  if (!address || typeof address === 'string') {
+    throw new Error('Synthetic listener unavailable');
+  }
   return {
     origin: `http://127.0.0.1:${address.port}`,
     secret,
@@ -776,7 +859,9 @@ export async function startAppRouterCompound(options: {
           3000,
         );
       } catch {
-        for (const socket of sockets) socket.destroy();
+        for (const socket of sockets) {
+          socket.destroy();
+        }
         failures.push(new Error('Synthetic listener cleanup failed'));
       }
       try {
@@ -784,8 +869,12 @@ export async function startAppRouterCompound(options: {
       } catch {
         failures.push(new Error('Synthetic handler cleanup failed'));
       }
-      if (active.size || server.listening) failures.push(new Error('Synthetic service remains active'));
-      if (failures.length) throw new AggregateError(failures, 'Synthetic compound cleanup failed');
+      if (active.size || server.listening) {
+        failures.push(new Error('Synthetic service remains active'));
+      }
+      if (failures.length) {
+        throw new AggregateError(failures, 'Synthetic compound cleanup failed');
+      }
     },
   };
 }

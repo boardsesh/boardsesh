@@ -137,7 +137,9 @@ function refAngleValuesSql(entries: Array<[string, number | null]>): SQL {
  * (e.g. the playlist itself stores a per-climb angle).
  */
 export async function hydrateClimbsByRefs(refs: ClimbRef[], options?: HydrateClimbsOptions): Promise<Climb[]> {
-  if (refs.length === 0) return [];
+  if (refs.length === 0) {
+    return [];
+  }
 
   const tables = UNIFIED_TABLES;
   const uuids = refs.map((ref) => ref.climbUuid);
@@ -290,7 +292,9 @@ export async function hydrateClimbsByRefs(refs: ClimbRef[], options?: HydrateCli
     // the caller's `totalCount` stays as it was. Every caller therefore carries the
     // same rule in the query that paginates (`playlist-climbs.ts`,
     // `smart-playlists.ts`), and this one only catches a ref that slipped through.
-    if (!row) continue;
+    if (!row) {
+      continue;
+    }
     const override = options?.angleOverrides?.get(key);
     // Prefer the angle the stats row was actually joined at, so the returned
     // `angle` always matches the difficulty/quality/ascents shown — the

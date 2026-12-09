@@ -280,11 +280,17 @@ export function classifyBootstrapFailure(input: {
   cause: unknown;
   stage: 'manifest' | 'download' | 'import';
 }): BootstrapFailureKind {
-  if (classifySqliteLockError(input.cause).locked) return 'database-locked';
-  if (input.stage === 'import') return 'structural-artifact';
+  if (classifySqliteLockError(input.cause).locked) {
+    return 'database-locked';
+  }
+  if (input.stage === 'import') {
+    return 'structural-artifact';
+  }
   // Transfer recovery is snapshot-specific: receiving HTTP 416 is retryable,
   // while still being distinct from a lost connection or a background pause.
-  if (classifySnapshotTransferFailure(input.cause)?.retryable) return 'transport';
+  if (classifySnapshotTransferFailure(input.cause)?.retryable) {
+    return 'transport';
+  }
   return 'structural-device';
 }
 
@@ -432,7 +438,9 @@ export function recordBackgroundPause(input: {
  * fresh scope would sit on a 2-minute cooldown skipping its paged crawl forever.
  */
 export function clearTransportFailures(state: BootstrapRetryState): BootstrapRetryState {
-  if (state.transportFailures === 0 && state.backgroundPauses === 0 && state.retryAfter === null) return state;
+  if (state.transportFailures === 0 && state.backgroundPauses === 0 && state.retryAfter === null) {
+    return state;
+  }
   return { ...state, transportFailures: 0, backgroundPauses: 0, retryAfter: null };
 }
 
@@ -470,7 +478,9 @@ export function deferHeal(state: BootstrapRetryState, now: number): BootstrapRet
  * standing metered-link override behind.
  */
 export function spendUserRequest(state: BootstrapRetryState): BootstrapRetryState {
-  if (!state.userRequested) return state;
+  if (!state.userRequested) {
+    return state;
+  }
   return { ...state, userRequested: false };
 }
 
@@ -505,16 +515,21 @@ export function evaluateBootstrapEligibility(input: {
   now: number;
 }): BootstrapEligibility {
   const { retryState, hasBoardCheckpoint, isScopeComplete, isBootstrapDone, now } = input;
-  if (isScopeComplete) return { eligible: false, reason: 'scope-complete', canRearm: false };
-  if (isBootstrapDone && !retryState.userRequested)
+  if (isScopeComplete) {
+    return { eligible: false, reason: 'scope-complete', canRearm: false };
+  }
+  if (isBootstrapDone && !retryState.userRequested) {
     return { eligible: false, reason: 'bootstrap-done', canRearm: false };
+  }
   if (isTerminal(retryState)) {
     return { eligible: false, reason: 'terminal', canRearm: canRearmOnNewArtifact(retryState) };
   }
   if (retryState.retryAfter !== null && now < retryState.retryAfter) {
     return { eligible: false, reason: 'cooling-down', canRearm: false };
   }
-  if (!hasBoardCheckpoint) return { eligible: true, kind: 'fresh' };
+  if (!hasBoardCheckpoint) {
+    return { eligible: true, kind: 'fresh' };
+  }
   return { eligible: true, kind: 'heal-over-partial' };
 }
 
@@ -532,9 +547,15 @@ export function shouldSkipPagedPull(input: {
   now: number;
 }): boolean {
   const { retryState, hasBoardCheckpoint, now } = input;
-  if (hasBoardCheckpoint) return false;
-  if (isTerminal(retryState)) return false;
-  if (retryState.retryAfter === null) return true;
+  if (hasBoardCheckpoint) {
+    return false;
+  }
+  if (isTerminal(retryState)) {
+    return false;
+  }
+  if (retryState.retryAfter === null) {
+    return true;
+  }
   return retryState.retryAfter - now <= BOOTSTRAP_RETRY_GRACE_WINDOW_MS;
 }
 
@@ -590,7 +611,9 @@ export function parseBootstrapRetryState(raw: string): BootstrapRetryState | nul
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null) return null;
+  if (typeof parsed !== 'object' || parsed === null) {
+    return null;
+  }
   const lastFailureKind = parsed.lastFailureKind;
   return {
     transportFailures: readNumber(parsed.transportFailures, 0),
@@ -653,9 +676,13 @@ export async function readBootstrapRetryState(
   let legacyAttempts = 0;
   let legacyHealed = false;
   for (const row of rows) {
-    if (row.key.startsWith(BOOTSTRAP_RETRY_PREFIX)) retryRow = row.value;
-    else if (row.key.startsWith(BOOTSTRAP_ATTEMPTS_HEALED_PREFIX)) legacyHealed = true;
-    else if (row.key.startsWith(BOOTSTRAP_ATTEMPTS_PREFIX)) legacyAttempts = parseLegacyAttempts(row.value);
+    if (row.key.startsWith(BOOTSTRAP_RETRY_PREFIX)) {
+      retryRow = row.value;
+    } else if (row.key.startsWith(BOOTSTRAP_ATTEMPTS_HEALED_PREFIX)) {
+      legacyHealed = true;
+    } else if (row.key.startsWith(BOOTSTRAP_ATTEMPTS_PREFIX)) {
+      legacyAttempts = parseLegacyAttempts(row.value);
+    }
   }
 
   const persisted = retryRow === null ? null : parseBootstrapRetryState(retryRow);
@@ -675,7 +702,9 @@ export async function readBootstrapRetryState(
   // An older bundle ran in between and counted something real: fold the excess
   // back in rather than letting a rollback launder failures away.
   const unmirroredAttempts = Math.max(0, legacyAttempts - persisted.mirroredAttempts);
-  if (unmirroredAttempts === 0) return { state: persisted, migratedFromLegacy: false };
+  if (unmirroredAttempts === 0) {
+    return { state: persisted, migratedFromLegacy: false };
+  }
   return {
     state: {
       ...persisted,

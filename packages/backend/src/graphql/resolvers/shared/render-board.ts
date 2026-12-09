@@ -22,7 +22,9 @@ export type OwnerBoardsByUserId = Map<string, RenderBoardCandidate[]>;
 
 /** `user_boards.set_ids` is a CSV string; every consumer wants numbers. */
 export function parseBoardSetIds(csv: string | null | undefined): number[] {
-  if (!csv) return [];
+  if (!csv) {
+    return [];
+  }
   return csv
     .split(',')
     .map((part) => Number(part.trim()))
@@ -47,7 +49,9 @@ export async function fetchOwnerBoards(
 ): Promise<OwnerBoardsByUserId> {
   const byUserId: OwnerBoardsByUserId = new Map();
   const uniqueUserIds = Array.from(new Set(userIds.filter((userId) => userId.length > 0)));
-  if (uniqueUserIds.length === 0) return byUserId;
+  if (uniqueUserIds.length === 0) {
+    return byUserId;
+  }
 
   const follows = await executor
     .select({ userId: dbSchema.boardFollows.userId, boardUuid: dbSchema.boardFollows.boardUuid })
@@ -76,14 +80,20 @@ export async function fetchOwnerBoards(
   const followersByBoardUuid = new Map<string, string[]>();
   for (const follow of follows) {
     const existing = followersByBoardUuid.get(follow.boardUuid);
-    if (existing) existing.push(follow.userId);
-    else followersByBoardUuid.set(follow.boardUuid, [follow.userId]);
+    if (existing) {
+      existing.push(follow.userId);
+    } else {
+      followersByBoardUuid.set(follow.boardUuid, [follow.userId]);
+    }
   }
 
   const addBoard = (userId: string, candidate: RenderBoardCandidate) => {
     const existing = byUserId.get(userId);
-    if (existing) existing.push(candidate);
-    else byUserId.set(userId, [candidate]);
+    if (existing) {
+      existing.push(candidate);
+    } else {
+      byUserId.set(userId, [candidate]);
+    }
   };
 
   const requestedUserIds = new Set(uniqueUserIds);
@@ -99,7 +109,9 @@ export async function fetchOwnerBoards(
     }
     for (const followerId of followersByBoardUuid.get(board.uuid) ?? []) {
       // A climber can follow a board they also own; the owned entry already covers it.
-      if (followerId !== board.ownerId) addBoard(followerId, { ...candidate, isOwned: false });
+      if (followerId !== board.ownerId) {
+        addBoard(followerId, { ...candidate, isOwned: false });
+      }
     }
   }
 
@@ -126,9 +138,13 @@ export function toTickBoardCandidate(board: {
   sizeId: number | string | null;
   setIds: string | null;
 }): RenderBoardCandidate | null {
-  if (board.boardType == null || board.layoutId == null || board.sizeId == null) return null;
+  if (board.boardType == null || board.layoutId == null || board.sizeId == null) {
+    return null;
+  }
   const setIds = parseBoardSetIds(board.setIds);
-  if (setIds.length === 0) return null;
+  if (setIds.length === 0) {
+    return null;
+  }
   return {
     boardType: board.boardType,
     layoutId: Number(board.layoutId),

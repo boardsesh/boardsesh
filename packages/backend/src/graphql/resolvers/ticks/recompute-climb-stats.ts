@@ -19,9 +19,15 @@ function shortUuid(uuid: string): string {
 }
 
 function faStatusFor(prev: string | null, next: string | null): string {
-  if (prev === next) return 'unchanged';
-  if (prev === null && next !== null) return `set:${next}`;
-  if (prev !== null && next === null) return 'cleared';
+  if (prev === next) {
+    return 'unchanged';
+  }
+  if (prev === null && next !== null) {
+    return `set:${next}`;
+  }
+  if (prev !== null && next === null) {
+    return 'cleared';
+  }
   return `changed:${prev}→${next}`;
 }
 

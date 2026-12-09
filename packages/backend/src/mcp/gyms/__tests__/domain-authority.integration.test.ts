@@ -39,7 +39,9 @@ async function waitForLock(pid: number, finished: () => boolean): Promise<boolea
     const rows = await db.execute<{ waitType: string | null }>(sql`
       SELECT wait_event_type AS "waitType" FROM pg_stat_activity WHERE pid = ${pid}
     `);
-    if (Array.from(rows)[0]?.waitType === 'Lock') return true;
+    if (Array.from(rows)[0]?.waitType === 'Lock') {
+      return true;
+    }
     await new Promise<void>((resolve) => setTimeout(resolve, 10));
   }
   return false;

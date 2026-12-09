@@ -98,7 +98,9 @@ export function benchmarkBreakerThreshold(markCount: number): number {
 
 /** True when a layout's alias-linked adds and clears in one run look like a re-import. */
 export function isBenchmarkChurn(adds: number, clears: number): boolean {
-  if (adds <= BENCHMARK_CHURN_MIN_MARKS || clears <= BENCHMARK_CHURN_MIN_MARKS) return false;
+  if (adds <= BENCHMARK_CHURN_MIN_MARKS || clears <= BENCHMARK_CHURN_MIN_MARKS) {
+    return false;
+  }
   return Math.abs(adds - clears) <= BENCHMARK_CHURN_TOLERANCE * Math.max(adds, clears);
 }
 
@@ -118,10 +120,16 @@ function insertFor(
   seeds: ReadonlyMap<string, BenchmarkMarkSeed> | undefined,
 ): PlannedBenchmarkMarkInsert {
   const key = { climbUuid: mark.climbUuid, angle: mark.angle };
-  if (!firstRun) return { ...key, firstMarkedAt: now, isBaseline: false };
-  if (!seeds) return { ...key, firstMarkedAt: now, isBaseline: true };
+  if (!firstRun) {
+    return { ...key, firstMarkedAt: now, isBaseline: false };
+  }
+  if (!seeds) {
+    return { ...key, firstMarkedAt: now, isBaseline: true };
+  }
   const seed = seeds.get(benchmarkMarkKey(mark));
-  if (!seed) return { ...key, firstMarkedAt: now, isBaseline: false };
+  if (!seed) {
+    return { ...key, firstMarkedAt: now, isBaseline: false };
+  }
   return { ...key, firstMarkedAt: seed.at, isBaseline: seed.kind === 'first-snapshot' };
 }
 
@@ -134,12 +142,16 @@ function aliasSourceFor(
   let oldest: LedgerBenchmarkMark | undefined;
   for (const aliasUuid of sourcesByCanonical.get(mark.climbUuid.toLowerCase()) ?? []) {
     const row = ledgerByLowerKey.get(lowerMarkKey(aliasUuid, mark.angle));
-    if (!row) continue;
+    if (!row) {
+      continue;
+    }
     const older =
       !oldest ||
       row.firstMarkedAt.getTime() < oldest.firstMarkedAt.getTime() ||
       (row.firstMarkedAt.getTime() === oldest.firstMarkedAt.getTime() && row.isBaseline && !oldest.isBaseline);
-    if (older) oldest = row;
+    if (older) {
+      oldest = row;
+    }
   }
   return oldest;
 }
@@ -156,7 +168,9 @@ type NewMark = {
 function groupNewMarks(marks: readonly NewMark[], keyOf: (mark: NewMark) => string): NewMark[][] {
   const groups = new Map<string, NewMark[]>();
   for (const mark of marks) {
-    if (mark.planned.isBaseline) continue;
+    if (mark.planned.isBaseline) {
+      continue;
+    }
     const key = keyOf(mark);
     const group = groups.get(key) ?? [];
     group.push(mark);
@@ -166,7 +180,9 @@ function groupNewMarks(marks: readonly NewMark[], keyOf: (mark: NewMark) => stri
 }
 
 function storeAsBaseline(group: readonly NewMark[]): void {
-  for (const mark of group) mark.planned.isBaseline = true;
+  for (const mark of group) {
+    mark.planned.isBaseline = true;
+  }
 }
 
 /**
@@ -207,7 +223,9 @@ export function planBenchmarkMarkDiff({
 }: PlanBenchmarkMarkDiffInput): BenchmarkMarkDiffPlan {
   const firstRun = ledger.length === 0;
   const currentByKey = new Map<string, CurrentBenchmarkMark>();
-  for (const mark of current) currentByKey.set(benchmarkMarkKey(mark), mark);
+  for (const mark of current) {
+    currentByKey.set(benchmarkMarkKey(mark), mark);
+  }
   const ledgerByKey = new Map<string, LedgerBenchmarkMark>();
   const ledgerByLowerKey = new Map<string, LedgerBenchmarkMark>();
   for (const row of ledger) {
@@ -217,7 +235,9 @@ export function planBenchmarkMarkDiff({
   const sourcesByCanonical = new Map<string, string[]>();
   for (const { aliasUuid, canonicalUuid } of aliases) {
     const canonical = canonicalUuid.toLowerCase();
-    if (aliasUuid.toLowerCase() === canonical) continue;
+    if (aliasUuid.toLowerCase() === canonical) {
+      continue;
+    }
     sourcesByCanonical.set(canonical, [...(sourcesByCanonical.get(canonical) ?? []), aliasUuid]);
   }
 
@@ -225,8 +245,12 @@ export function planBenchmarkMarkDiff({
   const relistIds: number[] = [];
   for (const [key, row] of ledgerByKey) {
     const onListToday = currentByKey.has(key);
-    if (row.clearedAt === null && !onListToday) clearRows.push(row);
-    if (row.clearedAt !== null && onListToday) relistIds.push(row.id);
+    if (row.clearedAt === null && !onListToday) {
+      clearRows.push(row);
+    }
+    if (row.clearedAt !== null && onListToday) {
+      relistIds.push(row.id);
+    }
   }
 
   const clearedLowerUuids = new Set(clearRows.map((row) => row.climbUuid.toLowerCase()));
@@ -236,7 +260,9 @@ export function planBenchmarkMarkDiff({
   const movedSourceIds = new Set<number>();
   const moves: PlannedBenchmarkMarkInsert[] = [];
   for (const [key, mark] of currentByKey) {
-    if (ledgerByKey.has(key)) continue;
+    if (ledgerByKey.has(key)) {
+      continue;
+    }
     const source = firstRun ? undefined : aliasSourceFor(mark, sourcesByCanonical, ledgerByLowerKey);
     if (source) {
       movedSourceIds.add(source.id);
@@ -252,11 +278,15 @@ export function planBenchmarkMarkDiff({
     }
     const planned = insertFor(mark, firstRun, now, seeds);
     inserts.push(planned);
-    if (planned.isBaseline) continue;
+    if (planned.isBaseline) {
+      continue;
+    }
     const clearedSources = (sourcesByCanonical.get(mark.climbUuid.toLowerCase()) ?? []).filter((aliasUuid) =>
       clearedLowerUuids.has(aliasUuid.toLowerCase()),
     );
-    for (const aliasUuid of clearedSources) linkedSourceUuids.add(aliasUuid.toLowerCase());
+    for (const aliasUuid of clearedSources) {
+      linkedSourceUuids.add(aliasUuid.toLowerCase());
+    }
     newMarks.push({
       layoutId: mark.layoutId,
       day: utcDay(planned.firstMarkedAt),
@@ -270,13 +300,17 @@ export function planBenchmarkMarkDiff({
   if (!firstRun && linkedSourceUuids.size > 0) {
     const clearsByLayout = new Map<number | null, number>();
     for (const row of clearRows) {
-      if (movedSourceIds.has(row.id) || !linkedSourceUuids.has(row.climbUuid.toLowerCase())) continue;
+      if (movedSourceIds.has(row.id) || !linkedSourceUuids.has(row.climbUuid.toLowerCase())) {
+        continue;
+      }
       clearsByLayout.set(row.layoutId, (clearsByLayout.get(row.layoutId) ?? 0) + 1);
     }
     const linkedAdds = newMarks.filter((mark) => mark.aliasLinked);
     for (const group of groupNewMarks(linkedAdds, (mark) => `${mark.layoutId ?? ''}`)) {
       const clears = clearsByLayout.get(group[0].layoutId) ?? 0;
-      if (!isBenchmarkChurn(group.length, clears)) continue;
+      if (!isBenchmarkChurn(group.length, clears)) {
+        continue;
+      }
       storeAsBaseline(group);
       breakerTrips.push({
         reason: 'churn',
@@ -294,7 +328,9 @@ export function planBenchmarkMarkDiff({
   }
   for (const group of groupNewMarks(newMarks, (mark) => `${mark.layoutId ?? ''}\u0000${mark.day}`)) {
     const threshold = benchmarkBreakerThreshold(layoutMarkCounts.get(group[0].layoutId) ?? 0);
-    if (group.length <= threshold) continue;
+    if (group.length <= threshold) {
+      continue;
+    }
     storeAsBaseline(group);
     breakerTrips.push({
       reason: 'layout',
@@ -307,7 +343,9 @@ export function planBenchmarkMarkDiff({
 
   const boardThreshold = benchmarkBreakerThreshold(currentByKey.size);
   for (const group of groupNewMarks(newMarks, (mark) => mark.day)) {
-    if (group.length <= boardThreshold) continue;
+    if (group.length <= boardThreshold) {
+      continue;
+    }
     storeAsBaseline(group);
     breakerTrips.push({ reason: 'board', day: group[0].day, count: group.length, threshold: boardThreshold });
   }

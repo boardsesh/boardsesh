@@ -15,7 +15,9 @@ export function readTnutLedLinks(
   holes: readonly TnutPoint[],
   leds: readonly LedPosition[],
 ): SprayTnutLedLink[] | null {
-  if (!Array.isArray(candidate) || candidate.length > 3000) return null;
+  if (!Array.isArray(candidate) || candidate.length > 3000) {
+    return null;
+  }
   const knownHoles = new Map(holes.map((hole) => [pointKey(hole), hole]));
   const knownLeds = new Set(leds.map((led) => led.id));
   const links = new Map<string, SprayTnutLedLink>();
@@ -32,20 +34,24 @@ export function readTnutLedLinks(
       entry.hole.y < 0 ||
       entry.hole.y > 1 ||
       (entry.ledIds === undefined && entry.aboveLedIds === undefined)
-    )
+    ) {
       return null;
+    }
     for (const ids of [entry.ledIds, entry.aboveLedIds]) {
       if (
         ids !== undefined &&
         (!Array.isArray(ids) ||
           ids.length > MAX_LEDS_PER_HOLD_LINK ||
           !ids.every((id) => typeof id === 'string' && id.length > 0 && id.length <= 100))
-      )
+      ) {
         return null;
+      }
     }
     const key = pointKey({ x: entry.hole.x, y: entry.hole.y });
     const hole = knownHoles.get(key);
-    if (!hole) continue;
+    if (!hole) {
+      continue;
+    }
     const previous = links.get(key);
     links.set(key, {
       ...previous,
@@ -68,7 +74,9 @@ export function setTnutLedLink(
   layer: SprayLedLinkLayer = 'primary',
 ): TnutLayout {
   const hole = layout.holes[holeIndex];
-  if (!hole) return layout;
+  if (!hole) {
+    return layout;
+  }
   const key = pointKey(hole);
   const field = layer === 'above' ? 'aboveLedIds' : 'ledIds';
   const links = readTnutLedLinks(layout.tnutLeds ?? [], layout.holes, layout.ledPositions ?? []) ?? [];
@@ -91,11 +99,15 @@ export function clearTnutLedLink(
   layer: SprayLedLinkLayer = 'primary',
 ): TnutLayout {
   const hole = layout.holes[holeIndex];
-  if (!hole) return layout;
+  if (!hole) {
+    return layout;
+  }
   const key = pointKey(hole);
   const links = (readTnutLedLinks(layout.tnutLeds ?? [], layout.holes, layout.ledPositions ?? []) ?? []).flatMap(
     (link) => {
-      if (pointKey(link.hole) !== key) return [link];
+      if (pointKey(link.hole) !== key) {
+        return [link];
+      }
       const { ledIds, aboveLedIds } = link;
       const remaining = layer === 'above' ? ledIds : aboveLedIds;
       return remaining === undefined
@@ -149,7 +161,9 @@ export function keepLedLinksFromOlderApp(
   sent: { tnutLeds: boolean; holdAboveLeds: boolean },
   stored: TnutLayout | null,
 ): TnutLayout {
-  if (!stored || incoming.photoKey !== stored.photoKey) return incoming;
+  if (!stored || incoming.photoKey !== stored.photoKey) {
+    return incoming;
+  }
   const geometry = (layout: TnutLayout) =>
     JSON.stringify([
       layout.holes.map(pointKey).sort(),
@@ -166,7 +180,9 @@ export function keepLedLinksFromOlderApp(
         .sort((first, second) => first.id.localeCompare(second.id))
         .map(({ id, x, y }) => [id, x, y]),
     );
-  if (geometry(incoming) !== geometry(stored) && spots(incoming) !== spots(stored)) return incoming;
+  if (geometry(incoming) !== geometry(stored) && spots(incoming) !== spots(stored)) {
+    return incoming;
+  }
   return {
     ...incoming,
     ...(!sent.tnutLeds && stored.tnutLeds !== undefined

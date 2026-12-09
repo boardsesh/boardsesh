@@ -20,8 +20,12 @@ import { getBoardCapabilities } from './board-capabilities';
 // add-a-wall flow (SW-09). Quantum ships fixed geometry and follows the same
 // catalogue picker path as the other bundled boards.
 export const SUPPORTED_BOARDS: BoardName[] = [...ALL_SUPPORTED_BOARDS].filter((boardName) => {
-  if (boardName === 'moonboard') return MOONBOARD_ENABLED;
-  if (getBoardCapabilities(boardName).catalogSource !== 'bundled') return false;
+  if (boardName === 'moonboard') {
+    return MOONBOARD_ENABLED;
+  }
+  if (getBoardCapabilities(boardName).catalogSource !== 'bundled') {
+    return false;
+  }
   return true;
 });
 
@@ -69,7 +73,9 @@ export function normalizeBoardCatalogAngles(angles: readonly number[]): number[]
 /** Extra one-tap stops for boards whose selectable range exceeds their usual
  * climbing angles. Kept beside the shared angle ladder, outside leaf UI. */
 export function getBoardAngleSnapOptions(boardName: BoardName | undefined, angles: readonly number[]): number[] {
-  if (boardName !== 'moonboard' || angles.length <= MOONBOARD_ANGLES.length) return [];
+  if (boardName !== 'moonboard' || angles.length <= MOONBOARD_ANGLES.length) {
+    return [];
+  }
   return MOONBOARD_ANGLES.filter((angle) => angles.includes(angle));
 }
 
@@ -109,7 +115,9 @@ export function getRecordedLedBoardAngles(boardType: string): readonly Angle[] |
  */
 export function parseBoardAngleSegment(boardName: BoardName, segment: string): Angle | null {
   const parsedAngle = Number(segment);
-  if (!Number.isInteger(parsedAngle) || String(parsedAngle) !== segment) return null;
+  if (!Number.isInteger(parsedAngle) || String(parsedAngle) !== segment) {
+    return null;
+  }
   return getRoutableBoardAngles(boardName).includes(parsedAngle) ? parsedAngle : null;
 }
 

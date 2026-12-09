@@ -24,11 +24,16 @@ export async function bindNativeRefreshSession(
   revocationMode: NativeRevocationMode = 'legacy',
 ): Promise<void> {
   const mode = legacyBridgeMode(process.env);
-  if (mode === 'off') return;
-  if (mode === 'on' && revocationMode !== 'generation')
+  if (mode === 'off') {
+    return;
+  }
+  if (mode === 'on' && revocationMode !== 'generation') {
     throw new Error('NATIVE_CANONICAL_ISSUANCE_REQUIRES_GENERATION_REVOCATION');
+  }
   const requiresAccountCutoff = nativeSessionRequiresAccountCutoff(proof.sessionId);
-  if (requiresAccountCutoff === null) throw new AuthSubjectDeniedError();
+  if (requiresAccountCutoff === null) {
+    throw new AuthSubjectDeniedError();
+  }
   const lineageId = `${requiresAccountCutoff ? 'credential:' : ''}native-refresh:${createHash('sha256')
     .update(JSON.stringify([userId, proof.sessionId]))
     .digest('hex')}`;
@@ -50,9 +55,12 @@ export async function bindNativeRefreshSession(
       (session.userId !== userId ||
         session.legacyLineageId !== lineageId ||
         session.revocationGeneration !== proof.subjectGeneration))
-  )
+  ) {
     throw new AuthSubjectDeniedError();
-  if (mode === 'shadow') return;
+  }
+  if (mode === 'shadow') {
+    return;
+  }
   if (!session) {
     await transaction.insert(authSession).values({
       id: proof.sessionId,
@@ -72,7 +80,7 @@ export async function bindNativeRefreshSession(
       .set({ expiresAt: sourceExpiresAt, updatedAt: now })
       .where(and(eq(authSession.id, proof.sessionId), eq(authSession.userId, userId)));
   }
-  if (!lineage)
+  if (!lineage) {
     await transaction.insert(authCredentialLineage).values({
       id: lineageId,
       userId,
@@ -80,4 +88,5 @@ export async function bindNativeRefreshSession(
       originalAuthenticatedAt: proof.authenticatedAt,
       originalExpiresAt: sourceExpiresAt,
     });
+  }
 }

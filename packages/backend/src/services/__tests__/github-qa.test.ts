@@ -126,10 +126,16 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  if (originalRepo === undefined) delete process.env.QA_GITHUB_REPO;
-  else process.env.QA_GITHUB_REPO = originalRepo;
-  if (originalFeedbackRepo === undefined) delete process.env.FEEDBACK_GITHUB_REPO;
-  else process.env.FEEDBACK_GITHUB_REPO = originalFeedbackRepo;
+  if (originalRepo === undefined) {
+    delete process.env.QA_GITHUB_REPO;
+  } else {
+    process.env.QA_GITHUB_REPO = originalRepo;
+  }
+  if (originalFeedbackRepo === undefined) {
+    delete process.env.FEEDBACK_GITHUB_REPO;
+  } else {
+    process.env.FEEDBACK_GITHUB_REPO = originalFeedbackRepo;
+  }
 });
 
 describe('buildQaPreview', () => {

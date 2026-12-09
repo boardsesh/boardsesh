@@ -84,12 +84,16 @@ async function tryObserveSprayWall(scope: GymReportingScope, binding: SprayInven
         pg_try_advisory_xact_lock(public.spray_exposure_fence_key('layout', ${String(binding.layoutId)})) AS layout
     `),
       );
-      if (!Object.values(fences).every((held) => held === true)) return false;
+      if (!Object.values(fences).every((held) => held === true)) {
+        return false;
+      }
 
       // The advisory-lock statement can hold an older snapshot. Both reads below
       // use a new READ COMMITTED statement after every fence was acquired.
       const gym = await requireGymEditAccess(scope.gym.uuid, scope.viewerId, tx);
-      if (gym.id !== binding.gymId) return false;
+      if (gym.id !== binding.gymId) {
+        return false;
+      }
       await tx.execute(sql`
       WITH binding(${BINDING_COLUMNS}) AS MATERIALIZED (VALUES (${bindingValues(binding)})),
       confirmed AS MATERIALIZED (
@@ -149,7 +153,9 @@ export async function chooseSprayObservationBindings(
   tx: GymReportingTransaction,
   bindings: readonly SprayInventoryBinding[],
 ): Promise<SprayInventoryBinding[]> {
-  if (bindings.length === 0) return [];
+  if (bindings.length === 0) {
+    return [];
+  }
   const rows = rowsFromResult<{ id: number }>(
     await tx.execute(sql`
     WITH requested(${BINDING_COLUMNS}) AS (VALUES ${sql.join(
@@ -175,9 +181,13 @@ export async function observeSprayInventory(
   const deadline = Date.now() + SEED_BUDGET_MS;
   let measuredWalls = 0;
   for (const binding of bindings) {
-    if (measuredWalls >= SEED_WALLS || Date.now() >= deadline) break;
+    if (measuredWalls >= SEED_WALLS || Date.now() >= deadline) {
+      break;
+    }
     try {
-      if (await tryObserveSprayWall(scope, binding)) measuredWalls++;
+      if (await tryObserveSprayWall(scope, binding)) {
+        measuredWalls++;
+      }
     } catch (error) {
       // Measurement is optional evidence. A failed or revoked seed never adds
       // exposure and cannot turn a permitted live inventory into a false result.
@@ -190,7 +200,9 @@ export async function observeSprayInventory(
 }
 
 function boundedOpeningsSql(scope: GymReportingScope, bindings: readonly SprayInventoryBinding[]): SQL {
-  if (bindings.length === 0) return sql`SELECT * FROM spray_exposure_observations WHERE false`;
+  if (bindings.length === 0) {
+    return sql`SELECT * FROM spray_exposure_observations WHERE false`;
+  }
   return sql`
     WITH bindings(${BINDING_COLUMNS}) AS (VALUES ${sql.join(
       bindings.map((binding) => sql`(${bindingValues(binding)})`),

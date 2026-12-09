@@ -102,9 +102,15 @@ export function capturePurgeToken(): PurgeToken {
  * call path rather than at every check site.
  */
 export function hasPurgeLanded(token: PurgeToken, namespace?: string): boolean {
-  if (token.global !== _globalWipeEpoch) return true;
-  if (namespace === undefined) return false;
-  if (_purgesInFlight.has(namespace)) return true;
+  if (token.global !== _globalWipeEpoch) {
+    return true;
+  }
+  if (namespace === undefined) {
+    return false;
+  }
+  if (_purgesInFlight.has(namespace)) {
+    return true;
+  }
   return (token.namespaces.get(namespace) ?? 0) !== (_purgeEpochs.get(namespace) ?? 0);
 }
 
@@ -143,9 +149,13 @@ function notifyTeardown(): void {
 }
 
 export function setSigningOut(value: boolean): void {
-  if (value && !_isSigningOut) _globalWipeEpoch += 1;
+  if (value && !_isSigningOut) {
+    _globalWipeEpoch += 1;
+  }
   _isSigningOut = value;
-  if (value) notifyTeardown();
+  if (value) {
+    notifyTeardown();
+  }
 }
 
 /**
@@ -185,13 +195,17 @@ export function beginScopePurge(namespace: string): () => void {
 
   let released = false;
   return () => {
-    if (released) return;
+    if (released) {
+      return;
+    }
     released = true;
     const inFlight = _purgesInFlight.get(namespace) ?? 0;
     if (inFlight <= 1) {
       _purgesInFlight.delete(namespace);
       notifyPurgeSettled(namespace);
-    } else _purgesInFlight.set(namespace, inFlight - 1);
+    } else {
+      _purgesInFlight.set(namespace, inFlight - 1);
+    }
   };
 }
 
@@ -274,7 +288,9 @@ let _isBackgrounded = false;
 export function setBackgrounded(value: boolean): void {
   const wasBackgrounded = _isBackgrounded;
   _isBackgrounded = value;
-  if (value && !wasBackgrounded) notifyTeardown();
+  if (value && !wasBackgrounded) {
+    notifyTeardown();
+  }
 }
 
 export function isBackgrounded(): boolean {
@@ -472,9 +488,13 @@ function notifyOutboxOwnerRefused(options: DrainOptions, reason: OutboxOwnerRefu
 /** Null when the outbox is provably the signed-in account's. See `getSignedInUserId`. */
 async function outboxOwnerRefusal(db: OfflineDatabase, options: DrainOptions): Promise<OutboxOwnerRefusal | null> {
   const signedInUserId = await options.getSignedInUserId();
-  if (!signedInUserId) return 'no-signed-in-user';
+  if (!signedInUserId) {
+    return 'no-signed-in-user';
+  }
   const stampedUserId = await getLocalUserId(db);
-  if (stampedUserId === null) return 'unstamped';
+  if (stampedUserId === null) {
+    return 'unstamped';
+  }
   return stampedUserId === signedInUserId ? null : 'other-account';
 }
 
@@ -507,7 +527,9 @@ function queueInvalidationForTable(invalidations: InvalidationBatch, tableName: 
 }
 
 function formatError(error: unknown): string {
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) {
+    return error.message;
+  }
   return String(error);
 }
 
@@ -524,9 +546,15 @@ export async function drainMutationQueue(
   options: DrainOptions,
 ): Promise<void> {
   // Don't start (or re-enter) a drain while sign-out is wiping local data.
-  if (_isSigningOut) return;
-  if (_isBackgrounded) return;
-  if (_isDraining) return;
+  if (_isSigningOut) {
+    return;
+  }
+  if (_isBackgrounded) {
+    return;
+  }
+  if (_isDraining) {
+    return;
+  }
   // Offline: nothing can be pushed, and attempting would only churn retry counts
   // and burn backoff sleeps. Skip; the reconnect/foreground trigger drains later.
   // "Offline" here is wider than "no radio": the mobile connectivity store writes
@@ -535,7 +563,9 @@ export async function drainMutationQueue(
   // in-cycle re-checks below therefore stop a drain for the whole of a KNOWN
   // outage; `confirmServerAvailability` covers the one failure that DISCOVERS
   // an outage, before the store has learned about it (#4862).
-  if (!options.isOnline()) return;
+  if (!options.isOnline()) {
+    return;
+  }
   _isDraining = true;
 
   const sleep = options.sleep ?? defaultSleep;
@@ -579,9 +609,13 @@ export async function drainMutationQueue(
     }
 
     while (true) {
-      if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded) break;
+      if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded) {
+        break;
+      }
       const batch = await peekPending(db, 10);
-      if (batch.length === 0) break;
+      if (batch.length === 0) {
+        break;
+      }
 
       let retryableHit = false;
       let networkStop = false;
@@ -849,20 +883,28 @@ export async function drainMutationQueue(
       }
 
       // Connectivity is gone — end the cycle; the reconnect trigger drains again.
-      if (networkStop) break;
+      if (networkStop) {
+        break;
+      }
 
       if (retryableHit) {
         // Give up this cycle once the in-cycle attempt budget is spent; the next
         // external trigger (or the scheduler's own retrigger) starts fresh.
-        if (retryAttempts >= maxCycleAttempts) break;
+        if (retryAttempts >= maxCycleAttempts) {
+          break;
+        }
         // Lifecycle/connectivity may change after the failed request but before
         // backoff starts. Avoid sleeping when this cycle can no longer retry.
-        if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded || !options.isOnline()) break;
+        if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded || !options.isOnline()) {
+          break;
+        }
         await sleep(backoffDelay(retryAttempts, baseDelayMs, maxDelayMs));
         retryAttempts += 1;
         // The app may sign out, background, or lose connectivity during the
         // sleep. Re-check before touching SQLite or sending the mutation again.
-        if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded || !options.isOnline()) break;
+        if (_isSigningOut || _globalWipeEpoch !== startEpoch || _isBackgrounded || !options.isOnline()) {
+          break;
+        }
         continue;
       }
 

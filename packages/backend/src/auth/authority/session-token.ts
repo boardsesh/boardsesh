@@ -39,8 +39,9 @@ export interface BridgeTokenKey {
  * surrounding spaces.
  */
 export function bridgeTokenKey(secret: string): BridgeTokenKey {
-  if (!secret || secret !== secret.trim() || Buffer.byteLength(secret, 'utf8') < 32)
+  if (!secret || secret !== secret.trim() || Buffer.byteLength(secret, 'utf8') < 32) {
     throw new Error('Invalid bridge token secret');
+  }
   const material = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), BRIDGE_TOKEN_KEY_LABEL, 32));
   return Object.freeze({ kind: 'bridge-token-key', key: createSecretKey(material) });
 }

@@ -114,13 +114,19 @@ function hasLogbookScope(principal: PartnerApiPrincipal): boolean {
  */
 function presentEntries(entries: readonly LogbookFeedEntry[], metadata: LogbookClimbMetadata | null): LogbookChange[] {
   return entries.flatMap((entry): LogbookChange[] => {
-    if (entry.type === 'tick.deleted') return [{ type: 'tick.deleted', id: entry.id }];
+    if (entry.type === 'tick.deleted') {
+      return [{ type: 'tick.deleted', id: entry.id }];
+    }
     if (entry.type === 'session') {
       const session = metadata?.sessions?.get(entry.id);
-      if (session) return [{ type: 'session', session }];
+      if (session) {
+        return [{ type: 'session', session }];
+      }
       return entry.removeIfMissing === false ? [] : [{ type: 'session.deleted', id: entry.id }];
     }
-    if (!metadata) throw new Error('A logbook page served ticks without reading their metadata.');
+    if (!metadata) {
+      throw new Error('A logbook page served ticks without reading their metadata.');
+    }
     return [{ type: 'tick', tick: serializeLogbookTick(entry.tick, metadata) }];
   });
 }
@@ -141,11 +147,15 @@ function metadataCollector(logbook: PartnerLogbook, principal: PartnerApiPrincip
 
 export async function serveLogbookTick(context: LogbookRouteContext, tickId: string | undefined): Promise<ApiOutcome> {
   const { logbook, principal, requestId } = context;
-  if (!hasLogbookScope(principal)) return insufficientScope(requestId);
+  if (!hasLogbookScope(principal)) {
+    return insufficientScope(requestId);
+  }
   const notFound = errorOutcome(404, 'not_found', 'No such tick for this climber.', requestId, {
     refusal: 'not_found',
   });
-  if (tickId === undefined || !LOGBOOK_TICK_ID.test(tickId)) return notFound;
+  if (tickId === undefined || !LOGBOOK_TICK_ID.test(tickId)) {
+    return notFound;
+  }
 
   const collected = metadataCollector(logbook, principal);
   try {
@@ -154,18 +164,25 @@ export async function serveLogbookTick(context: LogbookRouteContext, tickId: str
       tickUuid: tickId,
       withinRead: collected.reader,
     });
-    if (!tick) return notFound;
+    if (!tick) {
+      return notFound;
+    }
     const metadata = collected.metadata();
-    if (!metadata) throw new Error('A tick was read without its metadata.');
+    if (!metadata) {
+      throw new Error('A tick was read without its metadata.');
+    }
     return { status: 200, body: serializeLogbookTick(tick, metadata) };
   } catch (error) {
-    if (logbook.isConnectionEnded(error)) return connectionEnded(requestId);
-    if (error instanceof PartnerSessionReadTooLarge)
+    if (logbook.isConnectionEnded(error)) {
+      return connectionEnded(requestId);
+    }
+    if (error instanceof PartnerSessionReadTooLarge) {
       return unavailable(requestId, {
         retryAfterSeconds: 60,
         message: PARTNER_SESSION_TOO_LARGE_MESSAGE,
         refusal: 'session_too_large',
       });
+    }
     if (ranOutOfTime(error)) {
       recordPartnerBusyRefusal('api', partnerBusyReason(getPostgresErrorCode(error)) ?? 'lock_timeout');
       return unavailable(requestId);
@@ -176,7 +193,9 @@ export async function serveLogbookTick(context: LogbookRouteContext, tickId: str
 
 export async function serveLogbookChanges(context: LogbookRouteContext, requestTarget: string): Promise<ApiOutcome> {
   const { logbook, principal, requestId } = context;
-  if (!hasLogbookScope(principal)) return insufficientScope(requestId);
+  if (!hasLogbookScope(principal)) {
+    return insufficientScope(requestId);
+  }
 
   const searchParams = new URL(requestTarget, 'https://api.boardsesh.invalid').searchParams;
   const query = LogbookChangesQuerySchema.safeParse({
@@ -190,8 +209,12 @@ export async function serveLogbookChanges(context: LogbookRouteContext, requestT
   }
   const { cursor: rawCursor, limit } = query.data;
 
-  if (rawCursor === undefined) return serveSnapshot(context, { start: true, limit });
-  if (rawCursor === TEST_EXPIRED_CURSOR) return cursorExpired(requestId, 'test_cursor');
+  if (rawCursor === undefined) {
+    return serveSnapshot(context, { start: true, limit });
+  }
+  if (rawCursor === TEST_EXPIRED_CURSOR) {
+    return cursorExpired(requestId, 'test_cursor');
+  }
 
   const decoded = decodeLogbookCursor(rawCursor, logbook.cursorSecrets);
   if (decoded.status === 'invalid') {
@@ -200,7 +223,9 @@ export async function serveLogbookChanges(context: LogbookRouteContext, requestT
       refusal: 'invalid_cursor',
     });
   }
-  if (decoded.status === 'expired') return cursorExpired(requestId, 'retired_secret');
+  if (decoded.status === 'expired') {
+    return cursorExpired(requestId, 'retired_secret');
+  }
   const { cursor } = decoded;
   if ((cursor.includesSessions ?? false) !== principal.scopes.includes('sessions:read')) {
     return cursorExpired(requestId, 'scope_projection_changed');
@@ -213,7 +238,9 @@ export async function serveLogbookChanges(context: LogbookRouteContext, requestT
     return cursorExpired(requestId, 'other_connection');
   }
 
-  if (cursor.kind === 'changes') return serveFeedPage(context, cursor, rawCursor, limit);
+  if (cursor.kind === 'changes') {
+    return serveFeedPage(context, cursor, rawCursor, limit);
+  }
   return serveSnapshot(context, {
     start: false,
     limit,
@@ -237,7 +264,9 @@ async function serveFeedPage(
       withinRead: collected.reader,
       includesSessions: principal.scopes.includes('sessions:read'),
     });
-    if (feedPage.status === 'expired') return cursorExpired(requestId, feedPage.reason);
+    if (feedPage.status === 'expired') {
+      return cursorExpired(requestId, feedPage.reason);
+    }
     const next = encodeLogbookCursor(
       {
         kind: 'changes',
@@ -252,15 +281,20 @@ async function serveFeedPage(
     );
     return page(presentEntries(feedPage.entries, collected.metadata()), next, feedPage.hasMore);
   } catch (error) {
-    if (logbook.isConnectionEnded(error)) return connectionEnded(requestId);
-    if (error instanceof PartnerSessionReadTooLarge)
+    if (logbook.isConnectionEnded(error)) {
+      return connectionEnded(requestId);
+    }
+    if (error instanceof PartnerSessionReadTooLarge) {
       return unavailable(requestId, {
         retryAfterSeconds: 60,
         message: PARTNER_SESSION_TOO_LARGE_MESSAGE,
         refusal: 'session_too_large',
       });
+    }
     // Nothing was read: the same cursor again.
-    if (ranOutOfTime(error)) return page([], rawCursor, true);
+    if (ranOutOfTime(error)) {
+      return page([], rawCursor, true);
+    }
     throw error;
   }
 }
@@ -297,7 +331,9 @@ async function serveSnapshot(context: LogbookRouteContext, request: SnapshotRequ
   let cursor: LogbookSnapshotCursor;
   if (request.start) {
     const started = await startSnapshot(context, binding);
-    if ('outcome' in started) return started.outcome;
+    if ('outcome' in started) {
+      return started.outcome;
+    }
     cursor = started.cursor;
   } else {
     cursor = request.cursor;
@@ -306,7 +342,9 @@ async function serveSnapshot(context: LogbookRouteContext, request: SnapshotRequ
   const collected = metadataCollector(logbook, principal);
   try {
     let snapshotPage = await readSnapshotPage(logbook, binding, cursor, request.limit, collected.reader);
-    if (snapshotPage === null) return unavailable(requestId);
+    if (snapshotPage === null) {
+      return unavailable(requestId);
+    }
 
     if (snapshotPage.status === 'building') {
       const build = logbook.snapshotAdmission.tryBuild();
@@ -321,15 +359,21 @@ async function serveSnapshot(context: LogbookRouteContext, request: SnapshotRequ
           // The verdict was written just now, so it lasts the whole TTL.
           return snapshotEnded(requestId, progress.status, LOGBOOK_SNAPSHOT_TTL_SECONDS);
         }
-        if (progress.status === 'expired') return cursorExpired(requestId, 'snapshot_expired');
+        if (progress.status === 'expired') {
+          return cursorExpired(requestId, 'snapshot_expired');
+        }
         if (progress.status === 'ready') {
           snapshotPage = await readSnapshotPage(logbook, binding, cursor, request.limit, collected.reader);
-          if (snapshotPage === null) return page([], snapshotCursor(cursor), true);
+          if (snapshotPage === null) {
+            return page([], snapshotCursor(cursor), true);
+          }
         }
       }
     }
 
-    if (snapshotPage.status === 'building') return page([], snapshotCursor(cursor), true);
+    if (snapshotPage.status === 'building') {
+      return page([], snapshotCursor(cursor), true);
+    }
     if (snapshotPage.status === 'expired') {
       if (snapshotPage.reason === 'too_large' || snapshotPage.reason === 'stalled') {
         return snapshotEnded(requestId, snapshotPage.reason, snapshotPage.retryAfterSeconds);
@@ -354,14 +398,19 @@ async function serveSnapshot(context: LogbookRouteContext, request: SnapshotRequ
           );
     return page(presentEntries(snapshotPage.entries, collected.metadata()), next, true);
   } catch (error) {
-    if (logbook.isConnectionEnded(error)) return connectionEnded(requestId);
-    if (error instanceof PartnerSessionReadTooLarge)
+    if (logbook.isConnectionEnded(error)) {
+      return connectionEnded(requestId);
+    }
+    if (error instanceof PartnerSessionReadTooLarge) {
       return unavailable(requestId, {
         retryAfterSeconds: 60,
         message: PARTNER_SESSION_TOO_LARGE_MESSAGE,
         refusal: 'session_too_large',
       });
-    if (ranOutOfTime(error)) return page([], snapshotCursor(cursor), true);
+    }
+    if (ranOutOfTime(error)) {
+      return page([], snapshotCursor(cursor), true);
+    }
     throw error;
   }
 }
@@ -420,7 +469,9 @@ async function startSnapshot(
   }
   switch (started.reason) {
     case 'creation_limited':
-      if (!limited) throw new Error('A snapshot start was limited without a limit.');
+      if (!limited) {
+        throw new Error('A snapshot start was limited without a limit.');
+      }
       throw limited;
     case 'capacity':
       return {

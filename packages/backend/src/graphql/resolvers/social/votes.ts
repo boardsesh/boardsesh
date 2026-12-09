@@ -18,8 +18,9 @@ async function getVoteSummary(
   entityId: string,
   authenticatedUserId: string | null | undefined,
 ) {
-  if (!(await canReadSocialEntity(entityType, entityId, authenticatedUserId)))
+  if (!(await canReadSocialEntity(entityType, entityId, authenticatedUserId))) {
     return { entityType, entityId, upvotes: 0, downvotes: 0, voteScore: 0, userVote: 0 };
+  }
   if (!(await readableSocialEntityIds(entityType, [entityId], authenticatedUserId)).has(entityId)) {
     return { entityType, entityId, upvotes: 0, downvotes: 0, voteScore: 0, userVote: 0 };
   }
@@ -80,7 +81,9 @@ export const socialVoteQueries = {
     const { entityType, entityIds } = validated;
     const authenticatedUserId = ctx.isAuthenticated ? ctx.userId : null;
 
-    if (entityIds.length === 0) return [];
+    if (entityIds.length === 0) {
+      return [];
+    }
     const readableIds = await readableSocialEntityIds(entityType, entityIds, authenticatedUserId);
     const visibleEntityIds = entityIds.filter((entityId) => readableIds.has(entityId));
     if (visibleEntityIds.length === 0) {
@@ -221,9 +224,12 @@ export const socialVoteMutations = {
     const isFirstVote =
       entityType === 'climb' || entityType === 'board' || entityType === 'gym'
         ? await db.transaction(async (tx) => {
-            if (entityType === 'climb') await lockReferencedClimb(tx, entityId);
-            else if (entityType === 'board') {
-              if (!(await lockActiveBoardForWrite(tx, { uuid: entityId }))) throw new Error('Content not available');
+            if (entityType === 'climb') {
+              await lockReferencedClimb(tx, entityId);
+            } else if (entityType === 'board') {
+              if (!(await lockActiveBoardForWrite(tx, { uuid: entityId }))) {
+                throw new Error('Content not available');
+              }
             } else {
               const [gym] = await tx
                 .select({ id: dbSchema.gyms.id })
@@ -237,7 +243,9 @@ export const socialVoteMutations = {
                 )
                 .for('share')
                 .limit(1);
-              if (!gym) throw new Error('Content not available');
+              if (!gym) {
+                throw new Error('Content not available');
+              }
             }
             if (entityType !== 'climb') {
               const [visibility] = await tx
@@ -245,7 +253,9 @@ export const socialVoteMutations = {
                   allowed: socialEntityPrivacyCondition(sql`${entityType}`, sql`${entityId}`, userId, 'by-reference'),
                 })
                 .from(sql`(SELECT 1) privacy_check`);
-              if (visibility?.allowed !== true) throw new Error('Content not available');
+              if (visibility?.allowed !== true) {
+                throw new Error('Content not available');
+              }
             }
             return writeVote(tx);
           })

@@ -51,13 +51,17 @@ vi.mock('../db/client', async (importOriginal) => {
 vi.mock('../storage/s3', () => ({
   isS3Configured: vi.fn(() => true),
   listS3Objects: vi.fn(async (bucket: string, prefix: string) => {
-    if (fixture.failStorage) throw new Error('synthetic storage failure');
+    if (fixture.failStorage) {
+      throw new Error('synthetic storage failure');
+    }
     const listed = [...(fixture.objects.get(bucket) ?? [])]
       .filter((key) => key.startsWith(prefix))
       .map((key) => ({ key }));
     const onList = fixture.onList;
     fixture.onList = null;
-    if (onList) await onList();
+    if (onList) {
+      await onList();
+    }
     return listed;
   }),
   deleteFromS3: vi.fn(async (bucket: string, key: string) => {
@@ -66,7 +70,9 @@ vi.mock('../storage/s3', () => ({
   }),
   copyObjectBetweenBuckets: vi.fn(
     async (_sourceBucket: string, _sourceKey: string, destinationBucket: string, destinationKey: string) => {
-      if (fixture.onCopy) await fixture.onCopy();
+      if (fixture.onCopy) {
+        await fixture.onCopy();
+      }
       const objects = fixture.objects.get(destinationBucket) ?? new Set<string>();
       objects.add(destinationKey);
       fixture.objects.set(destinationBucket, objects);
@@ -107,7 +113,9 @@ async function rolledBack(run: (tx: Transaction) => Promise<void>) {
       }
     });
   } catch (error) {
-    if (error !== ROLLBACK) throw error;
+    if (error !== ROLLBACK) {
+      throw error;
+    }
   }
 }
 
@@ -198,8 +206,9 @@ async function seed(tx: Transaction) {
     walls.push({ wall, board, version, climbUuid, tickUuid });
     for (const bucket of ['private', 'media']) {
       const objects = fixture.objects.get(bucket) ?? new Set<string>();
-      for (const suffix of ['photo.jpg', 'photo.jpg@280.jpg', 'abandoned.jpg'])
+      for (const suffix of ['photo.jpg', 'photo.jpg@280.jpg', 'abandoned.jpg']) {
         objects.add(`spray-walls/${boardUuid}/${suffix}`);
+      }
       fixture.objects.set(bucket, objects);
     }
   }
@@ -258,7 +267,9 @@ describe('deleteAccount spray walls (real resolver, rolled-back database)', () =
         const rows = await realDb.execute(sql`SELECT EXISTS (
           SELECT 1 FROM pg_locks WHERE pid = ${waitingPid} AND locktype = 'advisory' AND NOT granted) AS blocked`);
         blocked = Array.from(rows)[0].blocked === true;
-        if (!blocked) await new Promise((resolve) => setTimeout(resolve, 5));
+        if (!blocked) {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
       }
       expect(blocked).toBe(true);
     } finally {

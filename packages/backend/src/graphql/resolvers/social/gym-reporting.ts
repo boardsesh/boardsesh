@@ -65,7 +65,9 @@ export type GymReportingScope = {
 };
 
 export function requireReportingUser(ctx: ConnectionContext): string {
-  if (ctx.isAuthenticated && ctx.userId) return ctx.userId;
+  if (ctx.isAuthenticated && ctx.userId) {
+    return ctx.userId;
+  }
   throw new GraphQLError('Authentication required to perform this operation', {
     extensions: { code: 'UNAUTHENTICATED' },
   });
@@ -208,7 +210,9 @@ async function readBoundedReportingBoards(
     .from(userBoards)
     .where(and(boardAccess, eq(userBoards.uuid, boardUuid)))
     .limit(1);
-  if (!selected) throw reportingBoardNotFound();
+  if (!selected) {
+    throw reportingBoardNotFound();
+  }
   const [alias] = await tx
     .select({ root: gymReportingBoardAliases.rootBoardId })
     .from(gymReportingBoardAliases)
@@ -222,13 +226,17 @@ async function readBoundedReportingBoards(
       .from(userBoards)
       .where(and(boardAccess, eq(userBoards.id, alias.root), eq(userBoards.boardType, selected.boardType)))
       .limit(1);
-    if (!eligibleRoot) return [selected];
+    if (!eligibleRoot) {
+      return [selected];
+    }
     const [higherAlias] = await tx
       .select({ id: gymReportingBoardAliases.id })
       .from(gymReportingBoardAliases)
       .where(and(activeAlias, eq(gymReportingBoardAliases.boardId, eligibleRoot.id)))
       .limit(1);
-    if (higherAlias) return [selected];
+    if (higherAlias) {
+      return [selected];
+    }
     root = eligibleRoot;
   }
   const members = tx
@@ -283,7 +291,9 @@ export async function withGymReportingScope<Result>(
       if (bounded && authorizedBoards.length > bounded.maxBoards) {
         throw new GraphQLError('Reporting scope is too large', { extensions: { code: 'SCOPE_TOO_LARGE' } });
       }
-      if (bounded) authorizedBoards.sort((left, right) => left.name.localeCompare(right.name) || left.id - right.id);
+      if (bounded) {
+        authorizedBoards.sort((left, right) => left.name.localeCompare(right.name) || left.id - right.id);
+      }
       const aliases =
         authorizedBoards.length > 0
           ? await tx
@@ -303,7 +313,9 @@ export async function withGymReportingScope<Result>(
       const { boards, activityBoards } = groupReportingBoards(authorizedBoards, aliases);
       const selectedBoard =
         requestedBoardUuid == null ? null : activityBoards.find((candidate) => candidate.uuid === requestedBoardUuid);
-      if (requestedBoardUuid != null && !selectedBoard) throw reportingBoardNotFound();
+      if (requestedBoardUuid != null && !selectedBoard) {
+        throw reportingBoardNotFound();
+      }
       const boardUuid = selectedBoard?.physicalBoardUuid ?? null;
       const selectedBoards = boardUuid
         ? activityBoards.filter((board) => board.physicalBoardUuid === boardUuid)

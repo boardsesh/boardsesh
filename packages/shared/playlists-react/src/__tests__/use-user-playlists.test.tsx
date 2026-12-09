@@ -56,9 +56,13 @@ describe('useUserPlaylists (shared) — background pagination failure', () => {
     const executeGraphQL = vi.fn(async (): Promise<AllUserPlaylistsResponse> => {
       call += 1;
       // Page 0 (mount): succeeds, more pages remain.
-      if (call === 1) return { allUserPlaylists: { playlists: [makePlaylist('p0')], totalCount: 100, hasMore: true } };
+      if (call === 1) {
+        return { allUserPlaylists: { playlists: [makePlaylist('p0')], totalCount: 100, hasMore: true } };
+      }
       // Pages 2–4 (three loadMore attempts): fail.
-      if (call <= 4) throw new Error('boom');
+      if (call <= 4) {
+        throw new Error('boom');
+      }
       // Retry: succeeds, list now exhausted.
       return { allUserPlaylists: { playlists: [makePlaylist('p1')], totalCount: 100, hasMore: false } };
     }) as unknown as ExecutePlaylistsGraphQL;
@@ -158,8 +162,9 @@ describe('useUserPlaylists (shared) — refresh during pagination', () => {
       expect(executeGraphQL).toHaveBeenCalledTimes(2);
 
       await act(async () => {
-        if (outcome === 'failure') failPage?.(new Error('connection lost during pagination'));
-        else {
+        if (outcome === 'failure') {
+          failPage?.(new Error('connection lost during pagination'));
+        } else {
           finishPage?.({
             allUserPlaylists: { playlists: [makePlaylist('server-page-one')], totalCount: 2, hasMore: false },
           });

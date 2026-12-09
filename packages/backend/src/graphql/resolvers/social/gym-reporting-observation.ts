@@ -45,7 +45,9 @@ export async function readGymReachObservation(tx: GymReportingTransaction, scope
 export async function activateGymReachObservation(scope: GymReportingScope): Promise<void> {
   await db.transaction(async (tx) => {
     const gym = await lockGymSettings(tx, scope.gym.uuid, scope.viewerId, requireGymEditAccess);
-    if (!(await resolveGymReportingTimeZone(gym, tx, scope.addressLocation))) return;
+    if (!(await resolveGymReportingTimeZone(gym, tx, scope.addressLocation))) {
+      return;
+    }
     const readableBoards = (
       await tx
         .select()
@@ -56,7 +58,9 @@ export async function activateGymReachObservation(scope: GymReportingScope): Pro
     if (scope.boardUuid && !readableBoards.some((board) => board.uuid === scope.boardUuid)) {
       throw reportingBoardNotFound();
     }
-    if (readableBoards.length === 0) return;
+    if (readableBoards.length === 0) {
+      return;
+    }
     const gymIds = (await readReportingGymIds(tx, gym.id)).sort((left, right) => left - right);
     await tx
       .insert(gymReportingObservations)

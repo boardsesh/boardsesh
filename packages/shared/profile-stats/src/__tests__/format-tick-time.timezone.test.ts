@@ -9,8 +9,11 @@ import { describe, it, expect, afterAll } from 'vitest';
 import { formatTickRelativeTime } from '../format-tick-time';
 
 afterAll(() => {
-  if (ORIGINAL_TZ === undefined) delete process.env.TZ;
-  else process.env.TZ = ORIGINAL_TZ;
+  if (ORIGINAL_TZ === undefined) {
+    delete process.env.TZ;
+  } else {
+    process.env.TZ = ORIGINAL_TZ;
+  }
 });
 
 describe('formatTickRelativeTime on a non-UTC device (America/Los_Angeles)', () => {

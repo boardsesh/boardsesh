@@ -6,7 +6,9 @@ import { checkpoints, digestKey, privateDirectory } from '../private-state';
 import { runImportIdentities } from '../../auth-import-identities';
 const created: string[] = [];
 afterEach(() => {
-  for (const path of created.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of created.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 function folder() {
   const path = realpathSync(mkdtempSync(join(tmpdir(), 'ba04-pr8-')));

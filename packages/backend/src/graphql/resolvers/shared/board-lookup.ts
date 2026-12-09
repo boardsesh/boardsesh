@@ -23,7 +23,9 @@ export async function resolveBoardBySlug(slug: string): Promise<BoardRow | null>
  * is false the caller reads the survivor without the link.
  */
 export async function resolveBoardLinkBySlug(slug: string): Promise<{ board: BoardRow; slugIsLink: boolean } | null> {
-  if (!slug || slug.length > 120 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug)) return null;
+  if (!slug || slug.length > 120 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug)) {
+    return null;
+  }
 
   // An active row wins even when an older merged board used the same slug.
   const [active] = await db
@@ -31,7 +33,9 @@ export async function resolveBoardLinkBySlug(slug: string): Promise<{ board: Boa
     .from(userBoards)
     .where(and(eq(userBoards.slug, slug), isNull(userBoards.deletedAt)))
     .limit(1);
-  if (active) return { board: active, slugIsLink: true };
+  if (active) {
+    return { board: active, slugIsLink: true };
+  }
 
   // A slug can have several merged losers; the latest deletion is authoritative.
   // Plain soft-deletes never resolve, and the shared walk bounds merge chains.
@@ -41,7 +45,9 @@ export async function resolveBoardLinkBySlug(slug: string): Promise<{ board: Boa
     .where(and(eq(userBoards.slug, slug), isNotNull(userBoards.mergedIntoBoardUuid), isNotNull(userBoards.deletedAt)))
     .orderBy(desc(userBoards.deletedAt))
     .limit(1);
-  if (!merged) return null;
+  if (!merged) {
+    return null;
+  }
   const survivor = await followBoardMergeChain(merged.mergedIntoBoardUuid);
   return survivor ? { board: survivor, slugIsLink: survivor.ownerId === merged.ownerId } : null;
 }

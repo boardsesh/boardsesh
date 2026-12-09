@@ -18,7 +18,9 @@ function createRunner(verbose: boolean): SyncRunner {
     onLog: verbose
       ? console.info
       : (msg: string) => {
-          if (isOperatorLogLine(msg)) console.info(msg);
+          if (isOperatorLogLine(msg)) {
+            console.info(msg);
+          }
         },
     onError: (error, context) => {
       // Surface the failure ledger snapshot so a stuck/quarantined credential is

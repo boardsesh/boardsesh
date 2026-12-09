@@ -86,7 +86,9 @@ async function readyPreview(userId = BUYER_ID, configHash?: string): Promise<Cnc
     claimedAt,
     heartbeatAt: claimedAt,
   });
-  if (!claimed) throw new Error('failed to claim fixture preview');
+  if (!claimed) {
+    throw new Error('failed to claim fixture preview');
+  }
   const ready = await transitionOrder(
     order.id,
     'previewComplete',
@@ -99,7 +101,9 @@ async function readyPreview(userId = BUYER_ID, configHash?: string): Promise<Cnc
     },
     { claimToken },
   );
-  if (!ready) throw new Error('failed to ready fixture preview');
+  if (!ready) {
+    throw new Error('failed to ready fixture preview');
+  }
   return ready;
 }
 
@@ -121,7 +125,9 @@ async function createOrder(userId = BUYER_ID): Promise<CncOrder> {
     claimedAt: null,
     heartbeatAt: null,
   });
-  if (!finalised) throw new Error('failed to finalise fixture order');
+  if (!finalised) {
+    throw new Error('failed to finalise fixture order');
+  }
   return finalised;
 }
 
@@ -132,7 +138,9 @@ async function queueOrder(userId = BUYER_ID): Promise<CncOrder> {
     queuedAt: new Date(),
     paidAt: new Date(),
   });
-  if (!queued) throw new Error('failed to queue fixture order');
+  if (!queued) {
+    throw new Error('failed to queue fixture order');
+  }
   return queued;
 }
 
@@ -238,13 +246,17 @@ describe('CNC orders (real Postgres)', () => {
 
   beforeEach(async () => {
     await clearFixtures();
-    for (const userId of ALL_BUYERS) await insertUser(userId);
+    for (const userId of ALL_BUYERS) {
+      await insertUser(userId);
+    }
   });
 
   afterEach(async () => {
     // Always let parked transactions finish, or the pool leaks a connection
     // into the next test.
-    for (const release of parked.splice(0)) release();
+    for (const release of parked.splice(0)) {
+      release();
+    }
     await clearFixtures();
   });
 

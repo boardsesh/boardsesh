@@ -48,12 +48,18 @@ export function resolveTrackLabel(
   climbUuid: string | null | undefined,
 ): TrackLabelModel {
   const name = source?.label?.trim();
-  if (!source || !name || !climbUuid) return HIDDEN;
+  if (!source || !name || !climbUuid) {
+    return HIDDEN;
+  }
   const index = findPlaylistClimbIndex(source, climbUuid);
-  if (index < 0) return HIDDEN;
+  if (index < 0) {
+    return HIDDEN;
+  }
   const { total } = source;
   const position = index + 1;
-  if (total === undefined || !Number.isInteger(total) || total < position) return { kind: 'named', name };
+  if (total === undefined || !Number.isInteger(total) || total < position) {
+    return { kind: 'named', name };
+  }
   return { kind: 'counted', name, position, total };
 }
 
@@ -78,6 +84,8 @@ export function resolveUpNextTrackLabel(
 
 /** The list's name as a label carries it, or null: nothing named, or a list nobody named. */
 export function trackLabelListName(model: TrackLabelModel): string | null {
-  if (model.kind === 'hidden') return null;
+  if (model.kind === 'hidden') {
+    return null;
+  }
   return model.kind === 'upNext' ? model.listName : model.name;
 }

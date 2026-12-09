@@ -397,9 +397,15 @@ export function hasContiguousReplayCoverage<TEvent extends { __typename: string;
   // with ECMAScript 2019's stable sort, the assertion still depends on the
   // caller's insertion order, which is not contractual.
   const sortedEvents = [...events].sort((a, b) => {
-    if (a.sequence !== b.sequence) return a.sequence - b.sequence;
-    if (a.__typename === 'FullSync' && b.__typename !== 'FullSync') return -1;
-    if (b.__typename === 'FullSync' && a.__typename !== 'FullSync') return 1;
+    if (a.sequence !== b.sequence) {
+      return a.sequence - b.sequence;
+    }
+    if (a.__typename === 'FullSync' && b.__typename !== 'FullSync') {
+      return -1;
+    }
+    if (b.__typename === 'FullSync' && a.__typename !== 'FullSync') {
+      return 1;
+    }
     return 0;
   });
 

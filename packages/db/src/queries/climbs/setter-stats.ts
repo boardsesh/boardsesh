@@ -156,7 +156,9 @@ export const getSetterStats = async (
   let followedAuthors: SQL | undefined;
   if (followingUserId !== undefined) {
     const lists = await resolveFollowedAuthorLists(db, followingUserId, params.board_name);
-    if (followedAuthorListsAreEmpty(lists)) return [];
+    if (followedAuthorListsAreEmpty(lists)) {
+      return [];
+    }
     followedAuthors = followedAuthorListCondition(lists);
   }
 

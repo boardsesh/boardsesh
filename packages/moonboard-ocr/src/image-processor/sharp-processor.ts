@@ -31,12 +31,16 @@ export class SharpImageProcessor implements ImageProcessor {
   }
 
   getMetadata(): ImageMetadata {
-    if (!this.metadata) throw new Error('Image not loaded');
+    if (!this.metadata) {
+      throw new Error('Image not loaded');
+    }
     return this.metadata;
   }
 
   async extractRegion(region: ImageRegion): Promise<RawPixelData> {
-    if (!this.imageBuffer) throw new Error('Image not loaded');
+    if (!this.imageBuffer) {
+      throw new Error('Image not loaded');
+    }
 
     const { data, info } = await sharp(this.imageBuffer)
       .extract({
@@ -58,7 +62,9 @@ export class SharpImageProcessor implements ImageProcessor {
   }
 
   async extractFullImage(): Promise<RawPixelData> {
-    if (!this.imageBuffer) throw new Error('Image not loaded');
+    if (!this.imageBuffer) {
+      throw new Error('Image not loaded');
+    }
 
     const { data, info } = await sharp(this.imageBuffer)
       .ensureAlpha() // Convert RGB to RGBA for consistent 4-channel output
@@ -74,7 +80,9 @@ export class SharpImageProcessor implements ImageProcessor {
   }
 
   async extractForOCR(region: ImageRegion): Promise<Buffer> {
-    if (!this.imageBuffer) throw new Error('Image not loaded');
+    if (!this.imageBuffer) {
+      throw new Error('Image not loaded');
+    }
 
     return sharp(this.imageBuffer)
       .extract({

@@ -46,7 +46,9 @@ function recentSenderGraphSchema(resolve = boardPresenceQueries.boardClimbRecent
   const schema = buildSchema(typeDefs.join('\n'));
   const query = schema.getQueryType();
   const sender = schema.getType('BoardClimbRecentSender');
-  if (!query || !isObjectType(sender)) throw new Error('Recent sender GraphQL types missing');
+  if (!query || !isObjectType(sender)) {
+    throw new Error('Recent sender GraphQL types missing');
+  }
   query.getFields().boardClimbRecentSenders.resolve = resolve;
   for (const [fieldName, resolver] of Object.entries(boardSessionPrivacyResolvers.BoardClimbRecentSender)) {
     sender.getFields()[fieldName].resolve = resolver;
@@ -249,13 +251,17 @@ beforeAll(async () => {
   gymBoard = await insertBoard(SYSTEM_BOARD_OWNER_ID, 'Gym wall', { gymId: Number(gym.id) });
   friendBoard = await insertBoard(FRIEND, 'Friend garage');
   ownBoard = await insertBoard(CLIMBER, 'My garage');
-  for (const board of [gymBoard, friendBoard, ownBoard]) await seedBoardTicks(board.id);
+  for (const board of [gymBoard, friendBoard, ownBoard]) {
+    await seedBoardTicks(board.id);
+  }
 });
 
 // The shared setup truncates board_sessions CASCADE before every test, which
 // empties board_climb_events (it references board_sessions), so reseed it here.
 beforeEach(async () => {
-  for (const board of [gymBoard, friendBoard, ownBoard]) await seedBoardHistory(board.id, 1);
+  for (const board of [gymBoard, friendBoard, ownBoard]) {
+    await seedBoardHistory(board.id, 1);
+  }
 });
 
 afterEach(async () => {
@@ -610,13 +616,18 @@ describe('approved members of an identified restricted board', () => {
       });
       const schema = buildSchema(typeDefs.join('\n'));
       const query = schema.getQueryType();
-      if (!query) throw new Error('Query type missing');
+      if (!query) {
+        throw new Error('Query type missing');
+      }
       query.getFields().session.resolve = () => payload;
       for (const typeName of ['SessionUser', 'ClimbQueueItem'] as const) {
         const object = schema.getType(typeName);
-        if (!isObjectType(object)) throw new Error(`${typeName} missing`);
-        for (const [fieldName, resolver] of Object.entries(boardSessionPrivacyResolvers[typeName]))
+        if (!isObjectType(object)) {
+          throw new Error(`${typeName} missing`);
+        }
+        for (const [fieldName, resolver] of Object.entries(boardSessionPrivacyResolvers[typeName])) {
           object.getFields()[fieldName].resolve = resolver;
+        }
       }
       const source =
         'query($sessionId:ID!) { session(sessionId:$sessionId) { users { id userId username } queueState { queue { addedBy addedByUser { id username } } } } }';
@@ -676,10 +687,13 @@ describe('approved members of an identified restricted board', () => {
       const schema = buildSchema(typeDefs.join('\n'));
       const query = schema.getQueryType();
       const hardest = schema.getType('BoardPresenceHardestSend');
-      if (!query || !isObjectType(hardest)) throw new Error('Board stats types missing');
+      if (!query || !isObjectType(hardest)) {
+        throw new Error('Board stats types missing');
+      }
       query.getFields().boardPresenceStats.resolve = () => retained;
-      for (const [fieldName, resolver] of Object.entries(boardSessionPrivacyResolvers.BoardPresenceHardestSend))
+      for (const [fieldName, resolver] of Object.entries(boardSessionPrivacyResolvers.BoardPresenceHardestSend)) {
         hardest.getFields()[fieldName].resolve = resolver;
+      }
       const source =
         'query($boardId:Int!) { boardPresenceStats(boardId:$boardId) { hardestSend { sentByUserId sentByDisplayName sentByAvatarUrl } } }';
       const response = await graphql({ schema, source, variableValues: { boardId: board.id }, contextValue: context });
@@ -1293,7 +1307,9 @@ describe('a board’s own feeds', () => {
         totalSends: 1,
         hardestSend: { userId: CLIMBER },
       });
-      if (!before) throw new Error('Daily card missing');
+      if (!before) {
+        throw new Error('Daily card missing');
+      }
       expect(before.sessionId).toBe(`daily:board:${gymBoard.uuid}:${gymTickUuid}`);
 
       await setPreference(true);
@@ -1335,7 +1351,9 @@ describe('a board’s own feeds', () => {
       expect(self?.ticks[0].betaLinks).toHaveLength(1);
       const own = await dailyCard(ownBoard, STRANGER);
       expect(own?.ownerUserId).toBe(CLIMBER);
-      if (!own) throw new Error('Own-board daily card missing');
+      if (!own) {
+        throw new Error('Own-board daily card missing');
+      }
       const ownDetail = await sessionFeedQueries.sessionDetail(
         undefined,
         { sessionId: own.sessionId },

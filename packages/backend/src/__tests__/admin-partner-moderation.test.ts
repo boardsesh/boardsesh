@@ -446,7 +446,9 @@ describe('banning and unbanning a developer', () => {
     expect(sentNotices()).toHaveLength(1);
     const [notice] = sentNotices();
     expect(notice).toMatchObject({ action: 'developer_banned', developerMessage: 'Reply to appeal.' });
-    if (notice.action !== 'developer_banned') throw new Error('Expected the ban notice.');
+    if (notice.action !== 'developer_banned') {
+      throw new Error('Expected the ban notice.');
+    }
     expect(notice.apps.map((listed) => listed.clientId).sort()).toEqual([app.clientId, second.clientId].sort());
     expect(JSON.stringify(notice)).not.toContain('Spam apps');
 

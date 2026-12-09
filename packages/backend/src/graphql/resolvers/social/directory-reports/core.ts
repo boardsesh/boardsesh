@@ -43,7 +43,9 @@ export async function loadGymFacts(
   executor: DirectoryExecutor = db,
 ): Promise<Map<number, GymFacts>> {
   const ids = [...new Set(gymIds)];
-  if (ids.length === 0) return new Map();
+  if (ids.length === 0) {
+    return new Map();
+  }
   const rows = await executor
     .select({
       id: dbSchema.gyms.id,
@@ -94,7 +96,9 @@ export async function loadBoardFacts(
   executor: DirectoryExecutor = db,
 ): Promise<Map<number, BoardFacts>> {
   const ids = [...new Set(boardIds)];
-  if (ids.length === 0) return new Map();
+  if (ids.length === 0) {
+    return new Map();
+  }
   const rows = await executor
     .select(BOARD_FACT_COLUMNS)
     .from(dbSchema.userBoards)
@@ -147,13 +151,17 @@ export async function gymManagerIds(gymId: number, executor: DirectoryExecutor =
     .from(dbSchema.gyms)
     .where(and(eq(dbSchema.gyms.id, gymId), isNull(dbSchema.gyms.deletedAt)))
     .limit(1);
-  if (!gym) return [];
+  if (!gym) {
+    return [];
+  }
   const admins = await executor
     .select({ userId: dbSchema.gymMembers.userId })
     .from(dbSchema.gymMembers)
     .where(and(eq(dbSchema.gymMembers.gymId, gymId), eq(dbSchema.gymMembers.role, 'admin')));
   const ids = new Set(admins.map((admin) => admin.userId));
-  if (!isSystemOwner(gym.ownerId)) ids.add(gym.ownerId);
+  if (!isSystemOwner(gym.ownerId)) {
+    ids.add(gym.ownerId);
+  }
   return [...ids];
 }
 
@@ -172,7 +180,9 @@ export async function viewerGymStaffing(
 ): Promise<ViewerGymStaffing> {
   const managed = new Set<number>();
   const staffed = new Set<number>();
-  if (gymIds && gymIds.length === 0) return { managed, staffed };
+  if (gymIds && gymIds.length === 0) {
+    return { managed, staffed };
+  }
   const scope = gymIds ? inArray(dbSchema.gyms.id, [...new Set(gymIds)]) : undefined;
   const [owned, memberships] = await Promise.all([
     executor
@@ -198,17 +208,25 @@ export async function viewerGymStaffing(
   }
   for (const { id, role } of memberships) {
     staffed.add(id);
-    if (role === 'admin') managed.add(id);
+    if (role === 'admin') {
+      managed.add(id);
+    }
   }
   return { managed, staffed };
 }
 
 /** How a staff action's role reads to the person who closed a report with it. */
 export function resolverRoleForActor(actorRole: BoardModerationActorRole): DirectoryReportResolverRole {
-  if (actorRole === 'board_owner') return 'creator';
+  if (actorRole === 'board_owner') {
+    return 'creator';
+  }
   // A climber's suggested setup closed it: not an admin's call.
-  if (actorRole === 'climber') return 'climber';
-  if (actorRole === 'gym_owner' || actorRole === 'gym_admin' || actorRole === 'gym_editor') return 'gym_staff';
+  if (actorRole === 'climber') {
+    return 'climber';
+  }
+  if (actorRole === 'gym_owner' || actorRole === 'gym_admin' || actorRole === 'gym_editor') {
+    return 'gym_staff';
+  }
   return 'admin';
 }
 
@@ -216,8 +234,14 @@ export function resolverRoleForActor(actorRole: BoardModerationActorRole): Direc
 export function analyticsActorFor(
   actorRole: BoardModerationActorRole,
 ): 'creator' | 'gym_staff' | 'moderator' | 'admin' {
-  if (actorRole === 'board_owner') return 'creator';
-  if (actorRole === 'gym_owner' || actorRole === 'gym_admin' || actorRole === 'gym_editor') return 'gym_staff';
-  if (actorRole === 'global_admin') return 'admin';
+  if (actorRole === 'board_owner') {
+    return 'creator';
+  }
+  if (actorRole === 'gym_owner' || actorRole === 'gym_admin' || actorRole === 'gym_editor') {
+    return 'gym_staff';
+  }
+  if (actorRole === 'global_admin') {
+    return 'admin';
+  }
   return 'moderator';
 }

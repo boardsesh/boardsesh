@@ -43,11 +43,15 @@ function parseArgs(argv: string[]): { format: 'md' | 'json'; minClimbs: number }
   let format: 'md' | 'json' = 'md';
   let minClimbs = 1000;
   for (let index = 0; index < argv.length; index += 1) {
-    if (argv[index] === '--format') format = argv[index + 1] === 'json' ? 'json' : 'md';
+    if (argv[index] === '--format') {
+      format = argv[index + 1] === 'json' ? 'json' : 'md';
+    }
     if (argv[index] === '--min-climbs') {
       const requested = Number(argv[index + 1]);
       // 0 is a valid threshold; only a missing or non-numeric value keeps the default.
-      if (Number.isFinite(requested) && requested >= 0) minClimbs = requested;
+      if (Number.isFinite(requested) && requested >= 0) {
+        minClimbs = requested;
+      }
     }
   }
   return { format, minClimbs };
@@ -145,8 +149,9 @@ async function main(): Promise<void> {
           const ratingTier = tierOf(row.rating, MIN_RATING_THRESHOLDS);
           const key = `${row.grade}|${ascentsTier}|${ratingTier}|${row.isBenchmark}`;
           const existing = merged.get(key);
-          if (existing) existing.climbs += row.climbs;
-          else
+          if (existing) {
+            existing.climbs += row.climbs;
+          } else {
             merged.set(key, {
               grade: row.grade,
               ascentsTier,
@@ -154,10 +159,13 @@ async function main(): Promise<void> {
               isBenchmark: row.isBenchmark,
               climbs: row.climbs,
             });
+          }
         }
         const groups = [...merged.values()];
         const boardName = toBoardName(target.boardType);
-        if (!boardName) throw new Error(`Unknown board type ${target.boardType}`);
+        if (!boardName) {
+          throw new Error(`Unknown board type ${target.boardType}`);
+        }
         results.push({ ...evaluateCatalogue(target, groups, getGradesForBoard(boardName)), groups });
       }
       return results;
@@ -191,7 +199,9 @@ function printMarkdown(catalogues: Array<CatalogueResult & { groups: TierGroup[]
   for (const [title, combo] of sections) {
     console.log(`\n### ${title}\n`);
     console.log(SUMMARY_HEADER);
-    for (const catalogue of catalogues) console.log(summaryRow(catalogue, combo));
+    for (const catalogue of catalogues) {
+      console.log(summaryRow(catalogue, combo));
+    }
   }
   console.log('\n### Climbs per core grade at the current defaults (grade id: climbs)\n');
   for (const catalogue of catalogues) {

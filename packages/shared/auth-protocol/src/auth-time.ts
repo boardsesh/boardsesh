@@ -17,15 +17,23 @@ export const RECENT_SIGN_IN_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
  * explains. Null means "age unknown", which every reader treats as stale.
  */
 export function readAuthTimeClaim(claim: unknown, nowMs: number): number | null {
-  if (typeof claim !== 'number' || !Number.isSafeInteger(claim) || claim <= 0) return null;
-  if (!Number.isFinite(nowMs)) return null;
-  if (claim * 1000 > nowMs + AUTH_TIME_CLOCK_SKEW_SECONDS * 1000) return null;
+  if (typeof claim !== 'number' || !Number.isSafeInteger(claim) || claim <= 0) {
+    return null;
+  }
+  if (!Number.isFinite(nowMs)) {
+    return null;
+  }
+  if (claim * 1000 > nowMs + AUTH_TIME_CLOCK_SKEW_SECONDS * 1000) {
+    return null;
+  }
   return claim;
 }
 
 /** Whether a sign-in at `authTimeSeconds` is under 30 days old. An unknown time never is. */
 export function isRecentSignIn(authTimeSeconds: number | null, nowMs: number): boolean {
-  if (authTimeSeconds === null || !Number.isFinite(nowMs)) return false;
+  if (authTimeSeconds === null || !Number.isFinite(nowMs)) {
+    return false;
+  }
   return nowMs - authTimeSeconds * 1000 < RECENT_SIGN_IN_MAX_AGE_SECONDS * 1000;
 }
 
@@ -44,7 +52,9 @@ export const PASSWORD_CHANGE_CLOCK_TOLERANCE_MS = 60_000;
  * a reset ends what an old cookie can approve or link.
  */
 export function signedInAfterPasswordChange(authTimeSeconds: number, passwordChangedAt: Date | null): boolean {
-  if (passwordChangedAt === null) return true;
+  if (passwordChangedAt === null) {
+    return true;
+  }
   return authTimeSeconds * 1000 - PASSWORD_CHANGE_CLOCK_TOLERANCE_MS > passwordChangedAt.getTime();
 }
 
@@ -106,6 +116,8 @@ export const PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS = 5 * 60;
  */
 export function isSignInGoodForPartnerAppChange(signIn: PartnerConsentSignIn, nowMs: number): boolean {
   const authTimeSeconds = readAuthTimeClaim(signIn.authTimeSeconds, nowMs);
-  if (authTimeSeconds === null || !isSignInGoodForPartnerConsent(signIn, nowMs)) return false;
+  if (authTimeSeconds === null || !isSignInGoodForPartnerConsent(signIn, nowMs)) {
+    return false;
+  }
   return nowMs - authTimeSeconds * 1000 <= PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS * 1000;
 }

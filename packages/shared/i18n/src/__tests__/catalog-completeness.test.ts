@@ -31,8 +31,12 @@ function collectKeys(node: unknown, prefix = ''): string[] {
 }
 
 function collectStrings(node: unknown, prefix = ''): Array<[string, string]> {
-  if (typeof node === 'string') return [[prefix, node]];
-  if (node === null || typeof node !== 'object') return [];
+  if (typeof node === 'string') {
+    return [[prefix, node]];
+  }
+  if (node === null || typeof node !== 'object') {
+    return [];
+  }
   const entries: Array<[string, string]> = [];
   for (const [key, value] of Object.entries(node)) {
     entries.push(...collectStrings(value, prefix ? `${prefix}.${key}` : key));

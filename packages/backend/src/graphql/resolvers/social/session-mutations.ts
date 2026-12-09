@@ -151,17 +151,27 @@ export const sessionEditMutations = {
 
     if (hasName || hasNotes || hasIsPublic) {
       const updates: Partial<typeof dbSchema.boardSessions.$inferInsert> = {};
-      if (hasName || hasNotes) updates.lastActivity = new Date();
-      if (hasName) updates.name = nextName;
-      if (hasNotes) updates.notes = nextNotes;
-      if (hasIsPublic) updates.isPublic = nextIsPublic;
+      if (hasName || hasNotes) {
+        updates.lastActivity = new Date();
+      }
+      if (hasName) {
+        updates.name = nextName;
+      }
+      if (hasNotes) {
+        updates.notes = nextNotes;
+      }
+      if (hasIsPublic) {
+        updates.isPublic = nextIsPublic;
+      }
       await db.transaction(async (transaction) => {
         const [locked] = await transaction
           .select({ ownerId: dbSchema.boardSessions.createdByUserId, isPublic: dbSchema.boardSessions.isPublic })
           .from(dbSchema.boardSessions)
           .where(eq(dbSchema.boardSessions.id, validated.sessionId))
           .for('update');
-        if (!locked || locked.ownerId !== userId) throw new Error('Only the session creator can update this session');
+        if (!locked || locked.ownerId !== userId) {
+          throw new Error('Only the session creator can update this session');
+        }
         if (hasIsPublic && nextIsPublic !== locked.isPublic) {
           const policyCondition = and(
             eq(dbSchema.resourcePrivacy.kind, 'session'),

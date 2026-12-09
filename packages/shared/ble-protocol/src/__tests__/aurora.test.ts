@@ -321,7 +321,9 @@ describe('getAuroraBluetoothPacket allLedsDark', () => {
   const denseKilterRoute = (holdCount: number) => {
     const frames = Array.from({ length: holdCount }, (_, index) => `p${index + 1}r43`).join('');
     const placements: Record<number, number> = {};
-    for (let index = 0; index < holdCount; index += 1) placements[index + 1] = index + 1;
+    for (let index = 0; index < holdCount; index += 1) {
+      placements[index + 1] = index + 1;
+    }
     return { frames, placements };
   };
 
@@ -367,7 +369,9 @@ describe('getAuroraBluetoothPacket allLedsDark', () => {
     // The whole chain with no mocks — route string in, refusal signal out.
     const holdCount = 160;
     const placements: Record<number, number> = {};
-    for (let index = 1; index <= holdCount; index += 1) placements[index] = index;
+    for (let index = 1; index <= holdCount; index += 1) {
+      placements[index] = index;
+    }
     const firstFrame = Array.from({ length: holdCount - 1 }, (_, index) => `p${index + 1}r43`).join('');
     const route = `${firstFrame},"p${holdCount}r43`;
 

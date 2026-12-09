@@ -118,15 +118,27 @@ type DrawableClimb = { row: ClimbRenderRow; boardName: BoardName; frames: string
  * it fits.
  */
 function drawableClimb(row: ClimbRenderRow | undefined, boardType: string): DrawableClimb | null {
-  if (!row || row.boardType !== boardType) return null;
+  if (!row || row.boardType !== boardType) {
+    return null;
+  }
   // `/api/v1`'s `is_draft IS NOT TRUE`: a NULL is not a draft.
-  if (row.isDraft === true) return null;
-  if (row.boardType === 'spray' || !supportsStaticBoardRender(row.boardType)) return null;
+  if (row.isDraft === true) {
+    return null;
+  }
+  if (row.boardType === 'spray' || !supportsStaticBoardRender(row.boardType)) {
+    return null;
+  }
   const boardName = toBoardName(row.boardType);
-  if (!boardName) return null;
-  if (boardName === 'woods' && knownWoodsSizes(row).length === 0) return null;
+  if (!boardName) {
+    return null;
+  }
+  if (boardName === 'woods' && knownWoodsSizes(row).length === 0) {
+    return null;
+  }
   const frames = toFlatFrames(row.frames, boardName);
-  if (frames === '' || !isValidFramesString(frames)) return null;
+  if (frames === '' || !isValidFramesString(frames)) {
+    return null;
+  }
   return { row, boardName, frames };
 }
 
@@ -139,7 +151,9 @@ async function readClimbs(
   executor: FeedTransaction | Database,
   climbUuids: readonly string[],
 ): Promise<Map<string, ClimbRenderRow>> {
-  if (climbUuids.length === 0) return new Map();
+  if (climbUuids.length === 0) {
+    return new Map();
+  }
   const rows = await executor
     .select(climbRenderColumns)
     .from(boardClimbs)
@@ -157,7 +171,9 @@ async function readCommunityDifficulty(
 ): Promise<Map<string, number | null>> {
   const difficulty = new Map<string, number | null>();
   const unique = new Map(wanted.map((entry) => [statsKey(entry.boardType, entry.climbUuid, entry.angle), entry]));
-  if (unique.size === 0) return difficulty;
+  if (unique.size === 0) {
+    return difficulty;
+  }
   const rows = await executor
     .select({
       boardType: boardClimbStats.boardType,
@@ -215,10 +231,14 @@ function renderBoardFor(
           tickBoard,
           ownerBoards,
         });
-  if (!config) return null;
+  if (!config) {
+    return null;
+  }
   // `resolveRenderBoard` lets an owned Woods board through when the climb names
   // no sizes; only a size the climb is known to fit draws its holds.
-  if (climb.boardName === 'woods' && !knownWoodsSizes(climb.row).includes(config.sizeId)) return null;
+  if (climb.boardName === 'woods' && !knownWoodsSizes(climb.row).includes(config.sizeId)) {
+    return null;
+  }
   const setIds = [...config.setIds].sort((first, second) => first - second);
   const renderable = isRenderableConfig({
     boardName: climb.boardName,
@@ -289,7 +309,9 @@ export async function resolveTickImages(
       const drawableByTick = new Map<string, DrawableClimb>();
       for (const tick of tickRows) {
         const climb = drawableClimb(climbRows.get(tick.canonicalClimbUuid), tick.boardType);
-        if (climb) drawableByTick.set(tick.uuid, climb);
+        if (climb) {
+          drawableByTick.set(tick.uuid, climb);
+        }
       }
       // Read in this transaction, so the boards share its connection, its time
       // bound and its snapshot. MoonBoard needs none: it has one board.
@@ -320,9 +342,13 @@ export async function resolveTickImages(
 
   return tickIds.map((tickId): TickImageResolution => {
     const tick = ticks.get(tickId);
-    if (!tick) return { tickId, unavailable: 'not_found' };
+    if (!tick) {
+      return { tickId, unavailable: 'not_found' };
+    }
     const climb = drawable.get(tickId);
-    if (!climb) return { tickId, unavailable: 'not_renderable' };
+    if (!climb) {
+      return { tickId, unavailable: 'not_renderable' };
+    }
     const tickBoard = toTickBoardCandidate({
       boardType: tick.boardType,
       layoutId: tick.boardLayoutId,
@@ -330,7 +356,9 @@ export async function resolveTickImages(
       setIds: tick.boardSetIds,
     });
     const board = renderBoardFor(climb, tickBoard, ownerBoards);
-    if (!board) return { tickId, unavailable: 'not_renderable' };
+    if (!board) {
+      return { tickId, unavailable: 'not_renderable' };
+    }
     const art: PartnerClimbArt = {
       boardName: climb.boardName,
       layoutId: board.layoutId,
@@ -378,7 +406,9 @@ async function resolveCanonicalUuid(
     )
     .orderBy(asc(boardClimbAliases.boardType));
   const canonicalUuids = new Set(aliases.map((alias) => alias.canonicalUuid));
-  if (canonicalUuids.size === 0) return climbUuid;
+  if (canonicalUuids.size === 0) {
+    return climbUuid;
+  }
   // One uuid aliased on two boards names no single climb.
   return canonicalUuids.size === 1 ? [...canonicalUuids][0] : null;
 }
@@ -396,10 +426,14 @@ export async function loadRenderableClimb(
   { boardType, angle, database = db }: { boardType?: string; angle?: number } & DatabaseOption = {},
 ): Promise<RenderableClimb | null> {
   const canonicalUuid = await resolveCanonicalUuid(database, climbUuid, boardType);
-  if (canonicalUuid === null) return null;
+  if (canonicalUuid === null) {
+    return null;
+  }
   const row = (await readClimbs(database, [canonicalUuid])).get(canonicalUuid);
   const climb = drawableClimb(row, boardType ?? row?.boardType ?? '');
-  if (!climb) return null;
+  if (!climb) {
+    return null;
+  }
   const card =
     angle === undefined
       ? null

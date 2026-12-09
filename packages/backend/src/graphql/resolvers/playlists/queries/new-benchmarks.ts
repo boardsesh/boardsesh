@@ -78,7 +78,9 @@ let generationMemo: { readAt: number; generations: Promise<Map<string, string>> 
  * cheaper than an index every write would have to maintain.
  */
 function readLedgerGenerations(now: number): Promise<Map<string, string>> {
-  if (generationMemo && now - generationMemo.readAt < GENERATION_MEMO_MS) return generationMemo.generations;
+  if (generationMemo && now - generationMemo.readAt < GENERATION_MEMO_MS) {
+    return generationMemo.generations;
+  }
   const generations = db
     .select({
       boardType: dbSchema.boardBenchmarkMarks.boardType,
@@ -95,7 +97,9 @@ function readLedgerGenerations(now: number): Promise<Map<string, string>> {
   generationMemo = { readAt: now, generations };
   // A failed read is not kept: the next request asks again.
   generations.catch(() => {
-    if (generationMemo?.generations === generations) generationMemo = null;
+    if (generationMemo?.generations === generations) {
+      generationMemo = null;
+    }
   });
   return generations;
 }
@@ -147,7 +151,9 @@ async function readShelfBoards(userId: string, boardUuid: string | null): Promis
     isNull(dbSchema.userBoards.deletedAt),
     ne(dbSchema.userBoards.boardType, 'spray'),
   ];
-  if (boardUuid) conditions.push(eq(dbSchema.userBoards.uuid, boardUuid));
+  if (boardUuid) {
+    conditions.push(eq(dbSchema.userBoards.uuid, boardUuid));
+  }
 
   const rows = await db
     .select({
@@ -270,7 +276,9 @@ async function readVisibleClimbs(
 ): Promise<Set<string>> {
   const visible = new Set<string>();
   for (const [boardType, candidates] of candidatesByBoardType) {
-    if (candidates.length === 0) continue;
+    if (candidates.length === 0) {
+      continue;
+    }
     const climbUuids = [...new Set(candidates.map((candidate) => candidate.climbUuid))];
     const rows = await db
       .select({ uuid: dbSchema.boardClimbs.uuid })
@@ -284,7 +292,9 @@ async function readVisibleClimbs(
           eq(dbSchema.boardClimbs.isHidden, false),
         ),
       );
-    for (const row of rows) visible.add(climbKey(boardType, row.uuid));
+    for (const row of rows) {
+      visible.add(climbKey(boardType, row.uuid));
+    }
   }
   return visible;
 }
@@ -300,7 +310,9 @@ async function readSentClimbAngles(
 ): Promise<Set<string>> {
   const sent = new Set<string>();
   for (const [boardType, candidates] of candidatesByBoardType) {
-    if (candidates.length === 0) continue;
+    if (candidates.length === 0) {
+      continue;
+    }
     const climbUuids = [...new Set(candidates.map((candidate) => candidate.climbUuid))];
     const rows = await db
       .selectDistinct({
@@ -316,7 +328,9 @@ async function readSentClimbAngles(
           inArray(dbSchema.boardseshTicks.status, ['flash', 'send']),
         ),
       );
-    for (const row of rows) sent.add(sentKey(boardType, row.climbUuid, Number(row.angle)));
+    for (const row of rows) {
+      sent.add(sentKey(boardType, row.climbUuid, Number(row.angle)));
+    }
   }
   return sent;
 }
@@ -338,8 +352,11 @@ async function hydrateShelfClimbs(
   for (const row of rows) {
     const key = `${boardType}:${row.climbUuid}`;
     const pass = passes.find((angles) => !angles.has(key));
-    if (pass) pass.set(key, row.angle);
-    else passes.push(new Map([[key, row.angle]]));
+    if (pass) {
+      pass.set(key, row.angle);
+    } else {
+      passes.push(new Map([[key, row.angle]]));
+    }
   }
 
   const hydratedByKey = new Map<string, Climb>();
@@ -364,21 +381,28 @@ export const newBenchmarksForMe = async (
   ctx: ConnectionContext,
 ): Promise<NewBenchmarkShelfResult[]> => {
   // Home asks before sign-in settles; an anonymous caller simply has no boards.
-  if (!ctx.isAuthenticated || !ctx.userId) return [];
+  if (!ctx.isAuthenticated || !ctx.userId) {
+    return [];
+  }
   const userId = ctx.userId;
   const input = validateInput(NewBenchmarksForMeInputSchema, args, 'input');
   const perBoard = input.perBoard ?? DEFAULT_PER_BOARD;
 
   const boards = await readShelfBoards(userId, input.boardUuid ?? null);
-  if (boards.length === 0) return [];
+  if (boards.length === 0) {
+    return [];
+  }
 
   // Boards that fit the same way collapse into one shelf, led by the most recently used.
   const boardsByFit = new Map<string, ShelfBoard[]>();
   for (const board of boards) {
     const key = fitKey(board);
     const group = boardsByFit.get(key);
-    if (group) group.push(board);
-    else boardsByFit.set(key, [board]);
+    if (group) {
+      group.push(board);
+    } else {
+      boardsByFit.set(key, [board]);
+    }
   }
 
   const now = Date.now();
@@ -404,7 +428,9 @@ export const newBenchmarksForMe = async (
     const boardType = boardsByFit.get(key)![0].boardType;
     candidatesByBoardType.set(boardType, [...(candidatesByBoardType.get(boardType) ?? []), ...candidates]);
   }
-  if ([...candidatesByBoardType.values()].every((candidates) => candidates.length === 0)) return [];
+  if ([...candidatesByBoardType.values()].every((candidates) => candidates.length === 0)) {
+    return [];
+  }
 
   const [visible, sent, maxV] = await Promise.all([
     readVisibleClimbs(candidatesByBoardType),
@@ -431,10 +457,14 @@ export const newBenchmarksForMe = async (
       boardAngle: lead.angle,
       isAngleAdjustable: lead.isAngleAdjustable,
     });
-    if (ranked.length === 0) continue;
+    if (ranked.length === 0) {
+      continue;
+    }
 
     const climbs = await hydrateShelfClimbs(lead.boardType, ranked.slice(0, perBoard), userId);
-    if (climbs.length === 0) continue;
+    if (climbs.length === 0) {
+      continue;
+    }
     const newestMarkedAt = ranked.reduce(
       (newest, row) => (row.markedAt > newest ? row.markedAt : newest),
       ranked[0].markedAt,

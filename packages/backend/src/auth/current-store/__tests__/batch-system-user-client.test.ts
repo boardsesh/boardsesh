@@ -80,7 +80,9 @@ async function bounded<Result>(pending: Promise<Result>, milliseconds = 2_000): 
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -95,7 +97,9 @@ async function listener(handler: Handler) {
       response.setHeader('Connection', 'close');
       const pending = (async () => {
         const chunks: Buffer[] = [];
-        for await (const chunk of request) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        for await (const chunk of request) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        }
         const submitted = batchSystemUserCommandSchema.parse(JSON.parse(Buffer.concat(chunks).toString('utf8')));
         captured.push({ method: request.method, path: request.url, headers: request.headers, command: submitted });
         handler(request, response, submitted);
@@ -121,13 +125,17 @@ async function listener(handler: Handler) {
       }),
     );
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned HTTP listener has no port');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned HTTP listener has no port');
+    }
     const origin = `http://127.0.0.1:${address.port}`;
     const close = async () => {
       const stopped = new Promise<void>((resolve, reject) =>
         server.close((failure) => (failure ? reject(failure) : resolve())),
       );
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       server.closeAllConnections();
       await bounded(stopped);
       await bounded(Promise.all(active));
@@ -146,7 +154,9 @@ async function listener(handler: Handler) {
 
 function expectUnavailable(failure: unknown, origin?: string): void {
   expect(failure).toBeInstanceOf(AuthBackendUnavailableError);
-  if (!(failure instanceof Error)) throw new Error('Expected fixed unavailable error');
+  if (!(failure instanceof Error)) {
+    throw new Error('Expected fixed unavailable error');
+  }
   expect(failure.message).toBe(AUTH_BACKEND_UNAVAILABLE);
   expect(Object.hasOwn(failure, 'cause')).toBe(false);
   const exposed = `${String(failure)} ${failure.stack ?? ''} ${JSON.stringify(failure)}`;
@@ -277,11 +287,17 @@ describe('dedicated batch system-user client over real owned HTTP', () => {
     async (variant) => {
       const fixture = await listener((_request, response, submitted) => {
         const body = ensured(submitted);
-        if (variant === 'version') jsonReply(response, { ...body, protocolVersion: 2 });
-        else if (variant === 'operation') jsonReply(response, { ...body, operation: 'register' });
-        else if (variant === 'correlation') jsonReply(response, { ...body, requestId: randomUUID() });
-        else if (variant === 'unknown-field') jsonReply(response, { ...body, privateFailure });
-        else jsonReply(response, body, 201);
+        if (variant === 'version') {
+          jsonReply(response, { ...body, protocolVersion: 2 });
+        } else if (variant === 'operation') {
+          jsonReply(response, { ...body, operation: 'register' });
+        } else if (variant === 'correlation') {
+          jsonReply(response, { ...body, requestId: randomUUID() });
+        } else if (variant === 'unknown-field') {
+          jsonReply(response, { ...body, privateFailure });
+        } else {
+          jsonReply(response, body, 201);
+        }
       });
       await unavailable(
         createBatchSystemUserClient({ environment: fixture.environment }).ensure(command()),

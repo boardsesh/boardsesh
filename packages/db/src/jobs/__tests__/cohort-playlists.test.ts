@@ -26,7 +26,9 @@ import {
 const everyPlaylist = COHORTS.flatMap((cohort) => cohort.variants.map((slug) => ({ cohort, slug })));
 
 void test('no cohort is a spray wall', () => {
-  for (const cohort of COHORTS) assert.notEqual(cohort.boardType as string, 'spray');
+  for (const cohort of COHORTS) {
+    assert.notEqual(cohort.boardType as string, 'spray');
+  }
 });
 
 void test('every cohort names a layout, size, hold sets and angle the catalogue has', () => {
@@ -46,7 +48,9 @@ void test('every cohort names a layout, size, hold sets and angle the catalogue 
       // using that set would never qualify.
       const cellSets = new Set(Object.values(MOONBOARD_CELL_SETS[cohort.layoutId] ?? {}));
       assert.ok(cellSets.size > 0, `${label}: the layout has a cell -> set map`);
-      for (const setId of cellSets) assert.ok(setIds.includes(setId), `${label}: set ${setId} is in the cohort`);
+      for (const setId of cellSets) {
+        assert.ok(setIds.includes(setId), `${label}: set ${setId} is in the cohort`);
+      }
       assert.equal(cohort.setAngleOnly, true, `${label}: MoonBoard problems belong to their set angle`);
       continue;
     }
@@ -70,9 +74,13 @@ void test('one setup publishes Fresh at one angle at most', () => {
   // Kilter Homewall 10x12 rows predate this and keep their 45° Fresh list.
   const seen = new Set<string>();
   for (const cohort of COHORTS) {
-    if (!cohort.variants.includes('fresh')) continue;
+    if (!cohort.variants.includes('fresh')) {
+      continue;
+    }
     const setup = `${cohort.boardType}:${cohort.layoutId}:${cohort.sizeId}`;
-    if (setup === 'kilter:8:25') continue;
+    if (setup === 'kilter:8:25') {
+      continue;
+    }
     assert.ok(!seen.has(setup), `${setup}: Fresh at a second angle`);
     seen.add(setup);
   }

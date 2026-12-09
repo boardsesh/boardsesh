@@ -108,11 +108,15 @@ async function createFixture(destinationFirst: boolean, includeTwinGroup: boolea
   ]);
 
   let destination: Board | null = null;
-  if (destinationFirst) destination = await createBoard(userId, 'Destination', `pr5627-dest-${uuidv4()}`);
+  if (destinationFirst) {
+    destination = await createBoard(userId, 'Destination', `pr5627-dest-${uuidv4()}`);
+  }
   const oldSerial = `pr5627-old-${uuidv4()}`;
   const losingBoard = await createBoard(userId, 'Old wall', oldSerial);
   const survivorBoard = await createBoard(otherUserId, 'Merged wall', oldSerial);
-  if (!destination) destination = await createBoard(userId, 'Destination', `pr5627-dest-${uuidv4()}`);
+  if (!destination) {
+    destination = await createBoard(userId, 'Destination', `pr5627-dest-${uuidv4()}`);
+  }
 
   const targetSessionId = await createSession(userId, losingBoard.id);
   const targetUuid = await createTick(
@@ -151,7 +155,9 @@ async function waitForBoardSurfaceBlocker(blockingPid: number): Promise<void> {
            AND ${blockingPid} = ANY(pg_blocking_pids(pid))
       `),
     );
-    if (blockedConnections.some((connection) => connection.query.includes('anchor_boards'))) return;
+    if (blockedConnections.some((connection) => connection.query.includes('anchor_boards'))) {
+      return;
+    }
     await new Promise<void>((resolve) => setTimeout(resolve, 25));
   }
   throw new Error('updateTick did not wait on its sorted board surface before acquiring tick rows.');
@@ -206,7 +212,9 @@ async function runMergeBarrier(
     mergeOutcome.then((outcome) => ({ ok: false as const, outcome })),
   ]);
   if (!mergeReadyOutcome.ok) {
-    if (!mergeReadyOutcome.outcome.ok) throw mergeReadyOutcome.outcome.error;
+    if (!mergeReadyOutcome.outcome.ok) {
+      throw mergeReadyOutcome.outcome.error;
+    }
     throw new Error('Merge fixture completed before it reached the lock barrier.');
   }
 
@@ -217,8 +225,12 @@ async function runMergeBarrier(
     await waitForBoardSurfaceBlocker(mergeReadyOutcome.pid);
     releaseMerge();
     const [mergeResult, updateResult] = await Promise.all([mergeOutcome, updateOutcome]);
-    if (!mergeResult.ok) throw mergeResult.error;
-    if (!updateResult.ok) throw updateResult.error;
+    if (!mergeResult.ok) {
+      throw mergeResult.error;
+    }
+    if (!updateResult.ok) {
+      throw updateResult.error;
+    }
 
     const affectedUuids = [fixture.targetUuid, ...(fixture.twinUuid ? [fixture.twinUuid] : [])];
     const updatedTicks = await db

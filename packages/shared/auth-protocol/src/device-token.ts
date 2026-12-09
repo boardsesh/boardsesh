@@ -57,13 +57,16 @@ const encoder = new TextEncoder();
  */
 export function readDeviceTokenSecret(environment: Environment): DeviceTokenSecret {
   const secret = environment[DEVICE_TOKEN_SECRET_ENV];
-  if (!secret) return { problem: 'unset' };
+  if (!secret) {
+    return { problem: 'unset' };
+  }
   if (
     secret !== secret.trim() ||
     encoder.encode(secret).length < MINIMUM_SECRET_BYTES ||
     DEVICE_TOKEN_OTHER_SECRET_ENV.some((name) => environment[name] === secret)
-  )
+  ) {
     return { problem: 'invalid' };
+  }
   return { secret };
 }
 
@@ -83,14 +86,18 @@ export interface MintedDeviceToken extends DeviceTokenClaims {
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 
 function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
   const binary = atob(text.replaceAll('-', '+').replaceAll('_', '/'));
   const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
   return bytes;
 }
 
@@ -118,10 +125,16 @@ export async function mintDeviceToken(input: {
   readonly now?: Date;
   readonly tokenId?: string;
 }): Promise<MintedDeviceToken> {
-  if (!input.userId) throw new Error('A device token needs a user id');
-  if (encoder.encode(input.secret).length < MINIMUM_SECRET_BYTES) throw new Error('Device token secret too short');
+  if (!input.userId) {
+    throw new Error('A device token needs a user id');
+  }
+  if (encoder.encode(input.secret).length < MINIMUM_SECRET_BYTES) {
+    throw new Error('Device token secret too short');
+  }
   const tokenId = input.tokenId ?? toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
-  if (!TOKEN_ID_PATTERN.test(tokenId)) throw new Error('Invalid device token id');
+  if (!TOKEN_ID_PATTERN.test(tokenId)) {
+    throw new Error('Invalid device token id');
+  }
   const issuedAtSeconds = Math.floor((input.now ?? new Date()).getTime() / 1000);
   const key = await macKey(input.secret, 'sign');
   const signature = new Uint8Array(
@@ -143,18 +156,30 @@ export async function verifyDeviceToken(
   token: unknown,
   expected: { readonly userId: string; readonly secret: string; readonly now?: Date },
 ): Promise<DeviceTokenClaims | null> {
-  if (typeof token !== 'string' || token.length > DEVICE_TOKEN_MAX_LENGTH || !expected.userId) return null;
+  if (typeof token !== 'string' || token.length > DEVICE_TOKEN_MAX_LENGTH || !expected.userId) {
+    return null;
+  }
   const match = TOKEN_PATTERN.exec(token);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const [, tokenId, issuedAtText, signatureText] = match;
   const issuedAtSeconds = Number(issuedAtText);
   const nowSeconds = Math.floor((expected.now ?? new Date()).getTime() / 1000);
-  if (!Number.isSafeInteger(issuedAtSeconds)) return null;
-  if (issuedAtSeconds > nowSeconds + ISSUED_AT_SKEW_SECONDS) return null;
-  if (nowSeconds >= issuedAtSeconds + DEVICE_TOKEN_LIFETIME_SECONDS) return null;
+  if (!Number.isSafeInteger(issuedAtSeconds)) {
+    return null;
+  }
+  if (issuedAtSeconds > nowSeconds + ISSUED_AT_SKEW_SECONDS) {
+    return null;
+  }
+  if (nowSeconds >= issuedAtSeconds + DEVICE_TOKEN_LIFETIME_SECONDS) {
+    return null;
+  }
   const signature = fromBase64Url(signatureText);
   // Only the canonical encoding of a MAC is a token; this compares public text, not the secret.
-  if (signature.length !== 32 || toBase64Url(signature) !== signatureText) return null;
+  if (signature.length !== 32 || toBase64Url(signature) !== signatureText) {
+    return null;
+  }
   try {
     const key = await macKey(expected.secret, 'verify');
     const valid = await crypto.subtle.verify(

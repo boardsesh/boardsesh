@@ -102,12 +102,16 @@ async function connectWebBluetoothGattServer(
   device: WebBluetoothDevice,
 ): Promise<WebBluetoothRemoteGATTServer | undefined> {
   const gatt = device.gatt;
-  if (!gatt || gatt.connected) return gatt;
+  if (!gatt || gatt.connected) {
+    return gatt;
+  }
 
   try {
     return await gatt.connect();
   } catch (error) {
-    if (!isRetryableGattConnectError(error)) throw error;
+    if (!isRetryableGattConnectError(error)) {
+      throw error;
+    }
   }
 
   await delay(GATT_CONNECT_RETRY_DELAY_MS);
@@ -205,16 +209,22 @@ export async function getMoonboardWriteCharacteristic(
   device: WebBluetoothDevice,
 ): Promise<WebBluetoothRemoteGATTCharacteristic | undefined> {
   const server = await connectWebBluetoothGattServer(device);
-  if (!server) return undefined;
+  if (!server) {
+    return undefined;
+  }
   const uart = await tryGetWriteCharacteristic(server, UART_SERVICE_UUID, UART_WRITE_CHARACTERISTIC_UUID);
-  if (uart) return uart;
+  if (uart) {
+    return uart;
+  }
   return tryGetWriteCharacteristic(server, REDBEARLAB_SERVICE_UUID, REDBEARLAB_WRITE_CHARACTERISTIC_UUID);
 }
 
 // --- Chunked write series ---------------------------------------------------
 
 const isWithoutResponseUnsupportedError = (error: unknown): boolean => {
-  if (typeof error !== 'object' || error === null || !('name' in error)) return false;
+  if (typeof error !== 'object' || error === null || !('name' in error)) {
+    return false;
+  }
   return (error as { name?: unknown }).name === 'NotSupportedError';
 };
 

@@ -45,15 +45,23 @@ function normalizeForMatch(value: string): string {
  * caller can do a (diacritic-faithful) name lookup.
  */
 export function extractQuotedClimbNames(caption: string | null | undefined): string[] {
-  if (!caption) return [];
+  if (!caption) {
+    return [];
+  }
   const names: string[] = [];
   const seen = new Set<string>();
   for (const match of caption.matchAll(QUOTED_SEGMENT)) {
     const raw = match[1].trim();
-    if (raw.length > MAX_MATCHABLE_NAME_LENGTH) continue;
+    if (raw.length > MAX_MATCHABLE_NAME_LENGTH) {
+      continue;
+    }
     const normalized = normalizeForMatch(raw);
-    if (normalized.length < MIN_MATCHABLE_NAME_LENGTH) continue;
-    if (seen.has(normalized)) continue;
+    if (normalized.length < MIN_MATCHABLE_NAME_LENGTH) {
+      continue;
+    }
+    if (seen.has(normalized)) {
+      continue;
+    }
     seen.add(normalized);
     names.push(raw);
   }
@@ -73,15 +81,21 @@ export function matchClimbsToCaption<T extends CaptionMatchableClimb>(
   climbs: T[],
 ): T[] {
   const quotedNames = new Set(extractQuotedClimbNames(caption).map(normalizeForMatch));
-  if (quotedNames.size === 0) return [];
+  if (quotedNames.size === 0) {
+    return [];
+  }
 
   const seen = new Set<string>();
   const scored: { climb: T; score: number }[] = [];
 
   for (const climb of climbs) {
     const name = normalizeForMatch(climb.climbName);
-    if (!quotedNames.has(name)) continue;
-    if (seen.has(climb.climbUuid)) continue;
+    if (!quotedNames.has(name)) {
+      continue;
+    }
+    if (seen.has(climb.climbUuid)) {
+      continue;
+    }
     seen.add(climb.climbUuid);
     scored.push({ climb, score: name.length });
   }

@@ -17,9 +17,13 @@ export async function runRevokeSessions(
   const options = parseOperatorArguments(arguments_, ['plan', 'apply'], ['--subject-file', '--key-file'], ['apply']);
   const subjectFile = options.options.get('--subject-file');
   const keyFile = options.options.get('--key-file');
-  if (!subjectFile || !keyFile) throw new Error('PRIVATE_SUBJECT_AND_KEY_REQUIRED');
+  if (!subjectFile || !keyFile) {
+    throw new Error('PRIVATE_SUBJECT_AND_KEY_REQUIRED');
+  }
   const userId = privateText(subjectFile).trim();
-  if (!userId || userId.length > 256 || /\s/.test(userId)) throw new Error('INVALID_SUBJECT_FILE');
+  if (!userId || userId.length > 256 || /\s/.test(userId)) {
+    throw new Error('INVALID_SUBJECT_FILE');
+  }
   const key = digestKey(keyFile);
   const connection = operatorConnectionOptions(environment, options.confirmHost, options.command === 'apply');
   const client = operatorClient(environment, options.confirmHost, options.command === 'apply');
@@ -28,8 +32,9 @@ export async function runRevokeSessions(
     const [manifest] = await database.select().from(authEmailProjection).where(eq(authEmailProjection.isCurrent, true));
     const [subject] = await database.select({ id: users.id }).from(users).where(eq(users.id, userId));
     const [cutoff] = await database.select().from(authSubjectCutoffs).where(eq(authSubjectCutoffs.userId, userId));
-    if (!manifest || manifest.phase !== 'enforced' || !subject || cutoff?.deletedAt)
+    if (!manifest || manifest.phase !== 'enforced' || !subject || cutoff?.deletedAt) {
       throw new Error('ACTIVE_SUBJECT_AND_AUTHORITY_REQUIRED');
+    }
     const generation = cutoff?.generation ?? 0;
     const planDigest = keyedDigest(key, [
       'admin-revoke-v1',
@@ -41,8 +46,12 @@ export async function runRevokeSessions(
       manifest.projectionId,
       manifest.writerEpoch,
     ]);
-    if (options.command === 'plan') return { status: 'planned', subjects: 1, planDigest };
-    if (options.planSha256 !== planDigest) throw new Error('PLAN_DIGEST_MISMATCH');
+    if (options.command === 'plan') {
+      return { status: 'planned', subjects: 1, planDigest };
+    }
+    if (options.planSha256 !== planDigest) {
+      throw new Error('PLAN_DIGEST_MISMATCH');
+    }
     assertNativeGenerationRevocationActivation();
     await revokeAdministrativeCredentials(
       database,
@@ -69,4 +78,6 @@ async function main() {
     process.exitCode = 1;
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) void main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  void main();
+}

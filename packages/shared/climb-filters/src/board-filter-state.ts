@@ -32,11 +32,21 @@ export const DEFAULT_CLIMB_BOARD_FILTER_STATE: ClimbBoardFilterState = {};
 
 /** True when any board-dependent filter is active. */
 export function hasActiveBoardFilters(state: ClimbBoardFilterState): boolean {
-  if (state.onlyBenchmarks) return true;
-  if (state.holdsFilter && Object.keys(state.holdsFilter).length > 0) return true;
-  if (state.zoneBox != null) return true;
-  if (state.setterId != null) return true;
-  if (state.quantumOverlap != null && state.quantumOverlap !== 'off') return true;
+  if (state.onlyBenchmarks) {
+    return true;
+  }
+  if (state.holdsFilter && Object.keys(state.holdsFilter).length > 0) {
+    return true;
+  }
+  if (state.zoneBox != null) {
+    return true;
+  }
+  if (state.setterId != null) {
+    return true;
+  }
+  if (state.quantumOverlap != null && state.quantumOverlap !== 'off') {
+    return true;
+  }
   return false;
 }
 
@@ -50,13 +60,21 @@ export function mergeBoardFilters(
   occupied?: OccupiedPlacementIndex,
 ): ClimbSearchInput {
   const merged: ClimbSearchInput = { ...input };
-  if (state.onlyBenchmarks) merged.onlyBenchmarks = true;
-  if (state.holdsFilter && Object.keys(state.holdsFilter).length > 0) merged.holdsFilter = state.holdsFilter;
+  if (state.onlyBenchmarks) {
+    merged.onlyBenchmarks = true;
+  }
+  if (state.holdsFilter && Object.keys(state.holdsFilter).length > 0) {
+    merged.holdsFilter = state.holdsFilter;
+  }
   if (state.zoneBox != null) {
     merged.zoneBox = state.zoneBox;
-    if (state.zoneMode) merged.zoneMode = state.zoneMode;
+    if (state.zoneMode) {
+      merged.zoneMode = state.zoneMode;
+    }
   }
-  if (state.setterId != null) merged.setterId = state.setterId;
+  if (state.setterId != null) {
+    merged.setterId = state.setterId;
+  }
   if (
     supportsLayerOverlapFiltering(input.boardName) &&
     state.quantumOverlap != null &&

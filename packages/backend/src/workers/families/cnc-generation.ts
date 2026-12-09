@@ -33,13 +33,18 @@ async function claimGeneration(context: BackgroundJobContext, request: CncGenera
         ),
       )
       .for('update');
-    if (!order || order.refundedAt !== null) return null;
+    if (!order || order.refundedAt !== null) {
+      return null;
+    }
     const queued = request.deliverable === 'preview' ? 'preview_queued' : 'queued';
     const generating = request.deliverable === 'preview' ? 'preview_generating' : 'generating';
     // Includes completed work after a lost pg-boss acknowledgement: no second render/upload.
-    if (order.status !== queued && order.status !== generating) return null;
-    if (order.attempts >= CNC_MAX_ATTEMPTS)
+    if (order.status !== queued && order.status !== generating) {
+      return null;
+    }
+    if (order.attempts >= CNC_MAX_ATTEMPTS) {
       throw new BackgroundJobError('CNC_ATTEMPTS_EXHAUSTED', { retryable: false });
+    }
     const now = new Date();
     const [claimed] = await transaction
       .update(cncOrders)
@@ -70,7 +75,9 @@ async function claimGeneration(context: BackgroundJobContext, request: CncGenera
 async function immutableArtwork(context: BackgroundJobContext, job: CncWorkerJob): Promise<Record<string, string>> {
   const assets: Record<string, { key: string; mime: string; sha256?: string }> = {};
   for (const artwork of job.config.artwork) {
-    if (!artwork.assetId || assets[artwork.assetId]) continue;
+    if (!artwork.assetId || assets[artwork.assetId]) {
+      continue;
+    }
     context.signal.throwIfAborted();
     if (
       !/^[A-Za-z0-9._-]{1,128}$/.test(artwork.assetId) ||
@@ -99,10 +106,18 @@ async function immutableArtwork(context: BackgroundJobContext, job: CncWorkerJob
 }
 
 function classifyFailure(error: unknown): BackgroundJobError {
-  if (error instanceof BackgroundJobError) return error;
-  if (error instanceof CncGeneratorError) return new BackgroundJobError(error.code, { retryable: error.retryable });
-  if (error instanceof CncJobPayloadError) return new BackgroundJobError('CNC_INVALID_JOB', { retryable: false });
-  if (error instanceof CncGenerationOutputError) return new BackgroundJobError(error.code);
+  if (error instanceof BackgroundJobError) {
+    return error;
+  }
+  if (error instanceof CncGeneratorError) {
+    return new BackgroundJobError(error.code, { retryable: error.retryable });
+  }
+  if (error instanceof CncJobPayloadError) {
+    return new BackgroundJobError('CNC_INVALID_JOB', { retryable: false });
+  }
+  if (error instanceof CncGenerationOutputError) {
+    return new BackgroundJobError(error.code);
+  }
   return new BackgroundJobError('CNC_GENERATION_FAILED');
 }
 
@@ -122,9 +137,13 @@ export const cncGenerationFamily: BackgroundJobFamilyModule<CncGenerationRequest
   singletonKey: (request) => `${request.orderId}:${request.generation}:${request.deliverable}`,
   async execute(context, request) {
     const order = await claimGeneration(context, request);
-    if (!order) return;
+    if (!order) {
+      return;
+    }
     try {
-      if (!isS3Configured('private')) throw new BackgroundJobError('CNC_STORAGE_UNAVAILABLE');
+      if (!isS3Configured('private')) {
+        throw new BackgroundJobError('CNC_STORAGE_UNAVAILABLE');
+      }
       const job = buildWorkerJob(order, { bucket: getBucketName('private'), issuedAt: new Date() });
       const assets = await immutableArtwork(context, job);
       const { claimToken: _claimToken, ...payload } = job;
@@ -135,7 +154,9 @@ export const cncGenerationFamily: BackgroundJobFamilyModule<CncGenerationRequest
         generatorVersion: generated.generatorVersion,
         generatorBuildSha: generated.buildSha,
       });
-      if (!parsed.success) throw new BackgroundJobError('CNC_INVALID_GENERATOR_RESULT', { retryable: false });
+      if (!parsed.success) {
+        throw new BackgroundJobError('CNC_INVALID_GENERATOR_RESULT', { retryable: false });
+      }
       await verifyCncGenerationOutput(order, parsed.data, context.signal);
       await context.transaction(async (transaction) => {
         await transitionOrder(
@@ -172,8 +193,11 @@ export const cncGenerationFamily: BackgroundJobFamilyModule<CncGenerationRequest
         );
       };
       try {
-        if (context.signal.aborted && context.transactionAfterAbort) await context.transactionAfterAbort(recordFailure);
-        else await context.transaction(recordFailure);
+        if (context.signal.aborted && context.transactionAfterAbort) {
+          await context.transactionAfterAbort(recordFailure);
+        } else {
+          await context.transaction(recordFailure);
+        }
       } catch {
         // Lost fences cannot write. Backend reconciliation settles exhausted runs.
       }

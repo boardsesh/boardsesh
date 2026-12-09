@@ -49,7 +49,9 @@ export async function lockKeyReservation(transaction: CurrentStoreTransaction, k
     .from(authEmailReservations)
     .where(eq(authEmailReservations.normalizedEmail, key))
     .for('update');
-  if (reservation || !key) return reservation;
+  if (reservation || !key) {
+    return reservation;
+  }
   const [retired] = await transaction
     .select()
     .from(authEmailReservations)
@@ -92,7 +94,9 @@ export async function retireDeletedSubjectEmails(
       .from(authEmailReservations)
       .where(eq(authEmailReservations.normalizedEmail, key))
       .for('update');
-    if (!reservation) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    if (!reservation) {
+      throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
     await transaction
       .delete(authEmailReservationMembers)
       .where(and(eq(authEmailReservationMembers.normalizedEmail, key), eq(authEmailReservationMembers.userId, userId)));
@@ -102,11 +106,16 @@ export async function retireDeletedSubjectEmails(
       .where(eq(authEmailReservationMembers.normalizedEmail, key))
       .limit(1);
     if (reservation.state === 'owned') {
-      if (reservation.ownerUserId !== userId || remaining)
+      if (reservation.ownerUserId !== userId || remaining) {
         throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
-    } else if (remaining) continue;
+      }
+    } else if (remaining) {
+      continue;
+    }
     await transaction.delete(authEmailReservations).where(eq(authEmailReservations.normalizedEmail, key));
-    if (!blockAddress) continue;
+    if (!blockAddress) {
+      continue;
+    }
     await transaction
       .insert(authEmailReservations)
       .values({
@@ -149,7 +158,9 @@ export async function purgeRetiredEmailKeys(
       )
       .limit(batchSize)
       .for('update', { skipLocked: true });
-    if (expired.length === 0) return 0;
+    if (expired.length === 0) {
+      return 0;
+    }
     await transaction.delete(authEmailReservations).where(
       inArray(
         authEmailReservations.normalizedEmail,
@@ -169,7 +180,9 @@ export async function prepareProjectionUnderUsersTableLock(
   options: { readonly projectionId: string },
 ) {
   const projectionId = options.projectionId;
-  if (!projectionId || projectionId !== projectionId.trim()) throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  if (!projectionId || projectionId !== projectionId.trim()) {
+    throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  }
   // A table lock cannot refresh an earlier REPEATABLE READ/SERIALIZABLE
   // snapshot. READ COMMITTED gives the locked SELECT a fresh view of old writes.
   await requireReadCommitted(transaction);
@@ -177,7 +190,9 @@ export async function prepareProjectionUnderUsersTableLock(
     .select({ projectionId: authEmailProjection.projectionId })
     .from(authEmailProjection)
     .limit(1);
-  if (previousManifest) throw new CurrentStoreFoundationError('PROJECTION_EXISTS');
+  if (previousManifest) {
+    throw new CurrentStoreFoundationError('PROJECTION_EXISTS');
+  }
   const inserted = await transaction
     .insert(authEmailProjection)
     .values({
@@ -189,7 +204,9 @@ export async function prepareProjectionUnderUsersTableLock(
     })
     .onConflictDoNothing()
     .returning();
-  if (inserted.length !== 1) throw new CurrentStoreFoundationError('PROJECTION_EXISTS');
+  if (inserted.length !== 1) {
+    throw new CurrentStoreFoundationError('PROJECTION_EXISTS');
+  }
   // SQL is necessary for an actual table write lock; an advisory lock would
   // only serialize callers that voluntarily acquire that advisory lock.
   await transaction.execute(sql`LOCK TABLE ${users} IN SHARE ROW EXCLUSIVE MODE`);
@@ -203,7 +220,9 @@ export async function prepareProjectionUnderUsersTableLock(
     })
     .where(eq(authEmailProjection.projectionId, projectionId))
     .returning();
-  if (!prepared) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  if (!prepared) {
+    throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
   return prepared;
 }
 
@@ -221,7 +240,9 @@ export async function rebuildLiveProjection(transaction: CurrentStoreTransaction
   const reservations: (typeof authEmailReservations.$inferInsert)[] = [];
   const memberships: (typeof authEmailReservationMembers.$inferInsert)[] = [];
   for (const [normalizedEmail, owners] of groups) {
-    if (owners.length > 1) ambiguousKeyCount += 1;
+    if (owners.length > 1) {
+      ambiguousKeyCount += 1;
+    }
     const state =
       normalizedEmail.length === 0 ? 'blocked_invalid' : owners.length === 1 ? 'owned' : 'blocked_ambiguous';
     reservations.push({
@@ -233,10 +254,12 @@ export async function rebuildLiveProjection(transaction: CurrentStoreTransaction
     memberships.push(...owners.map((userId) => ({ normalizedEmail, userId })));
   }
   // Bounded parameter batches replace two network round trips per address.
-  for (let offset = 0; offset < reservations.length; offset += 500)
+  for (let offset = 0; offset < reservations.length; offset += 500) {
     await transaction.insert(authEmailReservations).values(reservations.slice(offset, offset + 500));
-  for (let offset = 0; offset < memberships.length; offset += 500)
+  }
+  for (let offset = 0; offset < memberships.length; offset += 500) {
     await transaction.insert(authEmailReservationMembers).values(memberships.slice(offset, offset + 500));
+  }
   return { sourceUserCount: identities.length, keyCount: groups.size, ambiguousKeyCount };
 }
 
@@ -251,8 +274,9 @@ export async function reserveEnforcedEmail(
   const expected = captureExpectedAuthority(options);
   const normalizedEmail = normalizeAccountEmail(options.rawEmail);
   const requestedUserId = options.requestedUserId;
-  if (!normalizedEmail || !requestedUserId || requestedUserId !== requestedUserId.trim())
+  if (!normalizedEmail || !requestedUserId || requestedUserId !== requestedUserId.trim()) {
     throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  }
   const manifest = await lockEnforcedProjection(transaction, expected);
   // Every caller takes this before reading the reservation; taking it again here
   // is free and keeps a new reservation row from ever being written without it.
@@ -262,7 +286,9 @@ export async function reserveEnforcedEmail(
     .from(authSubjectCutoffs)
     .where(eq(authSubjectCutoffs.userId, requestedUserId))
     .for('update');
-  if (cutoff?.deletedAt) throw new CurrentStoreFoundationError('SUBJECT_DELETED');
+  if (cutoff?.deletedAt) {
+    throw new CurrentStoreFoundationError('SUBJECT_DELETED');
+  }
   const existing = await lockKeyReservation(transaction, normalizedEmail);
   if (!existing) {
     await transaction.insert(authEmailReservations).values({
@@ -273,17 +299,28 @@ export async function reserveEnforcedEmail(
     });
     await transaction.insert(authEmailReservationMembers).values({ normalizedEmail, userId: requestedUserId });
   } else {
-    if (existing.basisProjectionId !== manifest.projectionId) throw new CurrentStoreFoundationError('STALE_AUTHORITY');
-    if (existing.state === 'blocked_ambiguous') throw new CurrentStoreFoundationError('EMAIL_AMBIGUOUS');
-    if (existing.state === 'blocked_deleted') throw new CurrentStoreFoundationError('EMAIL_RETIRED');
-    if (existing.state === 'blocked_invalid') throw new CurrentStoreFoundationError('EMAIL_INVALID');
-    if (existing.ownerUserId !== requestedUserId) throw new CurrentStoreFoundationError('EMAIL_RESERVED');
+    if (existing.basisProjectionId !== manifest.projectionId) {
+      throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+    }
+    if (existing.state === 'blocked_ambiguous') {
+      throw new CurrentStoreFoundationError('EMAIL_AMBIGUOUS');
+    }
+    if (existing.state === 'blocked_deleted') {
+      throw new CurrentStoreFoundationError('EMAIL_RETIRED');
+    }
+    if (existing.state === 'blocked_invalid') {
+      throw new CurrentStoreFoundationError('EMAIL_INVALID');
+    }
+    if (existing.ownerUserId !== requestedUserId) {
+      throw new CurrentStoreFoundationError('EMAIL_RESERVED');
+    }
     const members = await transaction
       .select()
       .from(authEmailReservationMembers)
       .where(eq(authEmailReservationMembers.normalizedEmail, normalizedEmail));
-    if (members.length !== 1 || members[0].userId !== requestedUserId)
+    if (members.length !== 1 || members[0].userId !== requestedUserId) {
       throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
   }
   return { normalizedEmail, ownerUserId: requestedUserId, basisProjectionId: manifest.projectionId };
 }

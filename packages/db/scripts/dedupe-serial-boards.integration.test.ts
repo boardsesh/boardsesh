@@ -109,7 +109,9 @@ async function lockTestSkipReason(commandDb: ExecuteDb): Promise<string | null> 
       commandDb,
       sql`SELECT to_regclass('public.user_boards')::text AS "boardsTable"`,
     );
-    if (!state?.boardsTable) return 'user_boards is missing; run migrations before this integration test';
+    if (!state?.boardsTable) {
+      return 'user_boards is missing; run migrations before this integration test';
+    }
   } catch (error: unknown) {
     return `database unavailable: ${error instanceof Error ? error.message : String(error)}`;
   }
@@ -213,7 +215,9 @@ async function waitForBlockedSession(
          LIMIT 1
       `,
     );
-    if (blockedSession) return Number(blockedSession.pid);
+    if (blockedSession) {
+      return Number(blockedSession.pid);
+    }
     await new Promise<void>((resolve) => setTimeout(resolve, 10));
   }
 
@@ -881,7 +885,9 @@ void describe('dedupe serial boards apply path', () => {
           throw rollbackMarker;
         });
       } catch (error: unknown) {
-        if (error !== rollbackMarker) throw error;
+        if (error !== rollbackMarker) {
+          throw error;
+        }
       }
     } finally {
       await close();

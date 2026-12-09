@@ -57,8 +57,9 @@ export const sprayWallHealthFamily: BackgroundJobFamilyModule<z.infer<typeof pay
     try {
       run = await computeSprayWallHealth({ db: context.database, signal: context.signal, weekStart });
     } catch (error) {
-      if (error instanceof SprayWallHealthInputError)
+      if (error instanceof SprayWallHealthInputError) {
         throw new BackgroundJobError('WEEK_START_INVALID', { retryable: false });
+      }
       throw error;
     }
     if (dryRun) {

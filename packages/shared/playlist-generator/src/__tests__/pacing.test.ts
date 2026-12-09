@@ -91,7 +91,9 @@ describe('pacingForOptions', () => {
       { ...fourByFour, repsPerSet: Number.NaN },
       { ...limitBouldering, restSeconds: -1 },
     ];
-    for (const options of odd) expect(isWorkoutStagePacing(pacingForOptions(options))).toBe(true);
+    for (const options of odd) {
+      expect(isWorkoutStagePacing(pacingForOptions(options))).toBe(true);
+    }
   });
 
   it('keeps a 4x4’s reps per set whole and between 2 and 10', () => {
@@ -228,12 +230,18 @@ describe('a 4x4 read by a bundle from before sets', () => {
    * wall after its first rep.
    */
   function isPacingForABundleBeforeSets(candidate: unknown): boolean {
-    if (typeof candidate !== 'object' || candidate === null) return false;
+    if (typeof candidate !== 'object' || candidate === null) {
+      return false;
+    }
     const pacing = candidate as Record<string, unknown>;
     const isWholeSecondsIn = (seconds: unknown, min: number, max: number) =>
       typeof seconds === 'number' && Number.isInteger(seconds) && seconds >= min && seconds <= max;
-    if (pacing.mode === 'onTheMinute') return isWholeSecondsIn(pacing.restSeconds, 15, 3600);
-    if (pacing.mode !== 'afterTick') return false;
+    if (pacing.mode === 'onTheMinute') {
+      return isWholeSecondsIn(pacing.restSeconds, 15, 3600);
+    }
+    if (pacing.mode !== 'afterTick') {
+      return false;
+    }
     return (
       isWholeSecondsIn(pacing.restSeconds, 0, 3600) &&
       (pacing.restBetweenRoundsSeconds === undefined || isWholeSecondsIn(pacing.restBetweenRoundsSeconds, 0, 3600)) &&

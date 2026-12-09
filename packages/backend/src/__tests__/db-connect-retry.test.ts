@@ -388,7 +388,9 @@ describe('pool recovery after repeated connect failures', () => {
       expect(connectionsSeen).toBeGreaterThan(0);
     } finally {
       await pool.end({ timeout: 1 });
-      for (const socket of accepted) socket.destroy();
+      for (const socket of accepted) {
+        socket.destroy();
+      }
       await new Promise<void>((resolve) => revived.close(() => resolve()));
     }
   }, 20_000);

@@ -93,10 +93,11 @@ async function fixture(selected: IdentityAuthorityName) {
     expiresAt: new Date(Date.now() + 86400000),
     scopes: ['logbook:read'],
   });
-  if (selected === 'better-auth')
+  if (selected === 'better-auth') {
     await environment.database.transaction((transaction) =>
       switchIdentityAuthority(transaction, { projectionId, epoch: 1, from: 'current-store', to: 'better-auth' }),
     );
+  }
   const context = { ...expected, expectedWriterEpoch: selected === 'better-auth' ? 2 : 1 };
   const session: FirstPartySession = {
     userId,
@@ -111,9 +112,11 @@ async function fixture(selected: IdentityAuthorityName) {
 }
 type Owner = Awaited<ReturnType<typeof fixture>>;
 async function revoke(kind: RevocationKind, owner: Owner) {
-  if (kind === 'administrative')
+  if (kind === 'administrative') {
     await revokeAdministrativeCredentials(environment.database, owner.context, owner.userId, 0);
-  else await denyFirstPartySession(environment.database, owner.session, new Date(), owner.context);
+  } else {
+    await denyFirstPartySession(environment.database, owner.session, new Date(), owner.context);
+  }
 }
 async function stored(owner: Owner) {
   return {
@@ -167,8 +170,8 @@ describe('selected authority generation adoption for explicit revocation', () =>
   afterEach(() => vi.unstubAllEnvs());
   afterAll(async () => environment?.close());
 
-  for (const selected of ['current-store', 'better-auth'] as const)
-    for (const kind of ['administrative', 'legacy-signout'] as const)
+  for (const selected of ['current-store', 'better-auth'] as const) {
+    for (const kind of ['administrative', 'legacy-signout'] as const) {
       it(`${selected} ${kind} keeps exact password login and generations consistent through rollback`, async () => {
         const owner = await fixture(selected);
         const previousCredential = await credential(owner, 0);
@@ -181,7 +184,9 @@ describe('selected authority generation adoption for explicit revocation', () =>
             })
           ).status,
         ).toBe('admitted');
-        if (selected === 'better-auth') vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+        if (selected === 'better-auth') {
+          vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+        }
         await revoke(kind, owner);
         const state = await stored(owner);
         expect(state.canonical.every((account) => account.sourceGeneration === 1)).toBe(true);
@@ -230,6 +235,8 @@ describe('selected authority generation adoption for explicit revocation', () =>
           ).toBe('denied');
         }
       });
+    }
+  }
 
   for (const kind of ['administrative', 'legacy-signout'] as const) {
     it(`${kind} rejects stale canonical imports and rolls back the complete security mutation`, async () => {

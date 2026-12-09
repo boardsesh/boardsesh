@@ -25,8 +25,9 @@ export async function capturePreEnforcementContext(
     (manifest.phase !== 'prepared' ||
       manifest.writerAuthority !== 'current-store' ||
       manifest.normalizerVersion !== CURRENT_EMAIL_NORMALIZER_VERSION)
-  )
+  ) {
     throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  }
   return Object.freeze({ projectionId: manifest?.projectionId ?? null, writerEpoch: manifest?.writerEpoch ?? null });
 }
 
@@ -36,6 +37,7 @@ export async function revalidatePreEnforcementContext(
 ): Promise<void> {
   const { projectionId, writerEpoch } = expected;
   const current = await capturePreEnforcementContext(transaction);
-  if (current.projectionId !== projectionId || current.writerEpoch !== writerEpoch)
+  if (current.projectionId !== projectionId || current.writerEpoch !== writerEpoch) {
     throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  }
 }

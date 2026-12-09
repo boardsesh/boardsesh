@@ -34,7 +34,9 @@ export async function handleSessionJoin(
   port: number,
   boardseshUrl: string,
 ): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (!sessionId) {
     res.writeHead(400, { 'Content-Type': 'application/json' });

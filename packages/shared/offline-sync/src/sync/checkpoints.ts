@@ -39,7 +39,9 @@ export function snapshotSupplementCheckpoint(
 }
 
 function isStoredCursor(candidate: unknown): candidate is { updatedAt: string; syncSeq: string } {
-  if (typeof candidate !== 'object' || candidate === null) return false;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return false;
+  }
   const cursor = candidate as Record<string, unknown>;
   return (
     typeof cursor.updatedAt === 'string' &&
@@ -60,10 +62,13 @@ export function getSnapshotSupplement(
   checkpoint: SyncCheckpoint | null,
   viewerUserId: string | undefined,
 ): SnapshotSupplementState | null {
-  if (!isStoredCursor(checkpoint) || !viewerUserId || compareCheckpoints(checkpoint, SNAPSHOT_SUPPLEMENT_START) !== 0)
+  if (!isStoredCursor(checkpoint) || !viewerUserId || compareCheckpoints(checkpoint, SNAPSHOT_SUPPLEMENT_START) !== 0) {
     return null;
+  }
   const supplement: unknown = checkpoint.snapshotSupplement;
-  if (typeof supplement !== 'object' || supplement === null) return null;
+  if (typeof supplement !== 'object' || supplement === null) {
+    return null;
+  }
   const stored = supplement as Record<string, unknown>;
   if (
     stored.version !== 1 ||
@@ -71,8 +76,9 @@ export function getSnapshotSupplement(
     !isStoredCursor(stored.artifactWatermark) ||
     !isStoredCursor(stored.climbWatermark) ||
     !isStoredCursor(stored.cursor)
-  )
+  ) {
     return null;
+  }
   return {
     version: 1,
     viewerUserId,
@@ -120,7 +126,9 @@ export function compareCheckpoints(a: SyncCheckpoint, b: SyncCheckpoint): number
     const remainder = (timestamp: string) => (/\.(\d+)/.exec(timestamp)?.[1] ?? '').padEnd(6, '0').slice(3, 6);
     const aRemainder = remainder(a.updatedAt);
     const bRemainder = remainder(b.updatedAt);
-    if (aRemainder !== bRemainder) return aRemainder < bRemainder ? -1 : 1;
+    if (aRemainder !== bRemainder) {
+      return aRemainder < bRemainder ? -1 : 1;
+    }
   }
   const aSeq = toSeqBigInt(a.syncSeq);
   const bSeq = toSeqBigInt(b.syncSeq);
@@ -153,7 +161,9 @@ function toSeqBigInt(rawSeq: string): bigint {
 export async function rewindDeletionsCheckpoint(db: SqlExecutor, replayFrom: SyncCheckpoint): Promise<void> {
   const current = await getCheckpoint(db, DELETIONS_CHECKPOINT_KEY);
   const deletionCursorWatermark = { updatedAt: replayFrom.updatedAt, syncSeq: '0' };
-  if (!current) return;
+  if (!current) {
+    return;
+  }
   if (compareCheckpoints(current, deletionCursorWatermark) > 0) {
     await setCheckpoint(db, DELETIONS_CHECKPOINT_KEY, deletionCursorWatermark);
   }
@@ -204,7 +214,9 @@ export async function ensureScopeDownloadStartedAt(db: SqlExecutor, scopeKey: st
     `${SCOPE_DOWNLOAD_STARTED_PREFIX}${scopeKey}`,
   ]);
   const persisted = row ? Number(row.value) : Number.NaN;
-  if (Number.isFinite(persisted) && persisted > 0) return persisted;
+  if (Number.isFinite(persisted) && persisted > 0) {
+    return persisted;
+  }
   await db.runAsync('INSERT OR REPLACE INTO sync_meta (key, value) VALUES (?, ?)', [
     `${SCOPE_DOWNLOAD_STARTED_PREFIX}${scopeKey}`,
     String(nowMs),
@@ -306,7 +318,9 @@ export async function getUnfinishedDownloadScopeKeys(db: SqlExecutor): Promise<s
   const startedRows = await db.getAllAsync<{ key: string }>('SELECT key FROM sync_meta WHERE key GLOB ?', [
     `${SCOPE_STARTED_PREFIX}*`,
   ]);
-  if (startedRows.length === 0) return [];
+  if (startedRows.length === 0) {
+    return [];
+  }
   const completedScopeKeys = new Set(await getDownloadedScopeKeys(db));
   return startedRows
     .map((row) => row.key.slice(SCOPE_STARTED_PREFIX.length))
@@ -337,7 +351,9 @@ export async function clearScopeDownloadFunnelMarkers(db: SqlExecutor, scopeKey:
 
 export async function getCheckpoint(db: SqlExecutor, key: string): Promise<SyncCheckpoint | null> {
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM sync_meta WHERE key = ?', [key]);
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   try {
     return JSON.parse(row.value) as SyncCheckpoint;
   } catch {

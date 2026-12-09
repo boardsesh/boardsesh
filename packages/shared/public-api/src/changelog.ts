@@ -49,7 +49,9 @@ export function publicApiChangelogProblems({
 }): string[] {
   const problems: string[] = [];
   const [newest] = entries;
-  if (!newest) return ['The changelog has no entries.'];
+  if (!newest) {
+    return ['The changelog has no entries.'];
+  }
   if (newest.documentSha256 !== documentSha256) {
     problems.push(
       `generated/openapi.json changed (sha256 ${documentSha256}) without a changelog entry. Add one at the top of packages/shared/public-api/src/changelog.json with that documentSha256.`,

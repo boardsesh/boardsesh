@@ -60,14 +60,18 @@ function isWellFormedRenderVersion(value: string | null): value is string {
 }
 
 function parseNonnegativeInteger(value: string): number | null {
-  if (!/^\d+$/.test(value)) return null;
+  if (!/^\d+$/.test(value)) {
+    return null;
+  }
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
 /** Canonical public board image renderer: GET/HEAD/OPTIONS /render/board. */
 export async function handleBoardRender(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyPublicImageCors(req, res)) return;
+  if (!applyPublicImageCors(req, res)) {
+    return;
+  }
 
   const { searchParams } = url;
   const boardName = searchParams.get('board_name');
@@ -244,8 +248,11 @@ export async function handleBoardRender(req: IncomingMessage, res: ServerRespons
       thumbnail,
       isOgVariant,
     };
-    if (totalMs > SLOW_RENDER_MS) logger.warn('[BoardRender] served (slow)', logPayload);
-    else logger.info('[BoardRender] served', logPayload);
+    if (totalMs > SLOW_RENDER_MS) {
+      logger.warn('[BoardRender] served (slow)', logPayload);
+    } else {
+      logger.info('[BoardRender] served', logPayload);
+    }
   } catch (error) {
     if (error instanceof RenderQueueSaturatedError) {
       const encoded = JSON.stringify({ error: error.message });

@@ -118,13 +118,17 @@ describe('credential claim under concurrent daemon instances (real DB)', () => {
 
   beforeEach(async () => {
     await clearFixtures();
-    for (const id of ALL_USERS) await insertUser(id);
+    for (const id of ALL_USERS) {
+      await insertUser(id);
+    }
   });
 
   afterEach(async () => {
     // Always let parked transactions finish, or the pool leaks a connection
     // into the next test.
-    for (const release of parked.splice(0)) release();
+    for (const release of parked.splice(0)) {
+      release();
+    }
     await clearFixtures();
   });
 
@@ -213,7 +217,9 @@ describe('credential claim under concurrent daemon instances (real DB)', () => {
     // the winner's commit, which no single pass can force.
     for (let attempt = 0; attempt < 20; attempt++) {
       await clearFixtures();
-      for (const id of ALL_USERS) await insertUser(id);
+      for (const id of ALL_USERS) {
+        await insertUser(id);
+      }
       await seedCredential(USER_A, sql`now() - interval '30 minutes'`);
       await seedCredential(USER_B, sql`now() - interval '10 minutes'`);
 

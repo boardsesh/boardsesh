@@ -11,7 +11,9 @@ export async function markDeletedSprayWallPhotoRetry(wallUuid: string): Promise<
       .from(dbSchema.sprayWalls)
       .where(and(eq(dbSchema.sprayWalls.boardUuid, wallUuid), isNotNull(dbSchema.sprayWalls.deletedAt)))
       .limit(1);
-    if (!withdrawn) return;
+    if (!withdrawn) {
+      return;
+    }
     await lockWallForWrite(tx, withdrawn.id);
     await tx
       .update(dbSchema.sprayWalls)

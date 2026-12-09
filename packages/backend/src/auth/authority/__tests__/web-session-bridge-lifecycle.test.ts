@@ -55,7 +55,9 @@ const legacyStatus = async (credential: string) =>
 
 async function bridged(credential: string) {
   const reply = await bridge(credential);
-  if (reply.outcome !== 'bridged') throw new Error(`Synthetic bridge answered ${reply.outcome}`);
+  if (reply.outcome !== 'bridged') {
+    throw new Error(`Synthetic bridge answered ${reply.outcome}`);
+  }
   return reply;
 }
 
@@ -152,7 +154,9 @@ describe('login and sign-out against a bridged session', () => {
       credential: cookie,
       secret: nextAuthSecret,
     });
-    if (read.status !== 'admitted') throw new Error('Synthetic cookie refused');
+    if (read.status !== 'admitted') {
+      throw new Error('Synthetic cookie refused');
+    }
     const before = await rows(id);
     const reply = await signOut(
       { presented: { kind: 'legacy-jwe', credential: cookie } },
@@ -183,8 +187,11 @@ describe('races and password changes against a bridged session', () => {
     const after = await rows(id);
     expect(after.sessions).toEqual([]);
     expect(after.denials.map((denial) => denial.sessionId)).toEqual([sessionId]);
-    if (bridgeReply.outcome === 'bridged') expect(await readStatus(bridgeReply.token)).toBe(401);
-    else expect(bridgeReply.outcome).toBe('denied');
+    if (bridgeReply.outcome === 'bridged') {
+      expect(await readStatus(bridgeReply.token)).toBe(401);
+    } else {
+      expect(bridgeReply.outcome).toBe('denied');
+    }
     expect((await bridge(cookie)).outcome).toBe('denied');
   });
 
@@ -196,7 +203,9 @@ describe('races and password changes against a bridged session', () => {
       credential: cookie,
       secret: nextAuthSecret,
     });
-    if (read.status !== 'admitted') throw new Error('Synthetic cookie refused');
+    if (read.status !== 'admitted') {
+      throw new Error('Synthetic cookie refused');
+    }
     const sessionId = read.session.authSessionId;
     const [bridgeReply, signOutReply] = await Promise.all([
       bridge(cookie),
@@ -207,8 +216,11 @@ describe('races and password changes against a bridged session', () => {
     expect(after.sessions).toEqual([]);
     expect(after.cutoffs).toEqual([]);
     expect(after.denials.map((denial) => denial.sessionId)).toEqual([sessionId]);
-    if (bridgeReply.outcome === 'bridged') expect(await readStatus(bridgeReply.token)).toBe(401);
-    else expect(bridgeReply.outcome).toBe('denied');
+    if (bridgeReply.outcome === 'bridged') {
+      expect(await readStatus(bridgeReply.token)).toBe(401);
+    } else {
+      expect(bridgeReply.outcome).toBe('denied');
+    }
     expect((await bridge(cookie)).outcome).toBe('denied');
   });
 
@@ -219,14 +231,18 @@ describe('races and password changes against a bridged session', () => {
     const session = await bridged(oldStamp);
     const database = harnessDatabase();
     const actor = await readFirstPartySession(database, { kind: 'canonical-token', token: session.token });
-    if (actor.status !== 'admitted') throw new Error('Bridged session refused');
+    if (actor.status !== 'admitted') {
+      throw new Error('Bridged session refused');
+    }
     const rotated = await database.transaction(async (transaction) => {
       await transaction
         .insert(authSubjectCutoffs)
         .values({ userId: id, generation: 1, revokedThrough: new Date(), lastOperationId: randomUUID() });
       return replaceCanonicalAfterSecurityMutation(transaction, actor.session, 1);
     });
-    if (!rotated) throw new Error('Bridged row not rotated');
+    if (!rotated) {
+      throw new Error('Bridged row not rotated');
+    }
     const [rowAfterChange] = await database.select().from(authSession).where(eq(authSession.id, sessionId));
     expect(await readStatus(session.token)).toBe(401);
     expect(await readStatus(rotated.token)).toBe(200);
@@ -290,7 +306,9 @@ describe('carried rows next to bridged ones', () => {
     const carried = await carriedSession(id, new Date(Date.now() - 30_000));
     const database = harnessDatabase();
     const before = await readFirstPartySession(database, { kind: 'canonical-token', token: carried.token });
-    if (before.status !== 'admitted') throw new Error('Carried session refused');
+    if (before.status !== 'admitted') {
+      throw new Error('Carried session refused');
+    }
     expect(requireFreshAuthentication(before.session)).toBe(false);
     const rotated = await database.transaction(async (transaction) => {
       await transaction
@@ -298,9 +316,13 @@ describe('carried rows next to bridged ones', () => {
         .values({ userId: id, generation: 1, revokedThrough: new Date(), lastOperationId: randomUUID() });
       return replaceCanonicalAfterSecurityMutation(transaction, before.session, 1);
     });
-    if (!rotated) throw new Error('Carried row not rotated');
+    if (!rotated) {
+      throw new Error('Carried row not rotated');
+    }
     const after = await readFirstPartySession(database, { kind: 'canonical-token', token: rotated.token });
-    if (after.status !== 'admitted') throw new Error('Rotated carried session refused');
+    if (after.status !== 'admitted') {
+      throw new Error('Rotated carried session refused');
+    }
     expect(after.session).toMatchObject({ source: 'bridge', generation: 1 });
     expect(requireFreshAuthentication(after.session)).toBe(false);
   });

@@ -125,7 +125,9 @@ async function admin(statement: SQL) {
 async function seed(email = `Mixed.${randomUUID()}+Tag@Example.TEST`, credential = true) {
   const id = randomUUID();
   await db.insert(users).values({ id, email, name: 'Owned recovery fixture' });
-  if (credential) await db.insert(userCredentials).values({ userId: id, passwordHash: originalHash });
+  if (credential) {
+    await db.insert(userCredentials).values({ userId: id, passwordHash: originalHash });
+  }
   await db.transaction((transaction) =>
     reserveEnforcedEmail(transaction, { ...authority, rawEmail: email, requestedUserId: id }),
   );
@@ -134,7 +136,9 @@ async function seed(email = `Mixed.${randomUUID()}+Tag@Example.TEST`, credential
 async function issued(email?: string) {
   const user = await seed(email);
   const reply = await requestPasswordRecovery(writers[0], authority, forgot(user.email));
-  if (reply.outcome !== 'accepted' || !reply.mailPlan) throw new Error('Owned fixture issuance failed');
+  if (reply.outcome !== 'accepted' || !reply.mailPlan) {
+    throw new Error('Owned fixture issuance failed');
+  }
   return { user, plan: reply.mailPlan };
 }
 async function receipt(token: string) {
@@ -142,7 +146,9 @@ async function receipt(token: string) {
     .select()
     .from(authPasswordRecoveryTokens)
     .where(eq(authPasswordRecoveryTokens.tokenHash, digest(token)));
-  if (!stored) throw new Error('Owned recovery receipt missing');
+  if (!stored) {
+    throw new Error('Owned recovery receipt missing');
+  }
   return stored;
 }
 async function credential(userId: string) {
@@ -180,14 +186,18 @@ async function bounded<T>(pending: Promise<T>, ms = 4500): Promise<T> {
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 async function poll(check: () => Promise<boolean>, pending: Promise<unknown>, milliseconds = 4500) {
   let stopped = false;
   const polling = (async () => {
     while (!stopped) {
-      if (await check()) return;
+      if (await check()) {
+        return;
+      }
       await new Promise((resolve) => setTimeout(resolve, 15));
     }
   })();
@@ -313,7 +323,9 @@ async function refreshWaitingOnUsersKeyShare(pending: Promise<unknown>) {
   );
 }
 function failureDetails(error: unknown): { code?: string; constraint?: string } {
-  if (!error || typeof error !== 'object') return {};
+  if (!error || typeof error !== 'object') {
+    return {};
+  }
   const candidate = error as { code?: string; constraint_name?: string; cause?: unknown };
   return candidate.code
     ? { code: candidate.code, constraint: candidate.constraint_name }
@@ -327,8 +339,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
     if (
       !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
       !url.pathname.startsWith('/boardsesh_backend_test_w')
-    )
+    ) {
       throw new Error('Recovery fixture requires an owned local worker database');
+    }
     originalHash = await bcrypt.hash(originalPassword, 12);
     await db.transaction(async (transaction) => {
       await transaction.execute(sql`SET LOCAL statement_timeout='5000ms'`);
@@ -365,7 +378,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
           return;
         }
         const pending = handleCurrentStoreWebAuth(request, response, writer).catch(() => {
-          if (!response.headersSent) response.writeHead(500);
+          if (!response.headersSent) {
+            response.writeHead(500);
+          }
           response.end();
         });
         activeHandlers.add(pending);
@@ -383,12 +398,16 @@ describe('UID-bound password recovery over the restricted current store', () => 
         server.listen(0, '127.0.0.1', resolve);
       });
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('Recovery HTTP fixture failed to bind');
+      if (!address || typeof address === 'string') {
+        throw new Error('Recovery HTTP fixture failed to bind');
+      }
       origins.push(`http://127.0.0.1:${address.port}`);
     }
   });
   beforeEach(async () => {
-    if (failedCleanup || activeHandlers.size) throw new Error('Owned recovery fixture is not quiescent');
+    if (failedCleanup || activeHandlers.size) {
+      throw new Error('Owned recovery fixture is not quiescent');
+    }
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
     await db.delete(authPasswordRecoveryTokens);
@@ -427,7 +446,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
     acceptingRequests = false;
     try {
       await bounded(Promise.allSettled(activeHandlers), 11000);
-      if (activeHandlers.size) throw new Error('Owned recovery handlers remain');
+      if (activeHandlers.size) {
+        throw new Error('Owned recovery handlers remain');
+      }
     } catch {
       failedCleanup = true;
       throw new Error('Owned recovery cleanup failed; environment retained');
@@ -438,7 +459,7 @@ describe('UID-bound password recovery over the restricted current store', () => 
   afterAll(async () => {
     acceptingRequests = false;
     const failures: Error[] = [];
-    for (const server of servers)
+    for (const server of servers) {
       try {
         await bounded(
           new Promise<void>((resolve, reject) => {
@@ -448,15 +469,19 @@ describe('UID-bound password recovery over the restricted current store', () => 
           3000,
         );
       } catch {
-        for (const socket of sockets) socket.destroy();
+        for (const socket of sockets) {
+          socket.destroy();
+        }
         failures.push(new Error('Owned recovery HTTP cleanup failed'));
       }
-    for (const pool of pools)
+    }
+    for (const pool of pools) {
       try {
         await pool.end({ timeout: 3 });
       } catch {
         failures.push(new Error('Owned recovery pool cleanup failed'));
       }
+    }
     try {
       await bounded(Promise.allSettled(activeHandlers), 11000);
     } catch {
@@ -483,8 +508,12 @@ describe('UID-bound password recovery over the restricted current store', () => 
     if (!activeHandlers.size && servers.every((server) => !server.listening)) {
       vi.restoreAllMocks();
       vi.unstubAllEnvs();
-    } else failures.push(new Error('Owned recovery not quiescent; environment retained'));
-    if (failures.length) throw new AggregateError(failures, 'Owned recovery cleanup failed');
+    } else {
+      failures.push(new Error('Owned recovery not quiescent; environment retained'));
+    }
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned recovery cleanup failed');
+    }
   });
 
   it('uses a restricted LOGIN and rejects identity insert, event rewrite and truncation', async () => {
@@ -511,7 +540,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
     const response = await rpc(forgot(user.email.toLowerCase()));
     expect(response.status).toBe(200);
     const reply = forgotPasswordReplySchema.parse(await response.json());
-    if (reply.outcome !== 'accepted' || !reply.mailPlan) throw new Error('Missing HTTP mail plan');
+    if (reply.outcome !== 'accepted' || !reply.mailPlan) {
+      throw new Error('Missing HTTP mail plan');
+    }
     const plan = reply.mailPlan;
     const stored = await receipt(plan.token);
     expect(plan.recipient === user.email).toBe(true);
@@ -573,7 +604,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
         issueDeviceToken: true,
       });
       expect(completed.outcome).toBe('reset');
-      if (completed.outcome !== 'reset') throw new Error('Expected completed reset');
+      if (completed.outcome !== 'reset') {
+        throw new Error('Expected completed reset');
+      }
       expect(await verifyDeviceToken(completed.deviceToken, { userId: user.id, secret: deviceSecret })).not.toBeNull();
       expect(
         await verifyDeviceToken(completed.deviceToken, { userId: 'another-owner', secret: deviceSecret }),
@@ -640,7 +673,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
   it('supersedes only new receipts and rejects the earlier link after another forgot', async () => {
     const { user, plan } = await issued();
     const next = await requestPasswordRecovery(writers[1], authority, forgot(user.email));
-    if (next.outcome !== 'accepted' || !next.mailPlan) throw new Error('Missing replacement');
+    if (next.outcome !== 'accepted' || !next.mailPlan) {
+      throw new Error('Missing replacement');
+    }
     expect((await receipt(plan.token)).supersededAt).not.toBeNull();
     expect((await consumePasswordRecovery(writers[0], authority, reset(plan.token))).outcome).toBe(
       'invalid_or_expired',
@@ -651,7 +686,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
     const { user, plan } = await issued();
     expect((await consumePasswordRecovery(writers[0], authority, reset(plan.token))).outcome).toBe('reset');
     const next = await requestPasswordRecovery(writers[1], authority, forgot(user.email));
-    if (next.outcome !== 'accepted' || !next.mailPlan) throw new Error('Missing next receipt');
+    if (next.outcome !== 'accepted' || !next.mailPlan) {
+      throw new Error('Missing next receipt');
+    }
     expect((await receipt(plan.token)).consumedAt).not.toBeNull();
     expect((await receipt(next.mailPlan.token)).subjectGeneration).toBe(1);
     expect(
@@ -666,7 +703,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
       requestPasswordRecovery(writers[1], authority, forgot(user.email)),
     ]);
     expect(['reset', 'invalid_or_expired']).toContain(consumed.outcome);
-    if (reissued.outcome !== 'accepted' || !reissued.mailPlan) throw new Error('Missing race issuance');
+    if (reissued.outcome !== 'accepted' || !reissued.mailPlan) {
+      throw new Error('Missing race issuance');
+    }
     const current = await receipt(reissued.mailPlan.token);
     const [cutoff] = await db.select().from(authSubjectCutoffs);
     expect(current.subjectGeneration).toBe(cutoff?.generation ?? 0);
@@ -710,20 +749,27 @@ describe('UID-bound password recovery over the restricted current store', () => 
     async (change) => {
       const { user, plan } = await issued();
       const sibling = await seed();
-      if (change === 'owner')
+      if (change === 'owner') {
         await db
           .update(authEmailReservations)
           .set({ ownerUserId: sibling.id })
           .where(eq(authEmailReservations.normalizedEmail, normalizeAccountEmail(user.email)));
-      if (change === 'ambiguous')
+      }
+      if (change === 'ambiguous') {
         await db
           .update(authEmailReservations)
           .set({ state: 'blocked_ambiguous', ownerUserId: null })
           .where(eq(authEmailReservations.normalizedEmail, normalizeAccountEmail(user.email)));
-      if (change === 'member')
+      }
+      if (change === 'member') {
         await db.delete(authEmailReservationMembers).where(eq(authEmailReservationMembers.userId, user.id));
-      if (change === 'deleted') await db.delete(users).where(eq(users.id, user.id));
-      if (change === 'credential') await db.delete(userCredentials).where(eq(userCredentials.userId, user.id));
+      }
+      if (change === 'deleted') {
+        await db.delete(users).where(eq(users.id, user.id));
+      }
+      if (change === 'credential') {
+        await db.delete(userCredentials).where(eq(userCredentials.userId, user.id));
+      }
       const reply = await consumePasswordRecovery(writers[0], authority, reset(plan.token)).catch(() => ({
         outcome: 'unavailable',
       }));
@@ -739,25 +785,29 @@ describe('UID-bound password recovery over the restricted current store', () => 
       const { user, plan } = await issued();
       const replacement = await bcrypt.hash('independently-changed-password', 4);
       const reply = await duringHash(reset(plan.token), async () => {
-        if (change === 'hash')
+        if (change === 'hash') {
           await db
             .update(userCredentials)
             .set({ passwordHash: replacement })
             .where(eq(userCredentials.userId, user.id));
-        if (change === 'generation')
+        }
+        if (change === 'generation') {
           await db
             .insert(authSubjectCutoffs)
             .values({ userId: user.id, generation: 1, revokedThrough: new Date(), lastOperationId: randomUUID() });
-        if (change === 'purpose')
+        }
+        if (change === 'purpose') {
           await db
             .update(authPasswordRecoveryState)
             .set({ generation: 2 })
             .where(eq(authPasswordRecoveryState.userId, user.id));
-        if (change === 'binding')
+        }
+        if (change === 'binding') {
           await db
             .update(authPasswordRecoveryTokens)
             .set({ expiresAt: new Date((await receipt(plan.token)).expiresAt.getTime() - 1) })
             .where(eq(authPasswordRecoveryTokens.tokenHash, digest(plan.token)));
+        }
       });
       expect(reply.outcome).toBe('invalid_or_expired');
       expect((await receipt(plan.token)).consumedAt).toBeNull();
@@ -897,7 +947,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
       .set({ issuedAt: new Date(deadline - 3600000), expiresAt: new Date(deadline) })
       .where(eq(authPasswordRecoveryTokens.tokenHash, digest(plan.token)));
     const next = await requestPasswordRecovery(writers[0], authority, forgot(user.email));
-    if (next.outcome !== 'accepted' || !next.mailPlan) throw new Error('Missing replacement after expiry');
+    if (next.outcome !== 'accepted' || !next.mailPlan) {
+      throw new Error('Missing replacement after expiry');
+    }
     expect((await receipt(plan.token)).supersededAt).not.toBeNull();
     expect((await consumePasswordRecovery(writers[0], authority, reset(plan.token))).outcome).toBe(
       'invalid_or_expired',
@@ -1055,7 +1107,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
   it('invalidates an older UID verification receipt through the committed subject generation', async () => {
     const { user, plan } = await issued();
     const verification = await db.transaction((transaction) => issueEmailVerification(transaction, authority, user.id));
-    if (!verification) throw new Error('Missing verification proof');
+    if (!verification) {
+      throw new Error('Missing verification proof');
+    }
     await consumePasswordRecovery(writers[0], authority, reset(plan.token));
     const reply = await consumeEmailVerification(db, authority, {
       protocolVersion: AUTH_PROTOCOL_VERSION,
@@ -1116,13 +1170,14 @@ describe('UID-bound password recovery over the restricted current store', () => 
     expect((await consumePasswordRecovery(writers[0], authority, reset(token, email))).outcome).toBe(
       'invalid_or_expired',
     );
-    for (const row of rows)
+    for (const row of rows) {
       expect(
         await db
           .select()
           .from(verificationTokens)
           .where(and(eq(verificationTokens.identifier, row.identifier), eq(verificationTokens.token, row.token))),
       ).toEqual([row]);
+    }
   });
   it.each(['pr2_' + 'A'.repeat(300), 'pr2_' + 'A'.repeat(43), 'historical'.repeat(40)])(
     'returns unavailable for unsupported format without legacy lookup or mutations',
@@ -1145,13 +1200,14 @@ describe('UID-bound password recovery over the restricted current store', () => 
     expect(await db.select().from(authSecurityMutationEvents)).toHaveLength(1);
   });
   it('rejects old or missing body version and operation/path mismatch before any nonce or recovery write', async () => {
-    for (const protocolVersion of [undefined, 1])
+    for (const protocolVersion of [undefined, 1]) {
       for (const operation of ['forgot-password', 'reset-password'] as const) {
         const command =
           operation === 'forgot-password' ? forgot('absent@example.test') : reset('pr1_' + 'A'.repeat(43));
         const response = await rpc({ ...command, protocolVersion });
         expect(response.status).toBe(400);
       }
+    }
     expect((await rpc(forgot('absent@example.test'), 0, AUTH_COMMAND_PATHS['reset-password'])).status).toBe(400);
     expect(await db.select().from(verificationTokens)).toHaveLength(0);
     expect(await db.select().from(authPasswordRecoveryState)).toHaveLength(0);
@@ -1194,21 +1250,24 @@ describe('UID-bound password recovery over the restricted current store', () => 
   it('rolls back expired generic forgot outcomes after actual key and user lock waits', async () => {
     for (const branch of ['blocked-key', 'credential-less-user'] as const) {
       const user = await seed(undefined, false);
-      if (branch === 'blocked-key')
+      if (branch === 'blocked-key') {
         await db
           .update(authEmailReservations)
           .set({ state: 'blocked_ambiguous', ownerUserId: null })
           .where(eq(authEmailReservations.normalizedEmail, normalizeAccountEmail(user.email)));
+      }
       const locked = barrier();
       const release = barrier();
       const holder = db.transaction(async (transaction) => {
-        if (branch === 'blocked-key')
+        if (branch === 'blocked-key') {
           await transaction
             .select()
             .from(authEmailReservations)
             .where(eq(authEmailReservations.normalizedEmail, normalizeAccountEmail(user.email)))
             .for('update');
-        else await transaction.select().from(users).where(eq(users.id, user.id)).for('update');
+        } else {
+          await transaction.select().from(users).where(eq(users.id, user.id)).for('update');
+        }
         locked.resolve();
         await release.promise;
       });
@@ -1223,7 +1282,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
         await bounded(Promise.allSettled([holder, pending]), 10000);
         // A poll stalled past the 250 ms user-row limit sees the command end first; the
         // checks below still require a fail-closed code and no committed recovery state.
-        if (branch === 'blocked-key' || getPostgresErrorCode(await pending) !== '55P03') throw error;
+        if (branch === 'blocked-key' || getPostgresErrorCode(await pending) !== '55P03') {
+          throw error;
+        }
       } finally {
         release.resolve();
         await holder;
@@ -1369,7 +1430,9 @@ describe('UID-bound password recovery over the restricted current store', () => 
       expect(response.status).toBe(200);
       const reply = resetPasswordReplySchema.parse(await response.json());
       expect(reply.outcome).toBe('reset');
-      if (reply.outcome !== 'reset') throw new Error('Expected a committed reset');
+      if (reply.outcome !== 'reset') {
+        throw new Error('Expected a committed reset');
+      }
       expect(await verifyDeviceToken(reply.deviceToken, { userId: user.id, secret: deviceSecret })).not.toBeNull();
       const changed = (await credential(user.id)).passwordHash;
       expect(await bcrypt.compare(nextPassword, changed)).toBe(true);
@@ -1392,11 +1455,14 @@ describe('UID-bound password recovery over the restricted current store', () => 
       const owner = await seed();
       const other = await seed();
       const link = await legacyResetLink(owner.email);
-      for (const email of [other.email, owner.email.toLowerCase(), owner.email.toUpperCase()])
+      for (const email of [other.email, owner.email.toLowerCase(), owner.email.toUpperCase()]) {
         expect((await consumePasswordRecovery(writers[0], authority, reset(link.token, email))).outcome).toBe(
           'invalid_or_expired',
         );
-      for (const id of [owner.id, other.id]) expect((await credential(id)).passwordHash).toBe(originalHash);
+      }
+      for (const id of [owner.id, other.id]) {
+        expect((await credential(id)).passwordHash).toBe(originalHash);
+      }
       expect(await db.select().from(authSecurityMutationEvents)).toEqual([]);
     });
 

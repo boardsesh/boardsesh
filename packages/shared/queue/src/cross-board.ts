@@ -56,7 +56,9 @@ export function configKey(config: QueueBoardIdentity): string {
  * let a half-known climb silently widen the accepted set.
  */
 export function climbConfigKey(climb: ClimbBoardIdentityLike): string | null {
-  if (!climb.boardType || climb.layoutId == null) return null;
+  if (!climb.boardType || climb.layoutId == null) {
+    return null;
+  }
   return configKey({ boardName: climb.boardType, layoutId: climb.layoutId });
 }
 
@@ -70,10 +72,14 @@ export function deriveAcceptedConfigs(
   activeConfig?: QueueBoardIdentity,
 ): ReadonlySet<string> {
   const accepted = new Set<string>();
-  if (activeConfig) accepted.add(configKey(activeConfig));
+  if (activeConfig) {
+    accepted.add(configKey(activeConfig));
+  }
   for (const item of queue) {
     const key = climbConfigKey(item.climb);
-    if (key) accepted.add(key);
+    if (key) {
+      accepted.add(key);
+    }
   }
   return accepted;
 }
@@ -131,16 +137,26 @@ export function decideAdd<TBoard extends QueueBoardIdentity>({
   classify,
 }: DecideAddInput<TBoard>): AddDecision {
   const compatibility = classify(activeConfig, climb);
-  if (compatibility === 'compatible') return { kind: 'add', reason: 'compatible' };
-  if (compatibility === 'unknown') return { kind: 'add', reason: 'unknown' };
+  if (compatibility === 'compatible') {
+    return { kind: 'add', reason: 'compatible' };
+  }
+  if (compatibility === 'unknown') {
+    return { kind: 'add', reason: 'unknown' };
+  }
 
   const climbBoardName = climb.boardType;
   const climbLayoutId = climb.layoutId;
-  if (!climbBoardName || climbLayoutId == null) return { kind: 'add', reason: 'unknown' };
+  if (!climbBoardName || climbLayoutId == null) {
+    return { kind: 'add', reason: 'unknown' };
+  }
 
   const key = configKey({ boardName: climbBoardName, layoutId: climbLayoutId });
-  if (acceptedConfigKeys.has(key)) return { kind: 'add', reason: 'already-mixed' };
-  if (reachableConfigKeys?.has(key)) return { kind: 'add', reason: 'same-gym' };
+  if (acceptedConfigKeys.has(key)) {
+    return { kind: 'add', reason: 'already-mixed' };
+  }
+  if (reachableConfigKeys?.has(key)) {
+    return { kind: 'add', reason: 'same-gym' };
+  }
 
   return { kind: 'confirm', climbConfigKey: key, climbBoardName, climbLayoutId };
 }
@@ -161,7 +177,9 @@ export function isClimbOnReachableBoard(
   climb: ClimbBoardIdentityLike,
   reachableConfigKeys: ReadonlySet<string> | undefined,
 ): boolean {
-  if (!reachableConfigKeys || reachableConfigKeys.size === 0) return false;
+  if (!reachableConfigKeys || reachableConfigKeys.size === 0) {
+    return false;
+  }
   const key = climbConfigKey(climb);
   return key != null && reachableConfigKeys.has(key);
 }

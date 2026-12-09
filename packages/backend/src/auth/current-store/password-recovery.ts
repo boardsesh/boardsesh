@@ -74,7 +74,9 @@ async function clock(transaction: CurrentStoreTransaction) {
     sql`SELECT floor(extract(epoch from clock_timestamp()) * 1000) AS milliseconds`,
   );
   const milliseconds = Number(instant?.milliseconds);
-  if (!Number.isSafeInteger(milliseconds)) throw new Error('Recovery clock unavailable');
+  if (!Number.isSafeInteger(milliseconds)) {
+    throw new Error('Recovery clock unavailable');
+  }
   return milliseconds;
 }
 
@@ -105,20 +107,26 @@ async function owner(
   // A deleted owner's key survives only as its digest row, which is never owned.
   const reservation = await lockKeyReservation(transaction, key);
   if (!reservation) {
-    if (required) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    if (required) {
+      throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
     return null;
   }
-  if (reservation.basisProjectionId !== authority.expectedProjectionId)
+  if (reservation.basisProjectionId !== authority.expectedProjectionId) {
     throw new CurrentStoreFoundationError('STALE_AUTHORITY');
-  if (reservation.state !== 'owned') return null;
+  }
+  if (reservation.state !== 'owned') {
+    return null;
+  }
   const members = await transaction
     .select()
     .from(authEmailReservationMembers)
     .where(eq(authEmailReservationMembers.normalizedEmail, key))
     .limit(2)
     .for('update');
-  if (!reservation.ownerUserId || members.length !== 1 || members[0].userId !== reservation.ownerUserId)
+  if (!reservation.ownerUserId || members.length !== 1 || members[0].userId !== reservation.ownerUserId) {
     throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
   return reservation.ownerUserId;
 }
 
@@ -139,14 +147,17 @@ export async function requestPasswordRecovery(
     const authority = { ...configuredAuthority, expectedWriterEpoch: receipt.epoch };
     const claimed = await claimCommand(transaction, { operation: 'forgot-password', requestId, issuedAt });
     assertFresh(issuedAt);
-    if (!claimed) return { ...base, outcome: 'error', code: 'replayed' };
-    if (!email || message)
+    if (!claimed) {
+      return { ...base, outcome: 'error', code: 'replayed' };
+    }
+    if (!email || message) {
       return {
         ...base,
         outcome: 'error',
         code: 'validation_error',
         message: message as Extract<ForgotPasswordReply, { code: 'validation_error' }>['message'],
       };
+    }
     const key = normalizeAccountEmail(email);
     const hinted = await ownerHint(transaction, key);
     // Unauthenticated, so it must not hold a pool connection for 4 s behind a
@@ -157,9 +168,12 @@ export async function requestPasswordRecovery(
     assertFresh(issuedAt);
     // A key that gained an owner after the hint belongs to an account created
     // this instant; its row would be locked after the reservation, so send nothing.
-    if (!userId || userId !== hinted) return { ...base, outcome: 'accepted' };
-    if (!user || normalizeAccountEmail(user.email) !== key)
+    if (!userId || userId !== hinted) {
+      return { ...base, outcome: 'accepted' };
+    }
+    if (!user || normalizeAccountEmail(user.email) !== key) {
       throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
     const credential = await bindIdentityAuthority(transaction, receipt).readPassword(userId);
     const [cutoff] = await transaction
       .select()
@@ -167,10 +181,16 @@ export async function requestPasswordRecovery(
       .where(eq(authSubjectCutoffs.userId, userId))
       .for('update');
     assertFresh(issuedAt);
-    if (!credential || cutoff?.deletedAt) return { ...base, outcome: 'accepted' };
-    if (credential.generation !== (cutoff?.generation ?? 0)) throw new CurrentStoreFoundationError('STALE_GENERATION');
+    if (!credential || cutoff?.deletedAt) {
+      return { ...base, outcome: 'accepted' };
+    }
+    if (credential.generation !== (cutoff?.generation ?? 0)) {
+      throw new CurrentStoreFoundationError('STALE_GENERATION');
+    }
     const recipient = user.email.trim();
-    if (!z.email().safeParse(recipient).success) return { ...base, outcome: 'accepted' };
+    if (!z.email().safeParse(recipient).success) {
+      return { ...base, outcome: 'accepted' };
+    }
     await transaction
       .insert(authPasswordRecoveryState)
       .values({ userId, purpose, generation: 0 })
@@ -180,7 +200,9 @@ export async function requestPasswordRecovery(
       .from(authPasswordRecoveryState)
       .where(and(eq(authPasswordRecoveryState.userId, userId), eq(authPasswordRecoveryState.purpose, purpose)))
       .for('update');
-    if (!state) throw new Error('Recovery state unavailable');
+    if (!state) {
+      throw new Error('Recovery state unavailable');
+    }
     const issued = new Date(await clock(transaction));
     const expiresAt = new Date(issued.getTime() + lifetimeMs);
     const [next] = await transaction
@@ -188,7 +210,9 @@ export async function requestPasswordRecovery(
       .set({ generation: sql`${authPasswordRecoveryState.generation} + 1`, updatedAt: issued })
       .where(and(eq(authPasswordRecoveryState.userId, userId), eq(authPasswordRecoveryState.purpose, purpose)))
       .returning();
-    if (!next) throw new Error('Recovery generation unavailable');
+    if (!next) {
+      throw new Error('Recovery generation unavailable');
+    }
     await transaction
       .update(authPasswordRecoveryTokens)
       .set({ supersededAt: issued })
@@ -249,7 +273,9 @@ async function previewLegacyResetOwner(
   token: string,
   authorityReceipt: IdentityAuthorityReceipt,
 ): Promise<LegacyResetPreview | undefined> {
-  if (!(await isEmailUniquenessEnforced(database))) return undefined;
+  if (!(await isEmailUniquenessEnforced(database))) {
+    return undefined;
+  }
   const [link] = await database
     .select({ expires: verificationTokens.expires })
     .from(verificationTokens)
@@ -259,9 +285,13 @@ async function previewLegacyResetOwner(
         eq(verificationTokens.token, createHash('sha256').update(token).digest('hex')),
       ),
     );
-  if (!link || link.expires.getTime() <= Date.now()) return undefined;
+  if (!link || link.expires.getTime() <= Date.now()) {
+    return undefined;
+  }
   const holders = await accountsHoldingAddress(database, normalizeAccountEmail(email));
-  if (holders.length !== 1) return undefined;
+  if (holders.length !== 1) {
+    return undefined;
+  }
   return database.transaction(async (transaction) => {
     await transactionSettings(transaction);
     await revalidateIdentityAuthority(transaction, authorityReceipt);
@@ -291,20 +321,28 @@ async function consumeBoundLegacyReset(
     readonly passwordHash: string;
   },
 ): Promise<'reset' | 'invalid_or_expired' | 'legacy_unbound'> {
-  if (!(await isEmailUniquenessEnforced(transaction))) return 'legacy_unbound';
+  if (!(await isEmailUniquenessEnforced(transaction))) {
+    return 'legacy_unbound';
+  }
   // The old issuer gave every link one hour. A longer deadline is not one it made.
-  if (link.deadline.getTime() > link.now + lifetimeMs + AUTH_COMMAND_FUTURE_SKEW_MS) return 'invalid_or_expired';
+  if (link.deadline.getTime() > link.now + lifetimeMs + AUTH_COMMAND_FUTURE_SKEW_MS) {
+    return 'invalid_or_expired';
+  }
   const key = normalizeAccountEmail(link.email);
   const user = await lockSubjectRow(transaction, link.preview.userId);
   const userId = await owner(transaction, authority, key);
-  if (!userId)
+  if (!userId) {
     return (await lockKeyReservation(transaction, key))?.state === 'blocked_deleted'
       ? 'invalid_or_expired'
       : 'legacy_unbound';
-  if (userId !== link.preview.userId) return 'legacy_unbound';
+  }
+  if (userId !== link.preview.userId) {
+    return 'legacy_unbound';
+  }
   const holders = await accountsHoldingAddress(transaction, key);
-  if (!user || normalizeAccountEmail(user.email) !== key || holders.length !== 1 || holders[0].id !== userId)
+  if (!user || normalizeAccountEmail(user.email) !== key || holders.length !== 1 || holders[0].id !== userId) {
     return 'invalid_or_expired';
+  }
   const identity = bindIdentityAuthority(transaction, authorityReceipt);
   const credential = await identity.readPassword(userId);
   const [cutoff] = await transaction
@@ -322,22 +360,28 @@ async function consumeBoundLegacyReset(
     cutoff?.deletedAt ||
     issuedBeforeRevocation(link.deadline, lifetimeMs, cutoff) ||
     link.deadline.getTime() <= resetAt.getTime()
-  )
+  ) {
     return 'invalid_or_expired';
+  }
   const claimed = await claimLegacyLink(transaction, {
     purpose,
     identifier: link.identifier,
     storedToken: link.storedToken,
     expires: link.deadline,
   });
-  if (!claimed) return 'invalid_or_expired';
+  if (!claimed) {
+    return 'invalid_or_expired';
+  }
   const changed = await identity.replacePassword(link.preview, link.passwordHash);
-  if (!changed) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
-  if (!user.emailVerified)
+  if (!changed) {
+    throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
+  if (!user.emailVerified) {
     await transaction
       .update(users)
       .set({ emailVerified: resetAt, updatedAt: resetAt })
       .where(and(eq(users.id, userId), isNull(users.emailVerified)));
+  }
   await recordIdentityPasswordMutation(
     transaction,
     {
@@ -420,26 +464,34 @@ export async function consumePasswordRecovery(
     await revalidateIdentityAuthority(transaction, authorityReceipt);
     const claimed = await claimCommand(transaction, { operation: 'reset-password', requestId, issuedAt });
     assertFresh(issuedAt);
-    if (!claimed) return { ...base, outcome: 'error', code: 'replayed' };
-    if (unsupportedFormat) return { ...base, outcome: 'error', code: 'unavailable' };
-    if (!body || message || legacyMessage)
+    if (!claimed) {
+      return { ...base, outcome: 'error', code: 'replayed' };
+    }
+    if (unsupportedFormat) {
+      return { ...base, outcome: 'error', code: 'unavailable' };
+    }
+    if (!body || message || legacyMessage) {
       return {
         ...base,
         outcome: 'error',
         code: 'validation_error',
         message: (message ?? legacyMessage) as Extract<ResetPasswordReply, { code: 'validation_error' }>['message'],
       };
+    }
     if (!supported) {
-      if (versioned)
+      if (versioned) {
         return /^pr1_/i.test(body.token)
           ? { ...base, outcome: 'invalid_or_expired' }
           : { ...base, outcome: 'error', code: 'unavailable' };
+      }
       // Only this literal namespace is constructed, from the exact address the
       // link carries. The old row is never changed or removed. Until BA-02
       // makes addresses unique, its original owner cannot be inferred from
       // today's users, and a live link stays unbound.
       const email = legacyEmail?.success ? legacyEmail.data.email : undefined;
-      if (!email) return { ...base, outcome: 'invalid_or_expired' };
+      if (!email) {
+        return { ...base, outcome: 'invalid_or_expired' };
+      }
       const identifier = `password-reset:${email}`;
       const storedToken = createHash('sha256').update(body.token).digest('hex');
       const [legacy] = await transaction
@@ -448,8 +500,12 @@ export async function consumePasswordRecovery(
         .where(and(eq(verificationTokens.identifier, identifier), eq(verificationTokens.token, storedToken)));
       const now = await clock(transaction);
       assertFresh(issuedAt);
-      if (!legacy || legacy.expires.getTime() <= now) return { ...base, outcome: 'invalid_or_expired' };
-      if (!legacyPreview || !passwordHash) return { ...base, outcome: 'legacy_unbound' };
+      if (!legacy || legacy.expires.getTime() <= now) {
+        return { ...base, outcome: 'invalid_or_expired' };
+      }
+      if (!legacyPreview || !passwordHash) {
+        return { ...base, outcome: 'legacy_unbound' };
+      }
       const outcome = await consumeBoundLegacyReset(transaction, authority, authorityReceipt, {
         requestId,
         email,
@@ -467,8 +523,9 @@ export async function consumePasswordRecovery(
       }
       return { ...base, outcome };
     }
-    if (!initial || initial.purpose !== purpose || !initialCredential || !passwordHash)
+    if (!initial || initial.purpose !== purpose || !initialCredential || !passwordHash) {
       return { ...base, outcome: 'invalid_or_expired' };
+    }
     const user = await lockSubjectRow(transaction, initial.userId);
     const userId = await owner(transaction, authority, initial.normalizedEmail, true);
     const identity = bindIdentityAuthority(transaction, authorityReceipt);
@@ -509,8 +566,9 @@ export async function consumePasswordRecovery(
       (cutoff?.generation ?? 0) !== receipt.subjectGeneration ||
       normalizeAccountEmail(receipt.deliveredEmail) !== receipt.normalizedEmail ||
       normalizeAccountEmail(user.email) !== receipt.normalizedEmail
-    )
+    ) {
       return { ...base, outcome: 'invalid_or_expired' };
+    }
     const [consumed] = await transaction
       .update(authPasswordRecoveryTokens)
       .set({ consumedAt: sql`clock_timestamp()` })
@@ -523,18 +581,23 @@ export async function consumePasswordRecovery(
         ),
       )
       .returning({ consumedAt: authPasswordRecoveryTokens.consumedAt });
-    if (!consumed?.consumedAt) return { ...base, outcome: 'invalid_or_expired' };
+    if (!consumed?.consumedAt) {
+      return { ...base, outcome: 'invalid_or_expired' };
+    }
     await transaction
       .update(authPasswordRecoveryState)
       .set({ generation: sql`${authPasswordRecoveryState.generation} + 1`, updatedAt: consumed.consumedAt })
       .where(and(eq(authPasswordRecoveryState.userId, receipt.userId), eq(authPasswordRecoveryState.purpose, purpose)));
     const changed = await identity.replacePassword(initialCredential, passwordHash);
-    if (!changed) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
-    if (!user.emailVerified)
+    if (!changed) {
+      throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
+    if (!user.emailVerified) {
       await transaction
         .update(users)
         .set({ emailVerified: consumed.consumedAt, updatedAt: consumed.consumedAt })
         .where(and(eq(users.id, receipt.userId), isNull(users.emailVerified)));
+    }
     await recordIdentityPasswordMutation(
       transaction,
       {
@@ -559,10 +622,14 @@ export async function consumePasswordRecovery(
   });
   // The owner proved the inbox: the guesses charged to the address no longer
   // stand between them and a password sign-in (#7656). Fails open by itself.
-  if (reply.outcome === 'reset' && resetEmail !== undefined) await passwordGuessLimiter().clearEmail(resetEmail);
+  if (reply.outcome === 'reset' && resetEmail !== undefined) {
+    await passwordGuessLimiter().clearEmail(resetEmail);
+  }
   if (reply.outcome === 'reset' && options.issueDeviceToken && resetUserId !== undefined) {
     const deviceToken = await mintNativeDeviceToken(resetUserId);
-    if (deviceToken !== undefined) return { ...reply, deviceToken };
+    if (deviceToken !== undefined) {
+      return { ...reply, deviceToken };
+    }
   }
   return reply;
 }

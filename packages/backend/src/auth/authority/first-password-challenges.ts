@@ -43,7 +43,9 @@ export function firstPasswordTokenHash(
   role: 'challenge' | 'confirmation' | 'recovery' | 'preparation',
   token: string,
 ): string {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new FirstPasswordRefusal('denied', 'invalid_proof');
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    throw new FirstPasswordRefusal('denied', 'invalid_proof');
+  }
   return createHash('sha256')
     .update(JSON.stringify(['boardsesh.first-password.token.v1', role, token]))
     .digest('hex');
@@ -87,7 +89,9 @@ export async function loadFirstPasswordChallenge(
     .from(authFirstPasswordChallenges)
     .where(eq(authFirstPasswordChallenges.challengeHash, firstPasswordTokenHash('challenge', command.challengeToken)))
     .for('update');
-  if (!challenge) throw new FirstPasswordRefusal('denied', 'invalid_proof');
+  if (!challenge) {
+    throw new FirstPasswordRefusal('denied', 'invalid_proof');
+  }
   if (
     challenge.purpose !== 'first-password' ||
     challenge.actorCredentialKind !== command.actor.input.presented.kind ||
@@ -97,23 +101,28 @@ export async function loadFirstPasswordChallenge(
     challenge.browserVersion !== PROVIDER_WEB_SESSION_BROWSER_VERSION ||
     challenge.browserIntentHash !== providerWebSessionIntentHash(challenge.challengeHash) ||
     !sameOriginalSession(challenge, eligible.session)
-  )
+  ) {
     throw new FirstPasswordRefusal('identity_changed', 'invalid_proof');
+  }
   if (
     challenge.projectionId !== authority.projectionId ||
     challenge.normalizerVersion !== authority.normalizerVersion ||
     challenge.writerAuthority !== authority.authority ||
     challenge.writerEpoch !== authority.epoch
-  )
+  ) {
     throw new ProviderSecurityRefusal('unavailable', 'authority_unavailable');
-  if (!equalFirstPasswordDigest(challenge.emailBindingHash, eligible.emailBindingHash))
+  }
+  if (!equalFirstPasswordDigest(challenge.emailBindingHash, eligible.emailBindingHash)) {
     throw new FirstPasswordRefusal('identity_changed', 'email_changed');
-  if (!phases.includes(challenge.phase) || challenge.consumedAt !== null)
+  }
+  if (!phases.includes(challenge.phase) || challenge.consumedAt !== null) {
     throw new FirstPasswordRefusal('denied', 'replayed');
+  }
   const now = await providerDatabaseNow(transaction);
   const deadline = Math.min(challenge.expiresAt.getTime(), eligible.session.expiresAt.getTime());
-  if (!Number.isSafeInteger(deadline) || challenge.issuedAt.getTime() > now.getTime() || deadline <= now.getTime())
+  if (!Number.isSafeInteger(deadline) || challenge.issuedAt.getTime() > now.getTime() || deadline <= now.getTime()) {
     throw new FirstPasswordRefusal('denied', 'expired');
+  }
   return { ...eligible, challenge, now };
 }
 
@@ -150,8 +159,9 @@ export async function requestFirstPasswordChallenge(
     if (
       (await issuedSince(new Date(now.getTime() - 60 * 60_000))) >= FIRST_PASSWORD_CHALLENGES_PER_HOUR ||
       (await issuedSince(new Date(now.getTime() - 24 * 60 * 60_000))) >= FIRST_PASSWORD_CHALLENGES_PER_DAY
-    )
+    ) {
       throw new RateLimitError(60 * 60);
+    }
     const expiresAt = firstPasswordDeadline(now, eligible.session.expiresAt);
     await transaction
       .update(authFirstPasswordChallenges)
@@ -200,8 +210,9 @@ export async function requestFirstPasswordChallenge(
       issuedAt: now,
       expiresAt,
     });
-    if ((await providerDatabaseNow(transaction)).getTime() >= expiresAt.getTime())
+    if ((await providerDatabaseNow(transaction)).getTime() >= expiresAt.getTime()) {
       throw new FirstPasswordRefusal('denied', 'expired');
+    }
     return {
       outcome: 'issued' as const,
       challengeToken,

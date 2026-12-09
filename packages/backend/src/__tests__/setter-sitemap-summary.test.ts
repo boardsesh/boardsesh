@@ -91,7 +91,9 @@ beforeEach(() => {
   mocks.transaction.mockImplementation(async (callback: (transaction: typeof tx) => Promise<unknown>) => {
     try {
       const result = await callback(tx);
-      if (mocks.pending) mocks.previous = mocks.pending;
+      if (mocks.pending) {
+        mocks.previous = mocks.pending;
+      }
       mocks.events.push('commit');
       return result;
     } catch (error) {

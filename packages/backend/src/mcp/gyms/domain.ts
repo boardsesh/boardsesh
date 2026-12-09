@@ -39,7 +39,9 @@ async function lockBoardWithoutWaiting<Result>(work: () => PromiseLike<Result>):
   try {
     return await work();
   } catch (error) {
-    if (getPostgresErrorCode(error) !== '55P03') throw error;
+    if (getPostgresErrorCode(error) !== '55P03') {
+      throw error;
+    }
     throw new GraphQLError('This board is changing. Retry the same action in a moment.', {
       extensions: { code: 'CONFLICT' },
     });
@@ -92,19 +94,27 @@ export async function resolveGymForTool(
       // Serialize gym changes without blocking foreign-key checks for follows,
       // reports or new boards that reference this gym.
       .for('no key update');
-    if (!locked) throw notFound();
+    if (!locked) {
+      throw notFound();
+    }
     gym = locked;
   }
-  if (!gym) throw notFound();
+  if (!gym) {
+    throw notFound();
+  }
   const accessOptions = { lock };
   if (management) {
     const canManage =
       authority === 'grant' ? userCanGrantGymAccess : authority === 'admin' ? userCanAdminGym : userCanEditGym;
     if (!(await canManage(gym, userId, db, accessOptions))) {
-      if (!(await viewerCanSeeGym(gym, userId, db, accessOptions))) throw notFound();
+      if (!(await viewerCanSeeGym(gym, userId, db, accessOptions))) {
+        throw notFound();
+      }
       throw new GraphQLError('Not authorized to edit this gym', { extensions: { code: 'FORBIDDEN' } });
     }
-  } else if (!(await viewerCanSeeGym(gym, userId, db, accessOptions))) throw notFound();
+  } else if (!(await viewerCanSeeGym(gym, userId, db, accessOptions))) {
+    throw notFound();
+  }
   return gym;
 }
 
@@ -130,11 +140,16 @@ export async function assertBoardInGym(
   if (
     !before ||
     (!(allowDeleted && before.deletedAt !== null) && !(await canAccessResource('board', boardUuid, userId)))
-  )
+  ) {
     throw notFound();
+  }
   const [board] = await lockBoardWithoutWaiting(() => query().for('share', { noWait: true }));
-  if (!board || (!(allowDeleted && board.deletedAt !== null) && !(await canAccessResource('board', boardUuid, userId))))
+  if (
+    !board ||
+    (!(allowDeleted && board.deletedAt !== null) && !(await canAccessResource('board', boardUuid, userId)))
+  ) {
     throw notFound();
+  }
 }
 
 export async function assertKioskInGym(kioskUuid: string, gymId: number, allowDeleted = false): Promise<void> {
@@ -150,7 +165,9 @@ export async function assertKioskInGym(kioskUuid: string, gymId: number, allowDe
     )
     .limit(1)
     .for('share');
-  if (!kiosk) throw notFound();
+  if (!kiosk) {
+    throw notFound();
+  }
 }
 
 export async function assertCommentInGym(commentUuid: string, gymUuid: string, allowMissing = false): Promise<void> {
@@ -160,8 +177,12 @@ export async function assertCommentInGym(commentUuid: string, gymUuid: string, a
     .where(eq(tables.comments.uuid, commentUuid))
     .limit(1)
     .for('share');
-  if (!comment && allowMissing) return;
-  if (!comment || comment.entityType !== 'gym' || comment.entityId !== gymUuid) throw notFound();
+  if (!comment && allowMissing) {
+    return;
+  }
+  if (!comment || comment.entityType !== 'gym' || comment.entityId !== gymUuid) {
+    throw notFound();
+  }
 }
 
 /** Only receipt replays need these checks; first executions use the resolver's own guard. */
@@ -178,18 +199,27 @@ export async function assertGymReplayPermission(
       .from(tables.userBoards)
       .where(and(eq(tables.userBoards.uuid, String(arguments_.boardUuid)), eq(tables.userBoards.gymId, gym.id)))
       .limit(1);
-    if (!board) throw notFound();
+    if (!board) {
+      throw notFound();
+    }
     const { requireBoardDeleteAccess, requireBoardEditAccess } = await import('../../graphql/resolvers/social/boards');
-    if (name === 'delete_gym_board') await requireBoardDeleteAccess(userId, board, db, { deletedReceiptReplay: true });
-    else await requireBoardEditAccess(context, board);
+    if (name === 'delete_gym_board') {
+      await requireBoardDeleteAccess(userId, board, db, { deletedReceiptReplay: true });
+    } else {
+      await requireBoardEditAccess(context, board);
+    }
   } else if (name === 'update_gym_comment' || name === 'delete_gym_comment') {
     const [comment] = await db
       .select({ userId: tables.comments.userId })
       .from(tables.comments)
       .where(eq(tables.comments.uuid, String(arguments_.commentUuid)))
       .limit(1);
-    if (!comment && name === 'delete_gym_comment') return;
-    if (!comment) throw notFound();
+    if (!comment && name === 'delete_gym_comment') {
+      return;
+    }
+    if (!comment) {
+      throw notFound();
+    }
     const { requireCommentAuthor } = await import('../../graphql/resolvers/social/comments');
     requireCommentAuthor(comment, userId, name === 'delete_gym_comment' ? 'delete' : 'edit');
   } else if (name === 'keep_reported_gym_board') {
@@ -198,20 +228,27 @@ export async function assertGymReplayPermission(
       .from(tables.directoryReports)
       .where(eq(tables.directoryReports.uuid, String(arguments_.reportUuid)))
       .limit(1);
-    if (!report) throw notFound();
+    if (!report) {
+      throw notFound();
+    }
     const { loadReportResolutionAuthority, viewerHasReportResolutionAccess } =
       await import('../../graphql/resolvers/social/directory-reports/read');
     const authority = await loadReportResolutionAuthority(report, userId);
-    if (!authority) throw notFound();
-    if (!viewerHasReportResolutionAccess(report, authority.role, authority.viewer))
+    if (!authority) {
+      throw notFound();
+    }
+    if (!viewerHasReportResolutionAccess(report, authority.role, authority.viewer)) {
       throw new GraphQLError('Not authorized to resolve this report', { extensions: { code: 'FORBIDDEN' } });
+    }
   }
 }
 
 /** A creator unlinks their own board; staff detachment also freezes relinking/sync. */
 export async function authorizeGymBoardRemoval(gymUuid: string, boardUuid: string, userId: string, replay: boolean) {
   const gym = await resolveGymForTool(gymUuid, userId, true, true);
-  if (!(await canAccessResource('board', boardUuid, userId))) throw notFound();
+  if (!(await canAccessResource('board', boardUuid, userId))) {
+    throw notFound();
+  }
   const [board] = await lockBoardWithoutWaiting(() =>
     db
       .select({ ownerId: tables.userBoards.ownerId, gymId: tables.userBoards.gymId })
@@ -230,8 +267,9 @@ export async function authorizeGymBoardRemoval(gymUuid: string, boardUuid: strin
     !board ||
     (board.gymId !== gym.id && !(replay && board.gymId === null)) ||
     !(await canAccessResource('board', boardUuid, userId))
-  )
+  ) {
     throw notFound();
+  }
   if (replay && board.ownerId !== userId) {
     const { requireBoardDetachmentAccess } = await import('../../graphql/resolvers/social/gym-stray-boards');
     await requireBoardDetachmentAccess(board, userId);
@@ -253,13 +291,17 @@ export async function assertReportInGym(reportUuid: string, gymId: number, userI
     .limit(1)
     .for('share');
   const boardId = report?.boardId;
-  if (boardId == null) throw notFound();
+  if (boardId == null) {
+    throw notFound();
+  }
   const [before] = await db
     .select({ uuid: tables.userBoards.uuid })
     .from(tables.userBoards)
     .where(and(eq(tables.userBoards.id, boardId), isNull(tables.userBoards.deletedAt)))
     .limit(1);
-  if (!before || !(await canAccessResource('board', before.uuid, userId))) throw notFound();
+  if (!before || !(await canAccessResource('board', before.uuid, userId))) {
+    throw notFound();
+  }
   const [board] = await lockBoardWithoutWaiting(() =>
     db
       .select({ uuid: tables.userBoards.uuid })
@@ -268,7 +310,9 @@ export async function assertReportInGym(reportUuid: string, gymId: number, userI
       .limit(1)
       .for('share', { noWait: true }),
   );
-  if (!board || !(await canAccessResource('board', board.uuid, userId))) throw notFound();
+  if (!board || !(await canAccessResource('board', board.uuid, userId))) {
+    throw notFound();
+  }
 }
 
 export async function listManagedGyms(userId: string, limit: number, offset: number): Promise<GymToolResult> {

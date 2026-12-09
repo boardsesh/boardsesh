@@ -44,13 +44,17 @@ export function sprayDetectionSourceIsCurrent(
 
 export async function claimSprayDetection(database: DbInstance, id: string, jobId: string) {
   const initial = await readSprayDetection(database, id);
-  if (!initial) return null;
+  if (!initial) {
+    return null;
+  }
   return database.transaction(async (transaction) => {
     await transaction.execute(
       sql`SELECT pg_advisory_xact_lock(${SPRAY_WALL_WRITE_LOCK_NAMESPACE}, ${initial.wall.id})`,
     );
     const source = await readSprayDetection(transaction, id);
-    if (!source || source.detection.jobId !== jobId || !isSprayDetectionPending(source.detection.status)) return null;
+    if (!source || source.detection.jobId !== jobId || !isSprayDetectionPending(source.detection.status)) {
+      return null;
+    }
     if (
       !sprayDetectionSourceIsCurrent(source) ||
       Date.now() - source.detection.createdAt.getTime() >= SPRAY_DETECTION_PENDING_MS
@@ -78,14 +82,17 @@ export async function finishSprayDetection(
   onCompleted?: (transaction: Parameters<Parameters<DbInstance['transaction']>[0]>[0]) => Promise<void>,
 ): Promise<boolean> {
   const initial = await readSprayDetection(database, id);
-  if (!initial) return false;
+  if (!initial) {
+    return false;
+  }
   return database.transaction(async (transaction) => {
     await transaction.execute(
       sql`SELECT pg_advisory_xact_lock(${SPRAY_WALL_WRITE_LOCK_NAMESPACE}, ${initial.wall.id})`,
     );
     const source = await readSprayDetection(transaction, id);
-    if (!source || source.detection.status !== 'running' || source.detection.attemptToken !== attemptToken)
+    if (!source || source.detection.status !== 'running' || source.detection.attemptToken !== attemptToken) {
       return false;
+    }
     const valid =
       sprayDetectionSourceIsCurrent(source) &&
       Date.now() - source.detection.createdAt.getTime() < SPRAY_DETECTION_PENDING_MS;
@@ -100,7 +107,9 @@ export async function finishSprayDetection(
       })
       .where(and(eq(sprayWallDetections.id, id), eq(sprayWallDetections.attemptToken, attemptToken)))
       .returning({ id: sprayWallDetections.id });
-    if (valid && changed.length > 0) await onCompleted?.(transaction);
+    if (valid && changed.length > 0) {
+      await onCompleted?.(transaction);
+    }
     return valid && changed.length > 0;
   });
 }

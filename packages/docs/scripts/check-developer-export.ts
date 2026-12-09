@@ -20,7 +20,9 @@ export async function checkDeveloperExport(output: string, publication: Develope
         continue;
       }
       const html = await readFile(filePath, 'utf8');
-      for (const anchor of anchors) assert.ok(html.includes(`id="${anchor}"`), `${route} is missing #${anchor}`);
+      for (const anchor of anchors) {
+        assert.ok(html.includes(`id="${anchor}"`), `${route} is missing #${anchor}`);
+      }
       if (publication === 'invitation') {
         assert.match(html, /name="robots" content="noindex, follow"/, `Invitation page is indexable: ${route}`);
       } else {

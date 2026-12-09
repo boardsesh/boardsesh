@@ -32,13 +32,17 @@ beforeEach(() => {
 
 function registration(email: string, password: string, name?: string) {
   const parsed = parseCurrentStorePasswordRegistration({ email, password, name });
-  if (!parsed.ok) throw new Error('Invalid synthetic password registration fixture');
+  if (!parsed.ok) {
+    throw new Error('Invalid synthetic password registration fixture');
+  }
   return parsed.registration;
 }
 
 async function preparedRegistration(email: string, password: string, name?: string) {
   const prepared = await prepareCurrentStorePasswordRegistration(db, registration(email, password, name));
-  if (!prepared) throw new Error('Synthetic registration unexpectedly already exists');
+  if (!prepared) {
+    throw new Error('Synthetic registration unexpectedly already exists');
+  }
   return prepared;
 }
 
@@ -182,10 +186,11 @@ describe('native password service over the current authoritative Postgres store'
     await db.insert(users).values({ id: randomUUID(), email: existingEmail });
     // BA-02: the parser lowercases the submitted address; a mixed-case stored
     // row must still count as taken, or registration adds a second account.
-    for (const typed of [existingEmail, existingEmail.toLowerCase(), existingEmail.toUpperCase()])
+    for (const typed of [existingEmail, existingEmail.toLowerCase(), existingEmail.toUpperCase()]) {
       expect(
         await prepareCurrentStorePasswordRegistration(db, registration(typed, 'registration-password')),
       ).toBeNull();
+    }
     const exactEmail = `${randomUUID()}@example.test`;
     await db.insert(users).values({ id: randomUUID(), email: exactEmail });
     expect(
@@ -260,8 +265,11 @@ describe('native password service over the current authoritative Postgres store'
       });
       expect(await db.select({ id: users.id }).from(users).where(eq(users.email, email))).toEqual([]);
     } finally {
-      if (previousSecret === undefined) delete process.env.NEXTAUTH_SECRET;
-      else process.env.NEXTAUTH_SECRET = previousSecret;
+      if (previousSecret === undefined) {
+        delete process.env.NEXTAUTH_SECRET;
+      } else {
+        process.env.NEXTAUTH_SECRET = previousSecret;
+      }
       request.destroy();
     }
   });

@@ -97,7 +97,9 @@ async function boundedCleanup(pending: Promise<unknown>) {
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -158,7 +160,9 @@ describe('actual browser cookie storage after delayed public session responses',
         }
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned publication cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned publication cleanup failed');
+    }
   });
 
   it.each([
@@ -169,7 +173,9 @@ describe('actual browser cookie storage after delayed public session responses',
   ])(
     'characterizes stale=$stale peer-origin=$peer after B completes actual credentials login',
     async ({ stale, peer }) => {
-      if (!harness?.peerOrigin || !browser) throw new Error('Missing owned publication browser fixture');
+      if (!harness?.peerOrigin || !browser) {
+        throw new Error('Missing owned publication browser fixture');
+      }
       const peerOrigin = harness.peerOrigin;
       const app = harness;
       const context = await browser.newContext({ ignoreHTTPSErrors: true });
@@ -183,7 +189,9 @@ describe('actual browser cookie storage after delayed public session responses',
       try {
         await context.route('**/*', async (intercepted) => {
           const origin = new URL(intercepted.request().url()).origin;
-          if (origin === app.origin || origin === peerOrigin) return intercepted.continue();
+          if (origin === app.origin || origin === peerOrigin) {
+            return intercepted.continue();
+          }
           blocked += 1;
           return intercepted.abort('blockedbyclient');
         });
@@ -288,8 +296,11 @@ describe('actual browser cookie storage after delayed public session responses',
           return { status: response.status, body: (await response.json()) as unknown };
         });
         expect(currentSession.status).toBe(200);
-        if (stale) expect(currentSession.body).toEqual({});
-        else expect((currentSession.body as { user: { id: string } }).user.id).toBe(accountA);
+        if (stale) {
+          expect(currentSession.body).toEqual({});
+        } else {
+          expect((currentSession.body as { user: { id: string } }).user.id).toBe(accountA);
+        }
         const final = (await app.call('snapshot')) as {
           forwardedCookies: { preserved: boolean }[];
           responseGates: { gateId: string; released: boolean; headersSent: boolean }[];
@@ -324,12 +335,15 @@ describe('actual browser cookie storage after delayed public session responses',
           }
         }
       }
-      if (cleanupFailures.length)
+      if (cleanupFailures.length) {
         throw new AggregateError(
           failed ? [primaryFailure, ...cleanupFailures] : cleanupFailures,
           'Owned publication case cleanup failed',
         );
-      if (failed) throw primaryFailure;
+      }
+      if (failed) {
+        throw primaryFailure;
+      }
     },
     30000,
   );

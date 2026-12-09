@@ -41,17 +41,23 @@ function assertFresh(issuedAt: number, deadlineAt: number): void {
     now - issuedAt > BATCH_SYSTEM_USER_COMMAND_MAX_AGE_MS ||
     !Number.isFinite(deadlineAt) ||
     performance.now() >= deadlineAt
-  )
+  ) {
     throw new BatchSystemUserError('request_expired');
+  }
 }
 
 function identityForRun(run: typeof backgroundJobRuns.$inferSelect): SystemIdentityKind {
-  if (run.role !== 'batch' || run.queue !== BACKGROUND_JOB_QUEUES.batch) throw new BatchSystemUserError('unavailable');
-  if (run.family === 'refresh-recommendations' && refreshRecommendationsPayload.safeParse(run.payload).success)
+  if (run.role !== 'batch' || run.queue !== BACKGROUND_JOB_QUEUES.batch) {
+    throw new BatchSystemUserError('unavailable');
+  }
+  if (run.family === 'refresh-recommendations' && refreshRecommendationsPayload.safeParse(run.payload).success) {
     return 'recommendations';
+  }
   if (run.family === 'refresh-hold-features') {
     const parsed = refreshHoldFeaturesPayload.safeParse(run.payload);
-    if (parsed.success && parsed.data.dryRun !== true && parsed.data.shadow !== false) return 'hold-classifier';
+    if (parsed.success && parsed.data.dryRun !== true && parsed.data.shadow !== false) {
+      return 'hold-classifier';
+    }
   }
   throw new BatchSystemUserError('unavailable');
 }
@@ -101,7 +107,9 @@ async function executeSystemUserCommand(
   deadlineAt: number,
 ): Promise<void> {
   const parsed = batchSystemUserCommandSchema.safeParse(command);
-  if (!parsed.success) throw new BatchSystemUserError('unavailable');
+  if (!parsed.success) {
+    throw new BatchSystemUserError('unavailable');
+  }
   const {
     requestId,
     issuedAt,
@@ -118,7 +126,9 @@ async function executeSystemUserCommand(
         assertFresh(issuedAt, deadlineAt);
         // The fence already owns this row lock. Never trust a caller's family.
         const [run] = await fencedTransaction.select().from(backgroundJobRuns).where(eq(backgroundJobRuns.id, runId));
-        if (!run) throw new BatchSystemUserError('attempt_lost');
+        if (!run) {
+          throw new BatchSystemUserError('attempt_lost');
+        }
         const kind = identityForRun(run);
         assertFresh(issuedAt, deadlineAt);
         const claimed = await fencedTransaction
@@ -136,17 +146,23 @@ async function executeSystemUserCommand(
           .onConflictDoNothing()
           .returning({ token: verificationTokens.token });
         assertFresh(issuedAt, deadlineAt);
-        if (claimed.length !== 1) throw new BatchSystemUserError('replayed_request');
-        if (selection.mode === 'selected')
+        if (claimed.length !== 1) {
+          throw new BatchSystemUserError('replayed_request');
+        }
+        if (selection.mode === 'selected') {
           await ensureSelectedSystemIdentity(fencedTransaction, selection.qualification, kind);
-        else await ensureReservedSystemIdentity(fencedTransaction, selection.authority, kind);
+        } else {
+          await ensureReservedSystemIdentity(fencedTransaction, selection.authority, kind);
+        }
         assertFresh(issuedAt, deadlineAt);
       });
       // Lease/deadline rechecks in the fence are asynchronous too.
       assertFresh(issuedAt, deadlineAt);
     });
   } catch (error) {
-    if (error instanceof BackgroundJobAttemptLostError) throw new BatchSystemUserError('attempt_lost');
+    if (error instanceof BackgroundJobAttemptLostError) {
+      throw new BatchSystemUserError('attempt_lost');
+    }
     throw error;
   }
 }

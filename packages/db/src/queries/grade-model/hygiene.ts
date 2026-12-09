@@ -83,9 +83,15 @@ export function applyDisplayDeltaHygiene(input: DisplayDeltaHygieneInput): Displ
 }
 
 export function recordDisplayDeltaHygiene(stats: DisplayDeltaHygieneStats, result: DisplayDeltaHygieneResult): void {
-  if (result.checked) stats.checkedRows += 1;
-  if (result.skippedMissingUniversal) stats.skippedMissingUniversalRows += 1;
-  if (!result.downgraded || result.roundedDelta === null) return;
+  if (result.checked) {
+    stats.checkedRows += 1;
+  }
+  if (result.skippedMissingUniversal) {
+    stats.skippedMissingUniversalRows += 1;
+  }
+  if (!result.downgraded || result.roundedDelta === null) {
+    return;
+  }
   stats.downgradedRows += 1;
   stats.minDelta = stats.minDelta === null ? result.roundedDelta : Math.min(stats.minDelta, result.roundedDelta);
   stats.maxDelta = stats.maxDelta === null ? result.roundedDelta : Math.max(stats.maxDelta, result.roundedDelta);
@@ -98,10 +104,12 @@ export function mergeDisplayDeltaHygieneStats(
   target.checkedRows += source.checkedRows;
   target.skippedMissingUniversalRows += source.skippedMissingUniversalRows;
   target.downgradedRows += source.downgradedRows;
-  if (source.minDelta !== null)
+  if (source.minDelta !== null) {
     target.minDelta = target.minDelta === null ? source.minDelta : Math.min(target.minDelta, source.minDelta);
-  if (source.maxDelta !== null)
+  }
+  if (source.maxDelta !== null) {
     target.maxDelta = target.maxDelta === null ? source.maxDelta : Math.max(target.maxDelta, source.maxDelta);
+  }
 }
 
 export function evaluateDisplayDeltaHygiene(stats: DisplayDeltaHygieneStats): GateResult {

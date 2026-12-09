@@ -54,8 +54,9 @@ describe('mapSubscriptionEnvelopeToAction', () => {
         if (
           result.kind !== 'dispatch' ||
           (result.action.type !== 'INITIAL_QUEUE_DATA' && result.action.type !== 'DELTA_UPDATE_CURRENT_CLIMB')
-        )
+        ) {
           throw new Error('Expected a current-climb action');
+        }
         expect(result.action.payload.currentChangedBy).toBe(currentChangedBy ?? null);
       }
     },
@@ -73,10 +74,14 @@ describe('mapSubscriptionEnvelopeToAction', () => {
     const result = mapSubscriptionEnvelopeToAction(envelope, { mapItem: liftToClimbItem });
 
     expect(result.kind).toBe('dispatch');
-    if (result.kind !== 'dispatch') return;
+    if (result.kind !== 'dispatch') {
+      return;
+    }
     expect(result.eventType).toBe('FullSync');
     expect(result.action.type).toBe('INITIAL_QUEUE_DATA');
-    if (result.action.type !== 'INITIAL_QUEUE_DATA') return;
+    if (result.action.type !== 'INITIAL_QUEUE_DATA') {
+      return;
+    }
     expect(result.action.payload.queue.map((i) => i.uuid)).toEqual(['a', 'b']);
     expect(result.action.payload.currentClimbQueueItem?.uuid).toBe('a');
     expect(result.action.payload.queue[0].climb.setter_username).toBe('');
@@ -158,9 +163,13 @@ describe('mapSubscriptionEnvelopeToAction', () => {
     });
 
     expect(result.kind).toBe('dispatch');
-    if (result.kind !== 'dispatch') return;
+    if (result.kind !== 'dispatch') {
+      return;
+    }
     expect(result.action.type).toBe('DELTA_UPDATE_CURRENT_CLIMB');
-    if (result.action.type !== 'DELTA_UPDATE_CURRENT_CLIMB') return;
+    if (result.action.type !== 'DELTA_UPDATE_CURRENT_CLIMB') {
+      return;
+    }
     expect(result.action.payload.eventClientId).toBe('peer-1');
     expect(result.action.payload.myClientId).toBe('self');
     expect(result.action.payload.serverCorrelationId).toBe('corr-1');
@@ -175,7 +184,9 @@ describe('mapSubscriptionEnvelopeToAction', () => {
     const result = mapSubscriptionEnvelopeToAction(envelope, { mapItem: liftToClimbItem });
 
     expect(result.kind).toBe('dispatch');
-    if (result.kind !== 'dispatch' || result.action.type !== 'DELTA_UPDATE_CURRENT_CLIMB') return;
+    if (result.kind !== 'dispatch' || result.action.type !== 'DELTA_UPDATE_CURRENT_CLIMB') {
+      return;
+    }
     expect(result.action.payload.item).toBeNull();
   });
 

@@ -126,7 +126,9 @@ describe('production legacy bridge (dark)', () => {
         )
       ).status,
     ).toBe('denied');
-    if (admitted.status === 'admitted') expect(requireFreshAuthentication(admitted.session, now)).toBe(false);
+    if (admitted.status === 'admitted') {
+      expect(requireFreshAuthentication(admitted.session, now)).toBe(false);
+    }
   });
   it('missing lineage does not deny a valid legacy session; an explicit denial does', async () => {
     const fixtureSession = await fixture();

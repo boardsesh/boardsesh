@@ -13,7 +13,9 @@ async function bounded<Result>(pending: Promise<Result>, milliseconds = 8000): P
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -37,7 +39,9 @@ export async function startWebOAuthBackend(database: DbInstance) {
       requests.push({ operation, status: response.statusCode });
     });
     const pending = handleCurrentStoreWebOAuth(request, response, database).catch(() => {
-      if (!response.headersSent) response.writeHead(503, { 'Content-Type': 'application/json' });
+      if (!response.headersSent) {
+        response.writeHead(503, { 'Content-Type': 'application/json' });
+      }
       response.end(JSON.stringify({ error: 'unavailable' }));
     });
     active.add(pending);
@@ -56,7 +60,9 @@ export async function startWebOAuthBackend(database: DbInstance) {
       const failures: Error[] = [];
       const closed = new Promise<void>((accept) => server.close(() => accept()));
       server.closeAllConnections();
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       try {
         await bounded(closed);
       } catch {
@@ -67,8 +73,12 @@ export async function startWebOAuthBackend(database: DbInstance) {
       } catch {
         failures.push(new Error('Owned web OAuth handler cleanup failed'));
       }
-      if (active.size || server.listening) failures.push(new Error('Owned web OAuth backend did not quiesce'));
-      if (failures.length) throw new AggregateError(failures, 'Owned web OAuth backend cleanup failed');
+      if (active.size || server.listening) {
+        failures.push(new Error('Owned web OAuth backend did not quiesce'));
+      }
+      if (failures.length) {
+        throw new AggregateError(failures, 'Owned web OAuth backend cleanup failed');
+      }
     })());
   try {
     await bounded(
@@ -78,7 +88,9 @@ export async function startWebOAuthBackend(database: DbInstance) {
       }),
     );
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned identity listener did not bind');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned identity listener did not bind');
+    }
     return { origin: `http://127.0.0.1:${address.port}`, requests, close };
   } catch (error) {
     await close().catch(() => {});

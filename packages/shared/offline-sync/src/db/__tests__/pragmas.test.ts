@@ -140,7 +140,9 @@ describe('configureMainConnection under contention', () => {
     const recorder = {
       execAsync: async (source: string) => {
         const match = /busy_timeout\s*=\s*(\d+)/i.exec(source);
-        if (match) timeouts.push(Number(match[1]));
+        if (match) {
+          timeouts.push(Number(match[1]));
+        }
         await db.execAsync(source);
       },
       getFirstAsync: async <T>(source: string): Promise<T | null> => db.getFirstAsync<T>(source),

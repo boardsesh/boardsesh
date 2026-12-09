@@ -40,15 +40,23 @@ const geometryByConfig = new Map<string, QuantumBundledGeometry>();
 const sourceDiodesByConfig = new Map<string, readonly QuantumSourceDiodeBinding[]>();
 
 function getTables(): QuantumGeometryTables {
-  if (tables) return tables;
+  if (tables) {
+    return tables;
+  }
   tables = loadQuantumGeometryTables() as QuantumGeometryTables;
   for (const holds of Object.values(tables.holes)) {
-    for (const hold of holds) Object.freeze(hold);
+    for (const hold of holds) {
+      Object.freeze(hold);
+    }
     Object.freeze(holds);
   }
-  for (const leds of Object.values(tables.leds)) Object.freeze(leds);
+  for (const leds of Object.values(tables.leds)) {
+    Object.freeze(leds);
+  }
   for (const diodes of Object.values(tables.sourceDiodes)) {
-    for (const diode of diodes) Object.freeze(diode);
+    for (const diode of diodes) {
+      Object.freeze(diode);
+    }
     Object.freeze(diodes);
   }
   Object.freeze(tables.holes);
@@ -72,14 +80,20 @@ export function getQuantumSourceDiodeBindings(
 ): readonly QuantumSourceDiodeBinding[] | null {
   const key = `${layoutId}-${sizeId}`;
   const cached = sourceDiodesByConfig.get(key);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const geometry = getQuantumBundledGeometry(layoutId, sizeId);
-  if (!geometry) return null;
+  if (!geometry) {
+    return null;
+  }
   const placements = new Set(geometry.placements.map((placement) => placement.placementId));
   const bindings = Object.freeze(
     (getTables().sourceDiodes[String(layoutId)] ?? []).filter((diode) => placements.has(diode.placementId)),
   );
-  if (bindings.length !== geometry.placements.length) throw new Error('Incomplete Quantum source identity bindings');
+  if (bindings.length !== geometry.placements.length) {
+    throw new Error('Incomplete Quantum source identity bindings');
+  }
   sourceDiodesByConfig.set(key, bindings);
   return bindings;
 }
@@ -90,19 +104,27 @@ export function getQuantumBundledGeometry(layoutId: number, sizeId: number): Qua
   const metadata = Object.values(QUANTUM_GEOMETRY_METADATA).find(
     (model) => model.layoutId === layoutId && model.sizeId === sizeId,
   );
-  if (!metadata) return null;
+  if (!metadata) {
+    return null;
+  }
   const key = `${layoutId}-${sizeId}`;
   const cached = geometryByConfig.get(key);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const source = getTables();
   const leds = source.leds[key];
   const holds = source.holes[`${layoutId}-1`];
-  if (!leds || !holds) return null;
+  if (!leds || !holds) {
+    return null;
+  }
   const placements = holds.flatMap(([placementId, , x, y]) => {
     const ledPosition = leds[placementId];
     return ledPosition === undefined ? [] : [Object.freeze({ placementId, holeId: placementId, x, y, ledPosition })];
   });
-  if (placements.length !== metadata.holdCount) return null;
+  if (placements.length !== metadata.holdCount) {
+    return null;
+  }
   const geometry = Object.freeze({
     layoutId,
     sizeId,

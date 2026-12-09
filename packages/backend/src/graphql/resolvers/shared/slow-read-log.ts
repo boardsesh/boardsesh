@@ -14,6 +14,8 @@ const SLOW_READ_MS = 1000;
  */
 export function logSlowRead(resolver: string, startedAt: number, fields: Record<string, unknown>): void {
   const durationMs = Math.round(performance.now() - startedAt);
-  if (durationMs < SLOW_READ_MS) return;
+  if (durationMs < SLOW_READ_MS) {
+    return;
+  }
   logger.warn(`[${resolver}] slow read`, { ...fields, durationMs });
 }

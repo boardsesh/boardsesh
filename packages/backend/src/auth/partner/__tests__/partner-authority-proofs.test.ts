@@ -112,7 +112,9 @@ describe('proof (a): the provider runs on users read-only', () => {
         () => context.adapter.consumeOne({ model, where }),
         () => context.adapter.incrementOne({ model, where, increment: {}, set: { name: 'written' } }),
       ];
-      for (const attempt of attempts) await expect(attempt()).rejects.toBeInstanceOf(PartnerIdentityWriteError);
+      for (const attempt of attempts) {
+        await expect(attempt()).rejects.toBeInstanceOf(PartnerIdentityWriteError);
+      }
     });
 
     it('refuses the internal adapter paths that would create a first-party account or session', async () => {

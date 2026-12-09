@@ -11,7 +11,9 @@ export async function clearExpiredCncComputations(database: DbInstance): Promise
     .where(lt(cncComputations.expiresAt, cutoff))
     .orderBy(asc(cncComputations.expiresAt))
     .limit(100);
-  if (expired.length === 0) return 0;
+  if (expired.length === 0) {
+    return 0;
+  }
   const removed = await database
     .delete(cncComputations)
     .where(

@@ -11,7 +11,9 @@ export type SprayDraftPurpose = 'initial' | 'hold-edit' | 'reset';
 
 /** Compare the stored numeric geometry, refusing malformed or unknown shapes. */
 export function sameSprayGeometry(first: unknown, second: unknown): boolean {
-  if (first == null || second == null) return first == null && second == null;
+  if (first == null || second == null) {
+    return first == null && second == null;
+  }
   if (typeof first === 'number' && typeof second === 'number') {
     return Number.isFinite(first) && first === second;
   }
@@ -45,7 +47,9 @@ function validMapping(photo: SprayVersionPhoto): boolean {
 
 /** Reusing the exact published photo and mapping edits holds; every other photo needs reset review. */
 export function classifySprayDraft(draft: SprayVersionPhoto, published: SprayVersionPhoto | null): SprayDraftPurpose {
-  if (!published) return 'initial';
+  if (!published) {
+    return 'initial';
+  }
   return draft.photoIdentity != null &&
     draft.photoIdentity.length > 0 &&
     draft.photoIdentity === published.photoIdentity &&

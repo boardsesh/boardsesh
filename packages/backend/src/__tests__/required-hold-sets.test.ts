@@ -105,7 +105,9 @@ describe('additive required hold sets contract', () => {
   const schema = buildSchema(typeDefs.join('\n'));
   it.each(['Climb', 'SimilarClimb', 'ClimbInput'])('exposes a nullable integer list on %s', (typeName) => {
     const schemaType = schema.getType(typeName);
-    if (!isObjectType(schemaType) && !isInputObjectType(schemaType)) throw new Error(`Missing ${typeName}`);
+    if (!isObjectType(schemaType) && !isInputObjectType(schemaType)) {
+      throw new Error(`Missing ${typeName}`);
+    }
     expect(schemaType.getFields().requiredSetIds?.type.toString()).toBe('[Int!]');
   });
 });

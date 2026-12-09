@@ -29,17 +29,27 @@ const ANGLE = /@\s*(\d{1,2})(?!\d)\s*(?:°|deg|degrees)?/i;
 
 function detectBoard(caption: string): 'kilter' | 'tension' | null {
   const lower = caption.toLowerCase();
-  if (/tension\s*board|tensionboard|tensionclimbing/.test(lower)) return 'tension';
-  if (/kilter\s*board|kilterboard|kiltergrips/.test(lower)) return 'kilter';
+  if (/tension\s*board|tensionboard|tensionclimbing/.test(lower)) {
+    return 'tension';
+  }
+  if (/kilter\s*board|kilterboard|kiltergrips/.test(lower)) {
+    return 'kilter';
+  }
   return null;
 }
 
 export function parseInstagramBetaCaption(caption: string | null | undefined): ParsedBetaCaption | null {
-  if (!caption) return null;
+  if (!caption) {
+    return null;
+  }
   const nameMatch = QUOTED_NAME.exec(caption);
-  if (!nameMatch) return null;
+  if (!nameMatch) {
+    return null;
+  }
   const climbName = nameMatch[1].trim();
-  if (!climbName) return null;
+  if (!climbName) {
+    return null;
+  }
 
   // Detect angle + board only in the text AFTER the quoted name. The canonical
   // caption is `"name" @ angle° on the X Board`, so the trailing region is the

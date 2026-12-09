@@ -17,7 +17,9 @@ export type InferredPrivacy = {
  * notes and roster); the ticks inside follow their author either way.
  */
 export function intersectInferredPrivacy(policies: readonly InferredPrivacy[]): InferredPrivacy {
-  if (policies.length === 1) return policies[0];
+  if (policies.length === 1) {
+    return policies[0];
+  }
   const acceptsFollowers = (policy: InferredPrivacy) =>
     policy.audience !== 'only_me' &&
     (policy.audience === 'public' || policy.audience === 'followers' || policy.inheritFollowers);
@@ -33,9 +35,11 @@ export function intersectInferredPrivacy(policies: readonly InferredPrivacy[]): 
   const candidates = new Set(policies.flatMap((policy) => [...policy.grants.keys()]));
   const grants = new Map<string, GrantStatus>();
   for (const userId of candidates) {
-    if (policies.some((policy) => policy.grants.get(userId) === 'revoked')) grants.set(userId, 'revoked');
-    else if (policies.every((policy) => policy.audience === 'public' || policy.grants.get(userId) === 'approved'))
+    if (policies.some((policy) => policy.grants.get(userId) === 'revoked')) {
+      grants.set(userId, 'revoked');
+    } else if (policies.every((policy) => policy.audience === 'public' || policy.grants.get(userId) === 'approved')) {
       grants.set(userId, 'approved');
+    }
   }
   return { audience, inheritFollowers: false, grants };
 }
@@ -44,7 +48,9 @@ export async function loadInferredPrivacy(
   tx: ReconciliationTransaction,
   sessionIds: string[],
 ): Promise<Map<string, InferredPrivacy>> {
-  if (!sessionIds.length) return new Map();
+  if (!sessionIds.length) {
+    return new Map();
+  }
   const sessions = await tx
     .select({ id: schema.boardSessions.id, isPublic: schema.boardSessions.isPublic })
     .from(schema.boardSessions)
@@ -79,17 +85,22 @@ export async function loadInferredPrivacy(
         ] as const,
     ),
   );
-  for (const policy of policies)
+  for (const policy of policies) {
     result.set(policy.resourceId, {
       audience: policy.audience,
       inheritFollowers: policy.inheritFollowers,
       grants: new Map(),
     });
+  }
   const explicitPolicies = new Set(policies.map((policy) => policy.resourceId));
-  for (const participant of participants)
-    if (!explicitPolicies.has(participant.sessionId))
+  for (const participant of participants) {
+    if (!explicitPolicies.has(participant.sessionId)) {
       result.get(participant.sessionId)?.grants.set(participant.userId, 'approved');
-  for (const grant of grants) result.get(grant.resourceId)?.grants.set(grant.userId, grant.status);
+    }
+  }
+  for (const grant of grants) {
+    result.get(grant.resourceId)?.grants.set(grant.userId, grant.status);
+  }
   return result;
 }
 
@@ -119,7 +130,11 @@ export async function writeInferredPrivacy(
     .from(schema.resourceGrants)
     .where(and(eq(schema.resourceGrants.kind, 'session'), eq(schema.resourceGrants.resourceId, sessionId)));
   const grants = new Map(privacy.grants);
-  for (const grant of existing) if (!grants.has(grant.userId)) grants.set(grant.userId, 'revoked');
+  for (const grant of existing) {
+    if (!grants.has(grant.userId)) {
+      grants.set(grant.userId, 'revoked');
+    }
+  }
   for (const [grantee, status] of grants) {
     await tx
       .insert(schema.resourceGrants)

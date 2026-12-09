@@ -162,7 +162,9 @@ function parseWithShippedV1Validator(value: unknown): unknown | null {
     isDecimalString(candidate.watermarkSyncSeq) &&
     isInteger(candidate.rowCount);
   const isEntry = (candidate: unknown): boolean => {
-    if (!isRecord(candidate)) return false;
+    if (!isRecord(candidate)) {
+      return false;
+    }
     if (
       typeof candidate.boardType !== 'string' ||
       !isInteger(candidate.layoutId) ||
@@ -176,15 +178,27 @@ function parseWithShippedV1Validator(value: unknown): unknown | null {
       return false;
     }
     const tables = candidate.tables;
-    if (!isRecord(tables)) return false;
+    if (!isRecord(tables)) {
+      return false;
+    }
     return ['board_climbs', 'board_climb_stats'].every((tableName) => isTableStats(tables[tableName]));
   };
 
-  if (!isRecord(value)) return null;
-  if (value.formatVersion !== 1) return null;
-  if (!isIso(value.generatedAt)) return null;
-  if (!Array.isArray(value.entries)) return null;
-  if (!value.entries.every(isEntry)) return null;
+  if (!isRecord(value)) {
+    return null;
+  }
+  if (value.formatVersion !== 1) {
+    return null;
+  }
+  if (!isIso(value.generatedAt)) {
+    return null;
+  }
+  if (!Array.isArray(value.entries)) {
+    return null;
+  }
+  if (!value.entries.every(isEntry)) {
+    return null;
+  }
   return value;
 }
 
@@ -323,12 +337,16 @@ describe('parseSnapshotManifest — artifactShape and the grades decoded size', 
       isIso(candidate.builtAt) &&
       isInteger(candidate.schemaVersion);
     const isShippedGradesArtifact = (candidate: unknown): boolean => {
-      if (!isRecord(candidate) || !hasArtifactFields(candidate)) return false;
+      if (!isRecord(candidate) || !hasArtifactFields(candidate)) {
+        return false;
+      }
       const tables = candidate.tables;
       return isRecord(tables) && isTableStats(tables.board_climb_grades);
     };
     const isShippedEntry = (candidate: unknown): boolean => {
-      if (!isRecord(candidate)) return false;
+      if (!isRecord(candidate)) {
+        return false;
+      }
       if (typeof candidate.boardType !== 'string' || !isInteger(candidate.layoutId) || !hasArtifactFields(candidate)) {
         return false;
       }
@@ -338,7 +356,9 @@ describe('parseSnapshotManifest — artifactShape and the grades decoded size', 
       ) {
         return false;
       }
-      if (candidate.grades !== undefined && !isShippedGradesArtifact(candidate.grades)) return false;
+      if (candidate.grades !== undefined && !isShippedGradesArtifact(candidate.grades)) {
+        return false;
+      }
       const tables = candidate.tables;
       return isRecord(tables) && isTableStats(tables.board_climbs) && isTableStats(tables.board_climb_stats);
     };

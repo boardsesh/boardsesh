@@ -146,7 +146,9 @@ export class PubSubChannel<TEvent> {
 
   getRuntimeStats() {
     let subscribers = 0;
-    for (const callbacks of this.subscribers.values()) subscribers += callbacks.size;
+    for (const callbacks of this.subscribers.values()) {
+      subscribers += callbacks.size;
+    }
     return { channels: this.subscribers.size, subscribers };
   }
 }

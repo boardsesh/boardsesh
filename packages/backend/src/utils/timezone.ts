@@ -9,9 +9,13 @@
  * fail ending a session).
  */
 export function normalizeIanaTimezone(input: unknown): string | null {
-  if (typeof input !== 'string') return null;
+  if (typeof input !== 'string') {
+    return null;
+  }
   const trimmed = input.trim();
-  if (!trimmed || trimmed.length > 64) return null;
+  if (!trimmed || trimmed.length > 64) {
+    return null;
+  }
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: trimmed });
     return trimmed;
@@ -28,9 +32,13 @@ export function normalizeIanaTimezone(input: unknown): string | null {
  * UTC-as-local behavior for sessions recorded before timezones were captured.
  */
 export function utcIsoToLocalWallClock(utcIso: string, timeZone: string | null | undefined): string {
-  if (!timeZone) return utcIso;
+  if (!timeZone) {
+    return utcIso;
+  }
   const instant = new Date(utcIso);
-  if (Number.isNaN(instant.getTime())) return utcIso;
+  if (Number.isNaN(instant.getTime())) {
+    return utcIso;
+  }
   try {
     const formatter = new Intl.DateTimeFormat('en-CA', {
       timeZone,

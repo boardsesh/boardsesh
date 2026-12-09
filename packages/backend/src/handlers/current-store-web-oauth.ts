@@ -23,11 +23,15 @@ import { sendJson } from './http-utils';
 type Environment = Readonly<Record<string, string | undefined>>;
 export function currentStoreWebOAuthConfiguration(environment: Environment = process.env) {
   const mode = parseWebAuthMode(environment.CURRENT_STORE_WEB_OAUTH_MODE);
-  if (mode === 'legacy') return { mode } as const;
+  if (mode === 'legacy') {
+    return { mode } as const;
+  }
   const authority = currentStoreAuthorityConfiguration(environment);
   const rpcSecret = currentStoreRpcSecret(environment);
   const nextAuthSecret = environment.NEXTAUTH_SECRET;
-  if (!nextAuthSecret) throw new Error('Missing web OAuth actor key');
+  if (!nextAuthSecret) {
+    throw new Error('Missing web OAuth actor key');
+  }
   return { mode, authority, rpcSecret, nextAuthSecret } as const;
 }
 
@@ -78,7 +82,9 @@ export async function handleCurrentStoreWebOAuth(
     }
     command = parsed.data;
   } catch {
-    if (!response.destroyed) sendJson(response, 400, { error: 'invalid_request' });
+    if (!response.destroyed) {
+      sendJson(response, 400, { error: 'invalid_request' });
+    }
     return;
   }
   if (!isWebPasswordCommandFresh(Date.parse(command.issuedAt))) {

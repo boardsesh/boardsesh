@@ -46,7 +46,9 @@ export const MIN_AUTHORED_PACE_MS = 300;
 
 /** Clamps an authored pace into the range the "seconds per frame" control offers. */
 export function clampAuthoredPaceMs(paceMs: number): number {
-  if (!Number.isFinite(paceMs)) return DEFAULT_PACE_MS;
+  if (!Number.isFinite(paceMs)) {
+    return DEFAULT_PACE_MS;
+  }
   return Math.round(Math.min(Math.max(paceMs, MIN_AUTHORED_PACE_MS), MAX_PACE_MS));
 }
 
@@ -66,7 +68,9 @@ export function clampAuthoredPaceMs(paceMs: number): number {
  * to the default rather than to a real value.
  */
 export function resolveStoredPaceMs(paceMs: number | null | undefined): number {
-  if (paceMs == null || !Number.isFinite(paceMs) || paceMs <= 0) return DEFAULT_PACE_MS;
+  if (paceMs == null || !Number.isFinite(paceMs) || paceMs <= 0) {
+    return DEFAULT_PACE_MS;
+  }
   return Math.round(paceMs);
 }
 
@@ -78,7 +82,9 @@ export function resolveStoredPaceMs(paceMs: number | null | undefined): number {
  * 24s a frame on one paced at 12s. Every surface displays what this returns.
  */
 export function paceSecondsForSpeed(paceMs: number, speed: number): number {
-  if (!Number.isFinite(paceMs) || !Number.isFinite(speed) || speed <= 0) return DEFAULT_PACE_MS / 1000;
+  if (!Number.isFinite(paceMs) || !Number.isFinite(speed) || speed <= 0) {
+    return DEFAULT_PACE_MS / 1000;
+  }
   return paceMs / speed / 1000;
 }
 
@@ -94,6 +100,8 @@ export function paceSecondsForSpeed(paceMs: number, speed: number): number {
  * timer, so broadcasting an overridden pace would desync the two.
  */
 export function speedForPaceSeconds(paceMs: number, seconds: number): number {
-  if (!Number.isFinite(paceMs) || paceMs <= 0 || !Number.isFinite(seconds) || seconds <= 0) return 1;
+  if (!Number.isFinite(paceMs) || paceMs <= 0 || !Number.isFinite(seconds) || seconds <= 0) {
+    return 1;
+  }
   return paceMs / (seconds * 1000);
 }

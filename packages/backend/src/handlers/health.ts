@@ -23,7 +23,9 @@ const HEALTH_RESPONSE_HEADERS = {
  * without the database. Alert on /health/db instead.
  */
 export async function handleHealthCheck(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   const redisRequired = pubsub.isRedisRequired();
   const redisConnected = pubsub.isRedisConnected();
@@ -88,7 +90,9 @@ export async function handleHealthCheck(req: IncomingMessage, res: ServerRespons
  * `pg_db_role_setting` but not on the app's connections would be no fix at all.
  */
 export async function handleDatabaseHealthCheck(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   const database = await probeDatabase();
   const retries = getDbConnectRetryStats();

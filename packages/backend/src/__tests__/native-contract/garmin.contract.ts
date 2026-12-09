@@ -10,7 +10,9 @@ for (const recording of recordings.garmin) {
   describe(`recorded Garmin source replay: ${recording.name}`, () => {
     it('pins the final G2 checkpoint and preserves an explicit source-only claim', () => {
       expect(recordings.evidence).toBe('git-source-only; installs and OTA coverage unproven');
-      if (g2) expect(recording.commit).toBe('73e85b88102caeed139f5df8ee0db3517f227cd4');
+      if (g2) {
+        expect(recording.commit).toBe('73e85b88102caeed139f5df8ee0db3517f227cd4');
+      }
       expect(recording.modules['garmin/source/views/PairingView.mc']).toBeDefined();
       expect(recording.modules['garmin/source/views/LoadingView.mc']).toBeDefined();
     });
@@ -85,8 +87,11 @@ for (const recording of recordings.garmin) {
           expect(effects.includes('cleared')).toBe(definitive);
           expect(effects.includes('ticks-cleared')).toBe(definitive);
           expect(effects.includes('auth-lost')).toBe(definitive);
-          if (status === 200) expect(effects).toEqual(['stored', 'retry']);
-          else expect(effects).toContain(`failed:${definitive ? 401 : status}`);
+          if (status === 200) {
+            expect(effects).toEqual(['stored', 'retry']);
+          } else {
+            expect(effects).toContain(`failed:${definitive ? 401 : status}`);
+          }
         } else {
           scope.Communications = { BLE_CONNECTION_UNAVAILABLE: -101, BLE_QUEUE_FULL: -102 };
           scope.BsRefreshPolicy = {

@@ -108,7 +108,9 @@ export const sessionSubscriptions = {
           roomManager.getSessionById(sessionId),
           readRestCadenceSeed(sessionId),
         ]);
-        if (!(await canAccessResource('session', sessionId, ctx.userId))) return;
+        if (!(await canAccessResource('session', sessionId, ctx.userId))) {
+          return;
+        }
         const protocolIds = new Map(
           users.map((user) => [user.id, user.userId ? sessionParticipantId(sessionId, user.userId) : user.id]),
         );
@@ -136,7 +138,9 @@ export const sessionSubscriptions = {
         }
 
         for (let result = await eagerIterator.next(); !result.done; result = await eagerIterator.next()) {
-          if (!(await canAccessResource('session', sessionId, ctx.userId))) return;
+          if (!(await canAccessResource('session', sessionId, ctx.userId))) {
+            return;
+          }
           const event = result.value;
           if (event.__typename === 'UserJoined' || event.__typename === 'UserPresenceChanged') {
             protocolIds.set(
@@ -193,7 +197,9 @@ export const sessionSubscriptions = {
             for (const user of roster) {
               yield { sessionUpdates: { __typename: 'UserPresenceChanged' as const, user } };
             }
-            if (!pathUnchanged) yield { sessionUpdates: { ...pathEvent, boardPath } };
+            if (!pathUnchanged) {
+              yield { sessionUpdates: { ...pathEvent, boardPath } };
+            }
             yield { sessionUpdates: { __typename: 'SessionRosterSnapshot' as const, users: roster, boardPath } };
           } else if (event.__typename === 'SessionRestCadenceChanged') {
             // serverNow is stamped by the DELIVERING instance at the moment it
@@ -201,7 +207,9 @@ export const sessionSubscriptions = {
             yield { sessionUpdates: { ...event, serverNow: String(Date.now()) } };
           } else if (event.__typename === 'SessionStatsUpdated') {
             const visibleStats = await buildSessionStatsUpdatedEvent(sessionId, ctx);
-            if (visibleStats) yield { sessionUpdates: visibleStats };
+            if (visibleStats) {
+              yield { sessionUpdates: visibleStats };
+            }
           } else {
             yield { sessionUpdates: result.value };
           }

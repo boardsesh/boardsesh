@@ -41,7 +41,9 @@ export function isOfflineMigrationsPath(path: string): boolean {
  * keeps its copy) do not count.
  */
 export function hasOfflineMigrationAck(body: string | null | undefined): boolean {
-  if (!body) return false;
+  if (!body) {
+    return false;
+  }
   return linesOutsideFences(body).some((line) => {
     const item = line.trim().replace(LIST_MARKER, '');
     return TICKED_BOX.test(item) && NAMES_PREVIOUS_STABLE.test(item) && SAYS_CAN_READ.test(item);
@@ -56,8 +58,12 @@ export function findOfflineMigrationProblem(
   body: string | null | undefined,
   changedPaths: readonly string[],
 ): string | null {
-  if (!changedPaths.some(isOfflineMigrationsPath)) return null;
-  if (hasOfflineMigrationAck(body)) return null;
+  if (!changedPaths.some(isOfflineMigrationsPath)) {
+    return null;
+  }
+  if (hasOfflineMigrationAck(body)) {
+    return null;
+  }
   return (
     `This PR changes ${OFFLINE_MIGRATIONS_PATH}. Older app JS can land on a phone this migration already ran on ` +
     '(a reverted canary update, or a climber leaving early updates), so the previous stable bundle must still be ' +

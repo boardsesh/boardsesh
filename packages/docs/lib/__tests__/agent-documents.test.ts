@@ -9,9 +9,12 @@ import { agentHeaders, agentPageUrl, guideFromDocument } from '../agent-headers'
 
 describe('agent document compatibility', () => {
   it('recognizes exactly the five public Markdown guide names', () => {
-    for (const slug of GUIDE_SLUGS) expect(guideFromDocument(`${slug}.md`)).toBe(slug);
-    for (const document of ['auth', 'apps.md', '../auth.md', 'auth.md?lang=de', 'AUTH.md'])
+    for (const slug of GUIDE_SLUGS) {
+      expect(guideFromDocument(`${slug}.md`)).toBe(slug);
+    }
+    for (const document of ['auth', 'apps.md', '../auth.md', 'auth.md?lang=de', 'AUTH.md']) {
       expect(guideFromDocument(document)).toBeUndefined();
+    }
   });
 
   it('links every guide to its built Markdown twin in either Fumadocs index mode', () => {

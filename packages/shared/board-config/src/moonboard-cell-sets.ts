@@ -29,11 +29,15 @@ export function moonBoardCellSet(layoutId: number, holdId: number): number | und
  */
 export function requiredSetIdsForMoonBoard(layoutId: number, frames: string): number[] {
   const cells = MOONBOARD_CELL_SETS[layoutId];
-  if (!cells) return [];
+  if (!cells) {
+    return [];
+  }
   const setIds = new Set<number>();
   for (const holdId of parseHoldIdsFromFrames(frames)) {
     const setId = cells[holdId];
-    if (setId !== undefined) setIds.add(setId);
+    if (setId !== undefined) {
+      setIds.add(setId);
+    }
   }
   return [...setIds].sort((a, b) => a - b);
 }

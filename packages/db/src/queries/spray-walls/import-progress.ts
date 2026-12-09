@@ -49,7 +49,9 @@ export function rankSprayDetectionQueue(jobs: SprayQueueSnapshotJob[], now: Date
       (neighbor) =>
         neighbor && neighbor.priority === job.priority && neighbor.createdOn.getTime() === job.createdOn.getTime(),
     );
-    if (!isTied) positions.set(job.id, { queuePosition: activeCount + index + 1, retryAt: null });
+    if (!isTied) {
+      positions.set(job.id, { queuePosition: activeCount + index + 1, retryAt: null });
+    }
   });
   return positions;
 }
@@ -89,7 +91,9 @@ export async function readSprayWallImportProgress(
   database: DbInstance,
   wallUuids: string[],
 ): Promise<SprayWallImportProgress[]> {
-  if (wallUuids.length === 0) return [];
+  if (wallUuids.length === 0) {
+    return [];
+  }
   const resetSource = alias(sprayWalls, 'reset_source_spray_wall');
   const walls = await database
     .select({ wallId: sprayWalls.id, wallUuid: sprayWalls.boardUuid, resetOfWallUuid: resetSource.boardUuid })
@@ -98,7 +102,9 @@ export async function readSprayWallImportProgress(
     .where(
       and(inArray(sprayWalls.boardUuid, wallUuids), isNull(sprayWalls.deletedAt), isNull(sprayWalls.currentVersionId)),
     );
-  if (walls.length === 0) return [];
+  if (walls.length === 0) {
+    return [];
+  }
   const drafts = await database
     .selectDistinctOn([sprayWallVersions.wallId])
     .from(sprayWallVersions)

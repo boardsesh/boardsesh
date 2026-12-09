@@ -138,7 +138,9 @@ describe('durable partner connection notices', () => {
       await reportUndeliveredPartnerConnectionNotices(db);
       const undeliveredLines = linesNamed('[PartnerConnectionNotice] Notices undelivered for over an hour');
       expect(undeliveredLines).toHaveLength(undelivered > 0 ? 1 : 0);
-      if (undelivered > 0) expect(undeliveredLines[0][1].notices).toBe(undelivered);
+      if (undelivered > 0) {
+        expect(undeliveredLines[0][1].notices).toBe(undelivered);
+      }
     } finally {
       errorLine.mockRestore();
       resetPartnerConnectionNoticeAlertForTests();
@@ -349,7 +351,9 @@ describe('durable partner connection notices', () => {
       });
     }
     const others = [];
-    for (let index = 0; index < PARTNER_CONNECTION_NOTICES_PER_RUN - 1; index += 1) others.push(await pendingNotice());
+    for (let index = 0; index < PARTNER_CONNECTION_NOTICES_PER_RUN - 1; index += 1) {
+      others.push(await pendingNotice());
+    }
     const otherClients = (
       await db
         .select({ clientId: partnerConnectionNotices.clientId })

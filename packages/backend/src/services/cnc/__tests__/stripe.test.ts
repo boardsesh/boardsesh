@@ -57,7 +57,9 @@ const savedEnv = new Map<string, string | undefined>();
 beforeEach(() => {
   vi.clearAllMocks();
   resetStripeClientForTests();
-  for (const key of ENV_KEYS) savedEnv.set(key, process.env[key]);
+  for (const key of ENV_KEYS) {
+    savedEnv.set(key, process.env[key]);
+  }
   process.env.STRIPE_SECRET_KEY = 'sk_test_fake';
   process.env.STRIPE_WEBHOOK_SECRET = 'whsec_fake';
   process.env.STRIPE_PRICE_CNC_PERSONAL = 'price_personal_123';
@@ -66,8 +68,11 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const [key, value] of savedEnv) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
   }
   resetStripeClientForTests();
 });

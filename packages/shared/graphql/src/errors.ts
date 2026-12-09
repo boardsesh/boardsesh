@@ -14,9 +14,13 @@ type GraphqlErrorLike = {
 };
 
 function getGraphqlErrors(error: unknown): GraphqlErrorLike[] {
-  if (!error || typeof error !== 'object') return [];
+  if (!error || typeof error !== 'object') {
+    return [];
+  }
   const response = (error as { response?: { errors?: GraphqlErrorLike[] } }).response;
-  if (Array.isArray(response?.errors)) return response.errors;
+  if (Array.isArray(response?.errors)) {
+    return response.errors;
+  }
   const graphqlErrors = (error as { graphqlErrors?: GraphqlErrorLike[] }).graphqlErrors;
   return Array.isArray(graphqlErrors) ? graphqlErrors : [];
 }
@@ -63,9 +67,13 @@ export function isDuplicateBoardError(error: unknown): boolean {
  */
 export function readDuplicateBoardError(error: unknown): DuplicateBoardError | null {
   for (const graphqlError of getGraphqlErrors(error)) {
-    if (graphqlError.extensions?.code !== 'BOARD_DUPLICATE_CONFIG') continue;
+    if (graphqlError.extensions?.code !== 'BOARD_DUPLICATE_CONFIG') {
+      continue;
+    }
     const boardUuid = asString(graphqlError.extensions.existingBoardUuid);
-    if (!boardUuid) continue;
+    if (!boardUuid) {
+      continue;
+    }
     return {
       boardUuid,
       boardName: asString(graphqlError.extensions.existingBoardName) ?? '',
@@ -98,14 +106,22 @@ const WALL_MATCH_KINDS = new Set(['EXACT', 'SETS_DIFFER', 'LAYOUT_OR_SIZE_DIFFER
  */
 export function readExistingWallsError(error: unknown): ExistingWallErrorCandidate[] | null {
   for (const graphqlError of getGraphqlErrors(error)) {
-    if (graphqlError.extensions?.code !== 'BOARD_EXISTING_WALLS') continue;
+    if (graphqlError.extensions?.code !== 'BOARD_EXISTING_WALLS') {
+      continue;
+    }
     const rawCandidates = graphqlError.extensions.candidates;
-    if (!Array.isArray(rawCandidates)) return [];
+    if (!Array.isArray(rawCandidates)) {
+      return [];
+    }
     return rawCandidates.flatMap((rawCandidate: unknown): ExistingWallErrorCandidate[] => {
-      if (!rawCandidate || typeof rawCandidate !== 'object') return [];
+      if (!rawCandidate || typeof rawCandidate !== 'object') {
+        return [];
+      }
       const { boardUuid, matchKind } = rawCandidate as { boardUuid?: unknown; matchKind?: unknown };
       const uuid = asString(boardUuid);
-      if (!uuid) return [];
+      if (!uuid) {
+        return [];
+      }
       return [
         {
           boardUuid: uuid,
@@ -126,11 +142,15 @@ function asNullableString(value: unknown): string | null {
 
 /** One `SimilarGym` off an error's extensions, or null when it isn't one. */
 function readSimilarGym(rawGym: unknown): SimilarGym | null {
-  if (!rawGym || typeof rawGym !== 'object') return null;
+  if (!rawGym || typeof rawGym !== 'object') {
+    return null;
+  }
   const candidate = rawGym as Record<string, unknown>;
   const uuid = asString(candidate.uuid);
   const name = asString(candidate.name);
-  if (!uuid || !name) return null;
+  if (!uuid || !name) {
+    return null;
+  }
   return {
     uuid,
     name,
@@ -157,9 +177,13 @@ function readSimilarGym(rawGym: unknown): SimilarGym | null {
  */
 export function readSimilarGymsError(error: unknown): SimilarGym[] | null {
   for (const graphqlError of getGraphqlErrors(error)) {
-    if (graphqlError.extensions?.code !== 'GYM_SIMILAR_EXISTS') continue;
+    if (graphqlError.extensions?.code !== 'GYM_SIMILAR_EXISTS') {
+      continue;
+    }
     const rawCandidates = graphqlError.extensions.candidates;
-    if (!Array.isArray(rawCandidates)) return [];
+    if (!Array.isArray(rawCandidates)) {
+      return [];
+    }
     return rawCandidates.flatMap((rawCandidate: unknown) => {
       const similarGym = readSimilarGym(rawCandidate);
       return similarGym ? [similarGym] : [];
@@ -193,7 +217,9 @@ export function readUnknownBoardConfigError(
   error: unknown,
 ): { field: UnknownBoardConfigField | null; invalidSetIds: number[] } | null {
   for (const graphqlError of getGraphqlErrors(error)) {
-    if (graphqlError.extensions?.code !== 'UNKNOWN_BOARD_CONFIG') continue;
+    if (graphqlError.extensions?.code !== 'UNKNOWN_BOARD_CONFIG') {
+      continue;
+    }
     const { field, invalidSetIds } = graphqlError.extensions;
     return {
       field:

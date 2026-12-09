@@ -31,7 +31,9 @@ const ARG_SEPARATOR = '--';
 export function parseMoonBoardHardwareArgs(args: string[]): { apply: boolean } {
   const meaningfulArgs = args.filter((argument) => argument !== ARG_SEPARATOR);
   const unknownArgument = meaningfulArgs.find((argument) => argument !== APPLY_FLAG);
-  if (unknownArgument) throw new Error(`Unknown argument: ${unknownArgument}`);
+  if (unknownArgument) {
+    throw new Error(`Unknown argument: ${unknownArgument}`);
+  }
   return { apply: meaningfulArgs.includes(APPLY_FLAG) };
 }
 
@@ -87,7 +89,9 @@ function reportUnmappedUses(unmappedUses: MoonBoardHardwareUse[]): void {
 }
 
 function assertState(problems: string[], phase: string): void {
-  if (problems.length === 0) return;
+  if (problems.length === 0) {
+    return;
+  }
   const preview = problems
     .slice(0, 20)
     .map((problem) => `  - ${problem}`)

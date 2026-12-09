@@ -175,10 +175,14 @@ export function foldSprayWallHealth(
   const secondClimberWalls = new Set<number>();
   for (const row of rows.ticks) {
     ticksLogged += row.logged;
-    if (row.status !== 'attempt') ticksSends += row.logged;
+    if (row.status !== 'attempt') {
+      ticksSends += row.logged;
+    }
     climbers.add(row.userId);
     const wall = row.boardId === null ? undefined : wallById.get(row.boardId);
-    if (!wall) continue;
+    if (!wall) {
+      continue;
+    }
     activeWalls.add(wall.id);
     if (row.userId !== wall.ownerId) {
       ticksNonOwner += row.logged;
@@ -192,15 +196,21 @@ export function foldSprayWallHealth(
   for (const row of rows.lit) {
     litEvents += row.litEvents;
     litClimbs += row.litClimbs;
-    if (!wallById.has(row.boardId)) continue;
+    if (!wallById.has(row.boardId)) {
+      continue;
+    }
     litWalls.add(row.boardId);
     activeWalls.add(row.boardId);
   }
   for (const row of rows.litUsers) {
-    if (row.userId === null) continue;
+    if (row.userId === null) {
+      continue;
+    }
     climbers.add(row.userId);
     const wall = wallById.get(row.boardId);
-    if (wall && row.userId !== wall.ownerId) secondClimberWalls.add(wall.id);
+    if (wall && row.userId !== wall.ownerId) {
+      secondClimberWalls.add(wall.id);
+    }
   }
 
   let climbsLive = 0;
@@ -210,7 +220,9 @@ export function foldSprayWallHealth(
   // count, so a deleted wall's climbs leave the stock with it.
   const liveLayouts = new Set(rows.walls.map((wall) => wall.layoutId));
   for (const row of rows.climbs) {
-    if (!liveLayouts.has(row.layoutId)) continue;
+    if (!liveLayouts.has(row.layoutId)) {
+      continue;
+    }
     climbsLive += row.climbs;
     climbsCreated += row.created;
     climbsDegraded += row.degraded;
@@ -221,10 +233,16 @@ export function foldSprayWallHealth(
   let wallsPublic = 0;
   let holdsAlive = 0;
   for (const wall of rows.walls) {
-    if (wall.createdAt >= window.start && wall.createdAt < window.end) wallsCreated += 1;
-    if (wall.gymId !== null) wallsGym += 1;
+    if (wall.createdAt >= window.start && wall.createdAt < window.end) {
+      wallsCreated += 1;
+    }
+    if (wall.gymId !== null) {
+      wallsGym += 1;
+    }
     // An admin-hidden wall reads private: it is still stock, just not public.
-    if (wall.isPublic && wall.hiddenAt === null) wallsPublic += 1;
+    if (wall.isPublic && wall.hiddenAt === null) {
+      wallsPublic += 1;
+    }
     holdsAlive += wall.holdCount;
   }
 

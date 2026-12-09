@@ -414,8 +414,9 @@ describe('completed partner sessions', () => {
       'private-queue-id',
       guestTick,
       session.id,
-    ])
+    ]) {
       expect(JSON.stringify(result)).not.toContain(forbidden);
+    }
     expect(result?.workout?.plannedBlocks[0]).not.toHaveProperty('externalRef');
   });
 

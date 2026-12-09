@@ -106,8 +106,12 @@ const GYM_NAMED_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 function truncateCommentBody(commentBody: string | null): string | undefined {
-  if (!commentBody) return undefined;
-  if (commentBody.length > 100) return commentBody.slice(0, 100) + '...';
+  if (!commentBody) {
+    return undefined;
+  }
+  if (commentBody.length > 100) {
+    return commentBody.slice(0, 100) + '...';
+  }
   return commentBody;
 }
 
@@ -363,7 +367,9 @@ export const socialNotificationQueries = {
     const tickEntityIds: string[] = [];
     const boardEntityIds: string[] = [];
     for (const group of groups) {
-      if (!group.entityId) continue;
+      if (!group.entityId) {
+        continue;
+      }
       if (group.type === 'new_climbs_synced' || climbTypes.includes(group.type)) {
         climbEntityIds.push(group.entityId);
       } else if (proposalTypes.includes(group.type)) {
@@ -376,13 +382,20 @@ export const socialNotificationQueries = {
         // A vote on a comment names the COMMENT; the thread it lives in is the
         // comment's own entity, one hop away. Every other thread type already
         // names the commented-on entity.
-        if (group.entityType === 'comment') commentEntityIds.push(group.entityId);
-        else if (group.entityType === 'tick') tickEntityIds.push(group.entityId);
+        if (group.entityType === 'comment') {
+          commentEntityIds.push(group.entityId);
+        } else if (group.entityType === 'tick') {
+          tickEntityIds.push(group.entityId);
+        }
         // The owner rows name the item, so the client can word them ("on your
         // climb {{climb}}", "on your gym {{gym}}") and draw the climb.
-        else if (group.type === 'comment_on_climb') climbEntityIds.push(group.entityId);
-        else if (group.type === 'comment_on_gym') gymEntityIds.push(group.entityId);
-        else if (group.type === 'comment_on_board') boardEntityIds.push(group.entityId);
+        else if (group.type === 'comment_on_climb') {
+          climbEntityIds.push(group.entityId);
+        } else if (group.type === 'comment_on_gym') {
+          gymEntityIds.push(group.entityId);
+        } else if (group.type === 'comment_on_board') {
+          boardEntityIds.push(group.entityId);
+        }
       }
     }
 
@@ -401,7 +414,9 @@ export const socialNotificationQueries = {
         .where(inArray(dbSchema.comments.uuid, commentEntityIds));
       for (const row of commentRows) {
         commentThreadMap.set(row.uuid, { entityType: row.entityType, entityId: row.entityId });
-        if (row.entityType === 'tick') tickEntityIds.push(row.entityId);
+        if (row.entityType === 'tick') {
+          tickEntityIds.push(row.entityId);
+        }
       }
     }
 
@@ -508,7 +523,9 @@ export const socialNotificationQueries = {
 
     // Enrich groups using map lookups (no DB calls)
     for (const group of groups) {
-      if (!group.entityId) continue;
+      if (!group.entityId) {
+        continue;
+      }
 
       if (GYM_NAMED_TYPES.has(group.type)) {
         group.gymName = gymNameMap.get(group.entityId) ?? undefined;
@@ -550,7 +567,9 @@ export const socialNotificationQueries = {
           group.boardType = proposal.boardType;
           const climb = climbMap.get(proposal.climbUuid);
           group.climbName = climb?.name ?? undefined;
-          if (climb) applyClimbBoardFields(group, climb);
+          if (climb) {
+            applyClimbBoardFields(group, climb);
+          }
         }
       } else if (threadTypes.includes(group.type)) {
         const thread =
@@ -559,7 +578,9 @@ export const socialNotificationQueries = {
             : group.entityType
               ? { entityType: group.entityType, entityId: group.entityId }
               : undefined;
-        if (!thread) continue;
+        if (!thread) {
+          continue;
+        }
 
         group.threadEntityType = thread.entityType;
         group.threadEntityId = thread.entityId;
@@ -574,7 +595,9 @@ export const socialNotificationQueries = {
         }
         if (group.type === 'comment_on_climb') {
           const climb = climbMap.get(group.entityId);
-          if (!climb) continue;
+          if (!climb) {
+            continue;
+          }
           group.climbUuid = group.entityId;
           group.climbName = climb.name ?? undefined;
           group.boardType = climb.boardType;
@@ -584,14 +607,20 @@ export const socialNotificationQueries = {
 
         // An ascent's thread carries the climb it was logged on, which is what
         // lets these rows draw board art like a climb row does.
-        if (thread.entityType !== 'tick') continue;
+        if (thread.entityType !== 'tick') {
+          continue;
+        }
         const tick = tickClimbMap.get(thread.entityId);
-        if (!tick) continue;
+        if (!tick) {
+          continue;
+        }
         group.climbUuid = tick.climbUuid;
         group.boardType = tick.boardType;
         const climb = climbMap.get(tick.climbUuid);
         group.climbName = climb?.name ?? undefined;
-        if (climb) applyClimbBoardFields(group, climb);
+        if (climb) {
+          applyClimbBoardFields(group, climb);
+        }
       }
     }
 
@@ -687,7 +716,9 @@ export const socialNotificationQueries = {
       .offset(offset);
 
     const actorIds = actorRows.map((row) => row.actorId);
-    if (actorIds.length === 0) return { users: [], totalCount, hasMore: false };
+    if (actorIds.length === 0) {
+      return { users: [], totalCount, hasMore: false };
+    }
 
     const [identityRows, enrichments] = await Promise.all([
       db
@@ -709,7 +740,9 @@ export const socialNotificationQueries = {
     // is the point, and a join comes back in whatever order Postgres likes.
     const users = actorIds.flatMap((actorId) => {
       const identity = identities.get(actorId);
-      if (!identity) return [];
+      if (!identity) {
+        return [];
+      }
       const enrichment = enrichments.get(actorId);
       return [
         {
@@ -826,7 +859,9 @@ export const socialNotificationSubscriptions = {
             ),
           )
           .limit(1);
-        if (!visible) continue;
+        if (!visible) {
+          continue;
+        }
         yield { notificationReceived: event };
       }
     }),

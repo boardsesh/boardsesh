@@ -82,7 +82,9 @@ async function fixture() {
     issuedAt: Date.now(),
     payload: { email },
   });
-  if (reply.outcome !== 'accepted' || !reply.mailPlan) throw new Error('Missing owned recovery fixture');
+  if (reply.outcome !== 'accepted' || !reply.mailPlan) {
+    throw new Error('Missing owned recovery fixture');
+  }
   return { userId, presentedTokenHash, recoveryToken: reply.mailPlan.token };
 }
 

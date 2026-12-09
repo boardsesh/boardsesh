@@ -55,14 +55,18 @@ async function simulatedDisconnect(): Promise<void> {
       sockets.push(this);
       // This immediate precedes the driver's buffered startup write. Closing
       // must reset its timer as well as cancel it, or reconnect never flushes.
-      if (scenario === 'startup' && this.socketNumber === 1) setImmediate(() => this.destroy());
+      if (scenario === 'startup' && this.socketNumber === 1) {
+        setImmediate(() => this.destroy());
+      }
     }
 
     override _read(): void {}
 
     private respond(frames: Buffer[]): void {
       setImmediate(() => {
-        if (!this.destroyed && !this.closing) this.push(Buffer.concat(frames));
+        if (!this.destroyed && !this.closing) {
+          this.push(Buffer.concat(frames));
+        }
       });
     }
 
@@ -93,8 +97,12 @@ async function simulatedDisconnect(): Promise<void> {
         );
         return [];
       }
-      if (statement.startsWith('begin')) this.transactionState = 'T';
-      if (statement === 'commit' || statement === 'rollback') this.transactionState = 'I';
+      if (statement.startsWith('begin')) {
+        this.transactionState = 'T';
+      }
+      if (statement === 'commit' || statement === 'rollback') {
+        this.transactionState = 'I';
+      }
       const command = statement.startsWith('select') ? 'SELECT 1' : statement.trim().toUpperCase();
       return [...(scenario?.startsWith('row-') ? answerRowFrames() : []), frame('C', Buffer.from(`${command}\0`))];
     }
@@ -133,7 +141,9 @@ async function simulatedDisconnect(): Promise<void> {
           assert.fail(`Unexpected protocol frame: ${type}`);
         }
       }
-      if (responses.length) this.respond(responses);
+      if (responses.length) {
+        this.respond(responses);
+      }
       callback();
     }
   }
@@ -192,7 +202,9 @@ async function simulatedDisconnect(): Promise<void> {
       await new Promise<void>((resolve) => setImmediate(resolve));
     }
 
-    for (let index = 0; index < 3; index++) await pool.unsafe(`select recovered_${index}`);
+    for (let index = 0; index < 3; index++) {
+      await pool.unsafe(`select recovered_${index}`);
+    }
     if (scenario === 'delayed') {
       resumeTransaction.resolve();
       await delayedStatementSettled.promise;
@@ -205,14 +217,18 @@ async function simulatedDisconnect(): Promise<void> {
     assert.ok(
       !statements.some(({ socket, statement }) => socket > 1 && /disconnect|pipelined|queued|stale/.test(statement)),
     );
-    if (scenario !== 'startup') assert.ok(!statements.some(({ statement }) => statement === 'rollback'));
+    if (scenario !== 'startup') {
+      assert.ok(!statements.some(({ statement }) => statement === 'rollback'));
+    }
     for (let index = 0; index < 3; index++) {
       assert.equal(statements.filter(({ statement }) => statement === `select recovered_${index}`).length, 1);
     }
   } finally {
     resumeTransaction.resolve();
     await pool.end({ timeout: 0 });
-    for (const socket of sockets) socket.destroy();
+    for (const socket of sockets) {
+      socket.destroy();
+    }
   }
 }
 
@@ -256,6 +272,9 @@ async function realDisconnect(): Promise<void> {
   }
 }
 
-if (scenario === 'live') await realDisconnect();
-else await simulatedDisconnect();
+if (scenario === 'live') {
+  await realDisconnect();
+} else {
+  await simulatedDisconnect();
+}
 process.stdout.write('disconnect recovery verified\n');

@@ -67,7 +67,9 @@ let pendingPairOwner: string | null = USER_ID;
 const redisGetMock = vi.fn(async () => pendingPairOwner);
 const redisCompareDeleteMock = vi.fn(
   async (_script: string, _keyCount: number, _key: string, expectedOwner: string) => {
-    if (pendingPairOwner !== expectedOwner) return null;
+    if (pendingPairOwner !== expectedOwner) {
+      return null;
+    }
     const owner = pendingPairOwner;
     pendingPairOwner = null;
     return owner;
@@ -106,7 +108,9 @@ function makeRequest(opts: { method: string; body?: unknown; authHeader?: string
   emitter.method = opts.method;
   emitter.url = '/api/watch/pair';
   emitter.headers = {};
-  if (opts.authHeader) emitter.headers.authorization = opts.authHeader;
+  if (opts.authHeader) {
+    emitter.headers.authorization = opts.authHeader;
+  }
   emitter.socket = { remoteAddress: '127.0.0.1' };
   emitter.destroy = vi.fn();
   setImmediate(() => {
@@ -125,10 +129,14 @@ function makeResponse() {
     headers: {},
     writeHead(status: number, headers?: Record<string, unknown>) {
       this.statusCode = status;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body?: string) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name: string, value: unknown) {
       this.headers[name] = value;

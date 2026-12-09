@@ -27,7 +27,9 @@ export async function resetClimbStatsPublisherForTests(): Promise<void> {
   if (process.env.NODE_ENV !== 'test') {
     throw new Error('Climb stats publisher reset is available only in tests');
   }
-  for (const timer of pending.values()) clearTimeout(timer);
+  for (const timer of pending.values()) {
+    clearTimeout(timer);
+  }
   pending.clear();
   await Promise.allSettled(inFlight);
 }

@@ -6,7 +6,9 @@ export async function ensureProfile(
   generateId: () => string = defaultGenerateId,
 ): Promise<PartyProfile> {
   const existing = await storage.get();
-  if (existing !== null) return existing;
+  if (existing !== null) {
+    return existing;
+  }
   const created: PartyProfile = { id: generateId() };
   await storage.set(created);
   return created;

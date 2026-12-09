@@ -134,6 +134,8 @@ async function produceLogbookWebhookPage(database: Database): Promise<boolean> {
 
 export async function produceLogbookWebhookEvents(database: Database = db): Promise<void> {
   for (let page = 0; page < 10; page++) {
-    if (!(await produceLogbookWebhookPage(database))) break;
+    if (!(await produceLogbookWebhookPage(database))) {
+      break;
+    }
   }
 }

@@ -25,10 +25,16 @@ export function normalizeReportNote(note: string | null | undefined): string | n
  */
 export function reportNoteProblem(reason: string, note: string | null | undefined): ReportNoteProblem | null {
   const normalized = normalizeReportNote(note);
-  if (normalized !== null && normalized.length > REPORT_NOTE_MAX_LENGTH) return 'too_long';
+  if (normalized !== null && normalized.length > REPORT_NOTE_MAX_LENGTH) {
+    return 'too_long';
+  }
   if (reason === 'other') {
-    if (normalized === null) return 'required';
-    if (normalized.length < OTHER_REASON_NOTE_MIN_LENGTH) return 'too_short';
+    if (normalized === null) {
+      return 'required';
+    }
+    if (normalized.length < OTHER_REASON_NOTE_MIN_LENGTH) {
+      return 'too_short';
+    }
   }
   return null;
 }

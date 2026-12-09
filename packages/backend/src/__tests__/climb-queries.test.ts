@@ -1573,7 +1573,9 @@ describe('Climb Query Functions', () => {
       for (let page = 0; page < 10; page += 1) {
         const result = await searchClimbs(woodsAt30, { ...searchParams, page, pageSize: 2 }, userId);
         collected.push(...result.climbs.map((climb) => climb.uuid));
-        if (!result.hasMore) return collected;
+        if (!result.hasMore) {
+          return collected;
+        }
       }
       throw new Error('hasMore never cleared');
     }

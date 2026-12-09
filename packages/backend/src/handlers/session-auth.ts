@@ -26,10 +26,14 @@ export async function authenticateSessionRequest(req: IncomingMessage): Promise<
   }
   try {
     const auth = await validateToken(token);
-    if (!auth) return { ok: false, status: 401, error: 'Unauthorized' };
+    if (!auth) {
+      return { ok: false, status: 401, error: 'Unauthorized' };
+    }
     return { ok: true, userId: auth.userId };
   } catch (error) {
-    if (!isAuthAdmissionUnavailable(error)) throw error;
+    if (!isAuthAdmissionUnavailable(error)) {
+      throw error;
+    }
     return { ok: false, status: 503, error: 'Authentication is temporarily unavailable' };
   }
 }

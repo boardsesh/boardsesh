@@ -20,7 +20,9 @@ type ManifestBoardInput = Pick<
 
 /** Validate the complete set before generating any asset or accepting a partial deployment. */
 export function validateControllerGymBoards(boards: ManifestBoardInput[]) {
-  if (boards.length < 1 || boards.length > 3) throw new Error('Controller gyms must contain one to three boards');
+  if (boards.length < 1 || boards.length > 3) {
+    throw new Error('Controller gyms must contain one to three boards');
+  }
   const serials = new Set<string>();
   const configs = new Set<string>();
   return [...boards]
@@ -34,8 +36,9 @@ export function validateControllerGymBoards(boards: ManifestBoardInput[]) {
         setIds: board.setIds,
       });
       const configKey = `${config.boardName}/${config.layoutId}/${config.sizeId}/${config.setIds}`;
-      if (serials.has(serialNumber) || configs.has(configKey))
+      if (serials.has(serialNumber) || configs.has(configKey)) {
         throw new Error('Controller gym has duplicate serials or configurations');
+      }
       serials.add(serialNumber);
       configs.add(configKey);
       const advertisedName =
@@ -44,8 +47,9 @@ export function validateControllerGymBoards(boards: ManifestBoardInput[]) {
           : `${config.boardName === 'kilter' ? 'Kilter' : 'Tension'} Board#${serialNumber}@3`;
       // A legacy advertisement/scan-response is 31 bytes including the two-byte
       // AD length/type prefix for its complete local name.
-      if (Buffer.byteLength(advertisedName) > 29)
+      if (Buffer.byteLength(advertisedName) > 29) {
         throw new Error('Controller serial is too long for its Bluetooth advertisement');
+      }
       return {
         uuid: board.uuid,
         name: board.name,
@@ -75,12 +79,15 @@ export const controllerGymQueries = {
       .from(esp32Controllers)
       .where(and(eq(esp32Controllers.id, controllerId), eq(esp32Controllers.apiKey, controllerApiKey)))
       .limit(1);
-    if (!controller?.userId)
+    if (!controller?.userId) {
       throw new GraphQLError('Registered controller owner required', { extensions: { code: 'FORBIDDEN' } });
+    }
     const gym = z.string().uuid().safeParse(reference).success
       ? await resolveCanonicalGymByUuid(reference)
       : await resolveCanonicalGymBySlug(reference);
-    if (!gym?.slug) throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
+    if (!gym?.slug) {
+      throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
+    }
     try {
       await requireGymOwnerOrAdmin(gym.uuid, controller.userId);
     } catch (error) {

@@ -28,7 +28,9 @@ export function backgroundJobReconciler(database: DbInstance) {
       )
       .orderBy(asc(backgroundJobRuns.id))
       .limit(100);
-    for (const candidate of candidates) await reconcileBackgroundJobRun(database, candidate.id);
+    for (const candidate of candidates) {
+      await reconcileBackgroundJobRun(database, candidate.id);
+    }
     cursor = candidates.length === 100 ? candidates[candidates.length - 1].id : undefined;
     // Keep diagnostic history for 30 days; never purge active or retryable work.
     const expired = await database
@@ -42,7 +44,7 @@ export function backgroundJobReconciler(database: DbInstance) {
       )
       .orderBy(asc(backgroundJobRuns.finishedAt))
       .limit(100);
-    for (const run of expired)
+    for (const run of expired) {
       await database
         .delete(backgroundJobRuns)
         .where(
@@ -51,6 +53,7 @@ export function backgroundJobReconciler(database: DbInstance) {
             inArray(backgroundJobRuns.status, ['succeeded', 'failed', 'cancelled']),
           ),
         );
+    }
     // Provider sync control rows still pointing at a finished or purged run: a
     // worker that died mid-sync leaves its lease and pending run behind, and
     // "Sync now" would otherwise coalesce onto a dead run. Bounded like the

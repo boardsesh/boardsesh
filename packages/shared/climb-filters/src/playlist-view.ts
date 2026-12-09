@@ -80,7 +80,9 @@ function playlistFiltersOnly(state: PlaylistClimbViewState): PlaylistClimbViewSt
 }
 
 function playlistBoardFiltersOnly(boardFilters: ClimbBoardFilterState | undefined): ClimbBoardFilterState | undefined {
-  if (!boardFilters) return undefined;
+  if (!boardFilters) {
+    return undefined;
+  }
   const { setterId: _setterIdPlaylistsIgnore, ...playlistBoardFilters } = boardFilters;
   return playlistBoardFilters;
 }
@@ -94,10 +96,16 @@ export function hasActivePlaylistFilters(
   boardFilters?: ClimbBoardFilterState,
   name?: string,
 ): boolean {
-  if (state.onlyActiveBoard) return true;
-  if (name != null && name.trim().length > 0) return true;
+  if (state.onlyActiveBoard) {
+    return true;
+  }
+  if (name != null && name.trim().length > 0) {
+    return true;
+  }
   const playlistBoardFilters = playlistBoardFiltersOnly(boardFilters);
-  if (playlistBoardFilters && hasActiveBoardFilters(playlistBoardFilters)) return true;
+  if (playlistBoardFilters && hasActiveBoardFilters(playlistBoardFilters)) {
+    return true;
+  }
   return hasActiveClimbFilters(playlistFiltersOnly(state), DEFAULT_PLAYLIST_VIEW_STATE);
 }
 
@@ -111,8 +119,12 @@ export function hasActivePlaylistView(
   boardFilters?: ClimbBoardFilterState,
   name?: string,
 ): boolean {
-  if (state.sortBy !== DEFAULT_PLAYLIST_VIEW_STATE.sortBy) return true;
-  if (state.sortOrder !== DEFAULT_PLAYLIST_VIEW_STATE.sortOrder) return true;
+  if (state.sortBy !== DEFAULT_PLAYLIST_VIEW_STATE.sortBy) {
+    return true;
+  }
+  if (state.sortOrder !== DEFAULT_PLAYLIST_VIEW_STATE.sortOrder) {
+    return true;
+  }
   return hasActivePlaylistFilters(state, boardFilters, name);
 }
 
@@ -183,7 +195,9 @@ export function withoutPlaylistActiveBoardOnlyFilters(
 ): { filters: ClimbFilterState; boardFilters: ClimbBoardFilterState } {
   const filtersSet = ACTIVE_BOARD_ONLY_STATE_FIELDS.some((field) => filters[field] !== undefined);
   const boardSet = ACTIVE_BOARD_ONLY_BOARD_FIELDS.some((field) => boardFilters[field] != null);
-  if (!filtersSet && !boardSet) return { filters, boardFilters };
+  if (!filtersSet && !boardSet) {
+    return { filters, boardFilters };
+  }
   const {
     hideAttempted: _hideAttempted,
     hideCompleted: _hideCompleted,
@@ -230,7 +244,9 @@ export function toPlaylistClimbViewInput(
   state: PlaylistClimbViewState,
   options: PlaylistViewInputOptions = {},
 ): PlaylistClimbViewInput | undefined {
-  if (!hasActivePlaylistView(state, options.boardFilters, options.name)) return undefined;
+  if (!hasActivePlaylistView(state, options.boardFilters, options.name)) {
+    return undefined;
+  }
 
   const sortsByDifficulty = state.sortBy === 'difficulty';
   const { boulders, routes, ...sharedFields } = toSharedClimbFilterInputFields(state, {
@@ -249,8 +265,12 @@ export function toPlaylistClimbViewInput(
   // Both climb types is a fresh playlist's default, so it is omitted rather than
   // sent as an explicit pair: one climb type alone is the only real filter.
   if (boulders !== routes) {
-    if (boulders) view.boulders = true;
-    if (routes) view.routes = true;
+    if (boulders) {
+      view.boulders = true;
+    }
+    if (routes) {
+      view.routes = true;
+    }
   }
   // Same rule as the Climbs list (`withSearchGradeSource` in the mobile app): the
   // source only matters to a grade band or a difficulty sort.
@@ -258,14 +278,20 @@ export function toPlaylistClimbViewInput(
     view.gradeSource = 'BOARDSESH';
   }
   const boardFilters = options.boardFilters;
-  if (boardFilters?.onlyBenchmarks) view.onlyBenchmarks = true;
+  if (boardFilters?.onlyBenchmarks) {
+    view.onlyBenchmarks = true;
+  }
   if (boardFilters?.holdsFilter && Object.keys(boardFilters.holdsFilter).length > 0) {
     view.holdsFilter = boardFilters.holdsFilter;
   }
   if (boardFilters?.zoneBox != null) {
     view.zoneBox = boardFilters.zoneBox;
-    if (boardFilters.zoneMode) view.zoneMode = boardFilters.zoneMode;
+    if (boardFilters.zoneMode) {
+      view.zoneMode = boardFilters.zoneMode;
+    }
   }
-  if (state.onlyActiveBoard) view.onlyActiveBoard = true;
+  if (state.onlyActiveBoard) {
+    view.onlyActiveBoard = true;
+  }
   return view;
 }

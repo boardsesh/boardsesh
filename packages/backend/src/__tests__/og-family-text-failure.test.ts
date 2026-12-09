@@ -8,7 +8,9 @@ vi.mock('@boardsesh/board-render/og-family', async (importOriginal) => {
   return {
     ...actual,
     renderOgFamilyTextLayers: async (content: OgFamilyCardContent) => {
-      if (textFailure.enabled) throw new Error('text: invalid markup in text');
+      if (textFailure.enabled) {
+        throw new Error('text: invalid markup in text');
+      }
       return actual.renderOgFamilyTextLayers(content);
     },
   };

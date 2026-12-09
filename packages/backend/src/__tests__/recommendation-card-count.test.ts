@@ -142,7 +142,9 @@ describe('countRecommendationCardClimbs', () => {
 
   it('keys AT_LEVEL on the resolved grade band', async () => {
     state.rowsFor = (renderedSql) => {
-      if (isGradeBand(renderedSql)) return [{ board_type: 'kilter', max_difficulty: 20 }];
+      if (isGradeBand(renderedSql)) {
+        return [{ board_type: 'kilter', max_difficulty: 20 }];
+      }
       return isOverlap(renderedSql) ? [{ count: 1 }] : [{ count: 50 }];
     };
 

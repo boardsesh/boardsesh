@@ -63,7 +63,9 @@ async function closeResources() {
       failures.push(new Error('Owned delegation resource cleanup failed'));
     }
   }
-  if (failures.length) throw new AggregateError(failures, 'Owned delegation teardown failed');
+  if (failures.length) {
+    throw new AggregateError(failures, 'Owned delegation teardown failed');
+  }
 }
 function identity(): ConfiguredIdentity {
   const subject = randomUUID();
@@ -78,7 +80,9 @@ async function fixture(
     discardSuccessfulCompoundResponse?: boolean;
   } = {},
 ) {
-  if (!pool) throw new Error('Missing restricted writer pool');
+  if (!pool) {
+    throw new Error('Missing restricted writer pool');
+  }
   const nextAuthSecret = randomBytes(32).toString('base64url');
   const compound = await startAppRouterCompound({ database: drizzle(pool), authority, nextAuthSecret });
   let stopping: Promise<void> | undefined;
@@ -210,7 +214,9 @@ describe('actual App Router providers with explicitly fixture-only compound dele
         failures.push(new Error('Owned delegate role cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned delegate teardown failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned delegate teardown failed');
+    }
   });
 
   it.each<ConfiguredProvider>(['google', 'apple'])(
@@ -221,7 +227,9 @@ describe('actual App Router providers with explicitly fixture-only compound dele
       const result = await current.browser.complete(provider, profile);
       expect(result.response.status).toBe(302);
       expect(result.response.location).toBe(`${current.harness.origin}/signed-in`);
-      if (provider === 'apple') expect(result.handoff.status).toBe(303);
+      if (provider === 'apple') {
+        expect(result.handoff.status).toBe(303);
+      }
       const owner = (await db.select().from(users))[0];
       expect(Boolean(owner && owner.email === profile.email && owner.emailVerified === null)).toBe(true);
       expect(
@@ -280,10 +288,13 @@ describe('actual App Router providers with explicitly fixture-only compound dele
       current.browser.cookies.set('__Secure-next-auth.session-token', source.cookie);
       const authorization = await current.browser.start('google');
       const callback = await current.harness.authorize(authorization, profile);
-      if (change === 'revoked') await current.compound.revokeSource(source.sourceProof);
-      else {
+      if (change === 'revoked') {
+        await current.compound.revokeSource(source.sourceProof);
+      } else {
         let changedOwner = owner;
-        if (change === 'different-user') changedOwner = await seedOwner(identity(), 'apple');
+        if (change === 'different-user') {
+          changedOwner = await seedOwner(identity(), 'apple');
+        }
         const replacement = await current.compound.issueSource(changedOwner, null);
         current.browser.cookies.set('__Secure-next-auth.session-token', replacement.cookie);
       }
@@ -306,7 +317,9 @@ describe('actual App Router providers with explicitly fixture-only compound dele
       const first = await current.harness.authorize(authorization, profile);
       const second = await current.harness.authorize(authorization, profile);
       const sibling = new RouteExportBrowser(current.harness);
-      for (const [name, content] of current.browser.cookies) sibling.cookies.set(name, content);
+      for (const [name, content] of current.browser.cookies) {
+        sibling.cookies.set(name, content);
+      }
       const responses = await Promise.all([current.browser.request(first.url), sibling.request(second.url)]);
       expect(responses.map((response) => response.status).sort((first, second) => first - second)).toEqual([302, 503]);
       expect((await db.select().from(users)).length).toBe(1);
@@ -394,7 +407,9 @@ describe('actual App Router providers with explicitly fixture-only compound dele
             kind: mutation === 'reset' ? 'password-reset' : 'account-deletion',
             domains: ['first-party', 'partner'],
           });
-          if (mutation === 'deletion') await transaction.delete(users).where(eq(users.id, owner));
+          if (mutation === 'deletion') {
+            await transaction.delete(users).where(eq(users.id, owner));
+          }
         });
       } finally {
         await current.harness.call('resume-encode');

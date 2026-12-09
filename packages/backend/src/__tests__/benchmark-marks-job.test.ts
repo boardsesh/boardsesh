@@ -152,7 +152,9 @@ describe('refreshBenchmarkMarks', () => {
   });
 
   it('seeds a first run from history: first snapshot is baseline, later is dated, unsnapshotted is now', async () => {
-    for (const name of ['in-first', 'later', 'this-week', 'nan-today']) await insertClimb(SEEDED, name);
+    for (const name of ['in-first', 'later', 'this-week', 'nan-today']) {
+      await insertClimb(SEEDED, name);
+    }
     await setStats(SEEDED, 'in-first', 'real');
     await setStats(SEEDED, 'later', 'real');
     await setStats(SEEDED, 'this-week', 'real');
@@ -175,7 +177,9 @@ describe('refreshBenchmarkMarks', () => {
   });
 
   it('dates a seeded mark from its own angle only, never from other angles of the climb', async () => {
-    for (const name of ['in-first', 'later']) await insertClimb(SEEDED, name);
+    for (const name of ['in-first', 'later']) {
+      await insertClimb(SEEDED, name);
+    }
     await setStats(SEEDED, 'in-first', 'real');
     await setStats(SEEDED, 'later', 'real');
     await setStats(SEEDED, 'later', 'zero', 45);
@@ -200,7 +204,9 @@ describe('refreshBenchmarkMarks', () => {
   });
 
   it('dates new marks, clears gone ones, relists without re-dating, and re-runs to no change', async () => {
-    for (const name of ['kept', 'dropped', 'added']) await insertClimb(PLAIN, name);
+    for (const name of ['kept', 'dropped', 'added']) {
+      await insertClimb(PLAIN, name);
+    }
     await setStats(PLAIN, 'kept', 'real');
     await setStats(PLAIN, 'dropped', 'real');
     await setStats(PLAIN, 'added', 'zero');
@@ -235,7 +241,9 @@ describe('refreshBenchmarkMarks', () => {
   });
 
   it('moves a mark to its canonical climb through board_climb_aliases, keeping its date', async () => {
-    for (const name of ['kept', 'duplicate', 'canonical', 'fresh']) await insertClimb(PLAIN, name);
+    for (const name of ['kept', 'duplicate', 'canonical', 'fresh']) {
+      await insertClimb(PLAIN, name);
+    }
     await setStats(PLAIN, 'kept', 'real');
     await setStats(PLAIN, 'duplicate', 'real');
     await run(PLAIN, FIRST_RUN);
@@ -280,7 +288,9 @@ describe('refreshBenchmarkMarks', () => {
         isListed: true,
       })),
     );
-    for (const name of flood) await setStats(PLAIN, name, 'real');
+    for (const name of flood) {
+      await setStats(PLAIN, name, 'real');
+    }
 
     const [result] = await run(PLAIN, SECOND_RUN, recordingLog);
     expect(result.breakerTrips).toEqual([

@@ -61,7 +61,9 @@ vi.mock('../db/client', async () => {
                 : readable.climbs;
             return Object.assign(Promise.resolve(rows), {
               limit: async (count?: number) => {
-                if (table === boardSessions) return rows;
+                if (table === boardSessions) {
+                  return rows;
+                }
                 const lookup = readable.nextLookup ?? rows;
                 readable.nextLookup = null;
                 return lookup.slice(0, count);

@@ -17,7 +17,9 @@ export function __resetDeviceTokenStateForTests(): void {
 
 function secretOrNull(environment: Environment): string | null {
   const read = readDeviceTokenSecret(environment);
-  if ('secret' in read) return read.secret;
+  if ('secret' in read) {
+    return read.secret;
+  }
   if (read.problem === 'invalid' && !invalidSecretLogged) {
     invalidSecretLogged = true;
     // Names the variable, never its value.
@@ -37,7 +39,9 @@ export async function mintNativeDeviceToken(
 ): Promise<string | undefined> {
   try {
     const secret = secretOrNull(environment);
-    if (secret === null) return undefined;
+    if (secret === null) {
+      return undefined;
+    }
     return (await mintDeviceToken({ userId, secret })).token;
   } catch {
     logger.warn('[DeviceToken] Mint skipped', { code: 'DEVICE_TOKEN_MINT_FAILED' });
@@ -72,6 +76,8 @@ export async function verifyPresentedDeviceToken(
   environment: Environment = process.env,
 ): Promise<DeviceTokenClaims | null> {
   const secret = secretOrNull(environment);
-  if (secret === null) return null;
+  if (secret === null) {
+    return null;
+  }
   return verifyDeviceToken(token, { userId, secret });
 }

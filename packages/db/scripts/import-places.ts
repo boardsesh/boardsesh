@@ -38,7 +38,9 @@ async function main() {
     }
     const sources: (typeof placeImports.$inferInsert)['sources'] = [];
     const contents = new Map<string, string>();
-    if (!sourceDir) downloadDir = await mkdtemp(path.join(tmpdir(), 'boardsesh-places-'));
+    if (!sourceDir) {
+      downloadDir = await mkdtemp(path.join(tmpdir(), 'boardsesh-places-'));
+    }
     for (const name of ['cities500.txt', 'countryInfo.txt', 'admin1CodesASCII.txt']) {
       if (sourceDir) {
         const sourcePath = path.join(sourceDir, name);
@@ -52,7 +54,9 @@ async function main() {
       } else {
         const remoteName = name === 'cities500.txt' ? 'cities500.zip' : name;
         const response = await fetch(`${SOURCE_URL}${remoteName}`, { signal: AbortSignal.timeout(120_000) });
-        if (!response.ok) throw new Error(`GeoNames ${remoteName}: HTTP ${response.status}`);
+        if (!response.ok) {
+          throw new Error(`GeoNames ${remoteName}: HTTP ${response.status}`);
+        }
         const bytes = Buffer.from(await response.arrayBuffer());
         sources.push({
           name: remoteName,
@@ -65,7 +69,9 @@ async function main() {
           // Only extract the known member, never arbitrary archive paths.
           await promisify(execFile)('unzip', ['-q', archivePath, name, '-d', downloadDir!]);
           contents.set(name, await readFile(path.join(downloadDir!, name), 'utf8'));
-        } else contents.set(name, bytes.toString('utf8'));
+        } else {
+          contents.set(name, bytes.toString('utf8'));
+        }
       }
     }
     const rows = parsePlacesSource(
@@ -77,7 +83,9 @@ async function main() {
     console.info(`Imported ${rows.length} GeoNames places. Existing places and gyms were retained.`);
   } finally {
     await close();
-    if (downloadDir) await rm(downloadDir, { recursive: true, force: true });
+    if (downloadDir) {
+      await rm(downloadDir, { recursive: true, force: true });
+    }
   }
 }
 

@@ -81,7 +81,9 @@ export function summarizeActiveHolds(boardName: BoardName, frames: string): Acti
   const holds = hasLabels ? onMoonBoardGrid(snapshot) : snapshot;
   const countsByRole: Record<ActiveHoldRole, number> = { STARTING: 0, HAND: 0, FINISH: 0, FOOT: 0 };
   for (const hold of Object.values(holds)) {
-    if (isActiveHoldRole(hold.state)) countsByRole[hold.state] += 1;
+    if (isActiveHoldRole(hold.state)) {
+      countsByRole[hold.state] += 1;
+    }
   }
   const labelsByRole = hasLabels ? moonBoardLabelsByRole(holds) : null;
   const groups = ACTIVE_HOLD_ROLES.filter((role) => countsByRole[role] > 0).map((role) => ({

@@ -18,7 +18,9 @@ const REMOVED = [
 function backendSourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : backendSourceFiles(path);
+    if (entry.isDirectory()) {
+      return entry.name === '__tests__' ? [] : backendSourceFiles(path);
+    }
     return entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts') ? [path] : [];
   });
 }

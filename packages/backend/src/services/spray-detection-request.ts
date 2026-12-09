@@ -80,7 +80,9 @@ export async function requestSprayDetection(
     )
     .limit(1);
   const version = source?.version;
-  if (!version?.photoKey || !version.photoWidth || !version.photoHeight) return { kind: 'invalid-draft' };
+  if (!version?.photoKey || !version.photoWidth || !version.photoHeight) {
+    return { kind: 'invalid-draft' };
+  }
   const [previous] = await transaction
     .select()
     .from(sprayWallDetections)
@@ -103,11 +105,15 @@ export async function requestSprayDetection(
           gt(sprayWallDetections.createdAt, new Date(Date.now() - 3_600_000)),
         ),
       );
-    if ((budget?.requests ?? 0) >= SPRAY_DETECTION_HOURLY_LIMIT) return { kind: 'rate-limited' };
+    if ((budget?.requests ?? 0) >= SPRAY_DETECTION_HOURLY_LIMIT) {
+      return { kind: 'rate-limited' };
+    }
   }
   const id = randomUUID();
   const jobId = await boss.send(SPRAY_DETECTION_QUEUE, { detectionId: id }, { db: enqueueOn(transaction) });
-  if (!jobId) throw new Error('Recognition job could not be queued');
+  if (!jobId) {
+    throw new Error('Recognition job could not be queued');
+  }
   const [created] = await transaction
     .insert(sprayWallDetections)
     .values({

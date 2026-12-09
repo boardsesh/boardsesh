@@ -40,7 +40,9 @@ describe('mapQueueEventToAction', () => {
           : { __typename: eventType, currentItem: current, currentChangedBy },
       );
       expect(result.kind).toBe('dispatch');
-      if (result.kind !== 'dispatch') throw new Error('Expected a dispatch');
+      if (result.kind !== 'dispatch') {
+        throw new Error('Expected a dispatch');
+      }
       const reduced = queueReducer(initialState({}), result.action);
       expect(reduced.currentChangedBy).toBe(currentChangedBy ?? null);
       expect(reduced.currentClimbQueueItem?.addedByUser?.id).toBe('author');
@@ -55,7 +57,9 @@ describe('mapQueueEventToAction', () => {
     };
     const result = mapQueueEventToAction(event);
     expect(result.kind).toBe('dispatch');
-    if (result.kind !== 'dispatch') return;
+    if (result.kind !== 'dispatch') {
+      return;
+    }
     expect(result.action.type).toBe('INITIAL_QUEUE_DATA');
     expect(result.action).toMatchObject({
       type: 'INITIAL_QUEUE_DATA',
@@ -68,7 +72,9 @@ describe('mapQueueEventToAction', () => {
     const event: SyncQueueEvent = { __typename: 'QueueItemAdded', addedItem: item, position: 2 };
     const result = mapQueueEventToAction(event);
     expect(result.kind).toBe('dispatch');
-    if (result.kind !== 'dispatch') return;
+    if (result.kind !== 'dispatch') {
+      return;
+    }
     expect(result.action.type).toBe('DELTA_ADD_QUEUE_ITEM');
     expect(result.action).toMatchObject({ payload: { item, position: 2 } });
     expect(result.item).toBe(item);
@@ -79,7 +85,9 @@ describe('mapQueueEventToAction', () => {
     const event: SyncQueueEvent = { __typename: 'QueueItemAdded', item };
     const result = mapQueueEventToAction(event);
     expect(result.kind).toBe('dispatch');
-    if (result.kind !== 'dispatch') return;
+    if (result.kind !== 'dispatch') {
+      return;
+    }
     expect(result.action).toMatchObject({
       type: 'DELTA_ADD_QUEUE_ITEM',
       payload: { item, position: undefined },
@@ -90,7 +98,9 @@ describe('mapQueueEventToAction', () => {
     const event: SyncQueueEvent = { __typename: 'QueueItemAdded' };
     const result = mapQueueEventToAction(event);
     expect(result.kind).toBe('ignore');
-    if (result.kind !== 'ignore') return;
+    if (result.kind !== 'ignore') {
+      return;
+    }
     expect(result.reason).toMatch(/no item/);
   });
 
@@ -98,7 +108,9 @@ describe('mapQueueEventToAction', () => {
     const event: SyncQueueEvent = { __typename: 'QueueItemRemoved', uuid: 'removed-uuid' };
     const result = mapQueueEventToAction(event);
     expect(result.kind).toBe('dispatch');
-    if (result.kind !== 'dispatch') return;
+    if (result.kind !== 'dispatch') {
+      return;
+    }
     expect(result.action).toEqual({
       type: 'DELTA_REMOVE_QUEUE_ITEM',
       payload: { uuid: 'removed-uuid' },
@@ -114,7 +126,9 @@ describe('mapQueueEventToAction', () => {
     };
     const result = mapQueueEventToAction(event);
     expect(result.kind).toBe('dispatch');
-    if (result.kind !== 'dispatch') return;
+    if (result.kind !== 'dispatch') {
+      return;
+    }
     expect(result.action).toEqual({
       type: 'DELTA_REORDER_QUEUE_ITEM',
       payload: { uuid: 'r', oldIndex: 1, newIndex: 4 },
@@ -132,7 +146,9 @@ describe('mapQueueEventToAction', () => {
       };
       const result = mapQueueEventToAction(event, { myClientId: 'me' });
       expect(result.kind).toBe('dispatch');
-      if (result.kind !== 'dispatch') return;
+      if (result.kind !== 'dispatch') {
+        return;
+      }
       expect(result.action.type).toBe('DELTA_UPDATE_CURRENT_CLIMB');
       expect(result.action).toMatchObject({
         payload: {
@@ -156,7 +172,9 @@ describe('mapQueueEventToAction', () => {
       const event: SyncQueueEvent = { __typename: 'CurrentClimbChanged', item };
       const result = mapQueueEventToAction(event);
       expect(result.kind).toBe('dispatch');
-      if (result.kind !== 'dispatch') return;
+      if (result.kind !== 'dispatch') {
+        return;
+      }
       expect(result.action).toMatchObject({ payload: { item, isServerEvent: true } });
     });
 
@@ -168,7 +186,9 @@ describe('mapQueueEventToAction', () => {
       const event: SyncQueueEvent = { __typename: 'CurrentClimbChanged', currentItem: slimItem };
       const result = mapQueueEventToAction(event);
       expect(result.kind).toBe('dispatch');
-      if (result.kind !== 'dispatch') return;
+      if (result.kind !== 'dispatch') {
+        return;
+      }
       expect(result.action).toMatchObject({ payload: { shouldAddToQueue: true } });
     });
 
@@ -176,7 +196,9 @@ describe('mapQueueEventToAction', () => {
       const event: SyncQueueEvent = { __typename: 'CurrentClimbChanged', currentItem: null };
       const result = mapQueueEventToAction(event);
       expect(result.kind).toBe('dispatch');
-      if (result.kind !== 'dispatch') return;
+      if (result.kind !== 'dispatch') {
+        return;
+      }
       expect(result.action).toMatchObject({ payload: { item: null, shouldAddToQueue: false } });
     });
   });
@@ -189,7 +211,9 @@ describe('mapQueueEventToAction', () => {
     };
     const result = mapQueueEventToAction(event);
     expect(result.kind).toBe('dispatch');
-    if (result.kind !== 'dispatch') return;
+    if (result.kind !== 'dispatch') {
+      return;
+    }
     expect(result.action).toEqual({
       type: 'DELTA_MIRROR_CURRENT_CLIMB',
       payload: { mirrored: true, mirroredUuid: 'mirror-target' },
@@ -200,7 +224,9 @@ describe('mapQueueEventToAction', () => {
     const event: SyncQueueEvent = { __typename: 'ClimbMirrored', mirrored: false };
     const result = mapQueueEventToAction(event);
     expect(result.kind).toBe('dispatch');
-    if (result.kind !== 'dispatch') return;
+    if (result.kind !== 'dispatch') {
+      return;
+    }
     expect(result.action).toMatchObject({ payload: { mirroredUuid: null } });
   });
 });
@@ -226,7 +252,9 @@ describe('issue #2217 — peer takes control (map → reducer end-to-end)', () =
 
     const mapped = mapQueueEventToAction(event, { myClientId: 'me' });
     expect(mapped.kind).toBe('dispatch');
-    if (mapped.kind !== 'dispatch') return;
+    if (mapped.kind !== 'dispatch') {
+      return;
+    }
 
     const next = queueReducer(state, mapped.action);
     expect(next.queue.map((queueItem) => queueItem.uuid)).toEqual(['item-a', 'item-x', 'item-b', 'item-c']);
@@ -262,7 +290,9 @@ describe('createQueueSyncCoordinator', () => {
       clientId: 'peer',
     });
     expect(result.kind).toBe('dispatch');
-    if (result.kind !== 'dispatch') return;
+    if (result.kind !== 'dispatch') {
+      return;
+    }
     expect(result.action).toMatchObject({
       payload: { eventClientId: 'peer', myClientId: 'me' },
     });

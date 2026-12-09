@@ -92,9 +92,15 @@ function createDb(failPhase: 'ratings' | 'circuits' | 'none') {
   const phases: string[] = [];
 
   function phaseOfTable(table: unknown): string | undefined {
-    if (table === boardClimbRatings) return 'ratings';
-    if (table === playlists) return 'circuits';
-    if (table === boardseshTicks) return 'logs';
+    if (table === boardClimbRatings) {
+      return 'ratings';
+    }
+    if (table === playlists) {
+      return 'circuits';
+    }
+    if (table === boardseshTicks) {
+      return 'logs';
+    }
     return undefined;
   }
 
@@ -104,7 +110,9 @@ function createDb(failPhase: 'ratings' | 'circuits' | 'none') {
     let settled = false;
     const observe = (table: unknown) => {
       const phase = phaseOfTable(table);
-      if (!phase || settled) return;
+      if (!phase || settled) {
+        return;
+      }
       settled = true;
       phases.push(failPhase === phase ? `${phase}:threw` : `${phase}:ok`);
       if (failPhase === phase) {

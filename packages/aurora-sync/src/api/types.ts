@@ -105,7 +105,9 @@ export function isAuroraBoardName(boardType: string): boardType is AuroraBoardNa
 
 /** Throwing form of {@link isAuroraBoardName}, for use before any network call. */
 export function assertAuroraBoardName(boardType: string): asserts boardType is AuroraBoardName {
-  if (isAuroraBoardName(boardType)) return;
+  if (isAuroraBoardName(boardType)) {
+    return;
+  }
   throw new Error(`"${boardType}" is not an Aurora board; it has no account to link.`);
 }
 

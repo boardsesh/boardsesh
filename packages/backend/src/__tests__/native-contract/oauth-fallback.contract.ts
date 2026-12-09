@@ -16,14 +16,16 @@ for (const release of recordings.releases) {
             fetch: async (input) => {
               const path = new URL(input instanceof Request ? input.url : input).pathname;
               requests.push(path);
-              if (path === '/auth/native/oauth')
+              if (path === '/auth/native/oauth') {
                 return Response.json({ error: 'Synthetic native refusal' }, { status });
-              if (path === '/auth/native/exchange')
+              }
+              if (path === '/auth/native/exchange') {
                 return Response.json({
                   jwt: 'fixture-access',
                   refreshToken: 'fixture-refresh',
                   expiresAt: '2099-01-01T00:00:00.000Z',
                 });
+              }
               throw new Error(`Unrecorded fallback request ${path}`);
             },
           });
@@ -36,7 +38,9 @@ for (const release of recordings.releases) {
               node.declaration?.type === 'FunctionDeclaration' &&
               node.declaration.id?.name === 'useNativeOAuthSignIn',
           );
-          if (!declaration) throw new Error('Recorded OAuth hook declaration missing');
+          if (!declaration) {
+            throw new Error('Recorded OAuth hook declaration missing');
+          }
           const classifiers = await client.load('packages/mobile/src/lib/native-auth-analytics.ts');
           const hookModule = await client.evaluateFragment(source.slice(declaration.start, declaration.end), {
             ...classifiers,

@@ -37,8 +37,9 @@ export async function lockAppWorkoutSession(transaction: PartnerDatabase, sessio
   await transaction.execute(sql`select pg_advisory_xact_lock(67341003, hashtext(${sessionId}))`);
 }
 export function canonicalWorkoutPlan(spec: CreateWorkout, plan: WorkoutPlan): WorkoutPlan {
-  if (plan.some((block) => block.index >= spec.blocks.length))
+  if (plan.some((block) => block.index >= spec.blocks.length)) {
     throw new AppWorkoutError(422, 'invalid_block', 'Plan index does not name a workout block.');
+  }
   const byIndex = new Map(plan.map((block) => [block.index, block.climbUuids]));
   return spec.blocks.map((_, index) => ({ index, climbUuids: [...new Set(byIndex.get(index) ?? [])].sort() }));
 }
@@ -93,7 +94,7 @@ export function storedWorkoutSpec(spec: CreateWorkout): CreateWorkout {
     const [issue] = cleaned.error.issues;
     throw new AppWorkoutError(422, 'invalid_block', issue.message, undefined, issue.path.join('.') || 'body');
   }
-  if (workoutSpecBytes(cleaned.data) > WORKOUT_SPEC_MAX_BYTES)
+  if (workoutSpecBytes(cleaned.data) > WORKOUT_SPEC_MAX_BYTES) {
     throw new AppWorkoutError(
       422,
       'invalid_block',
@@ -101,6 +102,7 @@ export function storedWorkoutSpec(spec: CreateWorkout): CreateWorkout {
       undefined,
       'body',
     );
+  }
   return cleaned.data;
 }
 
@@ -139,7 +141,9 @@ async function enforceDailyWorkoutLimits(
   now: Date,
 ): Promise<void> {
   const limitsMode = readPartnerApiLimitsMode();
-  if (limitsMode === 'off') return;
+  if (limitsMode === 'off') {
+    return;
+  }
   const [climberDay] = await transaction
     .select({ total: count(), oldest: min(appWorkouts.createdAt) })
     .from(appWorkouts)
@@ -150,21 +154,26 @@ async function enforceDailyWorkoutLimits(
         gt(appWorkouts.createdAt, new Date(now.getTime() - DAY_MS)),
       ),
     );
-  if ((climberDay?.total ?? 0) >= WORKOUTS_PER_CLIMBER_PER_DAY)
+  if ((climberDay?.total ?? 0) >= WORKOUTS_PER_CLIMBER_PER_DAY) {
     throw new AppWorkoutDailyLimit(
       WORKOUTS_PER_CLIMBER_PER_DAY,
       secondsUntilWindowFrees(climberDay?.oldest ?? null, now),
       `This app already created ${WORKOUTS_PER_CLIMBER_PER_DAY} workouts for this climber in the last 24 hours.`,
     );
+  }
   const [appDay] = await transaction
     .select({ total: count(), firstExpiry: min(appWorkoutRequests.expiresAt) })
     .from(appWorkoutRequests)
     .where(and(eq(appWorkoutRequests.clientId, principal.clientId), gt(appWorkoutRequests.expiresAt, now)));
   const createdForApp = appDay?.total ?? 0;
   // The floor needs no policy read; only an app at or past it reads its cap.
-  if (createdForApp < WORKOUTS_PER_APP_PER_DAY) return;
+  if (createdForApp < WORKOUTS_PER_APP_PER_DAY) {
+    return;
+  }
   const appLimit = await appWorkoutsPerDay(transaction, principal.clientId);
-  if (createdForApp < appLimit) return;
+  if (createdForApp < appLimit) {
+    return;
+  }
   if (limitsMode === 'observe') {
     observePartnerLimit(principal.clientId, 'workouts_per_app_per_day', {
       created: createdForApp,
@@ -218,12 +227,16 @@ async function lockPrincipal(
     connection.id !== principal.connectionId ||
     connection.generation !== principal.connectionGeneration ||
     connection.revokedAt
-  )
+  ) {
     throw new AppWorkoutError(401, 'invalid_token', 'The app connection ended.');
+  }
   const current = await findPartnerApiPrincipal(transaction, { accessTokenHash: principal.accessTokenHash, resource });
-  if (!current.principal) throw new AppWorkoutError(401, 'invalid_token', 'The access token is no longer valid.');
-  if (!current.principal.scopes.includes(scope))
+  if (!current.principal) {
+    throw new AppWorkoutError(401, 'invalid_token', 'The access token is no longer valid.');
+  }
+  if (!current.principal.scopes.includes(scope)) {
     throw new AppWorkoutError(403, 'insufficient_scope', `This call needs ${scope}.`);
+  }
 }
 
 async function refreshExpiry(transaction: PartnerDatabase, workout: AppWorkoutRow, now: Date): Promise<AppWorkoutRow> {
@@ -250,7 +263,7 @@ export async function createPartnerWorkout(
     spec.scheduledFor &&
     Date.parse(`${spec.scheduledFor}T00:00:00Z`) >
       Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`) + 90 * DAY_MS
-  )
+  ) {
     throw new AppWorkoutError(
       422,
       'invalid_block',
@@ -258,6 +271,7 @@ export async function createPartnerWorkout(
       undefined,
       'scheduledFor',
     );
+  }
   const bodyHash = createHash('sha256').update(JSON.stringify(spec)).digest('hex');
   return runInPartnerTransaction(database, async (transaction) => {
     await lockPrincipal(transaction, principal, 'workouts:write', resource);
@@ -269,8 +283,9 @@ export async function createPartnerWorkout(
     );
     const [previous] = await transaction.select().from(appWorkoutRequests).where(requestIdentity);
     if (previous && previous.expiresAt > now && previous.connectionGeneration === principal.connectionGeneration) {
-      if (previous.bodyHash !== bodyHash)
+      if (previous.bodyHash !== bodyHash) {
         throw new AppWorkoutError(422, 'idempotency_mismatch', 'This Idempotency-Key was used with another body.');
+      }
       return WorkoutCreatedSchema.parse(previous.response);
     }
     // After the replay, so a key answered before a stricter rule still replays.
@@ -285,13 +300,14 @@ export async function createPartnerWorkout(
           eq(appWorkouts.externalRef, spec.externalRef),
         ),
       );
-    if (duplicate)
+    if (duplicate) {
       throw new AppWorkoutError(
         409,
         'conflict',
         'externalRef already names a workout. Use a new reference for a replacement.',
         presentCreatedWorkout(duplicate),
       );
+    }
     await transaction
       .update(appWorkouts)
       .set({ status: 'expired' })
@@ -313,8 +329,9 @@ export async function createPartnerWorkout(
           inArray(appWorkouts.status, UNFINISHED_WORKOUT_STATUSES),
         ),
       );
-    if ((unfinished?.total ?? 0) >= 20)
+    if ((unfinished?.total ?? 0) >= 20) {
       throw new AppWorkoutError(409, 'workout_limit', 'This climber already has 20 unfinished workouts from this app.');
+    }
     await enforceDailyWorkoutLimits(transaction, principal, now);
     const [created] = await transaction
       .insert(appWorkouts)
@@ -362,12 +379,16 @@ async function readResults(
   transaction: PartnerDatabase,
   workout: AppWorkoutRow,
 ): Promise<{ results?: WorkoutResults; resultsOmitted?: 'too_large' }> {
-  if (workout.status !== 'completed' && workout.status !== 'auto_closed') return {};
+  if (workout.status !== 'completed' && workout.status !== 'auto_closed') {
+    return {};
+  }
   try {
     const results = await buildWorkoutResults(transaction, workout);
     return results ? { results } : {};
   } catch (error) {
-    if (error instanceof WorkoutResultsTooLarge) return { resultsOmitted: 'too_large' };
+    if (error instanceof WorkoutResultsTooLarge) {
+      return { resultsOmitted: 'too_large' };
+    }
     throw error;
   }
 }
@@ -403,7 +424,9 @@ export async function readPartnerWorkout(
           eq(appWorkouts.userId, principal.userId),
         ),
       );
-    if (!workout) throw new AppWorkoutError(404, 'not_found', 'No workout exists for this app and climber.');
+    if (!workout) {
+      throw new AppWorkoutError(404, 'not_found', 'No workout exists for this app and climber.');
+    }
     return presentWorkout(transaction, await refreshExpiry(transaction, workout, new Date()));
   });
 }
@@ -465,8 +488,9 @@ export async function listPartnerWorkouts(
         if (
           workouts.length > 0 &&
           (resultTicks >= WORKOUT_LIST_PAGE_RESULT_TICKS || Date.now() - buildStartedAt >= WORKOUT_LIST_PAGE_RESULT_MS)
-        )
+        ) {
           break;
+        }
         const presented = await presentWorkout(transaction, row);
         workouts.push(presented);
         resultTicks += presented.results?.ticks.length ?? 0;
@@ -502,11 +526,16 @@ export async function cancelPartnerWorkout(
         ),
       )
       .for('update');
-    if (!workout) throw new AppWorkoutError(404, 'not_found', 'No workout exists for this app and climber.');
-    if (workout.status === 'cancelled') return;
+    if (!workout) {
+      throw new AppWorkoutError(404, 'not_found', 'No workout exists for this app and climber.');
+    }
+    if (workout.status === 'cancelled') {
+      return;
+    }
     const current = await refreshExpiry(transaction, workout, new Date());
-    if (current.status !== 'created' && current.status !== 'opened')
+    if (current.status !== 'created' && current.status !== 'opened') {
       throw new AppWorkoutError(409, 'conflict', 'Only an unstarted workout can be cancelled.');
+    }
     // `completed_at` is when an unstarted workout stopped; retention counts from it.
     await transaction
       .update(appWorkouts)
@@ -525,7 +554,9 @@ export async function lockAppWorkoutForUser(
     .select({ clientId: appWorkouts.clientId, userId: appWorkouts.userId })
     .from(appWorkouts)
     .where(eq(appWorkouts.id, id));
-  if (!hint || hint.userId !== userId) throw new AppWorkoutError(404, 'not_found', 'Workout unavailable.');
+  if (!hint || hint.userId !== userId) {
+    throw new AppWorkoutError(404, 'not_found', 'Workout unavailable.');
+  }
   const connection = await lockPartnerConnection(transaction, userId, hint.clientId);
   const [workout] = await transaction
     .select()
@@ -543,8 +574,9 @@ export async function lockAppWorkoutForUser(
     connection.generation !== workout.connectionGeneration ||
     !app ||
     app.disabled === true
-  )
+  ) {
     throw new AppWorkoutError(409, 'conflict', 'The app connection is no longer active.');
+  }
   return refreshExpiry(transaction, workout, new Date());
 }
 
@@ -553,13 +585,17 @@ export async function attachLockedAppWorkout(
   workout: AppWorkoutRow,
   sessionId: string,
 ): Promise<void> {
-  if (workout.status === 'started' && workout.sessionId === sessionId) return;
-  if (workout.status !== 'created' && workout.status !== 'opened')
+  if (workout.status === 'started' && workout.sessionId === sessionId) {
+    return;
+  }
+  if (workout.status !== 'created' && workout.status !== 'opened') {
     throw new AppWorkoutError(409, 'conflict', 'This workout can no longer be started.');
+  }
   const [session] = await transaction.select().from(boardSessions).where(eq(boardSessions.id, sessionId)).for('update');
-  if (!session || session.status === 'ended' || session.origin !== 'explicit')
+  if (!session || session.status === 'ended' || session.origin !== 'explicit') {
     throw new AppWorkoutError(409, 'conflict', 'The session is no longer running.');
-  if (session.isPermanent)
+  }
+  if (session.isPermanent) {
     throw new AppWorkoutError(
       409,
       'conflict',
@@ -568,6 +604,7 @@ export async function attachLockedAppWorkout(
       undefined,
       'APP_WORKOUT_PERMANENT_SESSION',
     );
+  }
   if (session.createdByUserId !== workout.userId) {
     const [member] = await transaction
       .select({ userId: boardSessionParticipants.userId })
@@ -575,14 +612,17 @@ export async function attachLockedAppWorkout(
       .where(
         and(eq(boardSessionParticipants.sessionId, sessionId), eq(boardSessionParticipants.userId, workout.userId)),
       );
-    if (!member) throw new AppWorkoutError(404, 'not_found', 'Session unavailable.');
+    if (!member) {
+      throw new AppWorkoutError(404, 'not_found', 'Session unavailable.');
+    }
   }
   const [existing] = await transaction
     .select({ id: appWorkouts.id })
     .from(appWorkouts)
     .where(and(eq(appWorkouts.sessionId, sessionId), eq(appWorkouts.userId, workout.userId)));
-  if (existing && existing.id !== workout.id)
+  if (existing && existing.id !== workout.id) {
     throw new AppWorkoutError(409, 'conflict', 'This climber already attached a workout to this session.');
+  }
   await transaction
     .update(appWorkouts)
     .set({ status: 'started', sessionId, startedAt: new Date(), openedAt: workout.openedAt ?? new Date() })
@@ -597,16 +637,18 @@ export async function recordAppWorkoutPlan(
 ): Promise<void> {
   const requestedPlan = WorkoutPlanSchema.parse(input);
   const workout = await lockAppWorkoutForUser(transaction, userId, id);
-  if (workout.status !== 'started')
+  if (workout.status !== 'started') {
     throw new AppWorkoutError(409, 'conflict', 'Start the workout before recording its plan.');
+  }
   const spec = CreateWorkoutSchema.parse(workout.spec);
   const plan = canonicalWorkoutPlan(spec, requestedPlan);
   // A retry can resend the snapshot; replacing it later could rewrite attribution.
   if (workout.planSnapshot !== null) {
     if (
       JSON.stringify(canonicalWorkoutPlan(spec, WorkoutPlanSchema.parse(workout.planSnapshot))) !== JSON.stringify(plan)
-    )
+    ) {
       throw new AppWorkoutError(409, 'conflict', 'The started workout already has its plan.');
+    }
     return;
   }
   await transaction.update(appWorkouts).set({ planSnapshot: plan }).where(eq(appWorkouts.id, id));
@@ -630,29 +672,38 @@ export async function recoverAppWorkoutPlan(
         inArray(appWorkouts.status, ['started', 'completed', 'auto_closed']),
       ),
     );
-  if (!candidate) return;
+  if (!candidate) {
+    return;
+  }
   let workout: AppWorkoutRow;
   try {
     workout = await lockAppWorkoutForUser(transaction, userId, candidate.id);
   } catch (error) {
-    if (error instanceof AppWorkoutError) return;
+    if (error instanceof AppWorkoutError) {
+      return;
+    }
     throw error;
   }
-  if (workout.planSnapshot !== null) return;
+  if (workout.planSnapshot !== null) {
+    return;
+  }
   const spec = CreateWorkoutSchema.parse(workout.spec);
   const plan: WorkoutPlan = sessionPlan.stages.flatMap((stage) => {
     const prefix = `${workout.id}:`;
-    if (!stage.id.startsWith(prefix)) return [];
+    if (!stage.id.startsWith(prefix)) {
+      return [];
+    }
     const index = Number(stage.id.slice(prefix.length));
     return Number.isInteger(index) && index >= 0 && index < spec.blocks.length
       ? [{ index, climbUuids: [...new Set(stage.items.map((item) => item.climbUuid))] }]
       : [];
   });
-  if (plan.length > 0)
+  if (plan.length > 0) {
     await transaction
       .update(appWorkouts)
       .set({ planSnapshot: canonicalWorkoutPlan(spec, WorkoutPlanSchema.parse(plan)) })
       .where(eq(appWorkouts.id, workout.id));
+  }
 }
 
 /** Stable fence for first Start and retries before choosing which session fence to take. */
@@ -674,11 +725,15 @@ export async function prepareAppWorkoutSessionStart(
   const sessionId = hint?.status === 'started' && hint.sessionId ? hint.sessionId : proposedSessionId;
   await lockAppWorkoutSession(transaction, sessionId);
   const workout = await lockAppWorkoutForUser(transaction, userId, id);
-  if (workout.status !== 'started') return { workout, existingSession: null };
-  if (!workout.sessionId || workout.sessionId !== sessionId)
+  if (workout.status !== 'started') {
+    return { workout, existingSession: null };
+  }
+  if (!workout.sessionId || workout.sessionId !== sessionId) {
     throw new AppWorkoutError(409, 'conflict', 'The workout session changed. Try again.');
+  }
   const [session] = await transaction.select().from(boardSessions).where(eq(boardSessions.id, sessionId)).for('update');
-  if (!session || session.status !== 'active' || session.origin !== 'explicit' || session.createdByUserId !== userId)
+  if (!session || session.status !== 'active' || session.origin !== 'explicit' || session.createdByUserId !== userId) {
     throw new AppWorkoutError(409, 'conflict', 'The workout is no longer running in a session you started.');
+  }
   return { workout, existingSession: session };
 }

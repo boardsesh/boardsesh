@@ -73,7 +73,9 @@ export const DEFAULT_GRADE_COLOR = '#808080';
  * @returns Hex color string, or undefined if not found
  */
 export function getVGradeColor(vGrade: string | null | undefined): string | undefined {
-  if (!vGrade) return undefined;
+  if (!vGrade) {
+    return undefined;
+  }
   // Strip trailing "+" so "V5+" looks up the same color as "V5"
   const normalized = vGrade.toUpperCase().replace(/\+$/, '');
   return V_GRADE_COLORS[normalized];
@@ -84,7 +86,9 @@ export function getVGradeColor(vGrade: string | null | undefined): string | unde
  * @returns Hex color string, or undefined if not found
  */
 export function getFontGradeColor(fontGrade: string | null | undefined): string | undefined {
-  if (!fontGrade) return undefined;
+  if (!fontGrade) {
+    return undefined;
+  }
   return FONT_GRADE_COLORS[fontGrade.toLowerCase()];
 }
 
@@ -94,7 +98,9 @@ export function getFontGradeColor(fontGrade: string | null | undefined): string 
  * @returns Hex color string, or undefined if no grade found
  */
 export function getGradeColor(difficulty: string | null | undefined): string | undefined {
-  if (!difficulty) return undefined;
+  if (!difficulty) {
+    return undefined;
+  }
 
   // Try to extract V-grade first
   const vGradeMatch = difficulty.match(/V\d+/i);

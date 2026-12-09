@@ -911,7 +911,9 @@ describe('SyncRunner per-user fault isolation', () => {
         'Database error [code=23503 constraint=board_walls_layout_fk table=board_walls]: detail=Key not present',
       );
       const syncSingle = vi.spyOn(runnerPrivates, 'syncSingleCredential').mockImplementation(async (cred) => {
-        if (cred.userId === 'user-B') throw dbError;
+        if (cred.userId === 'user-B') {
+          throw dbError;
+        }
       });
       // recordSyncFailure would open a real DB connection; stub it and assert it
       // fires for the failed credential — the deprecated `all` path must stamp
@@ -1427,7 +1429,9 @@ describe('SyncRunner.runSharedSyncJob (the aurora-shared-sync job)', () => {
       throw new Error('aborted');
     });
     const fence = vi.fn(async (callback: (tx: never) => Promise<unknown>) => {
-      if (shutdown.signal.aborted) throw new Error('attempt fence refused');
+      if (shutdown.signal.aborted) {
+        throw new Error('attempt fence refused');
+      }
       return callback(injectedDb);
     }) as never;
     const runner = new SyncRunner({ db: injectedDb, onLog: () => {} });
@@ -1669,16 +1673,24 @@ describe('the daemon pool honours DB_POOL_MAX', () => {
   const previousPoolMax = process.env.DB_POOL_MAX;
 
   afterEach(() => {
-    if (previousPoolMax === undefined) delete process.env.DB_POOL_MAX;
-    else process.env.DB_POOL_MAX = previousPoolMax;
+    if (previousPoolMax === undefined) {
+      delete process.env.DB_POOL_MAX;
+    } else {
+      process.env.DB_POOL_MAX = previousPoolMax;
+    }
   });
 
   async function poolMaxWith(poolMax: string | undefined): Promise<number> {
-    if (poolMax === undefined) delete process.env.DB_POOL_MAX;
-    else process.env.DB_POOL_MAX = poolMax;
+    if (poolMax === undefined) {
+      delete process.env.DB_POOL_MAX;
+    } else {
+      process.env.DB_POOL_MAX = poolMax;
+    }
     process.env.DATABASE_URL = process.env.DATABASE_URL ?? 'postgres://test:test@localhost:5432/test';
     const { client } = (new SyncRunner() as unknown as PoolPrivates).getClient();
-    if (!client) throw new Error('A runner without an injected database owns its pool');
+    if (!client) {
+      throw new Error('A runner without an injected database owns its pool');
+    }
     try {
       return client.options.max;
     } finally {

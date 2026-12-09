@@ -99,8 +99,12 @@ function listen(server: Server): Promise<number> {
 }
 
 function decodeMessage(message: RawData): string {
-  if (Array.isArray(message)) return Buffer.concat(message).toString('utf8');
-  if (message instanceof ArrayBuffer) return Buffer.from(message).toString('utf8');
+  if (Array.isArray(message)) {
+    return Buffer.concat(message).toString('utf8');
+  }
+  if (message instanceof ArrayBuffer) {
+    return Buffer.from(message).toString('utf8');
+  }
   return message.toString('utf8');
 }
 
@@ -126,7 +130,9 @@ describe('WebSocket anonymous connection cap', () => {
 
   afterAll(async () => {
     clearInterval(pingInterval);
-    for (const client of webSocketServer.clients) client.terminate();
+    for (const client of webSocketServer.clients) {
+      client.terminate();
+    }
     await new Promise<void>((resolve, reject) => webSocketServer.close((error) => (error ? reject(error) : resolve())));
     await new Promise<void>((resolve, reject) => httpServer.close((error) => (error ? reject(error) : resolve())));
   });
@@ -135,7 +141,9 @@ describe('WebSocket anonymous connection cap', () => {
     registerClient.mockClear();
     removeClient.mockClear();
     resetAnonConnectionCapRegistry();
-    for (const key of CAP_ENV_KEYS) delete process.env[key];
+    for (const key of CAP_ENV_KEYS) {
+      delete process.env[key];
+    }
     // The whole suite shares 127.0.0.1 as its TCP peer, so leave the backstop
     // wide unless a test is specifically about it.
     process.env.WS_ANON_CONNECTIONS_PER_SOCKET_PEER = '10000';
@@ -144,11 +152,15 @@ describe('WebSocket anonymous connection cap', () => {
   afterEach(async () => {
     await Promise.all(openSockets.splice(0).map(closeAndWait));
     resetAnonConnectionCapRegistry();
-    for (const key of CAP_ENV_KEYS) delete process.env[key];
+    for (const key of CAP_ENV_KEYS) {
+      delete process.env[key];
+    }
   });
 
   function closeAndWait(socket: WebSocket): Promise<void> {
-    if (socket.readyState === socket.CLOSED) return Promise.resolve();
+    if (socket.readyState === socket.CLOSED) {
+      return Promise.resolve();
+    }
     return new Promise<void>((resolve) => {
       socket.once('close', () => resolve());
       socket.close(1000);
@@ -163,8 +175,11 @@ describe('WebSocket anonymous connection cap', () => {
   async function dropAndAwaitRelease(socket: WebSocket, tierIp: string, terminate = false): Promise<void> {
     await new Promise<void>((resolve) => {
       socket.once('close', () => resolve());
-      if (terminate) socket.terminate();
-      else socket.close(1000);
+      if (terminate) {
+        socket.terminate();
+      } else {
+        socket.close(1000);
+      }
     });
     await vi.waitUntil(() => countAnonConnectionSlots('client-ip', tierIp) === 0, { timeout: 2000, interval: 5 });
   }
@@ -222,7 +237,9 @@ describe('WebSocket anonymous connection cap', () => {
     const rejected = await connect(headers);
 
     expect(rejected.accepted).toBe(false);
-    if (rejected.accepted) return;
+    if (rejected.accepted) {
+      return;
+    }
     // 4429 is in the graphql-ws client fatal list, so a capped client stops
     // rather than retrying ten times through our shared client's shouldRetry.
     expect(rejected.closeCode).toBe(ANON_CAP_CLOSE_CODE);
@@ -383,7 +400,9 @@ describe('WebSocket anonymous connection cap', () => {
     // fresh client-IP buckets, but cannot change its TCP peer.
     const rejected = await connect({ 'cf-connecting-ip': '203.0.113.22' });
     expect(rejected.accepted).toBe(false);
-    if (rejected.accepted) return;
+    if (rejected.accepted) {
+      return;
+    }
     expect(rejected.closeCode).toBe(ANON_CAP_CLOSE_CODE);
   });
 

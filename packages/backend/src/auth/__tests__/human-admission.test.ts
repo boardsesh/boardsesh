@@ -47,7 +47,9 @@ describe('bounded primary-admission read response contract', () => {
     vi.spyOn(performance, 'now').mockImplementation(() => clock);
   });
   afterEach(async () => {
-    for (const finish of finishReads.splice(0)) finish();
+    for (const finish of finishReads.splice(0)) {
+      finish();
+    }
     await Promise.allSettled(outcomes.splice(0));
     await Promise.resolve();
     vi.restoreAllMocks();
@@ -118,11 +120,15 @@ describe('bounded primary-admission read response contract', () => {
     expect(excessRead).not.toHaveBeenCalled();
 
     sources[0].resolve(false);
-    for (let turn = 0; turn < 5; turn++) await Promise.resolve();
+    for (let turn = 0; turn < 5; turn++) {
+      await Promise.resolve();
+    }
     await expect(observed(runAuthAdmissionRead(excessRead))).resolves.toBe(true);
     expect(excessRead).toHaveBeenCalledOnce();
     await expect(observed(runAuthAdmissionRead(excessRead))).resolves.toBe(true);
-    for (const source of sources) source.resolve(false);
+    for (const source of sources) {
+      source.resolve(false);
+    }
   });
 
   it('releases a retained slot after a late rejection without leaking an unhandled error', async () => {
@@ -165,7 +171,9 @@ describe('admission read timing log', () => {
     warn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
   });
   afterEach(async () => {
-    for (const finish of finishReads.splice(0)) finish();
+    for (const finish of finishReads.splice(0)) {
+      finish();
+    }
     await Promise.allSettled(outcomes.splice(0));
     await Promise.resolve();
     vi.restoreAllMocks();
@@ -248,7 +256,9 @@ describe('admission read timing log', () => {
 
   it('logs a refusal when all eight read slots are held', async () => {
     const sources = Array.from({ length: MAX_UNSETTLED_AUTH_ADMISSION_READS }, () => deferred(false));
-    for (const source of sources) observed(runAuthAdmissionRead(() => source.promise));
+    for (const source of sources) {
+      observed(runAuthAdmissionRead(() => source.promise));
+    }
     await Promise.resolve();
     expect(warn).not.toHaveBeenCalled();
 
@@ -262,7 +272,9 @@ describe('admission read timing log', () => {
       executeMs: 0,
       unsettledReads: MAX_UNSETTLED_AUTH_ADMISSION_READS,
     });
-    for (const source of sources) source.resolve(false);
+    for (const source of sources) {
+      source.resolve(false);
+    }
   });
 
   it('keeps a burst of missed deadlines to one line and a totals line', async () => {
@@ -278,6 +290,8 @@ describe('admission read timing log', () => {
     await advance(ADMISSION_READ_LOG_WINDOW_MS);
     expect(warn).toHaveBeenCalledTimes(2);
     expect(warn.mock.calls[1][1]).toMatchObject({ outcome: 'deadline_missed', suppressedReads: 3 });
-    for (const source of sources) source.resolve(false);
+    for (const source of sources) {
+      source.resolve(false);
+    }
   });
 });

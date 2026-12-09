@@ -128,7 +128,9 @@ export const adminBoardMutations = {
     // Reuse the committed row for the mutation response; the joined context
     // lookup must not replace it with a second editor's later write.
     const [context] = await adminBoardSelection().where(eq(dbSchema.userBoards.id, updated.id)).limit(1);
-    if (!context) throw new Error('Board not found');
+    if (!context) {
+      throw new Error('Board not found');
+    }
     return projectAdminBoard({ ...context, board: updated }, ctx.userId!);
   },
 };

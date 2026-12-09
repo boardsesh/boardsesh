@@ -91,13 +91,19 @@ function numeric(value: number | string): number {
 function raterWeight(sample: RaterSampleRow): number {
   const isNative = sample.origin === 'native';
   const isExactDisplayEcho = numeric(sample.difficulty) === Math.round(numeric(sample.display_difficulty));
-  if (isNative) return 1;
+  if (isNative) {
+    return 1;
+  }
   return isExactDisplayEcho ? 0 : STAGE2_SYNCED_NON_ECHO_WEIGHT;
 }
 
 export function raterLocationKey(sample: Pick<RaterSampleRow, 'user_id' | 'gym_id' | 'board_id'>): string {
-  if (sample.gym_id !== null) return `${sample.user_id}:gym:${sample.gym_id}`;
-  if (sample.board_id !== null) return `${sample.user_id}:board:${sample.board_id}`;
+  if (sample.gym_id !== null) {
+    return `${sample.user_id}:gym:${sample.gym_id}`;
+  }
+  if (sample.board_id !== null) {
+    return `${sample.user_id}:board:${sample.board_id}`;
+  }
   return `${sample.user_id}:unknown`;
 }
 
@@ -114,7 +120,9 @@ export function estimateRaterModels(samples: RaterSampleRow[]): Record<string, R
 
   for (const sample of samples) {
     const weight = raterWeight(sample);
-    if (weight <= 0) continue;
+    if (weight <= 0) {
+      continue;
+    }
     const boardType = sample.board_type;
     const locationKey = raterLocationKey(sample);
     const accumulatorKey = `${boardType}\u0000${locationKey}`;
@@ -136,7 +144,9 @@ export function estimateRaterModels(samples: RaterSampleRow[]): Record<string, R
 
   const models: Record<string, RaterModelCoefficient> = {};
   for (const [accumulatorKey, accumulator] of residualsByBoardLocation) {
-    if (accumulator.effectiveN < STAGE2_USER_BIAS_MIN_EFFECTIVE_N) continue;
+    if (accumulator.effectiveN < STAGE2_USER_BIAS_MIN_EFFECTIVE_N) {
+      continue;
+    }
     const [, locationKey] = accumulatorKey.split('\u0000');
     const shrinkage = accumulator.effectiveN / (accumulator.effectiveN + STAGE2_USER_BIAS_PRIOR_WEIGHT);
     const bias = clampBias((accumulator.weightedResidual / accumulator.effectiveN) * shrinkage);
@@ -178,9 +188,13 @@ function biasExcludingTarget(
   coefficient: RaterModelCoefficient['biases'][string] | undefined,
   heldOut: { weightedResidual: number; effectiveN: number } | undefined,
 ): number {
-  if (!coefficient) return 0;
+  if (!coefficient) {
+    return 0;
+  }
   const effectiveN = coefficient.effectiveN - (heldOut?.effectiveN ?? 0);
-  if (effectiveN < STAGE2_USER_BIAS_MIN_EFFECTIVE_N) return 0;
+  if (effectiveN < STAGE2_USER_BIAS_MIN_EFFECTIVE_N) {
+    return 0;
+  }
   const weightedResidual = coefficient.weightedResidual - (heldOut?.weightedResidual ?? 0);
   const shrinkage = effectiveN / (effectiveN + STAGE2_USER_BIAS_PRIOR_WEIGHT);
   return clampBias((weightedResidual / effectiveN) * shrinkage);
@@ -194,7 +208,9 @@ export function buildRaterEvidence(
   const heldOutByEvidenceLocation = new Map<string, { weightedResidual: number; effectiveN: number }>();
   for (const sample of biasTrainingSamples) {
     const weight = raterWeight(sample);
-    if (weight <= 0) continue;
+    if (weight <= 0) {
+      continue;
+    }
     const leaveoutKey = stage2LeaveoutKey(sample);
     const locationKey = raterLocationKey(sample);
     const heldOutKey = `${leaveoutKey}\u0000${locationKey}`;
@@ -208,9 +224,13 @@ export function buildRaterEvidence(
 
   for (const sample of samples) {
     const weight = raterWeight(sample);
-    if (weight <= 0) continue;
+    if (weight <= 0) {
+      continue;
+    }
     const model = models[sample.board_type];
-    if (!model) continue;
+    if (!model) {
+      continue;
+    }
     const locationKey = raterLocationKey(sample);
     const evidenceKey = stage2EvidenceKey(sample.board_type, sample.climb_uuid, numeric(sample.angle));
     const leaveoutKey = stage2LeaveoutKey(sample);
@@ -314,7 +334,9 @@ export function isSyncedDisplayEcho(opinion: RaterOpinion): boolean {
 
 export function raterOpinionWeight(opinion: RaterOpinion, options?: Partial<RaterModelOptions>): number {
   const resolvedOptions = resolveRaterOptions(options);
-  if (!isFiniteGrade(opinion.difficulty) || !isFiniteGrade(opinion.referenceGrade)) return 0;
+  if (!isFiniteGrade(opinion.difficulty) || !isFiniteGrade(opinion.referenceGrade)) {
+    return 0;
+  }
   if (!isDisplayEcho(opinion)) {
     return Math.max(
       0,
@@ -336,7 +358,9 @@ export function estimateRaterBiases(
 
   for (const opinion of opinions) {
     const weight = raterOpinionWeight(opinion, resolvedOptions);
-    if (weight <= 0 || !isFiniteGrade(opinion.difficulty) || !isFiniteGrade(opinion.referenceGrade)) continue;
+    if (weight <= 0 || !isFiniteGrade(opinion.difficulty) || !isFiniteGrade(opinion.referenceGrade)) {
+      continue;
+    }
     const accumulator = accumulators.get(opinion.raterId) ?? {
       weightedResidualSum: 0,
       effectiveWeight: 0,
@@ -350,7 +374,9 @@ export function estimateRaterBiases(
 
   const estimates = new Map<string, RaterBiasEstimate>();
   for (const [raterId, accumulator] of accumulators) {
-    if (accumulator.effectiveWeight < resolvedOptions.minEffectiveWeight) continue;
+    if (accumulator.effectiveWeight < resolvedOptions.minEffectiveWeight) {
+      continue;
+    }
     const shrunkBias = accumulator.weightedResidualSum / (accumulator.effectiveWeight + resolvedOptions.priorWeight);
     estimates.set(raterId, {
       raterId,
@@ -372,13 +398,17 @@ export function computeBiasAdjustedGrade(
 
   for (const opinion of opinions) {
     const weight = raterOpinionWeight(opinion, resolvedOptions);
-    if (weight <= 0 || !isFiniteGrade(opinion.difficulty)) continue;
+    if (weight <= 0 || !isFiniteGrade(opinion.difficulty)) {
+      continue;
+    }
     const bias = biases.get(opinion.raterId)?.bias ?? 0;
     adjustedGrades.push({ grade: opinion.difficulty - bias, weight, bias });
   }
 
   const effectiveWeight = adjustedGrades.reduce((weightTotal, adjustedGrade) => weightTotal + adjustedGrade.weight, 0);
-  if (effectiveWeight <= 0) return null;
+  if (effectiveWeight <= 0) {
+    return null;
+  }
 
   const grade =
     adjustedGrades.reduce(

@@ -52,8 +52,12 @@ async function newClimber(
   await db
     .insert(schema.users)
     .values({ id, name: id, email: `${id}@test.invalid`, createdAt, emailVerified: emailVerified ? createdAt : null });
-  if (followedByOwner) await db.insert(schema.userFollows).values({ followerId: owner, followingId: id });
-  if (followsOwner) await db.insert(schema.userFollows).values({ followerId: id, followingId: owner });
+  if (followedByOwner) {
+    await db.insert(schema.userFollows).values({ followerId: owner, followingId: id });
+  }
+  if (followsOwner) {
+    await db.insert(schema.userFollows).values({ followerId: id, followingId: owner });
+  }
   return id;
 }
 
@@ -273,7 +277,9 @@ describe('a private home board heard over Bluetooth', () => {
   it(`names at most ${SERIAL_REVEALS_PER_HOUR} distinct boards an hour, then falls back to the stub`, async () => {
     const climber = await newClimber('scanner');
     const boards = [];
-    for (let index = 0; index <= SERIAL_REVEALS_PER_HOUR; index += 1) boards.push(await seedBoard('invite_only'));
+    for (let index = 0; index <= SERIAL_REVEALS_PER_HOUR; index += 1) {
+      boards.push(await seedBoard('invite_only'));
+    }
     // Mid-hour, so the lookups below share one hourly bucket.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.UTC(2031, 0, 1, 9, 5));
@@ -310,7 +316,9 @@ describe('a private home board heard over Bluetooth', () => {
   it('spends no budget for a client that does not ask for cards', async () => {
     const climber = await newClimber('old-binary');
     const boards = [];
-    for (let index = 0; index <= SERIAL_REVEALS_PER_HOUR; index += 1) boards.push(await seedBoard('invite_only'));
+    for (let index = 0; index <= SERIAL_REVEALS_PER_HOUR; index += 1) {
+      boards.push(await seedBoard('invite_only'));
+    }
     const infoSpy = vi.spyOn(logger, 'info');
     await lookUp(boards, signedIn(climber), infoSelecting('boardType observedSerialNumber candidates { uuid }'));
     expect(infoSpy).not.toHaveBeenCalledWith('[serial-reveal] request cards', expect.anything());
@@ -416,7 +424,9 @@ describe('a private home board heard over Bluetooth', () => {
     // Their own board opens as itself; a deleted one is not a candidate at all.
     expect(byInput.get(own.serial)?.candidates[0]).toMatchObject({ uuid: own.uuid });
     expect(byInput.get(deleted.serial)?.candidates).toEqual([]);
-    for (const match of matches) expect(match.candidateRequestCards.every((card) => card === null)).toBe(true);
+    for (const match of matches) {
+      expect(match.candidateRequestCards.every((card) => card === null)).toBe(true);
+    }
   });
 
   it('lines each card up with its own candidate when two boards share a serial', async () => {
@@ -438,7 +448,9 @@ describe('a private home board heard over Bluetooth', () => {
   it(`names at most ${SERIAL_REVEALS_PER_DAY} distinct boards a UTC day`, async () => {
     const climber = await newClimber('day-scanner');
     const boards = [];
-    for (let index = 0; index <= SERIAL_REVEALS_PER_DAY; index += 1) boards.push(await seedBoard('invite_only'));
+    for (let index = 0; index <= SERIAL_REVEALS_PER_DAY; index += 1) {
+      boards.push(await seedBoard('invite_only'));
+    }
     const morning = Date.UTC(2031, 2, 3, 8, 10);
 
     expect(await cardsAt(morning, climber, boards)).toBe(SERIAL_REVEALS_PER_HOUR);
@@ -456,7 +468,9 @@ describe('a private home board heard over Bluetooth', () => {
   it(`names at most ${SERIAL_REVEALS_PER_30_DAYS} distinct boards in any 30 days`, async () => {
     const climber = await newClimber('month-scanner');
     const boards = [];
-    for (let index = 0; index <= SERIAL_REVEALS_PER_30_DAYS; index += 1) boards.push(await seedBoard('invite_only'));
+    for (let index = 0; index <= SERIAL_REVEALS_PER_30_DAYS; index += 1) {
+      boards.push(await seedBoard('invite_only'));
+    }
     const start = Date.UTC(2031, 4, 1, 8, 10);
     const hour = 60 * 60 * 1000;
     // 10 an hour, 15 a day: 40 boards over three days.

@@ -106,7 +106,9 @@ describe('account deletion preserves privacy', () => {
           db.transaction(async (transaction) => {
             await transaction.insert(schema.boardClimbs).values({ uuid, userId, boardType: 'kilter', layoutId: 1 });
             inserted += 1;
-            if (inserted === uuids.length) release();
+            if (inserted === uuids.length) {
+              release();
+            }
             await bothInserted;
             // A comment policy: climbs have no audience. The climb insert above
             // is what holds the creator foreign-key lock.
@@ -114,7 +116,9 @@ describe('account deletion preserves privacy', () => {
           }),
         ),
       );
-      for (const uuid of uuids) expect(await canViewContent(null, 'comment', uuid, userId)).toBe(true);
+      for (const uuid of uuids) {
+        expect(await canViewContent(null, 'comment', uuid, userId)).toBe(true);
+      }
     } finally {
       vi.unstubAllEnvs();
     }

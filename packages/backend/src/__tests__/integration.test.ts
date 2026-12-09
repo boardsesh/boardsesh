@@ -155,7 +155,9 @@ function waitForEvent<T>(
         next: (data) => {
           const d = data.data as Record<string, T> | null | undefined;
           const event = d?.queueUpdates || d?.sessionUpdates;
-          if (event) markReady();
+          if (event) {
+            markReady();
+          }
           if (event && predicate(event)) {
             clearTimeout(timeoutId);
             unsubscribe();
@@ -254,9 +256,13 @@ describe('Daemon Integration Tests', () => {
     );
     process.env.PORT = '0';
     server = await startServer();
-    if (!server.httpServer.listening) await once(server.httpServer, 'listening');
+    if (!server.httpServer.listening) {
+      await once(server.httpServer, 'listening');
+    }
     const address = server.httpServer.address();
-    if (!address || typeof address === 'string') throw new Error('Expected a TCP test server address');
+    if (!address || typeof address === 'string') {
+      throw new Error('Expected a TCP test server address');
+    }
     testPort = address.port;
     // Wait for server to be ready
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -719,7 +725,9 @@ describe('Daemon Integration Tests', () => {
       await client1.dispose();
       // Remove from activeClients so afterEach doesn't try to dispose again
       const idx = activeClients.indexOf(client1);
-      if (idx > -1) activeClients.splice(idx, 1);
+      if (idx > -1) {
+        activeClients.splice(idx, 1);
+      }
 
       const event = await eventPromise;
 
@@ -756,7 +764,9 @@ describe('Daemon Integration Tests', () => {
       // Client 2 disconnects
       await client2.dispose();
       const idx = activeClients.indexOf(client2);
-      if (idx > -1) activeClients.splice(idx, 1);
+      if (idx > -1) {
+        activeClients.splice(idx, 1);
+      }
 
       const event = await eventPromise;
 
@@ -825,7 +835,9 @@ describe('Daemon Integration Tests', () => {
       // parking it as RECONNECTING.
       await client2.dispose();
       const idx = activeClients.indexOf(client2);
-      if (idx > -1) activeClients.splice(idx, 1);
+      if (idx > -1) {
+        activeClients.splice(idx, 1);
+      }
 
       const event = await eventPromise;
 
@@ -860,7 +872,9 @@ describe('Daemon Integration Tests', () => {
       // Client 1 disconnects (leader leaves)
       await client1.dispose();
       const idx = activeClients.indexOf(client1);
-      if (idx > -1) activeClients.splice(idx, 1);
+      if (idx > -1) {
+        activeClients.splice(idx, 1);
+      }
 
       const events = await eventPromise;
 
@@ -896,7 +910,9 @@ describe('Daemon Integration Tests', () => {
       // Disconnect
       await client1.dispose();
       const idx = activeClients.indexOf(client1);
-      if (idx > -1) activeClients.splice(idx, 1);
+      if (idx > -1) {
+        activeClients.splice(idx, 1);
+      }
 
       // Wait for cleanup
       await new Promise((resolve) => setTimeout(resolve, 200));
@@ -937,7 +953,9 @@ describe('Daemon Integration Tests', () => {
       // Client 1 disconnects
       await client1.dispose();
       const idx = activeClients.indexOf(client1);
-      if (idx > -1) activeClients.splice(idx, 1);
+      if (idx > -1) {
+        activeClients.splice(idx, 1);
+      }
 
       await new Promise((resolve) => setTimeout(resolve, 200));
 

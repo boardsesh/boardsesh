@@ -82,7 +82,9 @@ async function signOutWipe(onDownloadAbandoned: (info: { scopeKey: string }) => 
   });
   for (const scopeKey of abandoned) {
     const namespace = purgeNamespaceForScopeKey(scopeKey);
-    if (namespace !== undefined && !claimAbandonedDownloadTerminal(scopeKey, namespace)) continue;
+    if (namespace !== undefined && !claimAbandonedDownloadTerminal(scopeKey, namespace)) {
+      continue;
+    }
     onDownloadAbandoned({ scopeKey });
   }
 }

@@ -50,7 +50,9 @@ function problem(overrides: Partial<MoonBoardCatalogProblem> & { id: number }): 
 
 function fingerprintOf(source: MoonBoardCatalogProblem, layoutId = LAYOUT_ID): string {
   const mapped = catalogProblemToClimbs(source, layoutId);
-  if (!mapped) throw new Error('fixture problem must map to a climb');
+  if (!mapped) {
+    throw new Error('fixture problem must map to a climb');
+  }
   return mapped.holdFingerprint;
 }
 

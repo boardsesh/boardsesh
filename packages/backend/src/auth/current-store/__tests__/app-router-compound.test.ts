@@ -105,7 +105,9 @@ async function compound(
   });
 }
 async function outcome(response: Response) {
-  if (response.status !== 200) throw new Error(`Owned compound rejected with ${response.status}`);
+  if (response.status !== 200) {
+    throw new Error(`Owned compound rejected with ${response.status}`);
+  }
   return (await response.json()) as Outcome;
 }
 async function cookie(result: Outcome, maxAge = 3600) {
@@ -151,8 +153,9 @@ describe('synthetic App Router compound source/intent authority', () => {
       !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
       !url.pathname.startsWith('/boardsesh_backend_test_w') ||
       !['5433', '15475', '15478'].includes(url.port)
-    )
+    ) {
       throw new Error('Compound fixture requires an owned local worker database');
+    }
     await db.transaction(async (transaction) => {
       await transaction.execute(sql`SET LOCAL statement_timeout='5000ms'`);
       await transaction.execute(
@@ -179,7 +182,9 @@ describe('synthetic App Router compound source/intent authority', () => {
     writer = drizzle(pool);
   });
   beforeEach(async () => {
-    if (cleanupFailed) throw new Error('Previous compound fixture cleanup failed');
+    if (cleanupFailed) {
+      throw new Error('Previous compound fixture cleanup failed');
+    }
     await db.delete(sessions);
     await db.delete(verificationTokens);
     await db.delete(authEmailReservationMembers);
@@ -241,7 +246,9 @@ describe('synthetic App Router compound source/intent authority', () => {
         failures.push(new Error('Owned compound role cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned compound cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned compound cleanup failed');
+    }
   });
 
   it('atomically creates free-key user/default profile/link and a verifiable synthetic source', async () => {

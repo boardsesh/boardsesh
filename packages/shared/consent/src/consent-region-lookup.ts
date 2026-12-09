@@ -29,9 +29,14 @@ export function createConsentRegionLookup<Answer>(request: () => Promise<Answer>
   };
 
   const expire = (): boolean => {
-    if (!cached) return false;
-    if (cached.state.pending) cached.state.refreshRequested = true;
-    else cached = null;
+    if (!cached) {
+      return false;
+    }
+    if (cached.state.pending) {
+      cached.state.refreshRequested = true;
+    } else {
+      cached = null;
+    }
     return true;
   };
 

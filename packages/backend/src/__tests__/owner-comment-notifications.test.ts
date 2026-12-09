@@ -87,7 +87,9 @@ function captureWorkerHandler(): (event: SocialEvent) => Promise<void> {
     },
   } as unknown as EventBroker;
   new NotificationWorker(stubBroker).start();
-  if (!handler) throw new Error('NotificationWorker did not register a consumer');
+  if (!handler) {
+    throw new Error('NotificationWorker did not register a consumer');
+  }
   return handler;
 }
 
@@ -509,14 +511,18 @@ describe('one owner definition', () => {
     ];
     for (const [entityType, entityId] of cases) {
       const ownerQuery = entityOwnerIdsQuery(entityType, entityId);
-      if (!ownerQuery) throw new Error(`${entityType} should have an owner query`);
+      if (!ownerQuery) {
+        throw new Error(`${entityType} should have an owner query`);
+      }
       const recipients = (await executeRows<{ owner_id: string }>(db, ownerQuery)).map((row) => row.owner_id);
       const owners: string[] = [];
       for (const userId of [...ALL_USERS, SYSTEM_OWNER]) {
         const [probe] = await db
           .select({ owned: entityOwnerCondition(entityType, sql`${entityId}::text`, userId) })
           .from(sql`(SELECT 1) owner_probe`);
-        if (probe.owned) owners.push(userId);
+        if (probe.owned) {
+          owners.push(userId);
+        }
       }
       expect({ entityType, entityId, recipients: recipients.sort() }).toEqual({
         entityType,

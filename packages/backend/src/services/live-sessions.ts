@@ -127,7 +127,9 @@ async function loadBoardRows(
   viewerId: string | null,
   heldBoardIds: ReadonlySet<number>,
 ): Promise<Map<number, BoardRow>> {
-  if (boardIds.length === 0) return new Map();
+  if (boardIds.length === 0) {
+    return new Map();
+  }
   const rows = await db
     .select({
       id: dbSchema.userBoards.id,
@@ -174,9 +176,13 @@ async function toVisibleBoard(
   viewerId: string | null,
   linkHeld: boolean,
 ): Promise<LiveSessionBoard | null> {
-  if (!row || row.deletedAt || !row.identityVisible) return null;
+  if (!row || row.deletedAt || !row.identityVisible) {
+    return null;
+  }
   const isOwner = viewerId !== null && row.ownerId === viewerId;
-  if (row.gymIsListed === false && !linkHeld && !isOwner) return null;
+  if (row.gymIsListed === false && !linkHeld && !isOwner) {
+    return null;
+  }
   if (!isOwner) {
     if (
       isSprayBoardType(row.boardType) &&
@@ -208,7 +214,9 @@ async function viewerMayUseBoardArm(
   row: { boardType: string; layoutId: number; ownerId: string },
   viewerId: string,
 ): Promise<boolean> {
-  if (row.ownerId === viewerId || !isSprayBoardType(row.boardType)) return true;
+  if (row.ownerId === viewerId || !isSprayBoardType(row.boardType)) {
+    return true;
+  }
   return sprayBoardRowIsReadable(row, viewerId, 'enumerable');
 }
 
@@ -283,7 +291,9 @@ function visibilityPrefilter(viewerId: string | null, now: Date): SQL {
  * paging resolves that precedence before a match counts toward the cap.
  */
 function boardArmPrefilter(boards: readonly ArmBoard[], redisBoundSessionIds: readonly string[]): SQL | undefined {
-  if (boards.length === 0) return undefined;
+  if (boards.length === 0) {
+    return undefined;
+  }
   const boardIds = boards.map((board) => board.id);
   const slugs = [...new Set(boards.map((board) => board.slug))];
   // A spray layout identifies one wall; catalogue configurations do not.
@@ -349,22 +359,32 @@ async function loadCandidates(where: SQL, boardIds: ReadonlySet<number>, socialA
       )
       .orderBy(desc(boardSessions.lastActivity), desc(boardSessions.id))
       .limit(LIVE_SESSION_CANDIDATE_CAP);
-    if (rows.length === 0) break;
+    if (rows.length === 0) {
+      break;
+    }
     const batch = rows.map(({ cursorAt: _cursorAt, socialMatch: _socialMatch, ...row }) => ({
       ...row,
       boardId: toBoardId(row.boardId),
     }));
     const resolvedBoards = boardIds.size > 0 ? await resolveSessionBoards(batch) : new Map<string, number>();
     for (const [index, candidate] of batch.entries()) {
-      if (seen.has(candidate.id)) continue;
+      if (seen.has(candidate.id)) {
+        continue;
+      }
       seen.add(candidate.id);
       const boardId = resolvedBoards.get(candidate.id);
-      if (rows[index].socialMatch || (boardId !== undefined && boardIds.has(boardId))) candidates.push(candidate);
-      if (candidates.length === LIVE_SESSION_CANDIDATE_CAP) break;
+      if (rows[index].socialMatch || (boardId !== undefined && boardIds.has(boardId))) {
+        candidates.push(candidate);
+      }
+      if (candidates.length === LIVE_SESSION_CANDIDATE_CAP) {
+        break;
+      }
     }
     const lastCandidateRow = rows[rows.length - 1];
     cursor = { lastActivity: lastCandidateRow.cursorAt, id: lastCandidateRow.id };
-    if (rows.length < LIVE_SESSION_CANDIDATE_CAP) break;
+    if (rows.length < LIVE_SESSION_CANDIDATE_CAP) {
+      break;
+    }
   }
   return candidates;
 }
@@ -375,7 +395,9 @@ async function loadCandidates(where: SQL, boardIds: ReadonlySet<number>, socialA
 
 async function loadFollowedAmong(viewerId: string, userIds: readonly string[]): Promise<Set<string>> {
   const candidates = [...new Set(userIds)].filter((userId) => userId !== viewerId);
-  if (candidates.length === 0) return new Set();
+  if (candidates.length === 0) {
+    return new Set();
+  }
   const rows = await db
     .select({ userId: dbSchema.userFollows.followingId })
     .from(dbSchema.userFollows)
@@ -386,7 +408,9 @@ async function loadFollowedAmong(viewerId: string, userIds: readonly string[]): 
 /** Display identity from the same source the session feed uses: profile first, account second. */
 async function loadProfiles(userIds: readonly string[]): Promise<Map<string, LiveSessionUser>> {
   const uniqueUserIds = [...new Set(userIds)];
-  if (uniqueUserIds.length === 0) return new Map();
+  if (uniqueUserIds.length === 0) {
+    return new Map();
+  }
   const rows = await db
     .select({
       userId: dbSchema.users.id,
@@ -411,7 +435,9 @@ type SessionTickStats = { sendCount: number; flashCount: number; hardestSendGrad
  * back to the shared 10–33 labels when the board's grade table has no row.
  */
 async function loadTickStats(sessionIds: readonly string[]): Promise<Map<string, SessionTickStats>> {
-  if (sessionIds.length === 0) return new Map();
+  if (sessionIds.length === 0) {
+    return new Map();
+  }
   const ticks = dbSchema.boardseshTicks;
   const aliases = dbSchema.boardClimbAliases;
   const climbStats = dbSchema.boardClimbStats;
@@ -454,7 +480,9 @@ async function loadTickStats(sessionIds: readonly string[]): Promise<Map<string,
 
   const stats = new Map<string, SessionTickStats>();
   for (const row of rows) {
-    if (!row.sessionId) continue;
+    if (!row.sessionId) {
+      continue;
+    }
     const hardestDifficulty = row.hardestDifficulty == null ? null : Number(row.hardestDifficulty);
     stats.set(row.sessionId, {
       sendCount: Number(row.sendCount),
@@ -475,8 +503,12 @@ async function loadTickStats(sessionIds: readonly string[]): Promise<Map<string,
 async function loadCurrentClimb(sessionId: string, viewerId: string | null): Promise<LiveSessionClimb | null> {
   try {
     const queueState = await roomManager.getQueueState(sessionId);
-    if (!queueState.currentClimbQueueItem) return null;
-    if (!(await canReadClimbContent(queueState.currentClimbQueueItem.climb.uuid, viewerId))) return null;
+    if (!queueState.currentClimbQueueItem) {
+      return null;
+    }
+    if (!(await canReadClimbContent(queueState.currentClimbQueueItem.climb.uuid, viewerId))) {
+      return null;
+    }
     const redacted = toBoardQueuePreviewItem(queueState.currentClimbQueueItem);
     return redacted.name ? { name: redacted.name, grade: redacted.grade ?? null } : null;
   } catch (error) {
@@ -524,7 +556,9 @@ type ListedSession = {
 };
 
 function isLive(candidate: CandidateSession, connectionCount: number, redisKeyExists: boolean, now: Date): boolean {
-  if (connectionCount > 0) return true;
+  if (connectionCount > 0) {
+    return true;
+  }
   return redisKeyExists && candidate.lastActivity.getTime() >= now.getTime() - LIVE_SESSION_DORMANT_GRACE_MS;
 }
 
@@ -544,7 +578,9 @@ function signedInUserIds(roster: SessionUser[]): string[] {
 
 async function buildLiveSessions(params: BuildLiveSessionsParams): Promise<LiveSession[]> {
   const { viewerId, candidates, now, limit, boardReasons, heldBoardIds, mode } = params;
-  if (candidates.length === 0) return [];
+  if (candidates.length === 0) {
+    return [];
+  }
 
   // Liveness from connection counts and Redis key existence only — no roster
   // reads for the (usually many) candidates nobody is connected to.
@@ -553,7 +589,9 @@ async function buildLiveSessions(params: BuildLiveSessionsParams): Promise<LiveS
     const liveness = connectionLiveness.get(candidate.id);
     return liveness !== undefined && isLive(candidate, liveness.liveConnectionCount, liveness.redisKeyExists, now);
   });
-  if (live.length === 0) return [];
+  if (live.length === 0) {
+    return [];
+  }
 
   const boardBySession = await resolveSessionBoards(live);
   // Board mode never lists a session on another board, so it never pays for
@@ -562,7 +600,9 @@ async function buildLiveSessions(params: BuildLiveSessionsParams): Promise<LiveS
     mode === 'board'
       ? live.filter((candidate) => boardReasons(boardBySession.get(candidate.id)).includes('SELECTED_BOARD'))
       : live;
-  if (shortlist.length === 0) return [];
+  if (shortlist.length === 0) {
+    return [];
+  }
 
   // `withoutLink` is discovery access; `withLink` is what the invite link
   // opens. A session the viewer may only reach by link is listed only once the
@@ -581,10 +621,14 @@ async function buildLiveSessions(params: BuildLiveSessionsParams): Promise<LiveS
       viewerId !== null &&
       (candidate.createdByUserId === viewerId || roster.some((member) => member.userId === viewerId));
     // Visibility: an unlisted or restricted session is pruned for everyone not in it.
-    if (!sessionAccess[index].withoutLink && !(sessionAccess[index].withLink && viewerIsMember)) return [];
+    if (!sessionAccess[index].withoutLink && !(sessionAccess[index].withLink && viewerIsMember)) {
+      return [];
+    }
     return [{ candidate, roster, viewerIsMember }];
   });
-  if (withRosters.length === 0) return [];
+  if (withRosters.length === 0) {
+    return [];
+  }
 
   const followed = viewerId
     ? await loadFollowedAmong(
@@ -623,18 +667,24 @@ async function buildLiveSessions(params: BuildLiveSessionsParams): Promise<LiveS
     const matchedBoardReasons = boardReasons(boardId);
 
     const reasons: LiveSessionReason[] = [];
-    if (followsCreator || followedParticipantIds.length > 0) reasons.push('FOLLOWING_USER');
+    if (followsCreator || followedParticipantIds.length > 0) {
+      reasons.push('FOLLOWING_USER');
+    }
     reasons.push(...matchedBoardReasons);
 
     const listedHere =
       mode === 'board' ? matchedBoardReasons.includes('SELECTED_BOARD') : reasons.length > 0 || viewerIsMember;
-    if (!listedHere) continue;
+    if (!listedHere) {
+      continue;
+    }
 
     listed.push({ ...entry, followedParticipantIds, boardId, reasons });
   }
 
   const page = listed.sort(compareListed).slice(0, limit);
-  if (page.length === 0) return [];
+  if (page.length === 0) {
+    return [];
+  }
 
   const pageUserIds = page.flatMap(({ candidate, roster }) => [
     ...signedInUserIds(roster),
@@ -683,7 +733,9 @@ async function buildLiveSessions(params: BuildLiveSessionsParams): Promise<LiveS
       // one entry per climber, followed climbers first, capped.
       const seen = new Set<string>();
       const members = roster.filter((member): member is SessionUser & { userId: string } => {
-        if (!member.userId || seen.has(member.userId)) return false;
+        if (!member.userId || seen.has(member.userId)) {
+          return false;
+        }
         seen.add(member.userId);
         return true;
       });
@@ -819,7 +871,9 @@ async function loadSelectedBoard(boardUuid: string, viewerId: string): Promise<A
     .from(dbSchema.userBoards)
     .where(and(eq(dbSchema.userBoards.uuid, boardUuid), isNull(dbSchema.userBoards.deletedAt)))
     .limit(1);
-  if (!row || !(await viewerMayUseBoardArm(row, viewerId))) return null;
+  if (!row || !(await viewerMayUseBoardArm(row, viewerId))) {
+    return null;
+  }
   return toArmBoard(row);
 }
 
@@ -878,8 +932,12 @@ export async function findFollowedLiveSessions(
     heldBoardIds: new Set(armBoards.keys()),
     boardReasons: (boardId) => {
       const reasons: LiveSessionReason[] = [];
-      if (boardId !== undefined && followedBoardIds.has(boardId)) reasons.push('FOLLOWED_BOARD');
-      if (boardId !== undefined && selectedBoard && boardId === selectedBoard.id) reasons.push('SELECTED_BOARD');
+      if (boardId !== undefined && followedBoardIds.has(boardId)) {
+        reasons.push('FOLLOWED_BOARD');
+      }
+      if (boardId !== undefined && selectedBoard && boardId === selectedBoard.id) {
+        reasons.push('SELECTED_BOARD');
+      }
       return reasons;
     },
   });
@@ -911,7 +969,9 @@ export async function findBoardLiveSessions(
     .from(dbSchema.userBoards)
     .where(and(eq(dbSchema.userBoards.id, boardId), isNull(dbSchema.userBoards.deletedAt)))
     .limit(1);
-  if (!boardRow) return [];
+  if (!boardRow) {
+    return [];
+  }
   const board = toArmBoard(boardRow);
 
   const redisBoundSessionIds = await readBoardBoundSessionIds([board.id]);

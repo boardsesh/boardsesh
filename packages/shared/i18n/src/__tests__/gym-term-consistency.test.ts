@@ -53,7 +53,9 @@ function collectStrings(node: unknown, prefix: string, file: string, into: Catal
     into.push({ file, keyPath: prefix, value: node });
     return;
   }
-  if (node === null || typeof node !== 'object') return;
+  if (node === null || typeof node !== 'object') {
+    return;
+  }
   for (const [key, child] of Object.entries(node)) {
     collectStrings(child, prefix ? `${prefix}.${key}` : key, file, into);
   }

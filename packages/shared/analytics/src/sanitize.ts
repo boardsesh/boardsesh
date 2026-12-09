@@ -8,10 +8,14 @@ import type { AnalyticsProperties, AnalyticsPropertyValue } from './client';
 export function sanitizeForPosthog(
   properties?: Record<string, AnalyticsPropertyValue | undefined>,
 ): AnalyticsProperties | undefined {
-  if (!properties) return undefined;
+  if (!properties) {
+    return undefined;
+  }
   const sanitized: AnalyticsProperties = {};
   for (const [key, value] of Object.entries(properties)) {
-    if (value !== undefined) sanitized[key] = value;
+    if (value !== undefined) {
+      sanitized[key] = value;
+    }
   }
   return sanitized;
 }

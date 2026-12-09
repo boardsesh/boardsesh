@@ -51,7 +51,9 @@ export const refreshClimbGradesFamily: BackgroundJobFamilyModule<z.infer<typeof 
         publishCrossAngleEstimates: false,
       });
     } catch (error) {
-      if (error instanceof GradeGatesFailedError) throw new BackgroundJobError('GATES_FAILED', { retryable: false });
+      if (error instanceof GradeGatesFailedError) {
+        throw new BackgroundJobError('GATES_FAILED', { retryable: false });
+      }
       throw error;
     }
   },

@@ -167,8 +167,12 @@ export function createOfflineUsageSignal({
     }
     const count = (countsByKey.get(key) ?? 0) + 1;
     countsByKey.set(key, count);
-    if (!ladder.includes(count)) return null;
-    if (emitsToday >= maxEmitsPerDay) return null;
+    if (!ladder.includes(count)) {
+      return null;
+    }
+    if (emitsToday >= maxEmitsPerDay) {
+      return null;
+    }
     emitsToday += 1;
     return count;
   }
@@ -185,7 +189,9 @@ export function createOfflineUsageSignal({
   return {
     recordRead({ lane, surface, boardName }) {
       const readCount = countAndCheckRung(`served|${lane}|${boardName}`);
-      if (readCount === null) return;
+      if (readCount === null) {
+        return;
+      }
       safeEmit({ kind: 'served', lane, surface, boardName, readCount });
     },
     recordUnavailable({ reason, surface, boardName, connectivityReason }) {
@@ -193,7 +199,9 @@ export function createOfflineUsageSignal({
       // a description of the read that crossed the rung, and keying on it would
       // multiply the day's emissions by every connectivity flip.
       const readCount = countAndCheckRung(`unavailable|${reason}|${boardName}`);
-      if (readCount === null) return;
+      if (readCount === null) {
+        return;
+      }
       safeEmit({ kind: 'unavailable', reason, surface, boardName, readCount, connectivityReason });
     },
     reset() {

@@ -46,7 +46,9 @@ async function run<TData>(
   userId: string | null,
 ): Promise<TData> {
   const reply = await graphql({ schema: executableSchema, source, variableValues, contextValue: viewer(userId) });
-  if (reply.errors?.length) throw new Error(reply.errors.map((error) => error.message).join('; '));
+  if (reply.errors?.length) {
+    throw new Error(reply.errors.map((error) => error.message).join('; '));
+  }
   return reply.data as TData;
 }
 
@@ -125,7 +127,9 @@ async function seedPlaylist({ name, boardType = 'kilter', layoutId = 1, isPublic
 
 const id = (name: string): string => {
   const playlistId = seeded.get(name);
-  if (playlistId === undefined) throw new Error(`no seeded playlist ${name}`);
+  if (playlistId === undefined) {
+    throw new Error(`no seeded playlist ${name}`);
+  }
   return playlistId.toString();
 };
 
@@ -134,7 +138,9 @@ const uuids = (covers: Array<{ uuid: string }>) => covers.map((cover) => cover.u
 /** The cover lateral is the only select that names both a playlist id and compatible sizes. */
 function coverSelects(spy: { mock: { calls: unknown[][] } }): number {
   return spy.mock.calls.filter(([fields]) => {
-    if (fields == null || typeof fields !== 'object') return false;
+    if (fields == null || typeof fields !== 'object') {
+      return false;
+    }
     return 'playlistId' in fields && 'compatibleSizeIds' in fields && 'frames' in fields;
   }).length;
 }
@@ -158,7 +164,9 @@ beforeAll(async () => {
 
   // Kilter: four published climbs, the owner's draft, one with no frames and one
   // with NULL frames, and a Tension climb a legacy row put in a Kilter list.
-  for (const climb of ['a', 'b', 'c', 'd']) await seedClimb({ uuid: climb });
+  for (const climb of ['a', 'b', 'c', 'd']) {
+    await seedClimb({ uuid: climb });
+  }
   await seedClimb({ uuid: 'draft', isDraft: true, userId: OWNER });
   // Published but unlisted, the owner's own; and published, listed, hidden by moderation.
   await seedClimb({ uuid: 'unlisted', isListed: false, userId: OWNER });
@@ -215,7 +223,9 @@ beforeAll(async () => {
   // A run of hidden climbs as long as the walk cap, then a drawable one: just past
   // the cap, and as the cap's last row.
   const skipped = Array.from({ length: COVER_CLIMBS_WALK_CAP }, (_, index) => `skipped-${index}`);
-  for (const climb of skipped) await seedClimb({ uuid: climb, isHidden: true });
+  for (const climb of skipped) {
+    await seedClimb({ uuid: climb, isHidden: true });
+  }
   await seedPlaylist({
     name: 'past-cap',
     rows: [...skipped.map((climb, position) => ({ climb, position })), { climb: 'a', position: skipped.length }],
@@ -287,7 +297,9 @@ async function playlistCover(name: string, limit: number | null, userId: string 
     { id: `${PREFIX}${name}`, limit },
     userId,
   );
-  if (!reply.playlist) throw new Error(`playlist ${name} not visible`);
+  if (!reply.playlist) {
+    throw new Error(`playlist ${name} not visible`);
+  }
   return reply.playlist.coverClimbs;
 }
 

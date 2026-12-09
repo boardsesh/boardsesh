@@ -23,7 +23,9 @@ describe('MCP tool boundary', () => {
   it('publishes the supported history boards and case-insensitive matching in tool schemas', () => {
     for (const input of [SearchLogbookSchema, SummaryLogbookSchema]) {
       const schema = z.toJSONSchema(input, { io: 'input' });
-      for (const board of BOARD_TYPES) expect(JSON.stringify(schema)).toContain(board);
+      for (const board of BOARD_TYPES) {
+        expect(JSON.stringify(schema)).toContain(board);
+      }
       expect(JSON.stringify(schema)).toContain('case-insensitive');
     }
   });

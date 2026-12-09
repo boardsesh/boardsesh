@@ -72,7 +72,9 @@ async function getCommentCountMap(
   viewerId: string,
 ): Promise<Map<string, number>> {
   const countableRows = rows.filter((row) => row.entityType === 'tick' || row.entityType === 'climb');
-  if (countableRows.length === 0) return new Map();
+  if (countableRows.length === 0) {
+    return new Map();
+  }
 
   const commentRows = await db
     .select({
@@ -108,7 +110,9 @@ async function getCommentCountMap(
  */
 async function getLiveNoMatchMap(rows: (typeof dbSchema.feedItems.$inferSelect)[]): Promise<Map<string, boolean>> {
   const climbUuids = [...new Set(rows.map(feedRowClimbUuid).filter((uuid): uuid is string => uuid !== null))];
-  if (climbUuids.length === 0) return new Map();
+  if (climbUuids.length === 0) {
+    return new Map();
+  }
 
   const climbs = await db
     .select({
@@ -273,8 +277,9 @@ export const activityFeedQueries = {
 
     if (validatedInput.boardUuid) {
       // A feed for one wall is that wall's activity: it needs the wall itself.
-      if (!(await canAccessResource('board', validatedInput.boardUuid, myUserId)))
+      if (!(await canAccessResource('board', validatedInput.boardUuid, myUserId))) {
         return { items: [], cursor: null, hasMore: false };
+      }
       conditions.push(eq(dbSchema.feedItems.boardUuid, validatedInput.boardUuid));
     }
 

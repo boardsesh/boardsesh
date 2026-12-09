@@ -38,7 +38,9 @@ export function terminalCanonicalUuid(alias: string, byAlias: ReadonlyMap<string
   while (!visited.has(current)) {
     visited.add(current);
     const next = byAlias.get(current);
-    if (!next || next === current) return current;
+    if (!next || next === current) {
+      return current;
+    }
     current = next;
   }
   return undefined;
@@ -52,8 +54,9 @@ for (const [grade, difficulty] of [
   ['5A', 13],
   ['5B', 14],
   ['5C', 15],
-] as const)
+] as const) {
   difficulties.set(grade, difficulty);
+}
 
 export function moonBoardGradeToDifficultyId(grade: string): number | undefined {
   return difficulties.get(grade.trim().toUpperCase());

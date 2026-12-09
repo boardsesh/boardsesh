@@ -108,15 +108,25 @@ export function estimateScopeDownload(input: {
   userRequested?: boolean;
 }): SnapshotDownloadEstimate {
   const { manifest, boardType, layoutId, userRequested } = input;
-  if (!manifest) return { kind: 'unknown' };
-  if (!userRequested && !evaluateBootstrapEligibility(input).eligible) return { kind: 'unknown' };
+  if (!manifest) {
+    return { kind: 'unknown' };
+  }
+  if (!userRequested && !evaluateBootstrapEligibility(input).eligible) {
+    return { kind: 'unknown' };
+  }
   // Even a user-requested retry cannot download over a catalog that is already
   // complete or already snapshot-warmed — the engine would refuse it too.
-  if (userRequested && (input.isScopeComplete || input.isBootstrapDone)) return { kind: 'unknown' };
+  if (userRequested && (input.isScopeComplete || input.isBootstrapDone)) {
+    return { kind: 'unknown' };
+  }
 
   const entry = findSnapshotEntry(manifest, boardType, layoutId);
-  if (!entry) return { kind: 'unknown' };
-  if (!isSnapshotEntryUsable(entry)) return { kind: 'unknown' };
+  if (!entry) {
+    return { kind: 'unknown' };
+  }
+  if (!isSnapshotEntryUsable(entry)) {
+    return { kind: 'unknown' };
+  }
 
   return {
     kind: 'snapshot',

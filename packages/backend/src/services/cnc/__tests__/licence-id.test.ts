@@ -25,14 +25,18 @@ describe('generateLicenceId', () => {
     // if the generator were stuck on a subrange.
     const seen = new Set<string>();
     for (let iteration = 0; iteration < 2000; iteration += 1) {
-      for (const character of generateLicenceId().slice('BS-CNC-'.length)) seen.add(character);
+      for (const character of generateLicenceId().slice('BS-CNC-'.length)) {
+        seen.add(character);
+      }
     }
     expect(seen.size).toBe(LICENCE_ID_ALPHABET.length);
   });
 
   it('does not repeat itself over a realistic order volume', () => {
     const generated = new Set<string>();
-    for (let iteration = 0; iteration < 5000; iteration += 1) generated.add(generateLicenceId());
+    for (let iteration = 0; iteration < 5000; iteration += 1) {
+      generated.add(generateLicenceId());
+    }
     // ~29.4 bits of space, so 5000 draws expect well under one collision;
     // a generator with a short period or a fixed seed fails this loudly.
     expect(generated.size).toBeGreaterThanOrEqual(4995);

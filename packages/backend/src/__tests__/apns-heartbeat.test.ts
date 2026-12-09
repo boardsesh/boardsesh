@@ -94,11 +94,15 @@ function makeRoomManager(stateMap: Record<string, QueueState | Error | null>) {
   return {
     getQueueState: vi.fn(async (sessionId: string) => {
       const entry = stateMap[sessionId];
-      if (entry instanceof Error) throw entry;
+      if (entry instanceof Error) {
+        throw entry;
+      }
       if (entry === null) {
         return { queue: [], currentClimbQueueItem: null } as unknown as QueueState;
       }
-      if (!entry) throw new Error(`unexpected sessionId ${sessionId}`);
+      if (!entry) {
+        throw new Error(`unexpected sessionId ${sessionId}`);
+      }
       return entry;
     }),
   };

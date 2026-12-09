@@ -12,7 +12,9 @@ export function legacyLinkAccount<Account extends { readonly createdAt: Date }>(
   resolution: AccountEmailResolution<Account>,
   link: { readonly expires: Date; readonly lifetimeMs: number },
 ): Account | null {
-  if (resolution.kind !== 'exact' || resolution.rows.length !== 1) return null;
+  if (resolution.kind !== 'exact' || resolution.rows.length !== 1) {
+    return null;
+  }
   const [account] = resolution.rows;
   const issuedAt = link.expires.getTime() - link.lifetimeMs;
   return account.createdAt.getTime() <= issuedAt + LEGACY_LINK_CREATION_TOLERANCE_MS ? account : null;

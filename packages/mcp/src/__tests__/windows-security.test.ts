@@ -106,7 +106,9 @@ describe.runIf(process.platform === 'win32')('Windows private storage ACLs', () 
       [Console]::WriteLine('S-1-5-32-544')
     `,
     );
-    if (owner === 'not-elevated') context.skip();
+    if (owner === 'not-elevated') {
+      context.skip();
+    }
     expect(owner).toBe('S-1-5-32-544');
     await expect(ensurePrivateDirectory(directory)).rejects.toMatchObject({
       code: 'unsafe_permissions',

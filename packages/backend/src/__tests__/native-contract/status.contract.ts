@@ -14,10 +14,18 @@ for (const release of recordings.releases) {
           fetch: async (input) => {
             const path = new URL(input instanceof Request ? input.url : input.toString()).pathname;
             paths.push(path);
-            if (path === '/protected') return new Response('{}', { status: 401 });
-            if (path === '/auth/native/revoke') return new Response('{}');
-            if (path !== '/auth/native/refresh') throw new Error(`Unexpected frozen request ${path}`);
-            if (status === 'transport') throw new TypeError('Synthetic transport unavailable');
+            if (path === '/protected') {
+              return new Response('{}', { status: 401 });
+            }
+            if (path === '/auth/native/revoke') {
+              return new Response('{}');
+            }
+            if (path !== '/auth/native/refresh') {
+              throw new Error(`Unexpected frozen request ${path}`);
+            }
+            if (status === 'transport') {
+              throw new TypeError('Synthetic transport unavailable');
+            }
             return Response.json({ error: 'Synthetic refusal' }, { status });
           },
         });
@@ -37,7 +45,9 @@ for (const release of recordings.releases) {
         expect(await callRecorded(client.store, 'getRefreshToken')).toBe(expectedLogout ? null : 'fixture-refresh');
         expect(paths.filter((path) => path === '/auth/native/revoke')).toHaveLength(Number(expectedLogout));
         expect(paths.filter((path) => path === '/auth/native/refresh')).toHaveLength(1);
-        if (expectedLogout) expect(paths.at(-1)).toBe(NATIVE_V1_PATHS.revoke);
+        if (expectedLogout) {
+          expect(paths.at(-1)).toBe(NATIVE_V1_PATHS.revoke);
+        }
       });
     }
     it('a transient keychain read failure leaves credentials available after recovery', async () => {
@@ -63,7 +73,9 @@ for (const release of recordings.releases) {
       let status = 200;
       const client = await createReleasedClient(release, {
         fetch: async (input, init) => {
-          if (typeof init?.body !== 'string') throw new Error('Recorded recovery body must be JSON text');
+          if (typeof init?.body !== 'string') {
+            throw new Error('Recorded recovery body must be JSON text');
+          }
           requests.push({
             path: new URL(input instanceof Request ? input.url : input).pathname,
             body: JSON.parse(init.body) as unknown,

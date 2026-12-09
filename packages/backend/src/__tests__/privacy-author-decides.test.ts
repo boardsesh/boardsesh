@@ -359,7 +359,9 @@ describe('author decides across feeds', () => {
     expect(feed.sessions.filter((card) => card.firstTickAt.startsWith('2026-09-18'))).toEqual([]);
     expect(JSON.stringify(feed)).not.toContain(privateTickUuid);
     expect(JSON.stringify(feed)).not.toContain(privateOnlyTickUuid);
-    if (!daily) throw new Error('Readable daily card missing');
+    if (!daily) {
+      throw new Error('Readable daily card missing');
+    }
     const detail = await sessionFeedQueries.sessionDetail(undefined, { sessionId: daily.sessionId }, viewer(GRANTEE));
     expect(detail?.ticks.map((tick) => tick.uuid)).toEqual([readableTickUuid]);
 
@@ -633,7 +635,9 @@ describe('author decides across feeds', () => {
     async (kind, climbedAt) => {
       const tickUuid = `author-decides-featured-${kind}`;
       const sessionId = kind === 'party' ? 'author-decides-featured-session' : null;
-      if (sessionId) await insertSession(sessionId, { createdBy: CLIMBER });
+      if (sessionId) {
+        await insertSession(sessionId, { createdBy: CLIMBER });
+      }
       await insertTick(tickUuid, { sessionId, boardId: inviteOnlyBoardId, climbedAt });
       const link = `https://www.youtube.com/watch?v=author-decides-featured-${kind}`;
       await db.insert(dbSchema.boardBetaLinks).values({

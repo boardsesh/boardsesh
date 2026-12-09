@@ -198,7 +198,9 @@ describe('admission read watchdog', () => {
       await Promise.resolve();
       await advance(AUTH_ADMISSION_READ_WATCHDOG_MS);
       await expect(outcome).resolves.toBeInstanceOf(AdmissionReadStalledError);
-      if (warn.mock.calls.length > replacementsBefore) replacedAt.push(clock);
+      if (warn.mock.calls.length > replacementsBefore) {
+        replacedAt.push(clock);
+      }
     }
     return replacedAt;
   }
@@ -223,7 +225,9 @@ describe('admission read watchdog', () => {
       await Promise.resolve();
       await advance(AUTH_ADMISSION_READ_WATCHDOG_MS);
       await outcome;
-      if (warn.mock.calls.length > replacementsBefore) replacedAt.push(clock);
+      if (warn.mock.calls.length > replacementsBefore) {
+        replacedAt.push(clock);
+      }
     }
     // Restarting at every answer replaced the pool every 6 s here: 2, 8, 14, 20, 26, 32 and 38 s.
     expect(replacedAt).toEqual([2000, 8000, 18_000, 38_000]);

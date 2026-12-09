@@ -149,7 +149,9 @@ export type BrushMask = {
 
 function flatten(points: ReadonlyArray<RingPoint>): number[] {
   const flat: number[] = [];
-  for (const [x, y] of points) flat.push(x, y);
+  for (const [x, y] of points) {
+    flat.push(x, y);
+  }
   return flat;
 }
 
@@ -248,12 +250,16 @@ export function outlineToMask(params: {
     const raster = rasteriseRing(inCells);
     for (let y = 0; y < raster.height; y += 1) {
       const targetY = raster.originY + y;
-      if (targetY < 0 || targetY >= side) continue;
+      if (targetY < 0 || targetY >= side) {
+        continue;
+      }
       const sourceRow = y * raster.width;
       const targetRow = targetY * side;
       for (let x = 0; x < raster.width; x += 1) {
         const targetX = raster.originX + x;
-        if (targetX < 0 || targetX >= side) continue;
+        if (targetX < 0 || targetX >= side) {
+          continue;
+        }
         cells[targetRow + targetX] = raster.mask[sourceRow + x];
       }
     }
@@ -300,8 +306,12 @@ export function stampBrushStroke(
       const row = y * width;
       for (let x = minX; x <= maxX; x += 1) {
         const deltaX = x - centreX;
-        if (deltaX * deltaX + deltaY * deltaY > radiusSquared) continue;
-        if (cells[row + x] === value) continue;
+        if (deltaX * deltaX + deltaY * deltaY > radiusSquared) {
+          continue;
+        }
+        if (cells[row + x] === value) {
+          continue;
+        }
         cells[row + x] = value;
         changed += 1;
       }
@@ -311,7 +321,9 @@ export function stampBrushStroke(
   const cellX = (boardX: number): number => (boardX - originX) * supersample;
   const cellY = (boardY: number): number => (boardY - originY) * supersample;
 
-  if (strokeBoardPx.length < 2) return 0;
+  if (strokeBoardPx.length < 2) {
+    return 0;
+  }
   stampDisc(cellX(strokeBoardPx[0]), cellY(strokeBoardPx[1]));
   for (let index = 2; index + 1 < strokeBoardPx.length; index += 2) {
     const fromX = cellX(strokeBoardPx[index - 2]);
@@ -349,12 +361,18 @@ function anchorIndexOf(mask: BrushMask, cells: Uint8Array): number {
       x += 1
     ) {
       const index = y * mask.width + x;
-      if (cells[index] !== 1) continue;
+      if (cells[index] !== 1) {
+        continue;
+      }
       const deltaX = Math.max(0, Math.abs(x - centreX) - 0.5);
       const deltaY = Math.max(0, Math.abs(y - centreY) - 0.5);
       const distanceSquared = deltaX * deltaX + deltaY * deltaY;
-      if (distanceSquared > nearestDistanceSquared) continue;
-      if (nearest >= 0 && distanceSquared === nearestDistanceSquared) continue;
+      if (distanceSquared > nearestDistanceSquared) {
+        continue;
+      }
+      if (nearest >= 0 && distanceSquared === nearestDistanceSquared) {
+        continue;
+      }
       nearest = index;
       nearestDistanceSquared = distanceSquared;
     }
@@ -398,14 +416,18 @@ export function keepAnchoredComponent(mask: BrushMask): AnchoredComponent {
   // border, and background separating two pieces reaches that border.
   const filled = fillHoles(mask.cells, mask.width, mask.height);
   const blobs = components(filled, mask.width, mask.height);
-  if (blobs.length === 0) return { ok: false, reason: 'nothing-left' };
+  if (blobs.length === 0) {
+    return { ok: false, reason: 'nothing-left' };
+  }
 
   // A label map rather than a scan: a blob can hold a million cell indices on
   // the widest board, and `blobs.find((blob) => blob.includes(anchor))` walks
   // every one of them.
   const labels = new Int32Array(filled.length).fill(-1);
   for (let blob = 0; blob < blobs.length; blob += 1) {
-    for (const index of blobs[blob]) labels[index] = blob;
+    for (const index of blobs[blob]) {
+      labels[index] = blob;
+    }
   }
 
   const anchor = anchorIndexOf(mask, filled);
@@ -414,11 +436,17 @@ export function keepAnchoredComponent(mask: BrushMask): AnchoredComponent {
   // "largest blob wins": the largest survivor can be nowhere near the bolt, and
   // the user would then get a message about a ring not covering its centre for a
   // ring they never asked for. Say what they actually did instead.
-  if (anchoredLabel < 0) return { ok: false, reason: 'anchor-erased' };
-  if (blobs.length === 1) return { ok: true, cells: filled, droppedPieces: 0 };
+  if (anchoredLabel < 0) {
+    return { ok: false, reason: 'anchor-erased' };
+  }
+  if (blobs.length === 1) {
+    return { ok: true, cells: filled, droppedPieces: 0 };
+  }
 
   const cells = new Uint8Array(filled.length);
-  for (const index of blobs[anchoredLabel]) cells[index] = 1;
+  for (const index of blobs[anchoredLabel]) {
+    cells[index] = 1;
+  }
   return { ok: true, cells, droppedPieces: blobs.length - 1 };
 }
 
@@ -427,13 +455,17 @@ function dedupeConsecutive(points: ReadonlyArray<RingPoint>): RingPoint[] {
   const kept: RingPoint[] = [];
   for (const point of points) {
     const previous = kept[kept.length - 1];
-    if (previous && previous[0] === point[0] && previous[1] === point[1]) continue;
+    if (previous && previous[0] === point[0] && previous[1] === point[1]) {
+      continue;
+    }
     kept.push(point);
   }
   while (kept.length > 1) {
     const head = kept[0];
     const tail = kept[kept.length - 1];
-    if (head[0] !== tail[0] || head[1] !== tail[1]) break;
+    if (head[0] !== tail[0] || head[1] !== tail[1]) {
+      break;
+    }
     kept.pop();
   }
   return kept;
@@ -463,7 +495,9 @@ export function maskToRing(
   const trimmed = anchor >= 0 ? trimNecks(cells, mask.width, mask.height, anchor, NECK_TRIM_CELLS) : cells;
   const filled = fillHoles(trimmed, mask.width, mask.height);
   const border = traceMaskBorder(filled, mask.width, mask.height);
-  if (border.length < 3) return { ok: false, reason: 'nothing-left' };
+  if (border.length < 3) {
+    return { ok: false, reason: 'nothing-left' };
+  }
 
   const boardPx: RingPoint[] = border.map(([x, y]) => [
     mask.originX + x / mask.supersample,
@@ -476,18 +510,24 @@ export function maskToRing(
     epsilon *= 2;
     simplified = simplifyRing(boardPx, epsilon);
   }
-  if (simplified.length * 2 > MAX_RING_NUMBERS) return { ok: false, reason: 'too-complex' };
+  if (simplified.length * 2 > MAX_RING_NUMBERS) {
+    return { ok: false, reason: 'too-complex' };
+  }
 
   // Decimation can leave an interior vertex repeated, and `closeRing` only drops
   // a TRAILING duplicate of the head — an interior repeat would survive into
   // storage as a zero-length edge.
   const deduped = dedupeConsecutive(simplified);
-  if (deduped.length * 2 < MIN_RING_NUMBERS) return { ok: false, reason: 'too-few-points' };
+  if (deduped.length * 2 < MIN_RING_NUMBERS) {
+    return { ok: false, reason: 'too-few-points' };
+  }
   // Belt and braces over the neck trim. Nothing downstream checks this — not
   // `buildOutlineRing`, not the resolver — and a crossing ring renders as a
   // shape with a hole punched where it crosses, under every even-odd fill it
   // meets. Refusing is better than storing one.
-  if (!isSimpleRing(deduped)) return { ok: false, reason: 'self-intersecting' };
+  if (!isSimpleRing(deduped)) {
+    return { ok: false, reason: 'self-intersecting' };
+  }
 
   return { ok: true, outlineBoardPx: flatten(deduped), cells: filled };
 }
@@ -529,10 +569,14 @@ export function brushEditOutline(params: {
     supersample: params.supersample,
   });
   const changed = stampBrushStroke(mask, strokeBoardPx, brushRadiusBoardPx, mode);
-  if (changed === 0) return { ok: false, reason: 'no-change' };
+  if (changed === 0) {
+    return { ok: false, reason: 'no-change' };
+  }
 
   const anchored = keepAnchoredComponent(mask);
-  if (!anchored.ok) return { ok: false, reason: anchored.reason };
+  if (!anchored.ok) {
+    return { ok: false, reason: anchored.reason };
+  }
 
   const traced = maskToRing(anchored.cells, mask);
   return traced.ok

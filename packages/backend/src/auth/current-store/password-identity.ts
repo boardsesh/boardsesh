@@ -75,10 +75,14 @@ export async function matchCurrentStorePasswordCandidate(
   }
   const matches = await Promise.all(snapshot.map((candidate) => verify(candidate.passwordHash, password)));
   const matchingIndexes = matches.reduce<number[]>((indexes, matchesPassword, index) => {
-    if (matchesPassword) indexes.push(index);
+    if (matchesPassword) {
+      indexes.push(index);
+    }
     return indexes;
   }, []);
-  if (matchingIndexes.length !== 1) return null;
+  if (matchingIndexes.length !== 1) {
+    return null;
+  }
   const authenticated = snapshot[matchingIndexes[0]];
   return { userId: authenticated.userId, createdAt: authenticated.createdAt };
 }
@@ -105,7 +109,9 @@ export async function authenticateCurrentStorePassword(
   const candidates = await readCurrentStorePasswordCandidates(database, email);
   const matched = await matchCurrentStorePasswordCandidate(candidates, password);
   const proved = matched ? candidates.find((candidate) => candidate.userId === matched.userId) : undefined;
-  if (!matched || !proved) return null;
+  if (!matched || !proved) {
+    return null;
+  }
   return {
     userId: matched.userId,
     createdAt: matched.createdAt,
@@ -139,10 +145,13 @@ export async function readCurrentStorePasswordCandidates(database: PasswordIdent
 export function parseCurrentStoreRegistrationEmail(
   email: unknown,
 ): { ok: true; email: string } | { ok: false; error: string } {
-  if (typeof email !== 'string' || email.trim().length === 0)
+  if (typeof email !== 'string' || email.trim().length === 0) {
     return { ok: false, error: 'email and password are required' };
+  }
   const normalizedEmail = normalizeAccountEmail(email);
-  if (!REGISTER_EMAIL_REGEX.test(normalizedEmail)) return { ok: false, error: 'Invalid email address' };
+  if (!REGISTER_EMAIL_REGEX.test(normalizedEmail)) {
+    return { ok: false, error: 'Invalid email address' };
+  }
   return { ok: true, email: normalizedEmail };
 }
 
@@ -152,18 +161,31 @@ export function parseCurrentStorePasswordRegistration(
 ): { ok: true; registration: PasswordRegistration } | { ok: false; error: string } {
   const { email, password, name } = body;
   const parsedEmail = parseCurrentStoreRegistrationEmail(email);
-  if (!parsedEmail.ok) return parsedEmail;
-  if (typeof password !== 'string' || password.length === 0)
+  if (!parsedEmail.ok) {
+    return parsedEmail;
+  }
+  if (typeof password !== 'string' || password.length === 0) {
     return { ok: false, error: 'email and password are required' };
-  if (password.length < PASSWORD_MIN_LENGTH) return { ok: false, error: 'Password must be at least 8 characters' };
-  if (password.length > PASSWORD_MAX_LENGTH) return { ok: false, error: 'Password must be less than 128 characters' };
+  }
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return { ok: false, error: 'Password must be at least 8 characters' };
+  }
+  if (password.length > PASSWORD_MAX_LENGTH) {
+    return { ok: false, error: 'Password must be less than 128 characters' };
+  }
 
   let trimmedName: string | undefined;
   if (name !== undefined && name !== null) {
-    if (typeof name !== 'string') return { ok: false, error: 'name must be a string' };
+    if (typeof name !== 'string') {
+      return { ok: false, error: 'name must be a string' };
+    }
     const candidate = name.trim();
-    if (candidate.length > NAME_MAX_LENGTH) return { ok: false, error: 'Name must be less than 100 characters' };
-    if (candidate.length > 0) trimmedName = candidate;
+    if (candidate.length > NAME_MAX_LENGTH) {
+      return { ok: false, error: 'Name must be less than 100 characters' };
+    }
+    if (candidate.length > 0) {
+      trimmedName = candidate;
+    }
   }
   return { ok: true, registration: { email: parsedEmail.email, password, name: trimmedName } };
 }
@@ -179,7 +201,9 @@ export async function prepareCurrentStorePasswordRegistration(
 ): Promise<PreparedPasswordRegistration | null> {
   const { email, password, name } = registration;
   const existing = await database.select({ id: users.id }).from(users).where(accountEmailCandidates(email)).limit(1);
-  if (existing[0]) return null;
+  if (existing[0]) {
+    return null;
+  }
   const passwordHash = await hash(password, PASSWORD_HASH_COST);
   return { email, name, passwordHash };
 }
@@ -221,7 +245,9 @@ export async function insertCurrentStorePasswordIdentity(
     await identity.createUser(user);
     // Creation owns its new users row before the reservation/cutoff. Any
     // inconsistent or occupied key aborts this same caller transaction.
-    if (!reservationAuthority) throw new Error('Registration reservation authority missing');
+    if (!reservationAuthority) {
+      throw new Error('Registration reservation authority missing');
+    }
     await reserveEnforcedEmail(transaction, { ...reservationAuthority, rawEmail: email, requestedUserId: userId });
     await identity.insertPassword(userId, passwordHash, 0);
   } else {
@@ -230,9 +256,15 @@ export async function insertCurrentStorePasswordIdentity(
     await transaction.insert(userCredentials).values({ userId, passwordHash });
   }
   await transaction.insert(userProfiles).values({ userId }).onConflictDoNothing();
-  if (receipt?.authority === 'better-auth') await mirrorAuthorityToCurrentStore(transaction, userId);
-  else await mirrorIdentityIfEnabled(transaction, userId);
-  if (receipt) await revalidateIdentityAuthority(transaction, receipt);
-  else await assertLegacyIdentityWriterAllowed(transaction);
+  if (receipt?.authority === 'better-auth') {
+    await mirrorAuthorityToCurrentStore(transaction, userId);
+  } else {
+    await mirrorIdentityIfEnabled(transaction, userId);
+  }
+  if (receipt) {
+    await revalidateIdentityAuthority(transaction, receipt);
+  } else {
+    await assertLegacyIdentityWriterAllowed(transaction);
+  }
   return { userId, createdAt };
 }

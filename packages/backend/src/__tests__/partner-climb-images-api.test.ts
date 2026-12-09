@@ -80,7 +80,9 @@ async function countedInWindow(identity: string, operation: string): Promise<num
 async function waitUntil(condition: () => boolean, what: string): Promise<void> {
   const deadline = Date.now() + 10_000;
   while (!condition()) {
-    if (Date.now() > deadline) throw new Error(`Timed out waiting until ${what}`);
+    if (Date.now() > deadline) {
+      throw new Error(`Timed out waiting until ${what}`);
+    }
     await new Promise((resolveWait) => setTimeout(resolveWait, 5));
   }
 }
@@ -88,7 +90,9 @@ async function waitUntil(condition: () => boolean, what: string): Promise<void> 
 /** Limits use fixed one-minute windows, so a counting test must not straddle a rollover. */
 async function enoughWindowLeft(minimumMs = 20_000): Promise<void> {
   const remainingMs = MINUTE_MS - (Date.now() % MINUTE_MS);
-  if (remainingMs < minimumMs) await new Promise((resolveWait) => setTimeout(resolveWait, remainingMs + 50));
+  if (remainingMs < minimumMs) {
+    await new Promise((resolveWait) => setTimeout(resolveWait, remainingMs + 50));
+  }
 }
 
 function randomClientIp(): string {
@@ -110,9 +114,13 @@ async function startApiHost(options: PublicApiHandlerOptions) {
   const handler = createPublicApiHandler(options);
   const server = createServer((req, res) => {
     void (async () => {
-      if (await handler(req, res)) return;
+      if (await handler(req, res)) {
+        return;
+      }
       const pathname = new URL(req.url ?? '/', 'http://backend.internal').pathname;
-      if (rejectApiHostRequest(req, res, pathname)) return;
+      if (rejectApiHostRequest(req, res, pathname)) {
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ reachedDispatcher: true }));
     })();
@@ -161,7 +169,9 @@ async function startApiHost(options: PublicApiHandlerOptions) {
   return {
     send,
     async close() {
-      for (const socket of openSockets) socket.destroy();
+      for (const socket of openSockets) {
+        socket.destroy();
+      }
       await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
     },
   };
@@ -201,7 +211,9 @@ function imagesOf(response: SentResponse): ClimbImagesResponse['images'] {
 }
 
 function imageOf(entry: ClimbImagesResponse['images'][number] | undefined): ClimbImage {
-  if (!entry || entry.url === null) throw new Error(`Expected an image, got ${JSON.stringify(entry)}`);
+  if (!entry || entry.url === null) {
+    throw new Error(`Expected an image, got ${JSON.stringify(entry)}`);
+  }
   return entry as ClimbImage;
 }
 
@@ -324,7 +336,9 @@ describe('the climb image routes', () => {
   }, 120_000);
 
   afterAll(async () => {
-    for (const host of [imagesHost, defaultTermsHost, flagOffHost, holdHost]) await host?.close();
+    for (const host of [imagesHost, defaultTermsHost, flagOffHost, holdHost]) {
+      await host?.close();
+    }
     await environment?.close();
     await redisClientManager.disconnect();
   });

@@ -94,8 +94,12 @@ function personalGradeOf<T extends LogbookEntry>(chronological: Resolved<T>[]): 
   let fallback: number | null = null;
   for (let index = chronological.length - 1; index >= 0; index -= 1) {
     const { entry, status } = chronological[index];
-    if (entry.difficulty == null) continue;
-    if (isSent(status)) return entry.difficulty;
+    if (entry.difficulty == null) {
+      continue;
+    }
+    if (isSent(status)) {
+      return entry.difficulty;
+    }
     fallback ??= entry.difficulty;
   }
   return fallback;
@@ -104,7 +108,9 @@ function personalGradeOf<T extends LogbookEntry>(chronological: Resolved<T>[]): 
 function sendVerdict<T extends LogbookEntry>(angle: number, chronological: Resolved<T>[]): ClimbVerdict | null {
   const sends = chronological.filter((resolved) => isSent(resolved.status));
   const newest = sends.at(-1);
-  if (!newest) return null;
+  if (!newest) {
+    return null;
+  }
   // Quote the newest send. A flash last year then a repeat today reads "sent
   // today"; the flash still shows in that angle's header.
   const kind = sends.length === 1 && newest.status === 'flash' ? 'flash' : 'send';
@@ -133,8 +139,11 @@ export function deriveClimbLedger<T extends LogbookEntry>(
   const byAngle = new Map<number, Resolved<T>[]>();
   for (const resolved of chronological) {
     const bucket = byAngle.get(resolved.entry.angle);
-    if (bucket) bucket.push(resolved);
-    else byAngle.set(resolved.entry.angle, [resolved]);
+    if (bucket) {
+      bucket.push(resolved);
+    } else {
+      byAngle.set(resolved.entry.angle, [resolved]);
+    }
   }
 
   const sections = new Map<number, LedgerAngleSection<T>>();
@@ -144,8 +153,11 @@ export function deriveClimbLedger<T extends LogbookEntry>(
     const byDay = new Map<string, Resolved<T>[]>();
     for (const resolved of angleEntries) {
       const day = byDay.get(resolved.dayKey);
-      if (day) day.push(resolved);
-      else byDay.set(resolved.dayKey, [resolved]);
+      if (day) {
+        day.push(resolved);
+      } else {
+        byDay.set(resolved.dayKey, [resolved]);
+      }
     }
     const dayKeys = Array.from(byDay.keys());
     const firstSent = angleEntries.find((resolved) => isSent(resolved.status));
@@ -209,16 +221,26 @@ function deriveVerdict<T extends LogbookEntry>(
 ): ClimbVerdict {
   if (currentEntries) {
     const sent = sendVerdict(currentAngle, currentEntries);
-    if (sent) return sent;
+    if (sent) {
+      return sent;
+    }
     const newest = currentEntries.at(-1);
-    if (newest) return { kind: 'attempt', angle: currentAngle, climbedAt: newest.entry.climbed_at };
+    if (newest) {
+      return { kind: 'attempt', angle: currentAngle, climbedAt: newest.entry.climbed_at };
+    }
   }
   for (const section of otherSectionsSteepestFirst) {
-    if (section.sendCount === 0) continue;
+    if (section.sendCount === 0) {
+      continue;
+    }
     const sent = sendVerdict(section.angle, byAngle.get(section.angle) ?? []);
-    if (sent) return sent;
+    if (sent) {
+      return sent;
+    }
   }
   const newest = chronological.at(-1);
-  if (newest) return { kind: 'attempt', angle: newest.entry.angle, climbedAt: newest.entry.climbed_at };
+  if (newest) {
+    return { kind: 'attempt', angle: newest.entry.angle, climbedAt: newest.entry.climbed_at };
+  }
   return { kind: 'untried' };
 }

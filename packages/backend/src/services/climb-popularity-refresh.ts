@@ -35,7 +35,9 @@ export async function runClimbPopularityRefresh(): Promise<void> {
     shouldContinue: () => Date.now() < deadline,
   });
   for (const result of results) {
-    if (result.mode === 'empty') continue;
+    if (result.mode === 'empty') {
+      continue;
+    }
     logger.info('[ClimbPopularity] Refreshed', result);
   }
 }

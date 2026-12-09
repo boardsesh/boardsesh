@@ -52,18 +52,24 @@ export async function analyzeGradeOutlier(
       ORDER BY angle
     `,
     );
-    if (!rows || rows.length < 2) return null;
+    if (!rows || rows.length < 2) {
+      return null;
+    }
 
     // Find the current angle's data
     const currentRow = rows.find((r) => r.angle === angle);
-    if (!currentRow) return null;
+    if (!currentRow) {
+      return null;
+    }
 
     const currentGrade = Number(currentRow.display_difficulty);
 
     // Find adjacent angles
     const sortedAngles = rows.map((r) => r.angle).sort((a, b) => a - b);
     const currentIdx = sortedAngles.indexOf(angle);
-    if (currentIdx === -1) return null;
+    if (currentIdx === -1) {
+      return null;
+    }
 
     // Resolve outlier settings
     const minAscentsStr = await resolveCommunitySetting('outlier_min_ascents', climbUuid, angle, boardType);
@@ -74,17 +80,25 @@ export async function analyzeGradeOutlier(
     // Get qualifying neighbors
     const neighbors: { difficulty: number; weight: number }[] = [];
     for (let i = Math.max(0, currentIdx - 2); i <= Math.min(sortedAngles.length - 1, currentIdx + 2); i++) {
-      if (i === currentIdx) continue;
+      if (i === currentIdx) {
+        continue;
+      }
       const neighborRow = rows.find((r) => r.angle === sortedAngles[i]);
-      if (!neighborRow) continue;
-      if (Number(neighborRow.ascensionist_count) < minAscents) continue;
+      if (!neighborRow) {
+        continue;
+      }
+      if (Number(neighborRow.ascensionist_count) < minAscents) {
+        continue;
+      }
       neighbors.push({
         difficulty: Number(neighborRow.display_difficulty),
         weight: Number(neighborRow.ascensionist_count),
       });
     }
 
-    if (neighbors.length < 2) return null;
+    if (neighbors.length < 2) {
+      return null;
+    }
 
     // Compute weighted average
     const totalWeight = neighbors.reduce((acc, n) => acc + n.weight, 0);

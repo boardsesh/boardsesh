@@ -43,7 +43,9 @@ export type AdmissionSlotGroup = 'per-request';
 
 function groupSlots(group: AdmissionSlotGroup): AdmissionReadSlots {
   const existing = SLOT_GROUPS.get(group);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
   const created = createAdmissionReadSlots();
   SLOT_GROUPS.set(group, created);
   return created;
@@ -53,9 +55,13 @@ function wakeWaitingMembers(slots: AdmissionReadSlots): void {
   const count = slots.members.length;
   for (let offset = 0; offset < count; offset += 1) {
     const member = slots.members[(slots.turn + offset) % count];
-    if (member.hasWaiters()) member.schedule();
+    if (member.hasWaiters()) {
+      member.schedule();
+    }
   }
-  if (count > 0) slots.turn = (slots.turn + 1) % count;
+  if (count > 0) {
+    slots.turn = (slots.turn + 1) % count;
+  }
 }
 
 type AdmissionWaiter<Answer> = {
@@ -88,7 +94,9 @@ export function createAdmissionCoalescer<Answer>(
   let isFlushScheduled = false;
 
   function scheduleFlush() {
-    if (isFlushScheduled) return;
+    if (isFlushScheduled) {
+      return;
+    }
     isFlushScheduled = true;
     setImmediate(flushWaiters);
   }
@@ -98,14 +106,20 @@ export function createAdmissionCoalescer<Answer>(
     const claimedWaiters = new Map<string, AdmissionWaiter<Answer>[]>();
     const oldestAllowed = performance.now() - AUTH_ADMISSION_RESPONSE_DEADLINE_MS;
     for (const [userId, waiters] of waitersByUserId) {
-      if (claimedWaiters.size === AUTH_ADMISSION_BATCH_SIZE) break;
+      if (claimedWaiters.size === AUTH_ADMISSION_BATCH_SIZE) {
+        break;
+      }
       waitersByUserId.delete(userId);
       const liveWaiters = waiters.filter((waiter) => {
-        if (waiter.enqueuedAt > oldestAllowed) return true;
+        if (waiter.enqueuedAt > oldestAllowed) {
+          return true;
+        }
         waiter.reject(new AuthAdmissionUnavailableError());
         return false;
       });
-      if (liveWaiters.length > 0) claimedWaiters.set(userId, liveWaiters);
+      if (liveWaiters.length > 0) {
+        claimedWaiters.set(userId, liveWaiters);
+      }
     }
     return claimedWaiters;
   }
@@ -114,18 +128,24 @@ export function createAdmissionCoalescer<Answer>(
     isFlushScheduled = false;
     while (sharedSlots.inFlight < MAX_CONCURRENT_COALESCED_ADMISSION_READS && waitersByUserId.size > 0) {
       const claimedWaiters = claimNextBatch();
-      if (claimedWaiters.size === 0) continue;
+      if (claimedWaiters.size === 0) {
+        continue;
+      }
       sharedSlots.inFlight += 1;
       void readAnswers([...claimedWaiters.keys()])
         .then(
           (answers) => {
             for (const [userId, waiters] of claimedWaiters) {
-              for (const waiter of waiters) waiter.resolve(answers.get(userId));
+              for (const waiter of waiters) {
+                waiter.resolve(answers.get(userId));
+              }
             }
           },
           (error: unknown) => {
             for (const waiters of claimedWaiters.values()) {
-              for (const waiter of waiters) waiter.reject(error);
+              for (const waiter of waiters) {
+                waiter.reject(error);
+              }
             }
           },
         )
@@ -145,8 +165,11 @@ export function createAdmissionCoalescer<Answer>(
         return;
       }
       const waiter = { enqueuedAt: performance.now(), resolve, reject };
-      if (waiters) waiters.push(waiter);
-      else waitersByUserId.set(userId, [waiter]);
+      if (waiters) {
+        waiters.push(waiter);
+      } else {
+        waitersByUserId.set(userId, [waiter]);
+      }
       scheduleFlush();
     });
 }

@@ -122,9 +122,13 @@ export async function collectConcurrentAdds(params: {
   // later remove cancels an earlier add and a re-add revives it.
   const addedByPeers = new Set<string>();
   for (const event of events) {
-    if (event.sequence <= baselineSequence) continue;
+    if (event.sequence <= baselineSequence) {
+      continue;
+    }
     if (event.__typename === 'QueueItemAdded') {
-      if (callerClientId !== null && event.clientId === callerClientId) continue;
+      if (callerClientId !== null && event.clientId === callerClientId) {
+        continue;
+      }
       addedByPeers.add(event.item.uuid);
     } else if (event.__typename === 'QueueItemRemoved') {
       addedByPeers.delete(event.uuid);
@@ -137,9 +141,15 @@ export async function collectConcurrentAdds(params: {
   const seen = new Set<string>();
   const survivors: ClimbQueueItem[] = [];
   for (const item of currentState.queue) {
-    if (!addedByPeers.has(item.uuid)) continue;
-    if (incomingUuids.has(item.uuid)) continue;
-    if (seen.has(item.uuid)) continue;
+    if (!addedByPeers.has(item.uuid)) {
+      continue;
+    }
+    if (incomingUuids.has(item.uuid)) {
+      continue;
+    }
+    if (seen.has(item.uuid)) {
+      continue;
+    }
     seen.add(item.uuid);
     survivors.push(item);
   }
@@ -150,7 +160,9 @@ export async function collectConcurrentAdds(params: {
 function newestSequence(events: QueueEvent[]): number {
   let newest = Number.NEGATIVE_INFINITY;
   for (const event of events) {
-    if (event.sequence > newest) newest = event.sequence;
+    if (event.sequence > newest) {
+      newest = event.sequence;
+    }
   }
   return newest;
 }
@@ -158,7 +170,9 @@ function newestSequence(events: QueueEvent[]): number {
 function oldestSequence(events: QueueEvent[]): number {
   let oldest = Number.POSITIVE_INFINITY;
   for (const event of events) {
-    if (event.sequence < oldest) oldest = event.sequence;
+    if (event.sequence < oldest) {
+      oldest = event.sequence;
+    }
   }
   return oldest;
 }

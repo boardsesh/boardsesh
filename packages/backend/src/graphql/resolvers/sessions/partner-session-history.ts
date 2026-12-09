@@ -15,7 +15,9 @@ export const partnerSessionHistoryQueries = {
   ): Promise<string | null> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 60, 'resolvePartnerSessionHistory');
-    if (!EXPORT_ID.test(exportId)) return null;
+    if (!EXPORT_ID.test(exportId)) {
+      return null;
+    }
     const [session] = await db
       .select({ id: boardSessions.id })
       .from(boardSessions)

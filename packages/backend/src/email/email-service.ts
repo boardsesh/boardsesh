@@ -82,7 +82,9 @@ export async function sendBoundedCncNotification(mail: SendMailOptions): Promise
       sockets.add(socket);
       let returned = false;
       const finish = (error: Error | null, result?: { connection: Socket }) => {
-        if (returned) return;
+        if (returned) {
+          return;
+        }
         returned = true;
         callback(error, result);
       };
@@ -97,13 +99,17 @@ export async function sendBoundedCncNotification(mail: SendMailOptions): Promise
         if (closed) {
           socket.destroy();
           finish(new Error('CNC_NOTIFICATION_TIMEOUT'));
-        } else finish(null, { connection: socket });
+        } else {
+          finish(null, { connection: socket });
+        }
       });
       socket.once('error', (error) => finish(error));
       socket.once('close', () => {
         clearTimeout(connectionDeadline);
         sockets.delete(socket);
-        if (!returned) finish(new Error('CNC_NOTIFICATION_TIMEOUT'));
+        if (!returned) {
+          finish(new Error('CNC_NOTIFICATION_TIMEOUT'));
+        }
       });
     },
   });
@@ -115,7 +121,9 @@ export async function sendBoundedCncNotification(mail: SendMailOptions): Promise
         deadline = setTimeout(() => {
           closed = true;
           reject(new Error('CNC_NOTIFICATION_TIMEOUT'));
-          for (const socket of sockets) socket.destroy();
+          for (const socket of sockets) {
+            socket.destroy();
+          }
         }, 20_000);
         deadline.unref();
       }),
@@ -123,7 +131,9 @@ export async function sendBoundedCncNotification(mail: SendMailOptions): Promise
   } finally {
     closed = true;
     clearTimeout(deadline);
-    for (const socket of sockets) socket.destroy();
+    for (const socket of sockets) {
+      socket.destroy();
+    }
     notificationTransport.close();
   }
 }

@@ -8,7 +8,9 @@ async function main() {
   let worker: Awaited<ReturnType<typeof startWorker>> | undefined;
   let stopping = false;
   const stop = async () => {
-    if (stopping || !worker) return;
+    if (stopping || !worker) {
+      return;
+    }
     stopping = true;
     const timeout = setTimeout(() => process.exit(1), config.role.startsWith('cnc-') ? 645_000 : 120_000);
     timeout.unref();

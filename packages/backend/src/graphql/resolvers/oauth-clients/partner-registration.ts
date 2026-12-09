@@ -89,7 +89,9 @@ function rateLimited(error: RateLimitError, operation: string): GraphQLError {
 type DeveloperLimitPurpose = 'app' | 'email';
 
 function limitOperation(kind: 'read' | 'write', purpose: DeveloperLimitPurpose = 'app'): string {
-  if (purpose === 'email') return kind === 'write' ? 'oauthClientEmailWrite' : 'oauthClientEmailRead';
+  if (purpose === 'email') {
+    return kind === 'write' ? 'oauthClientEmailWrite' : 'oauthClientEmailRead';
+  }
   return kind === 'write' ? 'oauthClientWrite' : 'oauthClientRead';
 }
 
@@ -114,7 +116,9 @@ async function chargeDeveloperLimit(
  */
 async function requireInvitedDeveloper(developerId: string): Promise<void> {
   const { decision } = await checkPartnerDeveloperAccess(developerId);
-  if (decision === 'allowed') return;
+  if (decision === 'allowed') {
+    return;
+  }
   if (decision === 'refused') {
     throw new GraphQLError('Developer apps are invite-only for now.', {
       extensions: { code: 'FORBIDDEN', reason: 'NOT_ALLOWLISTED' },
@@ -141,7 +145,9 @@ async function chargeAddressLimit(
   purpose: DeveloperLimitPurpose = 'app',
 ): Promise<void> {
   const operation = limitOperation(kind, purpose);
-  if (!ctx.trustedClientIp || process.env.NODE_ENV === 'development') return;
+  if (!ctx.trustedClientIp || process.env.NODE_ENV === 'development') {
+    return;
+  }
   try {
     await checkRateLimitRedis(
       `oauth-client-ip:${ctx.trustedClientIp}`,
@@ -150,7 +156,9 @@ async function chargeAddressLimit(
       WINDOW_MS,
     );
   } catch (error) {
-    if (error instanceof RateLimitError) throw rateLimited(error, operation);
+    if (error instanceof RateLimitError) {
+      throw rateLimited(error, operation);
+    }
     throw error;
   }
 }
@@ -165,7 +173,9 @@ async function chargeAddressLimit(
  */
 async function requireNotBanned(developerId: string): Promise<void> {
   const keyring = partnerBanKeyringFromEnvironment();
-  if (!(await isPartnerDeveloperBanned(db as unknown as RegistrationDatabase, developerId, keyring))) return;
+  if (!(await isPartnerDeveloperBanned(db as unknown as RegistrationDatabase, developerId, keyring))) {
+    return;
+  }
   throw new GraphQLError('Boardsesh banned this account from developer apps, and its apps are suspended.', {
     extensions: { code: 'FORBIDDEN', reason: PARTNER_CONSOLE_DEVELOPER_BANNED },
   });
@@ -182,8 +192,12 @@ type RegistrationKind = 'new-app' | 'email-proof';
  * address changed can keep managing the apps they have.
  */
 async function requireRegistrationOpen(mode: PartnerOAuthMode, developerId: string, kind: RegistrationKind) {
-  if (await isPartnerRegistrationOpen(mode)) return;
-  if (kind === 'email-proof' && (await db.$count(oauthClient, eq(oauthClient.userId, developerId))) > 0) return;
+  if (await isPartnerRegistrationOpen(mode)) {
+    return;
+  }
+  if (kind === 'email-proof' && (await db.$count(oauthClient, eq(oauthClient.userId, developerId))) > 0) {
+    return;
+  }
   throw new GraphQLError('New app registration is paused. Apps already registered keep working.', {
     extensions: { code: 'SERVICE_UNAVAILABLE', reason: PARTNER_CONSOLE_REGISTRATION_PAUSED },
   });
@@ -267,10 +281,14 @@ export async function withRegistration<Result>(
   }
   requireAuthenticated(ctx);
   const developerId = ctx.userId;
-  if (!developerId) throw new Error('Authentication required to perform this operation');
+  if (!developerId) {
+    throw new Error('Authentication required to perform this operation');
+  }
   await chargeDeveloperLimit(ctx, kind);
   await requireNotBanned(developerId);
-  if (mode !== 'open') await requireInvitedDeveloper(developerId);
+  if (mode !== 'open') {
+    await requireInvitedDeveloper(developerId);
+  }
   if (
     mode === 'open' &&
     !(await hasVerifiedPartnerDeveloperEmail(db as unknown as RegistrationDatabase, developerId))
@@ -279,7 +297,9 @@ export async function withRegistration<Result>(
       extensions: { code: 'FORBIDDEN', reason: 'EMAIL_NOT_VERIFIED' },
     });
   }
-  if (newApp) await requireRegistrationOpen(mode, developerId, 'new-app');
+  if (newApp) {
+    await requireRegistrationOpen(mode, developerId, 'new-app');
+  }
   await chargeAddressLimit(ctx, kind);
 
   let runtime: PartnerRuntime | null;
@@ -301,7 +321,9 @@ export async function withRegistration<Result>(
     // The GraphQL pool, like every other mutation; the partner pool stays for OAuth traffic.
     return await work(runtime.registration, developerId, db as unknown as RegistrationDatabase);
   } catch (error) {
-    if (error instanceof PartnerRegistrationError) throw refusalError(error);
+    if (error instanceof PartnerRegistrationError) {
+      throw refusalError(error);
+    }
     // Name and database code only: a query error's text carries its parameters.
     logger.error('Partner app registration failed', {
       developerId,
@@ -368,24 +390,34 @@ async function withDeveloperEmail<Result>(
   { newProof = false }: { newProof?: boolean } = {},
 ): Promise<Result> {
   const mode = registrationMode();
-  if (mode === 'off')
+  if (mode === 'off') {
     throw new GraphQLError('Developer apps are not available.', { extensions: { code: 'NOT_FOUND' } });
-  if (mode === 'hold')
+  }
+  if (mode === 'hold') {
     throw new GraphQLError('Developer apps are paused.', {
       extensions: { code: 'SERVICE_UNAVAILABLE', retryAfterSeconds: 60 },
     });
+  }
   requireAuthenticated(ctx);
-  if (!ctx.userId) throw new GraphQLError('Sign in first.', { extensions: { code: 'UNAUTHENTICATED' } });
+  if (!ctx.userId) {
+    throw new GraphQLError('Sign in first.', { extensions: { code: 'UNAUTHENTICATED' } });
+  }
   await chargeDeveloperLimit(ctx, kind, 'email');
   await requireNotBanned(ctx.userId);
-  if (mode !== 'open') await requireInvitedDeveloper(ctx.userId);
-  if (newProof) await requireRegistrationOpen(mode, ctx.userId, 'email-proof');
+  if (mode !== 'open') {
+    await requireInvitedDeveloper(ctx.userId);
+  }
+  if (newProof) {
+    await requireRegistrationOpen(mode, ctx.userId, 'email-proof');
+  }
   // Verification traffic has its own address bucket; unverified accounts cannot spend app writes.
   await chargeAddressLimit(ctx, kind, 'email');
   try {
     return await work(db as unknown as RegistrationDatabase, ctx.userId);
   } catch (error) {
-    if (error instanceof PartnerRegistrationError) throw refusalError(error);
+    if (error instanceof PartnerRegistrationError) {
+      throw refusalError(error);
+    }
     logger.error('Developer email verification failed', { errorName: error instanceof Error ? error.name : 'unknown' });
     throw new GraphQLError('Email verification is unavailable. Try again.', {
       extensions: { code: 'SERVICE_UNAVAILABLE' },

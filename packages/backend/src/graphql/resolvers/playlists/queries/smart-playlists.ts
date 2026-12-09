@@ -549,7 +549,9 @@ async function fetchUserMeta(userId: string): Promise<{ userName: string; userAv
     .leftJoin(dbSchema.userProfiles, eq(dbSchema.userProfiles.userId, dbSchema.users.id))
     .where(eq(dbSchema.users.id, userId))
     .limit(1);
-  if (!user) return null;
+  if (!user) {
+    return null;
+  }
   return {
     userName: user.displayName || user.name || 'Climber',
     userAvatar: user.avatarUrl || user.image || null,
@@ -587,7 +589,9 @@ export const smartPlaylist = async (
   // playlist views' bucket, shared with `playlistClimbs` so switching lists
   // doesn't double it, before any database work. Every request has already paid
   // the 60/min `smartPlaylist` limit, so a smart list's views are capped at 60/min.
-  if (view) await applyRateLimit(ctx, 120, 'playlist-climbs-view');
+  if (view) {
+    await applyRateLimit(ctx, 120, 'playlist-climbs-view');
+  }
 
   const viewerUserId = ctx.isAuthenticated ? ctx.userId : null;
   const page = input.page ?? 0;
@@ -661,7 +665,9 @@ export const smartPlaylist = async (
         { boardUuid: input.boardUuid, sizeId: input.sizeId, angle: input.angle },
         tx,
       );
-      if (!target) return null;
+      if (!target) {
+        return null;
+      }
       const [pageRefs, totalCount] = await Promise.all([
         selectRecommendationClimbRefs(recommendationType, target, input.userId, recPage, pageSize, tx),
         countRecommendationClimbRefs(recommendationType, target, input.userId, tx),
@@ -672,8 +678,9 @@ export const smartPlaylist = async (
       return { meta: emptyMeta, climbs: [], totalCount: 0, hasMore: false };
     }
     const { target, pageRefs, totalCount } = recommendation;
-    if (!(await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, input.userId)))
+    if (!(await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, input.userId))) {
       throw new Error('Playlist not found');
+    }
     const owner = await fetchUserMeta(input.userId);
     // Hydrate at the board's angle, not the most-ascended angle.
     const angleOverrides = new Map<string, number>(
@@ -701,8 +708,9 @@ export const smartPlaylist = async (
   }
 
   // Logbook smart playlists follow the owner's current activity audience.
-  if (!(await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, input.userId)))
+  if (!(await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, input.userId))) {
     throw new Error('Playlist not found');
+  }
   const owner = await fetchUserMeta(input.userId);
   if (!owner) {
     throw new Error('User not found');
@@ -868,7 +876,9 @@ export const mySmartPlaylistCounts = async (
     const rows = (Array.isArray(result) ? result : (result as { rows?: unknown[] }).rows) as
       | Array<{ type: SmartPlaylistType; count: number }>
       | undefined;
-    if (!rows) return [];
+    if (!rows) {
+      return [];
+    }
 
     const byType = new Map<SmartPlaylistType, number>();
     for (const row of rows) {

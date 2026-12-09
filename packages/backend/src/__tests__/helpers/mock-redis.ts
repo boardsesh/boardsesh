@@ -47,10 +47,18 @@ export const createMockRedis = (): MockRedis => {
     del: vi.fn(async (...keys: string[]) => {
       let count = 0;
       for (const key of keys) {
-        if (store.delete(key)) count++;
-        if (sets.delete(key)) count++;
-        if (hashes.delete(key)) count++;
-        if (sortedSets.delete(key)) count++;
+        if (store.delete(key)) {
+          count++;
+        }
+        if (sets.delete(key)) {
+          count++;
+        }
+        if (hashes.delete(key)) {
+          count++;
+        }
+        if (sortedSets.delete(key)) {
+          count++;
+        }
       }
       return count;
     }),
@@ -66,7 +74,9 @@ export const createMockRedis = (): MockRedis => {
       return hashes.get(key) || {};
     }),
     sadd: vi.fn(async (key: string, ...members: string[]) => {
-      if (!sets.has(key)) sets.set(key, new Set());
+      if (!sets.has(key)) {
+        sets.set(key, new Set());
+      }
       const set = sets.get(key)!;
       let count = 0;
       for (const member of members) {
@@ -79,15 +89,21 @@ export const createMockRedis = (): MockRedis => {
     }),
     srem: vi.fn(async (key: string, ...members: string[]) => {
       const set = sets.get(key);
-      if (!set) return 0;
+      if (!set) {
+        return 0;
+      }
       let count = 0;
       for (const member of members) {
-        if (set.delete(member)) count++;
+        if (set.delete(member)) {
+          count++;
+        }
       }
       return count;
     }),
     zadd: vi.fn(async (key: string, score: number, member: string) => {
-      if (!sortedSets.has(key)) sortedSets.set(key, []);
+      if (!sortedSets.has(key)) {
+        sortedSets.set(key, []);
+      }
       const zset = sortedSets.get(key)!;
       const existing = zset.findIndex((item) => item.member === member);
       if (existing >= 0) {
@@ -100,7 +116,9 @@ export const createMockRedis = (): MockRedis => {
     }),
     zrem: vi.fn(async (key: string, member: string) => {
       const zset = sortedSets.get(key);
-      if (!zset) return 0;
+      if (!zset) {
+        return 0;
+      }
       const index = zset.findIndex((item) => item.member === member);
       if (index >= 0) {
         zset.splice(index, 1);
@@ -117,13 +135,17 @@ export const createMockRedis = (): MockRedis => {
       return set ? set.size : 0;
     }),
     hset: vi.fn(async (key: string, ...fieldsAndValues: string[]) => {
-      if (!hashes.has(key)) hashes.set(key, {});
+      if (!hashes.has(key)) {
+        hashes.set(key, {});
+      }
       const hash = hashes.get(key)!;
       let newCount = 0;
       for (let i = 0; i < fieldsAndValues.length; i += 2) {
         const field = fieldsAndValues[i];
         const value = fieldsAndValues[i + 1] ?? '';
-        if (!(field in hash)) newCount++;
+        if (!(field in hash)) {
+          newCount++;
+        }
         hash[field] = value;
       }
       return newCount;
@@ -336,7 +358,9 @@ export const createMockRedis = (): MockRedis => {
               : storedFieldsFresh || (stored?.version === undefined && versionFloor === 0)
                 ? incomingActor
                 : '';
-        if (!hashes.has(sessionKey)) hashes.set(sessionKey, {});
+        if (!hashes.has(sessionKey)) {
+          hashes.set(sessionKey, {});
+        }
         Object.assign(hashes.get(sessionKey)!, {
           sessionId,
           queue: queueJson,
@@ -370,9 +394,13 @@ export const createMockRedis = (): MockRedis => {
         const participantKey = args[0] as string;
         const participantConnectionsKey = args[1] as string;
         const now = args[3] as string;
-        if (!hashes.has(participantKey)) return 'MISSING';
+        if (!hashes.has(participantKey)) {
+          return 'MISSING';
+        }
         const connIds = sets.get(participantConnectionsKey) ? Array.from(sets.get(participantConnectionsKey)!) : [];
-        if (connIds.some(connLive)) return 'HAS_LIVE';
+        if (connIds.some(connLive)) {
+          return 'HAS_LIVE';
+        }
         const hash = hashes.get(participantKey)!;
         hash.connectionState = 'RECONNECTING';
         hash.lastSeenAt = now;
@@ -387,10 +415,16 @@ export const createMockRedis = (): MockRedis => {
         const leaderKey = args[4] as string;
         const participantId = args[5] as string;
 
-        if (!hashes.has(participantKey)) return ['MISSING', ''];
-        if (hashes.get(participantKey)!.connectionState !== 'RECONNECTING') return ['NOT_RECONNECTING', ''];
+        if (!hashes.has(participantKey)) {
+          return ['MISSING', ''];
+        }
+        if (hashes.get(participantKey)!.connectionState !== 'RECONNECTING') {
+          return ['NOT_RECONNECTING', ''];
+        }
         const connIds = sets.get(participantConnectionsKey) ? Array.from(sets.get(participantConnectionsKey)!) : [];
-        if (connIds.some(connLive)) return ['HAS_LIVE', ''];
+        if (connIds.some(connLive)) {
+          return ['HAS_LIVE', ''];
+        }
 
         sets.get(sessionParticipantsKey)?.delete(participantId);
         hashes.delete(participantKey);
@@ -405,7 +439,9 @@ export const createMockRedis = (): MockRedis => {
         const leaderStale = currentLeader
           ? !connLive(currentLeader) || !(memberSet?.has(currentLeader) ?? false)
           : false;
-        if (!currentLeader || !leaderStale) return ['EVICTED', ''];
+        if (!currentLeader || !leaderStale) {
+          return ['EVICTED', ''];
+        }
 
         const candidates = (memberSet ? Array.from(memberSet) : [])
           .map((mid) => ({ mid, at: connectedAtOf(mid) }))
@@ -418,7 +454,9 @@ export const createMockRedis = (): MockRedis => {
         const newLeaderId = candidates[0].mid;
         store.set(leaderKey, newLeaderId);
         const newLeaderConn = hashes.get(`boardsesh:conn:${newLeaderId}`);
-        if (newLeaderConn) newLeaderConn.isLeader = 'true';
+        if (newLeaderConn) {
+          newLeaderConn.isLeader = 'true';
+        }
         return ['EVICTED', newLeaderId];
       }
 
@@ -438,9 +476,13 @@ export const createMockRedis = (): MockRedis => {
           cd.isLeader = 'false';
         }
         const memberSet = sets.get(sessionMembersKey);
-        if (memberSet) memberSet.delete(connectionId);
+        if (memberSet) {
+          memberSet.delete(connectionId);
+        }
 
-        if (store.get(leaderKey) !== connectionId) return null; // wasn't leader
+        if (store.get(leaderKey) !== connectionId) {
+          return null;
+        } // wasn't leader
 
         // Same-participant preference (#2135 crit C): keep leadership with a
         // sibling connection of the leaving participant when one remains.
@@ -461,7 +503,9 @@ export const createMockRedis = (): MockRedis => {
         const newLeaderId = pool[0].mid;
         store.set(leaderKey, newLeaderId);
         const newLeaderConn = hashes.get(`boardsesh:conn:${newLeaderId}`);
-        if (newLeaderConn) newLeaderConn.isLeader = 'true';
+        if (newLeaderConn) {
+          newLeaderConn.isLeader = 'true';
+        }
         return newLeaderId;
       }
 
@@ -539,7 +583,9 @@ export const createMockRedis = (): MockRedis => {
         }
         const connData = hashes.get(connKey)!;
         connData.username = username;
-        if (avatarUrl !== UNSET_SENTINEL) connData.avatarUrl = avatarUrl;
+        if (avatarUrl !== UNSET_SENTINEL) {
+          connData.avatarUrl = avatarUrl;
+        }
 
         const sessionId = connData.sessionId;
         const participantId = connData.participantId;
@@ -548,7 +594,9 @@ export const createMockRedis = (): MockRedis => {
           if (hashes.has(participantKey)) {
             const partData = hashes.get(participantKey)!;
             partData.username = username;
-            if (avatarUrl !== UNSET_SENTINEL) partData.avatarUrl = avatarUrl;
+            if (avatarUrl !== UNSET_SENTINEL) {
+              partData.avatarUrl = avatarUrl;
+            }
           }
         }
         return 1;
@@ -562,12 +610,18 @@ export const createMockRedis = (): MockRedis => {
         const participantId = args[4] as string;
 
         const connSet = sets.get(participantConnectionsKey);
-        if (connSet) connSet.delete(connectionId);
+        if (connSet) {
+          connSet.delete(connectionId);
+        }
         const remaining = connSet?.size ?? 0;
-        if (remaining > 0) return remaining;
+        if (remaining > 0) {
+          return remaining;
+        }
 
         const partSet = sets.get(sessionParticipantsKey);
-        if (partSet) partSet.delete(participantId);
+        if (partSet) {
+          partSet.delete(participantId);
+        }
         hashes.delete(participantKey);
         sets.delete(participantConnectionsKey);
         return 0;
@@ -584,12 +638,16 @@ export const createMockRedis = (): MockRedis => {
           ? Array.from(sets.get(participantConnectionsKey)!)
           : [];
         const partSet = sets.get(sessionParticipantsKey);
-        if (partSet) partSet.delete(participantId);
+        if (partSet) {
+          partSet.delete(participantId);
+        }
         hashes.delete(participantKey);
         sets.delete(participantConnectionsKey);
         const memberSet = sets.get(sessionMembersKey);
         for (const connectionId of connectionIds) {
-          if (memberSet) memberSet.delete(connectionId);
+          if (memberSet) {
+            memberSet.delete(connectionId);
+          }
           const connKey = `boardsesh:conn:${connectionId}`;
           if (hashes.has(connKey)) {
             const cd = hashes.get(connKey)!;
@@ -622,18 +680,26 @@ export const createMockRedis = (): MockRedis => {
         const connData = hashes.get(connKey)!;
         connData.connectionId = connectionId;
         connData.sessionId = sessionId;
-        if (username && username !== UNSET_SENTINEL) connData.username = username;
-        if (avatarUrl !== UNSET_SENTINEL) connData.avatarUrl = avatarUrl;
+        if (username && username !== UNSET_SENTINEL) {
+          connData.username = username;
+        }
+        if (avatarUrl !== UNSET_SENTINEL) {
+          connData.avatarUrl = avatarUrl;
+        }
         connData.isLeader = 'false';
 
-        if (!sets.has(sessionMembersKey)) sets.set(sessionMembersKey, new Set());
+        if (!sets.has(sessionMembersKey)) {
+          sets.set(sessionMembersKey, new Set());
+        }
         sets.get(sessionMembersKey)!.add(connectionId);
 
         connData.participantId = participantId;
         const resolvedUsername = connData.username ?? '';
         const resolvedAvatarUrl = connData.avatarUrl ?? '';
         const resolvedUserId = connData.userId ?? '';
-        if (!sets.has(sessionParticipantsKey)) sets.set(sessionParticipantsKey, new Set());
+        if (!sets.has(sessionParticipantsKey)) {
+          sets.set(sessionParticipantsKey, new Set());
+        }
         sets.get(sessionParticipantsKey)!.add(participantId);
         hashes.set(participantKey, {
           participantId,
@@ -644,7 +710,9 @@ export const createMockRedis = (): MockRedis => {
           connectionState: 'CONNECTED',
           lastSeenAt: now,
         });
-        if (!sets.has(participantConnectionsKey)) sets.set(participantConnectionsKey, new Set());
+        if (!sets.has(participantConnectionsKey)) {
+          sets.set(participantConnectionsKey, new Set());
+        }
         sets.get(participantConnectionsKey)!.add(connectionId);
 
         if (!store.has(leaderKey)) {
@@ -676,16 +744,24 @@ export const createMockRedis = (): MockRedis => {
           const avatarUrl = args[8] as string;
 
           // Update connection hash data
-          if (!hashes.has(connectionKey)) hashes.set(connectionKey, {});
+          if (!hashes.has(connectionKey)) {
+            hashes.set(connectionKey, {});
+          }
           const connData = hashes.get(connectionKey)!;
           connData.connectionId = connectionId;
           connData.sessionId = args[4] as string;
-          if (username && username !== UNSET_SENTINEL) connData.username = username;
-          if (avatarUrl !== undefined && avatarUrl !== UNSET_SENTINEL) connData.avatarUrl = avatarUrl;
+          if (username && username !== UNSET_SENTINEL) {
+            connData.username = username;
+          }
+          if (avatarUrl !== undefined && avatarUrl !== UNSET_SENTINEL) {
+            connData.avatarUrl = avatarUrl;
+          }
           connData.isLeader = 'false';
 
           // Add to session members set
-          if (!sets.has(sessionMembersKey)) sets.set(sessionMembersKey, new Set());
+          if (!sets.has(sessionMembersKey)) {
+            sets.set(sessionMembersKey, new Set());
+          }
           sets.get(sessionMembersKey)!.add(connectionId);
 
           // Leader election: if no leader exists, become leader
@@ -698,7 +774,9 @@ export const createMockRedis = (): MockRedis => {
         } else {
           // LEAVE_SESSION_SCRIPT: Remove from session, handle leader election
           const memberSet = sets.get(sessionMembersKey);
-          if (memberSet) memberSet.delete(connectionId);
+          if (memberSet) {
+            memberSet.delete(connectionId);
+          }
 
           // Clean up connection key
           store.delete(connectionKey);

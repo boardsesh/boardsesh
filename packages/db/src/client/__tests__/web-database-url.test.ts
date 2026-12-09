@@ -11,8 +11,11 @@ const NO_BLOCKERS: readonly string[] = [];
 async function withVariables(variables: Record<string, string | undefined>, run: () => Promise<void>) {
   const previous = Object.fromEntries(Object.keys(variables).map((name) => [name, process.env[name]]));
   for (const [name, value] of Object.entries(variables)) {
-    if (value === undefined) delete process.env[name];
-    else process.env[name] = value;
+    if (value === undefined) {
+      delete process.env[name];
+    } else {
+      process.env[name] = value;
+    }
   }
   const { closePool } = await import('../postgres');
   await closePool();
@@ -21,8 +24,11 @@ async function withVariables(variables: Record<string, string | undefined>, run:
   } finally {
     await closePool();
     for (const [name, value] of Object.entries(previous)) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
     }
   }
 }

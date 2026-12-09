@@ -32,7 +32,9 @@ vi.mock('../graphql/resolvers/social/roles', async () => {
   return {
     requireAdmin: async (ctx: ConnectionContext, boardType?: string | null) => {
       requireAuthenticated(ctx);
-      if (!(await mocks.hasAdmin(ctx.userId, boardType))) throw new Error('Admin role required for this operation');
+      if (!(await mocks.hasAdmin(ctx.userId, boardType))) {
+        throw new Error('Admin role required for this operation');
+      }
     },
   };
 });

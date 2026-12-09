@@ -43,7 +43,9 @@ const commentOnOwnedItemType = new Map<string, NotificationType>(Object.entries(
  */
 async function resolveEntityOwnerIds(entityType: string, entityId: string): Promise<string[]> {
   const ownerQuery = entityOwnerIdsQuery(entityType, entityId);
-  if (!ownerQuery) return [];
+  if (!ownerQuery) {
+    return [];
+  }
   const owners = await executeRows<{ owner_id: string }>(db, ownerQuery);
   return owners.map((owner) => owner.owner_id).filter((ownerId) => !NON_HUMAN_USER_IDS.has(ownerId));
 }
@@ -91,7 +93,9 @@ export async function resolveCommentRecipients(
   // them once, as the reply. The commenter is dropped later, by the writer.
   const seen = new Set<string>();
   return recipients.filter((r) => {
-    if (seen.has(r.recipientId)) return false;
+    if (seen.has(r.recipientId)) {
+      return false;
+    }
     seen.add(r.recipientId);
     return true;
   });
@@ -149,7 +153,9 @@ export async function resolveProposalVoteRecipients(proposalUuid: string): Promi
     .where(eq(dbSchema.climbProposals.uuid, proposalUuid))
     .limit(1);
 
-  if (!proposal) return [];
+  if (!proposal) {
+    return [];
+  }
 
   return [
     {
@@ -173,7 +179,9 @@ export async function resolveProposalApprovalRecipients(proposalUuid: string): P
     .where(eq(dbSchema.climbProposals.uuid, proposalUuid))
     .limit(1);
 
-  if (!proposal) return [];
+  if (!proposal) {
+    return [];
+  }
 
   const recipients: RecipientInfo[] = [
     {
@@ -213,7 +221,9 @@ export async function resolveProposalRejectionRecipients(proposalUuid: string): 
     .where(eq(dbSchema.climbProposals.uuid, proposalUuid))
     .limit(1);
 
-  if (!proposal) return [];
+  if (!proposal) {
+    return [];
+  }
 
   return [
     {
@@ -284,10 +294,14 @@ export async function resolveClimbSetterRecipients(
     .where(and(eq(dbSchema.boardClimbs.uuid, climbUuid), eq(dbSchema.boardClimbs.boardType, boardType)))
     .limit(1);
 
-  if (!climb) return [];
+  if (!climb) {
+    return [];
+  }
 
   const setterUserIds: string[] = [];
-  if (climb.userId) setterUserIds.push(climb.userId);
+  if (climb.userId) {
+    setterUserIds.push(climb.userId);
+  }
 
   if (climb.setterId != null) {
     const linkedAccounts = await db
@@ -306,13 +320,17 @@ export async function resolveClimbSetterRecipients(
           ne(dbSchema.auroraCredentials.syncStatus, 'expired'),
         ),
       );
-    for (const account of linkedAccounts) setterUserIds.push(account.userId);
+    for (const account of linkedAccounts) {
+      setterUserIds.push(account.userId);
+    }
   }
 
   const seen = new Set<string>();
   const recipients: RecipientInfo[] = [];
   for (const setterUserId of setterUserIds) {
-    if (setterUserId === actorId || seen.has(setterUserId)) continue;
+    if (setterUserId === actorId || seen.has(setterUserId)) {
+      continue;
+    }
     seen.add(setterUserId);
     recipients.push({ recipientId: setterUserId, notificationType: 'proposal_on_your_climb' });
   }
@@ -339,7 +357,9 @@ export function mergeProposalCreatedRecipients(
  */
 export function resolveFollowRecipient(metadata: Record<string, string>): RecipientInfo | null {
   const followedUserId = metadata.followedUserId;
-  if (!followedUserId) return null;
+  if (!followedUserId) {
+    return null;
+  }
 
   return {
     recipientId: followedUserId,
@@ -352,7 +372,9 @@ export function resolveFollowRecipient(metadata: Record<string, string>): Recipi
  */
 export function resolveFollowRequestRecipient(metadata: Record<string, string>): RecipientInfo | null {
   const recipientUserId = metadata.recipientUserId;
-  if (!recipientUserId) return null;
+  if (!recipientUserId) {
+    return null;
+  }
 
   return {
     recipientId: recipientUserId,

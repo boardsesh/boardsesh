@@ -60,7 +60,9 @@ function climb(uuid: string, cursor = OLD_CURSOR) {
 
 function fieldName(query: string): string {
   const match = query.match(/\{\s*(sync\w+)\(/);
-  if (!match) throw new Error(`Unexpected sync document: ${query}`);
+  if (!match) {
+    throw new Error(`Unexpected sync document: ${query}`);
+  }
   return match[1];
 }
 
@@ -81,7 +83,11 @@ function afterCursor(documents: ReturnType<typeof climb>[], cursor: SyncCheckpoi
 function buildArtifact(filePath: string, grades = false, builtAt = BUILT_AT): void {
   const artifact = new DatabaseSync(filePath);
   try {
-    for (const migration of MIGRATIONS) for (const statement of migration.statements) artifact.exec(statement);
+    for (const migration of MIGRATIONS) {
+      for (const statement of migration.statements) {
+        artifact.exec(statement);
+      }
+    }
     artifact.exec(`CREATE TABLE snapshot_meta (
       table_name TEXT PRIMARY KEY, watermark_updated_at TEXT, watermark_sync_seq TEXT,
       row_count INTEGER, built_at TEXT, schema_version INTEGER, format_version INTEGER
@@ -212,8 +218,12 @@ describe('one-time snapshot supplementation', () => {
     });
     const legacyCursors: unknown[] = [];
     const fetch = mockGraphqlFetch(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (fieldName(query) !== 'syncClimbs') return response<T>(query);
-      if (variables?.audience) return response<T>(query, [committedAuthored], pageCursor);
+      if (fieldName(query) !== 'syncClimbs') {
+        return response<T>(query);
+      }
+      if (variables?.audience) {
+        return response<T>(query, [committedAuthored], pageCursor);
+      }
       const cursor = variables?.cursor as SyncCheckpoint | undefined;
       if (cursor?.updatedAt !== ARTIFACT_CURSOR.updatedAt) {
         legacyCursors.push(cursor);
@@ -262,7 +272,9 @@ describe('one-time snapshot supplementation', () => {
     const pageCursor = { updatedAt: '2024-01-02T00:00:00.000Z', syncSeq: '21' };
     const requestedCursors: unknown[] = [];
     const fetch = mockGraphqlFetch(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (fieldName(query) !== 'syncClimbs') return response<T>(query);
+      if (fieldName(query) !== 'syncClimbs') {
+        return response<T>(query);
+      }
       requestedCursors.push(variables?.cursor);
       return requestedCursors.length === 1
         ? response<T>(query, [climb('ordinary-fallback', pageCursor)], pageCursor, true)
@@ -360,8 +372,9 @@ describe('one-time snapshot supplementation', () => {
             bindings[0] === CLIMBS_KEY &&
             typeof bindings[1] === 'string' &&
             shouldFail(JSON.parse(bindings[1]) as SyncCheckpoint)
-          )
+          ) {
             throw new Error('checkpoint commit failed');
+          }
           return transaction.runAsync(source, bindings);
         };
         await task({
@@ -388,8 +401,9 @@ describe('one-time snapshot supplementation', () => {
       (checkpoint) => checkpoint.updatedAt === ARTIFACT_CURSOR.updatedAt && !checkpoint.snapshotSupplement,
     );
     const fetch = mockGraphqlFetch(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (fieldName(query) === 'syncClimbs' && variables?.audience)
+      if (fieldName(query) === 'syncClimbs' && variables?.audience) {
         return response<T>(query, [climb('uncommitted-authored')], OLD_CURSOR);
+      }
       return response<T>(query);
     });
     await expect(
@@ -412,7 +426,9 @@ describe('one-time snapshot supplementation', () => {
       await setCheckpoint(db, CLIMBS_KEY, pending);
       const requests: Record<string, unknown>[] = [];
       const fetch = mockGraphqlFetch(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-        if (fieldName(query) === 'syncClimbs') requests.push(variables ?? {});
+        if (fieldName(query) === 'syncClimbs') {
+          requests.push(variables ?? {});
+        }
         return response<T>(query);
       });
       await pullSync(db, queryClient, fetch, { enabledBoards: [SCOPE_KEY], viewerUserId: VIEWER });
@@ -431,7 +447,9 @@ describe('one-time snapshot supplementation', () => {
     const authored = climb('authored-before-snapshot');
     const recent = climb('changed-after-snapshot', NEW_CURSOR);
     const fetch = mockGraphqlFetch(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (fieldName(query) !== 'syncClimbs') return response<T>(query);
+      if (fieldName(query) !== 'syncClimbs') {
+        return response<T>(query);
+      }
       requests.push({
         audience: variables?.audience,
         cursor: variables?.cursor,
@@ -468,9 +486,12 @@ describe('one-time snapshot supplementation', () => {
     const failedProgress: SyncProgress[] = [];
     const interruptedFetch = mockGraphqlFetch(
       async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-        if (fieldName(query) !== 'syncClimbs') return response<T>(query);
-        if (variables?.audience === 'SNAPSHOT_SUPPLEMENTAL' && supplementalPages++ === 0)
+        if (fieldName(query) !== 'syncClimbs') {
+          return response<T>(query);
+        }
+        if (variables?.audience === 'SNAPSHOT_SUPPLEMENTAL' && supplementalPages++ === 0) {
           return response<T>(query, [climb('first-authored')], OLD_CURSOR, true);
+        }
         throw new Error('link interrupted');
       },
     );
@@ -488,7 +509,9 @@ describe('one-time snapshot supplementation', () => {
 
     const resumedRequests: unknown[] = [];
     const resumedFetch = mockGraphqlFetch(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (fieldName(query) === 'syncClimbs') resumedRequests.push(variables?.cursor);
+      if (fieldName(query) === 'syncClimbs') {
+        resumedRequests.push(variables?.cursor);
+      }
       return response<T>(query);
     });
     await pullSync(db, queryClient, resumedFetch, { enabledBoards: [SCOPE_KEY], viewerUserId: VIEWER });
@@ -501,10 +524,13 @@ describe('one-time snapshot supplementation', () => {
     await setCheckpoint(db, CLIMBS_KEY, snapshotSupplementCheckpoint(ARTIFACT_CURSOR, ARTIFACT_CURSOR, VIEWER));
     const requests: Record<string, unknown>[] = [];
     const fetch = mockGraphqlFetch(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (fieldName(query) !== 'syncClimbs') return response<T>(query);
+      if (fieldName(query) !== 'syncClimbs') {
+        return response<T>(query);
+      }
       requests.push(variables ?? {});
-      if (variables?.audience)
+      if (variables?.audience) {
         throw { response: { errors: [{ message: 'Unknown argument "audience" on field "Query.syncClimbs".' }] } };
+      }
       return response<T>(query, [climb('manufacturer', ARTIFACT_CURSOR), climb('own-old-draft')], ARTIFACT_CURSOR);
     });
     await pullSync(db, queryClient, fetch, { enabledBoards: [SCOPE_KEY], viewerUserId: VIEWER });
@@ -520,7 +546,9 @@ describe('one-time snapshot supplementation', () => {
     await setCheckpoint(db, CLIMBS_KEY, checkpoint);
     const requests: Record<string, unknown>[] = [];
     const fetch = mockGraphqlFetch(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (fieldName(query) === 'syncClimbs') requests.push(variables ?? {});
+      if (fieldName(query) === 'syncClimbs') {
+        requests.push(variables ?? {});
+      }
       return response<T>(query);
     });
     await pullSync(db, queryClient, fetch, { enabledBoards: [SCOPE_KEY], viewerUserId });
@@ -555,7 +583,9 @@ describe('one-time snapshot supplementation', () => {
   it('discards a terminal supplemental response after its board is removed', async () => {
     await setCheckpoint(db, CLIMBS_KEY, snapshotSupplementCheckpoint(ARTIFACT_CURSOR, ARTIFACT_CURSOR, VIEWER));
     const fetch = mockGraphqlFetch(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (fieldName(query) === 'syncClimbs' && variables?.audience) beginScopePurge('kilter:1');
+      if (fieldName(query) === 'syncClimbs' && variables?.audience) {
+        beginScopePurge('kilter:1');
+      }
       return response<T>(query);
     });
     await pullSync(db, queryClient, fetch, { enabledBoards: [SCOPE_KEY], viewerUserId: VIEWER });
@@ -599,8 +629,9 @@ describe('one-time snapshot supplementation', () => {
     const progressFrames: SyncProgress[] = [];
     let clockMs = 0;
     const fetch = mockGraphqlFetch(async <T>(query: string, variables?: Record<string, unknown>): Promise<T> => {
-      if (fieldName(query) === 'syncClimbs' && variables?.audience)
+      if (fieldName(query) === 'syncClimbs' && variables?.audience) {
         return response<T>(query, [climb('authored')], OLD_CURSOR);
+      }
       return response<T>(query);
     });
     await pullSync(db, queryClient, fetch, {

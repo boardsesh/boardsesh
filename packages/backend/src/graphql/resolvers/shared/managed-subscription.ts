@@ -26,7 +26,9 @@ export function withSubscriptionCleanup<Args extends unknown[], Payload>(
     const completed = (): IteratorResult<Payload> => ({ value: undefined, done: true });
     const pendingReads = new Set<(result: IteratorResult<Payload>) => void>();
     const logCleanupError = (error: unknown): void => {
-      if (!(error instanceof SubscriptionCancelled)) logger.warn('[Subscription] Cleanup failed:', error);
+      if (!(error instanceof SubscriptionCancelled)) {
+        logger.warn('[Subscription] Cleanup failed:', error);
+      }
     };
     const lifetime: SubscriptionLifetime = {
       get closed() {
@@ -44,11 +46,17 @@ export function withSubscriptionCleanup<Args extends unknown[], Payload>(
     };
     const generator = subscribe(lifetime, ...args);
     const close = (): void => {
-      if (closed) return;
+      if (closed) {
+        return;
+      }
       closed = true;
-      for (const resolvePending of pendingReads) resolvePending(completed());
+      for (const resolvePending of pendingReads) {
+        resolvePending(completed());
+      }
       pendingReads.clear();
-      for (const release of sources) void release().catch(logCleanupError);
+      for (const release of sources) {
+        void release().catch(logCleanupError);
+      }
       sources.clear();
       // Don't await an in-flight seed/permission check. Its eventual result is
       // discarded; return still runs the generator's finally when it settles.
@@ -58,7 +66,9 @@ export function withSubscriptionCleanup<Args extends unknown[], Payload>(
       async next() {
         // The native generator serializes overlapping next() calls;
         // pendingReads lets cancellation wake every queued caller immediately.
-        if (closed) return completed();
+        if (closed) {
+          return completed();
+        }
         let resolveCancelled!: (result: IteratorResult<Payload>) => void;
         const cancelled = new Promise<IteratorResult<Payload>>((resolve) => {
           resolveCancelled = resolve;
@@ -66,12 +76,18 @@ export function withSubscriptionCleanup<Args extends unknown[], Payload>(
         });
         const next = generator.next().then(
           (result) => {
-            if (closed) return completed();
-            if (result.done) close();
+            if (closed) {
+              return completed();
+            }
+            if (result.done) {
+              close();
+            }
             return result;
           },
           (error: unknown) => {
-            if (closed) return completed();
+            if (closed) {
+              return completed();
+            }
             // This read must reject with the resolver error. Waking it via
             // cancellation first would win Promise.race and hide auth failures.
             pendingReads.delete(resolveCancelled);

@@ -25,7 +25,9 @@ export function resolveTickBoardContext(
       ...activeBoard,
       boardType: activeBoard.boardName,
     });
-  if (!compatible) return { boardName, layoutId };
+  if (!compatible) {
+    return { boardName, layoutId };
+  }
   return {
     boardName,
     layoutId,

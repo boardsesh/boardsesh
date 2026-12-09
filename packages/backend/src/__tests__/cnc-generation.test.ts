@@ -54,7 +54,9 @@ let localTestDatabaseVerified = false;
 /** The queue call exposes this operation's run ID even when its transaction rolls back. */
 function sentRunIds(calls: readonly (readonly unknown[])[]): string[] {
   return calls.flatMap(([queueName, payload]) => {
-    if (queueName !== queue) return [];
+    if (queueName !== queue) {
+      return [];
+    }
     if (!payload || typeof payload !== 'object' || !('runId' in payload) || typeof payload.runId !== 'string') {
       throw new Error('Expected an addressed CNC queue run');
     }
@@ -64,24 +66,36 @@ function sentRunIds(calls: readonly (readonly unknown[])[]): string[] {
 }
 
 async function findOwnedRuns(runIds: string[]) {
-  if (!runIds.length) throw new Error('Expected at least one captured CNC run ID');
+  if (!runIds.length) {
+    throw new Error('Expected at least one captured CNC run ID');
+  }
   return db.select().from(backgroundJobRuns).where(inArray(backgroundJobRuns.id, runIds));
 }
 
 async function clearFixtures(): Promise<void> {
-  if (!localTestDatabaseVerified) return;
+  if (!localTestDatabaseVerified) {
+    return;
+  }
   if (fixtureOrderIds.size) {
     const orders = await db
       .select({ runId: cncOrders.generationRunId })
       .from(cncOrders)
       .where(inArray(cncOrders.id, [...fixtureOrderIds]));
-    for (const order of orders) if (order.runId) fixtureRunIds.add(order.runId);
+    for (const order of orders) {
+      if (order.runId) {
+        fixtureRunIds.add(order.runId);
+      }
+    }
   }
   if (fixtureRunIds.size) {
-    if (getJobQueue()) await requireJobQueue().deleteJob(queue, [...fixtureRunIds]);
+    if (getJobQueue()) {
+      await requireJobQueue().deleteJob(queue, [...fixtureRunIds]);
+    }
     await db.delete(backgroundJobRuns).where(inArray(backgroundJobRuns.id, [...fixtureRunIds]));
   }
-  if (fixtureOrderIds.size) await db.delete(cncOrders).where(inArray(cncOrders.id, [...fixtureOrderIds]));
+  if (fixtureOrderIds.size) {
+    await db.delete(cncOrders).where(inArray(cncOrders.id, [...fixtureOrderIds]));
+  }
   fixtureOrderIds.clear();
   fixtureRunIds.clear();
 }
@@ -128,13 +142,17 @@ async function fixture(status: CncOrder['status'] = 'preview_queued'): Promise<C
 async function enqueue(order: CncOrder): Promise<CncOrder> {
   const attached = await db.transaction((transaction) => enqueueCncGenerationOn(transaction, order));
   fixtureOrderIds.add(attached.id);
-  if (attached.generationRunId) fixtureRunIds.add(attached.generationRunId);
+  if (attached.generationRunId) {
+    fixtureRunIds.add(attached.generationRunId);
+  }
   return attached;
 }
 
 async function fetchJob() {
   const [job] = await requireJobQueue().fetch<BackgroundJobPayload>(queue, { includeMetadata: true, batchSize: 1 });
-  if (!job) throw new Error('Expected queued generation');
+  if (!job) {
+    throw new Error('Expected queued generation');
+  }
   return job;
 }
 
@@ -153,7 +171,9 @@ function generated(operation: string, payload: Record<string, unknown>) {
   const zip = Buffer.from(`manufacturing-${zipKey}`);
   files.set(zipKey, zip);
   const previewKeys = operation === 'preview' ? [`${String(payload.previewPrefix)}panel1.png`] : [];
-  for (const key of previewKeys) files.set(key, Buffer.from('preview-png'));
+  for (const key of previewKeys) {
+    files.set(key, Buffer.from('preview-png'));
+  }
   return {
     buildSha: 'a'.repeat(40),
     generatorVersion: '0.1.0',
@@ -218,7 +238,9 @@ afterEach(() => {
 });
 afterAll(async () => {
   await clearFixtures();
-  if (getJobQueue()) await stopJobQueue();
+  if (getJobQueue()) {
+    await stopJobQueue();
+  }
   await owner.end();
 });
 
@@ -260,7 +282,9 @@ describe('CNC pg-boss generation', () => {
     expect(await findOwnedRuns(attemptedRuns)).toHaveLength(0);
     const order = await createPreviewOrder(input);
     fixtureOrderIds.add(order.id);
-    if (order.generationRunId) fixtureRunIds.add(order.generationRunId);
+    if (order.generationRunId) {
+      fixtureRunIds.add(order.generationRunId);
+    }
     const [run] = await db.select().from(backgroundJobRuns).where(eq(backgroundJobRuns.id, order.generationRunId!));
     expect(run.payload).toEqual({ orderId: order.id, generation: 1, deliverable: 'preview' });
     expect((await requireJobQueue().getJobById(queue, run.id))?.data).toEqual({ runId: run.id });
@@ -383,13 +407,15 @@ describe('CNC pg-boss generation', () => {
     'keeps the order retryable after %s failure without publishing artifacts',
     async (failure) => {
       const order = await enqueue(await fixture());
-      if (failure === 'upload') generatorMock.mockRejectedValueOnce(new CncGeneratorError('UPLOAD_FAILED', true));
-      else
+      if (failure === 'upload') {
+        generatorMock.mockRejectedValueOnce(new CncGeneratorError('UPLOAD_FAILED', true));
+      } else {
         generatorMock.mockImplementationOnce(async (operation: string, payload: Record<string, unknown>) => {
           const result = generated(operation, payload);
           result.result.sha256 = '0'.repeat(64);
           return result;
         });
+      }
       expect(await execute()).toBe('failed');
       expect(await getOrderById(order.id)).toMatchObject({
         status: 'preview_queued',

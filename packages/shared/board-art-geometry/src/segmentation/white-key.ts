@@ -62,16 +62,28 @@ export function keyOutGround(
   while (stack.length > 0) {
     const pixel = stack.pop() as number;
     const offset = pixel * 4;
-    if (data[offset + 3] === 0) continue;
-    if (!isGround(pixel)) continue;
+    if (data[offset + 3] === 0) {
+      continue;
+    }
+    if (!isGround(pixel)) {
+      continue;
+    }
 
     data[offset + 3] = 0;
     const x = pixel % width;
     const y = (pixel - x) / width;
-    if (x > 0) stack.push(pixel - 1);
-    if (x < width - 1) stack.push(pixel + 1);
-    if (y > 0) stack.push(pixel - width);
-    if (y < height - 1) stack.push(pixel + width);
+    if (x > 0) {
+      stack.push(pixel - 1);
+    }
+    if (x < width - 1) {
+      stack.push(pixel + 1);
+    }
+    if (y > 0) {
+      stack.push(pixel - width);
+    }
+    if (y < height - 1) {
+      stack.push(pixel + width);
+    }
   }
 }
 
@@ -92,7 +104,9 @@ export function erodeEdge({ data, width, height }: MutableRaster): void {
     const maxX = Math.min(width - 1, x + 1);
     for (let neighbourY = Math.max(0, y - 1); neighbourY <= maxY; neighbourY++) {
       for (let neighbourX = Math.max(0, x - 1); neighbourX <= maxX; neighbourX++) {
-        if (wasKeyed[neighbourY * width + neighbourX] === 1) return true;
+        if (wasKeyed[neighbourY * width + neighbourX] === 1) {
+          return true;
+        }
       }
     }
     return false;
@@ -101,8 +115,12 @@ export function erodeEdge({ data, width, height }: MutableRaster): void {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const pixel = y * width + x;
-      if (wasKeyed[pixel] === 1) continue;
-      if (touchesKeyed(x, y)) data[pixel * 4 + 3] = 0;
+      if (wasKeyed[pixel] === 1) {
+        continue;
+      }
+      if (touchesKeyed(x, y)) {
+        data[pixel * 4 + 3] = 0;
+      }
     }
   }
 }
@@ -189,15 +207,21 @@ export function buildWhiteKeyMask(
 
   let ground = 0;
   for (let pixel = 0; pixel < pixelCount; pixel += 1) {
-    if (scratch[pixel * 4 + 3] === 0) ground += 1;
+    if (scratch[pixel * 4 + 3] === 0) {
+      ground += 1;
+    }
   }
 
-  if (erodePx === 1) erodeEdge(raster);
+  if (erodePx === 1) {
+    erodeEdge(raster);
+  }
 
   const mask = new Uint8Array(pixelCount);
   let kept = 0;
   for (let pixel = 0; pixel < pixelCount; pixel += 1) {
-    if (scratch[pixel * 4 + 3] === 0) continue;
+    if (scratch[pixel * 4 + 3] === 0) {
+      continue;
+    }
     mask[pixel] = 1;
     kept += 1;
   }
@@ -237,7 +261,9 @@ export function mergeCoincidentPlacements(placements: ReadonlyArray<PlacementCen
   const parent = placements.map((_, index) => index);
   const find = (index: number): number => {
     let root = index;
-    while (parent[root] !== root) root = parent[root];
+    while (parent[root] !== root) {
+      root = parent[root];
+    }
     let walk = index;
     while (parent[walk] !== root) {
       const next = parent[walk];
@@ -249,7 +275,9 @@ export function mergeCoincidentPlacements(placements: ReadonlyArray<PlacementCen
   const union = (left: number, right: number): void => {
     const leftRoot = find(left);
     const rightRoot = find(right);
-    if (leftRoot !== rightRoot) parent[Math.max(leftRoot, rightRoot)] = Math.min(leftRoot, rightRoot);
+    if (leftRoot !== rightRoot) {
+      parent[Math.max(leftRoot, rightRoot)] = Math.min(leftRoot, rightRoot);
+    }
   };
 
   const rounded = placements.map((placement) => [Math.round(placement.cx), Math.round(placement.cy)] as const);
@@ -258,7 +286,9 @@ export function mergeCoincidentPlacements(placements: ReadonlyArray<PlacementCen
     for (let other = index + 1; other < placements.length; other += 1) {
       const deltaX = rounded[index][0] - rounded[other][0];
       const deltaY = rounded[index][1] - rounded[other][1];
-      if (deltaX * deltaX + deltaY * deltaY <= limit) union(index, other);
+      if (deltaX * deltaX + deltaY * deltaY <= limit) {
+        union(index, other);
+      }
     }
   }
 
@@ -266,8 +296,11 @@ export function mergeCoincidentPlacements(placements: ReadonlyArray<PlacementCen
   for (let index = 0; index < placements.length; index += 1) {
     const root = find(index);
     const bucket = byRoot.get(root);
-    if (bucket === undefined) byRoot.set(root, [placements[index].id]);
-    else bucket.push(placements[index].id);
+    if (bucket === undefined) {
+      byRoot.set(root, [placements[index].id]);
+    } else {
+      bucket.push(placements[index].id);
+    }
   }
 
   const canonicalOf = new Map<number, number>();
@@ -276,7 +309,9 @@ export function mergeCoincidentPlacements(placements: ReadonlyArray<PlacementCen
     const members = [...bucket].sort((left, right) => left - right);
     const canonical = members[0];
     membersOf.set(canonical, members);
-    for (const id of members) canonicalOf.set(id, canonical);
+    for (const id of members) {
+      canonicalOf.set(id, canonical);
+    }
   }
   return { canonicalOf, membersOf };
 }

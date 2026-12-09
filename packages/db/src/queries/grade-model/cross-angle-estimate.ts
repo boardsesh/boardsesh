@@ -152,9 +152,13 @@ export function buildProjectedAngleObservations(
 ): ClimbAngleObservation[] {
   const projected: ClimbAngleObservation[] = [];
   for (const angle of boardAngles) {
-    if (coveredAngles.has(angle)) continue;
+    if (coveredAngles.has(angle)) {
+      continue;
+    }
     const candidate = projectAngleObservation(observations, angle, coefficients);
-    if (!candidate) continue;
+    if (!candidate) {
+      continue;
+    }
 
     // The width check is publish POLICY, not model quality (the gate that scores
     // this projection deliberately runs without it — see
@@ -162,10 +166,18 @@ export function buildProjectedAngleObservations(
     // compute for this observation is what gets tested, so the variance formula
     // is never restated here.
     const posterior = computePosteriorGrade(candidate, observations, coefficients);
-    if (posterior.confidence !== CONFIDENCE.crossAngleEstimate) continue;
-    if (posterior.localGrade === null || !Number.isFinite(posterior.localGrade)) continue;
-    if (posterior.postSd === null || !Number.isFinite(posterior.postSd)) continue;
-    if (posterior.postSd > CROSS_ANGLE_ESTIMATE_MAX_POST_SD) continue;
+    if (posterior.confidence !== CONFIDENCE.crossAngleEstimate) {
+      continue;
+    }
+    if (posterior.localGrade === null || !Number.isFinite(posterior.localGrade)) {
+      continue;
+    }
+    if (posterior.postSd === null || !Number.isFinite(posterior.postSd)) {
+      continue;
+    }
+    if (posterior.postSd > CROSS_ANGLE_ESTIMATE_MAX_POST_SD) {
+      continue;
+    }
 
     projected.push(candidate);
   }
@@ -184,10 +196,14 @@ export function buildMemberAngleTargets(
 ): ClimbAngleObservation[] {
   const byAngle = new Map<number, ClimbAngleObservation>();
   for (const observation of pooledObservations) {
-    if (memberObservedAngles.has(observation.angle)) byAngle.set(observation.angle, observation);
+    if (memberObservedAngles.has(observation.angle)) {
+      byAngle.set(observation.angle, observation);
+    }
   }
   for (const projection of projectedObservations) {
-    if (!memberObservedAngles.has(projection.angle)) byAngle.set(projection.angle, projection);
+    if (!memberObservedAngles.has(projection.angle)) {
+      byAngle.set(projection.angle, projection);
+    }
   }
   return [...byAngle.values()].sort((left, right) => left.angle - right.angle);
 }
@@ -209,13 +225,19 @@ export function projectAngleObservation(
   coefficients: GradeCoefficients,
 ): ClimbAngleObservation | null {
   const first = observations[0];
-  if (!first || !boardSupportsCrossAngleEstimate(first.boardType)) return null;
+  if (!first || !boardSupportsCrossAngleEstimate(first.boardType)) {
+    return null;
+  }
   const coveredAnchors = anchorAngles(observations).filter((observation) => {
-    if (observation.angle === angle) return false;
+    if (observation.angle === angle) {
+      return false;
+    }
     const band = gradeBandForDifficulty(observation.displayDifficulty ?? observation.difficultyAverage);
     return hasAngleOffset(coefficients, first.boardType, band, observation.angle);
   });
-  if (coveredAnchors.length < CROSS_ANGLE_ESTIMATE_MIN_SIBLINGS) return null;
+  if (coveredAnchors.length < CROSS_ANGLE_ESTIMATE_MIN_SIBLINGS) {
+    return null;
+  }
 
   const bare: ClimbAngleObservation = {
     boardType: first.boardType,
@@ -229,6 +251,8 @@ export function projectAngleObservation(
   // Pass 1 — nominal grade, used only to pick the coefficient band (see the
   // module doc). Null means no sibling carried crowd evidence at all.
   const nominal = crossAnglePriorDetailed(bare, observations, coefficients);
-  if (nominal === null) return null;
+  if (nominal === null) {
+    return null;
+  }
   return { ...bare, displayDifficulty: nominal.mean };
 }

@@ -63,7 +63,9 @@ export async function handleGuessLimitCommand(
   try {
     body = await readPrivateAuthCommand(request, GUESS_LIMIT_REQUEST_BYTES);
   } catch {
-    if (!response.destroyed) sendJson(response, 400, { error: 'invalid_request' });
+    if (!response.destroyed) {
+      sendJson(response, 400, { error: 'invalid_request' });
+    }
     return;
   }
   const parsed = schema.safeParse(body);
@@ -95,14 +97,16 @@ export async function handleGuessLimitCommand(
       sendJson(response, 200, reply);
       return;
     }
-    if (command.operation === 'give-back')
+    if (command.operation === 'give-back') {
       await limiter.settleCounted(
         command.email,
         command.reservation ? fromWire(command.reservation) : undefined,
         command.verdict,
         command.wouldRefuse === true,
       );
-    else await limiter.clearEmail(command.email);
+    } else {
+      await limiter.clearEmail(command.email);
+    }
     sendJson(response, 200, { outcome: 'done' });
   } catch {
     // The limiter fails open by itself; nothing about the command is logged.

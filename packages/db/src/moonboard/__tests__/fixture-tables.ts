@@ -39,9 +39,15 @@ export async function createLooseTable(sql: postgres.Sql, table: PgTable): Promi
 const dialect = new PgDialect();
 
 function literal(value: unknown): string {
-  if (is(value, SQL)) return dialect.sqlToQuery(value).sql;
-  if (typeof value === 'string') return `'${value.replaceAll("'", "''")}'`;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (is(value, SQL)) {
+    return dialect.sqlToQuery(value).sql;
+  }
+  if (typeof value === 'string') {
+    return `'${value.replaceAll("'", "''")}'`;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
   throw new Error('Unsupported column default in fixture table');
 }
 
@@ -70,12 +76,16 @@ export async function createStrictTable(sql: postgres.Sql, table: PgTable): Prom
   }
   await sql.unsafe(`CREATE TABLE "${config.name}" (${columns.join(',')})`);
   for (const index of config.indexes) {
-    if (!index.config.unique) continue;
+    if (!index.config.unique) {
+      continue;
+    }
     const indexColumns = index.config.columns.map((column) => `"${(column as { name: string }).name}"`);
     await sql.unsafe(`CREATE UNIQUE INDEX ON "${config.name}" (${indexColumns.join(',')})`);
   }
   for (const column of config.columns) {
-    if (column.isUnique) await sql.unsafe(`CREATE UNIQUE INDEX ON "${config.name}" ("${column.name}")`);
+    if (column.isUnique) {
+      await sql.unsafe(`CREATE UNIQUE INDEX ON "${config.name}" ("${column.name}")`);
+    }
   }
 }
 
@@ -91,7 +101,9 @@ export async function applyGeneratedMigration(sql: postgres.Sql, schema: string,
     entries: { tag: string }[];
   };
   const tag = journal.entries.find((entry) => entry.tag.endsWith(tagSuffix))?.tag;
-  if (!tag) throw new Error(`No generated migration ends with ${tagSuffix}`);
+  if (!tag) {
+    throw new Error(`No generated migration ends with ${tagSuffix}`);
+  }
   const migration = await readFile(new URL(`../../../drizzle/${tag}.sql`, import.meta.url), 'utf8');
   await sql.unsafe(
     migration.replaceAll('"public"."users"', `"${schema}"."users"`).replace(/\bpublic\./g, `"${schema}".`),

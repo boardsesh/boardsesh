@@ -42,7 +42,9 @@ function stripes(
   orientation: 'horizontal' | 'vertical' = 'vertical',
 ): TnutLayout {
   const created = createLedStripes(base(overrides), orientation, count);
-  if (created === 'capacity') throw new Error('Expected valid stripes');
+  if (created === 'capacity') {
+    throw new Error('Expected valid stripes');
+  }
   return created;
 }
 function wire(layout: TnutLayout): TnutLayout {
@@ -64,13 +66,16 @@ describe('editable ordered LED stripes', () => {
     const previous: TnutLayout = { ...grid, ledPositions: generateLedPositions(grid) };
     const center = previous.holes[4];
     const ledId = previous.ledPositions![4].id;
-    if (linkType === 'tnut') previous.tnutLeds = [{ hole: center, ledIds: [ledId], aboveLedIds: [ledId] }];
-    else {
+    if (linkType === 'tnut') {
+      previous.tnutLeds = [{ hole: center, ledIds: [ledId], aboveLedIds: [ledId] }];
+    } else {
       previous.holdLeds = [{ holdId: 17, ledIds: [ledId] }];
       previous.holdAboveLeds = [{ holdId: 17, ledIds: [ledId] }];
     }
     const rebuilt = createLedStripes(previous, 'vertical', 9);
-    if (rebuilt === 'capacity') throw new Error('Expected valid stripe rebuild');
+    if (rebuilt === 'capacity') {
+      throw new Error('Expected valid stripe rebuild');
+    }
     expect(rebuilt).toMatchObject({ holdLeds: [], holdAboveLeds: [], tnutLeds: [] });
     const mapping = buildSprayLedMapping(rebuilt, frame, [
       { id: 17, cx: center.x * frame.width, cy: center.y * frame.height, r: 10 },
@@ -104,11 +109,15 @@ describe('editable ordered LED stripes', () => {
       },
     });
     const horizontal = createLedStripes(row, 'horizontal', 1);
-    if (horizontal === 'capacity') throw new Error('Expected row stripe');
+    if (horizontal === 'capacity') {
+      throw new Error('Expected row stripe');
+    }
     expect(horizontal.ledStripes!.stripes[0]).toMatchObject({ start: { x: 0, y: 0.1 }, end: { x: 1, y: 0.1 } });
     expect(horizontal.ledPositions![0]).toMatchObject({ x: 0.5, y: 0.1 });
     const vertical = createLedStripes(row, 'vertical', 1);
-    if (vertical === 'capacity') throw new Error('Expected crossing stripes');
+    if (vertical === 'capacity') {
+      throw new Error('Expected crossing stripes');
+    }
     expect(vertical.ledStripes!.stripes.map((stripe) => stripe.start.x)).toEqual([0.2, 0.5, 0.8]);
     const column = base({
       columns: 1,
@@ -121,7 +130,9 @@ describe('editable ordered LED stripes', () => {
       },
     });
     const crossed = createLedStripes(column, 'horizontal', 1);
-    if (crossed === 'capacity') throw new Error('Expected column crossings');
+    if (crossed === 'capacity') {
+      throw new Error('Expected column crossings');
+    }
     expect(crossed.ledStripes!.stripes.map((stripe) => stripe.start.y)).toEqual([0.1, 0.5, 0.9]);
     const one = stripes({ rows: 1, columns: 1 }, 1);
     expect(one.ledPositions![0]).toMatchObject({ x: 0.1, y: 0.5 });
@@ -144,16 +155,22 @@ describe('editable ordered LED stripes', () => {
     const first = configured.ledStripes!.stripes[0];
     configured = setTnutLedLink(configured, 0, [first.ledIds.at(-1)!]);
     const smaller = setLedStripeCount(configured, first.id, 2);
-    if (smaller === 'capacity') throw new Error('Expected smaller stripe');
+    if (smaller === 'capacity') {
+      throw new Error('Expected smaller stripe');
+    }
     expect(smaller.wiring).toBeUndefined();
     expect(smaller.tnutLeds![0].ledIds).toEqual([]);
     const bigger = setLedStripeCount(smaller, first.id, 9);
-    if (bigger === 'capacity') throw new Error('Expected resized stripe');
+    if (bigger === 'capacity') {
+      throw new Error('Expected resized stripe');
+    }
     expect(bigger.ledStripes!.stripes[0].ledIds.slice(0, 2)).toEqual(first.ledIds.slice(0, 2));
     expect(bigger.ledStripes!.stripes[0].ledIds.slice(2).every((id) => !first.ledIds.includes(id))).toBe(true);
     const removed = removeLedStripe(bigger, first.id);
     const added = addLedStripe(removed, first.start, first.end, 2);
-    if (added === 'capacity') throw new Error('Expected added stripe');
+    if (added === 'capacity') {
+      throw new Error('Expected added stripe');
+    }
     expect(added.ledStripes!.stripes.at(-1)!.id).not.toBe(first.id);
     expect(readTnutLayout(added)).toEqual(added);
   });
@@ -162,14 +179,18 @@ describe('editable ordered LED stripes', () => {
     const configured = stripes({}, 2);
     const stripe = configured.ledStripes!.stripes[0];
     const added = addLedStripeLed(configured, stripe.id, { x: 0.1, y: 0.4 });
-    if (added === 'capacity') throw new Error('Expected added LED');
+    if (added === 'capacity') {
+      throw new Error('Expected added LED');
+    }
     expect(added.ledPositions).toEqual(expect.arrayContaining(configured.ledPositions!));
     const newId = added.ledStripes!.stripes[0].ledIds[1];
     expect(newId).not.toBe(stripe.ledIds[1]);
     const removed = removeLedStripeLed(added, stripe.id, newId);
     expect(removed.ledPositions).toEqual(configured.ledPositions);
     const last = setLedStripeCount(removed, stripe.id, 1);
-    if (last === 'capacity') throw new Error('Expected singleton');
+    if (last === 'capacity') {
+      throw new Error('Expected singleton');
+    }
     expect(removeLedStripeLed(last, stripe.id, last.ledStripes!.stripes[0].ledIds[0]).ledStripes!.stripes).toHaveLength(
       2,
     );
@@ -191,14 +212,18 @@ describe('editable ordered LED stripes', () => {
     let configured = stripes({ columns: 50 }, 1);
     while (configured.ledStripes!.stripes.length < MAX_LED_STRIPES) {
       const added = addLedStripe(configured, { x: 0.5, y: 0 }, { x: 0.5, y: 1 }, 1);
-      if (added === 'capacity') throw new Error('Expected room below stripe cap');
+      if (added === 'capacity') {
+        throw new Error('Expected room below stripe cap');
+      }
       configured = added;
     }
     expect(readTnutLayout(configured)).toEqual(configured);
     expect(addLedStripe(configured, { x: 0.5, y: 0 }, { x: 0.5, y: 1 }, 1)).toBe('capacity');
     const removed = removeLedStripe(configured, configured.ledStripes!.stripes[0].id);
     const replaced = addLedStripe(removed, { x: 0.5, y: 0 }, { x: 0.5, y: 1 }, 1);
-    if (replaced === 'capacity') throw new Error('Expected removed stripe room');
+    if (replaced === 'capacity') {
+      throw new Error('Expected removed stripe room');
+    }
     expect(replaced.ledStripes!.nextStripeId).toBeGreaterThan(MAX_LED_STRIPES);
     expect(readTnutLayout(replaced)).toEqual(replaced);
   });
@@ -214,8 +239,9 @@ describe('editable ordered LED stripes', () => {
       { stripes: [{ ...first, end: first.start }] },
       { stripes: [{ ...first, ledIds: [first.ledIds[0], first.ledIds[0]] }] },
       { stripes: [{ ...first, ledIds: ['missing'] }] },
-    ])
+    ]) {
       expect(readTnutLayout({ ...configured, ledStripes: { ...model, ...patch } })).toBeNull();
+    }
     for (const wiring of [
       { direction: 'custom', startCorner: 'tl', paths: [[first.ledIds[0]]], skips: [] },
       {
@@ -225,8 +251,9 @@ describe('editable ordered LED stripes', () => {
         skips: [],
       },
       { ...configured.wiring, skips: [{ from: first.ledIds[0], to: first.ledIds[1], count: 1 }] },
-    ])
+    ]) {
       expect(readTnutLayout({ ...configured, wiring })).toBeNull();
+    }
     expect(readTnutLayout({ ...configured, ledStripes: null })).toBeNull();
     const ordinary = base();
     expect(readTnutLayout({ ...ordinary, ledStripes: null })).toEqual(ordinary);
@@ -281,7 +308,9 @@ describe('stripe ownership intervals', () => {
     const first = configured.ledStripes!.stripes[0];
     configured = moveLedStripeEndpoint(configured, first.id, 'end', { x: 0.1, y: 0.4 });
     const added = addLedStripe(configured, { x: 0.1, y: 0.6 }, { x: 0.1, y: 1 }, 3);
-    if (added === 'capacity') throw new Error('Expected split rail');
+    if (added === 'capacity') {
+      throw new Error('Expected split rail');
+    }
     const mapping = buildSprayLedMapping(added, frame, []);
     expect(mapping.holes[0].ledIds).toHaveLength(3);
     expect(mapping.holes[1].ledIds).toEqual([]);

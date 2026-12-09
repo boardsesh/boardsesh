@@ -47,7 +47,9 @@ type TableLayout = {
 function layoutAfterApplying(statements: readonly string[]): TableLayout {
   const database = new DatabaseSync(':memory:');
   try {
-    for (const statement of statements) database.exec(statement);
+    for (const statement of statements) {
+      database.exec(statement);
+    }
     const tables = database
       .prepare("SELECT name, wr FROM pragma_table_list WHERE schema = 'main' AND type = 'table' ORDER BY name")
       .all() as { name: string; wr: number }[];
@@ -80,7 +82,9 @@ function layoutAfterApplying(statements: readonly string[]): TableLayout {
 function tableNamesAfterApplying(statements: readonly string[]): string[] {
   const database = new DatabaseSync(':memory:');
   try {
-    for (const statement of statements) database.exec(statement);
+    for (const statement of statements) {
+      database.exec(statement);
+    }
     return (
       database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as {
         name: string;
@@ -199,7 +203,9 @@ describe('boardSnapshotDdlStatements: artifact shapes', () => {
     const migrationStatements = new Set(
       MIGRATIONS.flatMap((migration) => migration.statements.map((statement) => statement.trim())),
     );
-    for (const statement of statements.slice(0, -1)) expect(migrationStatements.has(statement), statement).toBe(true);
+    for (const statement of statements.slice(0, -1)) {
+      expect(migrationStatements.has(statement), statement).toBe(true);
+    }
     expect(statements.join('\n')).not.toMatch(/WITHOUT ROWID/i);
   });
 
@@ -255,7 +261,9 @@ describe('the device schema is untouched by artifact shapes', () => {
   // indexes back, so they must never move there.
   it('keeps the three indexes out of the shared device-only list the device also reads', () => {
     for (const statement of DEVICE_ONLY_STATEMENTS) {
-      for (const indexName of SECONDARY_INDEXES) expect(statement).not.toContain(indexName);
+      for (const indexName of SECONDARY_INDEXES) {
+        expect(statement).not.toContain(indexName);
+      }
     }
   });
 
@@ -442,7 +450,9 @@ describe('boardSnapshotDdlStatements: what the shape-2 rewrite refuses', () => {
     expect(statements).toContain('ALTER TABLE board_climbs ADD COLUMN is_hidden INTEGER;');
     // Dropped BEFORE the rewrite's own index check: neither is in its list, so
     // seeing either one there would have thrown instead.
-    for (const indexName of DEVICE_ONLY_INDEXES) expect(statements.join('\n')).not.toContain(indexName);
+    for (const indexName of DEVICE_ONLY_INDEXES) {
+      expect(statements.join('\n')).not.toContain(indexName);
+    }
   });
 
   it('leaves shape 1 able to build from every statement shape 2 refuses', () => {
@@ -459,13 +469,19 @@ describe('boardSnapshotDdlStatements: what the shape-2 rewrite refuses', () => {
 describe('configuredSnapshotArtifactShape (SNAPSHOT_ARTIFACT_SHAPE)', () => {
   const originalValue = process.env.SNAPSHOT_ARTIFACT_SHAPE;
   afterEach(() => {
-    if (originalValue === undefined) delete process.env.SNAPSHOT_ARTIFACT_SHAPE;
-    else process.env.SNAPSHOT_ARTIFACT_SHAPE = originalValue;
+    if (originalValue === undefined) {
+      delete process.env.SNAPSHOT_ARTIFACT_SHAPE;
+    } else {
+      process.env.SNAPSHOT_ARTIFACT_SHAPE = originalValue;
+    }
   });
 
   const shapeFor = (value: string | undefined): SnapshotArtifactShape => {
-    if (value === undefined) delete process.env.SNAPSHOT_ARTIFACT_SHAPE;
-    else process.env.SNAPSHOT_ARTIFACT_SHAPE = value;
+    if (value === undefined) {
+      delete process.env.SNAPSHOT_ARTIFACT_SHAPE;
+    } else {
+      process.env.SNAPSHOT_ARTIFACT_SHAPE = value;
+    }
     return configuredSnapshotArtifactShape();
   };
 

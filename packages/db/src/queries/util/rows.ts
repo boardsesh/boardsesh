@@ -3,6 +3,8 @@
  * a `{ rows }` wrapper on others (neon-http). Normalise to an array.
  */
 export function rowsOf<T>(result: unknown): T[] {
-  if (Array.isArray(result)) return result as T[];
+  if (Array.isArray(result)) {
+    return result as T[];
+  }
   return ((result as { rows?: T[] }).rows ?? []) as T[];
 }

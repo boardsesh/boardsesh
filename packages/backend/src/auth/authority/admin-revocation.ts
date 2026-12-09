@@ -26,7 +26,9 @@ export async function revokeAdministrativeCredentials(
       .from(users)
       .where(eq(users.id, userId))
       .for('update');
-    if (!lockedSubject) throw new Error('ACTIVE_SUBJECT_REQUIRED');
+    if (!lockedSubject) {
+      throw new Error('ACTIVE_SUBJECT_REQUIRED');
+    }
     await recordIdentitySecurityMutation(
       transaction,
       {

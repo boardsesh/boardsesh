@@ -132,10 +132,13 @@ export function fencePlan(catalog: FenceCatalog, options: { readonly ddlOwner?: 
   const apply: string[] = [];
   const rollback: string[] = [];
   // Role creation is explicit and reviewable, password provisioning stays outside SQL output.
-  if (!catalog.webRoleExists)
+  if (!catalog.webRoleExists) {
     apply.push(`CREATE ROLE ${role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;`);
+  }
   for (const schema of catalog.schemas) {
-    if (options.ddlOwner && catalog.schemaOwners?.[schema] !== options.ddlOwner) continue;
+    if (options.ddlOwner && catalog.schemaOwners?.[schema] !== options.ddlOwner) {
+      continue;
+    }
     apply.push(
       `REVOKE CREATE ON SCHEMA ${quoteIdentifier(schema)} FROM PUBLIC, ${role};`,
       `GRANT USAGE ON SCHEMA ${quoteIdentifier(schema)} TO ${role};`,
@@ -143,22 +146,30 @@ export function fencePlan(catalog: FenceCatalog, options: { readonly ddlOwner?: 
   }
   for (const relation of catalog.relations) {
     // The admin operator handles external/extension owners; routine deploys do not impersonate them.
-    if (options.ddlOwner && relation.owner !== options.ddlOwner) continue;
+    if (options.ddlOwner && relation.owner !== options.ddlOwner) {
+      continue;
+    }
     const target = `${quoteIdentifier(relation.schema)}.${quoteIdentifier(relation.name)}`;
     if (relation.kind === 'S') {
       apply.push(`REVOKE ALL ON SEQUENCE ${target} FROM PUBLIC, ${role};`);
-      if (relation.name === SPRAY_EXPOSURE_EVENT_SEQUENCE) continue;
+      if (relation.name === SPRAY_EXPOSURE_EVENT_SEQUENCE) {
+        continue;
+      }
       // An identity table's own sequence stays closed: the web never inserts there.
       const identitySequence = !!relation.sequenceOwner && protectedIdentityTable(relation.sequenceOwner);
-      if (identitySequence && !BACKEND_ONLY_PARTNER_TABLES.includes(relation.sequenceOwner!))
+      if (identitySequence && !BACKEND_ONLY_PARTNER_TABLES.includes(relation.sequenceOwner!)) {
         rollback.push(`GRANT USAGE ON SEQUENCE ${target} TO ${role};`);
-      else if (identitySequence) continue;
-      else apply.push(`GRANT USAGE ON SEQUENCE ${target} TO ${role};`);
+      } else if (identitySequence) {
+        continue;
+      } else {
+        apply.push(`GRANT USAGE ON SEQUENCE ${target} TO ${role};`);
+      }
       continue;
     }
     apply.push(`REVOKE ALL ON TABLE ${target} FROM PUBLIC, ${role};`);
-    for (const column of relation.columns)
+    for (const column of relation.columns) {
       apply.push(`REVOKE ALL (${quoteIdentifier(column)}) ON TABLE ${target} FROM PUBLIC, ${role};`);
+    }
     const identity = protectedIdentityTable(relation.name);
     // Views/routines are denied by default: owners can bypass base-table ACLs.
     const readable =
@@ -167,21 +178,32 @@ export function fencePlan(catalog: FenceCatalog, options: { readonly ddlOwner?: 
       !BACKEND_ONLY_PARTNER_TABLES.includes(relation.name) &&
       !GYM_INVENTORY_PRIVATE_TABLES.includes(relation.name) &&
       ['r', 'p'].includes(relation.kind);
-    if (readable) apply.push(`GRANT SELECT ON TABLE ${target} TO ${role};`);
-    if (!identity && readable) apply.push(`GRANT INSERT, UPDATE, DELETE ON TABLE ${target} TO ${role};`);
-    if (identity && readable) rollback.push(`GRANT INSERT, UPDATE, DELETE ON TABLE ${target} TO ${role};`);
+    if (readable) {
+      apply.push(`GRANT SELECT ON TABLE ${target} TO ${role};`);
+    }
+    if (!identity && readable) {
+      apply.push(`GRANT INSERT, UPDATE, DELETE ON TABLE ${target} TO ${role};`);
+    }
+    if (identity && readable) {
+      rollback.push(`GRANT INSERT, UPDATE, DELETE ON TABLE ${target} TO ${role};`);
+    }
   }
   for (const routine of catalog.routines) {
-    if (options.ddlOwner && catalog.routineOwners?.[routine] !== options.ddlOwner) continue;
+    if (options.ddlOwner && catalog.routineOwners?.[routine] !== options.ddlOwner) {
+      continue;
+    }
     apply.push(`REVOKE ALL ON ROUTINE ${routine} FROM PUBLIC, ${role};`);
   }
   for (const owner of catalog.owners) {
-    if (options.ddlOwner && owner !== options.ddlOwner) continue;
+    if (options.ddlOwner && owner !== options.ddlOwner) {
+      continue;
+    }
     for (const scope of ['', ...catalog.schemas.map((schema) => ` IN SCHEMA ${quoteIdentifier(schema)}`)]) {
-      for (const kind of ['TABLES', 'SEQUENCES', 'ROUTINES'])
+      for (const kind of ['TABLES', 'SEQUENCES', 'ROUTINES']) {
         apply.push(
           `ALTER DEFAULT PRIVILEGES FOR ROLE ${quoteIdentifier(owner)}${scope} REVOKE ALL ON ${kind} FROM PUBLIC, ${role};`,
         );
+      }
     }
   }
   const sql = apply.join('\n') + '\n';
@@ -298,8 +320,12 @@ async function verifyGymReportingAliasClosure(
         'constraints', (SELECT json_agg(replace(pg_get_constraintdef(oid), 'REFERENCES public.', 'REFERENCES ') ORDER BY conname)
           FROM pg_constraint WHERE conrelid = to_regclass('public.gym_reporting_board_aliases') AND contype <> 'n')
       ) AS sink`;
-  if (!closure) throw new Error('FENCE_EVIDENCE_UNAVAILABLE');
-  if (!closure.installed) return;
+  if (!closure) {
+    throw new Error('FENCE_EVIDENCE_UNAVAILABLE');
+  }
+  if (!closure.installed) {
+    return;
+  }
   // PostgreSQL omits dependencies on pinned builtins from pg_depend. The
   // exact sink shape prevents built-in or extension expressions from being
   // attached to this privileged UPDATE without review.
@@ -343,7 +369,9 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
       AND NOT has_database_privilege(role.oid,current_database(),'CREATE')
       AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' AND has_schema_privilege(role.oid,oid,'CREATE'))
       AS safe FROM pg_roles role WHERE rolname = ${WEB_ROLE}`;
-  if (!role?.safe) throw new Error('UNSAFE_WEB_ROLE');
+  if (!role?.safe) {
+    throw new Error('UNSAFE_WEB_ROLE');
+  }
   const catalog = await readFenceCatalog(client);
   const relationPrivileges = await client<
     { name: string; kind: string; writes: boolean; unreviewed: boolean; reads: boolean; maintain: boolean }[]
@@ -362,19 +390,25 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
     if (GYM_INVENTORY_PRIVATE_TABLES.includes(relation.name) && (relation.reads || relation.writes)) {
       throw new Error('UNREVIEWED_GYM_INVENTORY_PRIVILEGE');
     }
-    if ((protectedIdentityTable(relation.name) || !['r', 'p'].includes(relation.kind)) && relation.writes)
+    if ((protectedIdentityTable(relation.name) || !['r', 'p'].includes(relation.kind)) && relation.writes) {
       throw new Error('IDENTITY_WRITE_PATH');
+    }
     // The plan grants product tables SELECT/INSERT/UPDATE/DELETE only. TRIGGER can
     // attach an existing definer routine, so any of these three fails closed.
-    if (relation.unreviewed) throw new Error('UNREVIEWED_TABLE_PRIVILEGE');
-    if (relation.maintain) throw new Error('UNREVIEWED_MAINTAIN_PATH');
+    if (relation.unreviewed) {
+      throw new Error('UNREVIEWED_TABLE_PRIVILEGE');
+    }
+    if (relation.maintain) {
+      throw new Error('UNREVIEWED_MAINTAIN_PATH');
+    }
     if (
       (relation.name === 'auth_session' ||
         BACKEND_ONLY_PARTNER_TABLES.includes(relation.name) ||
         ['v', 'm', 'f'].includes(relation.kind)) &&
       relation.reads
-    )
+    ) {
       throw new Error('UNREVIEWED_READ_PATH');
+    }
   }
   const sequencePrivileges = await client<
     { name: string; owner: string | null; usable: boolean; readable: boolean; settable: boolean }[]
@@ -391,10 +425,13 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
     if (sequence.name === SPRAY_EXPOSURE_EVENT_SEQUENCE && (sequence.usable || sequence.readable)) {
       throw new Error('UNREVIEWED_GYM_INVENTORY_PRIVILEGE');
     }
-    if (sequence.owner && protectedIdentityTable(sequence.owner) && sequence.usable)
+    if (sequence.owner && protectedIdentityTable(sequence.owner) && sequence.usable) {
       throw new Error('IDENTITY_SEQUENCE_PATH');
+    }
     // setval is never granted: it can make another writer's nextval collide.
-    if (sequence.settable) throw new Error('UNREVIEWED_SEQUENCE_PRIVILEGE');
+    if (sequence.settable) {
+      throw new Error('UNREVIEWED_SEQUENCE_PRIVILEGE');
+    }
   }
   const triggerFunctions = await client<
     {
@@ -485,8 +522,9 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
       verifiedExposure.has(
         sprayExposureTriggerIdentity(trigger.relationSchema, trigger.relation, trigger.triggerName, trigger.routine),
       )
-    )
+    ) {
       continue;
+    }
     const reviewed = reviewedTriggers[trigger.routine];
     if (
       !reviewed ||
@@ -503,8 +541,9 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
           trigger.enabled !== 'O' ||
           trigger.deferred !== reviewed.attachment.deferred ||
           JSON.stringify(trigger.updateColumns) !== JSON.stringify(reviewed.attachment.columns)))
-    )
+    ) {
       throw new Error('UNREVIEWED_TRIGGER_PATH');
+    }
   }
   await verifyGymReportingAliasClosure(
     client,
@@ -526,7 +565,9 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
     },
     { name: 'tick_status', labels: ['flash', 'send', 'attempt'], safe: true },
   ];
-  if (JSON.stringify([...enumTypes]) !== JSON.stringify(expectedEnums)) throw new Error('UNREVIEWED_SOURCE_TYPES');
+  if (JSON.stringify([...enumTypes]) !== JSON.stringify(expectedEnums)) {
+    throw new Error('UNREVIEWED_SOURCE_TYPES');
+  }
   const [closure] = await client<
     { safe: boolean; sink: { columns: unknown; indexes: unknown; constraints: unknown } }[]
   >`
@@ -596,8 +637,9 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
     !closure?.safe ||
     (JSON.stringify(closure.sink) !== JSON.stringify(expectedSink) &&
       JSON.stringify(closure.sink) !== JSON.stringify(historicalSink))
-  )
+  ) {
     throw new Error('UNREVIEWED_LOGBOOK_SINK');
+  }
   // The optional companion sink is absent in historical credential fixtures.
   // Its shape and complete executable closure are pinned when it exists.
   const [sessionSink] = await client<
@@ -642,8 +684,9 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
           ],
           constraints: ['PRIMARY KEY (seq)'],
         }))
-  )
+  ) {
     throw new Error('UNREVIEWED_SESSION_LOGBOOK_SINK');
+  }
   const [paths] = await client<
     { cascade: boolean; routine: boolean; defaults: boolean; trigger: boolean; rule: boolean }[]
   >`
@@ -688,17 +731,26 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
       JOIN pg_namespace namespace ON namespace.oid = relation.relnamespace
       WHERE namespace.nspname !~ '^pg_' AND namespace.nspname <> 'information_schema' AND rule.rulename <> '_RETURN' AND has_table_privilege(${WEB_ROLE},relation.oid,'INSERT,UPDATE,DELETE')
     ) AS rule`;
-  if (!paths) throw new Error('FENCE_EVIDENCE_UNAVAILABLE');
-  for (const [path, unsafe] of Object.entries(paths))
-    if (unsafe) throw new Error(`UNREVIEWED_${path.toUpperCase()}_PATH`);
+  if (!paths) {
+    throw new Error('FENCE_EVIDENCE_UNAVAILABLE');
+  }
+  for (const [path, unsafe] of Object.entries(paths)) {
+    if (unsafe) {
+      throw new Error(`UNREVIEWED_${path.toUpperCase()}_PATH`);
+    }
+  }
   const [cutoff] = await client<
     { readable: boolean }[]
   >`SELECT has_table_privilege(${WEB_ROLE},'public.auth_subject_cutoffs','SELECT') AS readable`;
-  if (!cutoff?.readable) throw new Error('CUTOFF_READ_REQUIRED');
+  if (!cutoff?.readable) {
+    throw new Error('CUTOFF_READ_REQUIRED');
+  }
   const [sessionDenials] = await client<
     { readable: boolean }[]
   >`SELECT has_table_privilege(${WEB_ROLE},'public.auth_session_denials','SELECT') AS readable`;
-  if (!sessionDenials?.readable) throw new Error('SESSION_DENIAL_READ_REQUIRED');
+  if (!sessionDenials?.readable) {
+    throw new Error('SESSION_DENIAL_READ_REQUIRED');
+  }
   return { role: WEB_ROLE, verified: true as const, catalogSha256: fencePlan(catalog).sha256 };
 }
 
@@ -716,7 +768,9 @@ export async function reconcileWebRuntimeAcl(client: postgres.Sql | postgres.Tra
   try {
     await client.unsafe(WEB_FENCE_LOCK_SQL);
   } catch (error) {
-    if ((error as { code?: unknown } | null)?.code !== '55P03') throw error;
+    if ((error as { code?: unknown } | null)?.code !== '55P03') {
+      throw error;
+    }
     throw Object.assign(
       new Error(
         `Web reconcile could not take the BA-04 fence lock (6975, 3) within ${WEB_FENCE_LOCK_TIMEOUT}. ` +

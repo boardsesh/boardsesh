@@ -60,14 +60,18 @@ type IncomingRedisMessage = Pick<RedisMessage, 'event'> & { instanceId?: unknown
 type RejectedMessageCounts = { invalidJson: number; invalidEnvelope: number };
 
 function isIncomingRedisMessage(payload: unknown): payload is IncomingRedisMessage {
-  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return false;
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+    return false;
+  }
   const event = (payload as Record<string, unknown>).event;
   // Event fields vary by channel; validate only the shared envelope here.
   return typeof event === 'object' && event !== null && !Array.isArray(event);
 }
 
 function isHighFrequencySessionEvent(event: unknown): boolean {
-  if (typeof event !== 'object' || event === null) return false;
+  if (typeof event !== 'object' || event === null) {
+    return false;
+  }
   const eventType = (event as { __typename?: unknown }).__typename;
   return (
     eventType === 'WallConfirmedClimb' ||
@@ -151,7 +155,9 @@ export function createRedisPubSubAdapter(publisher: Redis, subscriber: Redis): R
   subscriber.on('message', (channel: string, message: string) => {
     // This Redis connection is also used by other services, including Kilter
     // live sync's `*` and numeric control messages.
-    if (!EVENT_CHANNEL_PREFIXES.some((prefix) => channel.startsWith(prefix))) return;
+    if (!EVENT_CHANNEL_PREFIXES.some((prefix) => channel.startsWith(prefix))) {
+      return;
+    }
 
     let parsed: IncomingRedisMessage;
     try {
@@ -202,8 +208,9 @@ export function createRedisPubSubAdapter(publisher: Redis, subscriber: Redis): R
           typeof event.reportId !== 'string' ||
           !/^[1-9]\d{0,18}$/.test(event.reportId) ||
           BigInt(event.reportId) > 9223372036854775807n
-        )
+        ) {
           return;
+        }
         appBugReportMessageCallback?.(channel.slice(APP_BUG_REPORT_CHANNEL_PREFIX.length), {
           reportId: event.reportId,
         });
@@ -461,7 +468,9 @@ export function createRedisPubSubAdapter(publisher: Redis, subscriber: Redis): R
 
     async subscribeClimbStatsChannel(channelKey: string): Promise<void> {
       const channel = `${CLIMB_STATS_CHANNEL_PREFIX}${channelKey}`;
-      if (subscribedClimbStatsChannels.has(channel)) return;
+      if (subscribedClimbStatsChannels.has(channel)) {
+        return;
+      }
       await subscriber.subscribe(channel);
       subscribedClimbStatsChannels.add(channel);
       logger.info(`[Redis] Subscribed to climb stats channel: ${channelKey}`);
@@ -526,7 +535,9 @@ export function createRedisPubSubAdapter(publisher: Redis, subscriber: Redis): R
 
     async unsubscribeClimbStatsChannel(channelKey: string): Promise<void> {
       const channel = `${CLIMB_STATS_CHANNEL_PREFIX}${channelKey}`;
-      if (!subscribedClimbStatsChannels.has(channel)) return;
+      if (!subscribedClimbStatsChannels.has(channel)) {
+        return;
+      }
       await subscriber.unsubscribe(channel);
       subscribedClimbStatsChannels.delete(channel);
       logger.info(`[Redis] Unsubscribed from climb stats channel: ${channelKey}`);

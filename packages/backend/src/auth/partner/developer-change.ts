@@ -45,7 +45,9 @@ export async function readDeveloperAddress(
     .from(users)
     .where(eq(users.id, developerId))
     .for('share');
-  if (!developer) throw new PartnerRegistrationError('not_found', 'No app with that client ID.');
+  if (!developer) {
+    throw new PartnerRegistrationError('not_found', 'No app with that client ID.');
+  }
   const emailVerified =
     developer.emailVerified !== null || (await hasVerifiedPartnerDeveloperEmail(transaction, developerId));
   return { email: developer.email, emailVerified };
@@ -84,7 +86,9 @@ export async function requireRecentSignIn(
   developerId: string,
   signIn: WebSignInProof | null | undefined,
 ): Promise<DeveloperAddress> {
-  if (!signIn?.linkGuarded || signIn.authenticatedAtMs === null) throw recentSignInRefusal();
+  if (!signIn?.linkGuarded || signIn.authenticatedAtMs === null) {
+    throw recentSignInRefusal();
+  }
   const developer = await readDeveloperAddress(transaction, developerId);
   const [password] = await transaction
     .select({ updatedAt: userCredentials.updatedAt })
@@ -98,6 +102,8 @@ export async function requireRecentSignIn(
     },
     Date.now(),
   );
-  if (!recent) throw recentSignInRefusal();
+  if (!recent) {
+    throw recentSignInRefusal();
+  }
   return developer;
 }

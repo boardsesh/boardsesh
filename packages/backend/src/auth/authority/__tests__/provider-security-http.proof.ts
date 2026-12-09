@@ -62,8 +62,9 @@ if (
   selectedHttpContract !== 'private-first-password-v1' &&
   selectedHttpContract !== 'private-native-handoff-v1' &&
   selectedHttpContract !== 'private-browser-renewal-v1'
-)
+) {
   throw new Error('OWNED_CREDENTIAL_HTTP_CONTRACT_REQUIRED');
+}
 const httpContract =
   selectedHttpContract === 'private-browser-renewal-v1'
     ? 'private-browser-renewal-v1'
@@ -107,9 +108,13 @@ function expectedReply<Outcome extends MutationReply['outcome']>(
   outcome: Outcome,
 ): Extract<MutationReply, { outcome: Outcome }> {
   const reply = providerSecurityReplySchema.parse(body);
-  if (reply.operation.startsWith('signin-')) throw new Error('Unexpected ordinary sign-in reply');
+  if (reply.operation.startsWith('signin-')) {
+    throw new Error('Unexpected ordinary sign-in reply');
+  }
   expect(reply.outcome).toBe(outcome);
-  if (reply.outcome !== outcome) throw new Error('Owned provider HTTP operation refused');
+  if (reply.outcome !== outcome) {
+    throw new Error('Owned provider HTTP operation refused');
+  }
   return reply as Extract<MutationReply, { outcome: Outcome }>;
 }
 async function actor(selected: IdentityAuthorityName, kind: 'legacy-jwe' | 'canonical-token' = 'canonical-token') {
@@ -118,16 +123,19 @@ async function actor(selected: IdentityAuthorityName, kind: 'legacy-jwe' | 'cano
       .select()
       .from(authEmailProjection)
       .where(eq(authEmailProjection.isCurrent, true));
-    if (manifest.writerAuthority !== selected)
+    if (manifest.writerAuthority !== selected) {
       await switchIdentityAuthority(transaction, {
         projectionId,
         epoch: manifest.writerEpoch,
         from: manifest.writerAuthority,
         to: selected,
       });
+    }
   });
   const configuration = providerSecurityConfiguration();
-  if (configuration.mode !== 'backend-staging') throw new Error('Owned provider HTTP staging configuration required');
+  if (configuration.mode !== 'backend-staging') {
+    throw new Error('Owned provider HTTP staging configuration required');
+  }
   const driver = await createProviderSecurityDriver({
     database: await getCredentialDatabase('private-provider-v1'),
     runtime: configuration.runtime,
@@ -196,7 +204,9 @@ describe('provider commands through default HTTP and the qualified provider LOGI
         .from(authEmailProjection)
         .where(eq(authEmailProjection.isCurrent, true));
       if (manifest) {
-        if (manifest.phase !== 'enforced') throw new Error('Owned provider HTTP proof requires enforced projection');
+        if (manifest.phase !== 'enforced') {
+          throw new Error('Owned provider HTTP proof requires enforced projection');
+        }
         projectionId = manifest.projectionId;
       } else {
         await prepareProjectionUnderUsersTableLock(transaction, { projectionId });
@@ -213,7 +223,9 @@ describe('provider commands through default HTTP and the qualified provider LOGI
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned provider HTTP listener unavailable');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned provider HTTP listener unavailable');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(() => {
@@ -235,8 +247,9 @@ describe('provider commands through default HTTP and the qualified provider LOGI
       AUTH_CUTOFF_ENFORCEMENT: 'enforce',
       AUTH_IDENTITY_MIRROR: 'off',
       DEBUG_SQL: 'false',
-    }))
+    })) {
       vi.stubEnv(name, content);
+    }
   });
   afterEach(async () => {
     await closeCredentialDatabase();
@@ -245,8 +258,9 @@ describe('provider commands through default HTTP and the qualified provider LOGI
   });
   afterAll(async () => {
     await closeCredentialDatabase();
-    if (server)
+    if (server) {
       await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    }
     await environment?.close();
   });
 
@@ -297,7 +311,7 @@ describe('provider commands through default HTTP and the qualified provider LOGI
     ).toMatchObject({ status: 400, body: { error: 'invalid_request' } });
   });
 
-  for (const selected of ['current-store', 'better-auth'] as const)
+  for (const selected of ['current-store', 'better-auth'] as const) {
     it(`${selected}: actual password proof links and unlinks, keeps this device's session and token, and revokes only affected partner credentials`, async () => {
       const { driver, owner, subject } = await actor(selected);
       const principal = await executeFirstRow<{ role: string; sessionRole: string }>(
@@ -371,7 +385,9 @@ describe('provider commands through default HTTP and the qualified provider LOGI
       // The same cookie keeps working: no token was written.
       const methods = expectedReply((await post('methods', { actor: owner.webActor })).body, 'available');
       const linked = methods.providers.find((method) => method.provider === 'apple');
-      if (!linked) throw new Error('Owned linked method not visible');
+      if (!linked) {
+        throw new Error('Owned linked method not visible');
+      }
       const unlink = expectedReply(
         (
           await post('intent', {
@@ -432,8 +448,9 @@ describe('provider commands through default HTTP and the qualified provider LOGI
       )[0];
       expect(afterSession).toEqual({ ...beforeSession, revocationGeneration: 2, updatedAt: afterSession.updatedAt });
     });
+  }
 
-  for (const selected of ['current-store', 'better-auth'] as const)
+  for (const selected of ['current-store', 'better-auth'] as const) {
     it(`${selected}: a legacy NextAuth cookie reads its methods but cannot start a link it could not survive`, async () => {
       const { owner } = await actor(selected, 'legacy-jwe');
       expectedReply((await post('methods', { actor: owner.webActor })).body, 'available');
@@ -448,6 +465,7 @@ describe('provider commands through default HTTP and the qualified provider LOGI
         body: { operation: 'intent', outcome: 'canonical_session_required', code: 'canonical_session_required' },
       });
     });
+  }
 
   it('canonical ownership admission refuses expired proof and returns bounded unavailable on primary failure or oversized UTF8 replies', async () => {
     const { owner, subject } = await actor('better-auth');

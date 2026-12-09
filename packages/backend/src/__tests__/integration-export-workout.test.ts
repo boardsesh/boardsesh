@@ -65,7 +65,9 @@ function workoutTicks(climbs: { warmUp: string[]; fourByFour: string[]; coolDown
   const ticks: SessionWorkoutTick[] = [];
   const add = (climbUuid: string, status: SessionWorkoutTick['status']) =>
     ticks.push({ uuid: uuidv4(), climbUuid, angle: 40, status, climbedAt: minute(ticks.length) });
-  for (const climbUuid of climbs.warmUp) add(climbUuid, 'send');
+  for (const climbUuid of climbs.warmUp) {
+    add(climbUuid, 'send');
+  }
   const fourByFourReps: SessionWorkoutTick['status'][][] = [
     ['flash', 'send', 'send', 'attempt'],
     ['send', 'send', 'attempt', 'attempt'],
@@ -134,9 +136,12 @@ describe('buildExportWorkout', () => {
 const fixtureUsers: string[] = [];
 const fixtureClimbs: string[] = [];
 afterEach(async () => {
-  if (fixtureUsers.length) await db.delete(schema.users).where(inArray(schema.users.id, fixtureUsers.splice(0)));
-  if (fixtureClimbs.length)
+  if (fixtureUsers.length) {
+    await db.delete(schema.users).where(inArray(schema.users.id, fixtureUsers.splice(0)));
+  }
+  if (fixtureClimbs.length) {
     await db.delete(schema.boardClimbs).where(inArray(schema.boardClimbs.uuid, fixtureClimbs.splice(0)));
+  }
   vi.clearAllMocks();
 });
 

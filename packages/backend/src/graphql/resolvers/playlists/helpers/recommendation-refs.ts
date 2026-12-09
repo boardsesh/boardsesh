@@ -43,7 +43,9 @@ export async function resolveGradeBand(
   executor: SerialPlanDb,
 ): Promise<{ minDifficultyId: number; maxDifficultyId: number } | null> {
   const maxV = await resolveUserMaxVGrade(userId, executor);
-  if (maxV === null) return null;
+  if (maxV === null) {
+    return null;
+  }
   return atLevelGradeBand(maxV);
 }
 
@@ -63,9 +65,13 @@ async function buildParams(
 
   let gradeBand: { minDifficultyId: number; maxDifficultyId: number } | null = null;
   if (type === 'RECOMMENDED_AT_LEVEL') {
-    if (!excludeUserId) return null; // no user => no level to target
+    if (!excludeUserId) {
+      return null;
+    } // no user => no level to target
     gradeBand = await resolveGradeBand(excludeUserId, executor);
-    if (!gradeBand) return null;
+    if (!gradeBand) {
+      return null;
+    }
   }
 
   return {
@@ -104,7 +110,9 @@ export async function selectRecommendationClimbRefs(
 ): Promise<ClimbRef[]> {
   return onGuardedExecutor(executor, async (tx) => {
     const params = await buildParams(type, target, excludeUserId, tx);
-    if (!params) return [];
+    if (!params) {
+      return [];
+    }
     const rows = rowsOf<{ climb_uuid: string; board_type: string }>(
       await tx.execute(buildRecommendationRefsSql(params, page, pageSize)),
     );
@@ -120,7 +128,9 @@ export async function countRecommendationClimbRefs(
 ): Promise<number> {
   return onGuardedExecutor(executor, async (tx) => {
     const params = await buildParams(type, target, excludeUserId, tx);
-    if (!params) return 0;
+    if (!params) {
+      return 0;
+    }
     const rows = rowsOf<{ count: number }>(await tx.execute(buildRecommendationCountSql(params)));
     return Number(rows[0]?.count ?? 0);
   });
@@ -143,7 +153,9 @@ export function recommendationCountCacheKey(params: RecommendationQueryParams): 
   const { boardType, layoutId, sizeId, angle, setIds } = params.target;
   const sets = setIds && setIds.length > 0 ? [...setIds].sort((left, right) => left - right).join(',') : 'all';
   const parts: Array<string | number> = ['rec-count', 'v1', params.type, boardType, layoutId, sizeId, sets, angle];
-  if (params.gradeBand) parts.push(`${params.gradeBand.minDifficultyId}-${params.gradeBand.maxDifficultyId}`);
+  if (params.gradeBand) {
+    parts.push(`${params.gradeBand.minDifficultyId}-${params.gradeBand.maxDifficultyId}`);
+  }
   return parts.join(':');
 }
 
@@ -176,10 +188,14 @@ export async function countRecommendationCardClimbs(
   userId: string,
   executor?: SerialPlanDb,
 ): Promise<number> {
-  if (target.boardType === 'spray') return countRecommendationClimbRefs(type, target, userId, executor);
+  if (target.boardType === 'spray') {
+    return countRecommendationClimbRefs(type, target, userId, executor);
+  }
   return onGuardedExecutor(executor, async (tx) => {
     const params = await buildParams(type, target, userId, tx);
-    if (!params) return 0;
+    if (!params) {
+      return 0;
+    }
 
     const catalogCount = await readThroughRedis({
       key: recommendationCountCacheKey(params),
@@ -192,7 +208,9 @@ export async function countRecommendationCardClimbs(
         return Number(rows[0]?.count ?? 0);
       },
     });
-    if (catalogCount === 0) return 0;
+    if (catalogCount === 0) {
+      return 0;
+    }
 
     const sentRows = rowsOf<{ count: number }>(await tx.execute(buildRecommendationSentOverlapSql(params, userId)));
     // Clamped: the catalog half can be hours old, so a climb that joined the

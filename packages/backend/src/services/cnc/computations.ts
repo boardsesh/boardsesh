@@ -55,13 +55,17 @@ export async function submitCncComputation(input: {
     )
     .orderBy(desc(cncComputations.createdAt))
     .limit(1);
-  if (cached) return computationView(cached);
+  if (cached) {
+    return computationView(cached);
+  }
   return db.transaction(async (transaction) => {
     const [backlog] = await transaction
       .select({ total: count() })
       .from(cncComputations)
       .where(and(inArray(cncComputations.status, ['queued', 'running']), gt(cncComputations.expiresAt, new Date())));
-    if (backlog.total >= 100) throw new Error('CNC_WORKER_UNAVAILABLE');
+    if (backlog.total >= 100) {
+      throw new Error('CNC_WORKER_UNAVAILABLE');
+    }
     const requestId = randomUUID();
     const runId = randomUUID();
     const [computation] = await transaction
@@ -92,7 +96,9 @@ export async function readCncComputation(
   viewerId: string | null,
 ): Promise<CncComputationView | null> {
   const [computation] = await db.select().from(cncComputations).where(eq(cncComputations.id, requestId)).limit(1);
-  if (!computation || (computation.ownerId !== null && computation.ownerId !== viewerId)) return null;
+  if (!computation || (computation.ownerId !== null && computation.ownerId !== viewerId)) {
+    return null;
+  }
   const view = computationView(computation);
   if (view.status === 'queued' || view.status === 'running') {
     const [run] = await db
@@ -100,8 +106,9 @@ export async function readCncComputation(
       .from(backgroundJobRuns)
       .where(eq(backgroundJobRuns.id, computation.runId))
       .limit(1);
-    if (!run || run.status === 'failed' || run.status === 'cancelled')
+    if (!run || run.status === 'failed' || run.status === 'cancelled') {
       return { ...view, status: 'failed', result: null, errorCode: 'CNC_WORKER_UNAVAILABLE' };
+    }
   }
   return view;
 }

@@ -13,15 +13,25 @@ const boardScopeTestState = vi.hoisted(() => {
   // statement to its own spy so the executeMock sequence these tests index into
   // stays the resolver's own queries — while still being assertable.
   const guardText = (query: unknown): string => {
-    if (!query || typeof query !== 'object') return '';
+    if (!query || typeof query !== 'object') {
+      return '';
+    }
     const chunks = (query as { queryChunks?: unknown[] }).queryChunks;
-    if (!Array.isArray(chunks)) return '';
+    if (!Array.isArray(chunks)) {
+      return '';
+    }
     return chunks
       .map((chunk) => {
-        if (!chunk || typeof chunk !== 'object') return '';
+        if (!chunk || typeof chunk !== 'object') {
+          return '';
+        }
         const typed = chunk as { value?: unknown; queryChunks?: unknown[] };
-        if (Array.isArray(typed.value)) return typed.value.join('');
-        if (Array.isArray(typed.queryChunks)) return guardText(chunk);
+        if (Array.isArray(typed.value)) {
+          return typed.value.join('');
+        }
+        if (Array.isArray(typed.queryChunks)) {
+          return guardText(chunk);
+        }
         return '';
       })
       .join('');
@@ -70,15 +80,25 @@ const { sessionGroupedFeed } = await import('../graphql/resolvers/social/session
 );
 
 function sqlToText(query: unknown): string {
-  if (!query || typeof query !== 'object') return '';
+  if (!query || typeof query !== 'object') {
+    return '';
+  }
   const sqlQuery = query as { queryChunks?: unknown[] };
-  if (!Array.isArray(sqlQuery.queryChunks)) return '';
+  if (!Array.isArray(sqlQuery.queryChunks)) {
+    return '';
+  }
   return sqlQuery.queryChunks
     .map((chunk) => {
-      if (!chunk || typeof chunk !== 'object') return '';
+      if (!chunk || typeof chunk !== 'object') {
+        return '';
+      }
       const c = chunk as { value?: string[]; queryChunks?: unknown[] };
-      if (Array.isArray(c.value)) return c.value.join('');
-      if (Array.isArray(c.queryChunks)) return sqlToText(c);
+      if (Array.isArray(c.value)) {
+        return c.value.join('');
+      }
+      if (Array.isArray(c.queryChunks)) {
+        return sqlToText(c);
+      }
       return '';
     })
     .join('');
@@ -87,9 +107,13 @@ function sqlToText(query: unknown): string {
 // Bound parameters are bare primitives interleaved directly in queryChunks
 // (e.g. the literal `4242` between two StringChunks), not wrapped objects.
 function sqlPrimitiveParams(query: unknown): unknown[] {
-  if (!query || typeof query !== 'object') return [];
+  if (!query || typeof query !== 'object') {
+    return [];
+  }
   const sqlQuery = query as { queryChunks?: unknown[] };
-  if (!Array.isArray(sqlQuery.queryChunks)) return [];
+  if (!Array.isArray(sqlQuery.queryChunks)) {
+    return [];
+  }
   const params: unknown[] = [];
   for (const chunk of sqlQuery.queryChunks) {
     if (chunk === null || typeof chunk !== 'object') {

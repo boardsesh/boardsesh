@@ -76,7 +76,9 @@ export function isTransientAuroraError(error: unknown): error is AuroraRequestEr
  * every daemon cycle.
  */
 export function isTransientSharedSyncAuroraError(error: unknown): error is AuroraRequestError {
-  if (!isAuroraRequestError(error)) return false;
+  if (!isAuroraRequestError(error)) {
+    return false;
+  }
 
   if (error.code === 'timeout' || error.code === 'network' || error.code === 'rate_limited') {
     return true;

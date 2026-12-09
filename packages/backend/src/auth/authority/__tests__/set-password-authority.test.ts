@@ -92,13 +92,14 @@ async function fixture() {
 async function switchTo(to: IdentityAuthorityName) {
   await environment.database.transaction(async (transaction) => {
     const [manifest] = await transaction.select().from(authEmailProjection);
-    if (manifest.writerAuthority !== to)
+    if (manifest.writerAuthority !== to) {
       await switchIdentityAuthority(transaction, {
         projectionId,
         epoch: manifest.writerEpoch,
         from: manifest.writerAuthority,
         to,
       });
+    }
   });
 }
 function command(owner: Awaited<ReturnType<typeof fixture>>): SetPasswordCommand {
@@ -136,7 +137,7 @@ describe('selected authority fresh set-password command', () => {
     vi.unstubAllEnvs();
   });
   afterAll(async () => environment?.close());
-  for (const selected of ['current-store', 'better-auth'] as const)
+  for (const selected of ['current-store', 'better-auth'] as const) {
     it(`${selected}: staged provider security refuses cookie-only first-password without mutation`, async () => {
       vi.stubEnv('NEXTAUTH_SECRET', secret);
       vi.stubEnv('CURRENT_STORE_SET_PASSWORD_MODE', 'backend-staging');
@@ -169,7 +170,8 @@ describe('selected authority fresh set-password command', () => {
       vi.stubEnv('CURRENT_STORE_PROVIDER_SECURITY_MODE', 'legacy');
       expect((await setWebPassword(environment.database, authority, request)).outcome).toBe('set');
     });
-  for (const selected of ['current-store', 'better-auth'] as const)
+  }
+  for (const selected of ['current-store', 'better-auth'] as const) {
     it(`sets through ${selected}, mirrors exact bytes, and survives stale process epoch`, async () => {
       vi.stubEnv('NEXTAUTH_SECRET', secret);
       vi.stubEnv('CURRENT_STORE_SET_PASSWORD_MODE', 'backend-staging');
@@ -178,7 +180,9 @@ describe('selected authority fresh set-password command', () => {
       await switchTo(selected);
       const reply = await setWebPassword(environment.database, authority, command(owner));
       expect(reply.outcome).toBe('set');
-      if (reply.outcome !== 'set') throw new Error('Missing replacement proof');
+      if (reply.outcome !== 'set') {
+        throw new Error('Missing replacement proof');
+      }
       expect(reply.credentialProof).toMatchObject({
         userId: owner.userId,
         authSessionId: owner.sessionId,
@@ -207,6 +211,7 @@ describe('selected authority fresh set-password command', () => {
           .passwordHash,
       ).toBe(legacy.passwordHash);
     });
+  }
   it('rolls back primary adapter write and generation when reverse legacy copy fails', async () => {
     vi.stubEnv('NEXTAUTH_SECRET', secret);
     vi.stubEnv('CURRENT_STORE_SET_PASSWORD_MODE', 'backend-staging');

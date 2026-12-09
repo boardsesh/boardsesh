@@ -276,7 +276,9 @@ class PubSub {
   }
 
   private setupRedisMessageHandlers(): void {
-    if (!this.redisAdapter) return;
+    if (!this.redisAdapter) {
+      return;
+    }
 
     this.redisAdapter.onQueueMessage((sessionId, event) => {
       this.queueChannel.dispatchLocal(sessionId, event);
@@ -501,7 +503,9 @@ class PubSub {
    * Dispatches locally first, then publishes to Redis for other instances.
    */
   publishNotificationEvent(userId: string, event: NotificationEvent): void {
-    if (queueDatabaseEffect(() => this.publishNotificationEvent(userId, event))) return;
+    if (queueDatabaseEffect(() => this.publishNotificationEvent(userId, event))) {
+      return;
+    }
     this.notificationChannel.publish(userId, event);
   }
 
@@ -530,7 +534,9 @@ class PubSub {
    * Dispatches locally first, then publishes to Redis for other instances.
    */
   publishCommentEvent(entityKey: string, event: CommentEvent): void {
-    if (queueDatabaseEffect(() => this.publishCommentEvent(entityKey, event))) return;
+    if (queueDatabaseEffect(() => this.publishCommentEvent(entityKey, event))) {
+      return;
+    }
     this.commentChannel.publish(entityKey, event);
   }
 
@@ -595,7 +601,9 @@ class PubSub {
    * readable board + isPublic session) — the channel itself is gate-free.
    */
   publishBoardQueuePreview(boardId: string, preview: BoardQueuePreview): void {
-    if (queueDatabaseEffect(() => this.publishBoardQueuePreview(boardId, preview))) return;
+    if (queueDatabaseEffect(() => this.publishBoardQueuePreview(boardId, preview))) {
+      return;
+    }
     this.boardQueueChannel.publish(boardId, preview);
   }
 

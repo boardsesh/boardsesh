@@ -500,18 +500,34 @@ describe('recentBetaLinks resolver', () => {
     await betaLinkQueries.recentBetaLinks(undefined, { limit: 20, boardType: 'kilter', layoutId: 12 }, ANON_CTX);
 
     const sqlToText = (query: unknown): string => {
-      if (typeof query === 'string') return query;
-      if (!query || typeof query !== 'object') return '';
+      if (typeof query === 'string') {
+        return query;
+      }
+      if (!query || typeof query !== 'object') {
+        return '';
+      }
       const queryChunks = (query as { queryChunks?: unknown[] }).queryChunks;
-      if (!Array.isArray(queryChunks)) return '';
+      if (!Array.isArray(queryChunks)) {
+        return '';
+      }
       return queryChunks
         .map((chunk) => {
-          if (typeof chunk === 'string') return chunk;
-          if (!chunk || typeof chunk !== 'object') return '';
+          if (typeof chunk === 'string') {
+            return chunk;
+          }
+          if (!chunk || typeof chunk !== 'object') {
+            return '';
+          }
           const typedChunk = chunk as { value?: string | string[]; queryChunks?: unknown[] };
-          if (typeof typedChunk.value === 'string') return typedChunk.value;
-          if (Array.isArray(typedChunk.value)) return typedChunk.value.join('');
-          if (Array.isArray(typedChunk.queryChunks)) return sqlToText(chunk);
+          if (typeof typedChunk.value === 'string') {
+            return typedChunk.value;
+          }
+          if (Array.isArray(typedChunk.value)) {
+            return typedChunk.value.join('');
+          }
+          if (Array.isArray(typedChunk.queryChunks)) {
+            return sqlToText(chunk);
+          }
           return '';
         })
         .join('');

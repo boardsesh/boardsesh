@@ -20,10 +20,14 @@ import {
 import type { ClimbAngleObservation, GradeCoefficients, PosteriorGrade } from './types';
 
 export function gradeBandForDifficulty(difficulty: number | null): GradeBandKey {
-  if (difficulty === null || !Number.isFinite(difficulty)) return 'v3-5';
+  if (difficulty === null || !Number.isFinite(difficulty)) {
+    return 'v3-5';
+  }
   for (let bandIndex = GRADE_BANDS.length - 1; bandIndex >= 0; bandIndex--) {
     const band = GRADE_BANDS[bandIndex];
-    if (difficulty >= band.min) return band.key;
+    if (difficulty >= band.min) {
+      return band.key;
+    }
   }
   return 'v9+';
 }
@@ -40,7 +44,9 @@ export function lookupAngleOffset(
   angle: number,
 ): number {
   const surface = coefficients.angleOffset[boardType];
-  if (!surface) return 0;
+  if (!surface) {
+    return 0;
+  }
   return surface[band]?.[angle] ?? surface.all?.[angle] ?? 0;
 }
 
@@ -75,7 +81,9 @@ export function echoFractionFor(coefficients: GradeCoefficients, boardType: stri
  * standard error is really built on. Never below 1 when any ascent exists.
  */
 export function effectiveN(ascensionistCount: number, echoFraction: number): number {
-  if (ascensionistCount <= 0) return 0;
+  if (ascensionistCount <= 0) {
+    return 0;
+  }
   return Math.max(1, ascensionistCount * (1 - echoFraction));
 }
 
@@ -99,8 +107,12 @@ export function crossAnglePriorDetailed(
   let weightedSum = 0;
   let weightTotal = 0;
   for (const sibling of siblings) {
-    if (sibling.angle === target.angle) continue;
-    if (sibling.difficultyAverage === null || sibling.ascensionistCount <= 0) continue;
+    if (sibling.angle === target.angle) {
+      continue;
+    }
+    if (sibling.difficultyAverage === null || sibling.ascensionistCount <= 0) {
+      continue;
+    }
     const band = gradeBandForDifficulty(sibling.displayDifficulty ?? sibling.difficultyAverage);
     // Measured rows retain the historical zero-offset fallback. A projected
     // row must only transport evidence through cells the surface actually fit;
@@ -114,7 +126,9 @@ export function crossAnglePriorDetailed(
     weightedSum += reference * weight;
     weightTotal += weight;
   }
-  if (weightTotal <= 0) return null;
+  if (weightTotal <= 0) {
+    return null;
+  }
   const referenceMean = weightedSum / weightTotal;
   const targetBand = gradeBandForDifficulty(target.displayDifficulty ?? referenceMean);
   if (target.projectedAngle === true && !hasAngleOffset(coefficients, target.boardType, targetBand, target.angle)) {
@@ -135,7 +149,9 @@ export function crossAnglePrior(
 }
 
 export function assignTier(ascensionistCount: number, postSd: number | null): ConfidenceTier {
-  if (ascensionistCount < PROVISIONAL_MIN_ASCENTS) return CONFIDENCE.setterOnly;
+  if (ascensionistCount < PROVISIONAL_MIN_ASCENTS) {
+    return CONFIDENCE.setterOnly;
+  }
   if (ascensionistCount >= CONFIRMED_MIN_ASCENTS && postSd !== null && postSd <= CONFIRMED_MAX_POST_SD) {
     return CONFIDENCE.confirmed;
   }
@@ -269,10 +285,16 @@ export function shouldPublish(
   previous: { localGrade: number | null; universalGrade: number | null; confidence: string } | undefined,
   next: PosteriorGrade,
 ): boolean {
-  if (!previous) return true;
-  if (previous.confidence !== next.confidence) return true;
+  if (!previous) {
+    return true;
+  }
+  if (previous.confidence !== next.confidence) {
+    return true;
+  }
   const previousSurfaced = previous.universalGrade ?? previous.localGrade;
   const nextSurfaced = next.universalGrade ?? next.localGrade;
-  if (previousSurfaced === null || nextSurfaced === null) return previousSurfaced !== nextSurfaced;
+  if (previousSurfaced === null || nextSurfaced === null) {
+    return previousSurfaced !== nextSurfaced;
+  }
   return Math.abs(nextSurfaced - previousSurfaced) >= PUBLISH_HYSTERESIS_GRADE;
 }

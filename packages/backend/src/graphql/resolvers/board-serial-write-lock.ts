@@ -50,13 +50,17 @@ export async function lockAndAssertBoardSerialAvailable(
   excludeBoardId?: number,
   viewerId: string = ownerId,
 ): Promise<void> {
-  if (!input.serialNumber) return;
+  if (!input.serialNumber) {
+    return;
+  }
 
   await lockBoardSerialWrite(commandDb, input.serialNumber);
   // The user-confirmed override permits a duplicate, but it still waits its
   // turn. Otherwise a normal creator could check an empty serial concurrently
   // and insert without ever observing the override's board.
-  if (input.allowDuplicateSerial === true) return;
+  if (input.allowDuplicateSerial === true) {
+    return;
+  }
 
   const normalizedSetIds = normaliseSetIds(input.setIds);
   const otherOwnerBoards = await commandDb

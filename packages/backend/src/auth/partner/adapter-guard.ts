@@ -34,7 +34,9 @@ const SESSION_MODELS = new Set(['session', 'oauthSession']);
  * read by id, which is how a code or token names its session.
  */
 function readsSessionByToken(args: AdapterArguments): boolean {
-  if (!SESSION_MODELS.has(args.model) || !Array.isArray(args.where)) return false;
+  if (!SESSION_MODELS.has(args.model) || !Array.isArray(args.where)) {
+    return false;
+  }
   return args.where.some(
     (clause: unknown) =>
       typeof clause === 'object' && clause !== null && (clause as { field?: unknown }).field === 'token',
@@ -94,7 +96,9 @@ export function guardPartnerAdapter<Options extends BetterAuthOptions>(
         try {
           return await call(args);
         } catch (error) {
-          if (!isFailedQuery(error)) throw error;
+          if (!isFailedQuery(error)) {
+            throw error;
+          }
           recordPartnerRequestError(error);
           throw new PartnerDatabaseError(getPostgresErrorCode(error));
         }

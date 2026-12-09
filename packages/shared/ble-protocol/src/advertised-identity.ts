@@ -6,8 +6,14 @@ import { isWoodsDeviceName } from './woods';
 export function parseAnyBoardTypeFromDeviceName(
   deviceName?: string,
 ): AuroraBoardName | 'moonboard' | 'woods' | undefined {
-  if (!deviceName) return undefined;
-  if (isMoonboardDeviceName(deviceName)) return 'moonboard';
-  if (isWoodsDeviceName(deviceName)) return 'woods';
+  if (!deviceName) {
+    return undefined;
+  }
+  if (isMoonboardDeviceName(deviceName)) {
+    return 'moonboard';
+  }
+  if (isWoodsDeviceName(deviceName)) {
+    return 'woods';
+  }
   return parseBoardTypeFromDeviceName(deviceName);
 }

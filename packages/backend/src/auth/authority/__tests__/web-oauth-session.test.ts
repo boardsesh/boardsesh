@@ -120,11 +120,15 @@ async function resolve(input: SignIn & { flow: string }) {
 async function signIn(input: SignIn) {
   const flow = input.flow ?? randomBytes(32).toString('hex');
   const intent = await recordIntent(input.provider, flow, input.actorCookie ?? null);
-  if (intent.outcome !== 'recorded') throw new Error('Owned sign-in intent refused');
+  if (intent.outcome !== 'recorded') {
+    throw new Error('Owned sign-in intent refused');
+  }
   return resolve({ ...input, flow });
 }
 function resolved(reply: Awaited<ReturnType<typeof signIn>>) {
-  if (reply.outcome !== 'resolved') throw new Error(`Owned sign-in not resolved: ${JSON.stringify(reply)}`);
+  if (reply.outcome !== 'resolved') {
+    throw new Error(`Owned sign-in not resolved: ${JSON.stringify(reply)}`);
+  }
   return reply;
 }
 async function googleToken(subject: string, nonce: string, authenticatedAgoSeconds = 30) {
@@ -170,7 +174,9 @@ describe('web OAuth sign-in issues a first-party web session (#7596 B5a)', () =>
     vi.stubEnv('CURRENT_STORE_PROVIDER_GOOGLE_AUTH_TIME_MODE', 'auth-time-staging');
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
       const address = input instanceof Request ? input.url : String(input);
-      if (address !== 'https://www.googleapis.com/oauth2/v3/certs') throw new Error('Unexpected provider test URL');
+      if (address !== 'https://www.googleapis.com/oauth2/v3/certs') {
+        throw new Error('Unexpected provider test URL');
+      }
       return Response.json({ keys: [{ ...publicKey, kid: keyId, alg: 'RS256', use: 'sig' }] });
     });
   });
@@ -213,7 +219,9 @@ describe('web OAuth sign-in issues a first-party web session (#7596 B5a)', () =>
       linkGuarded: false,
     });
     const session = await admit({ kind: 'canonical-token', token: issued.token });
-    if (session.status !== 'admitted') throw new Error('Issued session not admitted');
+    if (session.status !== 'admitted') {
+      throw new Error('Issued session not admitted');
+    }
     expect(session.session).toMatchObject({ userId: owner.userId, authSessionId: issued.sessionId, source: 'bridge' });
     expect(requireFreshAuthentication(session.session)).toBe(false);
     expect(session.session.authenticatedAt).toBeInstanceOf(Date);
@@ -243,7 +251,9 @@ describe('web OAuth sign-in issues a first-party web session (#7596 B5a)', () =>
     );
     for (const reply of [silent, stale, unbound]) {
       const session = await admit({ kind: 'canonical-token', token: reply.webSession!.token });
-      if (session.status !== 'admitted') throw new Error('Issued session not admitted');
+      if (session.status !== 'admitted') {
+        throw new Error('Issued session not admitted');
+      }
       expect(requireFreshAuthentication(session.session)).toBe(false);
       expect(reply.credentialProof).toMatchObject({ authenticatedAt: null, linkGuarded: false });
     }
@@ -262,7 +272,9 @@ describe('web OAuth sign-in issues a first-party web session (#7596 B5a)', () =>
       }),
     );
     const session = await admit({ kind: 'canonical-token', token: reply.webSession!.token });
-    if (session.status !== 'admitted') throw new Error('Issued session not admitted');
+    if (session.status !== 'admitted') {
+      throw new Error('Issued session not admitted');
+    }
     expect(session.session.source).toBe('login');
     expect(requireFreshAuthentication(session.session)).toBe(true);
     const authTime = (Math.floor(Date.now() / 1000) - 30) * 1000;

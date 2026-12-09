@@ -330,7 +330,9 @@ export const QUANTUM_BOARD_FLAG = 'quantum-board';
  * sets must name exactly that set.
  */
 function isReleasedQuantumBoardConfig({ layoutId, sizeId, setIds }: BoardReleaseConfig): boolean {
-  if (!isReleasedQuantumConfig(layoutId, sizeId)) return false;
+  if (!isReleasedQuantumConfig(layoutId, sizeId)) {
+    return false;
+  }
   return setIds === undefined || (setIds.length === 1 && setIds[0] === QUANTUM_SET_ID);
 }
 
@@ -377,14 +379,18 @@ const CAPABILITIES_BY_BOARD: Record<BoardName, BoardCapabilities> = {
  * names get the Aurora defaults (see `AURORA_CAPABILITIES`).
  */
 export function getBoardCapabilities(boardName: string | undefined): BoardCapabilities {
-  if (!boardName) return AURORA_CAPABILITIES;
+  if (!boardName) {
+    return AURORA_CAPABILITIES;
+  }
   const capabilities: BoardCapabilities | undefined = CAPABILITIES_BY_BOARD[boardName.toLowerCase() as BoardName];
   return capabilities ?? AURORA_CAPABILITIES;
 }
 
 /** True only when a known board can use the synchronous photo/WASM renderer. */
 export function supportsStaticBoardRender(boardName: string | undefined): boolean {
-  if (!boardName) return false;
+  if (!boardName) {
+    return false;
+  }
   return CAPABILITIES_BY_BOARD[boardName.toLowerCase() as BoardName]?.staticBoardRender ?? false;
 }
 

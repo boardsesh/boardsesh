@@ -49,8 +49,9 @@ export async function requireReadCommitted(transaction: CurrentStoreTransaction)
     transaction,
     sql`SHOW transaction_isolation`,
   );
-  if (isolation?.transaction_isolation !== 'read committed')
+  if (isolation?.transaction_isolation !== 'read committed') {
     throw new CurrentStoreFoundationError('UNSUPPORTED_ISOLATION');
+  }
 }
 
 /**
@@ -93,7 +94,9 @@ export async function lockIdentityManifest(transaction: CurrentStoreTransaction)
 
 export async function lockEnforcedIdentityManifest(transaction: CurrentStoreTransaction) {
   const manifest = await lockIdentityManifest(transaction);
-  if (!manifest || manifest.phase !== 'enforced') throw new CurrentStoreFoundationError('AUTHORITY_NOT_ENFORCED');
+  if (!manifest || manifest.phase !== 'enforced') {
+    throw new CurrentStoreFoundationError('AUTHORITY_NOT_ENFORCED');
+  }
   return manifest;
 }
 

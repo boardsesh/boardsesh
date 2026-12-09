@@ -60,21 +60,26 @@ export function isExportBoardType(boardType: string): boardType is BoardName {
 
 export async function requireExportUser(userId: string, database: Pick<DbInstance, 'select'> = db): Promise<void> {
   const [user] = await database.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1);
-  if (!user) throw new GraphQLError('Authentication required', { extensions: { code: 'UNAUTHENTICATED' } });
+  if (!user) {
+    throw new GraphQLError('Authentication required', { extensions: { code: 'UNAUTHENTICATED' } });
+  }
 }
 
 /** Reject malformed/nonexistent ISO weeks and bound the private-object lookup. */
 export function exportPeriodStart(period: string): Date {
   const match = /^(\d{4})-W(\d{2})$/.exec(period);
-  if (!match) throw new GraphQLError('Invalid export period', { extensions: { code: 'BAD_USER_INPUT' } });
+  if (!match) {
+    throw new GraphQLError('Invalid export period', { extensions: { code: 'BAD_USER_INPUT' } });
+  }
   const year = Number(match[1]);
   const week = Number(match[2]);
   const januaryFourth = new Date(Date.UTC(year, 0, 4));
   const monday = new Date(
     januaryFourth.getTime() - ((januaryFourth.getUTCDay() || 7) - 1) * 86400_000 + (week - 1) * 7 * 86400_000,
   );
-  if (getIsoWeekPeriod(monday).label !== period)
+  if (getIsoWeekPeriod(monday).label !== period) {
     throw new GraphQLError('Invalid export period', { extensions: { code: 'BAD_USER_INPUT' } });
+  }
   return monday;
 }
 
@@ -103,11 +108,17 @@ async function readFiles(payload: UserDataExportJobPayload): Promise<UserDataExp
         'private',
         userDataExportKey(payload.userId, payload.boardType, payload.period, format),
       );
-      if (!metadata) return null;
+      if (!metadata) {
+        return null;
+      }
       const exportedAt = metadata.metadata?.['exported-at'] ?? metadata.lastModified?.toISOString();
-      if (!exportedAt || !Number.isFinite(Date.parse(exportedAt))) throw new Error('EXPORT_METADATA_INVALID');
+      if (!exportedAt || !Number.isFinite(Date.parse(exportedAt))) {
+        throw new Error('EXPORT_METADATA_INVALID');
+      }
       const expiresAt = new Date(Date.parse(exportedAt) + USER_DATA_EXPORT_RETENTION_MS).toISOString();
-      if (Date.parse(expiresAt) <= Date.now()) return null;
+      if (Date.parse(expiresAt) <= Date.now()) {
+        return null;
+      }
       return {
         format,
         filename: userDataExportFilename(payload.boardType, payload.period, format),
@@ -135,7 +146,9 @@ async function readRuns(database: Pick<DbInstance, 'select'>, payload: UserDataE
 }
 
 function blockingExportFailure(run: ExportRun | undefined): 'EXPORT_ARCHIVE_INVALID' | 'EXPORT_TOO_LARGE' | undefined {
-  if (run?.status !== 'failed') return undefined;
+  if (run?.status !== 'failed') {
+    return undefined;
+  }
   return run.errorCode === 'EXPORT_ARCHIVE_INVALID' || run.errorCode === 'EXPORT_TOO_LARGE' ? run.errorCode : undefined;
 }
 
@@ -229,7 +242,9 @@ export async function getUserDataExportStatus(
     throw new GraphQLError('Export period is unavailable', { extensions: { code: 'BAD_USER_INPUT' } });
   }
   const payload = { userId, boardType, period: selectedPeriod };
-  if (!isS3Configured('private')) return unavailableStatus(payload);
+  if (!isS3Configured('private')) {
+    return unavailableStatus(payload);
+  }
   try {
     let files = await readFiles(payload);
     let runs = await readRuns(db, payload);
@@ -239,11 +254,14 @@ export async function getUserDataExportStatus(
     }
     // Publishing can finish between HEAD and ledger reads. Re-read metadata
     // after terminal settlement, while respecting a known invalid archive.
-    if (files.length !== expectedFormats(boardType).length && runs[0] && !NON_TERMINAL.has(runs[0].status))
+    if (files.length !== expectedFormats(boardType).length && runs[0] && !NON_TERMINAL.has(runs[0].status)) {
       files = await readFiles(payload);
+    }
     const status = exportStatus(payload, files, runs);
     // Never offer a Prepare or Retry button the request path would refuse.
-    if (offersNewRun(status) && !producerAvailable()) return { ...unavailableStatus(payload), files: status.files };
+    if (offersNewRun(status) && !producerAvailable()) {
+      return { ...unavailableStatus(payload), files: status.files };
+    }
     return status;
   } catch (error) {
     logger.error('[User Data Export] Status unavailable', error);
@@ -254,28 +272,37 @@ export async function getUserDataExportStatus(
 export async function requestUserDataExport(userId: string, boardType: BoardName): Promise<UserDataExportStatus> {
   await requireExportUser(userId);
   const payload = { userId, boardType, period: getIsoWeekPeriod().label };
-  if (!isS3Configured('private')) return unavailableStatus(payload);
+  if (!isS3Configured('private')) {
+    return unavailableStatus(payload);
+  }
   try {
     // No object-store network request holds a user row lock.
     const files = await readFiles(payload);
     const observedRuns = await readRuns(db, payload);
-    if (blockingExportFailure(observedRuns[0])) return exportStatus(payload, files, observedRuns);
+    if (blockingExportFailure(observedRuns[0])) {
+      return exportStatus(payload, files, observedRuns);
+    }
     if (files.length === expectedFormats(boardType).length) {
       const cached = exportStatus(payload, files, observedRuns);
-      if (cached.status === 'ready')
+      if (cached.status === 'ready') {
         logger.info('[user-data-export] cached files reused', {
           boardType,
           period: payload.period,
           cacheReuse: true,
           fileBytes: files.reduce((total, file) => total + (file.fileSize ?? 0), 0),
         });
+      }
       return cached;
     }
     const boss = producerAvailable();
-    if (!boss) return { ...unavailableStatus(payload), files };
+    if (!boss) {
+      return { ...unavailableStatus(payload), files };
+    }
     const requested = await db.transaction(async (transaction) => {
       const [user] = await transaction.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
-      if (!user) throw new GraphQLError('Authentication required', { extensions: { code: 'UNAUTHENTICATED' } });
+      if (!user) {
+        throw new GraphQLError('Authentication required', { extensions: { code: 'UNAUTHENTICATED' } });
+      }
       let runs = await readRuns(transaction, payload);
       if (runs[0] && NON_TERMINAL.has(runs[0].status)) {
         // Reconciliation uses a savepoint on this transaction, preserving producer serialization.
@@ -285,13 +312,18 @@ export async function requestUserDataExport(userId: string, boardType: BoardName
       const latest = runs[0];
       // These failures describe the immutable weekly artifact or a snapshot
       // that cannot fit the export limit. Another same-week run cannot repair it.
-      if (blockingExportFailure(latest)) return exportStatus(payload, files, runs);
-      if (latest && NON_TERMINAL.has(latest.status)) return exportStatus(payload, files, runs);
+      if (blockingExportFailure(latest)) {
+        return exportStatus(payload, files, runs);
+      }
+      if (latest && NON_TERMINAL.has(latest.status)) {
+        return exportStatus(payload, files, runs);
+      }
       if (
         runs.length >= 2 ||
         (latest?.finishedAt && latest.finishedAt.getTime() + USER_DATA_EXPORT_RETRY_MS > Date.now())
-      )
+      ) {
         return exportStatus(payload, files, runs);
+      }
       await enqueueBackgroundJobOn(transaction, boss, {
         family: USER_DATA_EXPORT_FAMILY,
         payload,
@@ -307,7 +339,9 @@ export async function requestUserDataExport(userId: string, boardType: BoardName
     }
     return requested;
   } catch (error) {
-    if (error instanceof GraphQLError) throw error;
+    if (error instanceof GraphQLError) {
+      throw error;
+    }
     logger.error('[User Data Export] Request unavailable', error);
     return unavailableStatus(payload);
   }
@@ -326,26 +360,37 @@ function isRecentExportPeriod(period: string): boolean {
 
 async function downloadableFile(userId: string, boardType: BoardName, period: string, format: UserDataExportFormat) {
   await requireExportUser(userId);
-  if (!isRecentExportPeriod(period)) return null;
-  if (!expectedFormats(boardType).includes(format) || !isS3Configured('private')) return null;
+  if (!isRecentExportPeriod(period)) {
+    return null;
+  }
+  if (!expectedFormats(boardType).includes(format) || !isS3Configured('private')) {
+    return null;
+  }
   const payload = { userId, boardType, period };
   if (format === 'boardsesh') {
     const latest = (await readRuns(db, payload))[0];
-    if (blockingExportFailure(latest) === 'EXPORT_ARCHIVE_INVALID') return null;
+    if (blockingExportFailure(latest) === 'EXPORT_ARCHIVE_INVALID') {
+      return null;
+    }
     if (latest && NON_TERMINAL.has(latest.status)) {
       // A companion can still be generating after its archive was uploaded.
       // Validate on an explicit download tap, never on the polling path.
       try {
-        if (!(await readStoredArchive(payload))) return null;
-      } catch (error) {
-        if (error instanceof Error && ['EXPORT_ARCHIVE_INVALID', 'EXPORT_TOO_LARGE'].includes(error.message))
+        if (!(await readStoredArchive(payload))) {
           return null;
+        }
+      } catch (error) {
+        if (error instanceof Error && ['EXPORT_ARCHIVE_INVALID', 'EXPORT_TOO_LARGE'].includes(error.message)) {
+          return null;
+        }
         throw error;
       }
     }
   }
   const file = (await readFiles(payload)).find((candidate) => candidate.format === format);
-  if (!file) return null;
+  if (!file) {
+    return null;
+  }
   return { file, key: userDataExportKey(userId, boardType, period, format) };
 }
 
@@ -361,7 +406,9 @@ export async function getUserDataExportDownloadLink(
     throw new GraphQLError('Export is not ready or has expired', { extensions: { code: 'NOT_FOUND' } });
   }
   const remainingSeconds = Math.floor((Date.parse(download.file.expiresAt) - Date.now()) / 1000);
-  if (remainingSeconds < 1) throw new GraphQLError('Export has expired', { extensions: { code: 'NOT_FOUND' } });
+  if (remainingSeconds < 1) {
+    throw new GraphQLError('Export has expired', { extensions: { code: 'NOT_FOUND' } });
+  }
   const signed = await presignGetObject('private', download.key, Math.min(300, remainingSeconds), {
     // Legacy weekly objects have no stored attachment header.
     contentDisposition: `attachment; filename="${download.file.filename}"`,
@@ -375,7 +422,9 @@ export async function getDownloadableUserDataExport(
   period = getIsoWeekPeriod().label,
 ): Promise<DownloadableUserDataExport | null> {
   const download = await downloadableFile(userId, boardType, period, 'aurora');
-  if (!download) return null;
+  if (!download) {
+    return null;
+  }
   const object = await getFromS3Strict('private', download.key);
   return object ? { key: download.key, filename: download.file.filename, ...object } : null;
 }
@@ -393,7 +442,9 @@ async function readStoredArchive(payload: UserDataExportJobPayload): Promise<Boa
     'private',
     userDataExportKey(payload.userId, payload.boardType, payload.period, 'boardsesh'),
   );
-  if (!object) return null;
+  if (!object) {
+    return null;
+  }
   if (object.contentLength !== undefined && object.contentLength > MAX_USER_DATA_EXPORT_BYTES) {
     object.stream.destroy();
     throw new Error('EXPORT_TOO_LARGE');
@@ -439,8 +490,9 @@ async function readStoredArchive(payload: UserDataExportJobPayload): Promise<Boa
     !Array.isArray(archive.playlists) ||
     !('climbs' in archive) ||
     !Array.isArray(archive.climbs)
-  )
+  ) {
     throw new Error('EXPORT_ARCHIVE_INVALID');
+  }
   return archive as BoardseshUserDataArchive;
 }
 
@@ -449,7 +501,9 @@ async function verifyStoredArchiveDigest(payload: UserDataExportJobPayload, expe
     'private',
     userDataExportKey(payload.userId, payload.boardType, payload.period, 'boardsesh'),
   );
-  if (!object) throw new Error('EXPORT_ARCHIVE_MISSING');
+  if (!object) {
+    throw new Error('EXPORT_ARCHIVE_MISSING');
+  }
   if (object.contentLength !== undefined && object.contentLength > MAX_USER_DATA_EXPORT_BYTES) {
     object.stream.destroy();
     throw new Error('EXPORT_TOO_LARGE');
@@ -465,7 +519,9 @@ async function verifyStoredArchiveDigest(payload: UserDataExportJobPayload, expe
     }
     digest.update(bytes);
   }
-  if (digest.digest('hex') !== expectedDigest) throw new Error('EXPORT_ARCHIVE_INVALID');
+  if (digest.digest('hex') !== expectedDigest) {
+    throw new Error('EXPORT_ARCHIVE_INVALID');
+  }
 }
 
 async function storeImmutableExport(
@@ -479,7 +535,9 @@ async function storeImmutableExport(
   await context.transaction((transaction) => requireExportUser(payload.userId, transaction));
   context.signal.throwIfAborted();
   const serialized = JSON.stringify(content, null, 2);
-  if (Buffer.byteLength(serialized, 'utf8') > MAX_USER_DATA_EXPORT_BYTES) throw new Error('EXPORT_TOO_LARGE');
+  if (Buffer.byteLength(serialized, 'utf8') > MAX_USER_DATA_EXPORT_BYTES) {
+    throw new Error('EXPORT_TOO_LARGE');
+  }
   const buffer = Buffer.from(serialized);
   try {
     await uploadToS3(
@@ -510,7 +568,9 @@ async function storeImmutableExport(
       error && typeof error === 'object' && '$metadata' in error
         ? (error.$metadata as { httpStatusCode?: number } | undefined)?.httpStatusCode
         : undefined;
-    if (status === 412 || (error instanceof Error && error.name === 'PreconditionFailed')) return null;
+    if (status === 412 || (error instanceof Error && error.name === 'PreconditionFailed')) {
+      return null;
+    }
     throw error;
   }
 }
@@ -540,7 +600,9 @@ export async function generateUserDataExport(
     } else {
       // A conditional-write winner may have different content; validate it.
       archive = await readStoredArchive(payload);
-      if (!archive) throw new Error('EXPORT_ARCHIVE_MISSING');
+      if (!archive) {
+        throw new Error('EXPORT_ARCHIVE_MISSING');
+      }
     }
   }
   context.signal.throwIfAborted();
@@ -550,7 +612,7 @@ export async function generateUserDataExport(
       'private',
       userDataExportKey(payload.userId, payload.boardType, payload.period, 'aurora'),
     );
-    if (!companion)
+    if (!companion) {
       await storeImmutableExport(
         context,
         payload,
@@ -558,6 +620,7 @@ export async function generateUserDataExport(
         buildAuroraExportFromArchive(archive, payload.boardType),
         archive.exportedAt,
       );
+    }
   }
   logger.info('[user-data-export] generation completed', {
     runId: context.runId,

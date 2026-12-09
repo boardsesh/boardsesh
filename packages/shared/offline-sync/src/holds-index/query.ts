@@ -54,7 +54,9 @@ export function holdStateToRole(holdState: string): HoldRole {
 export function encodeHoldSet(entries: readonly HoldSetEntry[]): Uint8Array {
   const firstByHold = new Map<number, HoldRole>();
   for (const { holdId, role } of entries) {
-    if (!firstByHold.has(holdId)) firstByHold.set(holdId, role);
+    if (!firstByHold.has(holdId)) {
+      firstByHold.set(holdId, role);
+    }
   }
   const holdIds = [...firstByHold.keys()].sort((left, right) => left - right);
   const bytes = new Uint8Array(holdIds.length * HOLD_SET_ENTRY_BYTES);
@@ -96,7 +98,9 @@ export function decodeHoldSet(bytes: Uint8Array): HoldSetEntry[] {
 export function decodeHoldSetIds(bytes: Uint8Array): Uint32Array {
   const view = viewOf(bytes);
   const ids = new Uint32Array(holdSetSize(bytes));
-  for (let index = 0; index < ids.length; index += 1) ids[index] = view.getUint32(index * HOLD_SET_ENTRY_BYTES, true);
+  for (let index = 0; index < ids.length; index += 1) {
+    ids[index] = view.getUint32(index * HOLD_SET_ENTRY_BYTES, true);
+  }
   return ids;
 }
 
@@ -113,7 +117,9 @@ export function encodePostings(sortedClimbIds: ArrayLike<number>): Uint8Array {
 export function decodePostings(bytes: Uint8Array): Uint32Array {
   const view = viewOf(bytes);
   const ids = new Uint32Array(Math.floor(bytes.byteLength / POSTING_ENTRY_BYTES));
-  for (let index = 0; index < ids.length; index += 1) ids[index] = view.getUint32(index * POSTING_ENTRY_BYTES, true);
+  for (let index = 0; index < ids.length; index += 1) {
+    ids[index] = view.getUint32(index * POSTING_ENTRY_BYTES, true);
+  }
   return ids;
 }
 
@@ -138,7 +144,9 @@ export function editPostings(
       addIndex += 1;
       changed = true;
     }
-    if (addIndex < additions.length && additions[addIndex] === id) addIndex += 1;
+    if (addIndex < additions.length && additions[addIndex] === id) {
+      addIndex += 1;
+    }
     if (remove.has(id)) {
       changed = true;
       continue;
@@ -158,7 +166,9 @@ export function editPostings(
  * during large index scans. Keep the stored format and BLOB writes unchanged.
  */
 export function decodeSqliteBlobHex(input: unknown): Uint8Array | null {
-  if (typeof input !== 'string' || input.length % 2 !== 0 || /[^0-9a-f]/i.test(input)) return null;
+  if (typeof input !== 'string' || input.length % 2 !== 0 || /[^0-9a-f]/i.test(input)) {
+    return null;
+  }
   const bytes = new Uint8Array(input.length / 2);
   for (let index = 0; index < bytes.length; index += 1) {
     // Input is already validated. Fold ASCII letter case without allocating a
@@ -219,7 +229,9 @@ export async function findSimilarClimbCandidates(
 ): Promise<SimilarClimbCandidate[]> {
   const targetHoldIds = [...new Set(params.targetHoldIds)];
   const targetSize = targetHoldIds.length;
-  if (targetSize === 0 || params.limit <= 0) return [];
+  if (targetSize === 0 || params.limit <= 0) {
+    return [];
+  }
 
   const postings: Uint32Array[] = [];
   let maxId = 0;
@@ -232,20 +244,26 @@ export async function findSimilarClimbCandidates(
     );
     for (const row of rows) {
       const bytes = decodeSqliteBlobHex(row.climb_ids);
-      if (!bytes || bytes.byteLength === 0) continue;
+      if (!bytes || bytes.byteLength === 0) {
+        continue;
+      }
       const ids = decodePostings(bytes);
       postings.push(ids);
       maxId = Math.max(maxId, ids[ids.length - 1]);
     }
   }
-  if (postings.length === 0) return [];
+  if (postings.length === 0) {
+    return [];
+  }
 
   // Local ids are dense (an autoincrementing rowid), so a typed array indexed by
   // id counts overlaps without a hash map. One uint8 per id is enough: a target
   // has far fewer than 256 holds.
   const counts = new Uint8Array(maxId + 1);
   for (const ids of postings) {
-    for (let index = 0; index < ids.length; index += 1) counts[ids[index]] += 1;
+    for (let index = 0; index < ids.length; index += 1) {
+      counts[ids[index]] += 1;
+    }
   }
 
   let excludeId = -1;
@@ -260,7 +278,9 @@ export async function findSimilarClimbCandidates(
   const minimumShared = Math.max(1, Math.ceil(targetSize * params.threshold));
   const survivors: number[] = [];
   for (let id = 0; id < counts.length; id += 1) {
-    if (counts[id] >= minimumShared && id !== excludeId) survivors.push(id);
+    if (counts[id] >= minimumShared && id !== excludeId) {
+      survivors.push(id);
+    }
   }
 
   const candidates: SimilarClimbCandidate[] = [];
@@ -276,7 +296,9 @@ export async function findSimilarClimbCandidates(
       const shared = counts[row.climb_id];
       const candidateSize = Math.floor(row.hold_bytes / HOLD_SET_ENTRY_BYTES);
       const jaccard = shared / (targetSize + candidateSize - shared);
-      if (jaccard >= params.threshold) candidates.push({ uuid: row.uuid, shared, candidateSize, jaccard });
+      if (jaccard >= params.threshold) {
+        candidates.push({ uuid: row.uuid, shared, candidateSize, jaccard });
+      }
     }
   }
 
@@ -324,7 +346,9 @@ export function aggregateHoldUsage(
         usage.set(holdId, entry);
       }
       entry.uses += 1;
-      if (role < 4) entry.byRole[role] += 1;
+      if (role < 4) {
+        entry.byRole[role] += 1;
+      }
       entry.ascentsSum += ascents ?? 0;
       if (difficulty !== null && difficulty !== undefined) {
         entry.difficultySum += difficulty;

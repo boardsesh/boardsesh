@@ -29,7 +29,9 @@ export type OwnedPlaylistRow = {
 
 /** Fetch climb counts for a list of playlist numeric IDs. Returns Map<stringId, count>. */
 export async function getClimbCounts(playlistIds: bigint[]): Promise<Map<string, number>> {
-  if (playlistIds.length === 0) return new Map();
+  if (playlistIds.length === 0) {
+    return new Map();
+  }
 
   const climbCounts = await db
     .select({
@@ -170,6 +172,8 @@ export async function verifyPlaylistAccess(playlistUuid: string, userId: string 
     .from(dbSchema.playlists)
     .where(and(eq(dbSchema.playlists.uuid, playlistUuid), playlistVisibilityCondition(userId)))
     .limit(1);
-  if (!playlist) throw new PlaylistAccessDeniedError();
+  if (!playlist) {
+    throw new PlaylistAccessDeniedError();
+  }
   return playlist.id;
 }

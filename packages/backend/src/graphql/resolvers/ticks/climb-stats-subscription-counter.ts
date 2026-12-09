@@ -20,8 +20,11 @@ export function acquireClimbStatsSubscription(connectionId: string): void {
 
 export function releaseClimbStatsSubscription(connectionId: string): void {
   const current = connectionCounts.get(connectionId) ?? 0;
-  if (current <= 1) connectionCounts.delete(connectionId);
-  else connectionCounts.set(connectionId, current - 1);
+  if (current <= 1) {
+    connectionCounts.delete(connectionId);
+  } else {
+    connectionCounts.set(connectionId, current - 1);
+  }
 }
 
 export function getClimbStatsSubscriptionCount(connectionId: string): number {

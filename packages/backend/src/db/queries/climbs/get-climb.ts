@@ -30,7 +30,9 @@ type GetClimbParams = {
 
 export const getClimbByUuid = async (params: GetClimbParams): Promise<Climb | null> => {
   const tables = UNIFIED_TABLES;
-  if (!isBoardConfigReleased(params.board_name, { layoutId: params.layout_id, sizeId: params.size_id })) return null;
+  if (!isBoardConfigReleased(params.board_name, { layoutId: params.layout_id, sizeId: params.size_id })) {
+    return null;
+  }
 
   try {
     // Resolve through board_climb_aliases first: an old/bookmarked/shared

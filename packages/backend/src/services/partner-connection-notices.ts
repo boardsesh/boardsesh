@@ -58,7 +58,9 @@ export async function prunePartnerConnectionNotices(database: Database = db, now
       .orderBy(asc(partnerConnectionNotices.createdAt), asc(partnerConnectionNotices.connectionId))
       .limit(PRUNE_BATCH_SIZE)
       .for('update', { skipLocked: true });
-    if (settled.length === 0) return 0;
+    if (settled.length === 0) {
+      return 0;
+    }
     await transaction
       .delete(partnerConnectionNotices)
       .where(
@@ -128,7 +130,9 @@ export async function runPartnerConnectionNotices(send: NoticeSender = sendPartn
   const notices = await db.transaction(async (transaction) => {
     const now = new Date();
     const chosen = await chooseDueNotices(transaction, now);
-    if (chosen.length === 0) return [];
+    if (chosen.length === 0) {
+      return [];
+    }
     const locked = await transaction
       .select()
       .from(partnerConnectionNotices)
@@ -170,7 +174,9 @@ export async function runPartnerConnectionNotices(send: NoticeSender = sendPartn
   });
   for (const notice of notices) {
     // Left claimed: once the claim expires the next run takes it, and it was never sent twice.
-    if (Date.now() + CLAIM_MARGIN_MS > notice.nextAttemptAt.getTime()) break;
+    if (Date.now() + CLAIM_MARGIN_MS > notice.nextAttemptAt.getTime()) {
+      break;
+    }
     const identity = and(
       eq(partnerConnectionNotices.connectionId, notice.connectionId),
       eq(partnerConnectionNotices.generation, notice.generation),
@@ -196,7 +202,9 @@ export async function runPartnerConnectionNotices(send: NoticeSender = sendPartn
         willRetry,
         errorName: error instanceof Error ? error.name : 'unknown',
       });
-      if (!willRetry) reportGivenUpNotice();
+      if (!willRetry) {
+        reportGivenUpNotice();
+      }
       const delayMs = Math.min(24 * 60 * 60 * 1000, 60_000 * 2 ** Math.min(notice.attempts, 10));
       await db
         .update(partnerConnectionNotices)
@@ -227,7 +235,9 @@ let givenUpSinceLastAlert = 0;
  */
 function reportGivenUpNotice(now = Date.now()): void {
   givenUpSinceLastAlert += 1;
-  if (lastGivenUpAlertAt !== undefined && now - lastGivenUpAlertAt < UNDELIVERED_ALERT_COOLDOWN_MS) return;
+  if (lastGivenUpAlertAt !== undefined && now - lastGivenUpAlertAt < UNDELIVERED_ALERT_COOLDOWN_MS) {
+    return;
+  }
   lastGivenUpAlertAt = now;
   logger.error('[PartnerConnectionNotice] Notices given up after the last attempt', {
     notices: givenUpSinceLastAlert,
@@ -247,8 +257,9 @@ export async function reportUndeliveredPartnerConnectionNotices(
   database: Database = db,
   now = new Date(),
 ): Promise<void> {
-  if (lastUndeliveredAlertAt !== undefined && now.getTime() - lastUndeliveredAlertAt < UNDELIVERED_ALERT_COOLDOWN_MS)
+  if (lastUndeliveredAlertAt !== undefined && now.getTime() - lastUndeliveredAlertAt < UNDELIVERED_ALERT_COOLDOWN_MS) {
     return;
+  }
   const [undelivered] = await database
     .select({ notices: count(), oldest: min(partnerConnectionNotices.createdAt) })
     .from(partnerConnectionNotices)
@@ -259,7 +270,9 @@ export async function reportUndeliveredPartnerConnectionNotices(
         lt(partnerConnectionNotices.createdAt, new Date(now.getTime() - PARTNER_CONNECTION_NOTICE_ALERT_AGE_MS)),
       ),
     );
-  if (!undelivered || undelivered.notices === 0) return;
+  if (!undelivered || undelivered.notices === 0) {
+    return;
+  }
   lastUndeliveredAlertAt = now.getTime();
   logger.error('[PartnerConnectionNotice] Notices undelivered for over an hour', {
     notices: undelivered.notices,

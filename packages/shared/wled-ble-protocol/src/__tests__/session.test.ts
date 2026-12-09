@@ -35,7 +35,9 @@ function fixture() {
   const unsubscribe = vi.fn();
   const disconnect = vi.fn(async () => {});
   const respond = (id: string, result: unknown) => {
-    for (const fragment of fragmentFrame(encodeFrame({ id, result }), 20)) notify?.(fragment);
+    for (const fragment of fragmentFrame(encodeFrame({ id, result }), 20)) {
+      notify?.(fragment);
+    }
   };
   const requestCharacteristic: BleCharacteristic = {
     writeWithResponse: true,
@@ -44,7 +46,9 @@ function fixture() {
       expect(mode).toBe('with-response');
       chunks.push(bytes.slice());
       const request = assembler.push(bytes) as WledBleRequest | null;
-      if (!request) return;
+      if (!request) {
+        return;
+      }
       requests.push(request);
       if (handleRequest) {
         handleRequest(request);
@@ -76,11 +80,12 @@ function fixture() {
     deviceId: 'platform-device-id',
     maxWriteBytes: 20,
     async getCharacteristic(target) {
-      if (target.characteristicUuid === WLED_BLE_CAPABILITIES_UUID)
+      if (target.characteristicUuid === WLED_BLE_CAPABILITIES_UUID) {
         return {
           ...responseCharacteristic,
           read: async () => encodeUtf8(JSON.stringify(firmware)),
         };
+      }
       return target.characteristicUuid === WLED_BLE_RESPONSE_UUID ? responseCharacteristic : requestCharacteristic;
     },
     onDisconnect(listener) {

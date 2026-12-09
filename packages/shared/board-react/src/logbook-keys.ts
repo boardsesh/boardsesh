@@ -111,8 +111,12 @@ export function mergeTickRevision(
   existing: number | null | undefined,
   incoming: number | null | undefined,
 ): number | null | undefined {
-  if (typeof incoming === 'number') return incoming;
-  if (incoming === null && existing === undefined) return null;
+  if (typeof incoming === 'number') {
+    return incoming;
+  }
+  if (incoming === null && existing === undefined) {
+    return null;
+  }
   return existing;
 }
 
@@ -128,11 +132,15 @@ export function withTickRevisions(
   entries: LogbookEntry[],
   revisionByTickUuid: ReadonlyMap<string, number | null>,
 ): LogbookEntry[] {
-  if (revisionByTickUuid.size === 0) return entries;
+  if (revisionByTickUuid.size === 0) {
+    return entries;
+  }
   let changed = false;
   const next = entries.map((entry) => {
     const revision = mergeTickRevision(entry.climb_revision, revisionByTickUuid.get(entry.uuid));
-    if (revision === entry.climb_revision) return entry;
+    if (revision === entry.climb_revision) {
+      return entry;
+    }
     changed = true;
     return { ...entry, climb_revision: revision };
   });
@@ -156,20 +164,26 @@ export function mergeLogbookEntries(
   incoming: LogbookEntry[],
   options?: { refreshEffectiveQuality?: boolean },
 ): LogbookEntry[] {
-  if (incoming.length === 0) return existing;
+  if (incoming.length === 0) {
+    return existing;
+  }
 
   const incomingByUuid = new Map(incoming.map((entry) => [entry.uuid, entry]));
   let upgraded = false;
   const merged = existing.map((entry) => {
     const later = incomingByUuid.get(entry.uuid);
-    if (!later) return entry;
+    if (!later) {
+      return entry;
+    }
     incomingByUuid.delete(entry.uuid);
     const revision = mergeTickRevision(entry.climb_revision, later.climb_revision);
     const effectiveQuality =
       options?.refreshEffectiveQuality && later.quality === entry.quality && later.effectiveQuality !== undefined
         ? later.effectiveQuality
         : entry.effectiveQuality;
-    if (revision === entry.climb_revision && effectiveQuality === entry.effectiveQuality) return entry;
+    if (revision === entry.climb_revision && effectiveQuality === entry.effectiveQuality) {
+      return entry;
+    }
     upgraded = true;
     return {
       ...entry,
@@ -180,7 +194,9 @@ export function mergeLogbookEntries(
 
   // What is left in the map is new. `incoming` order is kept.
   const uniqueIncoming = incoming.filter((entry) => incomingByUuid.get(entry.uuid) === entry);
-  if (uniqueIncoming.length === 0) return upgraded ? merged : existing;
+  if (uniqueIncoming.length === 0) {
+    return upgraded ? merged : existing;
+  }
   return [...merged, ...uniqueIncoming];
 }
 

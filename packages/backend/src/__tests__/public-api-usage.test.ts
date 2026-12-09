@@ -34,8 +34,12 @@ describe('public API operational usage', () => {
   });
 
   it('reports bounded aggregate latency and errors without climber identifiers', () => {
-    for (let index = 0; index < 94; index++) recordPublicApiRequest('app_one', 'api', 200, 40);
-    for (let index = 0; index < 6; index++) recordPublicApiRequest('app_one', 'api', 500, 900);
+    for (let index = 0; index < 94; index++) {
+      recordPublicApiRequest('app_one', 'api', 200, 40);
+    }
+    for (let index = 0; index < 6; index++) {
+      recordPublicApiRequest('app_one', 'api', 500, 900);
+    }
     flushPublicApiUsage();
     expect(log).toHaveBeenCalledWith('[public-api-usage] per-minute summary', {
       client_id: 'app_one',
@@ -81,7 +85,9 @@ describe('public API operational usage', () => {
   });
 
   it('bounds app cardinality and keeps API and OAuth counters separate', () => {
-    for (let index = 0; index < 1100; index++) recordPublicApiRequest(`app_${index}`, 'api', 200, 1);
+    for (let index = 0; index < 1100; index++) {
+      recordPublicApiRequest(`app_${index}`, 'api', 200, 1);
+    }
     recordPublicApiRequest('app_0', 'oauth', 429, 200);
     flushPublicApiUsage();
     expect(log.mock.calls.length).toBeLessThanOrEqual(1002);
@@ -236,7 +242,9 @@ describe('public API operational usage', () => {
   });
 
   it('pages on 5 busy refusals in a minute', () => {
-    for (let refusal = 0; refusal < 5; refusal += 1) recordPartnerBusyRefusal('mcp', 'metadata_unavailable');
+    for (let refusal = 0; refusal < 5; refusal += 1) {
+      recordPartnerBusyRefusal('mcp', 'metadata_unavailable');
+    }
     flushPublicApiUsage();
     expect(warn).toHaveBeenCalledExactlyOnceWith(
       '[public-api-usage] partner requests refused while busy',
@@ -246,7 +254,9 @@ describe('public API operational usage', () => {
 
   it('never pages on callers over their own metadata fetch limit, however many', () => {
     for (let minute = 0; minute < 3; minute += 1) {
-      for (let refusal = 0; refusal < 20; refusal += 1) recordPartnerBusyRefusal('oauth', 'metadata_rate_limited');
+      for (let refusal = 0; refusal < 20; refusal += 1) {
+        recordPartnerBusyRefusal('oauth', 'metadata_rate_limited');
+      }
       flushPublicApiUsage();
       vi.advanceTimersByTime(60_000);
     }
@@ -260,7 +270,9 @@ describe('public API operational usage', () => {
 
   it('never pages on apps over their own share of heavy reads or body slots, however many', () => {
     for (let minute = 0; minute < 3; minute += 1) {
-      for (let refusal = 0; refusal < 20; refusal += 1) recordPartnerBusyRefusal('api', 'app_share');
+      for (let refusal = 0; refusal < 20; refusal += 1) {
+        recordPartnerBusyRefusal('api', 'app_share');
+      }
       flushPublicApiUsage();
       vi.advanceTimersByTime(60_000);
     }

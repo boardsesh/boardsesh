@@ -73,7 +73,9 @@ describe('useUpdateTick (shared)', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     const roots = invalidatedRoots(invalidateSpy.mock.calls);
-    for (const key of TICK_DEPENDENT_KEYS) expect(roots).toContain(key);
+    for (const key of TICK_DEPENDENT_KEYS) {
+      expect(roots).toContain(key);
+    }
   });
 
   it('does NOT invalidate caches when the mutation fails', async () => {
@@ -210,7 +212,9 @@ describe('useDeleteTick (shared)', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     const roots = invalidatedRoots(invalidateSpy.mock.calls);
-    for (const key of TICK_DEPENDENT_KEYS) expect(roots).toContain(key);
+    for (const key of TICK_DEPENDENT_KEYS) {
+      expect(roots).toContain(key);
+    }
   });
 
   it('does NOT invalidate caches when the delete fails', async () => {

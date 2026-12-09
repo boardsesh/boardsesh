@@ -108,7 +108,9 @@ const UTC_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 /** The day a snapshot counts: `requested` when valid, else yesterday. Throws on an invalid `requested`. */
 export function resolveSnapshotDay(now: Date, requested: string | null | undefined): string {
   const yesterday = shiftUtcDay(utcDayOf(now), -1);
-  if (requested === null || requested === undefined) return yesterday;
+  if (requested === null || requested === undefined) {
+    return yesterday;
+  }
   // Round-tripping through Date rejects 2026-02-30 (it rolls over) and 2026-13-01 (invalid).
   const parsed = UTC_DAY_PATTERN.test(requested) ? new Date(`${requested}T00:00:00.000Z`) : null;
   if (!parsed || Number.isNaN(parsed.getTime()) || utcDayOf(parsed) !== requested) {

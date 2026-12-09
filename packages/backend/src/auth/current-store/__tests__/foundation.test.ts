@@ -57,7 +57,9 @@ async function waitForBarrier(signal: Promise<void>, work?: Promise<unknown>) {
         : []),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -104,7 +106,9 @@ describe('unmounted current-store reservation and security mutation foundation',
           db,
           sql`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${role}) AS present`,
         );
-        if (existing?.present === false) continue;
+        if (existing?.present === false) {
+          continue;
+        }
       } catch {
         cleanupFailures.push(new Error('Owned role cleanup catalog lookup failed'));
       }
@@ -126,7 +130,9 @@ describe('unmounted current-store reservation and security mutation foundation',
         cleanupFailures.push(new Error('Owned role cleanup drop failed'));
       }
     }
-    if (cleanupFailures.length) throw new AggregateError(cleanupFailures, 'Owned foundation role cleanup failed');
+    if (cleanupFailures.length) {
+      throw new AggregateError(cleanupFailures, 'Owned foundation role cleanup failed');
+    }
   });
 
   async function fixture(email = `${randomUUID()}@example.test`) {
@@ -335,7 +341,9 @@ describe('unmounted current-store reservation and security mutation foundation',
         await transaction.execute(sql`SET LOCAL lock_timeout = '4s'`);
         await transaction.execute(sql`SET LOCAL statement_timeout = '5s'`);
         const backend = await executeFirstRow<{ pid: number }>(transaction, sql`SELECT pg_backend_pid() AS pid`);
-        if (!backend) throw new Error('Missing fence connection ID');
+        if (!backend) {
+          throw new Error('Missing fence connection ID');
+        }
         fencePid = backend.pid;
         attempted.resolve();
         await transaction.execute(sql`LOCK TABLE ${users} IN SHARE ROW EXCLUSIVE MODE`);
@@ -430,12 +438,13 @@ describe('unmounted current-store reservation and security mutation foundation',
           expect(await transaction.select().from(authSubjectCutoffs)).toEqual([]);
           snapshotted.resolve();
           await waitForBarrier(removed.promise);
-          if (operation === 'reservation')
+          if (operation === 'reservation') {
             return reserveEnforcedEmail(transaction, {
               ...authority,
               rawEmail: 'stale-new-address@example.test',
               requestedUserId: actor.userId,
             });
+          }
           return recordSecurityMutation(transaction, command(authority, actor.userId));
         },
         { isolationLevel: 'repeatable read' },
@@ -466,9 +475,15 @@ describe('unmounted current-store reservation and security mutation foundation',
     'rejects %s manifest context before a reservation or mutation',
     async (condition) => {
       const authority = condition === 'missing' ? expected(randomUUID()) : await enforceOwnedFixture();
-      if (condition === 'preparing') await db.update(authEmailProjection).set({ phase: 'preparing', preparedAt: null });
-      if (condition === 'prepared') await db.update(authEmailProjection).set({ phase: 'prepared' });
-      if (condition === 'noncurrent') await db.update(authEmailProjection).set({ isCurrent: false });
+      if (condition === 'preparing') {
+        await db.update(authEmailProjection).set({ phase: 'preparing', preparedAt: null });
+      }
+      if (condition === 'prepared') {
+        await db.update(authEmailProjection).set({ phase: 'prepared' });
+      }
+      if (condition === 'noncurrent') {
+        await db.update(authEmailProjection).set({ isCurrent: false });
+      }
       const stale = {
         ...authority,
         ...(condition === 'projection' ? { expectedProjectionId: randomUUID() } : {}),
@@ -571,16 +586,20 @@ describe('unmounted current-store reservation and security mutation foundation',
           requestedUserId: userId,
         });
         await transaction.insert(users).values({ id: userId, email: reservation.normalizedEmail });
-        if (kind === 'credential') await transaction.insert(userCredentials).values({ userId, passwordHash });
-        else
+        if (kind === 'credential') {
+          await transaction.insert(userCredentials).values({ userId, passwordHash });
+        } else {
           await transaction
             .insert(accounts)
             .values({ userId, type: 'oauth', provider: 'google', providerAccountId: randomUUID() });
+        }
       });
       expect(await db.select().from(users)).toMatchObject([{ id: userId }]);
-      if (kind === 'credential')
+      if (kind === 'credential') {
         expect(await db.select().from(userCredentials)).toMatchObject([{ userId, passwordHash }]);
-      else expect(await db.select().from(accounts)).toMatchObject([{ userId, provider: 'google' }]);
+      } else {
+        expect(await db.select().from(accounts)).toMatchObject([{ userId, provider: 'google' }]);
+      }
     },
   );
 

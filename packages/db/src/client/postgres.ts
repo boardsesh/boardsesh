@@ -72,9 +72,13 @@ export const MAX_POOL_MAX = 100;
  */
 function readPoolInt(name: string, fallback: number, minimum: number, maximum?: number): number {
   const raw = process.env[name];
-  if (!raw) return fallback;
+  if (!raw) {
+    return fallback;
+  }
   const parsed = Number.parseInt(raw, 10);
-  if (!Number.isFinite(parsed)) return fallback;
+  if (!Number.isFinite(parsed)) {
+    return fallback;
+  }
   if (maximum !== undefined && parsed > maximum) {
     console.warn(`[db] ${name}=${raw} is above ${maximum}; using ${maximum}`);
     return maximum;
@@ -132,7 +136,9 @@ export function handlePostgresNotice(
   log: (message: string) => void = console.warn,
 ): void {
   const key = notice.code ?? notice.message ?? 'unknown';
-  if (reportedNoticeKeys.has(key)) return;
+  if (reportedNoticeKeys.has(key)) {
+    return;
+  }
   reportedNoticeKeys.add(key);
   log(`[db] postgres notice ${notice.code ?? '(no code)'}: ${notice.message ?? '(no message)'}`);
 }
@@ -166,9 +172,13 @@ const IDLE_IN_TRANSACTION_TIMEOUT_VARIABLE = 'DB_IDLE_IN_TRANSACTION_TIMEOUT_MS'
  */
 function readStatementTimeoutMs(): number | undefined {
   const raw = process.env.DB_STATEMENT_TIMEOUT_MS;
-  if (!raw) return undefined;
+  if (!raw) {
+    return undefined;
+  }
   const parsed = Number.parseInt(raw, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return undefined;
+  }
   return parsed;
 }
 
@@ -187,7 +197,9 @@ export const MAX_IDLE_IN_TRANSACTION_TIMEOUT_MS = 2_147_483_647;
  */
 function readIdleInTransactionTimeoutMs(): number | undefined {
   const raw = process.env[IDLE_IN_TRANSACTION_TIMEOUT_VARIABLE]?.trim();
-  if (!raw || raw === '0') return undefined;
+  if (!raw || raw === '0') {
+    return undefined;
+  }
   const parsed = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
   if (
     !Number.isSafeInteger(parsed) ||
@@ -223,7 +235,9 @@ function startupParameterOptions(): {
 } {
   const statementTimeout = readStatementTimeoutMs();
   const idleInTransactionTimeout = readIdleInTransactionTimeoutMs();
-  if (statementTimeout === undefined && idleInTransactionTimeout === undefined) return {};
+  if (statementTimeout === undefined && idleInTransactionTimeout === undefined) {
+    return {};
+  }
   return {
     connection: {
       ...(statementTimeout === undefined ? {} : { statement_timeout: statementTimeout }),
@@ -280,7 +294,9 @@ export function applyRequestPoolDefaults(): void {
  */
 export function applyWebDatabaseUrl(blockers: readonly string[] = WEB_DATABASE_LOGIN_BLOCKERS): void {
   assertWebDatabaseLoginAllowed(blockers);
-  if (isWebDatabaseUrlProcess()) return;
+  if (isWebDatabaseUrlProcess()) {
+    return;
+  }
   const webDatabaseUrl = readWebDatabaseUrl();
   if (cache.client && webDatabaseUrl && webDatabaseUrl !== process.env.DATABASE_URL) {
     throw new Error(
@@ -303,10 +319,14 @@ function connectionHostname(connectionString: string): string | null {
 }
 
 function isPlaintextDevelopmentDatabase(connectionString: string): boolean {
-  if (!isLocalDevelopment()) return false;
+  if (!isLocalDevelopment()) {
+    return false;
+  }
 
   const hostname = connectionHostname(connectionString);
-  if (!hostname) return false;
+  if (!hostname) {
+    return false;
+  }
 
   const generatedDevDbHost = process.env.BOARDSESH_DEV_DB_HOST?.toLowerCase();
   if (process.env.BOARDSESH_DEV_DB_PLAINTEXT === 'true' && generatedDevDbHost === hostname) {
@@ -322,7 +342,9 @@ function buildPoolOptions(connectionString: string) {
   // including for localhost. An object also keeps NODE_TLS_REJECT_UNAUTHORIZED
   // from weakening this pool. Both primary and replica use this factory.
   const tlsModes = new URL(connectionString).searchParams.getAll('sslmode');
-  if (tlsModes.length > 1) throw new Error('Database URL must not repeat sslmode');
+  if (tlsModes.length > 1) {
+    throw new Error('Database URL must not repeat sslmode');
+  }
   if (tlsModes.includes('verify-full')) {
     return { ...options, ssl: { rejectUnauthorized: true } };
   }
@@ -402,8 +424,12 @@ export type DedicatedPoolOverrides = {
 function withoutOverriddenUrlParameters(connectionString: string, overriddenNames: readonly string[]): string {
   const url = new URL(connectionString);
   const conflictingNames = overriddenNames.filter((name) => url.searchParams.has(name));
-  if (conflictingNames.length === 0) return connectionString;
-  for (const name of conflictingNames) url.searchParams.delete(name);
+  if (conflictingNames.length === 0) {
+    return connectionString;
+  }
+  for (const name of conflictingNames) {
+    url.searchParams.delete(name);
+  }
   return url.href;
 }
 

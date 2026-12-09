@@ -13,13 +13,17 @@ import { Kind, type GraphQLResolveInfo, type SelectionSetNode } from 'graphql';
  * still counts as selected, which again errs toward doing the join.
  */
 export function selectedFieldNames(info: GraphQLResolveInfo | undefined): ReadonlySet<string> | null {
-  if (!info?.fieldNodes) return null;
+  if (!info?.fieldNodes) {
+    return null;
+  }
 
   const names = new Set<string>();
   const visitedFragments = new Set<string>();
 
   const collect = (selectionSet: SelectionSetNode | undefined) => {
-    if (!selectionSet) return;
+    if (!selectionSet) {
+      return;
+    }
     for (const selection of selectionSet.selections) {
       if (selection.kind === Kind.FIELD) {
         names.add(selection.name.value);
@@ -27,14 +31,18 @@ export function selectedFieldNames(info: GraphQLResolveInfo | undefined): Readon
         collect(selection.selectionSet);
       } else if (selection.kind === Kind.FRAGMENT_SPREAD) {
         const fragmentName = selection.name.value;
-        if (visitedFragments.has(fragmentName)) continue;
+        if (visitedFragments.has(fragmentName)) {
+          continue;
+        }
         visitedFragments.add(fragmentName);
         collect(info.fragments?.[fragmentName]?.selectionSet);
       }
     }
   };
 
-  for (const fieldNode of info.fieldNodes) collect(fieldNode.selectionSet);
+  for (const fieldNode of info.fieldNodes) {
+    collect(fieldNode.selectionSet);
+  }
   return names;
 }
 

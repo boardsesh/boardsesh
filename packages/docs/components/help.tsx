@@ -38,28 +38,35 @@ export function Callout(props: ComponentProps<typeof FumadocsCallout>) {
 }
 
 export function Steps({ children }: { children: ReactNode }) {
-  if (asMarkdown()) return <ol>{children}</ol>;
+  if (asMarkdown()) {
+    return <ol>{children}</ol>;
+  }
   return <FumadocsSteps>{children}</FumadocsSteps>;
 }
 
 export function Step({ children }: { children: ReactNode }) {
-  if (asMarkdown()) return <li>{children}</li>;
+  if (asMarkdown()) {
+    return <li>{children}</li>;
+  }
   return <FumadocsStep>{children}</FumadocsStep>;
 }
 
 export function Tabs(props: ComponentProps<typeof FumadocsTabs>) {
-  if (asMarkdown()) return <div>{props.children}</div>;
+  if (asMarkdown()) {
+    return <div>{props.children}</div>;
+  }
   return <FumadocsTabs {...props} />;
 }
 
 export function Tab(props: ComponentProps<typeof FumadocsTab>) {
-  if (asMarkdown())
+  if (asMarkdown()) {
     return (
       <section>
         {props.value ? <h3>{props.value}</h3> : null}
         {props.children}
       </section>
     );
+  }
   return <FumadocsTab {...props} />;
 }
 
@@ -175,7 +182,9 @@ export function Screenshot({
   width?: number;
   height?: number;
 }) {
-  if (!shot && !path) throw new Error('A help screenshot needs a shot or path');
+  if (!shot && !path) {
+    throw new Error('A help screenshot needs a shot or path');
+  }
   const sourceUrl = resolveHelpAssetUrl(path ?? `/images/help/${shot}.webp`);
   if (asMarkdown()) {
     return `\n\n![${markdownLabel(alt)}](${sourceUrl})${caption ? `\n\n${caption}` : ''}\n\n`;

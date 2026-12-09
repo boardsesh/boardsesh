@@ -106,7 +106,9 @@ export async function requestProviderSyncOn(
   input: { userId: string; boardType: string; linkGeneration: string; requestedBy: 'link' | 'manual' },
 ): Promise<string | null> {
   const family = providerSyncFamily(input.boardType);
-  if (!enabledBatchFamiliesOrNone().has(family)) return null;
+  if (!enabledBatchFamiliesOrNone().has(family)) {
+    return null;
+  }
   const { runId } = await enqueueBackgroundJobOn(transaction, requireJobQueue(), {
     role: 'interactive-import',
     family,
@@ -167,7 +169,9 @@ async function assertNoConflictingAuroraOwner(
   input: { userId: string; boardType: string; auroraUserId: number | null | undefined },
 ): Promise<void> {
   // No upstream id means no account identity to collide on — nothing to block.
-  if (input.auroraUserId == null) return;
+  if (input.auroraUserId == null) {
+    return;
+  }
   // Take the per-upstream-account lock BEFORE the conflict read, so two
   // concurrent linkers of the same account run check-then-write serially.
   await acquireBoardLinkLock(tx, input.boardType, String(input.auroraUserId));
@@ -234,7 +238,9 @@ async function assertNoConflictingKilterOwner(
 }
 
 function decryptUsername(boardType: string, encryptedUsername: string | null, mappingUsername?: string | null): string {
-  if (!encryptedUsername) return mappingUsername ?? '';
+  if (!encryptedUsername) {
+    return mappingUsername ?? '';
+  }
 
   try {
     return decrypt(encryptedUsername);
@@ -312,7 +318,9 @@ export async function getAuroraCredentialStatuses(userId: string): Promise<Auror
   }
 
   for (const mapping of mappings) {
-    if (statusesByBoard.has(mapping.boardType)) continue;
+    if (statusesByBoard.has(mapping.boardType)) {
+      continue;
+    }
 
     statusesByBoard.set(mapping.boardType, {
       boardType: mapping.boardType,
@@ -344,7 +352,9 @@ export async function getAuroraUnsyncedCounts(userId: string): Promise<UnsyncedC
   const unsyncedCounts: UnsyncedCounts = {};
 
   for (const credential of credentials) {
-    if (!credential.auroraUserId) continue;
+    if (!credential.auroraUserId) {
+      continue;
+    }
 
     const [ascentResult] = await db
       .select({ count: count() })
@@ -545,7 +555,9 @@ async function readKilterRefreshTokenForRevocation(
  * tick lock, the climber's own tick edits) for as long.
  */
 async function revokeKilterRefreshToken(encryptedRefreshToken: string | null): Promise<boolean> {
-  if (!encryptedRefreshToken || !KILTER_OAUTH_CLIENT_ID) return true;
+  if (!encryptedRefreshToken || !KILTER_OAUTH_CLIENT_ID) {
+    return true;
+  }
 
   let revocationFailed = false;
   try {
@@ -743,8 +755,11 @@ export async function deleteAuroraCredential(
   // After the commit: the link is gone locally whatever Keycloak answers, and a
   // failed revocation is reported, not rolled back.
   const localRevocationSucceeded = await revokeKilterRefreshToken(refreshTokenToRevoke);
-  if (boardType === KILTER_BOARD_TYPE) await notifyKilterCredentialChange();
-  else await notifyAuroraCredentialChange();
+  if (boardType === KILTER_BOARD_TYPE) {
+    await notifyKilterCredentialChange();
+  } else {
+    await notifyAuroraCredentialChange();
+  }
 
   if (!localRevocationSucceeded) {
     return { success: false, localCleared: true, reason: 'revocation_failed' };
@@ -754,7 +769,9 @@ export async function deleteAuroraCredential(
 }
 
 async function notifyKilterCredentialChange(): Promise<void> {
-  if (process.env.KILTER_LIVE_SYNC_ENABLED !== '1') return;
+  if (process.env.KILTER_LIVE_SYNC_ENABLED !== '1') {
+    return;
+  }
   try {
     const { kilterLiveSync } = await import('./kilter-live-sync');
     await kilterLiveSync.credentialsChanged();
@@ -764,7 +781,9 @@ async function notifyKilterCredentialChange(): Promise<void> {
 }
 
 async function notifyAuroraCredentialChange(): Promise<void> {
-  if (process.env.AURORA_LIVE_SYNC_ENABLED !== '1') return;
+  if (process.env.AURORA_LIVE_SYNC_ENABLED !== '1') {
+    return;
+  }
   try {
     const { auroraLiveSync } = await import('./aurora-live-sync');
     await auroraLiveSync.credentialsChanged();

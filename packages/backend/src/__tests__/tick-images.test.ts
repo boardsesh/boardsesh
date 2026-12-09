@@ -112,8 +112,12 @@ function countingDatabase(): { database: Database; selects: () => number } {
     new Proxy(executor, {
       get(target, property) {
         const member: unknown = Reflect.get(target, property);
-        if (typeof member !== 'function') return member;
-        if (property !== 'select') return member.bind(target);
+        if (typeof member !== 'function') {
+          return member;
+        }
+        if (property !== 'select') {
+          return member.bind(target);
+        }
         return (...args: unknown[]) => {
           selectCount += 1;
           return member.apply(target, args);

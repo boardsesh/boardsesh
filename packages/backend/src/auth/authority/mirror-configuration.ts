@@ -5,8 +5,12 @@ export const IDENTITY_MIRROR_ENV = 'AUTH_IDENTITY_MIRROR';
 /** Unset, empty or `off` is off; `on` is on; anything else refuses. Startup checks live in mirror-activation.ts. */
 export function identityMirrorMode(environment: Environment = process.env): 'off' | 'on' {
   const mode = environment[IDENTITY_MIRROR_ENV];
-  if (mode === undefined || mode === '' || mode === 'off') return 'off';
-  if (mode === 'on') return 'on';
+  if (mode === undefined || mode === '' || mode === 'off') {
+    return 'off';
+  }
+  if (mode === 'on') {
+    return 'on';
+  }
   throw new Error('Invalid AUTH_IDENTITY_MIRROR configuration');
 }
 

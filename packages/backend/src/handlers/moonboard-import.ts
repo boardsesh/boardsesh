@@ -45,7 +45,9 @@ const requestSchema = z.object({
 
 function extractAuthTokenFromHeader(req: IncomingMessage): string | null {
   const authHeader = req.headers.authorization;
-  if (!authHeader) return null;
+  if (!authHeader) {
+    return null;
+  }
 
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   return match ? match[1] : null;
@@ -59,7 +61,9 @@ async function authenticate(req: IncomingMessage, res: ServerResponse): Promise<
   }
 
   const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) return null;
+  if (!admission.available) {
+    return null;
+  }
   const authResult = admission.auth;
   if (!authResult) {
     sendJson(res, 401, { error: 'Invalid or expired token' });
@@ -92,7 +96,9 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
   }
 
   const body = Buffer.concat(chunks).toString('utf8');
-  if (!body.trim()) return {};
+  if (!body.trim()) {
+    return {};
+  }
 
   try {
     return JSON.parse(body) as unknown;
@@ -106,7 +112,9 @@ function writeImportEvent(res: ServerResponse, event: MoonBoardImportProgressEve
 }
 
 export async function handleMoonBoardImport(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -114,7 +122,9 @@ export async function handleMoonBoardImport(req: IncomingMessage, res: ServerRes
   }
 
   const userId = await authenticate(req, res);
-  if (!userId) return;
+  if (!userId) {
+    return;
+  }
 
   let body: unknown;
   try {

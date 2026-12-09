@@ -29,7 +29,9 @@ const NEWEST_TICKS_CONSIDERED = 50;
  * A policy read, so the primary: a lagging replica must not restore a revoked tick.
  */
 export async function readLatestSessionTickFrames(sessionId: string, board: BoardConfig): Promise<string | null> {
-  if (!(await canAccessResource('session', sessionId, undefined))) return null;
+  if (!(await canAccessResource('session', sessionId, undefined))) {
+    return null;
+  }
 
   const ticks = dbSchema.boardseshTicks;
   const climbs = dbSchema.boardClimbs;

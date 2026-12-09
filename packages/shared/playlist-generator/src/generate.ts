@@ -20,14 +20,20 @@ const clampGrade = (grade: number, grades: GeneratorGradeScale): number => {
 };
 
 const getTargetGradeIndex = (targetGrade: number, grades: GeneratorGradeScale): number => {
-  if (grades.length === 0) return -1;
+  if (grades.length === 0) {
+    return -1;
+  }
   const targetIndex = grades.findIndex((grade) => grade.difficulty_id >= targetGrade);
   return targetIndex >= 0 ? targetIndex : grades.length - 1;
 };
 
 const getPyramidGrade = (targetGrade: number, distanceFromPeak: number, grades: GeneratorGradeScale): number => {
-  if (distanceFromPeak === 0) return targetGrade;
-  if (grades.length === 0) return targetGrade - distanceFromPeak;
+  if (distanceFromPeak === 0) {
+    return targetGrade;
+  }
+  if (grades.length === 0) {
+    return targetGrade - distanceFromPeak;
+  }
   const targetIndex = getTargetGradeIndex(targetGrade, grades);
   const gradeIndex = Math.max(0, targetIndex - distanceFromPeak);
   return grades[gradeIndex].difficulty_id;
@@ -50,7 +56,9 @@ export const generateWarmUp = (
   // future boards may skip values entirely). Walking the array keeps the
   // warm-up grounded in the real grade table.
   const targetIndex = grades.findIndex((grade) => grade.difficulty_id >= targetGrade);
-  if (targetIndex < 0) return [];
+  if (targetIndex < 0) {
+    return [];
+  }
 
   const startIndex = Math.max(0, targetIndex - config.grades);
   const warmUpGrades = targetIndex === 0 ? [{ difficulty_id: targetGrade }] : grades.slice(startIndex, targetIndex);

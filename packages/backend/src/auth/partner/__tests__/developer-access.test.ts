@@ -35,7 +35,9 @@ function enabledAnswer(enabled: boolean): Response {
 
 /** The flag request's JSON body. fetch is always called with a string here. */
 function requestBody(init: RequestInit): Record<string, unknown> {
-  if (typeof init.body !== 'string') throw new Error('Expected a JSON string body.');
+  if (typeof init.body !== 'string') {
+    throw new Error('Expected a JSON string body.');
+  }
   return JSON.parse(init.body) as Record<string, unknown>;
 }
 
@@ -330,7 +332,9 @@ describe('the default production test', () => {
   const ON = { FEATURE_FLAG_OVERRIDES: PARTNER_DEVELOPER_CONSOLE_FLAG };
 
   function stubProcessEnvironment(databaseUrl: string): void {
-    for (const [name, value] of Object.entries({ ...WITH_KEY, ...ON })) vi.stubEnv(name, value);
+    for (const [name, value] of Object.entries({ ...WITH_KEY, ...ON })) {
+      vi.stubEnv(name, value);
+    }
     vi.stubEnv('DATABASE_URL', databaseUrl);
     // A label that says "not production" must not be enough on its own.
     vi.stubEnv('SENTRY_ENVIRONMENT', 'staging');
@@ -436,7 +440,9 @@ describe('the cache', () => {
 
   it('holds at most a thousand accounts, dropping the oldest', async () => {
     const fetchMock = stubFetch(async () => enabledAnswer(true));
-    for (let index = 0; index <= 1_000; index += 1) await check(WITH_KEY, PRODUCTION, `developer-${index}`);
+    for (let index = 0; index <= 1_000; index += 1) {
+      await check(WITH_KEY, PRODUCTION, `developer-${index}`);
+    }
     expect(fetchMock).toHaveBeenCalledTimes(1_001);
     await check(WITH_KEY, PRODUCTION, 'developer-1000');
     expect(fetchMock).toHaveBeenCalledTimes(1_001);

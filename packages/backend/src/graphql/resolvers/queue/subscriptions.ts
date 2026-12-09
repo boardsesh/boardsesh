@@ -38,7 +38,9 @@ export const queueSubscriptions = {
             // Attribution depends on the current wall even when both walls are
             // public, so a wall move re-sends the redacted queue as a FullSync.
             // An angle change keeps the wall and needs no FullSync.
-            if (movesSessionWall(event)) push(null);
+            if (movesSessionWall(event)) {
+              push(null);
+            }
           });
           try {
             const unsubscribeQueue = await pubsub.subscribeQueue(sessionId, push);
@@ -57,7 +59,9 @@ export const queueSubscriptions = {
       const queueState = await roomManager.getQueueState(sessionId);
       const fullSyncSequence = queueState.sequence;
 
-      if (!(await canAccessResource('session', sessionId, ctx.userId))) return;
+      if (!(await canAccessResource('session', sessionId, ctx.userId))) {
+        return;
+      }
       // Send initial FullSync
       yield {
         queueUpdates: {
@@ -79,7 +83,9 @@ export const queueSubscriptions = {
       // mutation. Always forward it so peers receive playback updates issued
       // immediately after subscribing.
       for await (const event of asyncIterator) {
-        if (!(await canAccessResource('session', sessionId, ctx.userId))) return;
+        if (!(await canAccessResource('session', sessionId, ctx.userId))) {
+          return;
+        }
         if (event === null) {
           const freshState = await roomManager.getQueueState(sessionId);
           yield {

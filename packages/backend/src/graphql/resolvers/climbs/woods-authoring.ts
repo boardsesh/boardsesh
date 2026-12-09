@@ -60,7 +60,9 @@ export const WOODS_AUTHORED_REQUIRED_SET_IDS: number[] = [];
 const WOODS_ROLE_STATES: ReadonlyMap<number, HoldState> = new Map(
   Object.values(WOODS_WIRE_ROLE).map((roleCode) => {
     const state = HOLD_STATE_MAP.woods[roleCode]?.name;
-    if (!state) throw new Error(`HOLD_STATE_MAP.woods is missing Woods wire role ${roleCode}`);
+    if (!state) {
+      throw new Error(`HOLD_STATE_MAP.woods is missing Woods wire role ${roleCode}`);
+    }
     return [roleCode, state];
   }),
 );
@@ -239,7 +241,9 @@ export function validateWoodsClimb(args: {
   assertWoodsSingleFrame(args.framesCount, args.framesPace);
 
   const holds = parseWoodsFrames(args.frames, dimension);
-  if (!args.isDraft) assertWoodsPublishableHolds(holds);
+  if (!args.isDraft) {
+    assertWoodsPublishableHolds(holds);
+  }
 
   return { sizeId: args.sizeId, dimension, holds };
 }

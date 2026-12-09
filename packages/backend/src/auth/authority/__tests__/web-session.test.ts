@@ -89,7 +89,9 @@ async function read(credential: FirstPartyCredential, at = now) {
 }
 async function admitted(credential: FirstPartyCredential, at = now): Promise<FirstPartySession> {
   const outcome = await read(credential, at);
-  if (outcome.status !== 'admitted') throw new Error(`Synthetic session ${outcome.status}`);
+  if (outcome.status !== 'admitted') {
+    throw new Error(`Synthetic session ${outcome.status}`);
+  }
   return outcome.session;
 }
 const canonical = (token: string): FirstPartyCredential => ({ kind: 'canonical-token', token });
@@ -176,11 +178,12 @@ describe('issueWebSession', () => {
     for (const [from, to] of [
       ['current-store', 'better-auth'],
       ['better-auth', 'current-store'],
-    ] as const)
+    ] as const) {
       await environment.database.transaction(async (transaction) => {
         const [manifest] = await transaction.select().from(authEmailProjection);
         await switchIdentityAuthority(transaction, { projectionId, epoch: manifest.writerEpoch, from, to });
       });
+    }
     const presentedSession = await admitted(canonical(presented.token));
     await expect(
       environment.database.transaction((transaction) =>
@@ -267,7 +270,9 @@ describe('issueWebSession', () => {
       'on',
       now,
     );
-    if (bridged.status !== 'bridged') throw new Error('Synthetic bridge failed');
+    if (bridged.status !== 'bridged') {
+      throw new Error('Synthetic bridge failed');
+    }
     const bridgedSession = await admitted(canonical(bridged.token));
     expect(bridgedSession.requiresAccountCutoff).toBe(true);
     for (const presented of [await admitted(legacy), bridgedSession]) {
@@ -412,7 +417,9 @@ describe('rollWebSession', () => {
     // A legacy cookie with ten days left: the bridge caps the row at that expiry.
     const cookie = await legacyCookie(userId, { authSessionId: randomUUID() }, 10 * 24 * 60 * 60);
     const bridged = await bridgeLegacyCredential(environment.database, cookie, secret, testBridgeTokenKey, 'on', now);
-    if (bridged.status !== 'bridged') throw new Error('Synthetic bridge refused');
+    if (bridged.status !== 'bridged') {
+      throw new Error('Synthetic bridge refused');
+    }
     expect(bridged.session.expiresAt).toEqual(at(10));
     expect(await rollWebSession(environment.database, bridged.session.id, at(1))).toEqual({
       rolled: true,
@@ -484,7 +491,9 @@ describe('session source', () => {
       link_guarded: true,
     });
     const bridged = await bridgeLegacyCredential(environment.database, cookie, secret, testBridgeTokenKey, 'on', now);
-    if (bridged.status !== 'bridged') throw new Error('Synthetic bridge refused');
+    if (bridged.status !== 'bridged') {
+      throw new Error('Synthetic bridge refused');
+    }
     const session = await admitted(canonical(bridged.token));
     expect(session.source).toBe('bridge');
     expect(session.authenticatedAt).toEqual(signedInAt);

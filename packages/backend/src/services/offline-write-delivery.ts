@@ -37,7 +37,9 @@ export const OFFLINE_WRITE_OPERATIONS = {
 export type OfflineWriteOperation = keyof typeof OFFLINE_WRITE_OPERATIONS;
 
 function stableSerialize(candidate: unknown): string {
-  if (Array.isArray(candidate)) return `[${candidate.map(stableSerialize).join(',')}]`;
+  if (Array.isArray(candidate)) {
+    return `[${candidate.map(stableSerialize).join(',')}]`;
+  }
   if (candidate !== null && typeof candidate === 'object') {
     return `{${Object.entries(candidate)
       .sort(([first], [second]) => first.localeCompare(second))
@@ -167,8 +169,9 @@ export async function recordOfflineWriteObservation(
     stored.connectivityReason !== observation.connectivityReason ||
     stableSerialize(stored.originRelease) !== stableSerialize(observation.originRelease) ||
     stored.clientRevision < observation.revision
-  )
+  ) {
     return null;
+  }
   // Acknowledge exactly the uploaded revision, never a concurrently generated future revision.
   return receiptFor(stored, observation.revision);
 }

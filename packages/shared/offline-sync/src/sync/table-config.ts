@@ -372,7 +372,9 @@ export const TABLE_CONFIGS: Record<string, TableSyncConfig> = Object.fromEntries
  */
 export function refreshRevisionFor(tableName: string, boardType: string | undefined): number | undefined {
   const config = TABLE_CONFIGS[tableName];
-  if (!config) return undefined;
+  if (!config) {
+    return undefined;
+  }
   const boardRevision = boardType ? config.refreshRevisionByBoardType?.[boardType] : undefined;
   const revision = Math.max(config.refreshRevision ?? 0, boardRevision ?? 0);
   return revision > 0 ? revision : undefined;
@@ -381,7 +383,9 @@ export function refreshRevisionFor(tableName: string, boardType: string | undefi
 /** The refresh columns a board scope of `tableName` requires: the table's, plus that board's. */
 export function refreshColumnsFor(tableName: string, boardType: string | undefined): readonly string[] {
   const config = TABLE_CONFIGS[tableName];
-  if (!config) return [];
+  if (!config) {
+    return [];
+  }
   const boardColumns = boardType ? (config.refreshColumnsByBoardType?.[boardType] ?? []) : [];
   return [...(config.refreshColumns ?? []), ...boardColumns];
 }

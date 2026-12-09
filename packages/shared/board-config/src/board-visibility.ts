@@ -16,7 +16,9 @@ const LAUNCH_FLAG_BY_BOARD: Partial<Record<string, string>> = {};
 const launchFlagKeys = new Set<string>();
 for (const boardName of SUPPORTED_BOARDS) {
   const { launchFlag } = getBoardCapabilities(boardName);
-  if (launchFlag === undefined) continue;
+  if (launchFlag === undefined) {
+    continue;
+  }
   LAUNCH_FLAG_BY_BOARD[boardName] = launchFlag;
   launchFlagKeys.add(launchFlag);
 }
@@ -27,7 +29,9 @@ function normalizeBoardType(boardType: unknown): string {
 }
 
 function isNormalizedBoardTypeVisible(normalizedBoardType: string, flags: BoardVisibilityFlags): boolean {
-  if (!normalizedBoardType) return false;
+  if (!normalizedBoardType) {
+    return false;
+  }
   const launchFlag = LAUNCH_FLAG_BY_BOARD[normalizedBoardType];
   return launchFlag === undefined || flags[launchFlag] === true;
 }
@@ -54,8 +58,12 @@ function parseSetIdSegment(segment: string): number {
 
 /** `undefined` names no sets; `null` names an empty set list; a string is the comma-separated wire form. */
 function toReleaseSetIds(setIds: BoardVisibilityConfig['setIds']): readonly number[] | undefined {
-  if (setIds === undefined) return undefined;
-  if (setIds === null) return NO_SET_IDS;
+  if (setIds === undefined) {
+    return undefined;
+  }
+  if (setIds === null) {
+    return NO_SET_IDS;
+  }
   return typeof setIds === 'string' ? setIds.split(',').map(parseSetIdSegment) : setIds;
 }
 
@@ -73,11 +81,17 @@ export function isBoardConfigReleased(boardName: string, config: BoardReleaseCon
 /** Use the full configuration at entry points that can open, select, or create a board. */
 export function isBoardConfigVisible(config: BoardVisibilityConfig, flags: BoardVisibilityFlags = NO_FLAGS): boolean {
   const normalizedBoardType = normalizeBoardType('boardType' in config ? config.boardType : config.boardName);
-  if (!isNormalizedBoardTypeVisible(normalizedBoardType, flags)) return false;
+  if (!isNormalizedBoardTypeVisible(normalizedBoardType, flags)) {
+    return false;
+  }
   const { isConfigReleased } = getBoardCapabilities(normalizedBoardType);
-  if (isConfigReleased === undefined) return true;
+  if (isConfigReleased === undefined) {
+    return true;
+  }
   const { layoutId, sizeId, setIds } = config;
-  if (layoutId == null || sizeId == null) return false;
+  if (layoutId == null || sizeId == null) {
+    return false;
+  }
   return isConfigReleased({ layoutId, sizeId, setIds: toReleaseSetIds(setIds) });
 }
 

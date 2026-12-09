@@ -106,7 +106,9 @@ async function loadTargets(db: JobDatabase): Promise<MoonboardWideAngleTarget[]>
       grade_40: number | null;
       grade_40_is_real: boolean;
     }>(await db.execute(buildMoonboardWideAngleTargetSql(lastClimbUuid, READ_PAGE_ROWS)));
-    if (rows.length === 0) break;
+    if (rows.length === 0) {
+      break;
+    }
     for (const row of rows) {
       targets.push({
         climbUuid: row.climb_uuid,
@@ -117,7 +119,9 @@ async function loadTargets(db: JobDatabase): Promise<MoonboardWideAngleTarget[]>
       });
     }
     lastClimbUuid = rows[rows.length - 1].climb_uuid;
-    if (rows.length < READ_PAGE_ROWS) break;
+    if (rows.length < READ_PAGE_ROWS) {
+      break;
+    }
   }
   return targets;
 }

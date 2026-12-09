@@ -33,7 +33,9 @@ const FLOOD_ROUNDS = 3;
 const MEASUREMENTS_FILE = process.env.PARTNER_MEASUREMENTS_FILE;
 
 function record(scenario: string, values: Record<string, number>): void {
-  if (MEASUREMENTS_FILE) appendFileSync(MEASUREMENTS_FILE, `${JSON.stringify({ scenario, ...values })}\n`);
+  if (MEASUREMENTS_FILE) {
+    appendFileSync(MEASUREMENTS_FILE, `${JSON.stringify({ scenario, ...values })}\n`);
+  }
 }
 
 function percentile(samples: number[], percentile: number): number {
@@ -50,7 +52,9 @@ async function startFloodableHost(runtime: PartnerAuthorityRuntime) {
   const handler = createPartnerAuthHandler({ mode: 'allowlist', loadRuntime: async () => runtime });
   const server = createServer((req, res) => {
     void handler(req, res).then((handled) => {
-      if (handled) return;
+      if (handled) {
+        return;
+      }
       res.writeHead(404);
       res.end();
     });
@@ -104,7 +108,9 @@ async function startFloodableHost(runtime: PartnerAuthorityRuntime) {
     port,
     async close() {
       agent.destroy();
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };
@@ -244,7 +250,9 @@ describe('partner OAuth availability', () => {
       // parallel suite), so the fastest of the rounds is judged.
       const roundedSamples = refreshDuringFloodMs.map((sampleMs) => Math.round(sampleMs));
       expect(Math.min(...refreshDuringFloodMs), `refreshes took ${roundedSamples.join(', ')} ms`).toBeLessThan(500);
-      for (const refused of floodRefused503) expect(refused).toBeGreaterThan(0);
+      for (const refused of floodRefused503) {
+        expect(refused).toBeGreaterThan(0);
+      }
     },
     FLOOD_DEADLINE_MS,
   );

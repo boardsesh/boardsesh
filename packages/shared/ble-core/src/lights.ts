@@ -14,7 +14,9 @@ function snapshotRgb(color: Rgb): Rgb {
 
 export function resolveRgb(light: BoardLight, palette?: RolePalette): Rgb {
   const color = light.color ?? (light.role ? palette?.[light.role] : undefined);
-  if (!color) throw new BleError('unsupported', 'Supply a palette for this role');
+  if (!color) {
+    throw new BleError('unsupported', 'Supply a palette for this role');
+  }
   return snapshotRgb(color);
 }
 
@@ -25,18 +27,25 @@ export function snapshotLights(
   maxIndex = 65535,
   palette?: RolePalette,
 ): BoardLight[] {
-  if (!Array.isArray(lights) || lights.length === 0)
+  if (!Array.isArray(lights) || lights.length === 0) {
     throw new BleError('invalid-input', 'Use clear() for an empty board');
+  }
   return Array.from(lights, (light) => {
     if (!light || !Number.isSafeInteger(light.index) || light.index < 0 || light.index > maxIndex) {
       throw new BleError('invalid-input', 'LED index is outside this controller range');
     }
     if (light.color !== undefined) {
-      if (light.role !== undefined) throw new BleError('invalid-input', 'Specify a color or a role, not both');
-      if (!capabilities.rgb) throw new BleError('unsupported', 'This controller accepts roles, not RGB');
+      if (light.role !== undefined) {
+        throw new BleError('invalid-input', 'Specify a color or a role, not both');
+      }
+      if (!capabilities.rgb) {
+        throw new BleError('unsupported', 'This controller accepts roles, not RGB');
+      }
       return { index: light.index, color: snapshotRgb(light.color) };
     }
-    if (!capabilities.roles.includes(light.role)) throw new BleError('unsupported', 'Unsupported hold role');
+    if (!capabilities.roles.includes(light.role)) {
+      throw new BleError('unsupported', 'Unsupported hold role');
+    }
     return capabilities.rgb && palette
       ? { index: light.index, color: resolveRgb(light, palette) }
       : { index: light.index, role: light.role };

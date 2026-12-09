@@ -52,7 +52,9 @@ function isLowerSetIdList(candidate: readonly number[], incumbent: readonly numb
   const sharedLength = Math.min(candidate.length, incumbent.length);
 
   for (let index = 0; index < sharedLength; index += 1) {
-    if (candidate[index] !== incumbent[index]) return candidate[index] < incumbent[index];
+    if (candidate[index] !== incumbent[index]) {
+      return candidate[index] < incumbent[index];
+    }
   }
 
   return candidate.length < incumbent.length;
@@ -65,9 +67,15 @@ function isLowerSetIdList(candidate: readonly number[], incumbent: readonly numb
  * and teaches Google that every climb URL is ephemeral.
  */
 function isBetterConfig(candidate: SitemapClimbConfigInput, incumbent: SitemapClimbConfigInput): boolean {
-  if (candidate.boardCount !== incumbent.boardCount) return candidate.boardCount > incumbent.boardCount;
-  if (candidate.climbCount !== incumbent.climbCount) return candidate.climbCount > incumbent.climbCount;
-  if (candidate.sizeId !== incumbent.sizeId) return candidate.sizeId < incumbent.sizeId;
+  if (candidate.boardCount !== incumbent.boardCount) {
+    return candidate.boardCount > incumbent.boardCount;
+  }
+  if (candidate.climbCount !== incumbent.climbCount) {
+    return candidate.climbCount > incumbent.climbCount;
+  }
+  if (candidate.sizeId !== incumbent.sizeId) {
+    return candidate.sizeId < incumbent.sizeId;
+  }
   return isLowerSetIdList(candidate.setIds, incumbent.setIds);
 }
 
@@ -90,12 +98,18 @@ export function resolveClimbSitemapGroups(configs: readonly SitemapClimbConfigIn
   const best = new Map<string, SitemapClimbConfigInput>();
 
   for (const config of configs) {
-    if (!toBoardName(config.boardType)) continue;
+    if (!toBoardName(config.boardType)) {
+      continue;
+    }
     // Never submit a private wall for crawling (see `isIndexableClimbConfig`):
     // every board type but spray is indexable, and spray only with the slug a
     // public wall carries.
-    if (!isIndexableClimbConfig(config)) continue;
-    if (config.climbCount <= 0) continue;
+    if (!isIndexableClimbConfig(config)) {
+      continue;
+    }
+    if (config.climbCount <= 0) {
+      continue;
+    }
 
     const key = groupKey(config.boardType, config.layoutId);
     const incumbent = best.get(key);
@@ -153,10 +167,14 @@ export function isResolvableGroup(group: ClimbConfigGroup): boolean {
   // for every wall. Its URLs are the `/b/{slug}` shape instead, so the slug is
   // what "resolvable" means here — and a spray group without one is dropped, the
   // same way an unroutable tuple is.
-  if (group.boardType === 'spray') return Boolean(group.boardSlug);
+  if (group.boardType === 'spray') {
+    return Boolean(group.boardSlug);
+  }
 
   const boardName = toBoardName(group.boardType);
-  if (!boardName || !supportsStaticBoardRender(boardName)) return false;
+  if (!boardName || !supportsStaticBoardRender(boardName)) {
+    return false;
+  }
 
   return (
     tryBuildReadableClimbViewPath({

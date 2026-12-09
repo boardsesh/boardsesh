@@ -133,11 +133,19 @@ function createMockChain(resolveValue: unknown = []) {
 function tablesIn(node: unknown): string[] {
   const found: string[] = [];
   const walk = (value: unknown) => {
-    if (value == null || typeof value !== 'object') return;
+    if (value == null || typeof value !== 'object') {
+      return;
+    }
     const candidate = value as { usedTables?: string[]; queryChunks?: unknown[] };
-    if (Array.isArray(candidate.usedTables)) found.push(...candidate.usedTables);
-    if (Array.isArray(candidate.queryChunks)) candidate.queryChunks.forEach(walk);
-    if (Array.isArray(value)) value.forEach(walk);
+    if (Array.isArray(candidate.usedTables)) {
+      found.push(...candidate.usedTables);
+    }
+    if (Array.isArray(candidate.queryChunks)) {
+      candidate.queryChunks.forEach(walk);
+    }
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+    }
   };
   walk(node);
   return found;
@@ -146,17 +154,26 @@ function tablesIn(node: unknown): string[] {
 function paramsIn(node: unknown): unknown[] {
   const found: unknown[] = [];
   const walk = (value: unknown) => {
-    if (value == null || typeof value !== 'object') return;
+    if (value == null || typeof value !== 'object') {
+      return;
+    }
     const candidate = value as { value?: unknown; queryChunks?: unknown[] };
     // StringChunk also has a `value` — an array of literal SQL fragments — so it
     // has to be excluded by name, or every fragment reads as a bound param.
     if ('value' in candidate && value.constructor?.name !== 'StringChunk') {
       const bound = candidate.value;
-      if (Array.isArray(bound)) found.push(...bound);
-      else if (bound == null || typeof bound !== 'object') found.push(bound);
+      if (Array.isArray(bound)) {
+        found.push(...bound);
+      } else if (bound == null || typeof bound !== 'object') {
+        found.push(bound);
+      }
     }
-    if (Array.isArray(candidate.queryChunks)) candidate.queryChunks.forEach(walk);
-    if (Array.isArray(value)) value.forEach(walk);
+    if (Array.isArray(candidate.queryChunks)) {
+      candidate.queryChunks.forEach(walk);
+    }
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+    }
   };
   walk(node);
   return found;

@@ -59,9 +59,13 @@ export function resolveUpstreamPlaylistWrite(
   // same user id twice if the join fans out. One owner repeated is still one
   // owner, and must not read as `ambiguous`.
   const distinctOwners = new Set(ownerUserIds);
-  if (distinctOwners.size === 0) return 'adopt';
+  if (distinctOwners.size === 0) {
+    return 'adopt';
+  }
   const isOwner = distinctOwners.has(syncingUserId);
-  if (distinctOwners.size === 1) return isOwner ? 'own' : 'foreign';
+  if (distinctOwners.size === 1) {
+    return isOwner ? 'own' : 'foreign';
+  }
   return isOwner ? 'ambiguous' : 'foreign';
 }
 

@@ -24,19 +24,29 @@ export function createWledBleDriver(connector: WledBleConnector): LedControllerD
     const pending = previous
       .catch(() => undefined)
       .then(async () => {
-        if (signal?.aborted) throw new LedControllerError('cancelled');
+        if (signal?.aborted) {
+          throw new LedControllerError('cancelled');
+        }
         let connection: WledBleConnection | undefined;
         try {
           connection = await connector.connect(controllerId, signal);
           const capabilities = parseCapabilities(connection.capabilities);
-          if (capabilities.controllerId !== controllerId) throw new LedControllerError('not-wled');
-          if (signal?.aborted) throw new LedControllerError('cancelled');
+          if (capabilities.controllerId !== controllerId) {
+            throw new LedControllerError('not-wled');
+          }
+          if (signal?.aborted) {
+            throw new LedControllerError('cancelled');
+          }
           const active = connection;
           // The usermod accepts only `nl.on`, so brightness applies here and auto-off does not.
           const commands = createWledCommandDriver(
             async (_target, path, requestSignal, command) => {
-              if (signal?.aborted || requestSignal?.aborted) throw new LedControllerError('cancelled');
-              if (command) validateLightingState(command, capabilities.ledCount);
+              if (signal?.aborted || requestSignal?.aborted) {
+                throw new LedControllerError('cancelled');
+              }
+              if (command) {
+                validateLightingState(command, capabilities.ledCount);
+              }
               return active.request(
                 command ? 'setState' : path === 'info' ? 'getInfo' : 'getState',
                 command,
@@ -47,14 +57,18 @@ export function createWledBleDriver(connector: WledBleConnector): LedControllerD
           );
           return await apply(commands);
         } finally {
-          if (connection) await connection.disconnect();
+          if (connection) {
+            await connection.disconnect();
+          }
         }
       });
     lanes.set(controllerId, pending);
     try {
       return await pending;
     } finally {
-      if (lanes.get(controllerId) === pending) lanes.delete(controllerId);
+      if (lanes.get(controllerId) === pending) {
+        lanes.delete(controllerId);
+      }
     }
   }
   const driver: LedControllerDriver = {

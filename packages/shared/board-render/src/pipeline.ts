@@ -184,7 +184,9 @@ export async function composeBoardBaseBuffer(params: {
   const bgFsPaths = getBackgroundRelPaths(boardDetails, thumbnail, colorScheme)
     .map((relPath) => resolveArtPath(relPath, resolveImagePath))
     .filter((fsPath): fsPath is string => fsPath !== null);
-  if (bgFsPaths.length === 0) return null;
+  if (bgFsPaths.length === 0) {
+    return null;
+  }
 
   let base: Buffer | null = null;
   for (const fsPath of bgFsPaths) {
@@ -203,8 +205,12 @@ export async function composeBoardBaseBuffer(params: {
     }
   }
 
-  if (base === null) return null;
-  if (dimBackground <= 0) return base;
+  if (base === null) {
+    return null;
+  }
+  if (dimBackground <= 0) {
+    return base;
+  }
 
   // Composited straight from a `create` descriptor: same pixels the old
   // per-request PNG scrim produced, without encoding and decoding it first.
@@ -279,7 +285,9 @@ export async function renderBoardImageBuffer({
           composeOgBaseBuffer(composeParams).finally(() => {
             inFlightBases.delete(ogKey);
           });
-        if (!alreadyComposing) inFlightBases.set(ogKey, composePromise);
+        if (!alreadyComposing) {
+          inFlightBases.set(ogKey, composePromise);
+        }
         ogBase = await composePromise;
       } else {
         ogBase = await composeOgBaseBuffer(composeParams);
@@ -355,13 +363,17 @@ export async function renderBoardImageBuffer({
           composeBoardBaseBuffer(composeParams).finally(() => {
             inFlightBases.delete(baseKey);
           });
-        if (!alreadyComposing) inFlightBases.set(baseKey, composePromise);
+        if (!alreadyComposing) {
+          inFlightBases.set(baseKey, composePromise);
+        }
         composed = await composePromise;
       } else {
         composed = await composeBoardBaseBuffer(composeParams);
       }
       base = composed ?? undefined;
-      if (base) caches?.boardBase?.set(baseKey, base);
+      if (base) {
+        caches?.boardBase?.set(baseKey, base);
+      }
       cache = caches?.boardBase ? 'miss' : 'none';
     }
     bgMs = performance.now() - bgT0;

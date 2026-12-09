@@ -35,13 +35,17 @@ const CORS_ROUTE_KINDS: ReadonlySet<PartnerRouteKind> = new Set(['consent', 'con
  * percent-encoded byte or dot segment is simply a different path.
  */
 function requestTargetPath(requestTarget: string | undefined): string {
-  if (!requestTarget) return '';
+  if (!requestTarget) {
+    return '';
+  }
   const queryStart = requestTarget.indexOf('?');
   return queryStart === -1 ? requestTarget : requestTarget.slice(0, queryStart);
 }
 
 export function requestTargetQuery(requestTarget: string | undefined): string {
-  if (!requestTarget) return '';
+  if (!requestTarget) {
+    return '';
+  }
   const queryStart = requestTarget.indexOf('?');
   return queryStart === -1 ? '' : requestTarget.slice(queryStart);
 }
@@ -59,7 +63,9 @@ export function matchPartnerPreflight(
   method: string | undefined,
   requestTarget: string | undefined,
 ): PartnerRoute | undefined {
-  if (method !== 'OPTIONS') return undefined;
+  if (method !== 'OPTIONS') {
+    return undefined;
+  }
   const pathname = requestTargetPath(requestTarget);
   return PARTNER_ROUTES.find((route) => route.pathname === pathname && CORS_ROUTE_KINDS.has(route.kind));
 }

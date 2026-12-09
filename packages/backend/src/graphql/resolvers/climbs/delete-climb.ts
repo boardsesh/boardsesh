@@ -77,7 +77,9 @@ export const deleteClimbMutations = {
       .from(dbSchema.boardClimbs)
       .where(and(eq(dbSchema.boardClimbs.uuid, validatedUuid), eq(dbSchema.boardClimbs.boardType, validatedBoardType)))
       .limit(1);
-    if (!loaded || loaded.userId !== userId) throw notFoundError();
+    if (!loaded || loaded.userId !== userId) {
+      throw notFoundError();
+    }
     if (!isSprayBoard(validatedBoardType)) {
       throw new GraphQLError('Only spray wall climbs can be deleted', {
         extensions: { code: DELETE_CLIMB_CODES.notAllowed },
@@ -115,13 +117,17 @@ export const deleteClimbMutations = {
           )
           .limit(1)
           .for('update');
-        if (!locked || locked.userId !== userId || locked.layoutId !== loaded.layoutId) throw notFoundError();
+        if (!locked || locked.userId !== userId || locked.layoutId !== loaded.layoutId) {
+          throw notFoundError();
+        }
         // An archived wall is read-only for what other climbers can see: its
         // published climbs stay (#6181, frozen by #6183). A draft is the setter's
         // alone and can never be published there, so it may still be cleared,
         // exactly as `deleteDraftClimb` allows. Read under the wall lock, which
         // the archive stamp also takes.
-        if (wallArchived && locked.isDraft !== true) throw sprayWallArchivedError();
+        if (wallArchived && locked.isDraft !== true) {
+          throw sprayWallArchivedError();
+        }
 
         const [tick] = await tx
           .select({ uuid: dbSchema.boardseshTicks.uuid })
@@ -147,7 +153,9 @@ export const deleteClimbMutations = {
             and(eq(dbSchema.boardClimbs.uuid, validatedUuid), eq(dbSchema.boardClimbs.boardType, validatedBoardType)),
           )
           .returning({ uuid: dbSchema.boardClimbs.uuid });
-        if (deleted.length === 0) throw notFoundError();
+        if (deleted.length === 0) {
+          throw notFoundError();
+        }
       },
       { isolationLevel: 'read committed' },
     );

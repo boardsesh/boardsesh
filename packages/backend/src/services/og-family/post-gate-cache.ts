@@ -19,10 +19,14 @@ export class PostGateCache<T> {
   /** The cached value, or the shared result of one `load`. A failed load is never kept. */
   read(key: string, load: () => Promise<T>): Promise<T> {
     const cached = this.entries.get(key);
-    if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.value);
+    if (cached && cached.expiresAt > Date.now()) {
+      return Promise.resolve(cached.value);
+    }
 
     const running = this.inFlight.get(key);
-    if (running) return running;
+    if (running) {
+      return running;
+    }
 
     const started = load()
       .then((value) => {
@@ -39,7 +43,9 @@ export class PostGateCache<T> {
   /** Drop one entry, so the next read loads it fresh. */
   forget(key: string): void {
     const held = this.entries.get(key);
-    if (held) this.entries.set(key, { ...held, expiresAt: 0 });
+    if (held) {
+      this.entries.set(key, { ...held, expiresAt: 0 });
+    }
   }
 
   clear(): void {

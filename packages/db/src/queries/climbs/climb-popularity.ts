@@ -176,7 +176,9 @@ async function runFullPass(
   let climbsConsidered = 0;
   let after: string | null = null;
   for (;;) {
-    if (!shouldContinue()) return { statements, completed: false, climbsConsidered };
+    if (!shouldContinue()) {
+      return { statements, completed: false, climbsConsidered };
+    }
     const end = await nextChunkEnd(db, boardType, after);
     // (after, end]: whole climbs, because the chunk is cut on climb_uuid.
     await upsertClimbs(
@@ -197,7 +199,9 @@ async function runFullPass(
     );
     climbsConsidered += await chunkClimbCount(db, boardType, after, end);
     statements += 3;
-    if (end === null) return { statements, completed: true, climbsConsidered };
+    if (end === null) {
+      return { statements, completed: true, climbsConsidered };
+    }
     after = end;
   }
 }
@@ -293,7 +297,9 @@ export async function refreshClimbPopularity(
 ): Promise<ClimbPopularityBoardResult[]> {
   const results: ClimbPopularityBoardResult[] = [];
   for (const boardType of options.boardTypes ?? SUPPORTED_BOARDS) {
-    if (options.shouldContinue && !options.shouldContinue()) break;
+    if (options.shouldContinue && !options.shouldContinue()) {
+      break;
+    }
     results.push(await refreshClimbPopularityForBoard(db, boardType, options));
   }
   return results;
@@ -349,7 +355,9 @@ export async function isClimbPopularityReady(
   boardType: string,
 ): Promise<boolean> {
   const cached = readinessCache.get(boardType);
-  if (cached && Date.now() - cached.checkedAt < READINESS_TTL_MS) return cached.ready;
+  if (cached && Date.now() - cached.checkedAt < READINESS_TTL_MS) {
+    return cached.ready;
+  }
   let ready = false;
   try {
     const rows = await db

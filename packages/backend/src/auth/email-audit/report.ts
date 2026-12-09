@@ -76,8 +76,12 @@ export interface EmailAuditTestLimits {
 
 function lowerLimits(options: EmailAuditTestLimits): { maxUsers: number; maxTextBytes: number } {
   try {
-    if (typeof options !== 'object' || options === null || Array.isArray(options)) throw new Error();
-    if (Object.keys(options).some((name) => name !== 'maxUsers' && name !== 'maxTextBytes')) throw new Error();
+    if (typeof options !== 'object' || options === null || Array.isArray(options)) {
+      throw new Error();
+    }
+    if (Object.keys(options).some((name) => name !== 'maxUsers' && name !== 'maxTextBytes')) {
+      throw new Error();
+    }
     const maxUsers = options.maxUsers === undefined ? EMAIL_AUDIT_LIMITS.maxUsers : options.maxUsers;
     const maxTextBytes = options.maxTextBytes === undefined ? EMAIL_AUDIT_LIMITS.maxTextBytes : options.maxTextBytes;
     if (
@@ -87,8 +91,9 @@ function lowerLimits(options: EmailAuditTestLimits): { maxUsers: number; maxText
       !Number.isSafeInteger(maxTextBytes) ||
       maxTextBytes < 1 ||
       maxTextBytes > EMAIL_AUDIT_LIMITS.maxTextBytes
-    )
+    ) {
       throw new Error();
+    }
     return { maxUsers, maxTextBytes };
   } catch {
     throw new EmailAuditError('CONFIGURATION');
@@ -141,7 +146,9 @@ export class EmailAuditAccumulator {
     try {
       this.addIdentity(identity);
     } catch (error) {
-      if (error instanceof EmailAuditError) throw error;
+      if (error instanceof EmailAuditError) {
+        throw error;
+      }
       throw new EmailAuditError('INVALID_ROW');
     }
   }
@@ -158,18 +165,25 @@ export class EmailAuditAccumulator {
       typeof hasPassword !== 'boolean' ||
       !Number.isSafeInteger(linkedProviderCount) ||
       linkedProviderCount < 0
-    )
+    ) {
       throw new EmailAuditError('INVALID_ROW');
+    }
     if ([userId, email].some((contents) => textBytes(contents) > EMAIL_AUDIT_LIMITS.maxFieldBytes)) {
       throw new EmailAuditError('INPUT_LIMIT');
     }
-    if (!userId.trim() || this.userIds.has(userId)) throw new EmailAuditError('INVALID_ROW');
+    if (!userId.trim() || this.userIds.has(userId)) {
+      throw new EmailAuditError('INVALID_ROW');
+    }
 
     let verification: string | null = null;
     if (emailVerified !== null) {
-      if (!(emailVerified instanceof Date)) throw new EmailAuditError('INVALID_ROW');
+      if (!(emailVerified instanceof Date)) {
+        throw new EmailAuditError('INVALID_ROW');
+      }
       const timestamp = Date.prototype.getTime.call(emailVerified);
-      if (!Number.isFinite(timestamp)) throw new EmailAuditError('INVALID_ROW');
+      if (!Number.isFinite(timestamp)) {
+        throw new EmailAuditError('INVALID_ROW');
+      }
       verification = new Date(timestamp).toISOString();
     }
 
@@ -191,8 +205,9 @@ export class EmailAuditAccumulator {
       this.userCount >= this.limits.maxUsers ||
       this.retainedTextBytes + addedTextBytes > this.limits.maxTextBytes ||
       !Number.isSafeInteger(providerLinks)
-    )
+    ) {
       throw new EmailAuditError('INPUT_LIMIT');
+    }
 
     // All fallible validation precedes state changes, including Date copying.
     const member = { userId, email, emailVerified: verification, hasPassword, linkedProviderCount };
@@ -206,18 +221,36 @@ export class EmailAuditAccumulator {
     } else {
       // A second member makes BOTH observed users part of a collision group.
       this.counts.usersInCollisionGroups += members.length === 1 ? 2 : 1;
-      if (members.length === 1) this.counts.normalizedCollisionKeyCount += 1;
+      if (members.length === 1) {
+        this.counts.normalizedCollisionKeyCount += 1;
+      }
       members.push(member);
     }
     this.counts.totalUsers += 1;
-    if (exactCount === 1) this.counts.exactDuplicateKeyCount += 1;
-    if (!normalizedEmail) this.counts.emptyEmailUsers += 1;
-    if (hasWhitespace) this.counts.whitespaceUsers += 1;
-    if (email !== normalizedEmail) this.counts.nonNormalizedUsers += 1;
-    if (verification !== null) this.counts.verifiedUsers += 1;
-    if (hasPassword) this.counts.passwordUsers += 1;
-    if (linkedProviderCount > 0) this.counts.providerLinkedUsers += 1;
-    if (!hasPassword && linkedProviderCount === 0) this.counts.usersWithoutLoginMethod += 1;
+    if (exactCount === 1) {
+      this.counts.exactDuplicateKeyCount += 1;
+    }
+    if (!normalizedEmail) {
+      this.counts.emptyEmailUsers += 1;
+    }
+    if (hasWhitespace) {
+      this.counts.whitespaceUsers += 1;
+    }
+    if (email !== normalizedEmail) {
+      this.counts.nonNormalizedUsers += 1;
+    }
+    if (verification !== null) {
+      this.counts.verifiedUsers += 1;
+    }
+    if (hasPassword) {
+      this.counts.passwordUsers += 1;
+    }
+    if (linkedProviderCount > 0) {
+      this.counts.providerLinkedUsers += 1;
+    }
+    if (!hasPassword && linkedProviderCount === 0) {
+      this.counts.usersWithoutLoginMethod += 1;
+    }
     this.counts.providerLinks = providerLinks;
   }
 

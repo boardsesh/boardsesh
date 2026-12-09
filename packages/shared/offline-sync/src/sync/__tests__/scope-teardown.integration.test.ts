@@ -256,11 +256,21 @@ const TICK_DOC = {
 
 /** One page per table+scope, so every pull reaches its checkpoint write. */
 function documentsFor(tableName: string, scopeKey: string | null): Record<string, unknown>[] {
-  if (tableName === 'board_climbs' && scopeKey === SCOPE_KEY) return [CLIMB_DOC];
-  if (tableName === 'board_climbs' && scopeKey === TENSION_SCOPE_KEY) return [TENSION_CLIMB_DOC];
-  if (tableName === 'board_climb_grades' && scopeKey === SCOPE_KEY) return [GRADE_DOC];
-  if (tableName === 'boardsesh_ticks') return [TICK_DOC];
-  if (tableName === 'playlist_follows') return [PLAYLIST_FOLLOW_DOC];
+  if (tableName === 'board_climbs' && scopeKey === SCOPE_KEY) {
+    return [CLIMB_DOC];
+  }
+  if (tableName === 'board_climbs' && scopeKey === TENSION_SCOPE_KEY) {
+    return [TENSION_CLIMB_DOC];
+  }
+  if (tableName === 'board_climb_grades' && scopeKey === SCOPE_KEY) {
+    return [GRADE_DOC];
+  }
+  if (tableName === 'boardsesh_ticks') {
+    return [TICK_DOC];
+  }
+  if (tableName === 'playlist_follows') {
+    return [PLAYLIST_FOLLOW_DOC];
+  }
   return [];
 }
 
@@ -282,7 +292,9 @@ function afterSyncMetaWrite(key: string, onWrite: () => void): () => void {
   const originalRun: OfflineDatabase['runAsync'] = db.runAsync.bind(db);
   const spy = vi.spyOn(db, 'runAsync').mockImplementation(async (source: string, ...params: SqlValue[]) => {
     const result = await originalRun(source, ...params);
-    if (firstBoundParam(params) === key) onWrite();
+    if (firstBoundParam(params) === key) {
+      onWrite();
+    }
     return result;
   });
   return () => spy.mockRestore();
@@ -291,7 +303,9 @@ function afterSyncMetaWrite(key: string, onWrite: () => void): () => void {
 /** Which board scope a per-board query was asked for, as a scope key. */
 function scopeKeyOf(variables: Record<string, unknown> | undefined): string | null {
   const boardType = variables?.boardType;
-  if (typeof boardType !== 'string') return null;
+  if (typeof boardType !== 'string') {
+    return null;
+  }
   return `${boardType}:${Number(variables?.layoutId)}:${Number(variables?.sizeId)}`;
 }
 
@@ -313,7 +327,9 @@ function makeMultiScopeFetch(onFetch: (info: { tableName: string; scopeKey: stri
       return { syncDeletions: { deletions: [], cursor: null, hasMore: false } };
     }
     for (const [tableName, config] of Object.entries(TABLE_CONFIGS)) {
-      if (!query.includes(config.queryName)) continue;
+      if (!query.includes(config.queryName)) {
+        continue;
+      }
       const scopeKey = scopeKeyOf(variables);
       const call = { tableName, scopeKey };
       fetched.push(call);
@@ -348,7 +364,9 @@ describe('scope purges', () => {
   it("lets an unrelated scope's download finish while another board is being removed", async () => {
     const { fetch } = makeMultiScopeFetch(({ tableName, scopeKey }) => {
       // A removal of the tension board fires while kilter's climbs page is on the wire.
-      if (tableName === 'board_climbs' && scopeKey === SCOPE_KEY) beginScopePurge('tension:2')();
+      if (tableName === 'board_climbs' && scopeKey === SCOPE_KEY) {
+        beginScopePurge('tension:2')();
+      }
     });
 
     await pullSync(db, queryClient, fetch, { enabledBoards: BOTH_SCOPES });
@@ -367,7 +385,9 @@ describe('scope purges', () => {
   // the wire when the delete runs must NOT land afterwards.
   it("discards the purged scope's in-flight page while the other scope completes", async () => {
     const { fetch } = makeMultiScopeFetch(({ tableName, scopeKey }) => {
-      if (tableName === 'board_climbs' && scopeKey === SCOPE_KEY) beginScopePurge('kilter:1')();
+      if (tableName === 'board_climbs' && scopeKey === SCOPE_KEY) {
+        beginScopePurge('kilter:1')();
+      }
     });
 
     await pullSync(db, queryClient, fetch, { enabledBoards: BOTH_SCOPES });
@@ -392,7 +412,9 @@ describe('scope purges', () => {
     });
 
     const { fetch } = makeMultiScopeFetch(({ tableName, scopeKey }) => {
-      if (tableName === 'board_climbs' && scopeKey === siblingKey) beginScopePurge('kilter:1')();
+      if (tableName === 'board_climbs' && scopeKey === siblingKey) {
+        beginScopePurge('kilter:1')();
+      }
     });
 
     await pullSync(db, queryClient, fetch, { enabledBoards: [siblingKey, TENSION_SCOPE_KEY] });
@@ -409,7 +431,9 @@ describe('scope purges', () => {
   // too, even though removeBoardScopeData never touches a user table.
   it('lets the user-data phase finish through a board purge', async () => {
     const { fetch } = makeMultiScopeFetch(({ tableName }) => {
-      if (tableName === 'boardsesh_ticks') beginScopePurge('kilter:1')();
+      if (tableName === 'boardsesh_ticks') {
+        beginScopePurge('kilter:1')();
+      }
     });
 
     await pullSync(db, queryClient, fetch, { enabledBoards: BOTH_SCOPES });
@@ -424,7 +448,9 @@ describe('scope purges', () => {
   // is user-wide, and a board removal cannot invalidate a single row of it.
   it('lets the deletions phase finish and stamp coverage through a board purge', async () => {
     const { fetch } = makeMultiScopeFetch(({ tableName }) => {
-      if (tableName === 'deletions') beginScopePurge('kilter:1')();
+      if (tableName === 'deletions') {
+        beginScopePurge('kilter:1')();
+      }
     });
 
     await pullSync(db, queryClient, fetch, { enabledBoards: BOTH_SCOPES });
@@ -473,7 +499,9 @@ describe('scope purges', () => {
         const result = await originalGetFirst(source, ...params);
         if (firstBoundParam(params) === `scope-complete:${SCOPE_KEY}`) {
           scopeCompleteReads += 1;
-          if (scopeCompleteReads === 2) beginScopePurge('kilter:1')();
+          if (scopeCompleteReads === 2) {
+            beginScopePurge('kilter:1')();
+          }
         }
         return result;
       });
@@ -514,10 +542,14 @@ describe('global purges', () => {
         return { syncDeletions: { deletions: [], cursor: null, hasMore: false } };
       }
       for (const [tableName, config] of Object.entries(TABLE_CONFIGS)) {
-        if (!query.includes(config.queryName)) continue;
+        if (!query.includes(config.queryName)) {
+          continue;
+        }
         queriedTables.push(tableName);
         // The owner-stamp wipe fires while this early user table is on the wire.
-        if (tableName === purgeAfter) beginGlobalPurge();
+        if (tableName === purgeAfter) {
+          beginGlobalPurge();
+        }
         if (tableName === 'board_climbs') {
           return {
             syncClimbs: {
@@ -575,7 +607,9 @@ describe('global purges', () => {
 
   it('stops every scope on sign-out, not just the one mid-flight', async () => {
     const { fetch } = makeMultiScopeFetch(({ tableName, scopeKey }) => {
-      if (tableName === 'board_climbs' && scopeKey === SCOPE_KEY) setSigningOut(true);
+      if (tableName === 'board_climbs' && scopeKey === SCOPE_KEY) {
+        setSigningOut(true);
+      }
     });
 
     await pullSync(db, queryClient, fetch, { enabledBoards: BOTH_SCOPES });
@@ -588,7 +622,9 @@ describe('global purges', () => {
 
   it('stops every scope on a global wipe, not just the one mid-flight', async () => {
     const { fetch } = makeMultiScopeFetch(({ tableName, scopeKey }) => {
-      if (tableName === 'board_climbs' && scopeKey === SCOPE_KEY) beginGlobalPurge();
+      if (tableName === 'board_climbs' && scopeKey === SCOPE_KEY) {
+        beginGlobalPurge();
+      }
     });
 
     await pullSync(db, queryClient, fetch, { enabledBoards: BOTH_SCOPES });
@@ -625,7 +661,9 @@ describe('the holds index across a board removal', () => {
   /** Serves every climb of the requested size on the first page, and empty tails. */
   function catalogFetch(): GraphqlFetchMock {
     const fetchMock = vi.fn(async (query: string, variables?: Record<string, unknown>) => {
-      if (query.includes('syncDeletions')) return { syncDeletions: { deletions: [], cursor: HEAD, hasMore: false } };
+      if (query.includes('syncDeletions')) {
+        return { syncDeletions: { deletions: [], cursor: HEAD, hasMore: false } };
+      }
       if (query.includes('syncClimbs')) {
         const documents = variables?.cursor
           ? []

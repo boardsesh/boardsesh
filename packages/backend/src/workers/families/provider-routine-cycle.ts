@@ -145,7 +145,9 @@ export const providerRoutineCycleFamily: BackgroundJobFamilyModule<ProviderRouti
       // Only a credential the provider was (or will be) asked about counts
       // toward the limit: a skip (busy, relinked, out of lease) called no one.
       // The loop still ends, on the budget or when no credential is due.
-      if (outcome.result !== 'skipped') attempted += 1;
+      if (outcome.result !== 'skipped') {
+        attempted += 1;
+      }
       if (outcome.reason === 'CYCLE_DEADLINE_NEAR') {
         logger.warn('[worker] routine credential skipped near the cycle deadline', {
           runId: context.runId,
