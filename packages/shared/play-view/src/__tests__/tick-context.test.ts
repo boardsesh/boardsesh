@@ -85,13 +85,44 @@ describe('resolveTickBoardContext by where the board is', () => {
       climb: { boardType: 'spray', layoutId: 4400, compatibleSizeIds: [4400] },
       expected: { boardName: 'spray', layoutId: 4400, boardUuid: 'gym-spray-wall', joinsSession: true },
     },
-    {
-      board: 'a spray wall the app has not loaded',
-      climb: { boardType: 'spray', layoutId: 4500, compatibleSizeIds: [4500] },
-      expected: { boardName: 'spray', layoutId: 4500, joinsSession: false },
-    },
   ])('a tick on $board', ({ climb, expected }) => {
     expect(resolveTickBoardContext(climb, original, gymOriginal, 942, options)).toEqual(expected);
+  });
+
+  // Known limitation, not a goal: the registry is the only place the client
+  // learns a wall's uuid, so a wall it has not loaded yet (offline, or a tick
+  // saved before the fetch lands) cannot name itself, and an unlisted wall then
+  // refuses the tick. The saver asks for the wall and re-reads it when it lands.
+  it('cannot name a spray wall the app has not loaded yet', () => {
+    const climb = { boardType: 'spray', layoutId: 4500, compatibleSizeIds: [4500] };
+
+    expect(resolveTickBoardContext(climb, original, gymOriginal, 942, options)).not.toHaveProperty('boardUuid');
+  });
+
+  // The roster is a network answer. Until it is in, a sibling wall cannot be told
+  // from another building, and a session dropped by mistake is gone for good.
+  describe('while the gym roster is not known', () => {
+    const unknownRoster = { reachableConfigKeys: null, wallUuidFor };
+
+    it('keeps the session on a tick from a wall at this gym', () => {
+      expect(resolveTickBoardContext(homewall, original, gymOriginal, 942, unknownRoster)).toMatchObject({
+        joinsSession: true,
+      });
+    });
+
+    it('keeps the session on any board it cannot rule out', () => {
+      const tensionClimb = { boardType: 'tension', layoutId: 9 };
+      expect(resolveTickBoardContext(tensionClimb, original, gymOriginal, 942, unknownRoster)).toMatchObject({
+        joinsSession: true,
+      });
+    });
+
+    it('drops it once the roster is known and the board is in another building', () => {
+      const tensionClimb = { boardType: 'tension', layoutId: 9 };
+      expect(resolveTickBoardContext(tensionClimb, original, gymOriginal, 942, options)).toMatchObject({
+        joinsSession: false,
+      });
+    });
   });
 
   it('names the active wall, not the registry, when the active board is the spray wall', () => {

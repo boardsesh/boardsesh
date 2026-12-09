@@ -226,9 +226,10 @@ board. Queue items already carry climb identity; they do not need a physical boa
 The mobile logging form snapshots its opening context and omits physical-board
 configuration when the active wall cannot display the climb. A spray climb still
 sends its wall's uuid, the capability an unlisted wall's tick check asks for, and a
-tick on a board that is neither the active board's model nor another wall at its gym
-(`resolveTickBoardContext` in `@boardsesh/play-view`) leaves `sessionId` off, so it
-stays out of that session's summary.
+tick on a board known to be neither the active board's model nor another wall at its
+gym (`resolveTickBoardContext` in `@boardsesh/play-view`) leaves `sessionId` off, so it
+stays out of that session's summary. Until the gym's roster has loaded, every tick
+keeps the session.
 
 The logbook editor's Board row offers None and compatible saved/recent boards.
 `tickBoardOptions` is owner-only, filters before pagination, and returns the current

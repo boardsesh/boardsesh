@@ -94,6 +94,7 @@ vi.mock('../../../lib/graphql/use-active-board', () => ({
 // The gym roster is a query; these tests run with the active board alone.
 vi.mock('../../../providers/queue/use-reachable-board-keys', () => ({
   useReachableBoardKeys: () => new Set<string>(),
+  useGymWallKeys: () => ({ keys: new Set<string>(), rosterKnown: true }),
 }));
 vi.mock('../../../providers/rogue-timer-provider', () => ({ useOptionalRogueTimer: () => null }));
 vi.mock('../../../hooks/use-local-ticks', () => ({ useLocalPendingTicks: () => ({ data: 0 }) }));

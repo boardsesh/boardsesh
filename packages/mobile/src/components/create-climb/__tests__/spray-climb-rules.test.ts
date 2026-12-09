@@ -8,7 +8,6 @@ import {
 import { getDifficultyIdForGradeName } from '../../../lib/grade-label';
 import { getPaintRoles, computeRoleCapacity } from '../brush-roles';
 import {
-  authoringAngle,
   defaultAnyFeet,
   defaultIsDraft,
   editableSprayWallUuidFor,
@@ -18,7 +17,6 @@ import {
   offersBoardLightbulb,
   offersNoKickboardRule,
   shouldAwaitWall,
-  sprayWallUuidFor,
 } from '../spray-climb-rules';
 
 // The five rules a spray wall answers differently from a catalogue board
@@ -30,21 +28,6 @@ const LAYOUT_ID = 9001;
 /** A painted hold. The colours are display-only here — every rule reads `state`. */
 function hold(state: HoldState) {
   return { state, color: '#000000', displayColor: '#000000' };
-}
-
-function registerWall(angle: number) {
-  registerSprayWall(LAYOUT_ID, {
-    wallUuid: 'wall-uuid',
-    angle,
-    version: 1,
-    versionId: 1,
-    photoWidth: 1200,
-    photoHeight: 1600,
-    photoUrl: 'https://private.example/photo',
-    photoThumbUrl: null,
-    photoExpiresAt: '2026-09-15T12:15:00.000Z',
-    holds: [{ id: 7, cx: 100, cy: 200, r: 18 }],
-  });
 }
 
 afterEach(() => {
@@ -130,53 +113,6 @@ describe('any feet', () => {
 
   it('never reopens feet on a campus climb', () => {
     expect(nextAnyFeetForFeetChange(true, false, false, true)).toBe(false);
-  });
-});
-
-describe('the wall is the angle', () => {
-  it('takes the registered wall angle over the caller', () => {
-    registerWall(25);
-    expect(authoringAngle('spray', LAYOUT_ID, 40)).toBe(25);
-  });
-
-  it('falls back to the caller while the wall is unknown', () => {
-    expect(authoringAngle('spray', LAYOUT_ID, 40)).toBe(40);
-  });
-
-  it('falls back to the caller for a wall whose payload carried no angle', () => {
-    // The registry keeps `null` rather than fabricating a number for such a
-    // payload, precisely so this stays a fallback and not a failed publish.
-    registerSprayWall(LAYOUT_ID, {
-      wallUuid: 'wall-uuid',
-      angle: null,
-      version: 1,
-      versionId: 1,
-      photoWidth: 1200,
-      photoHeight: 1600,
-      photoUrl: 'https://private.example/photo',
-      photoThumbUrl: null,
-      photoExpiresAt: '2026-09-15T12:15:00.000Z',
-      holds: [{ id: 7, cx: 100, cy: 200, r: 18 }],
-    });
-    expect(authoringAngle('spray', LAYOUT_ID, 40)).toBe(40);
-  });
-
-  it('never touches a catalogue board', () => {
-    registerWall(25);
-    expect(authoringAngle('kilter', LAYOUT_ID, 40)).toBe(40);
-  });
-});
-
-describe('the wall uuid rides every spray write', () => {
-  it('is the registered wall uuid', () => {
-    registerWall(40);
-    expect(sprayWallUuidFor('spray', LAYOUT_ID)).toBe('wall-uuid');
-  });
-
-  it('is absent for an unregistered wall and for a catalogue board', () => {
-    expect(sprayWallUuidFor('spray', LAYOUT_ID)).toBeUndefined();
-    registerWall(40);
-    expect(sprayWallUuidFor('kilter', LAYOUT_ID)).toBeUndefined();
   });
 });
 

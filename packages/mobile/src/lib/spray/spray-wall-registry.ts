@@ -559,6 +559,39 @@ export function sprayWallViewerCanEdit(boardName: string, layoutId: number): boo
 }
 
 /**
+ * The angle a climb on a wall carries: the wall's own, whenever the wall is
+ * registered, because a wall does not tilt.
+ *
+ * `assertSprayAngleMatchesWall` rejects any other angle on a climb write (rather
+ * than coercing it), so the climb editor sends this and never its route param,
+ * which a stale deep link can carry. The player draws a climb that does not say
+ * its own angle at this one too, and the tick sheet, which hides its angle row on
+ * a wall, logs it. An unregistered wall, a wall whose payload carried no angle and
+ * every catalogue board take the caller's angle.
+ */
+export function authoringAngle(boardName: string, layoutId: number, fallbackAngle: number): number {
+  if (boardName !== SPRAY_BOARD_NAME) return fallbackAngle;
+  return walls.get(layoutId)?.angle ?? fallbackAngle;
+}
+
+/**
+ * The wall uuid to present on every spray write (a climb, a tick), or `undefined`
+ * for a catalogue board and a wall not registered yet.
+ *
+ * It is the capability an UNLISTED wall's share link hands out
+ * (`SaveClimbInput.sprayWallUuid`, `SaveTickInput.boardUuid`): a layout id comes
+ * out of a sequence and authorizes nothing, so without it the crew somebody shared
+ * their wall with cannot set or tick climbs on it. Ignored by the server when the
+ * caller is the owner, a gym member or the wall is public, so it is sent
+ * unconditionally rather than only when it is needed — the client cannot tell
+ * which it is.
+ */
+export function sprayWallUuidFor(boardName: string, layoutId: number): string | undefined {
+  if (boardName !== SPRAY_BOARD_NAME) return undefined;
+  return walls.get(layoutId)?.wallUuid;
+}
+
+/**
  * The archive and hold-lock state of the wall a board config points at, or
  * `null` for every catalogue board and for a wall that is not registered yet.
  *

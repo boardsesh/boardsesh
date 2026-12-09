@@ -3,10 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 
-const gymBoards = vi.hoisted(() => ({ data: undefined as UserBoard[] | undefined }));
+const gymBoards = vi.hoisted(() => ({ data: undefined as UserBoard[] | undefined, isPlaceholderData: false }));
 vi.mock('../../../lib/graphql/hooks/use-gym-boards', () => ({ useGymBoards: () => gymBoards }));
 
-import { useReachableBoardKeys } from '../use-reachable-board-keys';
+import { useGymWallKeys, useReachableBoardKeys } from '../use-reachable-board-keys';
 
 function board(overrides: Partial<UserBoard>): UserBoard {
   return {
@@ -24,6 +24,7 @@ const ACTIVE = board({ uuid: 'active' });
 describe('useReachableBoardKeys', () => {
   beforeEach(() => {
     gymBoards.data = undefined;
+    gymBoards.isPlaceholderData = false;
   });
 
   it('is empty with no board bound', () => {
@@ -65,5 +66,44 @@ describe('useReachableBoardKeys', () => {
     const first = result.current;
     rerender();
     expect(result.current).toBe(first);
+  });
+});
+
+// A tick drops its session only for a board known to be elsewhere (#8510), so
+// "not loaded" must never read as "no other walls".
+describe('useGymWallKeys roster', () => {
+  beforeEach(() => {
+    gymBoards.data = undefined;
+    gymBoards.isPlaceholderData = false;
+  });
+
+  it('is known at once for a board with no gym', () => {
+    const { result } = renderHook(() => useGymWallKeys(board({ uuid: 'home', gymUuid: null })));
+    expect(result.current.rosterKnown).toBe(true);
+  });
+
+  it('is known once the server answers with the board you are on', () => {
+    gymBoards.data = [ACTIVE, board({ uuid: 'tension', boardType: 'tension', layoutId: 8 })];
+    const { result } = renderHook(() => useGymWallKeys(ACTIVE));
+    expect(result.current).toEqual({ keys: new Set(['tension:8']), rosterKnown: true });
+  });
+
+  it('is not known while it loads', () => {
+    const { result } = renderHook(() => useGymWallKeys(ACTIVE));
+    expect(result.current.rosterKnown).toBe(false);
+  });
+
+  it('is not known while it is only the stand-in built from your own boards', () => {
+    gymBoards.data = [ACTIVE];
+    gymBoards.isPlaceholderData = true;
+    const { result } = renderHook(() => useGymWallKeys(ACTIVE));
+    expect(result.current.rosterKnown).toBe(false);
+  });
+
+  it('is not known when the server would not list the gym', () => {
+    // NOT_FOUND reads as an empty list, which leaves out the board you are on.
+    gymBoards.data = [];
+    const { result } = renderHook(() => useGymWallKeys(ACTIVE));
+    expect(result.current.rosterKnown).toBe(false);
   });
 });

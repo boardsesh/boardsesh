@@ -676,9 +676,13 @@ export function PlayCore({
   // placements matches none of their hold ids, so the renderer drops every hold
   // and paints a veil over bare board art. Draw each climb on ITS board instead,
   // at its own angle, and let the mismatch raise the switch-board gate below.
+  // A spray climb that does not say its angle is drawn at its wall's, which is
+  // only known once the wall registers, and the tick logs the drawn angle.
+  const displayedClimbSprayToken = useSprayWallToken(displayedClimb?.boardType, displayedClimb?.layoutId);
   const renderBoardResolution = useMemo(
     () => resolveClimbRenderBoard(displayedClimb, boardConfig),
-    [displayedClimb, boardConfig],
+    // `displayedClimbSprayToken` re-resolves this when the climb's wall lands.
+    [displayedClimb, boardConfig, displayedClimbSprayToken],
   );
   const renderBoardConfig = renderBoardResolution?.boardConfig ?? boardConfig;
 

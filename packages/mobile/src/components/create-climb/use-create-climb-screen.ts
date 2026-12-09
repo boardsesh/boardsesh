@@ -38,7 +38,13 @@ import { climbEditRefusal, climbEditRefusalMessage } from './climb-edit-refusal'
 import { useQueueActions } from '../../providers/queue-provider';
 import { useToast } from '../../providers/toast-provider';
 import { climbToQueueItem } from '../../lib/climb-to-queue-item';
-import { getSprayWall, refreshSprayWall, SPRAY_BOARD_NAME } from '../../lib/spray/spray-wall-registry';
+import {
+  authoringAngle,
+  getSprayWall,
+  refreshSprayWall,
+  SPRAY_BOARD_NAME,
+  sprayWallUuidFor,
+} from '../../lib/spray/spray-wall-registry';
 import { sprayWallLifecycleRefusal, sprayWallRefusalMeansStaleWall } from '../../lib/graphql/extract-error-message';
 import { sprayWallLifecycleMessage } from '../../lib/spray/spray-lifecycle-copy';
 import {
@@ -52,14 +58,7 @@ import {
   type CreateClimbDraft,
 } from '../../lib/create-climb-draft-store';
 import { computeRoleCapacity, getNextBrushRole, getPaintRoles, type BrushRole } from './brush-roles';
-import {
-  authoringAngle,
-  defaultAnyFeet,
-  defaultIsDraft,
-  hasFootHolds,
-  nextAnyFeetForFeetChange,
-  sprayWallUuidFor,
-} from './spray-climb-rules';
+import { defaultAnyFeet, defaultIsDraft, hasFootHolds, nextAnyFeetForFeetChange } from './spray-climb-rules';
 import { useCreateClimbAutosave } from './use-create-climb-autosave';
 import { deriveDraftStatusView, type DraftStatusView } from './draft-status-view';
 import { useAuthoringWallControl } from './use-authoring-wall-control';

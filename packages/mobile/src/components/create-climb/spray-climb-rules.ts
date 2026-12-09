@@ -18,7 +18,9 @@
 //     override it by hand; only a CHANGE in whether the climb marks feet moves it.
 //  4. **The angle is the wall's, not the caller's.** A wall does not adjust, so
 //     the route params (which a deep link can hand-edit, and which the active
-//     board fills in) are not authoritative — the registered wall is.
+//     board fills in) are not authoritative — the registered wall is
+//     (`authoringAngle`, kept with the wall registry because the player reads it
+//     too).
 //  5. **Save publishes.** The draft switch starts off, because a draft is left
 //     out of the Climbs list and a climb missing from the list of a wall five
 //     people share reads as a lost climb (#5954).
@@ -121,20 +123,6 @@ export function nextAnyFeetForFeetChange(
 }
 
 /**
- * The angle a climb authored here must carry.
- *
- * The wall's own, whenever the wall is registered. `assertSprayAngleMatchesWall`
- * rejects anything else outright (rather than coercing it), so sending the route
- * param would turn a stale deep link into a failed publish with nothing the
- * setter can do about it. An unregistered wall falls back to the caller's angle:
- * the editor cannot draw that wall anyway, so there is no publish to protect.
- */
-export function authoringAngle(boardName: string, layoutId: number, fallbackAngle: number): number {
-  if (!isSprayBoard(boardName)) return fallbackAngle;
-  return getSprayWall(layoutId)?.angle ?? fallbackAngle;
-}
-
-/**
  * Whether the editor should hold a spinner rather than say it cannot set climbs
  * here.
  *
@@ -152,19 +140,4 @@ export function shouldAwaitWall(
   if (hasBoardHolds) return false;
   if (sprayLayoutId === null) return false;
   return sprayWallLoading;
-}
-
-/**
- * The wall uuid to present on every spray write, or `undefined`.
- *
- * `SaveClimbInput.sprayWallUuid` is the capability an UNLISTED wall's share link
- * hands out: a layout id comes out of a sequence and authorizes nothing, so
- * without this the crew somebody shared their wall with cannot set climbs on it.
- * Ignored by the server when the caller is the owner or a gym member, so it is
- * sent unconditionally rather than only when it is needed — the client cannot
- * tell which of the three it is.
- */
-export function sprayWallUuidFor(boardName: string, layoutId: number): string | undefined {
-  if (!isSprayBoard(boardName)) return undefined;
-  return getSprayWall(layoutId)?.wallUuid;
 }

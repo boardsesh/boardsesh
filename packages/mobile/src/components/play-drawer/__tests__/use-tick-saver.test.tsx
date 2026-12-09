@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { logbookClimbAngleKey, type LogbookEntry, type SaveTickOptions } from '@boardsesh/board-react';
 import { MIN_ATTEMPT_COUNT } from '@boardsesh/play-view';
@@ -84,10 +84,11 @@ vi.mock('../../../providers/board-presence-provider', () => ({
 vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: activeBoardState.current }),
 }));
-// The other walls at the active board's gym, as `configKey`s.
-const gymWallsState = vi.hoisted(() => ({ keys: new Set<string>() as ReadonlySet<string> }));
+// The other walls at the active board's gym, as `configKey`s, and whether that
+// roster has loaded.
+const gymWallsState = vi.hoisted(() => ({ keys: new Set<string>() as ReadonlySet<string>, rosterKnown: true }));
 vi.mock('../../../providers/queue/use-reachable-board-keys', () => ({
-  useReachableBoardKeys: () => gymWallsState.keys,
+  useGymWallKeys: () => ({ keys: gymWallsState.keys, rosterKnown: gymWallsState.rosterKnown }),
 }));
 vi.mock('../../../lib/session-timer/tick-events', () => ({
   noteSessionTimerTick: vi.fn(() => {
@@ -171,7 +172,7 @@ import { QueueActionsContext } from '../../../providers/queue/queue-contexts';
 import { restAdvanceAllowed, type RestTimerStagePacing } from '../../../lib/rest-timer-pacing';
 import { getAutoAdvanceDeadlineMs } from '../../../lib/rest-timer-auto-advance';
 import { noteSessionTimerTick } from '../../../lib/session-timer/tick-events';
-import { clearSprayWallRegistry, registerSprayWall } from '../../../lib/spray/spray-wall-registry';
+import { clearSprayWallRegistry, registerSprayWall, setSprayWallLoader } from '../../../lib/spray/spray-wall-registry';
 
 const SAVER_INPUT: UseTickSaverInput = {
   climbUuid: CLIMB_UUID,
@@ -218,6 +219,31 @@ function renderSaver(overrides: Partial<UseTickSaverInput> = {}, { withQueue = f
   });
 }
 
+/** A spray climb on a wall in another building, the climber's active board being a Kilter. */
+const SPRAY_SAVER_INPUT: Partial<UseTickSaverInput> = {
+  climb: { boardType: 'spray', layoutId: 4300, compatibleSizeIds: [4300] },
+  boardName: 'spray',
+  layoutId: 4300,
+  sizeId: 4300,
+  setIds: '1',
+};
+
+/** Registers that spray wall, as its fetch landing would. */
+function registerTestSprayWall() {
+  registerSprayWall(4300, {
+    wallUuid: 'unlisted-wall',
+    angle: 25,
+    version: 1,
+    versionId: 1,
+    photoWidth: 1200,
+    photoHeight: 1600,
+    photoUrl: 'https://private.example/photo',
+    photoThumbUrl: null,
+    photoExpiresAt: '2026-09-15T12:15:00.000Z',
+    holds: [{ id: 100, cx: 100, cy: 200, r: 18 }],
+  });
+}
+
 function sentInput(callIndex = 0): SaveTickOptions {
   return saveMock.mutateAsync.mock.calls[callIndex][0] as SaveTickOptions;
 }
@@ -240,6 +266,7 @@ beforeEach(() => {
   presenceState.boardId = null;
   activeBoardState.current = null;
   gymWallsState.keys = new Set();
+  gymWallsState.rosterKnown = true;
   clearSprayWallRegistry();
   connectivityState.isOffline = false;
   localPendingState.count = 0;
@@ -386,25 +413,8 @@ describe('useTickSaver board', () => {
 
   it('names an unlisted spray wall elsewhere, so the server lets the link holder tick it', () => {
     activeBoardState.current = { uuid: 'wall-1', boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20' };
-    registerSprayWall(4300, {
-      wallUuid: 'unlisted-wall',
-      angle: 25,
-      version: 1,
-      versionId: 1,
-      photoWidth: 1200,
-      photoHeight: 1600,
-      photoUrl: 'https://private.example/photo',
-      photoThumbUrl: null,
-      photoExpiresAt: '2026-09-15T12:15:00.000Z',
-      holds: [{ id: 100, cx: 100, cy: 200, r: 18 }],
-    });
-    const { result } = renderSaver({
-      climb: { boardType: 'spray', layoutId: 4300, compatibleSizeIds: [4300] },
-      boardName: 'spray',
-      layoutId: 4300,
-      sizeId: 4300,
-      setIds: '1',
-    });
+    registerTestSprayWall();
+    const { result } = renderSaver(SPRAY_SAVER_INPUT);
 
     result.current.save(fields({ angle: 25 }));
 
@@ -413,6 +423,23 @@ describe('useTickSaver board', () => {
     expect(sentInput()).toMatchObject({ layoutId: 4300, boardUuid: 'unlisted-wall' });
     expect(sentInput()).not.toHaveProperty('sizeId');
     expect(sentInput()).not.toHaveProperty('boardId');
+  });
+
+  it('asks for the climb’s spray wall and names it once it lands while the form is open', () => {
+    activeBoardState.current = { uuid: 'wall-1', boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20' };
+    const loader = vi.fn(async () => {});
+    setSprayWallLoader(loader);
+    try {
+      const { result } = renderSaver({ ...SPRAY_SAVER_INPUT, active: true });
+      expect(loader).toHaveBeenCalledWith(4300);
+
+      act(() => registerTestSprayWall());
+      result.current.save(fields({ angle: 25 }));
+
+      expect(sentInput()).toMatchObject({ layoutId: 4300, boardUuid: 'unlisted-wall' });
+    } finally {
+      setSprayWallLoader(null);
+    }
   });
 });
 
@@ -435,6 +462,49 @@ describe('useTickSaver session', () => {
     result.current.save(fields());
 
     expect(sentInput().sessionId).toBe(sessionId);
+  });
+
+  it('hands the rest timer no queue item for a tick from another building', () => {
+    queueSnapshot.current = { uuid: 'queue-7', climb: { uuid: CLIMB_UUID, angle: ANGLE } };
+    const { result } = renderSaver({ climb: { boardType: 'tension', layoutId: 9 } }, { withQueue: true });
+
+    result.current.save(fields());
+
+    expect(noteRestTimerTick).toHaveBeenCalledWith(
+      '2026-10-24T09:30:00.000Z',
+      'afterTick',
+      NOW_MS,
+      { status: 'send', queueItemUuid: null },
+      NOW_MS,
+    );
+  });
+
+  // The roster is a network answer with no offline copy. Until it is in, a
+  // sibling wall cannot be told from another building, and a session dropped by
+  // mistake is gone for good on the server.
+  describe('while the gym roster is loading', () => {
+    beforeEach(() => {
+      gymWallsState.keys = new Set();
+      gymWallsState.rosterKnown = false;
+    });
+
+    it('keeps the session on a tick from a wall at this gym', () => {
+      const { result } = renderSaver({ climb: { boardType: 'kilter', layoutId: 8 } });
+
+      result.current.save(fields());
+
+      expect(sentInput().sessionId).toBe('session-1');
+    });
+
+    it('drops it once the roster is known and the board is in another building', () => {
+      gymWallsState.keys = new Set(['kilter:8']);
+      gymWallsState.rosterKnown = true;
+      const { result } = renderSaver({ climb: { boardType: 'tension', layoutId: 9 } });
+
+      result.current.save(fields());
+
+      expect(sentInput()).not.toHaveProperty('sessionId');
+    });
   });
 
   it('keeps a tick from another building out of the session’s workout log too', () => {

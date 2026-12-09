@@ -12,9 +12,12 @@ export type TickContextBoard = {
 export type TickBoardContextOptions = {
   /**
    * `configKey`s of the other walls at the active board's gym. A tick on one of
-   * them was climbed in the room the session is held in.
+   * them was climbed in the room the session is held in. `null` while the gym's
+   * roster is not known (loading, offline, refused): a tick only leaves the
+   * session when its board is KNOWN to be elsewhere. Left out, the active board
+   * has no other walls.
    */
-  reachableConfigKeys?: ReadonlySet<string>;
+  reachableConfigKeys?: ReadonlySet<string> | null;
   /**
    * The uuid of the one physical wall a board model is, or undefined. Only a
    * spray layout is a single wall, and the app's wall registry knows its uuid, so
@@ -26,17 +29,18 @@ export type TickBoardContextOptions = {
 /**
  * Whether a tick on this board model was climbed where the session is held: on
  * the active board's model, or on another wall at its gym. A board model is board
- * name + layout. With no active board or no layout there is nothing to compare,
- * so the session stays.
+ * name + layout. With no active board, no layout or no known gym roster there is
+ * nothing to compare against, so the session stays: dropping it is permanent.
  */
 function tickJoinsSession(
   tickBoard: { boardName: string; layoutId?: number },
   activeBoard: TickContextBoard | null,
-  reachableConfigKeys: ReadonlySet<string> | undefined,
+  reachableConfigKeys: ReadonlySet<string> | null | undefined,
 ): boolean {
   if (!activeBoard || tickBoard.layoutId == null) return true;
   const tickBoardKey = configKey({ boardName: tickBoard.boardName, layoutId: tickBoard.layoutId });
   if (tickBoardKey === configKey(activeBoard)) return true;
+  if (reachableConfigKeys === null) return true;
   return isClimbOnReachableBoard({ boardType: tickBoard.boardName, layoutId: tickBoard.layoutId }, reachableConfigKeys);
 }
 

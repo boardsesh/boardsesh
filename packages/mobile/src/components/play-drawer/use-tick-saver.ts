@@ -25,8 +25,9 @@ import { toBoardName, type TickClimbIdentity } from '@boardsesh/board-config';
 import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
 import { usePublicationAudience } from '../privacy/use-publication-audience';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
-import { useReachableBoardKeys } from '../../providers/queue/use-reachable-board-keys';
-import { sprayWallUuidFor } from '../create-climb/spray-climb-rules';
+import { useGymWallKeys } from '../../providers/queue/use-reachable-board-keys';
+import { sprayWallUuidFor } from '../../lib/spray/spray-wall-registry';
+import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
 import { extractGraphqlCode } from '../../lib/graphql/extract-error-message';
 import { QueueActionsContext } from '../../providers/queue/queue-contexts';
 import { getEffectiveRestPacing } from '../../hooks/use-effective-rest-pacing';
@@ -149,15 +150,19 @@ export function useTickSaver({
 
   const { data: activeBoard } = useActiveBoard();
   // The other walls at the active board's gym: a tick on one of them still
-  // belongs to the session, a tick from another building does not.
-  const reachableConfigKeys = useReachableBoardKeys(activeBoard);
+  // belongs to the session, a tick from another building does not. `null` until
+  // the roster is known, so a sibling wall is never mistaken for another building.
+  const gymWalls = useGymWallKeys(activeBoard);
   const liveContext = resolveTickBoardContext(
     climb,
     { boardName, layoutId, sizeId, setIds },
     activeBoard ? { ...activeBoard, boardName: activeBoard.boardType } : null,
     boardPresenceEnabled ? boardPresenceBoardId : null,
-    { reachableConfigKeys, wallUuidFor: sprayWallUuidFor },
+    { reachableConfigKeys: gymWalls.rosterKnown ? gymWalls.keys : null, wallUuidFor: sprayWallUuidFor },
   );
+  // Ask for the climb's spray wall and re-render when it lands: until the
+  // registry holds it, the tick cannot name the wall an unlisted wall needs.
+  useSprayWallToken(liveContext.boardName, liveContext.layoutId);
   // The selected wall is a snapshot of opening the form, not a live presence
   // binding that can move the ascent to another wall while someone types. With
   // no form (`active` left out) there is nothing to snapshot: each save takes
@@ -165,6 +170,10 @@ export function useTickSaver({
   const contextRef = useRef({ climbUuid, active, context: liveContext });
   if (active === undefined || contextRef.current.climbUuid !== climbUuid || (active && !contextRef.current.active)) {
     contextRef.current = { climbUuid, active, context: liveContext };
+  } else if (namesSprayWallItLacked(contextRef.current.context, liveContext)) {
+    // The climb's spray wall landed while the form was open. Its uuid is a fact
+    // about the climb's layout, not a wall the climber moved to, so it joins.
+    contextRef.current.context = { ...contextRef.current.context, boardUuid: liveContext.boardUuid };
   }
   contextRef.current.active = active;
   const tickContext = contextRef.current.context;
@@ -194,10 +203,13 @@ export function useTickSaver({
       // that was up when the climber logged it. Only at the angle it is up at: a
       // send picked at another angle in the form still saves, but counts for no
       // queue item, so it never moves the wall or lands in the workout's log.
-      const queueItemUuid = attributeTickToQueueItem(
-        { climbUuid, angle: fields.angle },
-        fields.queueItem ?? getQueueSnapshot?.().currentClimbQueueItem ?? null,
-      );
+      // A climb from another building is never the climb up on this wall.
+      const queueItemUuid = tickContext.joinsSession
+        ? attributeTickToQueueItem(
+            { climbUuid, angle: fields.angle },
+            fields.queueItem ?? getQueueSnapshot?.().currentClimbQueueItem ?? null,
+          )
+        : null;
       // Whether this tick is a go of the workout (a 4x4 rep, a limit try), also
       // decided now. A tick dated more than a minute before it was logged is
       // history (yesterday's send logged with the date picker), by the rest
@@ -408,6 +420,27 @@ export function useHasPriorTickHistory(climbUuid: string, boardName: string, ang
  */
 export function isFirstAscentTick(boardName: string | undefined, baseAscensionistCount: number): boolean {
   return boardName === 'spray' && baseAscensionistCount === 0;
+}
+
+type TickBoardContext = ReturnType<typeof resolveTickBoardContext>;
+
+/**
+ * Whether the live context names a spray wall the snapshot lacked: same board
+ * model, the active wall could display neither (no size or sets), and only the
+ * live one has a uuid. That is a wall that registered after the form opened.
+ */
+function namesSprayWallItLacked(
+  snapshot: TickBoardContext,
+  live: TickBoardContext,
+): live is TickBoardContext & { boardUuid: string } {
+  return (
+    !('boardUuid' in snapshot) &&
+    !('sizeId' in snapshot) &&
+    !('sizeId' in live) &&
+    typeof live.boardUuid === 'string' &&
+    live.boardName === snapshot.boardName &&
+    live.layoutId === snapshot.layoutId
+  );
 }
 
 /**

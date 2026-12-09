@@ -21,8 +21,7 @@ import { classifyClimbBoardCompatibility, formatBoardDisplayName, toBoardName } 
 import type { BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
 import { getLayoutName } from '@boardsesh/board-constants/product-sizes';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
-import { ensureSprayWallLoaded } from '../spray/spray-wall-registry';
-import { authoringAngle } from '../../components/create-climb/spray-climb-rules';
+import { authoringAngle, ensureSprayWallLoaded } from '../spray/spray-wall-registry';
 import {
   getPlaylistRenderBoardTarget,
   resolvePlaylistClimbRenderBoard,

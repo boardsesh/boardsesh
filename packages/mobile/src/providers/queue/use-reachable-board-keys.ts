@@ -29,9 +29,35 @@ import { useGymBoards } from '../../lib/graphql/hooks/use-gym-boards';
  * decides the next swipe target.
  */
 export function useReachableBoardKeys(activeBoard: UserBoard | null | undefined): ReadonlySet<string> {
-  const { data: gymBoards } = useGymBoards(activeBoard?.gymUuid ?? null);
+  return useGymWallKeys(activeBoard).keys;
+}
 
-  return useMemo(() => {
+export type GymWallKeys = {
+  /** The same set `useReachableBoardKeys` returns. */
+  keys: ReadonlySet<string>;
+  /**
+   * Whether `keys` is the gym's whole roster, so a board missing from it is
+   * known to be somewhere else. True at once for a board with no gym. False while
+   * the roster loads, while it is only the stand-in built from the climber's own
+   * boards (offline), and when the server would not list the gym: an answer that
+   * leaves out the active board itself is not the roster of the gym it stands in.
+   */
+  rosterKnown: boolean;
+};
+
+/**
+ * `useReachableBoardKeys`, plus whether the roster behind it is complete. For a
+ * caller that must not treat "not loaded" as "not at this gym": a tick decides
+ * from this whether it belongs to the session, and a wrong "no" is written to
+ * the server for good.
+ */
+export function useGymWallKeys(activeBoard: UserBoard | null | undefined): GymWallKeys {
+  const gymUuid = activeBoard?.gymUuid ?? null;
+  const { data: gymBoards, isPlaceholderData } = useGymBoards(gymUuid);
+  const rosterKnown =
+    gymUuid == null || (!isPlaceholderData && gymBoards?.some((board) => board.uuid === activeBoard?.uuid) === true);
+
+  const keys = useMemo(() => {
     const reachableKeys = new Set<string>();
     if (!gymBoards || !activeBoard) return reachableKeys;
 
@@ -57,4 +83,6 @@ export function useReachableBoardKeys(activeBoard: UserBoard | null | undefined)
     }
     return reachableKeys;
   }, [gymBoards, activeBoard]);
+
+  return useMemo(() => ({ keys, rosterKnown }), [keys, rosterKnown]);
 }
