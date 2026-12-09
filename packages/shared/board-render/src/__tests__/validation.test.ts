@@ -87,8 +87,8 @@ describe('VALID_BOARD_NAMES', () => {
     expect([...VALID_BOARD_NAMES].sort()).toEqual([...STATIC_BOARD_RENDER_NAMES].sort());
   });
 
-  it('rejects Quantum before its static renderer ships', () => {
-    expect(VALID_BOARD_NAMES.has('quantum')).toBe(false);
+  it('accepts Quantum bundled render geometry', () => {
+    expect(VALID_BOARD_NAMES.has('quantum')).toBe(true);
   });
 
   it('rejects unknown boards', () => {
@@ -137,8 +137,8 @@ describe('ogClimbQuerySchema', () => {
     expect(VALID_BOARD_NAMES.has('spray')).toBe(false);
   });
 
-  it('rejects Quantum cards until public climb links ship', () => {
-    expect(ogClimbQuerySchema.safeParse({ ...valid, board_name: 'quantum' }).success).toBe(false);
+  it('accepts Quantum share cards', () => {
+    expect(ogClimbQuerySchema.safeParse({ ...valid, board_name: 'quantum' }).success).toBe(true);
   });
 
   it('accepts a Woods share card', () => {

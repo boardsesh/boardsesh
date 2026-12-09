@@ -16,6 +16,24 @@ const CROPS = {
   s: [372, 24, 1548, 1916],
 } as const satisfies Record<Exclude<QuantumModelName, 'belay'>, ArtworkCrop>;
 
+/** Artwork metadata without loading hold geometry, shared by SSR and native. */
+export function getQuantumArtworkMetadata(layoutId: number, sizeId: number, scaleCanvas = true) {
+  const resolved = getQuantumModelForConfig(layoutId, sizeId);
+  if (!resolved || resolved.key === 'belay') return null;
+  const model = resolved.key;
+  const [left, top, right, bottom] = CROPS[model];
+  const width = right - left;
+  const height = bottom - top;
+  const scale = scaleCanvas ? Math.min(1, 1536 / width, 2304 / height) : 1;
+  return {
+    model,
+    imageFilename: `quantum-${model === 's' ? 's-fitness' : model}.webp`,
+    boardWidth: Math.round(width * scale),
+    boardHeight: Math.round(height * scale),
+    scale,
+  };
+}
+
 /** Set the canvas and every hold centre to cropped artwork pixels. The IDs and
  * source geometry remain the same, including the controller's LED lookup. */
 export function projectQuantumBoardArtwork(
@@ -28,10 +46,8 @@ export function projectQuantumBoardArtwork(
   const { xScale, yScale, xOrigin, yOrigin } = model === 's' ? FITNESS : STANDARD;
   const [left, top, right, bottom] = CROPS[model];
   const cropWidth = right - left;
-  const cropHeight = bottom - top;
-  const canvasScale = scaleCanvas ? Math.min(1, 1536 / cropWidth, 2304 / cropHeight) : 1;
-  const boardWidth = Math.round(cropWidth * canvasScale);
-  const boardHeight = Math.round(cropHeight * canvasScale);
+  const artwork = getQuantumArtworkMetadata(details.layout_id, details.size_id, scaleCanvas)!;
+  const { scale: canvasScale, boardWidth, boardHeight } = artwork;
   const holdXScale = ((details.edge_right - details.edge_left) * xScale) / details.boardWidth;
   const holdYScale = ((details.edge_top - details.edge_bottom) * yScale) / details.boardHeight;
   const holdXOffset = details.edge_left * xScale + xOrigin - left;

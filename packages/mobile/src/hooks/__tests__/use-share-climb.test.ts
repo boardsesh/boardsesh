@@ -111,7 +111,7 @@ describe('useShareClimb', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('does not share a runtime-only Quantum link that legacy www cannot render', async () => {
+  it('shares the released Quantum climb through the normal URL and sheet', async () => {
     const { result } = renderHook(() =>
       useShareClimb({
         climb: climbWithFrames,
@@ -125,8 +125,8 @@ describe('useShareClimb', () => {
     await act(async () => {
       await result.current();
     });
-    expect(shareMock).not.toHaveBeenCalled();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(shareMock).toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/quantum/standard/'), expect.anything());
   });
 
   describe('share-time cache prewarm', () => {

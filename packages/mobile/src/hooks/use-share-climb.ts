@@ -6,6 +6,7 @@ import { shareLink } from '../lib/share-link';
 import { buildReadableClimbViewPath } from '@boardsesh/play-view/readable-url-utils';
 import type { Climb } from '@boardsesh/shared-schema';
 import { supportsPublicClimbLinks } from '@boardsesh/board-config';
+import { isBoardConfigReleased } from '@boardsesh/board-config/visibility';
 import { CLIMB_SHARE_BASE_URL } from '../lib/env';
 import { buildOgImageUrl, prewarmShareCaches } from '../lib/share-prewarm';
 import { buildSprayClimbSharePath, sprayWallVisibility, type SprayWallVisibility } from '../lib/spray/spray-share';
@@ -72,8 +73,13 @@ export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angl
   const { t } = useTranslation('session');
   const { showToast } = useToast();
   return useCallback(async () => {
-    // TODO(#7918): enable public links after the runtime-geometry renderer lands.
-    if (!climb || !supportsPublicClimbLinks(boardName)) return;
+    if (
+      !climb ||
+      climb.is_draft === true ||
+      !supportsPublicClimbLinks(boardName) ||
+      !isBoardConfigReleased(boardName, { layoutId, sizeId, setIds: setIds.split(',').map(Number) })
+    )
+      return;
     const { path, sprayVisibility } = resolveShareTarget(climb, { boardName, layoutId, sizeId, setIds, angle });
 
     if (!path) {

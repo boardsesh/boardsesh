@@ -14,7 +14,6 @@ export function getBoardDetailsForPlaylist(
   boardType: string,
   layoutId: number | null | undefined,
 ): BoardDetails | null {
-  if (boardType === 'quantum') return null;
   const imageDetails = getBoardImageDetailsForPlaylist(boardType, layoutId);
   if (!imageDetails) return null;
   try {

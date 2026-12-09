@@ -39,11 +39,17 @@ const moonConfigs = Object.entries(MOONBOARD_LAYOUTS).map(([key, layout]) => ({
   size_id: 99,
   set_ids: MOONBOARD_SETS[key as MoonBoardLayoutKey].map((set) => set.id),
 }));
+const quantumConfigs = [9201, 9202, 9203, 9204].map((size_id) => ({
+  board_name: 'quantum',
+  layout_id: size_id === 9204 ? 9104 : 9101,
+  size_id,
+  set_ids: [1],
+}));
 const woodsConfigs = [1, 2].map((size_id) => ({ board_name: 'woods', layout_id: 99, size_id, set_ids: [99] }));
 
 describe('geometry-free board presentation metadata', () => {
   it('matches full catalog metadata and image/URL behavior for every configuration', () => {
-    for (const params of [...configs, ...moonConfigs, ...woodsConfigs]) {
+    for (const params of [...configs, ...moonConfigs, ...woodsConfigs, ...quantumConfigs]) {
       const full = getBoardDetailsForBoard(params);
       const projected = toBoardImageDetails(full);
       const direct = getBoardImageDetailsForBoard(params);

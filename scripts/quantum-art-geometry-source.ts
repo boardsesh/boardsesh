@@ -15,7 +15,7 @@ import type { BoardRenderDetails } from '../packages/shared/board-render/src/typ
 /** Offline tracing/census catalogue includes flagged Quantum without opening server routes. */
 export function listArtGeometryEntries(): CatalogueEntry[] {
   return [
-    ...listCatalogueEntries(),
+    ...listCatalogueEntries().filter((entry) => entry.boardName !== 'quantum'),
     ...QUANTUM_RELEASED_MODELS.map((model) => ({
       boardName: 'quantum' as const,
       layoutId: QUANTUM_MODELS[model].layoutId,

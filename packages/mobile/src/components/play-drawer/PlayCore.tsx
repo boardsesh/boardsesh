@@ -1927,7 +1927,6 @@ export function PlayCore({
     source: 'play_drawer',
     analyticsContext: actionsAnalytics,
   });
-  // TODO(#7918): enable public links once runtime board geometry renders on www.
   const canShareDisplayedClimb = !displayedClimbIsDraft && supportsPublicClimbLinks(boardName);
 
   // A draft is visible to its setter alone: a share link opens nowhere for

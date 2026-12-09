@@ -16,6 +16,9 @@ import {
   type SetIdList,
 } from '@boardsesh/board-config';
 import type { BoardRenderDetails, RenderableHold } from './types';
+import { getQuantumBundledGeometry } from '@boardsesh/board-constants/quantum';
+import { getBoardImageDetailsForBoard } from '@boardsesh/board-config/image-metadata';
+import { getQuantumBoardDetails, projectQuantumBoardArtwork } from '@boardsesh/board-config';
 
 /** Tuple stored per hold in the generated placement tables. */
 type HoldTuple = [number, number | null, number, number];
@@ -126,7 +129,24 @@ export function getBoardDetailsForBoard(params: {
     return getWoodsBoardDetails({ size_id: params.size_id });
   }
   if (params.board_name === 'quantum') {
-    throw new Error('Quantum geometry is runtime catalogue data and is not available to the static renderer.');
+    const metadata = getBoardImageDetailsForBoard(params);
+    const geometry = getQuantumBundledGeometry(params.layout_id, params.size_id);
+    if (!geometry) throw new Error('Quantum geometry is unavailable for this board configuration');
+    const details = getQuantumBoardDetails({
+      ...geometry,
+      placements: geometry.placements.map((placement) => ({
+        id: placement.placementId,
+        x: placement.x,
+        y: placement.y,
+      })),
+    });
+    if (!details) throw new Error('Quantum geometry is invalid for this board configuration');
+    return {
+      ...projectQuantumBoardArtwork(details),
+      ...metadata,
+      set_names: metadata.set_names ?? [],
+      images_to_holds: Object.fromEntries(metadata.backgroundImagePaths.map((imagePath) => [imagePath, []])),
+    };
   }
   return getBoardDetails(params as BoardDetailsParams);
 }

@@ -17,6 +17,8 @@ import {
   type MoonBoardLayoutKey,
 } from './moonboard-metadata';
 import { WOODS_GEOMETRY, WOODS_LAYOUTS, WOODS_SETS, WOODS_SIZES, woodsSizeIdToDimension } from './woods-metadata';
+import { QUANTUM_SET_ID, QUANTUM_PRODUCT_SIZES } from '@boardsesh/board-constants/quantum';
+import { getQuantumArtworkMetadata } from './quantum-art-projection';
 
 /** Presentation metadata for raster board art and canonical links, without hold geometry. */
 export type BoardImageDetails = {
@@ -44,6 +46,27 @@ export type BoardImageDetailsParams = {
 /** Compute image metadata directly; never loads or computes per-hold placements. */
 export function getBoardImageDetailsForBoard(params: BoardImageDetailsParams): BoardImageDetails {
   const { board_name, layout_id, size_id, set_ids } = params;
+  if (board_name === 'quantum') {
+    const artwork = getQuantumArtworkMetadata(layout_id, size_id);
+    if (!artwork || set_ids.length !== 1 || set_ids[0] !== QUANTUM_SET_ID) {
+      throw new Error('Quantum artwork is unavailable for this board configuration');
+    }
+    const size = QUANTUM_PRODUCT_SIZES[size_id]!;
+    return {
+      board_name,
+      layout_id,
+      size_id,
+      set_ids,
+      layout_name: getLayout(board_name, layout_id)?.name,
+      size_name: size.name,
+      size_description: size.description,
+      set_names: ['Default'],
+      boardWidth: artwork.boardWidth,
+      boardHeight: artwork.boardHeight,
+      backgroundImagePaths: [artwork.imageFilename],
+      supportsMirroring: false,
+    };
+  }
   if (board_name === 'moonboard') {
     const layoutEntry = getLayoutById(layout_id);
     if (!layoutEntry) throw new Error(`MoonBoard layout not found: ${layout_id}`);

@@ -27,6 +27,7 @@ import {
 import { type MoonBoardLayoutKey, MOONBOARD_LAYOUTS, MOONBOARD_SETS, MOONBOARD_SIZE } from './moonboard-config';
 import { WOODS_LAYOUTS, WOODS_SETS, WOODS_SIZES } from './woods-config';
 import { parseBoardAngleSegment, supportsStaticBoardRender, toBoardName } from '@boardsesh/board-config';
+import { isBoardConfigReleased } from '@boardsesh/board-config/visibility';
 
 // Helper to parse MoonBoard size slug (always returns the single size)
 function getMoonBoardSizeBySlug(): { id: number; name: string } {
@@ -259,6 +260,10 @@ export async function parseBoardRouteParamsWithSlugs<T extends BoardRouteParamet
     } else {
       return notFound();
     }
+  }
+
+  if (!isBoardConfigReleased(board_name, { layoutId: parsedLayoutId, sizeId: parsedSizeId, setIds: parsedSetIds })) {
+    return notFound();
   }
 
   const parsedParams = {
