@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vite-plus/test';
-import { readFileSync } from 'node:fs';
+import { consolidationSchema } from '../../../__tests__/schema-sql';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { sql } from 'drizzle-orm';
@@ -18,10 +18,6 @@ const databaseName = getWorkerDatabaseName('bs_consolidation_ticks');
 let admin: postgres.Sql;
 let client: postgres.Sql;
 let created = false;
-const migration = readFileSync(
-  new URL('../../../../../db/drizzle/0368_account_consolidation.sql', import.meta.url),
-  'utf8',
-).replaceAll('--> statement-breakpoint', '');
 function context(
   canonicalOverrides: Partial<ConsolidationTick> = {},
   sourceOverrides: Partial<ConsolidationTick> = {},
@@ -84,7 +80,7 @@ describe('explicit consolidation tick transaction', () => {
    CREATE TABLE session_workouts(tick_map jsonb);
    CREATE TABLE content_privacy(entity_type text,entity_id text,owner_id text,audience text,public_consent_revision integer,updated_at timestamp,PRIMARY KEY(entity_type,entity_id));
    CREATE TABLE comments(entity_type text,entity_id text);CREATE TABLE votes(entity_type text,entity_id text);CREATE TABLE vote_counts(entity_type text,entity_id text);CREATE TABLE feed_items(entity_type text,entity_id text);CREATE TABLE notifications(entity_type text,entity_id text);`);
-    await client.unsafe(migration);
+    await client.unsafe(consolidationSchema);
   });
   afterAll(async () => {
     await client?.end({ timeout: 1 });

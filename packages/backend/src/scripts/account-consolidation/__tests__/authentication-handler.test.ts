@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { readFileSync } from 'node:fs';
+import { consolidationSchema } from '../../../__tests__/schema-sql';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { getWorkerDatabaseName } from '../../../__tests__/worker-db';
@@ -15,10 +15,6 @@ const adminUrl = (process.env.DATABASE_URL || 'postgresql://postgres:postgres@lo
 let admin: postgres.Sql;
 let client: postgres.Sql;
 let created = false;
-const migration = readFileSync(
-  new URL('../../../../../db/drizzle/0368_account_consolidation.sql', import.meta.url),
-  'utf8',
-).replaceAll('--> statement-breakpoint', '');
 const context: ConsolidationContext = {
   batchId: 'batch',
   mergeId: 'merge',
@@ -49,7 +45,7 @@ describe('fresh-signin consolidation authentication finalization', () => {
     client = postgres(adminUrl.replace(/\/[^/]+$/, `/${databaseName}`), { max: 2, onnotice: () => {} });
     await client.unsafe(`CREATE TABLE users(id text PRIMARY KEY,name text,email text NOT NULL DEFAULT 'synthetic@example.test',"emailVerified" timestamp,image text,created_at timestamp NOT NULL DEFAULT now(),updated_at timestamp NOT NULL DEFAULT now()); CREATE TABLE auth_subject_cutoffs(user_id text PRIMARY KEY,generation integer NOT NULL,native_generation integer NOT NULL,revoked_through timestamp NOT NULL,deleted_at timestamp,last_operation_id text NOT NULL);
     CREATE TABLE auth_session_denials(session_id text PRIMARY KEY,user_id text NOT NULL,denied_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz NOT NULL); CREATE TABLE mobile_refresh_tokens(id text PRIMARY KEY,user_id text NOT NULL REFERENCES users(id),token_hash text NOT NULL UNIQUE,expires_at timestamp NOT NULL,created_at timestamp NOT NULL DEFAULT now(),revoked_at timestamp,subject_generation integer,native_generation integer,authenticated_at timestamptz,session_id text);`);
-    await client.unsafe(migration);
+    await client.unsafe(consolidationSchema);
     await client.unsafe(`CREATE TABLE notification_devices(installation_id text PRIMARY KEY,user_id text REFERENCES users(id),active boolean,updated_at timestamp);
     CREATE TABLE accounts("userId" text REFERENCES users(id),type text,provider text,"providerAccountId" text,PRIMARY KEY(provider,"providerAccountId"));
     CREATE TABLE user_credentials(user_id text PRIMARY KEY REFERENCES users(id),password_hash text,created_at timestamp DEFAULT now(),updated_at timestamp DEFAULT now());

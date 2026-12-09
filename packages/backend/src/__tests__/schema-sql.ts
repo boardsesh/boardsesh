@@ -418,7 +418,7 @@ const sprayExposureSchema = readFileSync(
   new URL('../../../db/drizzle/0344_observe_spray_inventory.sql', import.meta.url),
   'utf8',
 );
-const consolidationSchema = readFileSync(
+export const consolidationSchema = readFileSync(
   new URL('../../../db/drizzle/0369_account_consolidation.sql', import.meta.url),
   'utf8',
 );
