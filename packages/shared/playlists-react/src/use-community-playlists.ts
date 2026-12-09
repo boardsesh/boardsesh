@@ -19,6 +19,12 @@ export type UseCommunityPlaylistsOptions = {
   pageSize?: number;
   /** Whether requests should run. Defaults to true. */
   enabled?: boolean;
+  /**
+   * The query to send instead of `DISCOVER_PLAYLISTS`: the same variables and
+   * the same `discoverPlaylists` result, with more fields selected (the mobile
+   * hub asks for cover climbs). Web passes none. Changing it resets to page 0.
+   */
+  document?: string;
   /** Override the adapter's `executeGraphQL` (used in tests). */
   executeGraphQL?: ExecutePlaylistsGraphQL;
 };
@@ -76,6 +82,7 @@ export function useCommunityPlaylists({
   input,
   pageSize = 20,
   enabled = true,
+  document = DISCOVER_PLAYLISTS,
   executeGraphQL: executeGraphQLOverride,
 }: UseCommunityPlaylistsOptions): UseCommunityPlaylistsResult {
   const adapter = usePlaylistsAdapter();
@@ -121,7 +128,7 @@ export function useCommunityPlaylists({
 
       try {
         const response = await executeGraphQL<DiscoverPlaylistsQueryResponse, { input: DiscoverPlaylistsInput }>(
-          DISCOVER_PLAYLISTS,
+          document,
           { input: { ...stableInput, page, pageSize } },
         );
         if (activeFetchIdRef.current !== fetchId) return;
@@ -154,7 +161,7 @@ export function useCommunityPlaylists({
         }
       }
     },
-    [enabled, executeGraphQL, pageSize, stableInput],
+    [document, enabled, executeGraphQL, pageSize, stableInput],
   );
 
   const resetState = useCallback(() => {

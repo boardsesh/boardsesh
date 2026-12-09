@@ -34,6 +34,7 @@ type PlaylistItem = {
   layoutId?: number | null;
   primaryLayoutId?: number | null;
   gradeSummary?: { gradedClimbCount: number; p10Difficulty: number; p90Difficulty: number } | null;
+  coverClimbs?: { uuid: string; frames: string; layoutId: number; compatibleSizeIds?: number[] | null }[];
 };
 
 type SmartCountItem = {
@@ -155,7 +156,7 @@ const chromeState = vi.hoisted(() => ({
   variant: undefined as 'material' | 'liquidGlass' | undefined,
   metrics: { scrollBottomPadding: 0, fixedFooterBottom: 0, floatingControlBottom: 0 },
 }));
-type CommunityOptions = { input: Record<string, unknown>; enabled?: boolean; pageSize?: number };
+type CommunityOptions = { input: Record<string, unknown>; enabled?: boolean; pageSize?: number; document?: string };
 const communityOptions = vi.hoisted(() => [] as CommunityOptions[]);
 type UserPlaylistsOptions = {
   token: string | null;
@@ -163,6 +164,7 @@ type UserPlaylistsOptions = {
   boardType?: string;
   layoutId?: number;
   pageSize?: number;
+  document?: string;
 };
 const userPlaylistsOptions = vi.hoisted(() => [] as UserPlaylistsOptions[]);
 const ownedCountOptions = vi.hoisted(() => [] as UserPlaylistsOptions[]);
@@ -263,6 +265,29 @@ vi.mock('expo-router', () => ({
   },
 }));
 vi.mock('../../../../src/lib/connectivity/use-connectivity', () => ({ useConnectivity: () => connectivityState }));
+// The cover board rule has its own tests; here, a climb draws on the climber's
+// board when there is one, else at a made-up size 0 on its own layout.
+vi.mock('../../../../src/lib/playlists/playlist-cover-board', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../src/lib/playlists/playlist-cover-board')>();
+  return {
+    ...actual,
+    resolvePlaylistCoverRender: (
+      boardType: string,
+      climb: { uuid: string; frames: string; layoutId: number } | null | undefined,
+      board: { boardName: string; layoutId: number; sizeId: number; setIds: string } | null,
+    ) =>
+      climb
+        ? {
+            climbUuid: climb.uuid,
+            frames: climb.frames,
+            boardName: board?.boardName ?? boardType,
+            layoutId: board?.layoutId ?? climb.layoutId,
+            sizeId: board?.sizeId ?? 0,
+            setIds: board?.setIds ?? '',
+          }
+        : null,
+  };
+});
 vi.mock('../../../../src/components/OfflineStateView', () => ({
   OfflineStateView: () => createElement('div', { 'data-offline-state': true }),
 }));
@@ -473,12 +498,22 @@ type CardMockProps = {
   mutedGrade?: string | null;
   mutedDetail?: string | null;
   boardType?: string;
+  coverClimbUuid?: string;
+  coverBoardName?: string;
+  coverLayoutId?: number;
+  coverSizeId?: number;
   onOpen: (key: string) => void;
 };
+/** A cover's climb and the board it draws on, `''` for the colour cover. */
+const coverAttribute = (props: Omit<CardMockProps, 'name' | 'onOpen'>) =>
+  props.coverClimbUuid
+    ? `${props.coverClimbUuid}@${props.coverBoardName}:${props.coverLayoutId}:${props.coverSizeId}`
+    : '';
 const cardAttributes = (props: CardMockProps) => ({
   'data-card': props.name,
   'data-size': props.size,
   'data-muted': [props.mutedGrade, props.mutedDetail].filter(Boolean).join(' · '),
+  'data-cover': coverAttribute(props),
 });
 vi.mock('../../../../src/components/playlist/DiscoverPlaylistCard', () => ({
   DiscoverPlaylistCard: (props: CardMockProps & { uuid: string }) =>
@@ -501,10 +536,17 @@ vi.mock('../../../../src/components/playlist/DiscoverPlaylistCard', () => ({
         props.name,
       ),
     ),
-  DiscoverPlaylistQuickTile: (props: { uuid: string; title: string; onOpen: (uuid: string) => void }) =>
+  DiscoverPlaylistQuickTile: (
+    props: Omit<CardMockProps, 'name' | 'onOpen'> & { uuid: string; title: string; onOpen: (uuid: string) => void },
+  ) =>
     createElement(
       'button',
-      { 'data-tile': props.uuid, 'aria-label': `tile-${props.title}`, onClick: () => props.onOpen(props.uuid) },
+      {
+        'data-tile': props.uuid,
+        'data-cover': coverAttribute(props),
+        'aria-label': `tile-${props.title}`,
+        onClick: () => props.onOpen(props.uuid),
+      },
       props.title,
     ),
   DiscoverSmartQuickTile: (props: { smartType: string; title: string; onOpen: (type: string) => void }) =>
@@ -534,13 +576,13 @@ vi.mock('../../../../src/components/playlist/DiscoverHeroSection', () => ({
     playlist,
     title,
     muted,
-    board,
+    covers,
     onOpen,
   }: {
     playlist: { uuid: string };
     title: string;
     muted: { grade: string | null; detail: string | null };
-    board: { boardType: string; layoutId: number; sizeId: number } | null;
+    covers: { climbUuid: string; boardName: string; layoutId: number; sizeId: number }[];
     onOpen: (uuid: string) => void;
   }) =>
     createElement(
@@ -548,7 +590,9 @@ vi.mock('../../../../src/components/playlist/DiscoverHeroSection', () => ({
       {
         'data-hero': playlist.uuid,
         'data-muted': [muted.grade, muted.detail].filter(Boolean).join(' · '),
-        'data-board': board ? `${board.boardType}:${board.layoutId}:${board.sizeId}` : '',
+        'data-covers': covers
+          .map((cover) => `${cover.climbUuid}@${cover.boardName}:${cover.layoutId}:${cover.sizeId}`)
+          .join(','),
       },
       createElement('button', { 'aria-label': 'open-hero', onClick: () => onOpen(playlist.uuid) }, title),
     ),
@@ -657,6 +701,12 @@ vi.mock('../../../../src/components/chrome', () => ({
 }));
 
 import DiscoverLibrary from '../index';
+import {
+  DISCOVER_MIXES_WITH_COVERS,
+  DISCOVER_PLAYLISTS_WITH_COVER,
+  GET_LIBRARY_PLAYLISTS_WITH_COVER,
+  GET_OWN_PLAYLISTS_WITH_COVER,
+} from '../../../../src/lib/graphql/operations';
 import { View } from 'react-native';
 import { Text } from '../../../../src/components/Text';
 
@@ -867,6 +917,33 @@ describe('DiscoverLibrary layout (#8387, Hub B)', () => {
     expect(container.querySelector('[data-scope="layout"]')).not.toBeNull();
   });
 
+  it('asks every shelf and the grid for cover climbs through the app’s own documents', () => {
+    renderHub();
+    // Web shares the default documents, so the app names its own.
+    expect(popularInput()?.document).toBe(DISCOVER_PLAYLISTS_WITH_COVER);
+    expect(madeOptions()?.document).toBe(DISCOVER_MIXES_WITH_COVERS);
+    expect(communityOptions.every((options) => options.document !== undefined)).toBe(true);
+    expect(savedOptions.at(-1)?.document).toBe(GET_LIBRARY_PLAYLISTS_WITH_COVER);
+    expect(userPlaylistsOptions.at(-1)?.document).toBe(GET_OWN_PLAYLISTS_WITH_COVER);
+    // The ladder only counts lists: no covers.
+    expect(ownedCountOptions.at(-1)?.document).toBeUndefined();
+  });
+
+  it('hands each card and tile its first climb on the climber’s board, and none to a list without one', () => {
+    const cover = (uuid: string) => [{ uuid, frames: 'p1r12', layoutId: 1 }];
+    popularHook.playlists = [community('popular-1', { coverClimbs: cover('popular-climb') }), community('bare')];
+    savedHook.playlists = [{ uuid: 'saved-1', name: 'Saved one', climbCount: 12, coverClimbs: cover('saved-climb') }];
+    const { container } = renderHub();
+    const popular = container.querySelector('[data-scroll-section="library.sections.popular"]');
+    expect(popular?.querySelector('[data-card="popular-1"]')?.getAttribute('data-cover')).toBe(
+      'popular-climb@kilter:1:10',
+    );
+    expect(popular?.querySelector('[data-card="bare"]')?.getAttribute('data-cover')).toBe('');
+    expect(container.querySelector('[data-tile="saved-1"]')?.getAttribute('data-cover')).toBe(
+      'saved-climb@kilter:1:10',
+    );
+  });
+
   it('draws grid, pick, More from Boardsesh, Popular, Setters, New, then Following', () => {
     const { container } = renderHub();
     expect(sectionOrder(container)).toEqual([
@@ -1068,13 +1145,18 @@ describe('DiscoverLibrary Made by Boardsesh pick', () => {
       made('crowd-45', 'Crowd Favorites · Kilter Original 12 x 12 @ 45°'),
       made('crowd-40', 'Crowd Favorites · Kilter Original 12 x 12 @ 40°', { gradeSummary: GRADE_SUMMARY }),
     ];
+    madeHook.playlists[2].coverClimbs = ['one', 'two', 'three', 'four'].map((uuid) => ({
+      uuid,
+      frames: 'p1r12',
+      layoutId: 1,
+    }));
     const { container, getByLabelText } = renderHub();
     const hero = container.querySelector('[data-hero]');
     expect(hero?.getAttribute('data-hero')).toBe('crowd-40');
     expect(hero?.textContent).toBe('Crowd Favorites');
     expect(hero?.getAttribute('data-muted')).toMatch(/· 40°$/);
-    // The art draws the climber's own board when the list is for it.
-    expect(hero?.getAttribute('data-board')).toBe('kilter:1:10');
+    // The art draws its first three climbs, on the climber's board.
+    expect(hero?.getAttribute('data-covers')).toBe('one@kilter:1:10,two@kilter:1:10,three@kilter:1:10');
     fireEvent.click(getByLabelText('open-hero'));
     expect(router.push).toHaveBeenLastCalledWith('/(tabs)/discover/crowd-40');
     // The pick never repeats on the shelf after it, and the 45° copy of it stays off:

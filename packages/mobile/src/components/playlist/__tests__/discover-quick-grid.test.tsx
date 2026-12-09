@@ -28,7 +28,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 4: 16 }, cardCorners: {} }));
 vi.mock('../../ShelfHeader', () => ({ SHELF_SECTION_GAP: 28 }));
-vi.mock('../PlaylistCover', () => ({ PlaylistCover: () => null }));
+vi.mock('../PlaylistCoverArt', () => ({ PlaylistCoverArt: () => null }));
 import { DiscoverQuickGrid, PlaylistQuickTile, type DiscoverQuickGridTile } from '../DiscoverQuickGrid';
 
 const TITLES = ['aerobic hw', 'Try Hard', 'my hw circuit', 'warm ups', 'Lieblingsrouten', 'Liked Climbs'];

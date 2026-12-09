@@ -32,6 +32,7 @@ import type {
   DeleteHoldOutlineOverrideInput,
 } from '@boardsesh/shared-schema';
 import { BOARD_FIELDS } from '@boardsesh/graphql/operations/boards';
+import { PLAYLIST_FIELDS } from '@boardsesh/graphql/operations/playlists';
 import type { ClimbQueueItem } from '@boardsesh/queue';
 import type { SessionWorkoutPlan } from '@boardsesh/workout-summary';
 import type { SubscriptionQueueItem } from '../queue-conversion';
@@ -2047,3 +2048,125 @@ export type RequestProviderSyncMutationVariables = {
 export type RequestProviderSyncMutationResponse = {
   requestProviderSync: { runId: string; status: string; coalesced: boolean };
 };
+
+// ============================================
+// Discover playlist covers (mobile only)
+// ============================================
+//
+// The hub draws each playlist's first climb (the pick, its first three) beside
+// a colour spine. Web keeps DISCOVER_PLAYLISTS and the library documents as
+// they are; these copies add `coverClimbs` and go through the same hooks'
+// `document` option. Each returns exactly what its original returns, plus the
+// covers, so the hooks and the offline readers handle them unchanged.
+
+/** What a cover needs to draw one climb: its holds and the layout and sizes it fits. */
+const PLAYLIST_COVER_CLIMB_FIELDS = `
+  uuid
+  frames
+  layoutId
+  compatibleSizeIds
+`;
+
+/** DISCOVER_PLAYLISTS' row, as `@boardsesh/graphql` selects it. */
+const DISCOVER_PLAYLIST_ROW_FIELDS = `
+  id
+  uuid
+  boardType
+  layoutId
+  name
+  description
+  color
+  icon
+  createdAt
+  updatedAt
+  climbCount
+  creatorId
+  creatorName
+  primaryLayoutId
+  isGeneratedRecommendation
+  gradeSummary {
+    gradedClimbCount
+    p10Difficulty
+    p90Difficulty
+  }
+`;
+
+/** A Discover shelf's page with each list's first climb (Popular, New, Following, New benchmarks). */
+export const DISCOVER_PLAYLISTS_WITH_COVER = gql`
+  query DiscoverPlaylistsWithCover($input: DiscoverPlaylistsInput!) {
+    discoverPlaylists(input: $input) {
+      playlists {
+        ${DISCOVER_PLAYLIST_ROW_FIELDS}
+        coverClimbs(limit: 1) {
+          ${PLAYLIST_COVER_CLIMB_FIELDS}
+        }
+      }
+      totalCount
+      hasMore
+    }
+  }
+`;
+
+/** Made by Boardsesh with each list's first three climbs: the pick draws all three. */
+export const DISCOVER_MIXES_WITH_COVERS = gql`
+  query DiscoverMixesWithCovers($input: DiscoverPlaylistsInput!) {
+    discoverPlaylists(input: $input) {
+      playlists {
+        ${DISCOVER_PLAYLIST_ROW_FIELDS}
+        coverClimbs(limit: 3) {
+          ${PLAYLIST_COVER_CLIMB_FIELDS}
+        }
+      }
+      totalCount
+      hasMore
+    }
+  }
+`;
+
+/**
+ * How many climbs a quick-grid tile's cover asks for. The offline reader that
+ * answers the two documents below fills the same number.
+ */
+export const QUICK_GRID_COVER_CLIMBS = 1;
+
+/** GET_ALL_USER_PLAYLISTS (your own lists, for the quick grid) with each list's first climb. */
+export const GET_OWN_PLAYLISTS_WITH_COVER = gql`
+  ${PLAYLIST_FIELDS}
+  query GetOwnPlaylistsWithCover($input: GetAllUserPlaylistsInput!) {
+    allUserPlaylists(input: $input) {
+      playlists {
+        ...PlaylistFields
+        coverClimbs(limit: ${QUICK_GRID_COVER_CLIMBS}) {
+          ${PLAYLIST_COVER_CLIMB_FIELDS}
+        }
+      }
+      totalCount
+      hasMore
+    }
+  }
+`;
+
+/** GET_LIBRARY_PLAYLISTS (the saved lists on the quick grid) with each list's first climb. */
+export const GET_LIBRARY_PLAYLISTS_WITH_COVER = gql`
+  ${PLAYLIST_FIELDS}
+  query GetLibraryPlaylistsWithCover($input: GetAllUserPlaylistsInput!) {
+    allUserPlaylists(input: $input) {
+      playlists {
+        ...PlaylistFields
+        creator {
+          userId
+          displayName
+          avatarUrl
+        }
+        primaryLayoutId
+        layoutName
+        coverClimbs(limit: ${QUICK_GRID_COVER_CLIMBS}) {
+          ${PLAYLIST_COVER_CLIMB_FIELDS}
+        }
+      }
+      totalCount
+      hasMore
+      otherBoardsCount
+    }
+  }
+`;

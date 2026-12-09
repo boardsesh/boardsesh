@@ -339,8 +339,9 @@ vi.mock('../../../../src/components/playlist/PlaylistAddToQueueRow', () => ({
     }),
 }));
 
-vi.mock('../../../../src/components/playlist/PlaylistBoardBackdrop', () => ({
-  PlaylistBoardBackdrop: ({ boardType }: { boardType: string }) => createElement('div', { 'data-backdrop': boardType }),
+// The header cover draws a native climb render; this file is about the list.
+vi.mock('../../../../src/components/playlist/PlaylistDetailCover', () => ({
+  PlaylistDetailCover: () => createElement('div', { 'data-detail-cover': 'true' }),
 }));
 
 // Edit-mode helpers pull in react-native-gesture-handler / reanimated worklets
@@ -358,7 +359,7 @@ vi.mock('../../../../src/components/playlist/PlaylistEditClimbRow', () => ({
   },
 }));
 
-// Use real playlist-gradient and playlist-colors (pure TS, no RN imports).
+// Use the real cover colours (`@boardsesh/playlist-covers`, pure TS).
 
 // ── Subject ───────────────────────────────────────────────────────────────────
 import {

@@ -193,6 +193,22 @@ describe('useNativeClimbRender reacts to the spray registry', () => {
     await waitFor(() => expect(loader).toHaveBeenCalledWith(LAYOUT_ID));
   });
 
+  // A playlist cover draws a wall only while the phone has it, and is no reason
+  // to fetch a climber's wall.
+  it('asks nothing of the loader when the surface opts out', async () => {
+    const loader = vi.fn(async () => {});
+    setSprayWallLoader(loader);
+
+    const { rerender } = renderHook(({ loadSprayWall }) => useNativeClimbRender({ ...SPRAY_BOARD, loadSprayWall }), {
+      initialProps: { loadSprayWall: false },
+    });
+    expect(loader).not.toHaveBeenCalled();
+
+    // The same wall on a surface that may ask: the ask goes through.
+    rerender({ loadSprayWall: true });
+    await waitFor(() => expect(loader).toHaveBeenCalledWith(LAYOUT_ID));
+  });
+
   it('asks nothing of the loader for a catalogue board', async () => {
     const loader = vi.fn(async () => {});
     setSprayWallLoader(loader);

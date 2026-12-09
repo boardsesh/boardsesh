@@ -10,6 +10,8 @@ import type { GetPlaylistClimbsInput } from '@boardsesh/graphql/operations/playl
 import {
   canServePlaylistClimbsLocal,
   getAllUserPlaylistsLocal,
+  getAllUserPlaylistsWithCoversLocal,
+  LOCAL_COVER_CLIMBS_WALK_CAP,
   getUserPlaylistsLocal,
   getPlaylistLocal,
   getPlaylistsForClimbLocal,
@@ -712,5 +714,115 @@ describe('local playlist view parity', () => {
       playlistSetters: [{ username: 'A_lex', climbCount: 1 }],
     });
     expect(await getPlaylistSettersLocal(db, { smartType: 'LIKED_CLIMBS' }, 'owner')).toBeNull();
+  });
+});
+
+describe('local playlist covers (Discover quick grid offline)', () => {
+  const covers = async (limit = 1, input: Parameters<typeof getAllUserPlaylistsWithCoversLocal>[1] = {}) =>
+    Object.fromEntries(
+      ((await getAllUserPlaylistsWithCoversLocal(db, input, 'owner', limit))?.allUserPlaylists.playlists ?? []).map(
+        (entry) => [entry.uuid, entry.coverClimbs?.map((cover) => cover.uuid)],
+      ),
+    );
+
+  beforeEach(async () => playlist());
+
+  it('draws each list from its first climbs by position, and keeps the library page as it was', async () => {
+    await climb({ uuid: 'third', frames: 'p3r14', sizes: [5, 6] });
+    await climb({ uuid: 'first', frames: 'p1r12' });
+    await climb({ uuid: 'second', frames: 'p2r13' });
+    await member('third', 2);
+    await member('first', 0);
+    await member('second', 1);
+
+    const response = await getAllUserPlaylistsWithCoversLocal(db, {}, 'owner', 1);
+    expect(response?.allUserPlaylists).toMatchObject({ totalCount: 1, hasMore: false });
+    expect(response?.allUserPlaylists.playlists[0]).toMatchObject({
+      uuid: 'playlist',
+      climbCount: 3,
+      coverClimbs: [{ uuid: 'first', frames: 'p1r12', layoutId: 1, compatibleSizeIds: [5] }],
+    });
+    expect(await covers(3)).toEqual({ playlist: ['first', 'second', 'third'] });
+    // At most three, however many are asked for.
+    expect(await covers(9)).toEqual({ playlist: ['first', 'second', 'third'] });
+  });
+
+  it('breaks a position tie by when the climb was added, then by uuid', async () => {
+    await climb({ uuid: 'b-late' });
+    await climb({ uuid: 'a-early' });
+    await climb({ uuid: 'c-same-time' });
+    await member('b-late', 0, { addedAt: '2026-10-02T00:00:00Z' });
+    await member('a-early', 0, { addedAt: '2026-10-01T00:00:00Z' });
+    await member('c-same-time', 0, { addedAt: '2026-10-02T00:00:00Z' });
+    expect(await covers(3)).toEqual({ playlist: ['a-early', 'b-late', 'c-same-time'] });
+  });
+
+  it('skips what a cover never draws, and the next climb takes its place', async () => {
+    const skipped: ClimbFixture[] = [
+      // Every draft, the owner's own included: the server's cover skips them too.
+      { uuid: 'own-draft', isDraft: 1, isListed: 0, userId: 'owner' },
+      { uuid: 'unlisted', isListed: 0 },
+      { uuid: 'hidden', isHidden: 1 },
+      { uuid: 'no-holds', frames: '' },
+      { uuid: 'other-board', boardType: 'tension' },
+    ];
+    for (const [position, fixture] of skipped.entries()) {
+      await climb(fixture);
+      await member(fixture.uuid, position);
+    }
+    // In the playlist, but its board is not on the phone.
+    await member('not-downloaded', skipped.length);
+    await climb({ uuid: 'drawn' });
+    await member('drawn', skipped.length + 1);
+    expect(await covers(1)).toEqual({ playlist: ['drawn'] });
+  });
+
+  it('skips the owner’s own draft in first place offline, as the server does online', async () => {
+    // Listed or not: the draft flag alone keeps a climb off a cover.
+    await climb({ uuid: 'own-draft-first', isDraft: 1, isListed: 1, userId: 'owner' });
+    await climb({ uuid: 'published-second' });
+    await member('own-draft-first', 0);
+    await member('published-second', 1);
+    expect(await covers(1)).toEqual({ playlist: ['published-second'] });
+    expect(await covers(3)).toEqual({ playlist: ['published-second'] });
+  });
+
+  it('leaves out a retired Quantum route', async () => {
+    await playlist('quantum-list', { boardType: 'quantum', layoutId: 9101 });
+    await db.runAsync(
+      `INSERT INTO board_climbs (uuid, board_type, layout_id, frames, is_draft, is_listed, is_hidden, is_boardsesh_authored)
+       VALUES ('retired-quantum', 'quantum', 9101, 'p1r12', 0, 0, 1, 0)`,
+    );
+    await climb({ uuid: 'live-quantum', boardType: 'quantum', layoutId: 9101 });
+    await member('retired-quantum', 0, { playlistId: 'quantum-list' });
+    await member('live-quantum', 1, { playlistId: 'quantum-list' });
+    expect((await covers(3))['quantum-list']).toEqual(['live-quantum']);
+  });
+
+  it('gives up after the walk cap, as the server does, so the list keeps its colour', async () => {
+    for (let position = 0; position < LOCAL_COVER_CLIMBS_WALK_CAP; position += 1) {
+      await climb({ uuid: `draft-${position}`, isDraft: 1, isListed: 0 });
+      await member(`draft-${position}`, position);
+    }
+    await climb({ uuid: 'too-far' });
+    await member('too-far', LOCAL_COVER_CLIMBS_WALK_CAP);
+    expect(await covers(1)).toEqual({ playlist: [] });
+  });
+
+  it('keeps each list to its own climbs and answers an empty list with no covers', async () => {
+    await playlist('empty', { updatedAt: '2026-09-01T00:00:00Z' });
+    await playlist('other', { updatedAt: '2026-09-02T00:00:00Z' });
+    await climb({ uuid: 'mine' });
+    await climb({ uuid: 'theirs' });
+    await member('mine', 0);
+    await member('theirs', 0, { playlistId: 'other' });
+    expect(await covers(3)).toEqual({ playlist: ['mine'], other: ['theirs'], empty: [] });
+  });
+
+  it('declines a saved library, which never syncs, and a phone holding another climber', async () => {
+    expect(await getAllUserPlaylistsWithCoversLocal(db, { source: 'SAVED' }, 'owner', 1)).toBeNull();
+    expect(await getAllUserPlaylistsWithCoversLocal(db, { source: 'ALL' }, 'owner', 1)).toBeNull();
+    expect(await getAllUserPlaylistsWithCoversLocal(db, {}, 'somebody-else', 1)).toBeNull();
+    expect(await getAllUserPlaylistsWithCoversLocal(db, { source: 'OWNED' }, 'owner', 1)).not.toBeNull();
   });
 });

@@ -109,6 +109,19 @@ vi.mock('../../../../src/lib/graphql/hooks', () => ({
   },
 }));
 
+// What the screen hands the cover hook each render: which rows, and whether
+// they are the list's own order (only those may re-pick the cover).
+const coverCalls = vi.hoisted(() => ({
+  calls: [] as Array<{ rows: string[]; inOwnOrder: boolean }>,
+  none: { candidates: [], pending: false },
+}));
+vi.mock('../../../../src/lib/playlists/playlist-detail-cover', () => ({
+  usePlaylistDetailCover: (options: { rows: readonly { uuid: string }[]; inOwnOrder: boolean }) => {
+    coverCalls.calls.push({ rows: options.rows.map((row) => row.uuid), inOwnOrder: options.inOwnOrder });
+    return coverCalls.none;
+  },
+}));
+
 const commentSheetProps = vi.hoisted(() => ({
   current: null as { entityType?: string; entityId: string | null; canComment?: boolean } | null,
 }));
@@ -1249,6 +1262,22 @@ describe('PlaylistDetail sort and filters', () => {
     expect(playlistMocks.activationOptions?.allClimbs.map((climb) => climb.uuid)).toEqual(['plain-2', 'plain-1']);
     expect(await lastFetchInput()).toMatchObject({ view: { sortBy: 'difficulty', sortOrder: 'asc' } });
     expect(detailViewProps.current?.scrollResetKey).toBe(DIFFICULTY_VIEW_KEY);
+  });
+
+  it('never lets a sort re-pick the cover, even in the pass its rows first land', async () => {
+    answerBySort(true);
+    await renderPlaylist();
+    coverCalls.calls = [];
+
+    // The plain rows stand in while the sort loads: still the list's own order.
+    act(() => filterSession.setSelection?.(selectionWith({ sort: { sortBy: 'difficulty', sortOrder: 'asc' } })));
+    expect(coverCalls.calls.at(-1)).toEqual({ rows: ['plain-1', 'plain-2'], inOwnOrder: true });
+
+    answerBySort(false);
+    act(() => filterSession.setSelection?.(selectionWith({ sort: { sortBy: 'difficulty', sortOrder: 'asc' } })));
+    const sortedPasses = coverCalls.calls.filter(({ rows }) => rows.join() === 'plain-2,plain-1');
+    expect(sortedPasses.length).toBeGreaterThan(0);
+    expect(sortedPasses.every(({ inOwnOrder }) => !inOwnOrder)).toBe(true);
   });
 
   it('opens the editor on the playlist order once it is on screen, then gives the sort back', async () => {

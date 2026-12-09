@@ -19,6 +19,12 @@ import { DiscoverScopeLadder } from './DiscoverScopeLadder';
 import { discoverLayoutLabel, type DiscoverScopeWidth } from '../../lib/discover/discover-scope';
 import { discoverMutedLine } from '../../lib/discover/discover-hub-model';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
+import { DISCOVER_STORY_COVER_CLIMBS } from '../../dev/fixtures/discover-covers';
+import {
+  playlistCoverRenderProps,
+  resolvePlaylistCoverRender,
+  type PlaylistCoverRender,
+} from '../../lib/playlists/playlist-cover-board';
 import { DiscoverPlaylistCard, DiscoverPlaylistQuickTile, DiscoverSmartQuickTile } from './DiscoverPlaylistCard';
 import { DiscoverQuickGrid, DiscoverQuickGridLink, type DiscoverQuickGridTile } from './DiscoverQuickGrid';
 import { DiscoverSetterShelf } from './DiscoverSetterShelf';
@@ -169,10 +175,21 @@ const STORY_WIDTHS = ['layout', 'brand', 'all'] as const;
 function moonLayoutName(layoutId: number): string {
   return discoverLayoutLabel('moonboard', layoutId);
 }
-function storyThumbnailBoard(fixture: string) {
-  const { board } = STORY_BOARDS[fixture];
-  return { boardType: board.boardName, layoutId: board.layoutId, sizeId: board.sizeId, setIds: board.setIds };
+/** The climber's board in these stories: the Homewall 7x10 the cover climbs were set on. */
+const STORY_COVER_BOARD = STORY_BOARDS['kilter-homewall-7x10'].board;
+/** A story playlist's first cover climb, on the story board: none for a list with no fixture (the colour cover). */
+function storyCoverProps(uuid: string, boardType: string) {
+  return playlistCoverRenderProps(
+    resolvePlaylistCoverRender(boardType, DISCOVER_STORY_COVER_CLIMBS[uuid]?.[0], STORY_COVER_BOARD),
+  );
 }
+const STORY_HERO_COVERS: PlaylistCoverRender[] = (DISCOVER_STORY_COVER_CLIMBS['crowd-favorites-40'] ?? []).flatMap(
+  (climb) => {
+    const render = resolvePlaylistCoverRender('kilter', climb, STORY_COVER_BOARD);
+    return render ? [render] : [];
+  },
+);
+const NO_COVERS: PlaylistCoverRender[] = [];
 type StoryState = DiscoverLibraryViewProps['emptyState'] | 'ladder' | 'allBoards';
 
 function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
@@ -213,6 +230,7 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
           mutedGrade={text.grade}
           mutedDetail={text.detail}
           onOpen={noop}
+          {...storyCoverProps(item.uuid, item.boardType)}
         />
       );
     },
@@ -272,6 +290,7 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
                   icon={playlist.icon}
                   color={playlist.color}
                   onOpen={noop}
+                  {...storyCoverProps(playlist.uuid, playlist.boardType)}
                 />
               ),
             })),
@@ -298,9 +317,7 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
       coverId="crowd-favorites-40"
       color="#D65A4F"
       mixKind="crowd-favorites"
-      boardType={moon ? 'moonboard' : 'kilter'}
-      layoutId={moon ? 3 : 8}
-      board={storyThumbnailBoard(moon ? 'moonboard-2024' : 'kilter-homewall-10x10')}
+      covers={moon ? NO_COVERS : STORY_HERO_COVERS}
       onOpen={noop}
       onPlay={noop}
     />
