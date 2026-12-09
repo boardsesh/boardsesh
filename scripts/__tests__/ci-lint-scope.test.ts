@@ -1,5 +1,6 @@
 /// <reference types="node" />
 
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -108,6 +109,24 @@ describe('CI lint scope contract', () => {
 });
 
 describe('lint ignore scope', () => {
+  it('skips generated WASM glue while retaining its authored worker', () => {
+    const generatedGlueFiles = [
+      'packages/board-renderer/wasm/pkg/board_renderer_wasm.js',
+      'packages/mobile/public/wasm/board_renderer_wasm.js',
+      'packages/web/public/wasm/board_renderer_wasm.js',
+    ];
+    const authoredWorker = 'packages/mobile/public/wasm/board-render.worker.js';
+    const selection = spawnSync('vp', ['lint', '--debug=files', ...generatedGlueFiles, authoredWorker], {
+      encoding: 'utf8',
+    });
+    expect(selection.status, selection.stderr).toBe(0);
+    const selectedFiles = selection.stdout.trim().split('\n');
+    expect(selectedFiles.some((filePath) => filePath.endsWith(authoredWorker))).toBe(true);
+    for (const generatedFile of generatedGlueFiles) {
+      expect(selectedFiles.some((filePath) => filePath.endsWith(generatedFile))).toBe(false);
+    }
+  });
+
   it('never ignores a path that .oxlintrc.json lints', () => {
     // `vp check` reads the `lint` block in vite.config.ts, not .oxlintrc.json
     // (issue #4548). The two are hand-duplicated, so this pins the direction that
