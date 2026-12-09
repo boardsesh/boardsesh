@@ -143,6 +143,7 @@ describe('s3 storage', () => {
       ).resolves.toEqual({ key });
 
       expect(awsMocks.clientConfig).toHaveBeenCalledWith({
+        ignoreConfiguredEndpointUrls: true,
         endpoint: 'http://s3.test',
         region: 'us-east-1',
         credentials: {
@@ -203,12 +204,14 @@ describe('s3 storage', () => {
 
       expect(awsMocks.clientConfig).toHaveBeenCalledTimes(2);
       expect(awsMocks.clientConfig).toHaveBeenNthCalledWith(1, {
+        ignoreConfiguredEndpointUrls: true,
         endpoint: 'https://acct123.r2.cloudflarestorage.com',
         region: 'auto',
         credentials: { accessKeyId: 'media-key', secretAccessKey: 'media-secret' },
         forcePathStyle: false,
       });
       expect(awsMocks.clientConfig).toHaveBeenNthCalledWith(2, {
+        ignoreConfiguredEndpointUrls: true,
         endpoint: 'https://acct123.r2.cloudflarestorage.com',
         region: 'auto',
         credentials: { accessKeyId: 'private-key', secretAccessKey: 'private-secret' },

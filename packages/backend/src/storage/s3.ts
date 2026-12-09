@@ -76,6 +76,9 @@ function getS3Client(bucket: StorageBucket): S3Client {
 
   const config = getConfig(bucket);
   const client = new S3Client({
+    // The SDK otherwise reads bare AWS_ENDPOINT_URL(_S3) when the scoped
+    // endpoint is absent, silently reviving the retired provider fallback.
+    ignoreConfiguredEndpointUrls: true,
     ...(config.endpointUrl && { endpoint: config.endpointUrl }),
     region: config.region,
     credentials: {
