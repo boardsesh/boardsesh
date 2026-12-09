@@ -359,7 +359,7 @@ vi.mock('../WallStatePill', () => ({
 // Recorded, not stubbed: only the host decides when the explainer opens, and
 // there is no card of its own any more when a browse begins.
 // Record the real resolver's result, including a climb for another board at
-// the same gym, where the switch-board scrim stays hidden.
+// the same gym, which gets Put on {board} rather than a switch.
 // Recorded: the end of a list (#6664) is a join this file pins, see below.
 vi.mock('../TrackEndCard', () => ({
   TrackEndCard: (props: Props) => {
@@ -441,7 +441,6 @@ vi.mock('../SwipeableHeader', () => ({
     return createElement('div', null, props.current, props.leading);
   },
 }));
-vi.mock('../SwitchBoardOverlay', () => ({ SwitchBoardOverlay: () => null }));
 vi.mock('../AngleSelectorSheet', () => ({ AngleSelectorSheet: () => null }));
 vi.mock('../../LogAscentSheet', () => ({ LogAscentSheet: () => null }));
 // The player's ⋯: whether it is there at all, and what the drawer hands it.

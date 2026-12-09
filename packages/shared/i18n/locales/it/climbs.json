@@ -423,7 +423,8 @@
       "setTriesAria_one": "Imposta {{count}} tentativo",
       "setTriesAria_other": "Imposta {{count}} tentativi",
       "moreTriesAria": "Un altro tentativo",
-      "firstAscent": "Prima salita: imposta il grado del blocco per registrare la ripetizione."
+      "firstAscent": "Prima salita: imposta il grado del blocco per registrare la ripetizione.",
+      "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {
       "climbType": {

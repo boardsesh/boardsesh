@@ -138,7 +138,7 @@ export function ClimbsStory({
           },
           noop,
         ),
-        { hidden: ALL_BUTTONS_HIDDEN, boardMismatch: false, isActiveClimb: false, groups: LIST_GROUPS },
+        { hidden: ALL_BUTTONS_HIDDEN, isActiveClimb: false, groups: LIST_GROUPS },
       ),
       onSelectIndex: noop,
       menuKey: 'story-climb-actions',

@@ -1,9 +1,4 @@
 {
-  "boardMismatch": {
-    "title": "Passez à {{board}} pour grimper cette voie",
-    "subtitle": "C'est une voie {{board}}. Changez de board pour la mettre en file.",
-    "cta": "Changer de board"
-  },
   "metadata": {
     "detail": {
       "notFoundTitle": "Session introuvable",
@@ -998,7 +993,9 @@
         "previewFirstAnnounce": "Aperçu, pas allumé au mur. Touche Allumer sur la board pour l'allumer."
       },
       "backToCurrentNamed": "Revenir à ton bloc : {{name}}",
-      "backToWallNamed": "Revenir au bloc au mur : {{name}}"
+      "backToWallNamed": "Revenir au bloc au mur : {{name}}",
+      "otherBoardClimb": "Bloc {{board}}",
+      "otherBoardClimbYoureOn": "Bloc {{board}} · tu es sur la {{active}}"
     },
     "wallControl": {
       "connectHint": "Connecte ta board et allume ce bloc",
@@ -1045,7 +1042,12 @@
       "windowStartedMinute": "Tu pilotes la board. Le pilotage s'arrête une minute après le dernier bloc allumé. Allumer chaque bloc le prolonge.",
       "windowStartedMinutes_other": "Tu pilotes la board. Le pilotage s'arrête {{count}} minutes après le dernier bloc allumé. Allumer chaque bloc le prolonge.",
       "sheetStatusPreview": "Aperçu · pas au mur",
-      "sheetStatusDriving": "Tu pilotes la board. Chaque bloc que tu choisis s'allume."
+      "sheetStatusDriving": "Tu pilotes la board. Chaque bloc que tu choisis s'allume.",
+      "switchToBoard": "Passer sur la {{board}}",
+      "switchBoard": "Changer de board",
+      "youAreOn": "Tu es sur la {{board}}",
+      "switchBoardHint": "Fait de la {{board}} ta board. Ce bloc reste ouvert.",
+      "switchBoardPickerHint": "Ouvre tes boards"
     },
     "setActive": "Activer",
     "paneEmpty": {

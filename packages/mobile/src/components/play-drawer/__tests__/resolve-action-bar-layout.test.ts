@@ -517,6 +517,75 @@ describe('resolveActionBarLayout: no wall to light', () => {
   });
 });
 
+// #8510: the climb on screen is drawn on a board the climber isn't at, and the
+// board control says Switch to {board}. It keeps the wall button's place, wall
+// or no wall here: the switch is how the climber gets to one.
+describe('resolveActionBarLayout: Switch to {board}', () => {
+  const SWITCH: Partial<ActionBarLayoutInput> = { boardSwitch: true };
+
+  it.each([
+    ['a wall to light', {}],
+    ['no Bluetooth here', { showLightbulb: false }],
+    ['no lights on the board here', { hasWall: false }],
+  ] as const)('gives the wall button the second row with %s', (_label, input) => {
+    for (const board of [MIRROR, MEMBER]) {
+      const layout = resolveActionBarLayout({ ...board, ...input, ...SWITCH });
+      expect(layout.primaryCenter).toBe('tick');
+      expect(layout.secondaryRow).toEqual(['wallControl']);
+    }
+  });
+
+  it('takes the gap between the side buttons with the bulb chosen, like a preview’s Put on the wall', () => {
+    expect(resolveActionBarLayout({ ...MIRROR, ...BULB, ...SWITCH }).secondaryRow).toEqual([
+      'favorite',
+      'wallControl',
+      'queue',
+    ]);
+    expect(resolveActionBarLayout({ ...MEMBER, ...BULB, ...SWITCH }).secondaryRow).toEqual(['queue', 'wallControl']);
+  });
+
+  it('keeps its row with the bulb chosen and nothing to light here, where the bulb row folds', () => {
+    expect(resolveActionBarLayout({ ...MIRROR, ...BULB, hasWall: false }).secondaryRow).toEqual([]);
+    expect(resolveActionBarLayout({ ...MIRROR, ...BULB, ...SWITCH, hasWall: false }).secondaryRow).toEqual([
+      'wallControl',
+    ]);
+  });
+
+  it.each([
+    ['the wall button', {}],
+    ['the bulb', BULB],
+    ['the wall button, no wall here', { hasWall: false }],
+  ] as const)('goes up into the first row beside Fell / Sent with %s chosen', (_label, input) => {
+    const layout = resolveActionBarLayout({ ...MIRROR, ...input, ...SWITCH, workoutOutcome: true });
+    expect(layout.secondaryRow).toBe('workoutOutcome');
+    expect(layout.primaryCenter).toBe('wallControl');
+    expect(sideSlots(layout)).toEqual([null, null, null, null]);
+  });
+
+  it.each([
+    ['the wall button', 'wallButton', 'wallControlFull', []],
+    ['the bulb', 'lightbulb', 'none', ['wallControl']],
+  ] as const)('stands in the MiniPlayer’s row with %s chosen, wall or no wall', (_label, mode, first, second) => {
+    for (const hasWall of [true, false]) {
+      const layout = resolveActionBarLayout({
+        ...MIRROR,
+        ...SWITCH,
+        hasWall,
+        miniPlayerMirrors: true,
+        boardControl: mode,
+      });
+      expect(layout.primaryCenter).toBe(first);
+      expect(layout.secondaryRow).toEqual(second);
+    }
+  });
+
+  it('draws nothing for a signed-out reader', () => {
+    expect(resolveActionBarLayout({ ...MEMBER, isAnonymous: true, ...SWITCH })).toEqual(
+      resolveActionBarLayout({ ...MEMBER, isAnonymous: true }),
+    );
+  });
+});
+
 describe('resolveActionBarLayout: the signed-out reader', () => {
   // [⇄ or  ] [⏮] [✓] [⏭] [ ] / [40°] ··· [⬆]
   it('keeps Angle and Share in the row, with no heart, queue, bulb or wall button, and flags nothing', () => {

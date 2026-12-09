@@ -190,14 +190,14 @@ export function isClimbBoardAvailable(
 }
 
 /**
- * How to name a board in the switch-board prompt.
+ * How to name a climb's board when no saved board names it: the player's
+ * "{board} climb" caption and the tick sheet's subtitle (#8510).
  *
  * The brand alone ("Kilter") cannot tell the #5099 case apart — Homewall and
  * Original are both Kilter — so prefer the layout's own catalogue name when it
  * already carries the brand ("Kilter Board Homewall"). Layout names that don't
  * ("Original Layout" on Tension) would read as a different product, so those
- * keep the brand. No new strings either way: this is the `{{board}}` value the
- * existing `session.boardMismatch.*` copy interpolates.
+ * keep the brand.
  */
 export function formatRenderBoardLabel(boardConfig: BoardConfig): string {
   const brand = formatBoardDisplayName(boardConfig.boardName);

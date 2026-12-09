@@ -423,7 +423,8 @@
       "setTriesAria_one": "设为 {{count}} 次尝试",
       "setTriesAria_other": "设为 {{count}} 次尝试",
       "moreTriesAria": "再试一次",
-      "firstAscent": "首次完攀：请设置线路难度，再记录完攀。"
+      "firstAscent": "首次完攀：请设置线路难度，再记录完攀。",
+      "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {
       "climbType": {

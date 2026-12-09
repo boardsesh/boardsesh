@@ -8,6 +8,7 @@ import type {
   WallControlBulbValueKey,
   WallControlLabelKey,
   WallControlModel,
+  WallSwitchBoard,
 } from './wall-control';
 
 // The words for a board control model (`resolveWallControl`), shared by every
@@ -37,12 +38,38 @@ export type WallControlText = {
   releaseLabel: string;
 };
 
+/**
+ * The most characters Switch to {board} may take on the wall button (#8510).
+ * Past it the label names the board's family ("Switch to Kilter"), then just
+ * "Switch board". Counted on the label in the climber's language, so a longer
+ * verb leaves less room for the name.
+ */
+export const SWITCH_LABEL_MAX_CHARS = 22;
+
+function fitsSwitchLabel(label: string): boolean {
+  return Array.from(label).length <= SWITCH_LABEL_MAX_CHARS;
+}
+
+/** Switch to {name}, then Switch to {brand}, then Switch board: the first that fits. */
+export function switchBoardLabel(t: TFunction, switchBoard: WallSwitchBoard | null): string {
+  if (switchBoard) {
+    const byName = t('playView.wallControl.switchToBoard', { board: switchBoard.name });
+    if (fitsSwitchLabel(byName)) return byName;
+    if (switchBoard.brand) {
+      const byBrand = t('playView.wallControl.switchToBoard', { board: switchBoard.brand });
+      if (fitsSwitchLabel(byBrand)) return byBrand;
+    }
+  }
+  return t('playView.wallControl.switchBoard');
+}
+
 function labelText(
   t: TFunction,
   tSettings: TFunction,
   key: WallControlLabelKey,
   name: string | null,
   board: string | null,
+  switchBoard: WallSwitchBoard | null,
 ): string {
   switch (key) {
     case 'putOnBoard':
@@ -65,10 +92,17 @@ function labelText(
       return tSettings('ble.releaseWall');
     case 'putOnGymBoard':
       return t('playView.wallControl.putOnGymBoard', { board });
+    case 'switchToBoard':
+      return switchBoardLabel(t, switchBoard);
   }
 }
 
-function valueText(t: TFunction, key: WallControlA11yValueKey, name: string | null): string {
+function valueText(
+  t: TFunction,
+  key: WallControlA11yValueKey,
+  name: string | null,
+  switchBoard: WallSwitchBoard | null,
+): string {
   switch (key) {
     case 'youHaveBoard':
       return t('playView.wallControl.youHaveBoard');
@@ -84,10 +118,18 @@ function valueText(t: TFunction, key: WallControlA11yValueKey, name: string | nu
       return t('playView.wallControl.onOtherPhone');
     case 'onWall':
       return t('playView.wallControl.onWall');
+    case 'youAreOn':
+      return t('playView.wallControl.youAreOn', { board: switchBoard?.activeName ?? '' });
   }
 }
 
-function hintText(t: TFunction, key: WallControlA11yHintKey, name: string | null, board: string | null): string {
+function hintText(
+  t: TFunction,
+  key: WallControlA11yHintKey,
+  name: string | null,
+  board: string | null,
+  switchBoard: WallSwitchBoard | null,
+): string {
   switch (key) {
     case 'connectHint':
       return t('playView.wallControl.connectHint');
@@ -107,10 +149,20 @@ function hintText(t: TFunction, key: WallControlA11yHintKey, name: string | null
       return t('playView.wallControl.relayHintOtherPhone');
     case 'moveToGymBoardHint':
       return t('playView.wallControl.moveToGymBoardHint', { board });
+    // The full name, whatever the label had room for.
+    case 'switchBoardHint':
+      return t('playView.wallControl.switchBoardHint', { board: switchBoard?.name ?? '' });
+    case 'switchBoardPickerHint':
+      return t('playView.wallControl.switchBoardPickerHint');
   }
 }
 
-function bulbValueText(t: TFunction, key: WallControlBulbValueKey, name: string | null): string {
+function bulbValueText(
+  t: TFunction,
+  key: WallControlBulbValueKey,
+  name: string | null,
+  switchBoard: WallSwitchBoard | null,
+): string {
   switch (key) {
     case 'youHaveBoardLit':
       return t('playView.wallControl.youHaveBoardLit');
@@ -126,6 +178,8 @@ function bulbValueText(t: TFunction, key: WallControlBulbValueKey, name: string 
       return t('playView.wallControl.valueOtherClimb');
     case 'valueOff':
       return t('playView.wallControl.valueOff');
+    case 'youAreOn':
+      return t('playView.wallControl.youAreOn', { board: switchBoard?.activeName ?? '' });
   }
 }
 
@@ -133,16 +187,18 @@ function bulbValueText(t: TFunction, key: WallControlBulbValueKey, name: string 
 export function wallControlText(model: WallControlModel, t: TFunction, tSettings: TFunction): WallControlText {
   const name = model.holderName;
   const board = model.gymBoardName;
-  const label = model.labelKey ? labelText(t, tSettings, model.labelKey, name, board) : '';
-  const spokenValue = model.a11yValueKey ? valueText(t, model.a11yValueKey, name) : null;
+  const switchBoard = model.switchBoard;
+  const label = model.labelKey ? labelText(t, tSettings, model.labelKey, name, board, switchBoard) : '';
+  const spokenValue = model.a11yValueKey ? valueText(t, model.a11yValueKey, name, switchBoard) : null;
   const busyHint = model.pending ? tSettings('ble.scanning') : model.writing ? tSettings('ble.writing') : null;
-  const accessibilityHint = busyHint ?? (model.a11yHintKey ? hintText(t, model.a11yHintKey, name, board) : undefined);
+  const accessibilityHint =
+    busyHint ?? (model.a11yHintKey ? hintText(t, model.a11yHintKey, name, board, switchBoard) : undefined);
   return {
     label,
     accessibilityLabel: spokenValue ? `${label}, ${spokenValue}` : label,
     accessibilityHint,
     bulbAccessibilityLabel: t('playView.wallControl.bulbAria'),
-    bulbValue: bulbValueText(t, model.bulbValueKey, name),
+    bulbValue: bulbValueText(t, model.bulbValueKey, name, switchBoard),
     longPressActionLabel: t('playView.wallControl.boardOptions'),
     driveActionLabel: t('playView.wallControl.lightEveryClimb'),
     releaseLabel: t('playView.wallControl.releaseToDrive'),

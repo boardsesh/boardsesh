@@ -404,7 +404,8 @@ action bar's rows, like the wall button's "Disconnect board" (`WallControlButton
 
 Allowed over the board, and nothing else:
 
-1. Cards that take the board over: a workout's rest and "Workout done", the end of a list, and Switch board.
+1. Cards that take the board over: a workout's rest and "Workout done", and the end of a list. Switch board is no
+   longer one: since #8510 a climb on a board elsewhere says **Switch to {board}** in the wall button's own row.
 2. Corner badges on thumbnails.
 3. The MoonBoard grid letters.
 4. The reset-zoom button.

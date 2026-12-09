@@ -94,8 +94,8 @@ describe('resolvePickBulb', () => {
     });
   });
 
-  // A logbook row opened on its own (other) board: the player shows its
-  // switch-board scrim there, with no board control.
+  // A logbook row opened on its own (other) board: the player says Switch to
+  // {board} there, and the bar's bulb offers nothing.
   it('offers nothing for a pick opened on another board model', () => {
     const tension = { boardName: 'tension', layoutId: 9, sizeId: 1, setIds: '1', angle: 40 };
     expect(

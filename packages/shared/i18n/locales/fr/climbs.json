@@ -423,7 +423,8 @@
       "setTriesAria_one": "Mettre {{count}} essai",
       "setTriesAria_other": "Mettre {{count}} essais",
       "moreTriesAria": "Un essai de plus",
-      "firstAscent": "Première ascension : fixe la cotation du bloc pour enregistrer une croix."
+      "firstAscent": "Première ascension : fixe la cotation du bloc pour enregistrer une croix.",
+      "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {
       "climbType": {

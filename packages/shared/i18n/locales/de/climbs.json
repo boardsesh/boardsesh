@@ -423,7 +423,8 @@
       "setTriesAria_one": "Auf {{count}} Versuch setzen",
       "setTriesAria_other": "Auf {{count}} Versuche setzen",
       "moreTriesAria": "Ein Versuch mehr",
-      "firstAscent": "Erstbegehung: Lege den Grad des Boulders fest, um eine Begehung einzutragen."
+      "firstAscent": "Erstbegehung: Lege den Grad des Boulders fest, um eine Begehung einzutragen.",
+      "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {
       "climbType": {

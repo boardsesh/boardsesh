@@ -240,7 +240,10 @@ notification, a deep link), the MiniPlayer's ⏮ ⏭ (`useDrivingWall`), and eve
 
 - **What stays a preview.** A climb from another board model (a wrong-board tick or
   playlist row, a similar climb from a climb on another board): the wall this phone drives
-  can't light it. The trackless previews (Home's new-climb card, a deep link, the workout
+  can't light it. Nothing else about it is locked (#8510): it can be logged (the tick
+  sheet names its board, "Spray wall · 40°"), saved, put in a playlist and queued, and Play
+  next meets the queue's cross-board prompt like any add from another board. The wall
+  button says **Switch to {board}** when that board isn't at this gym. The trackless previews (Home's new-climb card, a deep link, the workout
   preview) stay as they are. A swipe from a preview that walks a list
   commits the next climb on that list, with the list as its track.
 - **The crew's browse latch** is ignored while driving and comes back when driving ends if
@@ -468,7 +471,7 @@ with each climb that lights (in 5 s steps under Reduce Motion).
 | Browsing a list | The back chip (an arrow, plus the face of whoever lit the wall when back goes to the wall's climb), the "Preview · not on the wall" caption, and **Put on board** (or **Set active**) under the board. Screen readers hear "Back to your climb: …" or "Back to the climb on the wall: …" | Swipes walk the preview's source list. Without driving they stay previews. A live drive commits supported climb changes, including a tracked preview's next climb. |
 | Standalone preview | The same preview controls, with a back chip when there is a climb to return to | A deep link, Home new-climb card or workout preview may have no list to walk; Next and swipes then do nothing. |
 | A crewmate holds the board | **Put on board**, an outline bulb and their face | A tap relays the climb through their phone. There is no swipe-to-drive on that phone's connection. |
-| Another board | A switch-board overlay when it is unreachable, or **Put on {board}** for another reachable board at the gym, whether the queue put the climb there or a row opened it on its own board (a logbook tick, #8510) | The reachable-board action moves to that board, connects and lights the climb. A crew already on that board relays through its holder instead. The overlay's Switch board takes the same switch to a board at this gym or to one of the climber's own boards, landing on that board's remembered angle; only a move within the gym moves the crew session's board. With neither, it opens the board picker. |
+| Another board | **Put on {board}** for another board at this gym, whether the queue put the climb there or a row opened it on its own board (a logbook tick). For a board elsewhere, **Switch to {board}** with a transfer glyph, and the top bar's caption "Spray wall climb · you're on Kilter" (#8510). Nothing else locks: Log, the heart, ⋯ and the angle pill stay live; only Fell / Sent stands down | Put on {board} moves to that board, connects and lights the climb. A crew already on that board relays through its holder instead. Switch to {board} makes the climb's board the climber's: one of their own boards, landing on its remembered angle, or the board picker when none fits. The climb stays open; the label cross-fades over 150 ms to what the new board offers and a screen reader hears "You're on {board}". A hold does nothing. |
 
 The default wall button sits full width under the board. View options can move it,
 or replace it with a lightbulb; that bulb has no swipe-to-drive gesture, and during a drive

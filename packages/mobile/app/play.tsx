@@ -54,9 +54,9 @@ function PlayScreen() {
     activeBoardConfig,
     isAngleAdjustable,
     boardMismatch,
-    mismatchBoardLabel,
     reachableBoardKeys,
     onAngleChange,
+    resolveSwitchBoard,
     onSwitchBoard,
     onPlayDrawerClosed,
     onPlayDrawerTargetConsumed,
@@ -243,7 +243,7 @@ function PlayScreen() {
             onOpenQueue={openQueue}
             boardMismatch={boardMismatch}
             reachableBoardKeys={reachableBoardKeys}
-            mismatchBoardLabel={mismatchBoardLabel}
+            resolveSwitchBoard={resolveSwitchBoard}
             onSwitchBoard={onSwitchBoard}
             dismissPlayerAndWait={dismissPlayerAndWait}
             openTarget={playTarget}

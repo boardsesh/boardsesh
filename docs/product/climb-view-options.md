@@ -154,6 +154,7 @@ flat amber fallback; the label still says what the next press does.
 | A crewmate holds the board (`crew`) | tonal "💡 Put on board", outline bulb and their face; no swipe-to-drive | relays the climb to their phone |
 | This account holds it on another device (`crew`, `holderIsSelfAccount`) | tonal "💡 Put on board", no face; screen readers hear "On your other phone" | relays it to that phone |
 | A crewmate's board, nothing to relay | tonal "💡 On Sam's board" / "On your other phone" / "On your crew's board": the only labels left that say where things stand | nothing |
+| The climb is drawn on a board that isn't at this gym (`switch_board`, #8510) | tonal "⇄ Switch to Spray wall", the transfer glyph in place of the bulb, no face, no chevrons; screen readers hear "You're on Kilter" and "Makes Spray wall your board. This climb stays open." ("Opens your boards" when it goes to the picker) | makes that board the climber's (`onSwitchBoard`), or opens the board picker; the climb stays open. No buzz of its own: the switch gives one selection tick. A hold does nothing |
 | A wall with no lights | Take the wall / Release the wall | as the bulb always did |
 | Nothing to offer (`null`) | an empty slot of the same height | nothing |
 
@@ -313,8 +314,16 @@ flat amber fallback; the label still says what the next press does.
   the connect is on its way, or within a minute of it linking), and Light again and the swipe's drive re-assert as
   their connect resolves, which the provider carries to the link that comes up within 5 s. A bulb's connect never
   re-asserts: it keeps the hold by design.
-- **No control for a climb this wall can't light**: the switch-board overlay, another board's climb, or a board with
-  no lights linked (`offWall`). A tap there could only re-send the queue head.
+- **No control for a climb this wall can't light**: a board with no lights linked (`offWall`), or another board's
+  climb with nowhere to switch (a board this build hides). A tap there could only re-send the queue head.
+- **Switch to {board} for a board elsewhere** (#8510): it ranks after the gym's own states (Put on {board}, a
+  crewmate on that board) and before a preview's Put on board, so it wins over every state of the wall this phone is
+  linked to. The label is "Switch to" plus the target's name when that fits 22 characters, else the climb's brand
+  ("Switch to Kilter"), else "Switch board"; the hint keeps the whole name. It keeps the wall button's place with no
+  Bluetooth or no lights here: the second row with the wall button chosen, the gap between the side buttons with the
+  bulb chosen (the first row's bulb taps the same switch), the first row beside a MiniPlayer. A signed-out reader gets
+  none. Once the switch lands, the label cross-fades over 150 ms (`timing.fast`) to what the new board offers and the
+  bulb comes back; Reduce Motion swaps at once.
 - **A tap while the busy-wall question is up does nothing**: Put mine up is the one answer
   (`resolveWallControlAction`'s `confirmArmed`).
   When the preview belongs to another board at the gym, **Put mine up** commits the preview and follows
@@ -476,11 +485,13 @@ player's card back (`forgetPreviewFirstTip`).
 
 ### What we measure
 
-- `Wall Control Shown {state, climbUuid}`: `connect` once per player open, `put_on_wall` once per climb per open, only
+- `Wall Control Shown {state, climbUuid}`: `connect` once per player open, `put_on_wall` and `switch_board` once per
+  climb per open, only
   while drawn (`use-wall-control-shown.ts`, `isWallControlDrawn`). The iPad pane counts an open as the stretch it
   shows a climb. Collection is limited to the shared 10% session impression sample; taps remain full-rate.
   Match exposure/action sessions using the [sampling contract](../analytics/event-sampling.md).
-- `Wall Control Tapped {state, action, control}`: every tap on any view, `control` saying which: `button` (the wall
+- `Wall Control Tapped {state, action, control}`: every tap on any view, `control` saying which. A tap on Switch to
+  {board} adds `via`: `gym`, `owned` or `picker`, where the switch went. `button` (the wall
   button, full width or in a workout's top row), `bulb`, or `mini_bar` (the MiniPlayer's bulb standing in for a
   tablet or open-Duo player's). A tap on Disconnect board logs `{state: 'lit', action: 'disconnect'}`; a tap on
   You are driving the wall logs `{state: 'lit', action: 'stop_driving'}`, or `stop_window` during Put on board's
@@ -624,8 +635,9 @@ Anonymous                  [ ]  [⏮]  [✓]  [⏭]  [ ]    /  [40°] ·····
 `queue`, `mirror`, `angle`. The player's ⋯
 offers a row only while its flag is up (`play-drawer-menu-rows.ts`), so an action never shows twice. Mirror,
 Change angle and **Board controls** (while this phone holds the link) form their own group after the queue rows. The
-Favorite row runs the bar heart's own toggle and reports its own `source` on Favorite Toggle. Both are disabled on another board's climb, like every row
-that writes or touches the wall. The Mirror row runs the same `handleMirror` as the button (shared-session
+Favorite row runs the bar heart's own toggle and reports its own `source` on Favorite Toggle. Every row is live on
+another board's climb (#8510): its writes go to that climb's board, and Play next and Queue meet the queue's
+cross-board prompt. The Mirror row runs the same `handleMirror` as the button (shared-session
 orientation included); Change angle opens the player's own angle sheet, so it presents above `/play`.
 
 <a id="board-control-setting"></a>
@@ -674,13 +686,13 @@ tick's status and queue item exactly as from the sheet (`docs/product/workout-st
   Taps in that window log there, exactly as above; one past it is dropped, never sent to the new climb. The hints
   name that climb ("Logs one try on Crimp line, the previous climb") and the saved line is the full sentence, since
   the board already shows the next one. The hold starts only when the committed climb changed with the player still
-  on it; a swipe to browse, the gate coming back, the switch-board gate or a sign-out ends it at once. PlayCore reads
+  on it; a swipe to browse, the gate coming back, a climb on a board elsewhere or a sign-out ends it at once. PlayCore reads
   the held row for the bar layout, ⋯ and the opening layout key, so the row and the board change once, at the swap.
 - **The wall at the tap.** The row leaves `useTickSaver`'s `active` out, so each save takes the board as it is right
   then: a board bound from the bulb mid-block is on the next tick. The sheet snapshots it when it opens instead.
 - **When it shows** (`shouldShowWorkoutOutcome`): the climb on screen is the committed current one (not a climb the
   climber swiped to or a preview), its run stage has `pacing` (keyed on the pacing, not the stage kinds, so any
-  future timed block gets it too), the climber is signed in, it is not another board's climb and not a draft. A
+  future timed block gets it too), the climber is signed in, it is not a climb on a board elsewhere and not a draft. A
   crew phone without the run never shows it.
 - **The row says what a tap did, not a toast.** The player is a native modal on iOS, and the root toast overlay draws
   behind it (a toast fired from the player is never seen there). So after a save the tapped button reads "Try logged"
@@ -700,19 +712,15 @@ tick's status and queue item exactly as from the sheet (`docs/product/workout-st
 
 ### Above the board
 
-`PlayCore` renders the controls region (playback slider, bar, and the switch-board scrim over both) either after
-the board or between the header and the lost-holds banner. The block moves whole, so the scrim and its card still
-cover every control. Above the board the bar comes first and the slider follows, so the slider stays next to the
-board, and the bar's hairline moves to its bottom edge (`edge="bottom"`), the side that faces the board.
+`PlayCore` renders the controls region (playback slider and bar) either after the board or between the header and the
+lost-holds banner. The block moves whole. Above the board the bar comes first and the slider follows, so the slider
+stays next to the board, and the bar's hairline moves to its bottom edge (`edge="bottom"`), the side that faces the
+board.
 
-The switch-board card (a climb on a board that isn't at this gym; one at this gym gets Put on {board}) is taller than
-the controls, more so with the small row off. A card that spilled out of the region would sit under the next sibling
-(the board above the fold, the first section below it), and that view would take the taps meant for Switch board. So
-while the card is up the region's `minHeight` is the card's measured height plus 8 pt above and below (a typical 184
-pt card until the first measurement), in both positions. Above the board the region also has `zIndex: 1` over the
-lost-holds banner and the board. The region is measured while it sits above, and the wall-state callout hangs below
-it instead of below the header, so the notice never covers Log. The opening-layout cache keys on the resolved small
-row and the position, since both move the board. The tablet-shell and phone-split panes render the same `PlayCore`,
+The region has no card to make room for: a climb on a board elsewhere gets Switch to {board} in the wall button's own
+row (#8510), so the region keeps its own height and nothing hides it from a screen reader. The region is measured
+while it sits above, and the wall-state callout hangs below it instead of below the header, so the notice never
+covers Log. The opening-layout cache keys on the resolved small row and the position, since both move the board. The tablet-shell and phone-split panes render the same `PlayCore`,
 so all of this applies there too.
 
 ### The top bar (the then-signposts)
@@ -1095,8 +1103,8 @@ This fixed-angle capture has no Angle action; its three optional actions keep th
 | <img src="images/play-drawer-actions-v3-before.png" alt="Previous and Next beside a small outline Tick" width="300" /> | <img src="images/play-drawer-actions-v3-after.png" alt="Share beside a larger white Tick, with the same board size" width="300" /> |
 
 `Play Drawer Actions Shown` records the actual action rows that fit completely inside the drawer's viewport.
-It waits for native layout measurements, excludes loading placeholders, board-mismatch scrims, open sheets and
-MiniPlayer-delegated rows, and captures through the existing analytics-consent gate. Ordinary renders and scroll
+It waits for native layout measurements, excludes loading placeholders, open sheets and
+MiniPlayer-delegated rows (since #8510 a climb on a board elsewhere counts: nothing covers its rows any more), and captures through the existing analytics-consent gate. Ordinary renders and scroll
 frames do not emit events. A visible climb/layout transition or foreground resume can emit a new exposure.
 Collection is limited to the same deterministic 10% of sessions as `Wall Control Shown`. Action events stay
 full-rate and carry the sample-cohort metadata through the shared capture wrapper.

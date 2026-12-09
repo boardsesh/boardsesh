@@ -20,7 +20,7 @@ export type WallLitInput = {
   isAnonymous: boolean;
   /** A board with lights is selected. False for spray walls and boards flagged ledless. */
   boardHasLights: boolean;
-  /** The switch-board overlay covers the board: it says what's wrong itself. */
+  /** The climb is on a board elsewhere: the wall button's Switch to {board} says what's wrong itself. */
   boardMismatch: boolean;
   /**
    * The climb belongs to another board the climber can reach, so no overlay
@@ -59,7 +59,7 @@ export type WallLitInput = {
 
 /**
  * First match wins. `null` means there is nothing to say: the signed-out
- * reader, a wall with no lights, the switch-board overlay, or no climb.
+ * reader, a wall with no lights, a climb on a board elsewhere, or no climb.
  */
 export function resolveWallLit({
   isAnonymous,

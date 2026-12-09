@@ -589,6 +589,17 @@ describe('LogAscentSheet header', () => {
     const { getByTestId } = renderSheet({ consensusGradeName: 'V2', baseAscensionistCount: 1, angle: 40 });
     expect(getByTestId('tick-header').getAttribute('data-subtitle')).toBe('mobile.tick.angleMeta');
   });
+
+  // #8510: a tick on a climb drawn on another board names the board it logs to
+  // ("Spray wall · 40°"), in place of the crowd's grade.
+  it('names the board the tick logs to for a climb on another board', () => {
+    const { getByTestId } = renderSheet({
+      consensusGradeName: 'V2',
+      baseAscensionistCount: 1,
+      boardLabel: 'Spray wall',
+    });
+    expect(getByTestId('tick-header').getAttribute('data-subtitle')).toBe('mobile.tick.boardAngleMeta');
+  });
 });
 
 describe('LogAscentSheet angle row (#6615)', () => {

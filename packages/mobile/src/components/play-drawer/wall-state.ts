@@ -67,9 +67,9 @@ export type WallPillStateInput = {
    */
   currentDark: boolean;
   /**
-   * The climb on screen belongs to another board (a reachable one, or the
-   * switch-board overlay would cover it): the connected wall refuses to light
-   * it, so the pill can't claim it either.
+   * The climb on screen belongs to another board (one at this gym, or one
+   * elsewhere that the wall button offers to switch to): the connected wall
+   * refuses to light it, so the pill can't claim it either.
    */
   otherBoard: boolean;
 };
@@ -214,11 +214,19 @@ export function resolveHeaderPillState({
  *   ago (#6939).
  * - `crew` — "Only you see this", plus the climb the room has on the wall when
  *   one is lit, so a crewmate can tell a private look from taking the wall.
+ * - `otherBoard` — the climb is drawn on a board the climber isn't at (#8510):
+ *   "Spray wall climb · you're on Kilter Homewall". Ahead of the other two,
+ *   preview or not: the wall button's Switch to {board} is the way there, and
+ *   nothing here can reach this wall.
  * - `null` — nothing to say: the climb on screen is lit, or is the climber's
  *   own current climb, or (solo) nothing could light it: no link and no climb
  *   lit within the hour, the case the commit button falls back to Set active for.
  */
-export type BrowseCaption = { kind: 'preview' } | { kind: 'crew'; wallClimbName: string | null } | null;
+export type BrowseCaption =
+  | { kind: 'preview' }
+  | { kind: 'crew'; wallClimbName: string | null }
+  | { kind: 'otherBoard'; boardName: string; activeName: string | null }
+  | null;
 
 export type BrowseCaptionInput = {
   isAnonymous: boolean;
@@ -247,6 +255,11 @@ export type BrowseCaptionInput = {
    * ago (`isWallPresenceTrusted`). An older one says nothing about the wall.
    */
   wallPresenceTrusted: boolean;
+  /**
+   * The climb is drawn on a board the climber isn't at (#8510): that board's
+   * name as Switch to {board} says it, and the board they are on, if any.
+   */
+  otherBoard?: { boardName: string; activeName: string | null } | null;
 };
 
 export function resolveBrowseCaption({
@@ -260,8 +273,11 @@ export function resolveBrowseCaption({
   wallDriven,
   holdsLink,
   wallPresenceTrusted,
+  otherBoard = null,
 }: BrowseCaptionInput): BrowseCaption {
-  if (isAnonymous || !isPreview || climbUuid === null) return null;
+  if (isAnonymous || climbUuid === null) return null;
+  if (otherBoard) return { kind: 'otherBoard', boardName: otherBoard.boardName, activeName: otherBoard.activeName };
+  if (!isPreview) return null;
   if (climbUuid === wallClimbUuid || climbUuid === committedHeadUuid) return null;
   if (inCrew) return { kind: 'crew', wallClimbName: wallClimbUuid !== null ? wallClimbName : null };
   const wallCouldLight = holdsLink || wallDriven || (wallClimbUuid !== null && wallPresenceTrusted);
@@ -317,7 +333,11 @@ export type CommitBarModelInput = {
    */
   previewPinned: boolean;
   isAnonymous: boolean;
-  /** The displayed climb is on a board the climber isn't on. */
+  /**
+   * The displayed climb is drawn on a board the climber isn't at, and no board
+   * at this gym draws it ("elsewhere", PlayCore's `showBoardMismatch`). A
+   * climb on a board at this gym is not one: Put on {board} commits it there.
+   */
   boardMismatch: boolean;
   displayedClimbUuid: string | null;
   /** The climber's own queue head — what "Back to live" returns them to. */
@@ -343,11 +363,9 @@ export type CommitBarModelInput = {
  *
  * Three ways the row stays on the normal actions:
  *  - anonymous — the read-only viewer has no queue to commit into;
- *  - `boardMismatch` — the switch-board overlay scrims this region and makes its
- *    own `accessibilityViewIsModal` claim, so commit controls under it would be
- *    dead controls. The wrong-board exits are the overlay's own Switch board,
- *    dismissing the drawer, and Back to live from the header pill's callout
- *    (which sits outside the scrimmed region);
+ *  - `boardMismatch` — the climb is drawn on a board elsewhere, so no wall here
+ *    can light it and committing it must not reach one. The wall button says
+ *    Switch to {board} instead (#8510), and a crewmate's board stays theirs;
  *  - the displayed climb IS the climber's own committed head — there is nothing
  *    to commit, so the bar collapses back on its own.
  *

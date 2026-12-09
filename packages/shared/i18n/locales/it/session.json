@@ -1,9 +1,4 @@
 {
-  "boardMismatch": {
-    "title": "Passa a {{board}} per salire questo blocco",
-    "subtitle": "Questo è un blocco {{board}}. Cambia pannello per metterlo in coda.",
-    "cta": "Cambia pannello"
-  },
   "metadata": {
     "detail": {
       "notFoundTitle": "Session non trovata",
@@ -998,7 +993,9 @@
         "previewFirstAnnounce": "Anteprima, non in parete. Illumina il pannello mette il blocco in parete."
       },
       "backToCurrentNamed": "Torna al tuo blocco: {{name}}",
-      "backToWallNamed": "Torna al blocco in parete: {{name}}"
+      "backToWallNamed": "Torna al blocco in parete: {{name}}",
+      "otherBoardClimb": "Blocco {{board}}",
+      "otherBoardClimbYoureOn": "Blocco {{board}} · sei sul {{active}}"
     },
     "wallControl": {
       "connectHint": "Connette il tuo pannello e illumina questo blocco",
@@ -1045,7 +1042,12 @@
       "windowStartedMinute": "Guidi tu il pannello. Finisce un minuto dopo l'ultimo blocco illuminato in parete. Illumina ogni blocco ti fa continuare.",
       "windowStartedMinutes_other": "Guidi tu il pannello. Finisce {{count}} minuti dopo l'ultimo blocco illuminato in parete. Illumina ogni blocco ti fa continuare.",
       "sheetStatusPreview": "Anteprima · non in parete",
-      "sheetStatusDriving": "Guidi tu il pannello. Ogni blocco che scegli si illumina in parete."
+      "sheetStatusDriving": "Guidi tu il pannello. Ogni blocco che scegli si illumina in parete.",
+      "switchToBoard": "Passa al {{board}}",
+      "switchBoard": "Cambia pannello",
+      "youAreOn": "Sei sul {{board}}",
+      "switchBoardHint": "Rende il {{board}} il tuo pannello. Questo blocco resta aperto.",
+      "switchBoardPickerHint": "Apre i tuoi pannelli"
     },
     "setActive": "Imposta attivo",
     "paneEmpty": {

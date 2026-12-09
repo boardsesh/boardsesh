@@ -12,6 +12,12 @@
 //   lit, timed   frost  [💡 You are driving the wall · 0:38 (me)]  the same, from Put on board (2.7):
 //                       [▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓.........................]  the frost shrinks to the bulb
 //   crew         tonal  [💡        Put on board        (Sam)]  tap relays to their phone
+//   switch_board tonal  [⇄      Switch to Spray wall         ]  tap switches boards (#8510)
+//
+// Switch to {board} is the one state without the bulb: the climb is drawn on a
+// board the climber isn't at, so there is nothing here to light. After the
+// switch the label cross-fades to what the new board offers and the bulb
+// comes back (`WallSwitchFade`).
 //
 // The label says what a press does (#7113, Marco); the bulb's fill shows the
 // connection and the face whose board it is.
@@ -76,6 +82,7 @@ import type { SharedValue } from 'react-native-reanimated';
 import type { BoardSwapFrame } from './swap-look';
 import { wallControlUsesFrost } from './wall-control-frost';
 import { WallSwipeWipe } from './WallSwipeWipe';
+import { WallSwitchFade } from './WallSwitchFade';
 import { useWallGlowLayer, type WallGlowInput, type WallGlowLayer } from './use-wall-glow';
 import { useWallSwipe } from './use-wall-swipe';
 import { peekProgress } from './wall-swipe';
@@ -383,6 +390,8 @@ function WallControlButtonComponent({
         : withAlpha(brandColors.primaryFill, WALL_CONTROL_TONAL_ALPHA);
   const face = model.holderFace;
 
+  // Switch to {board}: the transfer glyph in the bulb's place (#8510).
+  const glyph = model.state === 'switch_board' ? 'transfer' : holdsBoard ? 'lightbulb.fill' : 'lightbulb';
   /** The bulb, the label, the chevrons and the face slot, in one set of colours. */
   const row = (rowColors: {
     foreground: ColorValue;
@@ -398,12 +407,7 @@ function WallControlButtonComponent({
           <ActivityIndicator size="small" color={rowColors.foreground} />
         ) : (
           // Lit up while this climber has the board: the bulb is the board.
-          <Icon
-            name={holdsBoard ? 'lightbulb.fill' : 'lightbulb'}
-            size={ICON_SIZE}
-            color={rowColors.bulb}
-            maxFontSizeMultiplier={1}
-          />
+          <Icon name={glyph} size={ICON_SIZE} color={rowColors.bulb} maxFontSizeMultiplier={1} />
         )}
       </View>
       <WallLabelViewer
@@ -504,15 +508,45 @@ function WallControlButtonComponent({
           <View style={[styles.flatFrost, { backgroundColor: brandColors.live }]} />
         </WallWindowFrost>
       ) : null}
-      {row({
-        foreground: restForeground,
-        // Amber, except on the plain amber fill (a lit climb with no holds to
-        // frost), where it would vanish: there it takes the label colour.
-        bulb: (holdsBoard || onWallUnlinked) && !(lit && !fullGlow) ? brandColors.live : restForeground,
-        shadow: fullGlow,
-        chevrons: (alpha) => withAlpha(fullGlow ? fullGlow.surface.label : tonalForeground, alpha),
-        resting: true,
-      })}
+      <WallSwitchFade
+        state={model.state}
+        label={label}
+        reduceMotion={reduceMotion}
+        gap={compact ? spacing[1] : spacing[2]}
+        outgoingRowStyle={[styles.wipeRow, compact && styles.compact]}
+        renderOutgoing={(outgoingLabel) => (
+          <>
+            <View style={[styles.edge, styles.edgeLeading]}>
+              <Icon name="transfer" size={ICON_SIZE} color={tonalForeground} maxFontSizeMultiplier={1} />
+            </View>
+            <View style={styles.labelViewer}>
+              <Text
+                emphasized
+                variant="subheadline"
+                color={tonalForeground}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={compact ? COMPACT_MIN_FONT_SCALE : MIN_FONT_SCALE}
+                maxFontSizeMultiplier={CHROME_LABEL_MAX_FONT_SCALE}
+                style={styles.label}
+              >
+                {outgoingLabel}
+              </Text>
+            </View>
+            <View style={[styles.edge, styles.edgeTrailing]} />
+          </>
+        )}
+      >
+        {row({
+          foreground: restForeground,
+          // Amber, except on the plain amber fill (a lit climb with no holds to
+          // frost), where it would vanish: there it takes the label colour.
+          bulb: (holdsBoard || onWallUnlinked) && !(lit && !fullGlow) ? brandColors.live : restForeground,
+          shadow: fullGlow,
+          chevrons: (alpha) => withAlpha(fullGlow ? fullGlow.surface.label : tonalForeground, alpha),
+          resting: true,
+        })}
+      </WallSwitchFade>
       {wiping && size.w > 0 ? (
         <WallSwipeWipe
           progress={swipe.progress}

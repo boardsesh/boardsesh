@@ -20,8 +20,8 @@ import { resolvePickBoard } from './pick-board';
  *   the pick and presses Put on board there. `gymBoardName` names another
  *   board at this gym that draws it ("Put on MoonBoard"): the press moves there.
  * - `none` — a climb this wall can't light, with no board at the gym to walk
- *   to: the player shows its switch-board scrim and offers no board control,
- *   so the bar offers none either.
+ *   to: the player says Switch to {board} there, a choice of board the bar's
+ *   bulb leaves to the player, so it offers nothing.
  */
 export type PickBulb = { kind: 'lit' } | { kind: 'putOnBoard'; gymBoardName: string | null } | { kind: 'none' };
 

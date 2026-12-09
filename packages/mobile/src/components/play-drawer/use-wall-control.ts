@@ -61,6 +61,12 @@ export type WallControlRunners = {
    */
   moveToBoard: () => void;
   /**
+   * The climb on screen is drawn on a board the climber isn't at (#8510): make
+   * that board theirs, or open their boards, the way the model's `switchBoard`
+   * names it. The climb stays on screen.
+   */
+  switchBoard: () => void;
+  /**
    * Start driving the wall (#7113): commit the climb on screen without the
    * busy-wall question, connect if needed, light it, and every change of
    * climb lights the wall from then on. `startedBy` is for Drive Mode Ended.
@@ -268,6 +274,7 @@ export function useWallControl({
       control,
       ...(latest.current.previewReason ? { previewReason: latest.current.previewReason } : {}),
       ...(latest.current.analyticsContext ? { analyticsContext: latest.current.analyticsContext } : {}),
+      ...(current.state === 'switch_board' && current.switchBoard ? { via: current.switchBoard.via } : {}),
     });
     // A fresh press that does something: whatever an earlier one left waiting
     // on the question goes. A noop (a bulb while the question holds the second
@@ -332,6 +339,11 @@ export function useWallControl({
       case 'move_to_board':
         hapticMedium();
         run.moveToBoard();
+        return;
+      case 'switch_board':
+        // No buzz here: the switch itself gives the one selection tick
+        // (`useSwitchBoard`), so the tap doesn't buzz twice.
+        run.switchBoard();
         return;
       case 'noop':
         return;

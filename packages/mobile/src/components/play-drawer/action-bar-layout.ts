@@ -14,7 +14,8 @@ export type ActionBarTrailingSlot = PlayerButtonId | 'lightbulb' | null;
 /**
  * One entry in the second row, left to right. `wallControl` is the wall button
  * (`WallControlButton`): the whole row for a member with the wall button
- * chosen, or Put on the wall in the gap with the bulb chosen. A button id is a
+ * chosen, or Put on the wall (or Switch to {board}) in the gap with the bulb
+ * chosen. A button id is a
  * small button on one side of the bulb mode's row; `angle`, `share` and
  * `spacer` are also the signed-out reader's row.
  */
@@ -64,6 +65,15 @@ export type ActionBarLayoutInput = {
   previousNext: boolean;
   /** View options › Buttons › Board control: the wall button (the default) or the bulb. */
   boardControl?: PlayerBoardControl;
+  /**
+   * The climb on screen is drawn on a board the climber isn't at, and the
+   * board control says Switch to {board} (#8510, `state === 'switch_board'`).
+   * It keeps the wall button's place whether or not there is a wall to light
+   * here: the second row with the wall button chosen, the gap between the side
+   * buttons with the bulb chosen, the first row beside Fell / Sent or a
+   * MiniPlayer. Omitted reads as false.
+   */
+  boardSwitch?: boolean;
   /**
    * The MiniPlayer beside the player stands in for its first row (#7000, the
    * tablet rule: the open Duo's pane, a tablet's player route). Its ⏮ ⏭, the
@@ -138,8 +148,12 @@ export function resolveActionBarLayout({
   buttons,
   previousNext,
   boardControl = 'wallButton',
+  boardSwitch = false,
   miniPlayerMirrors = false,
 }: ActionBarLayoutInput): ActionBarLayout {
+  // A preview's Put on the wall and Switch to {board} are both wall button
+  // states that ask for its place, wall or no wall.
+  const wallButtonAsks = commitButton === 'putOnWall' || boardSwitch;
   if (isAnonymous) {
     return {
       primaryCenter: 'tick',
@@ -166,9 +180,9 @@ export function resolveActionBarLayout({
     let secondaryRow: ActionBarSecondaryRow;
     if (commitButton === 'confirm') secondaryRow = confirmUp ? [] : 'confirm';
     else if (workoutOutcome && commitButton === null) secondaryRow = 'workoutOutcome';
-    else if (bulbChosen && commitButton === 'putOnWall') secondaryRow = ['wallControl'];
+    else if (bulbChosen && wallButtonAsks) secondaryRow = ['wallControl'];
     else secondaryRow = [];
-    const wallButtonUp = !bulbChosen && ((showLightbulb && hasWall) || commitButton === 'putOnWall');
+    const wallButtonUp = !bulbChosen && ((showLightbulb && hasWall) || wallButtonAsks);
     return {
       primaryCenter: confirmUp ? 'confirm' : wallButtonUp ? 'wallControlFull' : 'none',
       leadingSlot: null,
@@ -231,10 +245,12 @@ export function resolveActionBarLayout({
     secondaryRow = 'workoutOutcome';
   } else if (bulbRow) {
     // Always there on a board with lights, so the board never jumps; a preview's
-    // Put on the wall takes the gap between the two sides.
-    secondaryRow = [...leftSide, commitButton === 'putOnWall' ? 'wallControl' : 'spacer', ...rightSide];
-  } else if (commitButton === 'putOnWall') {
-    // Put on the wall is one of the wall button's states, so a preview moves nothing.
+    // Put on the wall, or Switch to {board}, takes the gap between the two sides.
+    secondaryRow = [...leftSide, wallButtonAsks ? 'wallControl' : 'spacer', ...rightSide];
+  } else if (wallButtonAsks) {
+    // Put on the wall is one of the wall button's states, so a preview moves
+    // nothing. Switch to {board} too, with no Bluetooth or no lights here: the
+    // switch is how the climber gets to a board that has them.
     secondaryRow = ['wallControl'];
   } else if (hasWall && !bulbMode) {
     secondaryRow = ['wallControl'];
@@ -245,10 +261,11 @@ export function resolveActionBarLayout({
     secondaryRow = [];
   }
 
-  if (!bulbMode && secondaryRow === 'workoutOutcome' && controlShown) {
+  if (secondaryRow === 'workoutOutcome' && (boardSwitch || (!bulbMode && controlShown))) {
     // Fell / Sent takes the second row: the wall button moves into the top row
     // between ⏮ and ⏭, and the climber's buttons and Log wait in ⋯ (#7000).
-    // It never turns back into the bulb.
+    // It never turns back into the bulb. Switch to {board} goes up too, with
+    // the bulb chosen or no wall here: it has words to say.
     primaryCenter = 'wallControl';
     leadingSlot = null;
     innerLeadingSlot = null;

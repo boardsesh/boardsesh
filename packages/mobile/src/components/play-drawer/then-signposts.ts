@@ -124,14 +124,19 @@ export function resolvePreviewNoteOnLine({
   busyWallUp,
   letsGoCaption = null,
   crewPutUpCaption,
+  otherBoardCaption = null,
 }: {
   previewNote: string | null;
   busyWallUp: boolean;
   /** The board let go mid-drive (`use-board-lets-go.ts`): it outranks the note on line 2. */
   letsGoCaption?: string | null;
   crewPutUpCaption: string | null;
+  /** The climb is drawn on a board the climber isn't at (#8510): that caption outranks the note. */
+  otherBoardCaption?: string | null;
 }): string | null {
-  return busyWallUp || letsGoCaption !== null || crewPutUpCaption !== null ? null : previewNote;
+  return busyWallUp || letsGoCaption !== null || crewPutUpCaption !== null || otherBoardCaption !== null
+    ? null
+    : previewNote;
 }
 
 /** What the step did to the walk, for `Queue Navigation`'s `track`, `from`, `upNextBucket` and `crossed`. */

@@ -86,8 +86,8 @@ describe('AnonymousClimbView', () => {
 
     expect(props.presentation).toBe('pane');
     expect(props.viewer).toBe('anonymous');
-    // `/boards` is outside the read-only allow-set, so a switch-board scrim
-    // would bounce the visitor to login the moment they tapped it.
+    // `/boards` is outside the read-only allow-set, so Switch to {board} would
+    // bounce the visitor to login the moment they tapped it.
     expect(props.boardMismatch).toBeUndefined();
     expect(props.onSwitchBoard).toBeUndefined();
   });

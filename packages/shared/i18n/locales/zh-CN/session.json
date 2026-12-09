@@ -1,9 +1,4 @@
 {
-  "boardMismatch": {
-    "title": "切换到 {{board}} 以攀爬此线路",
-    "subtitle": "这是 {{board}} 的线路，切换训练板后才能加入队列。",
-    "cta": "切换训练板"
-  },
   "metadata": {
     "detail": {
       "notFoundTitle": "未找到攀爬活动",
@@ -998,7 +993,9 @@
         "previewFirstAnnounce": "这是预览，未在墙上显示。点击“点亮训练板”即可点亮。"
       },
       "backToCurrentNamed": "返回你的线路：{{name}}",
-      "backToWallNamed": "返回墙上线路：{{name}}"
+      "backToWallNamed": "返回墙上线路：{{name}}",
+      "otherBoardClimb": "{{board}} 线路",
+      "otherBoardClimbYoureOn": "{{board}} 线路 · 你在 {{active}} 上"
     },
     "wallControl": {
       "connectHint": "连接训练板并点亮此线路",
@@ -1045,7 +1042,12 @@
       "windowStartedMinute": "你正在控制岩壁。最后一条线路点亮一分钟后会停止，选择“点亮每条线路”可持续控制。",
       "windowStartedMinutes_other": "你正在控制岩壁。最后一条线路点亮 {{count}} 分钟后会停止，选择“点亮每条线路”可持续控制。",
       "sheetStatusPreview": "预览 · 未在墙上显示",
-      "sheetStatusDriving": "你正在控制岩壁，选中的每条线路都会点亮。"
+      "sheetStatusDriving": "你正在控制岩壁，选中的每条线路都会点亮。",
+      "switchToBoard": "切换到 {{board}}",
+      "switchBoard": "切换训练板",
+      "youAreOn": "你在 {{board}} 上",
+      "switchBoardHint": "将 {{board}} 设为你的训练板。此线路保持打开。",
+      "switchBoardPickerHint": "打开你的训练板"
     },
     "setActive": "设为当前使用",
     "paneEmpty": {

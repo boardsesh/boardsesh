@@ -22,7 +22,13 @@ vi.mock('react-native', () => ({
     },
   },
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    // "You're on {board}" carries its board, so a test can tell which one was said.
+    t: (key: string, values?: { board?: string }) =>
+      key === 'playView.wallControl.youAreOn' ? `You're on ${values?.board}` : key,
+  }),
+}));
 vi.mock('../../../lib/onboarding/preview-first-tip', () => tip);
 
 const { useWallStateAnnouncer, LIVE_REGION_CLEAR_MS } = await import('../use-wall-state-announcer');
@@ -139,6 +145,119 @@ describe('useWallStateAnnouncer — the preview-first line', () => {
     act(() => {
       vi.advanceTimersByTime(2000);
     });
+    expect(spoken()).toEqual([]);
+  });
+});
+
+// #8510: a climb drawn on a board the climber isn't at is said once per climb
+// it lands on, and once Switch to {board} lands, "You're on {board}", once.
+describe('useWallStateAnnouncer — another board', () => {
+  const LINE = "Spray wall climb, you're on Kilter";
+  const onSpray = (climbUuid: string, extra: Partial<Props> = {}): Props => ({
+    pillState: null,
+    climbName: 'Crimp Ladder',
+    climbUuid,
+    otherBoardLine: LINE,
+    activeBoardName: 'Kilter',
+    ...extra,
+  });
+
+  it('says the board once on landing, however often the player re-renders', () => {
+    const { rerender } = renderAnnouncer(onSpray('climb-1'));
+    rerender(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    rerender(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(a11y.announceForAccessibilityWithOptions.mock.calls).toEqual([[LINE, { queue: true }]]);
+  });
+
+  it('says it again for the next such climb, and nothing for a climb swiped past', () => {
+    const { rerender } = renderAnnouncer(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    rerender(onSpray('climb-2'));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    rerender(onSpray('climb-3'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(spoken()).toEqual([LINE, LINE]);
+  });
+
+  it("says You're on {board} once the switch lands on the same climb", () => {
+    const { rerender } = renderAnnouncer(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    rerender(onSpray('climb-1', { otherBoardLine: null, activeBoardName: 'Spray wall' }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    rerender(onSpray('climb-1', { otherBoardLine: null, activeBoardName: 'Spray wall' }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(spoken()).toEqual([LINE, "You're on Spray wall"]);
+  });
+
+  it('says nothing more when the climb turns out to be on a board here, with no switch', () => {
+    // The gym's boards loaded: the climb is reachable, and the board the
+    // climber is on never changed.
+    const { rerender } = renderAnnouncer(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    rerender(onSpray('climb-1', { otherBoardLine: null }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(spoken()).toEqual([LINE]);
+  });
+
+  it('takes a board name that loads while the climber looks as where they were, not a switch', () => {
+    const { rerender } = renderAnnouncer(onSpray('climb-1', { activeBoardName: null }));
+    rerender(onSpray('climb-1', { activeBoardName: 'Kilter' }));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    rerender(onSpray('climb-1', { otherBoardLine: null, activeBoardName: 'Kilter' }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(spoken()).toEqual([LINE]);
+  });
+
+  it('says nothing about a switch once the climber has moved to another climb', () => {
+    const { rerender } = renderAnnouncer(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    rerender(onSpray('climb-2', { otherBoardLine: null, activeBoardName: 'Spray wall' }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(spoken()).toEqual([LINE]);
+  });
+
+  it('puts both in the polite live region on Android', () => {
+    platform.OS = 'android';
+    const { result, rerender } = renderAnnouncer(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(result.current.liveRegionText).toBe(LINE);
+    rerender(onSpray('climb-1', { otherBoardLine: null, activeBoardName: 'Spray wall' }));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(result.current.liveRegionText).toBe("You're on Spray wall");
     expect(spoken()).toEqual([]);
   });
 });

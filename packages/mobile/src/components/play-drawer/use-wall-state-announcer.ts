@@ -20,6 +20,12 @@
 // adds a second one. Queued on iOS, so it waits for VoiceOver to finish the climb
 // it is reading, and a polite live region on Android, where
 // announceForAccessibility is deprecated from API 36.
+//
+// The same way it says a climb is drawn on a board the climber isn't at
+// (#8510), once on landing or swiping onto it ("Spray wall climb, you're on
+// Kilter"), and after Switch to {board} lands, once, "You're on Spray wall".
+// Both wait out the same debounce, so a fast swipe past such a climb says
+// nothing.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
@@ -58,12 +64,21 @@ export function useWallStateAnnouncer({
   pillState,
   climbName,
   previewFirstDue = false,
+  climbUuid = null,
+  otherBoardLine = null,
+  activeBoardName = null,
 }: {
   pillState: WallPillState;
   /** The displayed climb's name — rides the commit / back-to-live sentences. */
   climbName: string | null;
   /** The preview-first card's line belongs to this moment (`usePreviewFirstTip().announcementDue`). */
   previewFirstDue?: boolean;
+  /** The displayed climb, so landing on another board's climb is said once per climb. */
+  climbUuid?: string | null;
+  /** The climb is drawn on a board the climber isn't at (#8510): the line to say, as spoken. */
+  otherBoardLine?: string | null;
+  /** The board the climber is on, for "You're on {board}" once a switch lands. */
+  activeBoardName?: string | null;
 }): WallStateAnnouncer {
   const { t } = useTranslation('session');
   const previousStateRef = useRef<WallPillState | undefined>(undefined);
@@ -158,6 +173,50 @@ export function useWallStateAnnouncer({
       if (!spoken && previewFirstTransitionRef.current === transition) previewFirstTransitionRef.current = null;
     };
   }, [previewFirstDue]);
+
+  // Another board's climb (#8510), said once per climb it lands on. Read at
+  // fire time, so a board name that loads a moment later is the one said.
+  const onOtherBoard = otherBoardLine !== null;
+  const otherBoardLineRef = useRef(otherBoardLine);
+  otherBoardLineRef.current = otherBoardLine;
+  const activeBoardNameRef = useRef(activeBoardName);
+  activeBoardNameRef.current = activeBoardName;
+  const speakPolitely = useCallback((text: string) => {
+    if (Platform.OS === 'android') setLiveRegionText(text);
+    else announceQueued(text);
+  }, []);
+  useEffect(() => {
+    if (!onOtherBoard) return;
+    const handle = setTimeout(() => {
+      const text = otherBoardLineRef.current;
+      if (text) speakPolitely(text);
+    }, ANNOUNCE_DEBOUNCE_MS);
+    return () => clearTimeout(handle);
+  }, [climbUuid, onOtherBoard, speakPolitely]);
+  // The switch landed: the same climb, now on the board the climber is on.
+  // Only a board change says so, never a climb that became reachable when the
+  // gym's boards loaded.
+  const otherBoardSeenRef = useRef<{ climbUuid: string | null; activeBoardName: string | null } | null>(null);
+  useEffect(() => {
+    const seen = otherBoardSeenRef.current;
+    if (onOtherBoard) {
+      otherBoardSeenRef.current = { climbUuid, activeBoardName: activeBoardNameRef.current };
+      return;
+    }
+    otherBoardSeenRef.current = null;
+    if (seen === null || seen.climbUuid !== climbUuid) return;
+    const handle = setTimeout(() => {
+      const board = activeBoardNameRef.current;
+      if (board && board !== seen.activeBoardName) speakPolitely(t('playView.wallControl.youAreOn', { board }));
+    }, ANNOUNCE_DEBOUNCE_MS);
+    return () => clearTimeout(handle);
+  }, [onOtherBoard, climbUuid, speakPolitely, t]);
+  // A board that loads while the climber looks at the climb is where they
+  // were, not where the switch took them. After the effect above, so a switch
+  // that changes the board in the same commit has already been read.
+  useEffect(() => {
+    if (otherBoardSeenRef.current) otherBoardSeenRef.current.activeBoardName = activeBoardName;
+  }, [activeBoardName]);
 
   useEffect(() => {
     if (liveRegionText === null) return;

@@ -1,8 +1,9 @@
 // Where the player's switch goes for a climb on another board (#8510).
 //
-// The lock card's Switch board button asks this today; the wall button's
-// switch state will ask it next. Both must land on the same board and name it
-// the same way, so the rule lives here and not inline in the drawer host.
+// The wall button's Switch to {board} state names its target from this, and
+// the drawer host's switch handler goes where it says. Both must land on the
+// same board and name it the same way, so the rule lives here and not inline
+// in the drawer host.
 
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { BoardVisibilityConfig } from '@boardsesh/board-config/visibility';

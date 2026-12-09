@@ -635,10 +635,12 @@ export const SHARED_EVENTS = {
   // transition. Primitives-only context serializes ordered slots/actions with commas.
   PlayDrawerActionsShown: 'Play Drawer Actions Shown',
   // Mobile-only (#7000): the player's wall button asked the climber to act on
-  // the climb on screen, only for the two states that ask: 'connect' (no board
+  // the climb on screen, only for the states that ask: 'connect' (no board
   // linked; "Connect board", or the bulb while it is back in the first row),
-  // once per player open, and 'put_on_wall' (a preview or crew browse), once per
-  // climb per open. Props: { state, climbUuid }; `climbUuid` is the climb on
+  // once per player open, 'put_on_wall' (a preview or crew browse), once per
+  // climb per open, and from #8510 'switch_board' (Switch to {board}, a climb
+  // drawn on a board the climber isn't at), once per climb per open. Before
+  // #8510 such a climb sat behind a lock card and sent nothing. Props: { state, climbUuid }; `climbUuid` is the climb on
   // screen when it was first shown. Read with Wall Control Tapped for "lit from
   // a preview per time it was offered". Roughly 10-20k per 28 days at today's
   // ~10.6k player sessions. Events from the QA builds of PR #7017 also carry a
@@ -651,13 +653,15 @@ export const SHARED_EVENTS = {
   // Mobile-only (#7000): a tap on any view of the player's board control (one
   // handler, so one event per tap). Props: { state, action, control }. `state`:
   // 'connect' | 'on_wall_unlinked' | 'put_on_wall' | 'lit' | 'dark' | 'crew' |
-  // 'take_wall' | 'release_wall' | 'move_to_board' | 'none', what the control
+  // 'take_wall' | 'release_wall' | 'move_to_board' | 'switch_board' | 'none', what the control
   // showed when tapped ('move_to_board': Put on {board}, a climb on another
-  // board at this gym, #7076; 'on_wall_unlinked': On the wall per presence, lit under an hour ago, with
+  // board at this gym, #7076; 'switch_board': Switch to {board}, a climb drawn
+  // on a board the climber isn't at, #8510, with `via` 'gym' | 'owned' |
+  // 'picker' saying where the tap went and its action 'switch_board'; 'on_wall_unlinked': On the wall per presence, lit under an hour ago, with
   // no live link; its tap connects and lights it again, 'relight' for the
   // climber's own climb, 'put_on_wall' for a preview). `action`:
   // 'disconnect' | 'stop_driving' | 'connect' | 'put_on_wall' | 'relight' | 'relay' |
-  // 'take_wall' | 'release_wall' | 'move_to_board' | 'noop', what the tap did ('disconnect' is a
+  // 'take_wall' | 'release_wall' | 'move_to_board' | 'switch_board' | 'noop', what the tap did ('disconnect' is a
   // tap on Disconnect board, state 'lit', called You have the board before
   // #7113; QA builds before Marco's phone test sent 'open_sheet' there instead;
   // 'stop_driving' (#7113) is a tap on You are driving the wall, state 'lit':
