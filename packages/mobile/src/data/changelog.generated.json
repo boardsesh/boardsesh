@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-09T10:20:03.881Z",
+  "generatedAt": "2026-12-09T20:47:11.002Z",
   "entries": [
+    {
+      "prNumber": 8526,
+      "category": "fixed",
+      "title": "Your saved playlist covers load again.",
+      "mergedAt": "2026-12-09T20:41:56Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8526"
+    },
     {
       "prNumber": 8511,
       "category": "fixed",
