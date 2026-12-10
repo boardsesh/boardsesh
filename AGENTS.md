@@ -95,7 +95,7 @@ We'll always create a PR, never asks if a PR should be created, open as a draft.
 - **CI failures**: diagnose and push a fix. Retry until green. If a failure is genuinely out of scope, explain and block on the user.
 - **Merge conflicts**: rebase on `main` and `git push --force-with-lease` — don't ask first.
 - **Review feedback**: fix minor, cosmetic, and style comments autonomously and push. For correctness disagreements, architectural changes, or ambiguous instructions, use `AskUserQuestion` before acting.
-- **Release notes**: every PR description must include the `## Release Notes` section from the PR template. Write in climber voice — describe what the user gets, not what the code does. Internal-only changes (refactor, CI, deps, tests) get `none`.
+- **Release notes**: every PR description must include the `## Release Notes` section from the PR template. Write in climber voice — describe what the user gets, not what the code does. Internal-only changes (refactor, CI, deps, tests) tick the template's **"No release note needed"** checkbox — `scripts/check-release-notes.ts` looks for that checkbox or the `skip-changelog` label, and rejects the bare word `none` as an empty section.
 - **Test plan + Risk**: every PR description carries a `## Test plan` and a `## Risk` section (template). Testers read the plan word for word in the mobile app, so write it for a distracted reader on a phone: 1–5 numbered steps, each one action then what they should see ("You tab → Log a tick → field grows"), 12 words or fewer per step, no preamble. **Write what a tester taps and sees, never what you ran** — no commands, no repo paths, no CI log steps; the gate rejects them, and author-side verification belongs in the Summary. "1. CI green." is the whole plan for an internal change. Risk is `Risk: N/5 — why` (1 docs/CI/deps · 3 new screen or resolver · 5 BLE/OTA/migrations). `pr-test-plan.yml` fails without both; testers' verdicts come back as `qa-approved` / `qa-declined` labels. See `docs/qa/crowdsourced-qa.md`.
 - **Ready to merge signal**: once CI is green, no unresolved review comments remain, and there are no conflicts, remove the draft status from the PR marking it ready for review. **An empty check list is not green** — "zero failures, zero pending" is the same shape as "CI never ran" (#4758). Confirm `ci-status` actually reported on the head SHA before calling a PR ready: `gh pr view <n> --json statusCheckRollup --jq '.statusCheckRollup | length'` returning 0 means nothing is attached. Recovery ladder: `docs/qa/ci-required-checks.md`.
 
@@ -173,7 +173,7 @@ When the request references an issue ("fix issue #N", "this GH issue", a bug lin
 2. **Plan before implementing.**
 3. **Pre-commit hook must pass** — fix underlying issues, no `--no-verify`.
 4. **Write a QA notes file before starting the dev server.** `.boardsesh/qa-notes.md` is the default path the orchestrator auto-detects and injects for `curl http://localhost:3000/api/internal/dev-metadata` to confirm (dev-only; no in-app surface). Write it for the person testing, not as a record of what you did: the pages/flows to exercise, what they should see, and the edge cases worth poking. No commands, no file paths, no summary of your own verification. For an alternate path, pass `vp run dev -- --qa-notes-file <path>`. **Never start the dev server for an issue fix without QA notes.**
-5. **Start the dev server with `vp run dev`** (web) or `vp run dev:mobile` (mobile). Confirm the startup log shows `[dev] QA notes: <path>`. For mobile, the orchestrator surfaces QA notes in the `DevMetadataPanel` (More tab); Metro output is tee'd to `.boardsesh/mobile-metro.log`.
+5. **Start the dev server with `vp run dev`** (web) or `vp run dev:mobile` (mobile). Confirm the startup log shows `[dev] QA notes: <path>`. For mobile, the orchestrator surfaces QA notes in the `DevMetadataPanel` (Settings › Developer); Metro output is tee'd to `.boardsesh/mobile-metro.log`.
 6. **Tell the user the URL in one message** — whatever the server prints (typically `http://localhost:3000`). Don't paste the QA plan into chat; it's already in the file and the app.
 7. **Always open a PR** once validated.
 
@@ -243,7 +243,7 @@ Vitest via `vp test`. Backend tests auto-start postgres+redis via `packages/back
 - **Web uses MUI.** Always MUI components and props. Avoid the `style` prop. Always use design tokens from `packages/web/app/theme/theme-config.ts` for colours/spacing — no hardcoded values.
 - Use CSS media queries for responsive design. Avoid JS breakpoint detection (`Grid.useBreakpoint()`).
 - Remove dead code as you go.
-- **Dark mode uses white input fields.** Intentional for contrast (`darkTokens.semantic.inputSurface`). Do not change.
+- **Inputs use the raised Graphite surface** (`themeTokens.semantic.inputSurface`, #262626) with a 2px `#9784FF` focus ring — don't force white fields (`--input-*` vars in index.css are the source of truth).
 - **Never hardcode user-facing strings** in `packages/web/app/**/*.tsx` — all visible text via i18n catalogs. CI runs `vp run check:i18n` and `vp run check:i18n:orphans`. Mark unresolvable dynamic lookups with `// i18n-keep namespace.dotted.key`.
 - **Variable names describe contents.** No single-letter aliases (`r`, `x`, `s`) or vague placeholders (`data`, `info`, `temp`, `value`) outside tight loops. Destructure at the use site instead of generic aliases.
 - **Drizzle ORM over raw SQL.** Use `db.select/insert/update/delete()`. Raw `sql` from `drizzle-orm` only when the query genuinely can't be expressed otherwise. Importing `sql` from `@/app/lib/db/db` (raw Neon HTTP client) is lint-blocked.
@@ -306,7 +306,7 @@ For indexable pages:
 
 ## Mobile Development (packages/mobile/)
 
-React Native + Expo SDK 57, React Native 0.86, Expo Router 57.
+React Native + Expo SDK 58, React Native 0.88, Expo Router 58, React 19.3.
 
 ### Stack
 
@@ -321,7 +321,7 @@ React Native + Expo SDK 57, React Native 0.86, Expo Router 57.
 
 - **Lint via `vp check`** — runs for mobile just like other packages. Use `vp run typecheck:mobile` for type-only checks.
 - **Own i18n provider** at `packages/mobile/src/providers/i18n-provider.tsx`. No web i18n rules apply.
-- **No web dev-server workflow** — use `vp run dev:mobile` (Metro) instead. The QA-notes-into-`/api/internal/dev-metadata` env injection is web-only (curl the route to confirm what a running dev server started with); on mobile the `DevMetadataPanel` (More tab) reads `.boardsesh/qa-notes.md` via env injection instead.
+- **No web dev-server workflow** — use `vp run dev:mobile` (Metro) instead. The QA-notes-into-`/api/internal/dev-metadata` env injection is web-only (curl the route to confirm what a running dev server started with); on mobile the `DevMetadataPanel` (Settings › Developer) reads `.boardsesh/qa-notes.md` via env injection instead.
 - **Styling**: `StyleSheet.create` + theme provider. No MUI, no `style`-prop avoidance rule.
 - **Dev mode**: `__DEV__` global, not `process.env.NODE_ENV`.
 - **Storage**: `expo-secure-store` for credentials, not IndexedDB.
@@ -388,12 +388,12 @@ Use `vp run mobile:ios` for local `packages/mobile` iOS builds instead of raw `e
 
 ### Android emulator screenshots (local, dev-client + Metro)
 
-For quick ad-hoc shots of the live app on an Android emulator (the fast KVM path on Linux/Intel), `vp run mobile:android-shots` (`scripts/mobile-android-shots.ts`) boots an x86*64 emulator, installs a cached **dev-client** APK (`com.boardsesh.app.dev`, universal `arm64-v8a`+`x86_64`), starts Metro, and captures with `adb exec-out screencap`. Same `EXPO_PUBLIC_SCREENSHOT*_`env as iOS; the deep-link scheme is`com.boardsesh.app://`for both variants (only the package differs). The APK comes from the latest`rn-android-dev-_`release (or a local Gradle fallback). One-time setup:`vp run mobile:android-doctor`(bootstraps the SDK + JDK 21 under`~/.cache/boardsesh/`). Full guide: `docs/qa/android-emulator-screenshots.md`. This is distinct from `vp run mobile:screenshots --platform android`, which installs a standalone store APK with bundled JS.
+For quick ad-hoc shots of the live app on an Android emulator (the fast KVM path on Linux/Intel), `vp run mobile:android-shots` (`scripts/mobile-android-shots.ts`) boots an x86*64 emulator, installs a cached **dev-client** APK (`com.boardsesh.app.dev`, universal `arm64-v8a`+`x86_64`), starts Metro, and captures with `adb exec-out screencap`. Same `EXPO_PUBLIC_SCREENSHOT*_`env as iOS; the deep-link scheme is`com.boardsesh.app://`for both variants (only the package differs). The APK comes from the latest`rn-android-dev-_`release (or a local Gradle fallback). One-time setup:`vp run mobile:android-doctor`(bootstraps the SDK + JDK 21 under`~/.cache/boardsesh/`). Full guide: `docs/qa/android-emulator-screenshots.md`. CI's Play Store capture (`mobile-screenshots-android.yml`) now runs this same dev-client path (`vp run mobile:screenshots --platform android --dev-client`, latest `rn-android-dev-*` APK + Metro); the standalone-APK path (`vp run mobile:screenshots --platform android` without `--dev-client`) remains available for local checks against a store APK with bundled JS.
 
 ### Native release workflow
 
 - **All native and JavaScript PRs target `main`.** There is no long-lived native release branch.
-- **Native changes automatically open a patch.** Main Native Release compares the canonical iOS/Android fingerprint pair with the latest validated stamp, then creates one version-only bot commit and starts both tester builds. Pending native merges share the latest snapshot; JS-only changes do not bump. Retries reuse the stamp. Full runbook: `docs/operations/mobile-store-release.md`.
+- **A native change opens a new patch only after the current version is released.** Main Native Release compares the canonical iOS/Android fingerprint pair with the latest validated stamp. While main's version has no store release anchor yet (`release/<platform>-v<version>-*`), a native change adopts it: same marketing version, new build numbers, new tester builds. Once the stores accept that version and its anchor exists, the next native change creates one version-only bot commit that opens the next patch. Pending native merges share the latest snapshot; JS-only changes never bump. Retries reuse the stamp. An accidental bump is undone with Main Native Release's `restore-version` dispatch, never a hand-edited version. Full runbook: `docs/operations/mobile-store-release.md`.
 - **TestFlight automatically reaches the external Discord Users group.** Exact receipts bind uploaded builds, source commits, baselines, and test notes. Confirm actual assignment and beta-review status; a green skipped build is not delivery. Recognized Apple processing/review delays retry hourly; identity, notes, authorization, and rejection errors require recovery.
 - **Public submission is manual.** Agents use Mobile Store Submission only for its read-only plan, with the exact source SHA, version, iOS build, and Android versionCode, then hand off for the release owner's final click in App Store Connect. Never dispatch `action=submit` or enable `STORE_AUTO_SUBMIT`: the combined workflow submits the iOS app version. Keep that emergency read-only switch off. Merges and automatic drafts never submit the live app.
 - **Accept the older-fleet OTA gap after native changes.** Preserve fingerprint checks, backend deployment ordering, compatible old updates, immutable release anchors, and explicit urgent backports. Keep the backend compatible with installed apps. Never move or delete protected build/fingerprint/release tags.
