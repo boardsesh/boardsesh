@@ -1,4 +1,4 @@
-import type { BrowserContext, Page, Route, WebSocketRoute } from '@playwright/test';
+import type { BrowserContext, Page, WebSocketRoute } from '@playwright/test';
 import {
   expectSessionReadNames,
   isSameDocument,
@@ -9,10 +9,15 @@ import {
   signInOnWww,
   signInOverExistingSession,
 } from './helpers';
-import { APP_ORIGIN, WS_HOST, WWW_ORIGIN, type SeededAccount } from './stack';
+import { APP_ORIGIN, WWW_ORIGIN, type SeededAccount } from './stack';
 import { expect, test } from './fixtures';
 import { disposeOwnedControllerReplies } from './owned-controller-reply';
-import { observeHeldProfileReplies } from './held-profile-observations';
+import {
+  observeOwnedProfileSubject,
+  disposeOwnedProfileReplies,
+  type OwnedProfileReplies,
+} from './owned-profile-replies';
+import type { ProfileSubject } from './owned-profile-identity';
 
 /**
  * #7596 acceptance 3, held replies, under AUTH_BROWSER_SESSION_MODE=better-auth,
@@ -39,53 +44,6 @@ import { observeHeldProfileReplies } from './held-profile-observations';
 test.skip(process.env.AUTH_BROWSER_SESSION_MODE !== 'better-auth', 'Runs under AUTH_BROWSER_SESSION_MODE=better-auth.');
 
 const DELETED = 'Controller deleted successfully';
-
-/** Holds every matching reply after the server answered it, until `release()`; `delivered()` once all landed. */
-async function holdReplies(page: Page, url: string | RegExp, method?: string) {
-  const observations = observeHeldProfileReplies(page, `https://${WS_HOST}/graphql`);
-  let release: () => void = () => undefined;
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const deliveries: Promise<unknown>[] = [];
-  try {
-    await page.route(url, async (route: Route) => {
-      if (method && route.request().method() !== method) return route.fallback();
-      observations.route('route-matched', route);
-      observations.route('fetch-entered', route);
-      // A page closed with a reply in flight disposes its request context; that reply goes nowhere.
-      const fetching = route.fetch();
-      void fetching.then(
-        (response) => observations.route('fetch-succeeded', route, response),
-        () => undefined,
-      );
-      const response = await fetching.catch((error: unknown) => {
-        observations.route('fetch-failed', route, undefined, error);
-        return undefined;
-      });
-      if (!response) return;
-      const delivery = released.then(() => {
-        observations.route('fulfillment-entered', route);
-        const fulfilling = route.fulfill({ response });
-        void fulfilling.then(
-          () => observations.route('fulfillment-succeeded', route),
-          () => undefined,
-        );
-        return fulfilling.catch((error: unknown) => {
-          observations.route('fulfillment-failed', route, undefined, error);
-          return undefined;
-        });
-      });
-      deliveries.push(delivery);
-      observations.route('reply-queued', route);
-      await delivery;
-    });
-  } catch (error) {
-    observations.dispose();
-    throw error;
-  }
-  return { release, count: () => deliveries.length, delivered: () => Promise.all(deliveries), observations };
-}
 
 /** For `seconds`, none of `texts` shows in the tab, whichever document it holds. */
 async function expectNothingOfALands(page: Page, texts: readonly string[], seconds = 3): Promise<void> {
@@ -184,15 +142,32 @@ test("www: A's controller deletion, held across a switch to B on the app host, s
  * could not be told from the marker's (review of #7810, M1). Sockets opened
  * meanwhile connect when released.
  */
-async function appHoldingAsA(context: BrowserContext, accountA: SeededAccount) {
+async function appHoldingAsA(
+  context: BrowserContext,
+  accountA: SeededAccount,
+  profileReplyHolds: { arm(page: Page, subject: ProfileSubject): Promise<OwnedProfileReplies> },
+) {
   const wwwPage = await context.newPage();
   await signInOnWww(wwwPage, accountA);
   await expectSessionReadNames(wwwPage, accountA);
   const appPage = await context.newPage();
-  await openApp(appPage);
-  await appPage.goto(`${APP_ORIGIN}/profile`);
-  // The surface shows A's name when nothing is held, so the negative check below can fail.
-  await expect(appPage.getByText(accountA.name).first()).toBeVisible({ timeout: 120_000 });
+  const initialProfile = observeOwnedProfileSubject(appPage, accountA.userId);
+  const initialFailures: unknown[] = [];
+  let subject: ProfileSubject | undefined;
+  try {
+    await openApp(appPage);
+    await appPage.goto(`${APP_ORIGIN}/profile`);
+    // The surface shows A's name when nothing is held, so the negative check below can fail.
+    await expect(appPage.getByText(accountA.name).first()).toBeVisible({ timeout: 120_000 });
+    subject = await initialProfile.finish();
+  } catch (failure) {
+    initialFailures.push(failure);
+  } finally {
+    await disposeOwnedProfileReplies([initialProfile], initialFailures);
+  }
+  if (!subject) {
+    throw new Error('Initial Profile subject was not observed.');
+  }
 
   // The run log gets every auth and GraphQL answer the app tab sees, so a tab that does not
   // reload shows which step it stopped at.
@@ -208,21 +183,20 @@ async function appHoldingAsA(context: BrowserContext, accountA: SeededAccount) {
     if (socketsReachServer) socket.connectToServer();
     else waitingSockets.push(socket);
   });
-  const held = await holdReplies(appPage, `https://${WS_HOST}/graphql`);
+  const held = await profileReplyHolds.arm(appPage, subject);
   try {
     // The reloaded document must have confirmed A (its session read, then ws-auth) before anything
-    // else happens, and at least one reply must be held that it sent as A after that. Otherwise its
+    // else happens, and its exact GetProfile reply must be complete and held. Otherwise its
     // first read can already name B and nothing is held across a switch (run 44378153607, attempt 2).
     const confirmedA = appPage.waitForResponse(
       (response) => new URL(response.url()).pathname === '/api/internal/ws-auth' && response.status() === 200,
       { timeout: 60_000 },
     );
-    await appPage.reload({ waitUntil: 'commit' });
+    held.commitReload(await appPage.reload({ waitUntil: 'commit' }));
     held.observations.snapshot('reload-committed');
     await markDocument(appPage);
     await confirmedA;
-    const heldBeforeA = held.count();
-    await expect.poll(held.count, { timeout: 60_000 }).toBeGreaterThan(heldBeforeA);
+    await expect.poll(held.profileReady, { timeout: 60_000 }).toBe(true);
     expect(await readViewer(appPage)).toMatchObject({ authenticated: true, userId: accountA.userId });
     await expect(appPage.getByText(accountA.name)).toHaveCount(0);
     held.observations.snapshot('held-ready');
@@ -251,13 +225,14 @@ async function appHoldingAsA(context: BrowserContext, accountA: SeededAccount) {
 test("app control: with no switch, A's held GraphQL replies do land and show A's name", async ({
   context,
   freshAccount,
+  profileReplyHolds,
 }, testInfo) => {
   test.skip(testInfo.project.name === 'chromium-bfcache', 'Runs in chromium and webkit.');
   const accountA = freshAccount();
-  const { appPage, held, releaseSockets } = await appHoldingAsA(context, accountA);
+  const { appPage, held, releaseSockets } = await appHoldingAsA(context, accountA, profileReplyHolds);
   try {
     held.observations.snapshot('release');
-    held.release();
+    await held.release();
     await held.delivered();
     held.observations.snapshot('deliveries-settled');
     releaseSockets();
@@ -280,11 +255,12 @@ test("app control: with no switch, A's held GraphQL replies do land and show A's
 test("app: GraphQL replies of A's, held across a switch to B on www, land nowhere; the marker reloads the app as B", async ({
   context,
   freshAccount,
+  profileReplyHolds,
 }, testInfo) => {
   test.skip(testInfo.project.name === 'chromium-bfcache', 'Runs in chromium and webkit.');
   const accountA = freshAccount();
   const accountB = freshAccount();
-  const { wwwPage, appPage, held, log, releaseSockets } = await appHoldingAsA(context, accountA);
+  const { wwwPage, appPage, held, log, releaseSockets } = await appHoldingAsA(context, accountA, profileReplyHolds);
   try {
     await signInOverExistingSession(wwwPage, accountB);
     await expectSessionReadNames(wwwPage, accountB);
@@ -295,7 +271,7 @@ test("app: GraphQL replies of A's, held across a switch to B on www, land nowher
       `releasing ${held.count()} replies; the app tab holds a marker: ${await appPage.evaluate(() => document.cookie.includes('boardsesh.viewer='))}`,
     );
     held.observations.snapshot('release');
-    held.release();
+    await held.release();
     await held.delivered();
     held.observations.snapshot('deliveries-settled');
     // A's name never shows, in any document the tab holds for 3 s.
