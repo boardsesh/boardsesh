@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2026-12-10T10:24:36.547Z",
+  "generatedAt": "2026-12-10T22:35:59.647Z",
   "entries": [
+    {
+      "prNumber": 8517,
+      "category": "new",
+      "title": "Choose your Quantum color, then keep lighting each climb you pick.",
+      "mergedAt": "2026-12-10T22:10:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8517",
+      "body": "Tap to stop driving; hold for your color and layer controls."
+    },
+    {
+      "prNumber": 8516,
+      "category": "new",
+      "title": "Share Quantum climbs with your crew and see the holds before opening Boardsesh.",
+      "mergedAt": "2026-12-10T22:09:56Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8516"
+    },
     {
       "prNumber": 8529,
       "category": "fixed",

@@ -6,6 +6,12 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-10
 
+### New
+
+- Choose your Quantum color, then keep lighting each climb you pick. ([#8517](https://github.com/boardsesh/boardsesh/pull/8517))
+  Tap to stop driving; hold for your color and layer controls.
+- Share Quantum climbs with your crew and see the holds before opening Boardsesh. ([#8516](https://github.com/boardsesh/boardsesh/pull/8516))
+
 ### Fixed
 
 - Sends logged on another board save at that board's angle and stay out of today's session ([#8529](https://github.com/boardsesh/boardsesh/pull/8529))
