@@ -19,7 +19,7 @@ concurrency:
 jobs:
   boot-probe:
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: xcode-27
+    runs-on: xcode-27-xlarge
     timeout-minutes: 20
     steps:
       - name: Checkout diagnostic source

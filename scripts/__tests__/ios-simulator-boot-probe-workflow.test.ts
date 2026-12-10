@@ -36,12 +36,12 @@ const workflow = parse(workflowSource) as ProbeWorkflow;
 const probe = workflow.jobs['boot-probe'];
 
 describe('iOS boot-only diagnostic workflow', () => {
-  it('runs only same-repository PR diagnostics with read-only access and bounded standard capacity', () => {
+  it('runs only same-repository PR diagnostics with read-only access and bounded comparison capacity', () => {
     expect(Object.keys(workflow.on)).toEqual(['pull_request']);
     expect(probe.if).toBe('github.event.pull_request.head.repo.full_name == github.repository');
     expect(workflow.permissions).toEqual({ contents: 'read' });
     expect(probe.permissions).toBeUndefined();
-    expect(probe['runs-on']).toBe('xcode-27');
+    expect(probe['runs-on']).toBe('xcode-27-xlarge');
     expect(probe['timeout-minutes']).toBe(20);
     expect(workflow.concurrency).toEqual({
       group: 'ios-simulator-boot-probe-${{ github.event.pull_request.number }}',
@@ -50,7 +50,7 @@ describe('iOS boot-only diagnostic workflow', () => {
     expect(workflow.env).toBeUndefined();
     expect(probe.env).toBeUndefined();
     expect(probe.steps.every((step) => step.env === undefined)).toBe(true);
-    expect(workflowSource).not.toMatch(/secrets\.|pull_request_target|xlarge/);
+    expect(workflowSource).not.toMatch(/secrets\.|pull_request_target/);
     expect(probe.steps.find((step) => step.uses === 'actions/checkout@v4')?.with).toEqual({
       'persist-credentials': false,
     });
