@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
-import { createElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement, type ComponentProps } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import type { QuantumBleControlSheet } from '../QuantumBleControlSheet';
+import type { QuantumBluetoothActions, QuantumBluetoothState } from '../../../providers/quantum-bluetooth-provider';
+import type { QuantumClimbLightTarget } from '../../../lib/ble/quantum-climb-lights';
 
 const mockSetMoonboardLightAdjacentHolds = vi.fn();
 const mockReassertWall = vi.fn();
@@ -47,8 +50,31 @@ const mockBleControlSheet = vi.hoisted(() => ({
   } | null,
 }));
 const settingsAnalytics = vi.hoisted(() => ({ trackSettingChanged: vi.fn() }));
-vi.mock('../QuantumBleControlSheet', () => ({ QuantumBleControlSheet: () => null }));
-vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: undefined }) }));
+// Quantum stays off (null contexts, no board) unless a test turns it on.
+const mockQuantum = vi.hoisted(() => ({
+  state: null as QuantumBluetoothState | null,
+  actions: null as QuantumBluetoothActions | null,
+  activeBoard: undefined as { boardType: string; layoutId: number; sizeId: number } | undefined,
+  queueClimb: null as { uuid: string } | null,
+  target: null as QuantumClimbLightTarget | null,
+  sheetProps: null as ComponentProps<typeof QuantumBleControlSheet> | null,
+}));
+vi.mock('../QuantumBleControlSheet', () => ({
+  QuantumBleControlSheet: (props: ComponentProps<typeof QuantumBleControlSheet>) => {
+    mockQuantum.sheetProps = props;
+    return null;
+  },
+}));
+vi.mock('../../../providers/quantum-bluetooth-context', () => ({
+  useOptionalQuantumBluetoothState: () => mockQuantum.state,
+  useOptionalQuantumBluetoothActions: () => mockQuantum.actions,
+}));
+vi.mock('../../../lib/ble/quantum-climb-lights', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/ble/quantum-climb-lights')>()),
+  buildQuantumClimbLightTarget: () =>
+    mockQuantum.target ? { ok: true, target: mockQuantum.target } : { ok: false, reason: 'missing-geometry' },
+}));
+vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: mockQuantum.activeBoard }) }));
 vi.mock('../../../lib/settings-analytics', () => settingsAnalytics);
 const spraywallLighting = vi.hoisted(() => ({ eligible: false }));
 vi.mock('../../../lib/spray/use-spray-wall-adjacent-lighting', () => ({
@@ -83,7 +109,11 @@ vi.mock('../../../lib/analytics-wall-control', () => ({
 }));
 vi.mock('../../../providers/queue-provider', () => ({
   useIsSharedSession: () => false,
-  useQueueData: () => ({ currentClimbQueueItem: null }),
+  useQueueData: () => ({
+    currentClimbQueueItem: mockQuantum.queueClimb
+      ? { uuid: mockQuantum.queueClimb.uuid, climb: mockQuantum.queueClimb }
+      : null,
+  }),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
@@ -446,5 +476,89 @@ describe('BleControlSheetHost', () => {
     expect(mockBleControlSheet.props).toMatchObject({ linked: false, onDrive });
     rerender(<BleControlSheetHost visible onClose={onClose} />);
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('BleControlSheetHost on a Quantum wall', () => {
+  const startDriving = vi.fn<QuantumBluetoothActions['startDriving']>();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockBluetoothContext.current = mockBluetooth;
+    mockQuantum.sheetProps = null;
+    mockQuantum.activeBoard = { boardType: 'quantum', layoutId: 9101, sizeId: 9201 };
+    mockQuantum.queueClimb = { uuid: 'queue-climb' };
+    mockQuantum.target = {
+      controllerRouteUuid: '10000000-0000-4000-8000-000000000001',
+      diodeIds: [1],
+      placementIds: [1_000_001],
+      layoutId: 9101,
+      sizeId: 9201,
+      geometryGeneration: 1,
+      climbUuid: 'queue-climb',
+      angle: 40,
+      geometryKnown: true,
+    };
+    mockQuantum.state = {
+      status: 'connected',
+      isAvailable: true,
+      connection: null,
+      metadata: null,
+      roster: { revision: 1, observedAtMs: 0, players: [] },
+      player: { controllerUserUuid: '20000000-0000-4000-8000-000000000001' },
+      driverStatus: 'available',
+      lastError: null,
+    };
+    mockQuantum.actions = {
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      refresh: vi.fn().mockResolvedValue(null),
+      activateLayer: vi.fn(),
+      removeLayer: vi.fn(),
+      startDriving,
+      stopDriving: vi.fn(),
+    };
+  });
+
+  afterEach(() => {
+    mockQuantum.state = null;
+    mockQuantum.actions = null;
+    mockQuantum.activeBoard = undefined;
+    mockQuantum.queueClimb = null;
+    mockQuantum.target = null;
+  });
+
+  async function pickFirstColor(onClose: () => void) {
+    render(<BleControlSheetHost visible onClose={onClose} />);
+    // Opening the sheet refreshes the roster; a color pick waits for that to settle.
+    await act(async () => {});
+    const row = mockQuantum.sheetProps?.rows[0];
+    expect(row?.action.kind).toBe('light');
+    await act(async () => {
+      mockQuantum.sheetProps?.onLayerPress(row!);
+    });
+  }
+
+  it('closes once the chosen color lights the climb', async () => {
+    startDriving.mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    await pickFirstColor(onClose);
+    expect(startDriving).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ slot: 0, controllerRouteUuid: '10000000-0000-4000-8000-000000000001' }),
+    );
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(mockQuantum.sheetProps?.actionFailed).toBe(false);
+  });
+
+  // A pick that lights nothing (the queue moved to a climb it cannot light)
+  // keeps the sheet open with its failure line instead of closing as if it worked.
+  it('stays open and shows the failure when the chosen color lights nothing', async () => {
+    startDriving.mockRejectedValue(new Error('Quantum queue moved to no climb before the chosen color could light it'));
+    const onClose = vi.fn();
+    await pickFirstColor(onClose);
+    expect(startDriving).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mockQuantum.sheetProps?.actionFailed).toBe(true);
+    expect(mockQuantum.sheetProps?.busyAction).toBeNull();
   });
 });
