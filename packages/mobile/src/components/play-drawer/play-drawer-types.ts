@@ -4,6 +4,7 @@ import type { Climb } from '@boardsesh/shared-schema';
 import type { ClimbQueueItem, PlaylistSuggestionSource, SetCurrentClimbOptions } from '@boardsesh/queue';
 import type { ReadyBoardArtSnapshot } from '../../lib/board-render/ready-board-art';
 import type { SwitchBoardLabels, SwitchBoardTarget } from '../../lib/boards/switch-board-target';
+import type { SwitchBoardOutcome } from '../../lib/boards/use-switch-board';
 import type { DismissSurfaceAndWait } from '../create-climb/use-create-climb-navigation';
 import type { SwipeDismissAnimation } from './use-drawer-dismiss-gesture';
 
@@ -149,8 +150,10 @@ export type PlayDrawerProps = {
   /** Switch to the climb's board (one-tap if owned, else the board picker). The
    *  drawer passes the board it resolved for the displayed climb when the
    *  mismatch was discovered from the climb rather than handed in as an
-   *  override — the host has no override to read in that case. */
-  onSwitchBoard?: (boardConfig?: BoardConfig) => void;
+   *  override — the host has no override to read in that case. A one-tap
+   *  switch hands back how it ended, so the drawer can forget the climb it
+   *  kept for a switch that failed. */
+  onSwitchBoard?: (boardConfig?: BoardConfig) => Promise<SwitchBoardOutcome> | void;
   /** Supplied only by the `/play` route. The persistent iPad pane omits it. */
   dismissPlayerAndWait?: DismissSurfaceAndWait;
   /** The climb to show; applied on mount and whenever `nonce` changes. */

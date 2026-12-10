@@ -995,7 +995,7 @@
       "backToCurrentNamed": "Zurück zu deinem Boulder: {{name}}",
       "backToWallNamed": "Zurück zum Boulder am Board: {{name}}",
       "otherBoardClimb": "{{board}}-Boulder",
-      "otherBoardClimbYoureOn": "{{board}}-Boulder · du bist an {{active}}"
+      "otherBoardClimbYoureOn": "{{board}}-Boulder · aktiv: {{active}}"
     },
     "wallControl": {
       "connectHint": "Verbindet dein Board und beleuchtet diesen Boulder",
@@ -1045,7 +1045,7 @@
       "sheetStatusDriving": "Du steuerst das Board. Jeder Boulder, den du wählst, wird beleuchtet.",
       "switchToBoard": "Zu {{board}} wechseln",
       "switchBoard": "Board wechseln",
-      "youAreOn": "Du bist an {{board}}",
+      "youAreOn": "Jetzt aktiv: {{board}}",
       "switchBoardHint": "Wechselt zu {{board}}. Dieser Boulder bleibt offen.",
       "switchBoardPickerHint": "Öffnet deine Boards"
     },

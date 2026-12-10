@@ -637,8 +637,7 @@ describe('resolveWallControl: a climb on a board elsewhere', () => {
       if (key === 'playView.wallControl.switchToBoard') return `Switch to ${params?.board}`;
       if (key === 'playView.wallControl.switchBoard') return 'Switch board';
       if (key === 'playView.wallControl.youAreOn') return `You're on ${params?.board}`;
-      if (key === 'playView.wallControl.switchBoardHint')
-        return `Makes ${params?.board} your board. This climb stays open.`;
+      if (key === 'playView.wallControl.switchBoardHint') return `Switches to ${params?.board}. This climb stays open.`;
       if (key === 'playView.wallControl.switchBoardPickerHint') return 'Opens your boards';
       return key;
     }) as unknown as TFunction;
@@ -664,7 +663,7 @@ describe('resolveWallControl: a climb on a board elsewhere', () => {
       expect(switchTo('Spraywall', 'Spraywall')).toMatchObject({
         label: 'Switch to Spraywall',
         accessibilityLabel: "Switch to Spraywall, You're on Kilter Homewall",
-        accessibilityHint: 'Makes Spraywall your board. This climb stays open.',
+        accessibilityHint: 'Switches to Spraywall. This climb stays open.',
         bulbValue: "You're on Kilter Homewall",
       });
     });
@@ -701,7 +700,7 @@ describe('resolveWallControl: a climb on a board elsewhere', () => {
 
     it('keeps the full name in the hint, whatever the label had room for', () => {
       expect(switchTo("Liz's garage spray", 'Spraywall').accessibilityHint).toBe(
-        "Makes Liz's garage spray your board. This climb stays open.",
+        "Switches to Liz's garage spray. This climb stays open.",
       );
       expect(switchTo('Kilter Board Homewall', 'Kilter', 'picker').accessibilityHint).toBe('Opens your boards');
     });

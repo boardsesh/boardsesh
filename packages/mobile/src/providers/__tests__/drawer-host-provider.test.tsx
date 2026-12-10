@@ -1745,7 +1745,7 @@ describe('DrawerHostProvider switching to a board at this gym', () => {
     await waitFor(() => expect(routes.at(-1)).toBeDefined());
 
     act(() => {
-      routes.at(-1)?.onSwitchBoard({ boardName: 'tension', layoutId: 8, sizeId: 7, setIds: '5,6', angle: 35 });
+      void routes.at(-1)?.onSwitchBoard({ boardName: 'tension', layoutId: 8, sizeId: 7, setIds: '5,6', angle: 35 });
     });
 
     await waitFor(() => expect(switchBoardMock).toHaveBeenCalledTimes(1));
@@ -1764,7 +1764,7 @@ describe('DrawerHostProvider switching to a board at this gym', () => {
     await waitFor(() => expect(routes.at(-1)).toBeDefined());
 
     act(() => {
-      routes.at(-1)?.onSwitchBoard({ boardName: 'moonboard', layoutId: 6, sizeId: 1, setIds: '24', angle: 40 });
+      void routes.at(-1)?.onSwitchBoard({ boardName: 'moonboard', layoutId: 6, sizeId: 1, setIds: '24', angle: 40 });
     });
 
     expect(switchBoardMock).not.toHaveBeenCalled();
@@ -1956,7 +1956,7 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
       board: { uuid: 'board-tension' },
     });
     act(() => {
-      routes.at(-1)?.onSwitchBoard(climbBoard);
+      void routes.at(-1)?.onSwitchBoard(climbBoard);
     });
 
     expect(switchBoardMock.mock.calls[0]?.[0]).toMatchObject({ uuid: 'board-tension' });
@@ -1986,7 +1986,7 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
     // The label says the picker too, so its hint reads "Opens your boards".
     expect(routes.at(-1)?.resolveSwitchBoard(climbBoard)).toMatchObject({ via: 'picker' });
     act(() => {
-      routes.at(-1)?.onSwitchBoard(climbBoard);
+      void routes.at(-1)?.onSwitchBoard(climbBoard);
     });
 
     expect(switchBoardMock).not.toHaveBeenCalled();
@@ -2043,7 +2043,7 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
       board: { uuid: 'board-kilter-homewall' },
     });
     act(() => {
-      routes.at(-1)?.onSwitchBoard(boardB);
+      void routes.at(-1)?.onSwitchBoard(boardB);
     });
 
     expect(switchBoardMock).toHaveBeenCalledTimes(1);
@@ -2060,7 +2060,7 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
     await waitFor(() => expect(routes.at(-1)).toBeDefined());
 
     act(() => {
-      routes.at(-1)?.onSwitchBoard();
+      void routes.at(-1)?.onSwitchBoard();
     });
 
     expect(switchBoardMock).not.toHaveBeenCalled();

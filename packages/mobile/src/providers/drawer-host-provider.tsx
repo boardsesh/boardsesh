@@ -37,7 +37,7 @@ import { BoardSheet, type BoardSheetClimbAction, type BoardSheetHandle } from '.
 import type { QueueItemRowBoard } from '../components/QueueItemRow';
 import { useActiveBoard } from '../lib/graphql/use-active-board';
 import { useSetBoardAngle } from '../lib/boards/use-set-board-angle';
-import { useSwitchBoard } from '../lib/boards/use-switch-board';
+import { useSwitchBoard, type SwitchBoardOutcome } from '../lib/boards/use-switch-board';
 import { useGymBoards } from '../lib/graphql/hooks/use-gym-boards';
 import { useReachableBoardKeys } from './queue/use-reachable-board-keys';
 import { formatActiveBoardLabel } from '../lib/boards/active-board-label';
@@ -199,7 +199,7 @@ export type PlayDrawerPaneProps = {
    * (#8510), in the words the caller's catalogue hands in.
    */
   resolveSwitchBoard: (climbBoardConfig?: BoardConfig, labels?: SwitchBoardLabels) => SwitchBoardTarget | null;
-  onSwitchBoard: (climbBoardConfig?: BoardConfig) => void;
+  onSwitchBoard: (climbBoardConfig?: BoardConfig) => Promise<SwitchBoardOutcome> | void;
   /** The climb to show in the pane, with a bumped nonce per selection so the pane
    *  re-applies even when the same climb is re-tapped. Set by `openPlayDrawer` on
    *  iPad regular width (where it drives the pane instead of the `/play` route). */
@@ -310,7 +310,7 @@ type PlayDrawerRouteValue = {
    * (#8510), in the words the caller's catalogue hands in.
    */
   resolveSwitchBoard: (climbBoardConfig?: BoardConfig, labels?: SwitchBoardLabels) => SwitchBoardTarget | null;
-  onSwitchBoard: (climbBoardConfig?: BoardConfig) => void;
+  onSwitchBoard: (climbBoardConfig?: BoardConfig) => Promise<SwitchBoardOutcome> | void;
   /** Run from the route's unmount cleanup: clears the board override + open
    *  target so the next open starts clean. */
   onPlayDrawerClosed: (consumedNonce: number | null) => void;
@@ -1153,9 +1153,10 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
   // clears the override so the drawer shows the now-active board, and reports
   // itself, or says so when it fails. Anything else routes to the board
   // picker, mirroring the playlist mismatch banner. Read through a ref, so this
-  // keeps one identity.
+  // keeps one identity. The one-tap switch hands its outcome back, so the
+  // drawer can let go of the climb it kept for a switch that never landed.
   const handleSwitchBoardFromDrawer = useCallback(
-    (climbBoardConfig?: BoardConfig) => {
+    (climbBoardConfig?: BoardConfig): Promise<SwitchBoardOutcome> | void => {
       const target = resolveSwitchBoardRef.current(climbBoardConfig);
       if (!target) return;
       if (target.via === 'picker') {
@@ -1167,7 +1168,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
       // Only a board at this gym moves the crew with it: `useSwitchBoard` tells
       // the session about a move between two boards in one room and never about
       // a board in another building.
-      void switchBoard(
+      return switchBoard(
         target.board,
         activeBoardRef.current ?? null,
         target.via === 'gym' ? 'move_to_wall_callout' : 'switch_board_button',

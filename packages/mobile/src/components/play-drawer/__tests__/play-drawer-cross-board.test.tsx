@@ -27,6 +27,7 @@ import type { LayoutChangeEvent } from 'react-native';
 import { clearOpeningLayoutCache } from '../opening-layout-cache';
 import type { BoardConfig } from '../play-drawer-types';
 import type { SwitchBoardTarget } from '../../../lib/boards/switch-board-target';
+import type { SwitchBoardOutcome } from '../../../lib/boards/use-switch-board';
 import type { SwipePager } from '../use-swipe-pager';
 import { publishHingeStatus, resetHingeStatusForTests } from '../../../lib/device-hinge-store';
 
@@ -1190,6 +1191,45 @@ describe('PlayDrawer opened on a board at this gym', () => {
     pressBar('onTickPress');
     expect(recorded.logAscent.at(-1)).toMatchObject({ visible: true, climbUuid: HOMEWALL_TICK.uuid });
     expect(recorded.logAscent.at(-1)?.boardLabel ?? null).toBeNull();
+  });
+
+  // A spray wall at this gym is a Spraywall on Put on {board}, as on Switch to
+  // {board} and in the caption: the catalogue's word, never English.
+  it('names a spray wall at this gym in the climber’s language on Put on {board}', () => {
+    const GYM_SPRAY = {
+      ...GYM_HOMEWALL,
+      uuid: '33333333-3333-4333-8333-333333333333',
+      slug: 'gym-spray',
+      boardId: 10,
+      boardType: 'spray',
+      layoutId: 901,
+      sizeId: 1,
+      setIds: '1',
+      name: 'Back room',
+    } as UserBoard;
+    const SPRAY_OVERRIDE = { boardName: 'spray', layoutId: 901, sizeId: 1, setIds: '1', angle: 0 };
+    const SPRAY_TICK = { ...climbOn('spray', 901, 0, 'SPRAYTICK00000000000000000000EEEE'), frames: '' } as Climb;
+    crewGymBoard.boards = [GYM_SPRAY];
+    queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-current');
+    render(
+      createElement(PlayDrawer, {
+        presentation: 'pane',
+        boardConfig: SPRAY_OVERRIDE,
+        boardMismatch: true,
+        reachableBoardKeys: new Set(['spray:901']),
+        onSwitchBoard: vi.fn(),
+        resolveSwitchBoard,
+        openTarget: {
+          climb: SPRAY_TICK,
+          options: { previewQueueItem: queueItem(SPRAY_TICK, 'preview-spray') },
+          nonce: 1,
+        },
+        onOpenQueue: vi.fn(),
+      }),
+    );
+
+    expect(recorded.actionBar.at(-1)?.wallControlState).toBe('move_to_board');
+    expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ gymBoardName: 'mobile.boardDetail.spray.kind' });
   });
 
   it('says Switch to {board} for a tick on a board in another building, and switches on a tap', () => {
@@ -3100,7 +3140,7 @@ describe('preview-first angle changes', () => {
     const homewallClimb = { ...climbOn('kilter', 8, 30, 'HOMEWALLSWITCH00000000000000DDDD'), frames: '' } as Climb;
     const homewallItem = queueItem(homewallClimb, 'preview-homewall');
     const target = { climb: homewallClimb, options: { previewQueueItem: homewallItem }, nonce: 1 };
-    const element = (boardConfig: BoardConfig, onSwitchBoard: () => void) =>
+    const element = (boardConfig: BoardConfig, onSwitchBoard: () => Promise<SwitchBoardOutcome> | void) =>
       createElement(PlayDrawer, {
         presentation: 'pane',
         boardConfig,
@@ -3109,10 +3149,9 @@ describe('preview-first angle changes', () => {
         resolveSwitchBoard,
         openTarget: target,
       });
-
-    it('keeps the climb it switched for on screen, now ready to put up', () => {
+    // Bluetooth on, the switched-to board not linked yet, the wall driven live.
+    const driveLiveUnlinked = () => {
       queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-current');
-      // Bluetooth on, the switched-to board not linked yet.
       bluetoothContext.value = {
         isConnected: false,
         loading: false,
@@ -3130,6 +3169,10 @@ describe('preview-first angle changes', () => {
         enterDriveMode({ startedBy: 'swipe', sessionId: null, boardId: null });
         markDriveLive();
       });
+    };
+
+    it('keeps the climb it switched for on screen, now ready to put up', () => {
+      driveLiveUnlinked();
       const onSwitchBoard = vi.fn();
       const view = render(element(TWELVE_BY_TWELVE, onSwitchBoard));
       expect(recorded.actionBar.at(-1)?.wallControlState).toBe('switch_board');
@@ -3145,6 +3188,41 @@ describe('preview-first angle changes', () => {
       expect(recorded.actionBar.at(-1)?.commitButton).toBe('putOnWall');
       expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ labelKey: 'putOnBoard' });
       expect(setCurrentClimb).not.toHaveBeenCalled();
+      view.unmount();
+    });
+
+    // The Homewall remembered at the same 40° as the board left: the switch
+    // changes no angle, so nothing spends the switch's hold on the climb.
+    it('goes back to the wall climb at the next angle change after a switch at the same angle', () => {
+      driveLiveUnlinked();
+      const onSwitchBoard = vi.fn();
+      const homewallAtSameAngle = { ...HOMEWALL_HERE, angle: TWELVE_BY_TWELVE.angle };
+      const view = render(element(TWELVE_BY_TWELVE, onSwitchBoard));
+
+      pressBar('onWallControl');
+      expect(onSwitchBoard).toHaveBeenCalledOnce();
+      view.rerender(element(homewallAtSameAngle, onSwitchBoard));
+      expect(shownClimbUuid()).toBe(homewallClimb.uuid);
+
+      // The climber moves the angle pill on the board they switched to.
+      view.rerender(element({ ...homewallAtSameAngle, angle: 45 }, onSwitchBoard));
+      expect(shownClimbUuid()).toBe(TWELVE_CLIMB.uuid);
+      view.unmount();
+    });
+
+    it('keeps nothing for a switch that failed, so a later change of board drops the preview', async () => {
+      driveLiveUnlinked();
+      const onSwitchBoard = vi.fn(async (): Promise<SwitchBoardOutcome> => 'failed');
+      const view = render(element(TWELVE_BY_TWELVE, onSwitchBoard));
+
+      pressBar('onWallControl');
+      expect(onSwitchBoard).toHaveBeenCalledOnce();
+      await act(async () => {
+        await onSwitchBoard.mock.results[0]?.value;
+      });
+      // The climber then picks the Homewall some other way, at its own angle.
+      view.rerender(element(HOMEWALL_HERE, onSwitchBoard));
+      expect(shownClimbUuid()).toBe(TWELVE_CLIMB.uuid);
       view.unmount();
     });
 

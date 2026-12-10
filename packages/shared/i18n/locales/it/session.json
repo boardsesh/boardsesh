@@ -995,7 +995,7 @@
       "backToCurrentNamed": "Torna al tuo blocco: {{name}}",
       "backToWallNamed": "Torna al blocco in parete: {{name}}",
       "otherBoardClimb": "Blocco {{board}}",
-      "otherBoardClimbYoureOn": "Blocco {{board}} · sei su {{active}}"
+      "otherBoardClimbYoureOn": "Blocco {{board}} · in uso: {{active}}"
     },
     "wallControl": {
       "connectHint": "Connette il tuo pannello e illumina questo blocco",
@@ -1045,7 +1045,7 @@
       "sheetStatusDriving": "Guidi tu il pannello. Ogni blocco che scegli si illumina in parete.",
       "switchToBoard": "Passa a {{board}}",
       "switchBoard": "Cambia pannello",
-      "youAreOn": "Sei su {{board}}",
+      "youAreOn": "Ora in uso: {{board}}",
       "switchBoardHint": "Passa a {{board}}. Questo blocco resta aperto.",
       "switchBoardPickerHint": "Apre i tuoi pannelli"
     },

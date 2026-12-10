@@ -830,13 +830,36 @@ export function PlayCore({
   const switchBoardConfig = climbBoardMismatch ? renderBoardConfig : undefined;
   const previewItemUuidRef = useRef(drawerPreviewItem?.uuid ?? null);
   previewItemUuidRef.current = drawerPreviewItem?.uuid ?? null;
-  // The preview Switch to {board} was tapped on. The switch lands on the new
-  // board's remembered angle, and the angle effect below reads this so that
-  // angle change keeps the climb on screen, driving or not.
-  const previewUuidAtSwitchRef = useRef<string | null>(null);
+  // The preview Switch to {board} was tapped on, and the board it was tapped
+  // from. The switch lands on the new board's remembered angle, and the angle
+  // effect below reads this so that angle change keeps the climb on screen,
+  // driving or not. Only an angle that comes with a change of board is the
+  // switch's. The hold ends on any change of board (the effect after the angle
+  // effect) and when the switch fails: a switch to a board at the same angle
+  // changes no angle, and the climber's own angle change after it must still go
+  // back to the wall's climb.
+  const activeBoardKey = getQueueBoardKey({
+    board_name: boardConfig.boardName,
+    layout_id: boardConfig.layoutId,
+    size_id: boardConfig.sizeId,
+    set_ids: boardConfig.setIds,
+  });
+  const activeBoardKeyRef = useRef(activeBoardKey);
+  activeBoardKeyRef.current = activeBoardKey;
+  const switchHoldRef = useRef<{ previewUuid: string | null; fromBoardKey: string } | null>(null);
   const handleSwitchBoard = useCallback(() => {
-    previewUuidAtSwitchRef.current = previewItemUuidRef.current;
-    onSwitchBoard?.(switchBoardConfig);
+    switchHoldRef.current = { previewUuid: previewItemUuidRef.current, fromBoardKey: activeBoardKeyRef.current };
+    const outcome = onSwitchBoard?.(switchBoardConfig);
+    if (!outcome) return;
+    // A failed switch moved nothing, so it keeps nothing. A second tap while it
+    // was in flight only answered 'noop', so any hold left is this switch's;
+    // 'noop' itself keeps it for the switch in flight, whose board change ends it.
+    const releaseHold = () => {
+      switchHoldRef.current = null;
+    };
+    void outcome.then((result) => {
+      if (result === 'failed') releaseHold();
+    }, releaseHold);
   }, [onSwitchBoard, switchBoardConfig]);
 
   // Everything the DISPLAYED climb is drawn from reads the resolved board. The
@@ -1013,7 +1036,11 @@ export function PlayCore({
       playerGymBoards,
     ],
   );
-  const climbGymBoardName = climbGymBoard ? gymBoardButtonName(climbGymBoard, playerGymBoards) : null;
+  // A spray wall is named in the climber's language ("Spraywall"), as every
+  // board list names it: on Put on {board} here, and on Switch to {board} and
+  // the caption below.
+  const sprayKindLabel = tBoards('mobile.boardDetail.spray.kind');
+  const climbGymBoardName = climbGymBoard ? gymBoardButtonName(climbGymBoard, playerGymBoards, sprayKindLabel) : null;
   const presenceBinding = useContext(BoardPresenceClientContext);
   const wallControlTarget = showBoardMismatch
     ? null
@@ -1562,9 +1589,7 @@ export function PlayCore({
   );
   // Switch to {board} (#8510): where the switch goes and what it says, from the
   // host's one rule, the one the tap runs (`onSwitchBoard`). Signed out there
-  // is no board of one's own to switch, so no switch. A spray wall is named in
-  // the climber's language ("Spraywall"), as every board list names it.
-  const sprayKindLabel = tBoards('mobile.boardDetail.spray.kind');
+  // is no board of one's own to switch, so no switch.
   const switchTarget = useMemo(
     () =>
       showBoardMismatch && !isAnonymous && resolveSwitchBoard
@@ -1971,13 +1996,30 @@ export function PlayCore({
     // A board switch's angle, not one the climber picked: the climb they
     // switched for stays (#8510). By then it is on the active board, so the
     // foreign-board rule no longer covers it.
-    const switchedPreviewUuid = previewUuidAtSwitchRef.current;
-    previewUuidAtSwitchRef.current = null;
-    if (switchedPreviewUuid !== null && switchedPreviewUuid === previewItemUuidRef.current) return;
+    const switchHold = switchHoldRef.current;
+    switchHoldRef.current = null;
+    if (
+      switchHold !== null &&
+      switchHold.previewUuid !== null &&
+      switchHold.previewUuid === previewItemUuidRef.current &&
+      switchHold.fromBoardKey !== activeBoardKeyRef.current
+    ) {
+      return;
+    }
     if (policy.isAnonymous || policy.previewOnOtherBoard || !policy.drivingLive) return;
     setDrawerPreviewItem(null);
     setDrawerPreviewSuggestionSource(null);
   }, [activeAngle, setDrawerPreviewItem, setDrawerPreviewSuggestionSource]);
+  // Any change of board ends the switch's hold on the climb, angle or not.
+  // Keyed on the drawer's board, never the active board's uuid: the host clears
+  // its override a commit after the board changes, and the drawer's board takes
+  // the new board and its angle together then, so the effect above has read the
+  // hold first when both change. A switch to a board at the same angle never
+  // runs that effect, so this is what keeps the climber's next angle change
+  // from keeping the climb.
+  useEffect(() => {
+    switchHoldRef.current = null;
+  }, [activeBoardKey]);
 
   // Re-anchor the pinned preview at the live angle. Only fetches while the
   // preview's baked-in grade actually belongs to a different angle, and the patch

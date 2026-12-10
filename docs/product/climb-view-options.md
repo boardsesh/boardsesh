@@ -154,7 +154,7 @@ flat amber fallback; the label still says what the next press does.
 | A crewmate holds the board (`crew`) | tonal "💡 Put on board", outline bulb and their face; no swipe-to-drive | relays the climb to their phone |
 | This account holds it on another device (`crew`, `holderIsSelfAccount`) | tonal "💡 Put on board", no face; screen readers hear "On your other phone" | relays it to that phone |
 | A crewmate's board, nothing to relay | tonal "💡 On Sam's board" / "On your other phone" / "On your crew's board": the only labels left that say where things stand | nothing |
-| The climb is drawn on a board that isn't at this gym (`switch_board`, #8510) | tonal "⇄ Switch to Spraywall", the transfer glyph in place of the bulb, no face, no chevrons; screen readers hear "You're on Kilter" and "Makes Spraywall your board. This climb stays open." ("Opens your boards" when it goes to the picker) | makes that board the climber's (`onSwitchBoard`), or opens the board picker; the climb stays open. No buzz of its own: the switch gives one selection tick. A hold does nothing |
+| The climb is drawn on a board that isn't at this gym (`switch_board`, #8510) | tonal "⇄ Switch to Spraywall", the transfer glyph in place of the bulb, no face, no chevrons; screen readers hear "You're on Kilter" and "Switches to Spraywall. This climb stays open." ("Opens your boards" when it goes to the picker) | makes that board the climber's (`onSwitchBoard`), or opens the board picker; the climb stays open. No buzz of its own: the switch gives one selection tick. A hold does nothing |
 | A wall with no lights | Take the wall / Release the wall | as the bulb always did |
 | Nothing to offer (`null`) | an empty slot of the same height | nothing |
 

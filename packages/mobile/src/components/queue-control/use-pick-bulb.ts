@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { LastPick } from '../../lib/last-pick-store';
 import type { BoardConfig } from '../play-drawer/play-drawer-types';
@@ -46,6 +47,8 @@ export type PickBulbInputs = {
   activeBoardConfig: BoardConfig | null;
   activeBoard: Pick<UserBoard, 'uuid' | 'boardType' | 'layoutId'> | null | undefined;
   gymBoards: ReadonlyArray<UserBoard> | null | undefined;
+  /** A spray wall in the climber's language ("Spraywall"), as the player names it. */
+  sprayKindLabel?: string;
 };
 
 export function resolvePickBulb({
@@ -55,6 +58,7 @@ export function resolvePickBulb({
   activeBoardConfig,
   activeBoard,
   gymBoards,
+  sprayKindLabel,
 }: PickBulbInputs): PickBulb {
   const { renderBoard, boardMismatch, climbBoardMismatch } = resolvePickBoard(pick, activeBoardConfig);
   if (boardMismatch || climbBoardMismatch) {
@@ -69,7 +73,9 @@ export function resolvePickBulb({
             gymBoards,
           )
         : null;
-    return gymBoard ? { kind: 'putOnBoard', gymBoardName: gymBoardButtonName(gymBoard, gymBoards) } : NONE;
+    return gymBoard
+      ? { kind: 'putOnBoard', gymBoardName: gymBoardButtonName(gymBoard, gymBoards, sprayKindLabel) }
+      : NONE;
   }
   if (linked && wallClimbUuid !== null && wallClimbUuid === pick.item.climb.uuid) return LIT;
   return PUT_ON_BOARD;
@@ -85,13 +91,23 @@ export function usePickBulb(pick: LastPick | null): PickBulb | null {
   const { boardConfig } = useDrawerHost();
   const { data: activeBoard } = useActiveBoard();
   const { data: gymBoards } = useGymBoards(pick ? (activeBoard?.gymUuid ?? null) : null);
+  const { t: tBoards } = useTranslation('boards');
+  const sprayKindLabel = tBoards('mobile.boardDetail.spray.kind');
   const linked = localConnected || holderIsAuthoritative || wallHeldLocally;
   const wallClimbUuid = wallClimb.uuid;
   return useMemo(
     () =>
       pick
-        ? resolvePickBulb({ pick, linked, wallClimbUuid, activeBoardConfig: boardConfig, activeBoard, gymBoards })
+        ? resolvePickBulb({
+            pick,
+            linked,
+            wallClimbUuid,
+            activeBoardConfig: boardConfig,
+            activeBoard,
+            gymBoards,
+            sprayKindLabel,
+          })
         : null,
-    [pick, linked, wallClimbUuid, boardConfig, activeBoard, gymBoards],
+    [pick, linked, wallClimbUuid, boardConfig, activeBoard, gymBoards, sprayKindLabel],
   );
 }

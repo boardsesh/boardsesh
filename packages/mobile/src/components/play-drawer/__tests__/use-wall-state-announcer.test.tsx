@@ -257,6 +257,40 @@ describe('useWallStateAnnouncer — another board', () => {
     expect(spoken()).toEqual([LINE]);
   });
 
+  it('takes the climb coming here well after a change of board as something else, not the switch', () => {
+    // The climber hopped boards from the board sheet with the climb still
+    // elsewhere; much later the new gym's boards loaded and the climb is here.
+    const { rerender } = renderAnnouncer(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    rerender(onSpray('climb-1', { activeBoardName: 'MoonBoard' }));
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    rerender(onSpray('climb-1', { otherBoardLine: null, activeBoardName: 'MoonBoard' }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(spoken()).toEqual([LINE]);
+  });
+
+  it("still says You're on {board} when the climb comes here just inside the window after the board", () => {
+    const { rerender } = renderAnnouncer(onSpray('climb-1'));
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    rerender(onSpray('climb-1', { activeBoardName: 'Spray wall' }));
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    rerender(onSpray('climb-1', { otherBoardLine: null, activeBoardName: 'Spray wall' }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(spoken()).toEqual([LINE, "You're on Spray wall"]);
+  });
+
   it('says nothing more when the climb turns out to be on a board here, with no switch', () => {
     // The gym's boards loaded: the climb is reachable, and the board the
     // climber is on never changed.

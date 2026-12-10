@@ -1046,7 +1046,7 @@
       "switchToBoard": "Switch to {{board}}",
       "switchBoard": "Switch board",
       "youAreOn": "You're on {{board}}",
-      "switchBoardHint": "Makes {{board}} your board. This climb stays open.",
+      "switchBoardHint": "Switches to {{board}}. This climb stays open.",
       "switchBoardPickerHint": "Opens your boards"
     },
     "setActive": "Set active",

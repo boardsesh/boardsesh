@@ -55,6 +55,13 @@ type SwitchWatch = {
   climbUuid: string | null;
   /** The board the climber was on while the climb was elsewhere. */
   fromBoard: string | null;
+  /** The board name last seen, to tell a change of board from a re-render. */
+  lastBoard: string | null;
+  /**
+   * When the board last changed to another one while the climb was still
+   * elsewhere; null if it hasn't, or it is back on `fromBoard`.
+   */
+  boardChangedAt: number | null;
   /** When the climb stopped being elsewhere; null while it still is. */
   clearedAt: number | null;
 };
@@ -211,10 +218,12 @@ export function useWallStateAnnouncer({
   // The switch landed: the same climb, now on the board the climber is on.
   // Its two halves, the climb no longer elsewhere and the new board's name,
   // land in one commit or in either order, so whichever comes second says it
-  // (within `SWITCH_LANDS_WITHIN_MS` of the first). The board the climber was
-  // on is the first name seen while the climb was elsewhere: one that loads a
-  // moment later fills it in, and the switch never overwrites it. A climb that
-  // turns out to be on a board here, with no change of board, says nothing.
+  // (within `SWITCH_LANDS_WITHIN_MS` of the first, whichever that was). The
+  // board the climber was on is the first name seen while the climb was
+  // elsewhere: one that loads a moment later fills it in, and the switch never
+  // overwrites it. A climb that turns out to be on a board here, with no change
+  // of board, says nothing; nor does one that comes here long after the
+  // climber changed boards some other way (the gym's boards loading late).
   const switchWatchRef = useRef<SwitchWatch | null>(null);
   const climbUuidRef = useRef(climbUuid);
   climbUuidRef.current = climbUuid;
@@ -228,18 +237,30 @@ export function useWallStateAnnouncer({
   useEffect(() => {
     const watch = switchWatchRef.current;
     if (watch === null || watch.climbUuid !== climbUuid) {
-      switchWatchRef.current = onOtherBoard ? { climbUuid, fromBoard: activeBoardName, clearedAt: null } : null;
-      return;
-    }
-    if (onOtherBoard) {
-      watch.clearedAt = null;
-      watch.fromBoard ??= activeBoardName;
+      switchWatchRef.current = onOtherBoard
+        ? { climbUuid, fromBoard: activeBoardName, lastBoard: activeBoardName, boardChangedAt: null, clearedAt: null }
+        : null;
       return;
     }
     const now = Date.now();
+    if (onOtherBoard) {
+      watch.clearedAt = null;
+      watch.fromBoard ??= activeBoardName;
+      // The board half landing first: remember when, so the climb coming here
+      // much later is not taken for the same switch.
+      if (activeBoardName !== watch.lastBoard) {
+        watch.boardChangedAt = activeBoardName !== null && activeBoardName !== watch.fromBoard ? now : null;
+      }
+      watch.lastBoard = activeBoardName;
+      return;
+    }
     watch.clearedAt ??= now;
+    watch.lastBoard = activeBoardName;
     const landed = activeBoardName !== null && activeBoardName !== watch.fromBoard;
-    const inTime = now - watch.clearedAt <= SWITCH_LANDS_WITHIN_MS;
+    // The window runs from whichever half came first.
+    const boardHalfAt = landed ? watch.boardChangedAt : null;
+    const firstHalfAt = boardHalfAt === null ? watch.clearedAt : Math.min(boardHalfAt, watch.clearedAt);
+    const inTime = now - firstHalfAt <= SWITCH_LANDS_WITHIN_MS;
     // Still the board it was: wait for the new name, but not past the window.
     if (!landed) {
       if (!inTime) switchWatchRef.current = null;
