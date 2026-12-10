@@ -1707,7 +1707,9 @@ export function PlayCore({
           swipeToDriveEnabled,
           lightWindow: layeredControl ? false : lightWindow,
         }),
-        layeredControl ? quantumState : null,
+        // A connected Quantum layer belongs to the active board; foreign-board
+        // switches, moves and crew relays keep the climb’s own control.
+        layeredControl && !climbOnOtherBoard ? quantumState : null,
       ),
     [
       commitButton,

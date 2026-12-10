@@ -56,6 +56,14 @@ const recorded = vi.hoisted(() => ({
   headerLayout: undefined as ((event: LayoutChangeEvent) => void) | undefined,
   boardLayout: undefined as ((event: LayoutChangeEvent) => void) | undefined,
 }));
+const quantumControl = vi.hoisted(() => ({ driving: false, stopDriving: vi.fn(async () => {}) }));
+vi.mock('../../../providers/quantum-bluetooth-context', () => ({
+  useOptionalQuantumBluetoothState: () =>
+    quantumControl.driving
+      ? { status: 'connected', drivingSlot: 1, drivingPhase: 'live', player: null, roster: null }
+      : null,
+  useOptionalQuantumBluetoothActions: () => ({ stopDriving: quantumControl.stopDriving }),
+}));
 const viewport = vi.hoisted(() => ({ width: 390, height: 844, fontScale: 1 }));
 // Web: the content gesture skips the native scroll-intent composition.
 const platform = vi.hoisted(() => ({ OS: 'web' as 'web' | 'ios' }));
@@ -722,6 +730,7 @@ function render(ui: Parameters<typeof renderInitial>[0]) {
 }
 
 beforeEach(() => {
+  quantumControl.driving = false;
   swipeToDrive.on = false;
   switchHarness.owned = null;
   clearOpeningLayoutCache();
@@ -1035,6 +1044,20 @@ describe('PlayDrawer uses the crew gym board only while a member holds it (#7181
     });
   }
 
+  it('moves to another gym board while Quantum driving belongs to the old board', () => {
+    quantumControl.driving = true;
+    render(prepareCrew(false));
+    expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({
+      state: 'move_to_board',
+      tapAction: 'move_to_board',
+      driving: false,
+    });
+    expect(recorded.actionBar.at(-1)?.wallControl).not.toHaveProperty('layerColor');
+    tapWallControl();
+    expect(lightbulbState.moveToClimbBoard).toHaveBeenCalledWith('move_to_board', HOMEWALL_CLIMB);
+    expect(quantumControl.stopDriving).not.toHaveBeenCalled();
+  });
+
   it('keeps Put on the gym board available when the picker was cancelled', () => {
     render(prepareCrew(false));
 
@@ -1043,6 +1066,25 @@ describe('PlayDrawer uses the crew gym board only while a member holds it (#7181
     tapWallControl();
     expect(lightbulbState.moveToClimbBoard).toHaveBeenCalledWith('move_to_board', HOMEWALL_CLIMB);
     expect(lightbulbState.onPress).not.toHaveBeenCalled();
+  });
+
+  it('relays a foreign-board preview while Quantum driving belongs to this phone’s board', () => {
+    quantumControl.driving = true;
+    render(prepareCrew(true, true));
+    expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({
+      state: 'put_on_wall',
+      tapAction: 'relay',
+      holder: 'crew',
+      driving: false,
+    });
+    expect(recorded.actionBar.at(-1)?.wallControl).not.toHaveProperty('layerColor');
+    tapWallControl();
+    expect(setCurrentClimb).toHaveBeenCalledWith(
+      expect.objectContaining({ climb: expect.objectContaining({ uuid: HOMEWALL_CLIMB.uuid }) }),
+      expect.anything(),
+    );
+    expect(quantumControl.stopDriving).not.toHaveBeenCalled();
+    expect(lightbulbState.moveToClimbBoard).not.toHaveBeenCalled();
   });
 
   it('relays a preview through a confirmed crew holder instead of this phone’s bulb', () => {
@@ -1230,6 +1272,24 @@ describe('PlayDrawer opened on a board at this gym', () => {
 
     expect(recorded.actionBar.at(-1)?.wallControlState).toBe('move_to_board');
     expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ gymBoardName: 'mobile.boardDetail.spray.kind' });
+  });
+
+  it('switches to a logbook climb’s board while Quantum driving belongs to the old board', () => {
+    quantumControl.driving = true;
+    switchHarness.owned = { board: { uuid: 'home-homewall' } as UserBoard, name: 'Home Homewall' };
+    const onSwitchBoard = vi.fn();
+    openFromLogbook(new Set<string>(), onSwitchBoard);
+    expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({
+      state: 'switch_board',
+      tapAction: 'switch_board',
+      labelKey: 'switchToBoard',
+      driving: false,
+    });
+    expect(recorded.actionBar.at(-1)?.wallControl).not.toHaveProperty('layerColor');
+    pressBar('onWallControl');
+    expect(onSwitchBoard).toHaveBeenCalledOnce();
+    expect(quantumControl.stopDriving).not.toHaveBeenCalled();
+    expect(setCurrentClimb).not.toHaveBeenCalled();
   });
 
   it('says Switch to {board} for a tick on a board in another building, and switches on a tap', () => {

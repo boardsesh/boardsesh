@@ -174,6 +174,21 @@ describe('useWallControl', () => {
     expect(model.layerColor).toBe('#00FFFF');
   });
 
+  it.each(['switch_board', 'move_to_board'] as const)(
+    'keeps %s actionable while another Quantum layer is driving',
+    (state) => {
+      const stopDriving = vi.fn();
+      const run = { ...runners(), stopDriving };
+      const model = withLayeredWallControl(modelFor(state, state), { drivingSlot: 1, drivingPhase: 'live' });
+      const { hook } = setup(model, run);
+      act(() => hook.result.current.press('button'));
+      expect(state === 'switch_board' ? run.switchBoard : run.moveToBoard).toHaveBeenCalledOnce();
+      expect(stopDriving).not.toHaveBeenCalled();
+      expect(model.layerColor).toBeUndefined();
+      expect(model.driving).toBe(false);
+    },
+  );
+
   it('moves to the gym board on a tap on Put on {board}, with a medium buzz, and logs it once', () => {
     const { hook, run } = setup(modelFor('move_to_board', 'move_to_board', { gymBoardName: 'Kilter' }));
     act(() => hook.result.current.press('button'));

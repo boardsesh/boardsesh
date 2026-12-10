@@ -1971,10 +1971,10 @@ describe('QuantumBluetoothProvider', () => {
         physicalPlayers = [];
         return snapshot();
       });
-      const wrap = (routeUuid: string) =>
+      const wrap = (routeUuid: string, boardUuid?: string) =>
         createElement(QueueDataContext.Provider, {
           value: { queue: [], currentClimbQueueItem: queueItem(routeUuid) },
-          children: provider('xl'),
+          children: provider('xl', boardUuid),
         });
       const items = [queueItem(ROUTE_UUID), queueItem(ACTIVE_ROUTE_UUID), queueItem(THIRD_ROUTE_UUID)];
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -2026,6 +2026,7 @@ describe('QuantumBluetoothProvider', () => {
           physicalPlayers = players;
         },
         changeClimb: (routeUuid: string) => view.rerender(wrap(routeUuid)),
+        changeBoard: (boardUuid: string, routeUuid: string) => view.rerender(wrap(routeUuid, boardUuid)),
       };
     }
     async function connectForDriving() {
@@ -2707,6 +2708,29 @@ describe('QuantumBluetoothProvider', () => {
       });
       expect(latestState?.drivingSlot).toBe(0);
       expect(latestState?.drivingPhase).toBe('live');
+    });
+
+    it('clears driving and the selected color when switching saved boards of the same model', async () => {
+      const harness = drivingHarness();
+      await connectForDriving();
+      await act(async () => {
+        await latestActions!.startDriving(ACTIVATION);
+      });
+      expect(latestState?.drivingSlot).toBe(0);
+      harness.changeBoard('board-B', ACTIVE_ROUTE_UUID);
+      await waitFor(() => expect(latestState?.status).toBe('disconnected'));
+      expect(latestState?.drivingSlot).toBeNull();
+      expect(latestState?.selectedSlot).toBeNull();
+      expect(latestState?.drivingPhase).toBe('off');
+      await connectForDriving();
+      controller.activate.mockClear();
+      harness.changeBoard('board-B', THIRD_ROUTE_UUID);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(controller.activate).not.toHaveBeenCalled();
+      expect(latestState?.drivingSlot).toBeNull();
+      expect(latestState?.selectedSlot).toBeNull();
     });
 
     it('requires a new color choice after disconnecting and reconnecting', async () => {
