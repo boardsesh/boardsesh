@@ -15,6 +15,7 @@
     "types": ["node"]
   },
   "include": [
+    "__tests__/browser-session-held-profile-observations.test.ts",
     "__tests__/native-silent-connectors.test.ts",
     "__tests__/native-silent-cookies.test.ts",
     "__tests__/native-silent-http.test.ts",
