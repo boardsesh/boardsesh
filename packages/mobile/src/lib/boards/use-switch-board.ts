@@ -18,6 +18,7 @@ import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { getActiveBoardWriteGeneration, useSetActiveBoard } from '../graphql/use-active-board';
 import { useAdoptFoundBoard } from '../board-discovery/use-adopt-found-board';
 import { resolveBoardAngle } from './board-angle-store';
+import { boardUuidOrNull } from './board-identity';
 import { hapticSelection } from '../haptics';
 import { reportError } from '../error-reporting';
 import { track } from '../analytics';
@@ -26,9 +27,16 @@ import { useToast } from '../../providers/toast-provider';
 /**
  * Why the board changed — carried into analytics so a spike is attributable.
  * `connect_climb_board`: a connect on a climb from another board at this gym
- * moved to that board first (#7001).
+ * moved to that board first (#7001). `move_to_wall_callout`: the player's
+ * Switch board, to a board at this gym (the name predates the button, and
+ * dashboards read it). `switch_board_button`: the same button, to one of the
+ * climber's own boards in another building (#8510).
  */
-export type BoardSwitchSource = 'presence_sheet_sibling' | 'move_to_wall_callout' | 'connect_climb_board';
+export type BoardSwitchSource =
+  | 'presence_sheet_sibling'
+  | 'move_to_wall_callout'
+  | 'connect_climb_board'
+  | 'switch_board_button';
 
 export type SwitchBoardOutcome = 'switched' | 'noop' | 'failed';
 
@@ -57,6 +65,11 @@ export type SwitchBoardOptions = {
    *
    * Not optional-by-accident — a solo climber passes nothing, and a caller
    * inside a session that forgets it leaves the room advertising the old wall.
+   *
+   * Only a move between two boards at one gym is told (#8510). A climber who
+   * switches to their own board across town has left the crew's room, and
+   * renaming the session's board would point everyone who joins later at a
+   * wall in somebody's garage.
    */
   broadcastBoardPath?: (board: UserBoard) => void;
   /** Whether a BLE link is live, for analytics only. The teardown is automatic. */
@@ -119,6 +132,10 @@ export function useSwitchBoard({
       if (currentBoard && target.uuid === currentBoard.uuid) return 'noop';
       if (switchInFlightRef.current) return 'noop';
       switchInFlightRef.current = true;
+      // The board being left, for both events: a swap is only attributable when
+      // it says where the climber came from as well as where they went.
+      const fromBoardUuid = boardUuidOrNull(currentBoard?.uuid) ?? undefined;
+      const sameGym = currentBoard?.gymUuid != null && currentBoard.gymUuid === target.gymUuid;
 
       try {
         hapticSelection();
@@ -133,7 +150,7 @@ export function useSwitchBoard({
         // becomes the other board. A failure has nothing to show, so it says so
         // — otherwise the tap reads as ignored and they tap again.
         const reportFailure = (reason: 'write_failed' | 'superseded'): SwitchBoardOutcome => {
-          track(SHARED_EVENTS.BoardSwapFailed, { source: callSource, toBoardUuid: target.uuid, reason });
+          track(SHARED_EVENTS.BoardSwapFailed, { source: callSource, fromBoardUuid, toBoardUuid: target.uuid, reason });
           showToast(t('mobile.boardPresence.gymWalls.switchFailed', { board: target.name }), 'error');
           return 'failed';
         };
@@ -158,8 +175,9 @@ export function useSwitchBoard({
 
         track(SHARED_EVENTS.BoardSwapCompleted, {
           source: callSource,
+          fromBoardUuid,
           toBoardUuid: target.uuid,
-          sameGym: currentBoard?.gymUuid != null && currentBoard.gymUuid === target.gymUuid,
+          sameGym,
           sameConfig:
             currentBoard != null &&
             currentBoard.boardType === target.boardType &&
@@ -172,8 +190,9 @@ export function useSwitchBoard({
 
         // Peers keep whatever wall the session was created on unless we say
         // otherwise, so a silent switch leaves the crew lighting the wall the
-        // climber just walked away from.
-        broadcastBoardPath?.({ ...target, angle });
+        // climber just walked away from. A board in another building is never
+        // the crew's (see `broadcastBoardPath`).
+        if (sameGym) broadcastBoardPath?.({ ...target, angle });
 
         if (!isLocalOnly) void adoptFoundBoard({ ...target, angle });
 
