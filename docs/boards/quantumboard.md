@@ -235,8 +235,10 @@ capability from downloading that catalogue.
 The mobile and Expo browser builds bundle board artwork for XL, L, M, and
 S Fitness from eWalls 2.6.5. Full boards use the cropped art at its source
 resolution. Small previews use quarter-resolution copies with the same aspect.
-The SVG renderer draws the existing role colours and accessibility shapes over
-the image, and keeps the neutral diagram available if decoding fails.
+The common climb renderer draws role colours and accessibility shapes over the
+image. Eligible native play and editor surfaces use its shared GPU shader and
+atlas path with catalogue-native API 5 or newer. The neutral diagram remains
+available if decoding fails.
 
 Hold centres are optically registered against the artwork's visible hold
 apertures. The measured affine fit is for rendering. S Fitness uses its own fit
@@ -244,8 +246,9 @@ and tall artwork aspect. Held-out wall anchors were within 2.2 source pixels.
 Standard boards' kicker targets retain the shared transform. Their LED alignment
 remains unverified. Setup, play, editor hit testing, and heatmaps use the same
 crop and projected positions. See the [artwork provenance and calibration record](../../packages/mobile/src/components/quantum/board-art/README.md).
-[#7919](https://github.com/boardsesh/boardsesh/issues/7919) tracks moving the
-overlays onto the usual renderer/shader pipeline.
+[#7919](https://github.com/boardsesh/boardsesh/issues/7919) is implemented through
+the common renderer and shader pipeline. The [geometry and atlas record](../rendering/board-art-geometry.md#dark-photographic-art)
+includes the simulator-only validation from [#8272](https://github.com/boardsesh/boardsesh/pull/8272).
 
 Public sharing remains capability-gated until server rendering supports the board.
 [#7918](https://github.com/boardsesh/boardsesh/issues/7918) tracks public climb pages,
