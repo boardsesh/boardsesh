@@ -150,7 +150,7 @@ export function sanitiseClimbListLayout(value: unknown): ClimbListLayoutPreferen
 }
 
 /** The overlay width every list cell renders at, and the MiniPlayer accessory's: the `_w400_` cache key. */
-const LIST_RENDER_WIDTH_FLOOR = 400;
+export const LIST_RENDER_WIDTH_FLOOR = 400;
 
 /**
  * Overlay + background width, in pixels, for a climb list cell: its pixel width

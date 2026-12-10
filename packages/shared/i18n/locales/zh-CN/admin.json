@@ -26,7 +26,7 @@
     "feedback": "问题报告",
     "gymDuplicates": "重复岩馆",
     "locationSync": "位置同步冻结",
-    "sprayWalls": "喷点墙训练数据",
+    "sprayWalls": "Spraywall 训练数据",
     "boards": "已注册训练板",
     "buildPlans": "建造图纸包订单",
     "partnerApps": "合作应用",
@@ -175,7 +175,7 @@
   "retention": {
     "heading": "用户留存率",
     "subheading": "在第 W 周注册的用户中，有多少在第 N 天活跃，即经典的 Dn 留存率。分别统计攀爬记录和任意应用内活动。",
-    "definitions": "群组按注册周划分（UTC）。Dn 表示用户在注册 N 天后开始的 24 小时内有活动（因此 D7 指恰好第 7 天活跃，而非前 7 天内任意时间活跃）。攀爬记录指在 Boardsesh 至少记录一条线路（不计从 Aurora 导入的记录）。任意活动包括攀爬记录、发起或加入共同攀爬活动、收藏、创建或置顶线路集、关注用户/定线员/线路集、订阅新线路、评论、投票、提案投票或提交反馈。尚未达到统计窗口的群组显示 —。",
+    "definitions": "群组按注册周划分（UTC）。Dn 表示用户在注册 N 天后开始的 24 小时内有活动（因此 D7 指恰好第 7 天活跃，而非前 7 天内任意时间活跃）。攀爬记录指在 Boardsesh 至少记录一条线路（不计从 Aurora 导入的记录）。任意活动包括攀爬记录、发起或加入共同攀爬活动、收藏、创建或置顶线路清单、关注用户/定线员/线路清单、订阅新线路、评论、投票、提案投票或提交反馈。尚未达到统计窗口的群组显示 —。",
     "back": "返回管理面板",
     "table": {
       "cohortWeek": "注册周",
@@ -504,20 +504,20 @@
       "pending": "认领待处理",
       "approved": "认领已批准"
     },
-    "counts": "{{boards}} 块训练板 · {{follows}} 次关注 · {{members}} 位成员 · {{kiosks}} 个展示终端 · {{claims}} 次认领",
-    "orphanCounts": "{{boards}} 块训练板 · {{follows}} 次关注 · {{members}} 位成员 · {{kiosks}} 个展示终端",
+    "counts": "{{boards}} 块训练板 · {{follows}} 次关注 · {{members}} 位成员 · {{kiosks}} 块公共屏幕 · {{claims}} 次认领",
+    "orphanCounts": "{{boards}} 块训练板 · {{follows}} 次关注 · {{members}} 位成员 · {{kiosks}} 块公共屏幕",
     "distance": "距离保留项 {{meters}} 米",
     "merge": "合并",
     "dismiss": "不是重复项",
     "confirm": {
       "title": "合并这些岩馆？",
-      "body": "将 {{count}} 家重复岩馆并入 {{canonical}}，并转移 {{boards}} 块训练板、{{follows}} 次关注、{{members}} 位成员、{{kiosks}} 个展示终端和 {{claims}} 次认领。此操作无法撤销。",
+      "body": "将 {{count}} 家重复岩馆并入 {{canonical}}，并转移 {{boards}} 块训练板、{{follows}} 次关注、{{members}} 位成员、{{kiosks}} 块公共屏幕和 {{claims}} 次认领。此操作无法撤销。",
       "cancel": "取消",
       "confirm": "合并",
       "overrideWarning": "请注意：你选择保留系统生成的岩馆记录。一家已有所有者或已被认领的岩馆将并入该记录。请确认应当保留的是系统记录，再继续操作。",
       "confirmOverride": "仍然合并"
     },
-    "kioskWarning": "展示终端“{{name}}”已从 /{{previous}} 移至 /{{next}}",
+    "kioskWarning": "公共屏幕“{{name}}”已从 /{{previous}} 移至 /{{next}}",
     "snackbar": {
       "merged": "岩馆已合并",
       "mergeFailed": "无法合并岩馆",
@@ -540,7 +540,7 @@
     }
   },
   "sprayTraining": {
-    "title": "喷点墙训练数据",
+    "title": "Spraywall 训练数据",
     "statusLabel": "审核状态",
     "status": {
       "unreviewed": "未审核（{{total}}）",
@@ -552,7 +552,7 @@
     "retry": "重试",
     "loadMore": "加载更多",
     "card": {
-      "open": "审核喷点墙版本 {{version}}",
+      "open": "审核 Spraywall 版本 {{version}}",
       "holds": "岩点：{{total}}",
       "edited": "已编辑：{{percent}}%",
       "accepted": "未经检查直接接受：{{percent}}%",
@@ -582,15 +582,15 @@
       "PUBLIC": "可见性：公开"
     },
     "review": {
-      "title": "喷点墙版本 {{version}}",
+      "title": "Spraywall 版本 {{version}}",
       "close": "关闭",
-      "previous": "上一面喷点墙",
-      "next": "下一面喷点墙",
+      "previous": "上一面 Spraywall",
+      "next": "下一面 Spraywall",
       "position": "第 {{current}} 项，共 {{total}} 项",
-      "photoAlt": "已标注岩点的喷点墙照片",
+      "photoAlt": "已标注岩点的 Spraywall 照片",
       "noPhoto": "此照片已不可用。",
       "photoLoading": "正在加载照片",
-      "loadingNext": "正在加载更多喷点墙",
+      "loadingNext": "正在加载更多 Spraywall",
       "unmappable": "无法在照片上定位的岩点：{{total}}",
       "model": "检测器：{{version}}",
       "showMarks": "显示标注（H）",
@@ -607,10 +607,10 @@
       "rejected": "已拒绝",
       "reset": "已放回未审核队列",
       "failed": "无法保存审核结果",
-      "notEligible": "未保存。此喷点墙已不能用于训练数据。"
+      "notEligible": "未保存。此 Spraywall 已不能用于训练数据。"
     },
     "backToAdmin": "返回管理面板",
-    "noAccess": "你的管理权限不包括喷点墙。此页面需要喷点墙或全站管理权限。"
+    "noAccess": "你的管理权限不包括 Spraywall。此页面需要 Spraywall 或全站管理权限。"
   },
   "boards": {
     "title": "已注册训练板",
@@ -811,7 +811,7 @@
       "deleteTitle": "要为所有人删除 {{board}} 吗？",
       "deleteBody": "它会从所有保存过它的攀岩者那里消失。已记录的完攀会保留在各自的攀爬记录中。报告将以“已删除”关闭。",
       "removeTitle": "要把 {{board}} 从 {{gym}} 移除吗？",
-      "removeBody": "它会从岩馆的页面、展示终端和地图上消失，添加者仍会保留它。报告将以“已移除”关闭。",
+      "removeBody": "它会从岩馆的页面、公共屏幕和地图上消失，添加者仍会保留它。报告将以“已移除”关闭。",
       "hideTitle": "要在搜索中隐藏 {{gym}} 吗？",
       "hideBody": "它将不再出现在岩馆目录和搜索中，持有链接的人仍可打开它的页面。报告将以“已移除”关闭。",
       "keepTitle": "保持原样？",

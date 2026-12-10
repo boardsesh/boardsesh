@@ -1,9 +1,10 @@
 import { memo, useCallback, useMemo } from 'react';
 import type { SmartPlaylistType } from '@boardsesh/graphql/operations/playlists';
+import { smartPlaylistCoverId } from '../../lib/smart-playlists';
 import { PlaylistCard, type PlaylistCardProps } from './PlaylistCard';
 import { PlaylistQuickTile, type PlaylistQuickTileProps } from './DiscoverQuickGrid';
 
-type CardDisplayProps = Omit<PlaylistCardProps, 'onPress' | 'muted'> & {
+type CardDisplayProps = Omit<PlaylistCardProps, 'onPress' | 'muted' | 'coverId'> & {
   /** The muted line's grade ("V4–V6"), as a scalar so a refreshed page keeps the card memoized. */
   mutedGrade?: string | null;
   /** What follows the grade: the creator, or the board on a widened scope. */
@@ -29,7 +30,7 @@ export const DiscoverPlaylistCard = memo(function DiscoverPlaylistCard({
 }: DiscoverPlaylistCardProps) {
   const muted = useMuted(mutedGrade, mutedDetail);
   const handleOpen = useCallback(() => onOpen(uuid), [onOpen, uuid]);
-  return <PlaylistCard {...display} muted={muted} onPress={handleOpen} />;
+  return <PlaylistCard {...display} coverId={uuid} muted={muted} onPress={handleOpen} />;
 });
 
 export type DiscoverSmartPlaylistCardProps = CardDisplayProps & {
@@ -46,10 +47,10 @@ export const DiscoverSmartPlaylistCard = memo(function DiscoverSmartPlaylistCard
 }: DiscoverSmartPlaylistCardProps) {
   const muted = useMuted(mutedGrade, mutedDetail);
   const handleOpen = useCallback(() => onOpen(smartType), [onOpen, smartType]);
-  return <PlaylistCard {...display} muted={muted} onPress={handleOpen} />;
+  return <PlaylistCard {...display} coverId={smartPlaylistCoverId(smartType)} muted={muted} onPress={handleOpen} />;
 });
 
-type QuickTileDisplayProps = Omit<PlaylistQuickTileProps, 'onPress'>;
+type QuickTileDisplayProps = Omit<PlaylistQuickTileProps, 'onPress' | 'coverId'>;
 
 /** A quick tile for a playlist, opened by uuid. */
 export const DiscoverPlaylistQuickTile = memo(function DiscoverPlaylistQuickTile({
@@ -58,7 +59,7 @@ export const DiscoverPlaylistQuickTile = memo(function DiscoverPlaylistQuickTile
   ...display
 }: QuickTileDisplayProps & { uuid: string; onOpen: (uuid: string) => void }) {
   const handleOpen = useCallback(() => onOpen(uuid), [onOpen, uuid]);
-  return <PlaylistQuickTile {...display} onPress={handleOpen} />;
+  return <PlaylistQuickTile {...display} coverId={uuid} onPress={handleOpen} />;
 });
 
 /** A quick tile for one of the climber's smart lists. */
@@ -68,5 +69,5 @@ export const DiscoverSmartQuickTile = memo(function DiscoverSmartQuickTile({
   ...display
 }: QuickTileDisplayProps & { smartType: SmartPlaylistType; onOpen: (smartType: SmartPlaylistType) => void }) {
   const handleOpen = useCallback(() => onOpen(smartType), [onOpen, smartType]);
-  return <PlaylistQuickTile {...display} onPress={handleOpen} />;
+  return <PlaylistQuickTile {...display} coverId={smartPlaylistCoverId(smartType)} onPress={handleOpen} />;
 });

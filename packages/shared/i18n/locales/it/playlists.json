@@ -32,8 +32,10 @@
       "madeByBoardsesh": "Create da Boardsesh",
       "community": "Playlist della community",
       "following": "Da chi segui",
+      "popular": "Popolari",
       "popularOn": "Popolari su {{board}}",
       "popularEverywhere": "Popolari su tutti i pannelli",
+      "new": "Nuove",
       "newOn": "Nuove su {{board}}",
       "newEverywhere": "Nuove su tutti i pannelli",
       "moreFromBoardsesh": "Altro da Boardsesh",
@@ -44,6 +46,7 @@
       "newBenchmarksOn": "Nuovi blocchi benchmark su {{board}}",
       "newVerifiedOn": "Nuovi blocchi verificati su {{board}}",
       "newBenchmarksEverywhere": "Nuovi blocchi benchmark su tutti i pannelli",
+      "setters": "Tracciatori",
       "settersOn": "Tracciatori su {{board}}"
     },
     "scope": {
@@ -83,8 +86,6 @@
       "shortSessions": "Session brevi",
       "removeRecentA11y": "Rimuovi {{name}} dai recenti"
     },
-    "savedOtherBoards_one": "Altre {{count, number}} salvate su un altro pannello",
-    "savedOtherBoards_other": "Altre {{count, number}} salvate su altri pannelli",
     "customizeDiscover": "Personalizza Scopri",
     "ladder": {
       "noneHere": "Ancora nessuna playlist pubblica qui.",

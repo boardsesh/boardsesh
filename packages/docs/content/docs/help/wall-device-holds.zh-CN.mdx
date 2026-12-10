@@ -1,6 +1,6 @@
 ---
 title: "把岩点对应到你的 LED"
-description: "解码线路的 frames 字符串，读取每种训练板的岩点角色代码，处理镜像线路，并找到喷点墙或 Kilter、Tension、MoonBoard 训练板上每个岩点的位置。"
+description: "解码线路的 frames 字符串，读取每种训练板的岩点角色代码，处理镜像线路，并找到 Spraywall 或 Kilter、Tension、MoonBoard 训练板上每个岩点的位置。"
 ---
 
 训练板实时数据流中的每条线路，都用一个 `frames` 字符串写明它的岩点。本页介绍如何把这个字符串变成投影仪或 LED 灯带上点亮的岩点。要先获取数据流本身，请从[在你自己的硬件上点亮线路](/zh-CN/help/wall-devices)开始。
@@ -9,14 +9,14 @@ description: "解码线路的 frames 字符串，读取每种训练板的岩点�
 
 `frames` 字符串由一连串 `p<holdId>r<roleCode>` 标记组成，中间没有分隔符，例如 `p1083r1p1121r2p1200r3p1370r4`。
 
-- `holdId` 是训练板的岩点 ID。喷点墙上，它是 `sprayWallRenderData.holds` 里的 `id`。
+- `holdId` 是训练板的岩点 ID。Spraywall（喷点墙）上，它是 `sprayWallRenderData.holds` 里的 `id`。
 - `roleCode` 表示岩点的用途，因训练板而异。用 `controllerBoards` 返回的 `boardType` 来确定该看哪一行。
 
 ### 角色代码 [#roles]
 
 | 训练板 | 起点 | 手点 | 终点 | 脚点 |
 | --- | --- | --- | --- | --- |
-| 喷点墙 | 1 | 2 | 3 | 4 |
+| Spraywall | 1 | 2 | 3 | 4 |
 | Tension | 1, 5 | 2, 6 | 3, 7 | 4, 8 |
 | Kilter | 12, 20, 24, 28, 32, 42 | 13, 21, 25, 29, 33, 43，以及 36 到 41 | 14, 22, 26, 30, 34, 44 | 15, 23, 27, 31, 35, 45 |
 | MoonBoard | 42 | 43 | 44 | 无 |
@@ -31,13 +31,13 @@ Kilter 的代码 36 到 41 是只有颜色的手点，没有起点或终点含�
 
 ### 镜像线路 [#mirrored]
 
-镜像会把每个岩点换成训练板另一侧与它对称的岩点。本页涉及的训练板中，只有 Tension 会镜像，除布局 11 之外的所有布局都会。Kilter、MoonBoard 和喷点墙从不镜像，因此在它们上面请忽略 `mirrored`。
+镜像会把每个岩点换成训练板另一侧与它对称的岩点。本页涉及的训练板中，只有 Tension 会镜像，除布局 11 之外的所有布局都会。Kilter、MoonBoard 和 Spraywall 从不镜像，因此在它们上面请忽略 `mirrored`。
 
 在 Tension 训练板上，当 `mirrored` 为 `true` 时，查找位置之前，要把每个 `holdId` 替换成它的镜像对应点。`frames` 字符串本身始终是未镜像的线路。
 
 ## 找到岩墙上的每个岩点 [#coordinates]
 
-### 喷点墙 [#spray-coordinates]
+### Spraywall [#spray-coordinates]
 
 在设备的 socket 上，用它的密钥，以及 `controllerBoards` 返回的岩墙 `uuid` 运行下面的查询。
 
@@ -118,5 +118,5 @@ https://ws.boardsesh.com/render/controller-preview?board_name=kilter&layout_id=8
 ## 继续了解 [#next]
 
 - [在你自己的硬件上点亮线路](/zh-CN/help/wall-devices)
-- [设置你的喷点墙](/zh-CN/help/spray-walls)
+- [设置你的 Spraywall](/zh-CN/help/spray-walls)
 - [家用岩墙的建造图纸](/zh-CN/help/build-plans)

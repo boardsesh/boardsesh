@@ -1,7 +1,7 @@
 Novedades de la versión 2.8.3
 
+- Corregimos un fallo que podía bloquear la app al cambiar de bloque en el iPhone.
 - Descubre playlists para tu plafón, con las tuyas arriba y una selección de Boardsesh. Amplía a todos los plafones cuando quieras.
-- Busca playlists y escaladores en todos los plafones.
-- Guarda playlists de otros escaladores y mira quién las creó.
-- Comparte una playlist con un mensaje que dice lo que contiene. Las playlists nuevas son públicas.
+- Busca playlists públicas de distintos plafones y a quienes las crearon. Guarda tus playlists favoritas.
+- Elige quién puede ver tu playlist al crearla. Al compartir una playlist pública, el mensaje incluye el plafón y el número de bloques.
 - Playlists hechas por Boardsesh ahora también para MoonBoard y más plafones.

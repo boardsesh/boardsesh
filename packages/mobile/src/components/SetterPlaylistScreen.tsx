@@ -20,6 +20,7 @@ import { useClimbFilterSession } from '../hooks/use-climb-filter-session';
 import { usePersonalGradesActive } from '../hooks/use-personal-grades';
 import { usePlaylistActivation, type UsePlaylistActivationOptions } from '../lib/playlists/use-playlist-activation';
 import { usePlaylistRenderBoard } from '../lib/playlists/use-playlist-render-board';
+import { usePlaylistDetailCover } from '../lib/playlists/playlist-detail-cover';
 import {
   SETTER_FILTER_DEFAULTS,
   isSetterViewActive,
@@ -279,13 +280,26 @@ export function SetterPlaylistScreen({ tab }: { tab: SetterPlaylistTab }) {
     refreshErrorMessage: 'Failed to refresh setter playlist',
   });
 
+  // The cover draws one of the setter's climbs, as a playlist's does: the first
+  // rows to land pick it, and only the default order re-picks it.
+  const cover = usePlaylistDetailCover({
+    rows: allClimbs,
+    // The view the rows on screen belong to: `settledView` catches up a render later.
+    inOwnOrder: (viewRowsOnScreen ? viewKey : settledView.key) === null,
+    boardType: renderBoard?.boardName,
+    activeBoard: renderBoard,
+    loading: query.isLoading,
+  });
   const hero = useMemo(
     () => ({
       name: username,
       climbCount: plainCount.data ?? allClimbs.length,
+      coverId: `setter:${username}`,
+      coverCandidates: cover.candidates,
+      coverPending: cover.pending,
       subtitle: t('authors.playlistSubtitleSort', { sort: filterState.sortDescription }),
     }),
-    [username, plainCount.data, allClimbs.length, t, filterState.sortDescription],
+    [username, plainCount.data, allClimbs.length, t, filterState.sortDescription, cover],
   );
   const trackSetterShared = useCallback(() => {
     track(SHARED_EVENTS.SetterShared, { username, method: 'share' });

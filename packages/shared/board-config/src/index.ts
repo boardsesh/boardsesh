@@ -18,5 +18,6 @@ export * from './board-mirroring';
 export * from './tick-board';
 export * from './setup-selection';
 export * from './setup-labels';
+export * from './generated-playlist-size';
 export * from './wall-match';
 export * from './quantum-art-projection';

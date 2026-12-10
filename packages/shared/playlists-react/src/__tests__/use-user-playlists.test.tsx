@@ -246,3 +246,40 @@ describe('useUserPlaylists (shared) — saved playlists', () => {
     expect(ownedResult.current.otherBoardsCount).toBeNull();
   });
 });
+
+describe('useUserPlaylists (shared) — caller-supplied document', () => {
+  it('sends the given document with the variables the hook would have sent, for owned and saved lists', async () => {
+    const executeGraphQL = vi.fn(async (_document: string, _variables: unknown) => ({
+      allUserPlaylists: { playlists: [makePlaylist('p0')], totalCount: 1, hasMore: false },
+    })) as unknown as ExecutePlaylistsGraphQL;
+    const { wrapper } = buildWrapper(executeGraphQL);
+    const ownDocument = 'query OwnWithCovers { allUserPlaylists { totalCount } }';
+    const savedDocument = 'query SavedWithCovers { allUserPlaylists { totalCount } }';
+    const { result } = renderHook(
+      () => useUserPlaylists({ token: 't', boardType: 'kilter', layoutId: 1, pageSize: 6, document: ownDocument }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(executeGraphQL).toHaveBeenLastCalledWith(ownDocument, {
+      input: { boardType: 'kilter', layoutId: 1, page: 0, pageSize: 6 },
+    });
+
+    const { result: savedResult } = renderHook(
+      () =>
+        useUserPlaylists({
+          token: 't',
+          source: 'SAVED',
+          countOtherBoards: true,
+          boardType: 'kilter',
+          layoutId: 1,
+          pageSize: 6,
+          document: savedDocument,
+        }),
+      { wrapper },
+    );
+    await waitFor(() => expect(savedResult.current.isLoading).toBe(false));
+    expect(executeGraphQL).toHaveBeenLastCalledWith(savedDocument, {
+      input: { source: 'SAVED', boardType: 'kilter', layoutId: 1, page: 0, pageSize: 6 },
+    });
+  });
+});

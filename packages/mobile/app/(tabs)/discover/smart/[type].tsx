@@ -64,6 +64,7 @@ import {
   isLogbookSmartType,
   parseSmartPlaylistOpenSource,
   smartPlaylistByType,
+  smartPlaylistCoverId,
   type SmartPlaylistPresentation,
 } from '../../../../src/lib/smart-playlists';
 import { track } from '../../../../src/lib/analytics';
@@ -351,6 +352,7 @@ function SmartPlaylistBody({
       // Under a filtering view, page 0's meta counts the list before the filters.
       climbCount: meta?.climbCount ?? allClimbs.length,
       color: preset?.color,
+      coverId: preset ? smartPlaylistCoverId(preset.type) : undefined,
       icon: preset?.icon,
       subtitle: meta?.userName,
       description: preset?.type === 'CREATED_CLIMBS' ? t('library.smart.createdClimbs.description') : undefined,

@@ -11,6 +11,7 @@ import {
 } from './helpers';
 import { APP_ORIGIN, WS_HOST, WWW_ORIGIN, type SeededAccount } from './stack';
 import { expect, test } from './fixtures';
+import { disposeOwnedControllerReplies } from './owned-controller-reply';
 
 /**
  * #7596 acceptance 3, held replies, under AUTH_BROWSER_SESSION_MODE=better-auth,
@@ -86,6 +87,7 @@ async function expectReloadWithoutFocus(page: Page): Promise<void> {
 test("www: A's controller deletion, held across a switch to B on the app host, shows nothing; the tab then reloads as B", async ({
   context,
   freshAccount,
+  controllerReplyHolds,
 }, testInfo) => {
   test.skip(testInfo.project.name === 'chromium-bfcache', 'Runs in chromium and webkit.');
   const accountA = freshAccount();
@@ -112,29 +114,36 @@ test("www: A's controller deletion, held across a switch to B on the app host, s
   await expect(pageA.getByText('A board')).toBeVisible({ timeout: 60_000 });
   await markDocument(pageA);
 
-  const held = await holdReplies(pageA, `${WWW_ORIGIN}/api/internal/controllers`, 'DELETE');
-  await pageA.getByRole('button', { name: 'Delete Controller' }).click();
-  await pageA.getByRole('button', { name: 'Yes, delete' }).click();
-  await expect.poll(held.count, { timeout: 30_000 }).toBe(1);
+  const held = await controllerReplyHolds.arm(pageA);
+  const failures: unknown[] = [];
+  try {
+    await pageA.getByRole('button', { name: 'Delete Controller' }).click();
+    await pageA.getByRole('button', { name: 'Yes, delete' }).click();
+    await expect.poll(held.count, { timeout: 30_000 }).toBe(1);
 
-  // B signs in from the app host: no same-origin message reaches the www tab.
-  const appPage = await context.newPage();
-  await openApp(appPage);
-  expect(await postCredentialsLogin(appPage, accountB)).toBe(200);
-  await expectSessionReadNames(appPage, accountB);
+    // B signs in from the app host: no same-origin message reaches the www tab.
+    const appPage = await context.newPage();
+    await openApp(appPage);
+    expect(await postCredentialsLogin(appPage, accountB)).toBe(200);
+    await expectSessionReadNames(appPage, accountB);
 
-  expect(await isSameDocument(pageA), 'A’s document is still up when its reply is released').toBe(true);
-  held.release();
-  await held.delivered();
-  // No toast, and none of A's controllers, in any document the tab holds for 3 s.
-  await expectNothingOfALands(pageA, [DELETED]);
+    expect(await isSameDocument(pageA), 'A’s document is still up when its reply is released').toBe(true);
+    await held.release();
+    await held.delivered();
+    // No toast, and none of A's controllers, in any document the tab holds for 3 s.
+    await expectNothingOfALands(pageA, [DELETED]);
 
-  await expectReloadWithoutFocus(pageA);
-  await pageA.waitForLoadState('load');
-  expect(new URL(pageA.url()).pathname).toBe('/');
-  await expect(pageA.getByText(DELETED)).toHaveCount(0);
-  await expect(pageA.getByText('A board', { exact: true })).toHaveCount(0);
-  expect(await readViewer(pageA)).toMatchObject({ authenticated: true, userId: accountB.userId });
+    await expectReloadWithoutFocus(pageA);
+    await pageA.waitForLoadState('load');
+    expect(new URL(pageA.url()).pathname).toBe('/');
+    await expect(pageA.getByText(DELETED)).toHaveCount(0);
+    await expect(pageA.getByText('A board', { exact: true })).toHaveCount(0);
+    expect(await readViewer(pageA)).toMatchObject({ authenticated: true, userId: accountB.userId });
+  } catch (error) {
+    failures.push(error);
+  } finally {
+    await disposeOwnedControllerReplies([held], failures);
+  }
 });
 
 /**

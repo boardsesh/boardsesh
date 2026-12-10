@@ -45,6 +45,8 @@ export function buildDiscoverScopeCapsules(input: DiscoverScopeCapsuleInput, t: 
       active: !!board && width !== 'layout',
       options: widths.map((option) => ({ value: option, label: discoverScopeWidthLabel(option, board, t) })),
       selected: width,
+      // A control that picks what Discover shows, not a filter that is off.
+      chevron: true,
       onSelect: (value) => {
         if (isDiscoverScopeWidth(value)) onChange(value);
       },

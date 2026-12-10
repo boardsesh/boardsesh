@@ -2847,6 +2847,32 @@ type Playlist {
   primaryLayoutId: Int
   "Catalogue name of primaryLayoutId, e.g. Kilter Board Original. Null when unknown, and always for spray walls."
   layoutName: String
+  """
+  The list's first climbs in the author's order that the viewer may see, for
+  its cover art. Only published, listed climbs not hidden by moderation, on
+  the playlist's board, that have holds; private spray walls and unreleased
+  Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+  place goes to the next one. limit is clamped to 1-3. Empty when there is
+  nothing to draw, or when the lookup fails.
+  """
+  coverClimbs(limit: Int = 1): [PlaylistCoverClimb!]!
+}
+
+"""
+One climb on a playlist's cover: enough to draw it on the playlist's board.
+Build the size and sets from layoutId (and compatibleSizeIds on Woods).
+"""
+type PlaylistCoverClimb {
+  "Climb UUID"
+  uuid: ID!
+  "Encoded hold positions and colors"
+  frames: String!
+  "Layout the climb was set on"
+  layoutId: Int!
+  "Product sizes the climb fits on. Null when the server has no compatibility data for it."
+  compatibleSizeIds: [Int!]
+  "The angle it was added to the playlist at, else the setter's angle. Null when neither is known."
+  angle: Int
 }
 
 """
@@ -3356,6 +3382,15 @@ type DiscoverablePlaylist {
   generatedAngle: Int
   "Grade spread of the playlist's climbs. Null when none of its climbs has a grade yet."
   gradeSummary: PlaylistGradeSummary
+  """
+  The list's first climbs in the author's order that the viewer may see, for
+  its cover art. Only published, listed climbs not hidden by moderation, on
+  the playlist's board, that have holds; private spray walls and unreleased
+  Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+  place goes to the next one. limit is clamped to 1-3. Empty when there is
+  nothing to draw, or when the lookup fails.
+  """
+  coverClimbs(limit: Int = 1): [PlaylistCoverClimb!]!
 }
 
 """
@@ -6559,6 +6594,20 @@ type SetterProfile {
   linkedUserAvatarUrl: String
   "Sends across this setter's listable climbs, summing each climb's best angle so a climber who sent it at two angles counts once. Includes imported Aurora ascents."
   totalAscents: Int!
+}
+
+"""
+The photo for one setter name, from setterAvatars. Only returned for a name
+whose account has a photo, so userId and avatarUrl are always set today;
+they stay nullable so the query could later list a name without one.
+"""
+type SetterAvatar {
+  "The setter name exactly as it was asked for, to join with SetterStat.setterUsername"
+  setterUsername: String!
+  "The Boardsesh account behind the name"
+  userId: ID
+  "The account's photo URL"
+  avatarUrl: String
 }
 
 """
@@ -9880,6 +9929,24 @@ type Query {
   setterProfile(input: SetterProfileInput!): SetterProfile
 
   """
+  Photos for setter names on one board, for the Discover setter row. Ask the
+  network, not the device: setterStats answers from the device once a board
+  is downloaded, and has no photos.
+
+  Each name resolves to its Boardsesh account the way setterProfile names it,
+  on this board only: the account that set the name's published climbs, else
+  a linked board login the caller may see. A private account linked by its
+  login alone stays hidden from callers who may not see its activity.
+
+  Only names whose account has a photo get an entry, in request order; every
+  other name, unknown ones included, is left out, so a missing name means
+  "draw the monogram". Names match exactly as setterStats returns them (case
+  matters) and repeats are answered once. At most 24 names: a longer list is
+  rejected, not truncated. Rate-limited per caller.
+  """
+  setterAvatars(boardType: String!, usernames: [String!]!): [SetterAvatar!]!
+
+  """
   Get climbs created by a setter.
   """
   setterClimbs(input: SetterClimbsInput!): SetterClimbsConnection!
@@ -10498,6 +10565,9 @@ type Query {
   Get notifications for the current user.
   """
   notifications(unreadOnly: Boolean, limit: Int, offset: Int): NotificationConnection!
+
+  "One pending request in your inbox, including its Approve/Decline actor."
+  requestNotification(notificationUuid: ID!): GroupedNotification
 
   """
   Get grouped notifications for the current user.

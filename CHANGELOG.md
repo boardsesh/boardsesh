@@ -4,11 +4,41 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-10
+
+### Fixed
+
+- Simplified Chinese now uses the words you shared with us, from Flash and Beta to 磕线 and 岩友. ([#8538](https://github.com/boardsesh/boardsesh/pull/8538))
+
+## 2026-12-09
+
+### New
+
+- Discover covers show a climb from each playlist, beside its colour ([#8476](https://github.com/boardsesh/boardsesh/pull/8476))
+  Boardsesh mixes show three of their climbs side by side
+  Your playlists keep their covers when you're offline
+- Get a phone alert when someone asks to follow you or climb on your board. Open it to approve or decline. ([#8219](https://github.com/boardsesh/boardsesh/pull/8219))
+
+### Improved
+
+- The spray-wall guide now covers desktop setup with a mouse. ([#8523](https://github.com/boardsesh/boardsesh/pull/8523))
+
+### Fixed
+
+- Your saved playlist covers load again. ([#8526](https://github.com/boardsesh/boardsesh/pull/8526))
+- More reliable Boardsesh grades across Kilter and Tension angles, with better uncertainty ranges for unclimbed angles. ([#8511](https://github.com/boardsesh/boardsesh/pull/8511))
+
 ## 2026-12-08
 
 ### Improved
 
+- Section titles on Home and the board picker are bigger and bolder, so pages are quicker to scan ([#8471](https://github.com/boardsesh/boardsesh/pull/8471))
+  Climbers without a profile photo get a quiet grey circle instead of a purple one in dark mode
 - The spray wall page now lives in Docs, in your language, next to the full photo and hold guide. ([#8356](https://github.com/boardsesh/boardsesh/pull/8356))
+
+### Fixed
+
+- Playlist covers in Discover show their board instead of a plain colour block ([#8467](https://github.com/boardsesh/boardsesh/pull/8467))
 
 ## 2026-12-07
 

@@ -1,6 +1,64 @@
 {
-  "generatedAt": "2026-12-08T01:38:20.700Z",
+  "generatedAt": "2026-12-10T01:38:19.390Z",
   "entries": [
+    {
+      "prNumber": 8538,
+      "category": "fixed",
+      "title": "Simplified Chinese now uses the words you shared with us, from Flash and Beta to 磕线 and 岩友.",
+      "mergedAt": "2026-12-10T01:33:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8538"
+    },
+    {
+      "prNumber": 8523,
+      "category": "improved",
+      "title": "The spray-wall guide now covers desktop setup with a mouse.",
+      "mergedAt": "2026-12-09T23:04:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8523"
+    },
+    {
+      "prNumber": 8526,
+      "category": "fixed",
+      "title": "Your saved playlist covers load again.",
+      "mergedAt": "2026-12-09T20:41:56Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8526"
+    },
+    {
+      "prNumber": 8511,
+      "category": "fixed",
+      "title": "More reliable Boardsesh grades across Kilter and Tension angles, with better uncertainty ranges for unclimbed angles.",
+      "mergedAt": "2026-12-09T07:04:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8511"
+    },
+    {
+      "prNumber": 8476,
+      "category": "new",
+      "title": "Discover covers show a climb from each playlist, beside its colour",
+      "mergedAt": "2026-12-09T01:11:32Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8476",
+      "body": "Boardsesh mixes show three of their climbs side by side\nYour playlists keep their covers when you're offline"
+    },
+    {
+      "prNumber": 8219,
+      "category": "new",
+      "title": "Get a phone alert when someone asks to follow you or climb on your board. Open it to approve or decline.",
+      "mergedAt": "2026-12-09T00:53:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8219"
+    },
+    {
+      "prNumber": 8467,
+      "category": "fixed",
+      "title": "Playlist covers in Discover show their board instead of a plain colour block",
+      "mergedAt": "2026-12-08T22:54:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8467"
+    },
+    {
+      "prNumber": 8471,
+      "category": "improved",
+      "title": "Section titles on Home and the board picker are bigger and bolder, so pages are quicker to scan",
+      "mergedAt": "2026-12-08T21:17:03Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8471",
+      "body": "Climbers without a profile photo get a quiet grey circle instead of a purple one in dark mode"
+    },
     {
       "prNumber": 8356,
       "category": "improved",

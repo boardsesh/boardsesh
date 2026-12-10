@@ -32,8 +32,10 @@
       "madeByBoardsesh": "Made by Boardsesh",
       "community": "Community Playlists",
       "following": "From climbers you follow",
+      "popular": "Popular",
       "popularOn": "Popular on {{board}}",
       "popularEverywhere": "Popular on every board",
+      "new": "New",
       "newOn": "New on {{board}}",
       "newEverywhere": "New on every board",
       "moreFromBoardsesh": "More from Boardsesh",
@@ -44,6 +46,7 @@
       "newBenchmarksOn": "New benchmarks on {{board}}",
       "newVerifiedOn": "New Verified climbs on {{board}}",
       "newBenchmarksEverywhere": "New benchmarks on every board",
+      "setters": "Setters",
       "settersOn": "Setters on {{board}}"
     },
     "scope": {
@@ -83,8 +86,6 @@
       "shortSessions": "Short sessions",
       "removeRecentA11y": "Remove {{name}} from Recent"
     },
-    "savedOtherBoards_one": "{{count, number}} more saved on another board",
-    "savedOtherBoards_other": "{{count, number}} more saved on other boards",
     "customizeDiscover": "Customize Discover",
     "ladder": {
       "noneHere": "No public playlists here yet.",

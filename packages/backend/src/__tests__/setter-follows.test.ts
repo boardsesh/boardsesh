@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { setterFollowMutations, setterFollowQueries } from '../graphql/resolvers/social/setter-follows';
+import { checkRateLimit } from '../utils/rate-limiter';
 
 // All mock variables must be inside vi.hoisted() to avoid "Cannot access before initialization" errors
 const { mockDb, requestFollowMock, removeFollowMock } = vi.hoisted(() => {
@@ -8,6 +9,7 @@ const { mockDb, requestFollowMock, removeFollowMock } = vi.hoisted(() => {
     execute: vi.fn(),
     select: vi.fn(),
     selectDistinct: vi.fn(),
+    selectDistinctOn: vi.fn(),
     insert: vi.fn(),
     delete: vi.fn(),
     update: vi.fn(),
@@ -109,6 +111,7 @@ function createMockChain(resolveValue: unknown = []): Record<string, unknown> {
   const methods = [
     'select',
     'selectDistinct',
+    'selectDistinctOn',
     'from',
     'where',
     'leftJoin',
@@ -134,6 +137,16 @@ function createMockChain(resolveValue: unknown = []): Record<string, unknown> {
   }
 
   return chain;
+}
+
+/**
+ * `getSetterAccounts` finding no account: no climb author, then no linked
+ * login (the second query also builds its EXISTS subquery through `select`).
+ */
+function noSetterAccount() {
+  mockDb.selectDistinctOn.mockReturnValueOnce(createMockChain([]));
+  mockDb.select.mockReturnValueOnce(createMockChain([]));
+  mockDb.selectDistinctOn.mockReturnValueOnce(createMockChain([]));
 }
 
 describe('followSetter mutation', () => {
@@ -170,8 +183,7 @@ describe('followSetter mutation', () => {
     mockDb.insert.mockReturnValueOnce(insertChain);
 
     // 3. No climb author, then no linked login
-    mockDb.select.mockReturnValueOnce(createMockChain([]));
-    mockDb.select.mockReturnValueOnce(createMockChain([]));
+    noSetterAccount();
 
     const result = await setterFollowMutations.followSetter(null, { input: { setterUsername: 'setter1' } }, ctx);
 
@@ -207,7 +219,9 @@ describe('followSetter mutation', () => {
     mockDb.insert.mockReturnValueOnce(insertChain);
 
     // 3. The account that set the name's climbs
-    mockDb.select.mockReturnValueOnce(createMockChain([{ userId: 'linked-user-456' }]));
+    mockDb.selectDistinctOn.mockReturnValueOnce(
+      createMockChain([{ setterUsername: 'setter1', userId: 'linked-user-456' }]),
+    );
 
     const result = await setterFollowMutations.followSetter(null, { input: { setterUsername: 'setter1' } }, ctx);
 
@@ -239,8 +253,7 @@ describe('unfollowSetter mutation', () => {
     mockDb.delete.mockReturnValueOnce(deleteChain);
 
     // No climb author, then no linked login
-    mockDb.select.mockReturnValueOnce(createMockChain([]));
-    mockDb.select.mockReturnValueOnce(createMockChain([]));
+    noSetterAccount();
 
     const result = await setterFollowMutations.unfollowSetter(null, { input: { setterUsername: 'setter1' } }, ctx);
 
@@ -258,7 +271,9 @@ describe('unfollowSetter mutation', () => {
     mockDb.delete.mockReturnValueOnce(deleteChain);
 
     // The account that set the name's climbs
-    mockDb.select.mockReturnValueOnce(createMockChain([{ userId: 'linked-user-456' }]));
+    mockDb.selectDistinctOn.mockReturnValueOnce(
+      createMockChain([{ setterUsername: 'setter1', userId: 'linked-user-456' }]),
+    );
 
     const result = await setterFollowMutations.unfollowSetter(null, { input: { setterUsername: 'setter1' } }, ctx);
 
@@ -278,7 +293,45 @@ describe('unfollowSetter mutation', () => {
     expect(result).toBe(true);
     expect(mockDb.delete).toHaveBeenCalledTimes(1);
     expect(mockDb.select).not.toHaveBeenCalled();
+    expect(mockDb.selectDistinctOn).not.toHaveBeenCalled();
     expect(removeFollowMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('setterAvatars query', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const names = (count: number) => Array.from({ length: count }, (_, index) => `setter-${index}`);
+
+  it("spends the caller's own setterAvatars budget before reading", async () => {
+    mockDb.selectDistinctOn.mockReturnValueOnce(
+      createMockChain([{ setterUsername: 'setter-0', userId: 'user-9', avatarUrl: 'https://cdn/9.jpg' }]),
+    );
+
+    const result = await setterFollowQueries.setterAvatars(
+      null,
+      { boardType: 'kilter', usernames: ['setter-0'] },
+      makeCtx(),
+    );
+
+    expect(checkRateLimit).toHaveBeenCalledWith('user-123:setterAvatars', 60);
+    expect(result).toEqual([{ setterUsername: 'setter-0', userId: 'user-9', avatarUrl: 'https://cdn/9.jpg' }]);
+  });
+
+  it('rejects a 25th name without querying', async () => {
+    await expect(
+      setterFollowQueries.setterAvatars(null, { boardType: 'kilter', usernames: names(25) }, makeCtx()),
+    ).rejects.toThrow('At most 24 usernames per request');
+    expect(mockDb.selectDistinctOn).not.toHaveBeenCalled();
+  });
+
+  it('answers an empty page without querying', async () => {
+    await expect(
+      setterFollowQueries.setterAvatars(null, { boardType: 'kilter', usernames: [] }, makeCtx()),
+    ).resolves.toEqual([]);
+    expect(mockDb.selectDistinctOn).not.toHaveBeenCalled();
   });
 });
 

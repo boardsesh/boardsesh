@@ -1402,6 +1402,16 @@ journey plus six qualification cases in each engine:
   not reliably expose unsupported private-scheme navigation responses, so both
   engines use this explicit HTTP contract check. This proves no browser/OS
   private-scheme launch.
+  The fixed GET reads the existing page's public user agent before navigation,
+  uses that context's cookies, and owns only its loopback proxy connection and
+  HTTP/decode work. Its 20-second absolute budget begins before cookie lookup;
+  it joins raw TCP close, connector callbacks, dispatcher destruction and stream
+  work before returning. An already issued browser cookie command remains owned
+  by its caller, and the helper never closes the browser context. The public
+  target TLS connector and header-time cookie writes retain the installed
+  engine contract. This check covers the current context without user-agent
+  overrides; it does not establish a CI failure's cause or observe internal
+  engine processes and opaque TLS timers.
 - A native loopback registration accepts its callback's selected port, while a
   changed path and an unregistered HTTPS target end at the issuer's 400
   `invalid_redirect` page without state or code. The real registration mutation

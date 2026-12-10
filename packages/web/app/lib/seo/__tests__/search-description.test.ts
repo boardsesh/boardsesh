@@ -243,7 +243,7 @@ describe('setter search copy', () => {
   it.each([
     ['en-US', '3 Kilter and Spraywall climbs set by BKBChicago'],
     ['de', '3 Boulder von BKBChicago auf Kilter und Spraywall'],
-    ['zh-CN', 'BKBChicago 在 Kilter和喷点墙 上设置的 3 条线路'],
+    ['zh-CN', 'BKBChicago 在 Kilter和Spraywall 上设置的 3 条线路'],
   ] as const)('names a spray wall the way the %s glossary does', async (locale, title) => {
     expect((await setterCopy({ climbCount: 3, boardTypes: ['kilter', 'spray'] }, locale)).title).toBe(title);
   });

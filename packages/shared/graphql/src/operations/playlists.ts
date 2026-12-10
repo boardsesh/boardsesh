@@ -242,6 +242,25 @@ export type Playlist = {
    * it; null means no climb on it has a grade yet.
    */
   gradeSummary?: PlaylistGradeSummary | null;
+  /**
+   * Its first climbs by position, for the cover art. Only the mobile app's
+   * Discover operations select it; every other document leaves it undefined.
+   */
+  coverClimbs?: PlaylistCoverClimb[];
+};
+
+/**
+ * One climb a playlist's cover draws: enough to render it, nothing more. The
+ * client builds the size and sets from `layoutId` (and `compatibleSizeIds` on Woods).
+ */
+export type PlaylistCoverClimb = {
+  uuid: string;
+  frames: string;
+  layoutId: number;
+  /** Null when the server has no size data for it. */
+  compatibleSizeIds?: number[] | null;
+  /** The angle it was added at, else the setter's. Null when neither is known. */
+  angle?: number | null;
 };
 
 /** A playlist creator's public name and picture; open their profile with userId. */
@@ -619,6 +638,11 @@ export type DiscoverablePlaylist = {
   generatedKind?: string | null;
   /** A Boardsesh-made list's board angle; null for a climber's playlist. */
   generatedAngle?: number | null;
+  /**
+   * Its first climbs by position, for the cover art. Only the mobile app's
+   * Discover operations select it; every other document leaves it undefined.
+   */
+  coverClimbs?: PlaylistCoverClimb[];
 };
 
 /** Difficulty ids on the playlist board's grade scale (10th..90th percentile band). */

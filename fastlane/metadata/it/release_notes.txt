@@ -1,7 +1,7 @@
 Novità della versione 2.8.3
 
+- Abbiamo risolto un problema che poteva bloccare l’app su iPhone quando passavi da un blocco all’altro.
 - "Scopri" mostra le playlist per il tuo pannello, le tue in alto e una scelta di Boardsesh. Allarga a tutti i pannelli quando vuoi.
-- Cerca playlist e climber su tutti i pannelli.
-- Salva le playlist di altri climber e guarda chi le ha create.
-- Condividi qualsiasi playlist con un messaggio che dice cosa contiene. Le nuove playlist sono pubbliche.
+- Cerca le playlist pubbliche di diversi pannelli e i climber che le hanno create. Salva le tue playlist preferite.
+- Quando crei una playlist, scegli chi può vederla. Quando condividi una playlist pubblica, il messaggio indica il pannello e il numero di blocchi.
 - Playlist create da Boardsesh anche per la MoonBoard e altri pannelli.

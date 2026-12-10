@@ -31,7 +31,6 @@ import {
   type ClimbRowReorderRow,
 } from '../climb-row-layout';
 import type { WindowAnchorPoint } from '../navigation/AnchoredPopover.types';
-import { PlaylistBoardBackdrop } from './PlaylistBoardBackdrop';
 import { PlaylistDetailPresentation, type PlaylistDetailViewProps } from './PlaylistDetailPresentation';
 import { PlaylistEditClimbRow, type PlaylistEditRowBoard } from './PlaylistEditClimbRow';
 import { createStyles } from './playlist-detail-styles';
@@ -59,7 +58,7 @@ type ResolvedPlaylistClimbRow =
     };
 
 export function PlaylistDetailView(props: PlaylistDetailViewProps) {
-  const { climbs, renderBoard, onActivateClimb, editMode = false, onReorderClimb, onRemoveClimb, hero } = props;
+  const { climbs, renderBoard, onActivateClimb, editMode = false, onReorderClimb, onRemoveClimb } = props;
   const { fontScale } = useWindowDimensions();
   const { textStyles } = useTheme();
   const rowDisplay = useClimbRowDisplay();
@@ -256,9 +255,6 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
       loadingRows={SKELETON_PLACEHOLDERS.map((key) => (
         <ClimbListRowSkeleton key={key} showProgress={!editMode} />
       ))}
-      boardBackdrop={
-        hero.boardType ? <PlaylistBoardBackdrop boardType={hero.boardType} layoutId={hero.layoutId} /> : undefined
-      }
     />
   );
 }

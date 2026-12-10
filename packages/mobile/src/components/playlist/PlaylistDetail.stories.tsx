@@ -4,11 +4,13 @@ import type { Climb } from '@boardsesh/queue';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { DiscoverablePlaylist, Playlist } from '@boardsesh/graphql/operations/playlists';
 import { useTranslation } from 'react-i18next';
-import { useStoryBoardFixture } from '../../dev/stories/story-board-fixture';
+import { STORY_BOARDS } from '../../dev/fixtures/boards';
+import { StoryBoardFixtureContext, type StoryBoardPresentation } from '../../dev/stories/story-board-fixture';
 import { StoryClimbArtObserverProvider, StoryClimbRow } from '../../dev/stories/StoryClimbRow';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useVisibleArtReadiness } from '../../dev/stories/use-visible-art-readiness';
 import { toQueueClimbs, toSchemaClimb } from '../../lib/climb-types';
+import { playlistDetailCoverCandidates } from '../../lib/playlists/playlist-detail-cover';
 import { PlaylistDetailPresentation } from './PlaylistDetailPresentation';
 import { PlaylistCreatorRow } from './PlaylistCreatorRow';
 import { PlaylistSaveButton } from './PlaylistSaveButton';
@@ -26,6 +28,16 @@ const noop = () => {};
 const identity = (children: ReactNode) => children;
 const assetId = (climb: Climb) => climb.uuid;
 const SAM = { userId: 'story-sam', displayName: 'Sam', avatarUrl: null };
+
+/**
+ * Real Kilter Homewall 7x10 climbs at 40° (Lightest Pair of Shorts, Guessing
+ * Games, modern love): the rows and, through the same walk the screen runs,
+ * the cover, drawn on the climber's Homewall.
+ */
+const HOMEWALL: StoryBoardPresentation = { ...STORY_BOARDS['kilter-homewall-7x10'], label: 'Kilter Homewall 7x10' };
+const HOMEWALL_CLIMBS = toQueueClimbs(HOMEWALL.climbs.slice(0, 3));
+const HOMEWALL_COVER = playlistDetailCoverCandidates(HOMEWALL_CLIMBS, 'kilter', HOMEWALL.board);
+const NO_CLIMBS: Climb[] = [];
 
 function moreBySam(): DiscoverablePlaylist[] {
   const base = { createdAt: '2026-11-01', updatedAt: '2026-11-20', creatorId: SAM.userId, creatorName: 'Sam' };
@@ -72,7 +84,7 @@ function moreBySam(): DiscoverablePlaylist[] {
   ];
 }
 
-/** Someone else's public playlist (#8387): "by Sam ›", "Saved by 12", Save next to Play, More by Sam. */
+/** Someone else's public playlist (#8387): the cover, "by Sam", "Saved by 12", Save next to Play, More by Sam. */
 function OthersPlaylistStory(controls: StoryRenderControls) {
   const [isSaved, setIsSaved] = useState(false);
   const { t } = useTranslation('playlists');
@@ -85,6 +97,7 @@ function OthersPlaylistStory(controls: StoryRenderControls) {
   return (
     <PlaylistStory
       {...controls}
+      coverId="story-tuesday-power"
       name="Tuesday power"
       color="#C8553D"
       icon="🔥"
@@ -187,6 +200,7 @@ function OwnPlaylistStory({ isPublic, ...controls }: StoryRenderControls & { isP
   return (
     <PlaylistStory
       {...controls}
+      coverId={playlist.uuid}
       name={playlist.name}
       climbCount={playlist.climbCount}
       color="#C8553D"
@@ -201,10 +215,13 @@ function OwnPlaylistStory({ isPublic, ...controls }: StoryRenderControls & { isP
 }
 
 type PlaylistStoryProps = StoryRenderControls & {
-  name?: string;
-  color?: string;
+  coverId: string;
+  name: string;
+  color: string;
   icon?: string;
   description?: string;
+  /** No climbs: the list is empty and the cover draws its colour. */
+  empty?: boolean;
   savedLabel?: string;
   /** The hero's count; the story draws three rows whatever it says. */
   climbCount?: number;
@@ -217,10 +234,12 @@ type PlaylistStoryProps = StoryRenderControls & {
 function PlaylistStory({
   onReady,
   onError,
-  name = 'Friday projects',
-  color = '#7654A3',
-  icon = 'flag',
-  description = 'A few moves worth coming back for.',
+  coverId,
+  name,
+  color,
+  icon,
+  description,
+  empty = false,
   savedLabel,
   climbCount,
   actions,
@@ -228,8 +247,7 @@ function PlaylistStory({
   noticeSlot,
   footerSlot,
 }: PlaylistStoryProps) {
-  const fixture = useStoryBoardFixture();
-  const CLIMBS = useMemo(() => toQueueClimbs(fixture.climbs.slice(0, 3)), [fixture]);
+  const climbs = empty ? NO_CLIMBS : HOMEWALL_CLIMBS;
   const { onDisplayed, onViewableItemsChanged } = useVisibleArtReadiness(assetId, onReady);
   const { t } = useTranslation('playlists');
   const navigation = useNavigation();
@@ -240,32 +258,43 @@ function PlaylistStory({
   const bottomInset = useStoryBottomInset();
   const renderItem = useCallback(({ item }: { item: Climb }) => <StoryClimbRow climb={toSchemaClimb(item)} />, []);
   return (
-    <StoryClimbArtObserverProvider onDisplayed={onDisplayed} onError={onError}>
-      <PlaylistDetailPresentation
-        hero={{ name, climbCount: climbCount ?? CLIMBS.length, color, icon, description, savedLabel }}
-        actions={actions}
-        creatorSlot={creatorSlot}
-        noticeSlot={noticeSlot}
-        footerSlot={footerSlot}
-        climbs={CLIMBS}
-        renderBoard={null}
-        isLoading={false}
-        isFetchingNextPage={false}
-        hasNextPage={false}
-        fetchNextPage={noop}
-        onActivateClimb={noop}
-        emptyMessage={t('library.empty.title')}
-        onQueueAll={noop}
-        renderItem={renderItem}
-        onViewableItemsChanged={onViewableItemsChanged}
-        isDragging={false}
-        listPaddingBottom={bottomInset + 24}
-        onBack={noop}
-        setHeaderOptions={setHeaderOptions}
-        wrapList={identity}
-        loadingRows={null}
-      />
-    </StoryClimbArtObserverProvider>
+    <StoryBoardFixtureContext.Provider value={HOMEWALL}>
+      <StoryClimbArtObserverProvider onDisplayed={onDisplayed} onError={onError}>
+        <PlaylistDetailPresentation
+          hero={{
+            coverId,
+            name,
+            climbCount: climbCount ?? climbs.length,
+            color,
+            icon,
+            description,
+            savedLabel,
+            coverCandidates: empty ? undefined : HOMEWALL_COVER,
+          }}
+          actions={actions}
+          creatorSlot={creatorSlot}
+          noticeSlot={noticeSlot}
+          footerSlot={footerSlot}
+          climbs={climbs}
+          renderBoard={null}
+          isLoading={false}
+          isFetchingNextPage={false}
+          hasNextPage={false}
+          fetchNextPage={noop}
+          onActivateClimb={noop}
+          emptyMessage={t('library.empty.title')}
+          onQueueAll={noop}
+          renderItem={renderItem}
+          onViewableItemsChanged={onViewableItemsChanged}
+          isDragging={false}
+          listPaddingBottom={bottomInset + 24}
+          onBack={noop}
+          setHeaderOptions={setHeaderOptions}
+          wrapList={identity}
+          loadingRows={null}
+        />
+      </StoryClimbArtObserverProvider>
+    </StoryBoardFixtureContext.Provider>
   );
 }
 const stories: StoryModule = {
@@ -277,7 +306,34 @@ const stories: StoryModule = {
       tab: 'discover',
       tabRoot: false,
       readiness: 'explicit',
-      render: (controls) => <PlaylistStory {...controls} />,
+      render: (controls) => (
+        <PlaylistStory
+          {...controls}
+          coverId="story-friday-projects"
+          name="Friday projects"
+          color="#7654A3"
+          icon="flag"
+          description="A few moves worth coming back for."
+        />
+      ),
+    },
+    'synced-circuit': {
+      name: 'A synced circuit: its pure blue tamed on the spine',
+      layout: 'fullscreen',
+      tab: 'discover',
+      tabRoot: false,
+      readiness: 'explicit',
+      render: (controls) => <PlaylistStory {...controls} coverId="story-blue-circuit" name="Blue" color="#0000FF" />,
+    },
+    'colour-cover': {
+      name: 'No climbs yet: the colour and its emoji',
+      layout: 'fullscreen',
+      tab: 'discover',
+      tabRoot: false,
+      readiness: 'layout',
+      render: (controls) => (
+        <PlaylistStory {...controls} coverId="story-fresh-ideas" name="Fresh ideas" color="#6CBAA3" icon="🌱" empty />
+      ),
     },
     others: {
       name: "Someone else's playlist: by, Saved by, Save and More by",

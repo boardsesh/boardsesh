@@ -11,6 +11,7 @@ import {
   useUserPlaylists,
   type CommunityPlaylistFilters,
 } from '@boardsesh/playlists-react';
+import { playlistMixKind } from '@boardsesh/playlist-covers';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
@@ -19,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { FAB } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { BoardThumbnailBoard } from '../../../src/components/boards/BoardThumbnail';
+import { DiscoverCustomizeButton } from '../../../src/components/playlist/DiscoverCustomizeButton';
 import { DiscoverTopChrome } from '../../../src/components/chrome';
 import { iconMap } from '../../../src/components/icon-map';
 import { TabBarHideFollower } from '../../../src/components/navigation/TabBarHideFollower';
@@ -40,9 +41,8 @@ import {
 import { DiscoverScopeCapsule } from '../../../src/components/playlist/DiscoverScopeCapsule';
 import { DiscoverScopeLadder } from '../../../src/components/playlist/DiscoverScopeLadder';
 import { DiscoverSetterShelf, type DiscoverSetter } from '../../../src/components/playlist/DiscoverSetterShelf';
-import type { PlaylistCardSize } from '../../../src/components/playlist/playlist-card-layout';
+import type { PlaylistCardSize, PlaylistCardTextSource } from '../../../src/components/playlist/playlist-card-layout';
 import { PlaylistShelf } from '../../../src/components/playlist/PlaylistShelf';
-import { TextAction } from '../../../src/components/TextAction';
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
 import { useHasBeenFocused } from '../../../src/hooks/use-has-been-focused';
 import { useHideOnScroll } from '../../../src/hooks/use-hide-on-scroll';
@@ -53,17 +53,23 @@ import { usePullRefresh } from '../../../src/hooks/use-pull-refresh';
 import { useScrollEdgeBackdrop } from '../../../src/hooks/use-scroll-edge-backdrop';
 import { useUserReadRefresh } from '../../../src/hooks/use-user-read-refresh';
 import { trackPlaylistMadePublic } from '../../../src/lib/analytics-playlist';
-import { boardLooselyMatches } from '../../../src/lib/boards/board-matches';
 import { useConnectivity } from '../../../src/lib/connectivity/use-connectivity';
 import {
   buildQuickGridTiles,
   discoverMutedLine,
   generatedPlaylistDisplay,
+  mixesForBoard,
+  mixesNeedingSize,
+  mixGroupKey,
+  mixKindKey,
+  mixSizeName,
+  type MixPreference,
   PERSONAL_SMART_PLAYLIST_TYPES,
   pickDiscoverHero,
   QUICK_GRID_LIMIT,
   quickGridTileKey,
   RECOMMENDED_SMART_PLAYLIST_TYPES,
+  withoutRepeatedLists,
 } from '../../../src/lib/discover/discover-hub-model';
 import { buildDiscoverLadder, isDiscoverLadderNeeded } from '../../../src/lib/discover/discover-ladder';
 import {
@@ -84,10 +90,21 @@ import {
 } from '../../../src/lib/discover/discover-scope';
 import { useDiscoverSectionLayout, type DiscoverSectionId } from '../../../src/lib/discover/discover-sections';
 import { reportHandledError } from '../../../src/lib/error-reporting';
-import { useProfile, useSetterStats } from '../../../src/lib/graphql/hooks';
+import { useProfile, useSetterAvatars, useSetterStats } from '../../../src/lib/graphql/hooks';
 import { useActiveBoard } from '../../../src/lib/graphql/use-active-board';
 import { useAuthToken } from '../../../src/lib/graphql/use-auth-token';
-import { getBoardConfigForPlaylist } from '../../../src/lib/playlists/board-details-for-playlist';
+import {
+  DISCOVER_MIXES_WITH_COVERS,
+  DISCOVER_PLAYLISTS_WITH_COVER,
+  GET_LIBRARY_PLAYLISTS_WITH_COVER,
+  GET_OWN_PLAYLISTS_WITH_COVER,
+} from '../../../src/lib/graphql/operations';
+import {
+  playlistCoverRenderProps,
+  resolvePlaylistCoverRender,
+  type PlaylistCoverRender,
+} from '../../../src/lib/playlists/playlist-cover-board';
+import type { PlaylistRenderBoard } from '../../../src/lib/playlists/use-playlist-render-board';
 import { SMART_PLAYLISTS, smartPlaylistHref, type SmartPlaylistPresentation } from '../../../src/lib/smart-playlists';
 import { useAuth } from '../../../src/providers/auth-provider';
 import { useTheme } from '../../../src/providers/theme-provider';
@@ -113,6 +130,8 @@ const FOLLOWING_FILTERS: CommunityPlaylistFilters = {
   creator: 'following',
 };
 
+/** No widened shelf, nothing to size: one shared empty set keeps the memo stable. */
+const NO_SIZED_MIXES: ReadonlySet<string> = new Set();
 const SMART_BY_TYPE = new Map(SMART_PLAYLISTS.map((preset) => [preset.type, preset]));
 
 /** A card on "More from Boardsesh": one of Boardsesh's nightly lists, or a smart list it picks for the climber. */
@@ -181,6 +200,32 @@ export default function DiscoverLibrary() {
   const { data: profile, isLoading: profileLoading } = useProfile();
   const { data: activeBoard, isLoading: activeBoardLoading } = useActiveBoard();
   const queryClient = useQueryClient();
+  // The board covers draw a list's climbs on when they fit it, so a cover
+  // matches the climb list and shares its cached render.
+  // Keyed on the board's fields, not the object: a refetched board record with
+  // the same wall must not re-render every card.
+  const coverBoardName = activeBoard?.boardType;
+  const coverBoardLayoutId = activeBoard?.layoutId;
+  const coverBoardSizeId = activeBoard?.sizeId;
+  const coverBoardSetIds = activeBoard?.setIds;
+  const coverBoardAngle = activeBoard?.angle;
+  const coverBoard = useMemo<PlaylistRenderBoard | null>(
+    () =>
+      coverBoardName != null &&
+      coverBoardLayoutId != null &&
+      coverBoardSizeId != null &&
+      coverBoardSetIds != null &&
+      coverBoardAngle != null
+        ? {
+            boardName: coverBoardName,
+            layoutId: coverBoardLayoutId,
+            sizeId: coverBoardSizeId,
+            setIds: coverBoardSetIds,
+            angle: coverBoardAngle,
+          }
+        : null,
+    [coverBoardName, coverBoardLayoutId, coverBoardSizeId, coverBoardSetIds, coverBoardAngle],
+  );
 
   const userId = profile?.id ?? null;
   // NativeTabs mounts every tab at launch; Discover's reads wait for its first
@@ -263,6 +308,7 @@ export default function DiscoverLibrary() {
     boardType: scopeBoardType,
     layoutId: scopeLayoutId,
     pageSize: QUICK_GRID_LIMIT,
+    document: GET_LIBRARY_PLAYLISTS_WITH_COVER,
   });
   const {
     playlists: ownPlaylists,
@@ -275,6 +321,7 @@ export default function DiscoverLibrary() {
     boardType: scopeBoardType,
     layoutId: scopeLayoutId,
     pageSize: QUICK_GRID_LIMIT,
+    document: GET_OWN_PLAYLISTS_WITH_COVER,
   });
   // The hook reports "not loading" while it has no token, so the wait for the
   // active board has to count as loading here or the grid would flash empty.
@@ -325,20 +372,35 @@ export default function DiscoverLibrary() {
   const popular = useCommunityPlaylists({
     input: popularInput,
     pageSize: SHELF_PAGE_SIZE,
+    document: DISCOVER_PLAYLISTS_WITH_COVER,
     enabled: showPopular && communityReady,
   });
   const fresh = useCommunityPlaylists({
     input: newInput,
     pageSize: SHELF_PAGE_SIZE,
+    document: DISCOVER_PLAYLISTS_WITH_COVER,
     enabled: showNew && communityReady,
   });
   const following = useCommunityPlaylists({
     input: followingInput,
     pageSize: SHELF_PAGE_SIZE,
+    document: DISCOVER_PLAYLISTS_WITH_COVER,
     enabled: showFollowing && communityReady && isAuthenticated,
   });
-  const popularItems = useMemo(() => withoutOwn(popular.playlists, userId), [popular.playlists, userId]);
-  const newItems = useMemo(() => withoutOwn(fresh.playlists, userId), [fresh.playlists, userId]);
+  // Widened, a card names its board instead of its creator, so one climber's
+  // "Kids" on two layouts reads as two lists and both stay.
+  const repeatBoardOf = useCallback(
+    (playlist: DiscoverablePlaylist) => (widened ? widenedBoardLabel(playlist, activeBoard) : null),
+    [widened, activeBoard],
+  );
+  const popularItems = useMemo(
+    () => withoutRepeatedLists(withoutOwn(popular.playlists, userId), repeatBoardOf),
+    [popular.playlists, userId, repeatBoardOf],
+  );
+  const newItems = useMemo(
+    () => withoutRepeatedLists(withoutOwn(fresh.playlists, userId), repeatBoardOf),
+    [fresh.playlists, userId, repeatBoardOf],
+  );
   const followingItems = following.playlists;
 
   // Made by Boardsesh: the lists Boardsesh rebuilds every night, on this width.
@@ -348,19 +410,42 @@ export default function DiscoverLibrary() {
   const madeByBoardsesh = useCommunityPlaylists({
     input: madeInput,
     pageSize: SHELF_PAGE_SIZE,
+    document: DISCOVER_MIXES_WITH_COVERS,
     enabled: madeWanted && communityReady,
   });
   const madeItems = madeByBoardsesh.playlists;
+  // What makes one Boardsesh list fit the climber: their board's size, then its angle.
+  const activeBoardType = activeBoard?.boardType;
+  const activeLayoutId = activeBoard?.layoutId;
+  const activeBoardSizeId = activeBoard?.sizeId;
+  const activeAngle = activeBoard?.angle;
+  const mixPreference = useMemo<MixPreference>(
+    () => ({
+      angle: activeAngle,
+      board:
+        activeBoardType != null && activeLayoutId != null && activeBoardSizeId != null
+          ? { boardType: activeBoardType, layoutId: activeLayoutId, sizeId: activeBoardSizeId }
+          : null,
+    }),
+    [activeBoardType, activeLayoutId, activeBoardSizeId, activeAngle],
+  );
   const hero = useMemo(
     // From the first page only: a later page loading as the shelf scrolls must
     // never swap the pick under the climber.
-    () => (showPick ? pickDiscoverHero(madeItems.slice(0, SHELF_PAGE_SIZE), activeBoard?.angle) : null),
-    [showPick, madeItems, activeBoard?.angle],
+    () => (showPick ? pickDiscoverHero(madeItems.slice(0, SHELF_PAGE_SIZE), mixPreference) : null),
+    [showPick, madeItems, mixPreference],
   );
   const moreCards = useMemo<MoreCard[]>(() => {
     if (!showMore) return [];
-    const cohortCards: MoreCard[] = madeItems
-      .filter((playlist) => playlist.uuid !== hero?.uuid)
+    // Boardsesh builds each kind at several sizes and angles, and "Fresh, Hidden
+    // Gems, Fresh" read as a repeat. At layout width: one list per kind, for the
+    // climber's size and angle. Widened: one per kind and board size, each saying
+    // its size when two would read the same. The pick's group stays off too, so a
+    // later page can't add a second Crowd Favorites.
+    const groupOf = widened ? mixGroupKey : mixKindKey;
+    const heroGroup = hero ? groupOf(hero) : null;
+    const cohortCards: MoreCard[] = mixesForBoard(madeItems, mixPreference, groupOf)
+      .filter((playlist) => groupOf(playlist) !== heroGroup)
       .map((playlist) => ({ kind: 'playlist', playlist }));
     // A smart list Boardsesh picks for this climber, once it has climbs for them.
     const smartCards: MoreCard[] =
@@ -371,7 +456,7 @@ export default function DiscoverLibrary() {
           })
         : [];
     return [...cohortCards, ...smartCards];
-  }, [showMore, madeItems, hero?.uuid, isAuthenticated, userId, smartCountsByType]);
+  }, [showMore, widened, madeItems, mixPreference, hero, isAuthenticated, userId, smartCountsByType]);
 
   // New benchmarks: Boardsesh's lists of the newest benchmarks, one per layout
   // and angle, on this width. The climber's own board's list leads and is the
@@ -386,11 +471,9 @@ export default function DiscoverLibrary() {
   const newBenchmarks = useCommunityPlaylists({
     input: newBenchmarksInput,
     pageSize: NEW_BENCHMARKS_SHELF_PAGE_SIZE,
+    document: DISCOVER_PLAYLISTS_WITH_COVER,
     enabled: newBenchmarksWanted && communityReady,
   });
-  const activeBoardType = activeBoard?.boardType;
-  const activeLayoutId = activeBoard?.layoutId;
-  const activeAngle = activeBoard?.angle;
   const newBenchmarksShelf = useMemo(
     () =>
       orderNewBenchmarkLists(
@@ -428,6 +511,9 @@ export default function DiscoverLibrary() {
         .map((setter) => ({ username: setter.setterUsername, climbCount: setter.climbCount })),
     [setterStats.data, settersEnabled],
   );
+  // Their Boardsesh photos, network only: the circles stay monograms offline.
+  const setterNames = useMemo(() => setters.map((setter) => setter.username), [setters]);
+  const setterAvatars = useSetterAvatars(activeBoard?.boardType, setterNames, settersEnabled);
   const settersLoading = settersEnabled && setterStats.isLoading;
   const settersError = settersEnabled && setterStats.isError;
   const refetchSetters = setterStats.refetch;
@@ -556,112 +642,156 @@ export default function DiscoverLibrary() {
 
   // Grade first, then who made it; widened, the board replaces the creator.
   const formatPlaylistGradeBand = usePlaylistGradeBand();
-  const renderCommunityCard = useCallback(
-    (playlist: DiscoverablePlaylist, index: number, size: PlaylistCardSize) => {
+  // What a community card prints: the card and its shelf both read it, so the
+  // shelf makes room for exactly the lines its cards draw.
+  const communityCardText = useCallback(
+    (playlist: DiscoverablePlaylist): PlaylistCardTextSource => {
       const muted = discoverMutedLine({
         grade: formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType),
         byline: playlist.creatorName,
         boardLabel: widened ? widenedBoardLabel(playlist, activeBoard) : null,
         widened,
       });
+      return { title: playlist.name, grade: muted.grade, detail: muted.detail };
+    },
+    [activeBoard, formatPlaylistGradeBand, widened],
+  );
+  const renderCommunityCard = useCallback(
+    (playlist: DiscoverablePlaylist, size: PlaylistCardSize) => {
+      const text = communityCardText(playlist);
       return (
         <DiscoverPlaylistCard
           uuid={playlist.uuid}
-          name={playlist.name}
+          name={text.title}
           size={size}
           color={playlist.color}
           icon={playlist.icon}
-          boardType={playlist.boardType}
-          layoutId={playlist.primaryLayoutId ?? playlist.layoutId}
-          index={index}
-          mutedGrade={muted.grade}
-          mutedDetail={muted.detail}
+          mixKind={playlistMixKind(playlist)}
+          mutedGrade={text.grade}
+          mutedDetail={text.detail}
           onOpen={goToPlaylist}
+          {...playlistCoverRenderProps(
+            resolvePlaylistCoverRender(playlist.boardType, playlist.coverClimbs?.[0], coverBoard),
+          )}
         />
       );
     },
-    [activeBoard, formatPlaylistGradeBand, goToPlaylist, widened],
+    [communityCardText, coverBoard, goToPlaylist],
   );
   const renderLargeCommunityCard = useCallback(
-    ({ item, index }: ListRenderItemInfo<DiscoverablePlaylist>) => renderCommunityCard(item, index, 'large'),
+    ({ item }: ListRenderItemInfo<DiscoverablePlaylist>) => renderCommunityCard(item, 'large'),
     [renderCommunityCard],
   );
   const renderSmallCommunityCard = useCallback(
-    ({ item, index }: ListRenderItemInfo<DiscoverablePlaylist>) => renderCommunityCard(item, index, 'small'),
+    ({ item }: ListRenderItemInfo<DiscoverablePlaylist>) => renderCommunityCard(item, 'small'),
     [renderCommunityCard],
   );
 
   // Boardsesh's lists: the shelf title names the maker, so the card says the
   // list's kind ("Hidden Gems") and the angle it was built at.
+  // Widened, two lists of one kind for one layout at two sizes would read the
+  // same, so those say their size after the board.
+  const sizedMixes = useMemo(
+    () =>
+      widened
+        ? mixesNeedingSize(
+            moreCards.flatMap((card) => (card.kind === 'playlist' ? [card.playlist] : [])),
+            (playlist) => widenedBoardLabel(playlist, activeBoard),
+          )
+        : NO_SIZED_MIXES,
+    [widened, moreCards, activeBoard],
+  );
   const boardseshMuted = useCallback(
     (playlist: DiscoverablePlaylist) => {
       const { title, angle } = generatedPlaylistDisplay(playlist.name);
+      const boardLabel = widened ? widenedBoardLabel(playlist, activeBoard) : null;
+      const sizeName = sizedMixes.has(playlist.uuid) ? mixSizeName(playlist) : null;
       const muted = discoverMutedLine({
         grade: formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType),
         byline: angleLabel(angle),
-        boardLabel: widened ? widenedBoardLabel(playlist, activeBoard) : null,
+        boardLabel: boardLabel && sizeName ? `${boardLabel} ${sizeName}` : (sizeName ?? boardLabel),
         widened,
       });
       return { title, muted };
     },
-    [activeBoard, formatPlaylistGradeBand, widened],
+    [activeBoard, formatPlaylistGradeBand, sizedMixes, widened],
   );
   const pickedForYou = t('library.moreFromBoardsesh.forYou');
+  const moreCardText = useCallback(
+    (card: MoreCard): PlaylistCardTextSource => {
+      if (card.kind === 'smart') return { title: t(card.preset.titleI18nKey), detail: pickedForYou };
+      const { title, muted } = boardseshMuted(card.playlist);
+      return { title, grade: muted.grade, detail: muted.detail };
+    },
+    [boardseshMuted, pickedForYou, t],
+  );
   const renderMoreCard = useCallback(
-    ({ item: card, index }: ListRenderItemInfo<MoreCard>) => {
+    ({ item: card }: ListRenderItemInfo<MoreCard>) => {
+      const text = moreCardText(card);
       if (card.kind === 'smart') {
         return (
           <DiscoverSmartPlaylistCard
             smartType={card.preset.type}
-            name={t(card.preset.titleI18nKey)}
+            name={text.title}
             size="large"
             color={card.preset.color}
             icon={card.preset.icon}
-            index={index}
-            mutedDetail={pickedForYou}
+            mutedDetail={text.detail}
             onOpen={goToSmartPlaylist}
           />
         );
       }
-      const { title, muted } = boardseshMuted(card.playlist);
       return (
         <DiscoverPlaylistCard
           uuid={card.playlist.uuid}
-          name={title}
+          name={text.title}
           size="large"
           color={card.playlist.color}
           icon={card.playlist.icon}
-          boardType={card.playlist.boardType}
-          layoutId={card.playlist.primaryLayoutId ?? card.playlist.layoutId}
-          index={index}
-          mutedGrade={muted.grade}
-          mutedDetail={muted.detail}
+          mixKind={playlistMixKind(card.playlist)}
+          mutedGrade={text.grade}
+          mutedDetail={text.detail}
           onOpen={goToPlaylist}
+          {...playlistCoverRenderProps(
+            resolvePlaylistCoverRender(card.playlist.boardType, card.playlist.coverClimbs?.[0], coverBoard),
+          )}
         />
       );
     },
-    [boardseshMuted, goToPlaylist, goToSmartPlaylist, pickedForYou, t],
+    [moreCardText, coverBoard, goToPlaylist, goToSmartPlaylist],
   );
 
   // New benchmarks: the card says the board and angle; the muted line, the grade
   // band and how many climbs it holds (at the default width, how many fit).
+  const newBenchmarksCardText = useCallback(
+    (playlist: DiscoverablePlaylist): PlaylistCardTextSource => ({
+      title: newBenchmarksCardTitle(playlist.name),
+      grade: formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType) || null,
+      detail: climbCountLabel(playlist.climbCount),
+    }),
+    [climbCountLabel, formatPlaylistGradeBand],
+  );
   const renderNewBenchmarksCard = useCallback(
-    ({ item: playlist, index }: ListRenderItemInfo<DiscoverablePlaylist>) => (
-      <DiscoverPlaylistCard
-        uuid={playlist.uuid}
-        name={newBenchmarksCardTitle(playlist.name)}
-        size="large"
-        color={playlist.color}
-        icon={playlist.icon}
-        boardType={playlist.boardType}
-        layoutId={playlist.primaryLayoutId ?? playlist.layoutId}
-        index={index}
-        mutedGrade={formatPlaylistGradeBand(playlist.gradeSummary, playlist.boardType) || null}
-        mutedDetail={climbCountLabel(playlist.climbCount)}
-        onOpen={goToPlaylist}
-      />
-    ),
-    [climbCountLabel, formatPlaylistGradeBand, goToPlaylist],
+    ({ item: playlist }: ListRenderItemInfo<DiscoverablePlaylist>) => {
+      const text = newBenchmarksCardText(playlist);
+      return (
+        <DiscoverPlaylistCard
+          uuid={playlist.uuid}
+          name={text.title}
+          size="large"
+          color={playlist.color}
+          icon={playlist.icon}
+          mixKind={playlistMixKind(playlist)}
+          mutedGrade={text.grade}
+          mutedDetail={text.detail}
+          onOpen={goToPlaylist}
+          {...playlistCoverRenderProps(
+            resolvePlaylistCoverRender(playlist.boardType, playlist.coverClimbs?.[0], coverBoard),
+          )}
+        />
+      );
+    },
+    [newBenchmarksCardText, coverBoard, goToPlaylist],
   );
   // See all opens the list for the climber's own board, in Discover's stack, the
   // way every Boardsesh list on the hub opens.
@@ -885,12 +1015,20 @@ export default function DiscoverLibrary() {
           ? 'loading'
           : 'none';
 
-  const popularTitle = shelfScopeName
-    ? t('library.sections.popularOn', { board: shelfScopeName })
-    : t('library.sections.popularEverywhere');
-  const newTitle = shelfScopeName
-    ? t('library.sections.newOn', { board: shelfScopeName })
-    : t('library.sections.newEverywhere');
+  // The capsule already names the layout, so the default width says only what
+  // the shelf is; a widened scope says how wide.
+  const popularTitle =
+    scopeWidth === 'layout'
+      ? t('library.sections.popular')
+      : shelfScopeName
+        ? t('library.sections.popularOn', { board: shelfScopeName })
+        : t('library.sections.popularEverywhere');
+  const newTitle =
+    scopeWidth === 'layout'
+      ? t('library.sections.new')
+      : shelfScopeName
+        ? t('library.sections.newOn', { board: shelfScopeName })
+        : t('library.sections.newEverywhere');
   // The capsule already names the layout, so the default width keeps the plain
   // title; a widened scope says how wide, like the community shelves.
   const moreTitle =
@@ -913,35 +1051,16 @@ export default function DiscoverLibrary() {
           : t('library.sections.newBenchmarksOn', { board: shelfScopeName })
         : t('library.sections.newBenchmarksEverywhere');
 
-  // The board the pick's art draws: the climber's own when the list is for it,
-  // else the list's own board in its default size.
-  const heroBoard = useMemo<BoardThumbnailBoard | null>(() => {
-    if (!hero) return null;
-    const heroLayoutId = hero.primaryLayoutId ?? hero.layoutId ?? null;
-    if (
-      activeBoard &&
-      boardLooselyMatches(
-        { boardName: hero.boardType, layoutId: heroLayoutId },
-        { boardName: activeBoard.boardType, layoutId: activeBoard.layoutId },
-      )
-    ) {
-      return {
-        boardType: activeBoard.boardType,
-        layoutId: activeBoard.layoutId,
-        sizeId: activeBoard.sizeId,
-        setIds: activeBoard.setIds,
-      };
-    }
-    const config = getBoardConfigForPlaylist(hero.boardType, heroLayoutId);
-    return config
-      ? {
-          boardType: config.boardName,
-          layoutId: config.layoutId,
-          sizeId: config.sizeId,
-          setIds: config.setIds.join(','),
-        }
-      : null;
-  }, [hero, activeBoard]);
+  // The pick's art: its first three climbs, each on the climber's own board when
+  // it fits, else on its own.
+  const heroCovers = useMemo<PlaylistCoverRender[]>(
+    () =>
+      (hero?.coverClimbs ?? []).slice(0, 3).flatMap((climb) => {
+        const render = hero ? resolvePlaylistCoverRender(hero.boardType, climb, coverBoard) : null;
+        return render ? [render] : [];
+      }),
+    [hero, coverBoard],
+  );
   const heroDisplay = useMemo(() => (hero ? boardseshMuted(hero) : null), [hero, boardseshMuted]);
 
   // The ladder takes the place of the first visible community shelf's tail: the
@@ -979,13 +1098,14 @@ export default function DiscoverLibrary() {
         items={items}
         renderItem={cardSize === 'large' ? renderLargeCommunityCard : renderSmallCommunityCard}
         keyExtractor={playlistKey}
+        cardText={communityCardText}
         cardSize={cardSize}
       />
     ) : null;
 
   const gridTileNodes = useMemo<DiscoverQuickGridTile[]>(
     () =>
-      gridTiles.map((tile, index) => {
+      gridTiles.map((tile) => {
         const key = quickGridTileKey(tile);
         if (tile.kind === 'smart') {
           const preset = SMART_BY_TYPE.get(tile.smart.type);
@@ -995,10 +1115,8 @@ export default function DiscoverLibrary() {
               <DiscoverSmartQuickTile
                 smartType={tile.smart.type}
                 title={preset ? t(preset.titleI18nKey) : tile.smart.type}
-                countLabel={climbCountLabel(tile.smart.count)}
                 color={preset?.color}
                 icon={preset?.icon}
-                index={index}
                 onOpen={goToSmartPlaylist}
               />
             ),
@@ -1011,18 +1129,17 @@ export default function DiscoverLibrary() {
             <DiscoverPlaylistQuickTile
               uuid={playlist.uuid}
               title={playlist.name}
-              countLabel={climbCountLabel(playlist.climbCount)}
               color={playlist.color}
               icon={playlist.icon}
-              boardType={playlist.boardType}
-              layoutId={playlist.layoutId}
-              index={index}
               onOpen={goToPlaylist}
+              {...playlistCoverRenderProps(
+                resolvePlaylistCoverRender(playlist.boardType, playlist.coverClimbs?.[0], coverBoard),
+              )}
             />
           ),
         };
       }),
-    [gridTiles, climbCountLabel, goToPlaylist, goToSmartPlaylist, t],
+    [gridTiles, coverBoard, goToPlaylist, goToSmartPlaylist, t],
   );
 
   const sectionNodes: Record<DiscoverSectionId, () => ReactNode> = {
@@ -1031,18 +1148,13 @@ export default function DiscoverLibrary() {
         <DiscoverQuickGrid
           tiles={gridTileNodes}
           footer={
+            // One link to the library. When the only lists the grid left out are
+            // saved on other boards, it opens on the saved ones.
             savedOtherBoards > 0 || hasMoreOwnPlaylists ? (
-              <>
-                {savedOtherBoards > 0 ? (
-                  <DiscoverQuickGridLink
-                    label={t('library.savedOtherBoards', { count: savedOtherBoards })}
-                    onPress={openSavedPlaylists}
-                  />
-                ) : null}
-                {hasMoreOwnPlaylists ? (
-                  <DiscoverQuickGridLink label={t('library.quickGrid.seeAll')} onPress={openAllPlaylists} />
-                ) : null}
-              </>
+              <DiscoverQuickGridLink
+                label={t('library.quickGrid.seeAll')}
+                onPress={hasMoreOwnPlaylists ? openAllPlaylists : openSavedPlaylists}
+              />
             ) : null
           }
         />
@@ -1053,7 +1165,7 @@ export default function DiscoverLibrary() {
           playlist={hero}
           title={heroDisplay.title}
           muted={heroDisplay.muted}
-          board={heroBoard}
+          covers={heroCovers}
           onOpen={goToPlaylist}
         />
       ) : null,
@@ -1068,6 +1180,7 @@ export default function DiscoverLibrary() {
           items={moreCards}
           renderItem={renderMoreCard}
           keyExtractor={moreCardKey}
+          cardText={moreCardText}
           cardSize="large"
         />
       ) : null,
@@ -1084,6 +1197,7 @@ export default function DiscoverLibrary() {
           items={newBenchmarkItems}
           renderItem={renderNewBenchmarksCard}
           keyExtractor={playlistKey}
+          cardText={newBenchmarksCardText}
           cardSize="large"
         />
       ) : null,
@@ -1096,12 +1210,17 @@ export default function DiscoverLibrary() {
     setters: () =>
       activeBoard && (settersLoading || setters.length > 0) ? (
         <DiscoverSetterShelf
-          title={t('library.sections.settersOn', {
-            board: discoverLayoutLabel(activeBoard.boardType, activeBoard.layoutId, activeBoard.name),
-          })}
+          title={
+            scopeWidth === 'layout'
+              ? t('library.sections.setters')
+              : t('library.sections.settersOn', {
+                  board: discoverLayoutLabel(activeBoard.boardType, activeBoard.layoutId, activeBoard.name),
+                })
+          }
           setters={setters}
           loading={settersLoading}
           countLabel={climbCountLabel}
+          avatars={setterAvatars.data}
           onOpen={goToSetterPlaylist}
         />
       ) : null,
@@ -1142,9 +1261,7 @@ export default function DiscoverLibrary() {
         ))}
       footer={
         emptyState === 'none' || emptyState === 'empty' ? (
-          <View style={styles.customize}>
-            <TextAction label={t('library.customizeDiscover')} onPress={openDiscoverSettings} chevron />
-          </View>
+          <DiscoverCustomizeButton title={t('library.customizeDiscover')} onPress={openDiscoverSettings} />
         ) : null
       }
       chrome={
@@ -1194,5 +1311,5 @@ export default function DiscoverLibrary() {
 
 const styles = StyleSheet.create({
   createFab: { position: 'absolute', right: spacing[4] },
-  customize: { flexDirection: 'row', justifyContent: 'center', paddingVertical: spacing[4] },
+  // The last shelf ends with its 28pt gap; the button sits centred under it.
 });

@@ -118,6 +118,26 @@ A newer upstream revision can restore a retired route with its original holds.
 Snapshot and reference exports apply the same eligibility to associated stats,
 grades and aliases. Personal response collections never become shared catalogue rows.
 
+Quantum's row in the board capability table sets `withdrawnCatalogClimbs:
+'hidden'`, and the hiding follows that flag rather than Quantum checks: the
+server's climb reads for detail, favourites, playlists, logbooks and beta links
+(`withdrawnCatalogClimbCondition` and `unavailableCatalogClimbCondition` in
+`packages/db`), the public snapshots' eligibility and the rebuild a withdrawal
+forces, the sync redaction, the phone's pull and snapshot import, and the app's
+local reads and tap checks (the tombstone predicate in
+`@boardsesh/offline-sync/withdrawn-climb`). MoonBoard and Kilter set it to
+`'readable'`, so their withdrawn climbs leave browsing but still open by uuid.
+
+A board whose supplier withdraws climbs that must not be shown sets the flag and
+adds its name to the device mirror; the mirror's parity test fails until it does.
+Three Quantum-specific pieces it would also need its own version of: the
+importer that unlists the row and keeps the supplier id in
+`controller_route_uuid`, the controller's lighting preflight
+(`quantum-bluetooth-provider.tsx` calls `isClimbWithdrawn`), and, if one climb
+belongs to several size scopes, the pull's newer-row guard (`preserveNewerRows`
+in `pull-client.ts`). Model release gating and the Quantum rollout check are
+separate rules and stay Quantum's.
+
 The API's `-1` angle sentinel stays unknown, rather than becoming a real climb
 angle. Known grade representations retain their mapping; unknown representations
 stay unknown. Unconfirmed supplier count and rating semantics are retained as
@@ -215,8 +235,10 @@ capability from downloading that catalogue.
 The mobile and Expo browser builds bundle board artwork for XL, L, M, and
 S Fitness from eWalls 2.6.5. Full boards use the cropped art at its source
 resolution. Small previews use quarter-resolution copies with the same aspect.
-The SVG renderer draws the existing role colours and accessibility shapes over
-the image, and keeps the neutral diagram available if decoding fails.
+The common climb renderer draws role colours and accessibility shapes over the
+image. Eligible native play and editor surfaces use its shared GPU shader and
+atlas path with catalogue-native API 5 or newer. The neutral diagram remains
+available if decoding fails.
 
 Hold centres are optically registered against the artwork's visible hold
 apertures. The measured affine fit is for rendering. S Fitness uses its own fit
@@ -224,8 +246,9 @@ and tall artwork aspect. Held-out wall anchors were within 2.2 source pixels.
 Standard boards' kicker targets retain the shared transform. Their LED alignment
 remains unverified. Setup, play, editor hit testing, and heatmaps use the same
 crop and projected positions. See the [artwork provenance and calibration record](../../packages/mobile/src/components/quantum/board-art/README.md).
-[#7919](https://github.com/boardsesh/boardsesh/issues/7919) tracks moving the
-overlays onto the usual renderer/shader pipeline.
+[#7919](https://github.com/boardsesh/boardsesh/issues/7919) is implemented through
+the common renderer and shader pipeline. The [geometry and atlas record](../rendering/board-art-geometry.md#dark-photographic-art)
+includes the simulator-only validation from [#8272](https://github.com/boardsesh/boardsesh/pull/8272).
 
 Public sharing remains capability-gated until server rendering supports the board.
 [#7918](https://github.com/boardsesh/boardsesh/issues/7918) tracks public climb pages,

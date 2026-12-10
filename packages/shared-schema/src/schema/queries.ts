@@ -477,6 +477,24 @@ export const queriesTypeDefs = /* GraphQL */ `
     setterProfile(input: SetterProfileInput!): SetterProfile
 
     """
+    Photos for setter names on one board, for the Discover setter row. Ask the
+    network, not the device: setterStats answers from the device once a board
+    is downloaded, and has no photos.
+
+    Each name resolves to its Boardsesh account the way setterProfile names it,
+    on this board only: the account that set the name's published climbs, else
+    a linked board login the caller may see. A private account linked by its
+    login alone stays hidden from callers who may not see its activity.
+
+    Only names whose account has a photo get an entry, in request order; every
+    other name, unknown ones included, is left out, so a missing name means
+    "draw the monogram". Names match exactly as setterStats returns them (case
+    matters) and repeats are answered once. At most 24 names: a longer list is
+    rejected, not truncated. Rate-limited per caller.
+    """
+    setterAvatars(boardType: String!, usernames: [String!]!): [SetterAvatar!]!
+
+    """
     Get climbs created by a setter.
     """
     setterClimbs(input: SetterClimbsInput!): SetterClimbsConnection!
@@ -1095,6 +1113,9 @@ export const queriesTypeDefs = /* GraphQL */ `
     Get notifications for the current user.
     """
     notifications(unreadOnly: Boolean, limit: Int, offset: Int): NotificationConnection!
+
+    "One pending request in your inbox, including its Approve/Decline actor."
+    requestNotification(notificationUuid: ID!): GroupedNotification
 
     """
     Get grouped notifications for the current user.

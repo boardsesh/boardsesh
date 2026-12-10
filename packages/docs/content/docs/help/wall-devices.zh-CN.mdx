@@ -19,7 +19,7 @@ description: "制作能显示 Boardsesh 训练板线路的激光投影仪、LED 
 | `controllerBoards` | 密钥所有者拥有的训练板，用于你的设置界面。 |
 | `boardNowPlaying` | 一块训练板岩墙上情况的实时数据流。 |
 | `boardRecentClimbs` | 该训练板最近点亮的线路，用作起点。 |
-| `sprayWallRenderData` | 喷点墙的岩点和照片。见[喷点墙](/zh-CN/help/wall-device-holds#spray-coordinates)。 |
+| `sprayWallRenderData` | Spraywall（喷点墙）的岩点和照片。见[Spraywall](/zh-CN/help/wall-device-holds#spray-coordinates)。 |
 | `/render/controller-preview` | Kilter、Tension 或 MoonBoard 配置的岩点位置。见 [Kilter、Tension 和 MoonBoard](/zh-CN/help/wall-device-holds#board-coordinates)。 |
 
 GraphQL schema 的其余部分属于 Boardsesh 应用的内部实现，可能随时变化，请不要基于它们开发。
@@ -32,9 +32,9 @@ GraphQL schema 的其余部分属于 Boardsesh 应用的内部实现，可能随
 
 <Steps>
 <Step>点击你的头像，再点击更换训练板。</Step>
-<Step>点击训练板上的 ⋯，再点击编辑训练板。喷点墙显示为编辑喷点墙。</Step>
+<Step>点击训练板上的 ⋯，再点击编辑训练板。Spraywall 显示为编辑 Spraywall。</Step>
 <Step>打开更多选项。</Step>
-<Step>在灯光下，打开由墙上设备点亮。除喷点墙外，必须先打开训练板装有 LED 灯，这个开关才会出现。</Step>
+<Step>在灯光下，打开由墙上设备点亮。除 Spraywall 外，必须先打开训练板装有 LED 灯，这个开关才会出现。</Step>
 </Steps>
 
 这块训练板上的攀岩者就可以点击取得岩壁控制权，不用再连接蓝牙，他们放上去的每条线路都会到达你的设备。训练板装有 LED 灯开关处于关闭状态时，用法也一样。
@@ -46,13 +46,13 @@ GraphQL schema 的其余部分属于 Boardsesh 应用的内部实现，可能随
 <Steps>
 <Step>在 [boardsesh.com/settings](https://www.boardsesh.com/settings) 登录。</Step>
 <Step>在 ESP32 控制器下，点击添加控制器。</Step>
-<Step>在训练板类型中，选择 Kilter、Tension 或喷点墙。</Step>
+<Step>在训练板类型中，选择 Kilter、Tension 或 Spraywall。</Step>
 <Step>点击注册控制器，再点击复制 API 密钥。</Step>
 </Steps>
 
 - 密钥只显示一次。丢失后，点击删除控制器，再点击确认删除，然后重新注册一个。
-- 训练板类型不限制密钥的用途。选择喷点墙不需要再填别的内容。Kilter 和 Tension 需要填写布局、尺寸和岩点套装，任何有效的选择都可以。设备跟随哪块训练板，由它订阅时使用的训练板 ID 决定。
-- 密钥属于创建它的账号。在这个账号自己的训练板上，它能读取所有者能读取的内容，包括私密的喷点墙。其他任何训练板，只按未登录访客的权限读取，即使所有者关注了它，或通过岩馆能访问它也一样。
+- 训练板类型不限制密钥的用途。选择 Spraywall 不需要再填别的内容。Kilter 和 Tension 需要填写布局、尺寸和岩点套装，任何有效的选择都可以。设备跟随哪块训练板，由它订阅时使用的训练板 ID 决定。
+- 密钥属于创建它的账号。在这个账号自己的训练板上，它能读取所有者能读取的内容，包括私密的 Spraywall。其他任何训练板，只按未登录访客的权限读取，即使所有者关注了它，或通过岩馆能访问它也一样。
 - 密钥不能记录线路、编辑训练板，也不能读取所有者的账号。
 - 请像对待密码一样对待它。在设置中点击删除控制器即可吊销。已经打开的 socket 会在 30 秒内失去所有者的训练板。使用该密钥的新 socket 仍然能连上，但只是未登录访客。
 
@@ -196,12 +196,12 @@ query MyBoards {
 ```
 
 - 它会返回密钥所有者拥有的每块训练板，包括私密的。
-- 已删除的训练板和已归档的喷点墙（重置后的旧墙）不在其中。所有者只是关注或受邀使用的训练板也不在其中。
-- 重置喷点墙会生成一面新的喷点墙，带有新的 `boardId` 和 `uuid`；新喷点墙发布后，旧的会被归档。旧喷点墙的数据流里没有任何内容指向新的。每次设备启动时都运行这个查询，如果保存的 `boardId` 不在结果里，请所有者重新选择。新喷点墙沿用旧喷点墙的名称。
+- 已删除的训练板和已归档的 Spraywall（重置后的旧墙）不在其中。所有者只是关注或受邀使用的训练板也不在其中。
+- 重置 Spraywall 会生成一面新的 Spraywall，带有新的 `boardId` 和 `uuid`；新 Spraywall 发布后，旧的会被归档。旧 Spraywall 的数据流里没有任何内容指向新的。每次设备启动时都运行这个查询，如果保存的 `boardId` 不在结果里，请所有者重新选择。新 Spraywall 沿用旧 Spraywall 的名称。
 - 只有用有效控制器密钥连接的 socket 才能使用。其他情况会得到 `UNAUTHENTICATED`，密钥已删除时也一样，即使 socket 仍然打开。
 - 应用里不会显示训练板的数字 `boardId`，所以设备要靠这个查询拿到它。
 
-保存所选训练板的 `boardId` 和 `uuid`，并把两者都传给 `boardNowPlaying` 和 `boardRecentClimbs`。喷点墙的 `boardType` 是 `"spray"`，它的 `uuid` 是 `sprayWallRenderData` 的键。对其他训练板，[下载岩点位置](/zh-CN/help/wall-device-holds#board-coordinates)需要 `boardType`、`layoutId`、`sizeId` 和 `setIds`。`setIds` 是以逗号分隔的字符串。
+保存所选训练板的 `boardId` 和 `uuid`，并把两者都传给 `boardNowPlaying` 和 `boardRecentClimbs`。Spraywall 的 `boardType` 是 `"spray"`，它的 `uuid` 是 `sprayWallRenderData` 的键。对其他训练板，[下载岩点位置](/zh-CN/help/wall-device-holds#board-coordinates)需要 `boardType`、`layoutId`、`sizeId` 和 `setIds`。`setIds` 是以逗号分隔的字符串。
 
 ## 跟随岩墙 [#follow]
 
@@ -257,6 +257,6 @@ query MyBoards {
 ## 继续了解 [#next]
 
 - [把岩点对应到你的 LED](/zh-CN/help/wall-device-holds)
-- [设置你的喷点墙](/zh-CN/help/spray-walls)
+- [设置你的 Spraywall](/zh-CN/help/spray-walls)
 - [在训练板上显示线路](/zh-CN/help/board-and-bluetooth)
 - [家用岩墙的建造图纸](/zh-CN/help/build-plans)

@@ -3529,6 +3529,15 @@ export type DiscoverablePlaylist = {
   climbCount: Scalars['Int']['output'];
   /** Display color */
   color?: Maybe<Scalars['String']['output']>;
+  /**
+   * The list's first climbs in the author's order that the viewer may see, for
+   * its cover art. Only published, listed climbs not hidden by moderation, on
+   * the playlist's board, that have holds; private spray walls and unreleased
+   * Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+   * place goes to the next one. limit is clamped to 1-3. Empty when there is
+   * nothing to draw, or when the lookup fails.
+   */
+  coverClimbs: Array<PlaylistCoverClimb>;
   /** When created */
   createdAt: Scalars['String']['output'];
   /** Who made it, with their profile picture. Open their profile with creator.userId. */
@@ -3574,6 +3583,11 @@ export type DiscoverablePlaylist = {
   updatedAt: Scalars['String']['output'];
   /** Unique identifier */
   uuid: Scalars['ID']['output'];
+};
+
+/** A public playlist with creator information. */
+export type DiscoverablePlaylistCoverClimbsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** A session that can be discovered by nearby users via GPS. */
@@ -8519,6 +8533,15 @@ export type Playlist = {
   climbCount: Scalars['Int']['output'];
   /** Display color */
   color?: Maybe<Scalars['String']['output']>;
+  /**
+   * The list's first climbs in the author's order that the viewer may see, for
+   * its cover art. Only published, listed climbs not hidden by moderation, on
+   * the playlist's board, that have holds; private spray walls and unreleased
+   * Quantum climbs follow the same rules as playlistClimbs. A skipped climb's
+   * place goes to the next one. limit is clamped to 1-3. Empty when there is
+   * nothing to draw, or when the lookup fails.
+   */
+  coverClimbs: Array<PlaylistCoverClimb>;
   /** When created (ISO 8601) */
   createdAt: Scalars['String']['output'];
   /** Who made it: the owner's public name and picture. Null only for a playlist with no owner. */
@@ -8565,6 +8588,11 @@ export type Playlist = {
   userRole?: Maybe<Scalars['String']['output']>;
   /** Unique identifier */
   uuid: Scalars['ID']['output'];
+};
+
+/** A user-created collection of climbs. */
+export type PlaylistCoverClimbsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** A climb within a playlist. */
@@ -8693,6 +8721,24 @@ export type PlaylistClimbsResult = {
   totalCount: Scalars['Int']['output'];
   /** Climbs the playlist shows in this board scope with no view filter applied. Set on page 0 of a view that carries a filter; null otherwise (a sort alone, and later pages). */
   unfilteredCount?: Maybe<Scalars['Int']['output']>;
+};
+
+/**
+ * One climb on a playlist's cover: enough to draw it on the playlist's board.
+ * Build the size and sets from layoutId (and compatibleSizeIds on Woods).
+ */
+export type PlaylistCoverClimb = {
+  __typename?: 'PlaylistCoverClimb';
+  /** The angle it was added to the playlist at, else the setter's angle. Null when neither is known. */
+  angle?: Maybe<Scalars['Int']['output']>;
+  /** Product sizes the climb fits on. Null when the server has no compatibility data for it. */
+  compatibleSizeIds?: Maybe<Array<Scalars['Int']['output']>>;
+  /** Encoded hold positions and colors */
+  frames: Scalars['String']['output'];
+  /** Layout the climb was set on */
+  layoutId: Scalars['Int']['output'];
+  /** Climb UUID */
+  uuid: Scalars['ID']['output'];
 };
 
 /** A user who has created public playlists. */
@@ -9917,6 +9963,8 @@ export type Query = {
    * @deprecated Remix after a reset was retired. Always null.
    */
   remixClimb?: Maybe<SprayRemixSeed>;
+  /** One pending request in your inbox, including its Approve/Decline actor. */
+  requestNotification?: Maybe<GroupedNotification>;
   /**
    * Resolve a partner export reference to a read-only completed session detail
    * for its authenticated creator or a durable participant. This is a
@@ -10008,6 +10056,23 @@ export type Query = {
    * see are left out along with their ticks.
    */
   sessionWorkouts: Array<SessionWorkout>;
+  /**
+   * Photos for setter names on one board, for the Discover setter row. Ask the
+   * network, not the device: setterStats answers from the device once a board
+   * is downloaded, and has no photos.
+   *
+   * Each name resolves to its Boardsesh account the way setterProfile names it,
+   * on this board only: the account that set the name's published climbs, else
+   * a linked board login the caller may see. A private account linked by its
+   * login alone stays hidden from callers who may not see its activity.
+   *
+   * Only names whose account has a photo get an entry, in request order; every
+   * other name, unknown ones included, is left out, so a missing name means
+   * "draw the monogram". Names match exactly as setterStats returns them (case
+   * matters) and repeats are answered once. At most 24 names: a longer list is
+   * rejected, not truncated. Rate-limited per caller.
+   */
+  setterAvatars: Array<SetterAvatar>;
   /** Get climbs created by a setter. */
   setterClimbs: SetterClimbsConnection;
   /**
@@ -10980,6 +11045,11 @@ export type QueryRemixClimbArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryRequestNotificationArgs = {
+  notificationUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryResolvePartnerSessionHistoryArgs = {
   exportId: Scalars['ID']['input'];
 };
@@ -11082,6 +11152,12 @@ export type QuerySessionWorkoutHeadlinesArgs = {
 /** Root query type for all read operations. */
 export type QuerySessionWorkoutsArgs = {
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QuerySetterAvatarsArgs = {
+  boardType: Scalars['String']['input'];
+  usernames: Array<Scalars['String']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -13132,6 +13208,21 @@ export type SetSprayWallRenderSettingsInput = {
    */
   renderSettings?: InputMaybe<Scalars['JSON']['input']>;
   uuid: Scalars['ID']['input'];
+};
+
+/**
+ * The photo for one setter name, from setterAvatars. Only returned for a name
+ * whose account has a photo, so userId and avatarUrl are always set today;
+ * they stay nullable so the query could later list a name without one.
+ */
+export type SetterAvatar = {
+  __typename?: 'SetterAvatar';
+  /** The account's photo URL */
+  avatarUrl?: Maybe<Scalars['String']['output']>;
+  /** The setter name exactly as it was asked for, to join with SetterStat.setterUsername */
+  setterUsername: Scalars['String']['output'];
+  /** The Boardsesh account behind the name */
+  userId?: Maybe<Scalars['ID']['output']>;
 };
 
 /** A climb created by a setter, for display on profile pages. */
@@ -16177,6 +16268,7 @@ export type ResolversTypes = ResolversObject<{
   PlaylistClimbSort: PlaylistClimbSort;
   PlaylistClimbViewInput: PlaylistClimbViewInput;
   PlaylistClimbsResult: ResolverTypeWrapper<PlaylistClimbsResult>;
+  PlaylistCoverClimb: ResolverTypeWrapper<PlaylistCoverClimb>;
   PlaylistCreator: ResolverTypeWrapper<PlaylistCreator>;
   PlaylistCreatorSummary: ResolverTypeWrapper<PlaylistCreatorSummary>;
   PlaylistGradeSummary: ResolverTypeWrapper<PlaylistGradeSummary>;
@@ -16340,6 +16432,7 @@ export type ResolversTypes = ResolversObject<{
   SetSprayTrainingReviewInput: SetSprayTrainingReviewInput;
   SetSprayWallHiddenInput: SetSprayWallHiddenInput;
   SetSprayWallRenderSettingsInput: SetSprayWallRenderSettingsInput;
+  SetterAvatar: ResolverTypeWrapper<SetterAvatar>;
   SetterClimb: ResolverTypeWrapper<SetterClimb>;
   SetterClimbsConnection: ResolverTypeWrapper<SetterClimbsConnection>;
   SetterClimbsFullInput: SetterClimbsFullInput;
@@ -16865,6 +16958,7 @@ export type ResolversParentTypes = ResolversObject<{
   PlaylistClimb: PlaylistClimb;
   PlaylistClimbViewInput: PlaylistClimbViewInput;
   PlaylistClimbsResult: PlaylistClimbsResult;
+  PlaylistCoverClimb: PlaylistCoverClimb;
   PlaylistCreator: PlaylistCreator;
   PlaylistCreatorSummary: PlaylistCreatorSummary;
   PlaylistGradeSummary: PlaylistGradeSummary;
@@ -17008,6 +17102,7 @@ export type ResolversParentTypes = ResolversObject<{
   SetSprayTrainingReviewInput: SetSprayTrainingReviewInput;
   SetSprayWallHiddenInput: SetSprayWallHiddenInput;
   SetSprayWallRenderSettingsInput: SetSprayWallRenderSettingsInput;
+  SetterAvatar: SetterAvatar;
   SetterClimb: SetterClimb;
   SetterClimbsConnection: SetterClimbsConnection;
   SetterClimbsFullInput: SetterClimbsFullInput;
@@ -19020,6 +19115,12 @@ export type DiscoverablePlaylistResolvers<
   boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   color?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  coverClimbs?: Resolver<
+    Array<ResolversTypes['PlaylistCoverClimb']>,
+    ParentType,
+    ContextType,
+    RequireFields<DiscoverablePlaylistCoverClimbsArgs, 'limit'>
+  >;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   creator?: Resolver<ResolversTypes['PlaylistCreatorSummary'], ParentType, ContextType>;
   creatorId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -21883,6 +21984,12 @@ export type PlaylistResolvers<
   boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   color?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  coverClimbs?: Resolver<
+    Array<ResolversTypes['PlaylistCoverClimb']>,
+    ParentType,
+    ContextType,
+    RequireFields<PlaylistCoverClimbsArgs, 'limit'>
+  >;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   creator?: Resolver<Maybe<ResolversTypes['PlaylistCreatorSummary']>, ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -21928,6 +22035,18 @@ export type PlaylistClimbsResultResolvers<
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   unfilteredCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type PlaylistCoverClimbResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['PlaylistCoverClimb'] = ResolversParentTypes['PlaylistCoverClimb'],
+> = ResolversObject<{
+  angle?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  compatibleSizeIds?: Resolver<Maybe<Array<ResolversTypes['Int']>>, ParentType, ContextType>;
+  frames?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  layoutId?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -23028,6 +23147,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryRemixClimbArgs, 'parentUuid'>
   >;
+  requestNotification?: Resolver<
+    Maybe<ResolversTypes['GroupedNotification']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryRequestNotificationArgs, 'notificationUuid'>
+  >;
   resolvePartnerSessionHistory?: Resolver<
     Maybe<ResolversTypes['ID']>,
     ParentType,
@@ -23147,6 +23272,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QuerySessionWorkoutsArgs, 'sessionId'>
+  >;
+  setterAvatars?: Resolver<
+    Array<ResolversTypes['SetterAvatar']>,
+    ParentType,
+    ContextType,
+    RequireFields<QuerySetterAvatarsArgs, 'boardType' | 'usernames'>
   >;
   setterClimbs?: Resolver<
     ResolversTypes['SetterClimbsConnection'],
@@ -24238,6 +24369,16 @@ export type SetSessionRestCadencePayloadResolvers<
 > = ResolversObject<{
   applied?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   change?: Resolver<ResolversTypes['SessionRestCadenceChanged'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type SetterAvatarResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['SetterAvatar'] = ResolversParentTypes['SetterAvatar'],
+> = ResolversObject<{
+  avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  setterUsername?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  userId?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -25582,6 +25723,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   Playlist?: PlaylistResolvers<ContextType>;
   PlaylistClimb?: PlaylistClimbResolvers<ContextType>;
   PlaylistClimbsResult?: PlaylistClimbsResultResolvers<ContextType>;
+  PlaylistCoverClimb?: PlaylistCoverClimbResolvers<ContextType>;
   PlaylistCreator?: PlaylistCreatorResolvers<ContextType>;
   PlaylistCreatorSummary?: PlaylistCreatorSummaryResolvers<ContextType>;
   PlaylistGradeSummary?: PlaylistGradeSummaryResolvers<ContextType>;
@@ -25662,6 +25804,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   SessionWorkoutStage?: SessionWorkoutStageResolvers<ContextType>;
   SessionWorkoutTally?: SessionWorkoutTallyResolvers<ContextType>;
   SetSessionRestCadencePayload?: SetSessionRestCadencePayloadResolvers<ContextType>;
+  SetterAvatar?: SetterAvatarResolvers<ContextType>;
   SetterClimb?: SetterClimbResolvers<ContextType>;
   SetterClimbsConnection?: SetterClimbsConnectionResolvers<ContextType>;
   SetterProfile?: SetterProfileResolvers<ContextType>;

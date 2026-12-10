@@ -208,6 +208,38 @@ export type BoardCapabilities = {
   maxLightsPerWallClimb: number | null;
   /** Whether bundled geometry can drive the synchronous WASM renderer. */
   staticBoardRender: boolean;
+  /**
+   * What a catalogue climb becomes once the board's supplier withdraws it. The
+   * importer marks the supplier's row `is_listed = false` either way.
+   *
+   * `'readable'`: it leaves browse and search but still opens by uuid, so a
+   * logbook entry, a playlist or a shared link keeps resolving. MoonBoard
+   * withdrawn problems and Kilter deletions work this way.
+   *
+   * `'hidden'`: it leaves every read. The server stops returning it from the
+   * climb detail, favourites, playlists, logbooks and public exports; the offline
+   * sync replaces a downloaded copy with a redacted row (no name, no holds, no
+   * supplier id) that keeps the uuid so ticks still point at it; and the app
+   * refuses to open, act on or light it. Quantum only: eWalls withdraws a route
+   * when it may no longer be shown.
+   *
+   * A supplier row is one with no Boardsesh owner, not authored in the app, that
+   * carries the supplier's id in `controller_route_uuid`. The predicates are
+   * `withdrawnCatalogClimbCondition` (packages/db) on the server and
+   * `withdrawnClimbTombstoneSql` (packages/shared/offline-sync, which mirrors
+   * {@link HIDDEN_WITHDRAWN_CLIMB_BOARD_NAMES}) on the device.
+   *
+   * The flag drives the server's climb reads (detail, favourites, playlists,
+   * logbooks, beta links), the public snapshots (eligibility and the
+   * rebuild a withdrawal forces), the sync redaction, the device's pull and
+   * snapshot import, and the app's local reads and tap checks. Three things stay
+   * with each board: its importer, which unlists the row and keeps the supplier
+   * id; its controller's lighting preflight (`quantum-bluetooth-provider.tsx`
+   * calls `isClimbWithdrawn`); and, when one climb belongs to several size
+   * scopes, the pull's newer-row guard (`preserveNewerRows` in offline-sync
+   * `pull-client.ts`), which only Quantum sets today.
+   */
+  withdrawnCatalogClimbs: 'readable' | 'hidden';
 };
 
 /**
@@ -233,6 +265,7 @@ const AURORA_CAPABILITIES: BoardCapabilities = {
   maxActiveWallClimbs: 1,
   maxLightsPerWallClimb: null,
   staticBoardRender: true,
+  withdrawnCatalogClimbs: 'readable',
 };
 
 /**
@@ -257,6 +290,7 @@ const MOONBOARD_CAPABILITIES: BoardCapabilities = {
   maxActiveWallClimbs: 1,
   maxLightsPerWallClimb: null,
   staticBoardRender: true,
+  withdrawnCatalogClimbs: 'readable',
 };
 
 /**
@@ -281,6 +315,7 @@ const WOODS_CAPABILITIES: BoardCapabilities = {
   maxActiveWallClimbs: 1,
   maxLightsPerWallClimb: null,
   staticBoardRender: true,
+  withdrawnCatalogClimbs: 'readable',
 };
 
 /**
@@ -319,6 +354,7 @@ const SPRAY_CAPABILITIES: BoardCapabilities = {
   maxActiveWallClimbs: 1,
   maxLightsPerWallClimb: null,
   staticBoardRender: false,
+  withdrawnCatalogClimbs: 'readable',
 };
 
 /** Quantum's rollout flag. The one place the key is spelled. */
@@ -354,6 +390,7 @@ const QUANTUM_CAPABILITIES: BoardCapabilities = {
   maxActiveWallClimbs: 4,
   maxLightsPerWallClimb: 92,
   staticBoardRender: false,
+  withdrawnCatalogClimbs: 'hidden',
 };
 
 // Typed as a total Record over BoardName, so adding a board to SUPPORTED_BOARDS
@@ -405,6 +442,25 @@ export const PUBLIC_CLIMB_LINK_BOARD_NAMES = SUPPORTED_BOARDS.filter(supportsPub
   BoardName,
   ...BoardName[],
 ];
+
+/**
+ * Boards whose withdrawn catalogue climbs leave every read
+ * (`withdrawnCatalogClimbs: 'hidden'`). The server predicates are built from
+ * this list and the device predicates from offline-sync's mirror of it, which a
+ * parity test keeps equal. What else a new board needs: the field's doc above.
+ */
+export const HIDDEN_WITHDRAWN_CLIMB_BOARD_NAMES: readonly BoardName[] = SUPPORTED_BOARDS.filter(
+  (boardName) => CAPABILITIES_BY_BOARD[boardName].withdrawnCatalogClimbs === 'hidden',
+);
+
+/**
+ * Whether this board hides its withdrawn catalogue climbs. Exact-case on purpose,
+ * unlike {@link getBoardCapabilities}: the SQL predicates compare `board_type`
+ * exactly, and every caller this replaced compared with `=== 'quantum'`.
+ */
+export function hidesWithdrawnCatalogClimbs(boardName: string | null | undefined): boolean {
+  return boardName != null && (HIDDEN_WITHDRAWN_CLIMB_BOARD_NAMES as readonly string[]).includes(boardName);
+}
 
 /** Layer-overlap search only applies to controllers retaining independent climbs. */
 export function supportsLayerOverlapFiltering(boardName: string | undefined): boolean {

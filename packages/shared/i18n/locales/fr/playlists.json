@@ -32,8 +32,10 @@
       "madeByBoardsesh": "Faites par Boardsesh",
       "community": "Playlists de la communauté",
       "following": "Des grimpeurs que tu suis",
+      "popular": "Populaires",
       "popularOn": "Populaires sur {{board}}",
       "popularEverywhere": "Populaires sur toutes les boards",
+      "new": "Nouveautés",
       "newOn": "Nouveautés sur {{board}}",
       "newEverywhere": "Nouveautés sur toutes les boards",
       "moreFromBoardsesh": "Plus de Boardsesh",
@@ -44,6 +46,7 @@
       "newBenchmarksOn": "Nouveaux blocs benchmark sur {{board}}",
       "newVerifiedOn": "Nouveaux blocs vérifiés sur {{board}}",
       "newBenchmarksEverywhere": "Nouveaux blocs benchmark sur toutes les boards",
+      "setters": "Ouvreurs",
       "settersOn": "Ouvreurs sur {{board}}"
     },
     "scope": {
@@ -83,8 +86,6 @@
       "shortSessions": "Sessions courtes",
       "removeRecentA11y": "Retirer {{name}} des récents"
     },
-    "savedOtherBoards_one": "{{count, number}} de plus enregistrée sur une autre board",
-    "savedOtherBoards_other": "{{count, number}} de plus enregistrées sur d'autres boards",
     "customizeDiscover": "Personnaliser Découvrir",
     "ladder": {
       "noneHere": "Pas encore de playlist publique ici.",

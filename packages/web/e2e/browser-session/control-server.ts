@@ -7,6 +7,7 @@ import type { EnvironmentOverrides, RestartOverrides, ServerSet } from './server
 import type { SetCookieRecord } from './stack';
 import { isHarnessRetryKind, recordHarnessRetry } from './harness-retries';
 import type { CapturedMail } from './mail-sink';
+import { OwnedControllerHolds } from './owned-response-holds';
 
 /**
  * How a spec, which runs in a Playwright worker, reaches the things only the
@@ -155,6 +156,7 @@ export async function startControlServer(
   servers: ServerSet,
   mail: readonly CapturedMail[],
   holds: ResponseHolds,
+  ownedControllerHolds = new OwnedControllerHolds(),
 ): Promise<{ server: Server; url: string; token: string }> {
   const token = randomBytes(24).toString('base64url');
   const expected = Buffer.from(token);
@@ -201,6 +203,25 @@ export async function startControlServer(
         sendJson(response, 200, { messages: mail.filter((message) => message.recipients.includes(recipient)) });
       } else if (request.method === 'GET' && url.pathname === '/restart/status') {
         sendJson(response, 200, restart);
+      } else if (request.method === 'POST' && url.pathname === '/owned-controller-holds') {
+        sendJson(response, 200, ownedControllerHolds.arm());
+      } else if (request.method === 'GET' && /^\/owned-controller-holds\/[^/]+$/.test(url.pathname)) {
+        const snapshot = ownedControllerHolds.status(url.pathname.split('/')[2] ?? '');
+        if (snapshot) {
+          sendJson(response, 200, snapshot);
+        } else {
+          sendJson(response, 404, { error: 'unknown owned hold' });
+        }
+      } else if (request.method === 'POST' && /^\/owned-controller-holds\/[^/]+\/release$/.test(url.pathname)) {
+        const result = ownedControllerHolds.release(url.pathname.split('/')[2] ?? '');
+        if (result === 'released') {
+          sendJson(response, 200, { released: true });
+        } else {
+          sendJson(response, result === 'unknown' ? 404 : 409, { error: 'owned hold cannot be released' });
+        }
+      } else if (request.method === 'POST' && /^\/owned-controller-holds\/[^/]+\/cancel$/.test(url.pathname)) {
+        ownedControllerHolds.cancel(url.pathname.split('/')[2] ?? '');
+        sendJson(response, 200, { cancelled: true });
       } else if (request.method === 'POST' && url.pathname === '/holds') {
         sendJson(response, 200, { id: holds.arm(parseHoldRule(await readBody(request))) });
       } else if (request.method === 'GET' && url.pathname.startsWith('/holds/')) {

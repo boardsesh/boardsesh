@@ -1345,6 +1345,17 @@ nor missed by the last full replay captures before the check landed (Android run
 37258958437, iOS run 37200023911). The test also fails on a stale entry: a query
 the app stopped sending, or one that has since been recorded or defaulted.
 
+**No capture opens Discover live.** Since #7552 (2026-11-15) every capture flow
+but the native smoke renders view stories from fixture data, with no replay
+backend. The smoke visits Home, Profile, Climbs and one climb, never Discover, and
+Discover's reads wait for its first focus anyway. So a query only the Discover
+hub sends is unsent, not recorded. On 2026-12-09 the four cover documents from
+#8476 (`DiscoverPlaylistsWithCover`, `DiscoverMixesWithCovers`,
+`GetOwnPlaylistsWithCover`, `GetLibraryPlaylistsWithCover`) joined
+`GetLibraryPlaylists` and `GetPlaylistScopeCounts` in `QUERIES_NO_CAPTURE_SENDS`.
+Record a Discover query only once a live flow opens Discover. The iPhone Discover
+notes under "When to re-record" predate #7552.
+
 ### When it fails
 
 - **"was recorded from a … document the app no longer sends"** — the query text

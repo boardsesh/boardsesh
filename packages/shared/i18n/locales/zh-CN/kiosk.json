@@ -1,16 +1,16 @@
 {
   "metadata": {
-    "title": "{{gymName}} · {{kioskName}} 展示终端",
+    "title": "{{gymName}} · {{kioskName}} 公共屏幕",
     "description": "{{gymName}} 岩墙实时画面，看看现在点亮了什么、谁正在完攀。",
-    "fallbackTitle": "岩馆展示终端",
+    "fallbackTitle": "岩馆公共屏幕",
     "fallbackDescription": "攀岩馆训练板实时画面。"
   },
   "header": {
     "reconnecting": "正在重新连接…"
   },
   "setup": {
-    "title": "此展示终端尚未设置",
-    "body": "在岩馆管理页面为此终端添加训练板，岩墙就会显示在这里。"
+    "title": "此公共屏幕尚未设置",
+    "body": "在岩馆管理页面为此公共屏幕添加训练板，岩墙就会显示在这里。"
   },
   "retry": {
     "title": "暂时无法连接 Boardsesh",
@@ -96,7 +96,7 @@
       "body": "用手机点亮 {{gymName}} 的训练板，记录每次完攀。"
     },
     "noBoardsYet": "这里尚未收录训练板。",
-    "explorePlaylists": "看看大家在建什么线路集",
+    "explorePlaylists": "看看大家在建什么线路清单",
     "startDiscussion": "发起讨论",
     "claimTitle": "你运营这家岩馆？",
     "claimBody": "认领后即可修正训练板、添加营业时间，并把岩壁投到电视上。完全免费。",
@@ -142,10 +142,10 @@
       "printAction": "打印此海报",
       "backToGym": "返回岩馆页面"
     },
-    "sprayWallsHeading": "喷点墙",
-    "sprayWallCount_one": "{{count}} 面喷点墙",
-    "sprayWallCount_other": "{{count}} 面喷点墙",
-    "sprayWallsIntro": "这里收录了此岩馆喷点墙的每个岩点。打开一面墙，看看大家在上面定了哪些线路。",
+    "sprayWallsHeading": "Spraywall",
+    "sprayWallCount_one": "{{count}} 面 Spraywall",
+    "sprayWallCount_other": "{{count}} 面 Spraywall",
+    "sprayWallsIntro": "这里收录了此岩馆 Spraywall 的每个岩点。打开一面墙，看看大家在上面定了哪些线路。",
     "sprayWallPhotoAlt": "{{wallName}} 的照片",
     "sprayWallMeta": "{{angle}}° · {{holds}} 个岩点",
     "ogTitle": "{{gymName}} · {{boards}}",
@@ -157,7 +157,7 @@
     "boardAngle": "{{configuration}} · {{angle}}°",
     "seeClimbs": "查看线路",
     "popularClimbHeading": "这面墙记录最多的线路",
-    "popularClimbBody": "根据这里公开记录的完攀和一次完攀统计，包括重复完攀。"
+    "popularClimbBody": "根据这里公开记录的完攀和 Flash 统计，包括复攀。"
   },
   "boardPoster": {
     "metaTitle": "{{boardName}} 二维码海报",
@@ -172,13 +172,13 @@
       "plain": "简洁海报",
       "cards": "卡片"
     },
-    "unlistedNotice": "扫描此码的任何人都能打开这面喷点墙。",
+    "unlistedNotice": "扫描此码的任何人都能打开这面 Spraywall。",
     "spray": {
-      "headline": "这面喷点墙已加入 Boardsesh",
+      "headline": "这面 Spraywall 已加入 Boardsesh",
       "pickStep": "在照片上选择线路",
       "logStep": "记录完攀，或自己定线",
-      "justInstalled": "刚安装？再次扫码即可打开这面喷点墙。",
-      "backAction": "返回喷点墙"
+      "justInstalled": "刚安装？再次扫码即可打开这面 Spraywall。",
+      "backAction": "返回 Spraywall"
     },
     "led": {
       "headline": "这块训练板已加入 Boardsesh",
@@ -199,7 +199,7 @@
       "steps": {
         "kiosk": {
           "title": "放上电视",
-          "body": "为岩墙创建展示终端"
+          "body": "为岩墙创建公共屏幕"
         },
         "branding": {
           "title": "设置品牌形象",
@@ -210,7 +210,7 @@
           "body": "修正或移除不在你岩墙上的训练板"
         },
         "members": {
-          "title": "邀请伙伴",
+          "title": "邀请员工",
           "body": "添加协助管理的员工和定线员"
         }
       }
@@ -218,7 +218,7 @@
     "title": "管理 {{gymName}}",
     "backToGym": "返回岩馆页面",
     "tabs": {
-      "kiosks": "展示终端",
+      "kiosks": "公共屏幕",
       "branding": "品牌形象",
       "boards": "训练板",
       "members": "成员",
@@ -235,7 +235,7 @@
     },
     "slugGuard": {
       "title": "为此岩馆设置网址",
-      "body": "展示终端和公开岩馆页面需要先设置简短网址，其他人才能打开。",
+      "body": "公共屏幕和公开岩馆页面需要先设置简短网址，其他人才能打开。",
       "label": "网址简称",
       "helper": "boardsesh.com/gym/{{slug}}",
       "placeholder": "your-gym",
@@ -247,14 +247,14 @@
     },
     "kiosks": {
       "emptyTitle": "让屏幕展示你的岩墙",
-      "emptyBody": "展示终端可在任何电视浏览器中实时显示训练板当前点亮的线路。创建终端、分配训练板，再在屏幕上打开它的网址。",
-      "cta": "设置展示终端",
-      "heading": "展示终端",
-      "description": "在电视屏幕上实时显示岩墙。每个终端都有独立网址。",
-      "newKiosk": "新建展示终端",
-      "capReached": "每家岩馆最多可有 {{max}} 个展示终端。",
-      "needSlugHint": "请先在上方设置岩馆网址简称，电视才能打开展示终端网址。",
-      "loadError": "无法加载此岩馆的展示终端。",
+      "emptyBody": "公共屏幕可在任何电视浏览器中实时显示训练板当前点亮的线路。创建公共屏幕、分配训练板，再在屏幕上打开它的网址。",
+      "cta": "设置公共屏幕",
+      "heading": "公共屏幕",
+      "description": "在电视屏幕上实时显示岩墙。每块公共屏幕都有独立网址。",
+      "newKiosk": "新建公共屏幕",
+      "capReached": "每家岩馆最多可有 {{max}} 块公共屏幕。",
+      "needSlugHint": "请先在上方设置岩馆网址简称，电视才能打开公共屏幕网址。",
+      "loadError": "无法加载此岩馆的公共屏幕。",
       "defaultBadge": "默认",
       "boardCount_one": "{{count}} 块训练板",
       "boardCount_other": "{{count}} 块训练板",
@@ -265,13 +265,13 @@
       "urlPending": "网址：/kiosk/…/{{slug}}，需设置岩馆网址简称",
       "edit": "编辑",
       "delete": "删除",
-      "deleteTitle": "删除此展示终端？",
+      "deleteTitle": "删除此公共屏幕？",
       "deleteBody": "“{{name}}”将停止显示，正在展示它的电视会看到页面不存在提示。此操作无法撤销。",
-      "deleteBodyDefault": "“{{name}}”是默认终端。使用 /kiosk 短网址的电视会切换到下一个最早创建的终端；使用此终端独立网址的电视会看到页面不存在提示。此操作无法撤销。",
+      "deleteBodyDefault": "“{{name}}”是默认公共屏幕。使用 /kiosk 短网址的电视会切换到下一块最早创建的公共屏幕；使用此公共屏幕独立网址的电视会看到页面不存在提示。此操作无法撤销。",
       "deleteConfirm": "删除",
       "cancel": "取消",
-      "deleted": "展示终端已删除。",
-      "deleteFailed": "无法删除展示终端。",
+      "deleted": "公共屏幕已删除。",
+      "deleteFailed": "无法删除公共屏幕。",
       "liveness": {
         "live": "在线",
         "lastSeenMinutes_one": "{{count}} 分钟前在线",
@@ -289,7 +289,7 @@
         "scanHint": "扫码在手机上打开",
         "openTv": "打开电视画面",
         "close": "完成",
-        "noUrl": "请先设置岩馆网址简称，之后就能获得可在任何屏幕打开的终端链接。"
+        "noUrl": "请先设置岩馆网址简称，之后就能获得可在任何屏幕打开的公共屏幕链接。"
       }
     },
     "boards": {
@@ -346,36 +346,36 @@
       "none": "暂无训练板"
     },
     "createDialog": {
-      "title": "新建展示终端",
+      "title": "新建公共屏幕",
       "body": "按屏幕位置命名，例如“前台电视”或“Kilter 角”。",
-      "nameLabel": "展示终端名称",
+      "nameLabel": "公共屏幕名称",
       "namePlaceholder": "主岩墙电视",
       "urlHint": "创建时会分配网址。",
-      "create": "创建展示终端",
+      "create": "创建公共屏幕",
       "cancel": "取消",
-      "created": "展示终端已创建，网址以 /{{slug}} 结尾。",
-      "createFailed": "无法创建展示终端。"
+      "created": "公共屏幕已创建，网址以 /{{slug}} 结尾。",
+      "createFailed": "无法创建公共屏幕。"
     },
     "editor": {
       "appearance": {
         "label": "外观",
         "light": "浅色",
         "dark": "深色",
-        "description": "选择此屏幕的外观。其他展示终端的外观保持不变。"
+        "description": "选择此屏幕的外观。其他公共屏幕的外观保持不变。"
       },
-      "back": "全部展示终端",
+      "back": "全部公共屏幕",
       "save": "保存布局",
-      "saved": "展示终端已保存。",
-      "saveFailed": "无法保存展示终端。",
-      "needSlug": "设置岩馆网址简称，即可获取此展示终端的网址",
+      "saved": "公共屏幕已保存。",
+      "saveFailed": "无法保存公共屏幕。",
+      "needSlug": "设置岩馆网址简称，即可获取此公共屏幕的网址",
       "boardsHeading": "此屏幕上的训练板",
       "boardsLoadError": "无法加载此岩馆的训练板。请重新加载页面后重试。",
       "slotLabel": "位置 {{index}}",
       "slotUnknownBoard": "此训练板已不在此岩馆，请移除。",
       "addBoard": "添加训练板",
       "addBoardHelper": "位置顺序即屏幕显示顺序。",
-      "addBoardNoneLeft": "此岩馆的所有训练板都已加入此终端。",
-      "addBoardFullHelper": "一个展示终端最多显示 {{max}} 块训练板。",
+      "addBoardNoneLeft": "此岩馆的所有训练板都已加入此公共屏幕。",
+      "addBoardFullHelper": "一块公共屏幕最多显示 {{max}} 块训练板。",
       "moveUp": "上移",
       "moveDown": "下移",
       "removeSlot": "移除训练板",
@@ -383,9 +383,9 @@
       "quadRailHint": "四块训练板加排行榜会比较拥挤。1080p 电视上每块板约占 740×420 像素，请检查从岩馆另一端是否仍看得清预览。",
       "leaderboardHeading": "排行榜侧栏",
       "railSwitch": "显示排行榜",
-      "railDisabledTooltip": "请先分配至少一块训练板，排行榜会统计此终端上训练板的完攀。",
+      "railDisabledTooltip": "请先分配至少一块训练板，排行榜会统计此公共屏幕上训练板的完攀。",
       "scopeLabel": "完攀排名范围",
-      "scopeAll": "终端上的所有训练板",
+      "scopeAll": "公共屏幕上的所有训练板",
       "periodLabel": "时间范围",
       "period": {
         "session": "本次活动",
@@ -394,11 +394,11 @@
         "month": "一个月"
       },
       "previewHeading": "实时预览",
-      "previewHint": "这里显示实际终端画面。完攀会实时出现，未保存的修改也会立即预览。",
+      "previewHint": "这里显示实际公共屏幕画面。完攀会实时出现，未保存的修改也会立即预览。",
       "previewMissingBoard": "此训练板已不在此岩馆",
       "previewUnavailable": "无法在这里显示 {{name}}",
       "slotDuplicateError": "此训练板已在另一个位置。",
-      "scopeInvalidError": "请选择此终端中的一块训练板。",
+      "scopeInvalidError": "请选择此公共屏幕中的一块训练板。",
       "installQrHeading": "应用下载二维码",
       "installQrSwitch": "在每块训练板上显示应用下载二维码",
       "installQrHelper": "每块训练板显示二维码，攀岩者扫码即可下载 Boardsesh 并记录此墙的完攀。",
@@ -416,7 +416,7 @@
         "boards": "块训练板",
         "members": "位成员",
         "followers": "位关注者",
-        "kiosks": "个展示终端"
+        "kiosks": "块公共屏幕"
       },
       "quickLinks": {
         "kiosks": {
@@ -432,7 +432,7 @@
           "body": "修正或移除不在你岩墙上的训练板"
         },
         "members": {
-          "title": "邀请伙伴",
+          "title": "邀请员工",
           "body": "添加负责管理的员工和定线员"
         },
         "insights": {
@@ -466,7 +466,7 @@
     },
     "comments": {
       "intro": "无需离开管理台，即可回复岩馆的评论。",
-      "heading": "伙伴们在说什么"
+      "heading": "岩友们在说什么"
     },
     "aiAssistants": {
       "title": "AI 助手",
@@ -485,7 +485,7 @@
   "branding": {
     "logo": {
       "heading": "岩馆标志",
-      "description": "显示在展示终端顶部和嵌入组件中。透明 PNG 最适合深色电视屏幕。",
+      "description": "显示在公共屏幕顶部和嵌入组件中。透明 PNG 最适合深色电视屏幕。",
       "upload": "上传标志",
       "replace": "替换标志",
       "remove": "移除",
@@ -502,25 +502,25 @@
     },
     "colors": {
       "heading": "品牌颜色",
-      "description": "展示终端保持深色，这些颜色用于难度标签和高亮。",
+      "description": "公共屏幕保持深色，这些颜色用于难度标签和高亮。",
       "primary": "主色",
       "accent": "强调色",
       "invalidHex": "请使用 #RRGGBB 十六进制颜色值。",
-      "contrastWarning": "{{colors}}：在深色展示屏上难以看清（对比度低于 3:1）。终端会自动调亮至可读。",
+      "contrastWarning": "{{colors}}：在深色展示屏上难以看清（对比度低于 3:1）。公共屏幕会自动调亮至可读。",
       "save": "保存配色",
       "saved": "配色已保存。",
       "saveFailed": "无法保存配色。",
       "unsavedHint": "有未保存的修改"
     },
     "preview": {
-      "heading": "展示终端预览",
+      "heading": "公共屏幕预览",
       "sampleChip": "强调色示例",
-      "poweredByNote": "每个展示终端和嵌入组件都显示“由 Boardsesh 提供支持”标识，无法移除。"
+      "poweredByNote": "每块公共屏幕和嵌入组件都显示“由 Boardsesh 提供支持”标识，无法移除。"
     },
     "reset": {
       "button": "恢复默认品牌设置",
       "title": "重置品牌设置？",
-      "body": "清除标志和全部三种颜色。展示终端和嵌入组件将恢复 Boardsesh 外观。",
+      "body": "清除标志和全部三种颜色。公共屏幕和嵌入组件将恢复 Boardsesh 外观。",
       "confirm": "重置",
       "cancel": "取消",
       "done": "品牌设置已重置。"

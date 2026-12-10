@@ -797,6 +797,53 @@ class CustomProductPagesTest < Minitest::Test
     assert_equal 3, transport.requests.length
   end
 
+  def test_unauthorized_read_refreshes_once_and_sends_the_new_token
+    rejected = FakeTransport::Response.new("401", "secret response body")
+    success = FakeTransport::Response.new("200", '{"data":[]}')
+    transport = FakeTransport.new([rejected, success])
+    token = "old"
+    refreshes = 0
+    client = BoardseshASC::Client.new(token: -> { token }, transport: ->(_uri) { transport },
+      refresh_token: -> { refreshes += 1; token = "new" })
+    assert_empty client.list("/v1/apps")
+    assert_equal 1, refreshes
+    assert_equal ["Bearer old", "Bearer new"], transport.requests.map { |request| request["Authorization"] }
+  end
+
+  def test_repeated_unauthorized_read_fails_closed_and_redacts_the_response
+    rejected = FakeTransport::Response.new("401", '{"errors":[{"code":"NOT_AUTHORIZED","detail":"Bearer secret"}]}')
+    transport = FakeTransport.new([rejected, rejected])
+    refreshes = 0
+    client = BoardseshASC::Client.new(token: -> { "private-token" }, transport: ->(_uri) { transport },
+      refresh_token: -> { refreshes += 1 })
+    error = assert_raises(BoardseshASC::Unauthorized) { client.list("/v1/apps") }
+    assert_equal 1, refreshes
+    assert_equal 2, transport.requests.size
+    assert_match(/HTTP 401; NOT_AUTHORIZED/, error.message)
+    refute_match(/Bearer|secret|private-token/, error.message)
+  end
+
+  def test_unauthorized_reads_without_refresh_and_writes_are_not_replayed
+    %w[GET POST PATCH].each do |method|
+      transport = FakeTransport.new([FakeTransport::Response.new("401", "")])
+      refresh = method == "GET" ? nil : -> { flunk "write attempted to refresh" }
+      client = BoardseshASC::Client.new(token: -> { "private-token" }, refresh_token: refresh, transport: ->(_uri) { transport })
+      assert_raises(BoardseshASC::Unauthorized) { client.request(method, "/v1/apps") }
+      assert_equal 1, transport.requests.size
+    end
+  end
+
+  def test_signed_upload_rejection_never_refreshes_or_attaches_apple_credentials
+    transport = FakeTransport.new([FakeTransport::Response.new("401", "signed-url")])
+    client = BoardseshASC::Client.new(token: -> { flunk "upload accessed API token" },
+      refresh_token: -> { flunk "upload refreshed API token" }, transport: ->(_uri) { transport })
+    operation = { "url" => "https://assets.example.com/upload?signature=secret", "offset" => 0, "length" => 1, "method" => "PUT" }
+    error = assert_raises(BoardseshASC::Unauthorized) { client.upload(operation, __FILE__) }
+    assert_equal 1, transport.requests.size
+    assert_nil transport.requests.first["Authorization"]
+    refute_match(/signed-url|signature|secret/, error.message)
+  end
+
   def test_client_never_retries_ambiguous_post_creation
     transport = FakeTransport.new([Net::ReadTimeout.new("secret signed URL")])
     client = BoardseshCPP::Client.new(token: -> { "test" }, transport: ->(_uri) { transport }, sleeper: ->(_seconds) { flunk "POST retried" })

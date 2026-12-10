@@ -29,7 +29,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 ## 同步已完成的攀爬活动和训练 [#sessions]
 
-申请 logbook:read sessions:read offline_access，以导入已完成的个人攀爬活动、自动推断的攀爬活动，以及攀岩者参与过的共享攀爬活动。不包含正在进行的活动或岩馆常驻活动。活动记录包含总结、已保存的开始和结束时间、durationSeconds，以及攀岩者的完整训练计划和结果，包括其他应用提供的训练。若已记录的时间缺失，或结束时间早于开始时间，时长为 null；切勿根据攀爬记录估算时长。不会提供其他活动创建者的私密总结和标签。不包含攀爬方法链接和岩点位置。
+申请 logbook:read sessions:read offline_access，以导入已完成的个人攀爬活动、自动推断的攀爬活动，以及攀岩者参与过的共享攀爬活动。不包含正在进行的活动或岩馆常驻活动。活动记录包含总结、已保存的开始和结束时间、durationSeconds，以及攀岩者的完整训练计划和结果，包括其他应用提供的训练。若已记录的时间缺失，或结束时间早于开始时间，时长为 null；切勿根据攀爬记录估算时长。不会提供其他活动创建者的私密总结和标签。不包含 Beta 链接和岩点位置。
 
 按 session.id 更新或插入 session 条目，按 id 移除 session.deleted 条目，并通过 tick.sessionId 将线路归入对应活动。引用的条目可能出现在不同页面。GET /v1/logbook/sessions/\{id\} 可读取一场有权查看的活动。将两种实体保存在同一个替换副本中，并与游标一起提交。
 
@@ -47,7 +47,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 攀岩者打开应用时同步。后台同步每位攀岩者最多每 15 分钟一次。遇到 429 和临时 503 响应时遵守 Retry-After。可选的 logbook.changed Webhook 用于通知你运行同样的同步，并不替代变化流。
 
-私密攀爬记录在你的应用中也必须保持私密。他人非公开喷点墙上的记录会隐藏线路名称和墙面身份。不得根据日志建立线路目录，或发布其他定线员的草稿及不公开线路。
+私密攀爬记录在你的应用中也必须保持私密。他人非公开 Spraywall（喷点墙）上的记录会隐藏线路名称和墙面身份。不得根据日志建立线路目录，或发布其他定线员的草稿及不公开线路。
 
 ## 注明 Boardsesh 来源并链接回攀爬活动 [#attribution]
 
@@ -57,7 +57,7 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 ## 显示攀岩者记录过的线路图片 [#images]
 
-GET /v1/logbook/images?tickIds=… 为最多 {CLIMB_IMAGE_MAX_TICKS} 条 tick 记录各返回一个图片 URL，并附带准确的宽度和高度，方便你在图片加载前完成布局。可选择 preset：thumbnail（宽 200 px）、board（训练板本身的宽度）或 card（1200 × 630 的分享卡片，含线路名称、难度和角度，始终为深色）；format：webp、png 或 jpeg；theme：light 或 dark。此接口需要 logbook:read，计为一次请求。没有图片的记录会说明原因：not_found 表示该记录不属于此攀岩者；not_renderable 表示线路为草稿、属于喷点墙，或已从线路目录中移除。
+GET /v1/logbook/images?tickIds=… 为最多 {CLIMB_IMAGE_MAX_TICKS} 条 tick 记录各返回一个图片 URL，并附带准确的宽度和高度，方便你在图片加载前完成布局。可选择 preset：thumbnail（宽 200 px）、board（训练板本身的宽度）或 card（1200 × 630 的分享卡片，含线路名称、难度和角度，始终为深色）；format：webp、png 或 jpeg；theme：light 或 dark。此接口需要 logbook:read，计为一次请求。没有图片的记录会说明原因：not_found 表示该记录不属于此攀岩者；not_renderable 表示线路为草稿、属于 Spraywall，或已从线路目录中移除。
 
 该 URL 无需令牌，可在任何网站的 img 标签中使用。它在 expiresAt 过期，即请求后 24 到 48 小时之间；之后会返回 410 url_expired，请重新请求。Boardsesh 停用签名该 URL 的密钥后，它同样返回 410 url_expired。请保存记录 id，而不是 URL，并按原样使用收到的 URL。如果 URL 返回 404，说明线路已被撤下或你的应用已无权显示它：请停止显示该图片。
 

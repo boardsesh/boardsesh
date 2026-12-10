@@ -1,7 +1,7 @@
 import {
   parseGeneratedRecommendationKey,
   playlistVisibilityCondition,
-  unavailableQuantumClimbCondition,
+  unavailableCatalogClimbCondition,
 } from '@boardsesh/db/queries';
 import { eq, and, inArray, not, sql } from 'drizzle-orm';
 import { db } from '../../../../db/client';
@@ -38,7 +38,7 @@ export async function getClimbCounts(playlistIds: bigint[]): Promise<Map<string,
     })
     .from(dbSchema.playlistClimbs)
     .leftJoin(dbSchema.boardClimbs, eq(dbSchema.boardClimbs.uuid, dbSchema.playlistClimbs.climbUuid))
-    .where(and(inArray(dbSchema.playlistClimbs.playlistId, playlistIds), not(unavailableQuantumClimbCondition())))
+    .where(and(inArray(dbSchema.playlistClimbs.playlistId, playlistIds), not(unavailableCatalogClimbCondition())))
     .groupBy(dbSchema.playlistClimbs.playlistId);
 
   return new Map(climbCounts.map((c) => [c.playlistId.toString(), c.count]));

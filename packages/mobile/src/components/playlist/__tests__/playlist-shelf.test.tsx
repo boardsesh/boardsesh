@@ -40,16 +40,40 @@ vi.mock('react-native', () => ({
 vi.mock('../../../theme/tokens', () => ({ spacing: { 2: 8, 3: 12, 4: 16 } }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({
-    textStyles: { subheadline: { lineHeight: 20 }, footnote: { lineHeight: 18 }, caption1: { lineHeight: 16 } },
+    textStyles: {
+      subheadline: { fontSize: 15, lineHeight: 20 },
+      footnote: { fontSize: 13, lineHeight: 18 },
+      caption1: { fontSize: 12, lineHeight: 16 },
+    },
   }),
 }));
-vi.mock('../../SectionHeader', () => ({ SectionHeader: () => null }));
+const shelfHeader = vi.hoisted(() => ({ current: null as { title: string; action?: { label: string } } | null }));
+vi.mock('../../ShelfHeader', () => ({
+  ShelfSection: ({
+    children,
+    ...header
+  }: {
+    children?: ReactNode;
+    title: string;
+    action?: { label: string; onPress: () => void };
+  }) => {
+    shelfHeader.current = header;
+    return createElement('section', null, children);
+  },
+}));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
-import { PlaylistShelf, playlistShelfHeight } from '../PlaylistShelf';
+import { PlaylistShelf } from '../PlaylistShelf';
+import { playlistCardMetrics, playlistShelfHeight, type CardLineMetrics } from '../playlist-card-layout';
 
 const keyExtractor = (item: { uuid: string }) => item.uuid;
-const LINE_HEIGHTS: Record<string, number> = { subheadline: 20, footnote: 18, caption1: 16 };
-const lineHeightOf = (variant: string) => LINE_HEIGHTS[variant] ?? 0;
+const STYLES: Record<string, CardLineMetrics> = {
+  subheadline: { fontSize: 15, lineHeight: 20 },
+  footnote: { fontSize: 13, lineHeight: 18 },
+  caption1: { fontSize: 12, lineHeight: 16 },
+};
+const styleOf = (variant: string) => STYLES[variant] ?? { fontSize: 0, lineHeight: 0 };
+/** A short title and a short grade: one line of each at the default text size. */
+const cardText = () => ({ title: 'Projects', grade: 'V4–V6', detail: 'Sam' });
 const renderItem = () => null;
 const nearEnd = {
   nativeEvent: {
@@ -75,6 +99,7 @@ describe('playlist shelf pagination', () => {
       items: initial,
       renderItem,
       keyExtractor,
+      cardText,
       hasMore: true,
       onEndReached: loadMore,
       cardSize: 'large' as const,
@@ -107,6 +132,7 @@ describe('playlist shelf pagination', () => {
       items: [{ uuid: 'first' }],
       renderItem,
       keyExtractor,
+      cardText,
       hasMore: true,
       onEndReached: loadMore,
       cardSize: 'large' as const,
@@ -137,6 +163,7 @@ describe('playlist shelf pagination', () => {
       items: [{ uuid: 'first' }],
       renderItem,
       keyExtractor,
+      cardText,
       hasMore: true,
       onEndReached: loadMore,
       cardSize: 'large' as const,
@@ -164,6 +191,7 @@ describe('playlist shelf pagination', () => {
       items: [{ uuid: 'first' }],
       renderItem,
       keyExtractor,
+      cardText,
       hasMore: false,
       onEndReached: loadMore,
       cardSize: 'large' as const,
@@ -190,6 +218,7 @@ describe('playlist shelf pagination', () => {
         items={[{ uuid: 'first' }]}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        cardText={cardText}
         hasMore
         onEndReached={loadMore}
         cardSize="large"
@@ -213,6 +242,7 @@ describe('playlist shelf pagination', () => {
         items={items}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        cardText={cardText}
         extraData={extraData}
         hasMore
         onEndReached={vi.fn()}
@@ -234,24 +264,91 @@ describe('playlist shelf pagination', () => {
         items={[{ uuid: 'projects' }]}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        cardText={cardText}
         hasMore={false}
         onEndReached={vi.fn()}
         cardSize="large"
       />,
     );
-    expect(callbacks().style.height).toBe(playlistShelfHeight('large', fontScale, lineHeightOf));
+    const metrics = playlistCardMetrics('large', fontScale, 'ios', styleOf);
+    expect(callbacks().style.height).toBeGreaterThanOrEqual(
+      playlistShelfHeight('large', { titleLines: 1, mutedLines: 1 }, metrics),
+    );
     expect(callbacks().style.height).toBeGreaterThan(160);
   });
-  it('reserves the art, two title lines and the muted line, each on its own ramp, up to the 1.5× stop', () => {
-    // 160 art, 8 + 2 gaps, two 20pt subheadline lines and a 16pt caption1 line.
-    expect(playlistShelfHeight('large', 1, lineHeightOf)).toBe(160 + 10 + 56);
-    // The small card's title is footnote (18pt).
-    expect(playlistShelfHeight('small', 1, lineHeightOf)).toBe(104 + 10 + 52);
-    // xxxLarge: the subheadline title at 21/15, the caption1 muted line at 18/12.
-    expect(playlistShelfHeight('large', 1.353, lineHeightOf)).toBe(
-      160 + 10 + Math.ceil(2 * 20 * (21 / 15) + 16 * (18 / 12)),
+
+  it('makes room for a second title line only when a title needs it', () => {
+    const shortTitles = render(
+      <PlaylistShelf
+        title="Popular"
+        items={[{ uuid: 'a' }, { uuid: 'b' }]}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        cardText={cardText}
+        hasMore={false}
+        onEndReached={vi.fn()}
+        cardSize="large"
+      />,
     );
-    // AX3: every line held at 1.5×.
-    expect(playlistShelfHeight('large', 2.643, lineHeightOf)).toBe(160 + 10 + 56 * 1.5);
+    // 160 art, 8 gap, one 20pt subheadline line, 2 gap, one 16pt caption1 line.
+    expect(callbacks().style.height).toBe(160 + 8 + 20 + 2 + 16);
+    shortTitles.unmount();
+
+    render(
+      <PlaylistShelf
+        title="Popular"
+        items={[{ uuid: 'a' }, { uuid: 'b' }]}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        cardText={(item) => ({
+          title: item.uuid === 'b' ? 'Power endurance for the long winter' : 'Kids',
+          grade: 'V0–V1',
+        })}
+        hasMore={false}
+        onEndReached={vi.fn()}
+        cardSize="large"
+      />,
+    );
+    expect(callbacks().style.height).toBe(160 + 8 + 40 + 2 + 16);
+  });
+
+  it('grows with the text at the largest size, so a grade is never clipped', () => {
+    // AX5 (3.571) has no cap: caption1 is 43pt there, and "V10–V14" wraps on a 104pt card.
+    list.fontScale = 3.571;
+    render(
+      <PlaylistShelf
+        title="New"
+        items={[{ uuid: 'dream' }]}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        cardText={() => ({ title: 'dream x4', grade: 'V10–V14', detail: 'MH49X2' })}
+        hasMore={false}
+        onEndReached={vi.fn()}
+        cardSize="small"
+      />,
+    );
+    const metrics = playlistCardMetrics('small', 3.571, 'ios', styleOf);
+    expect(metrics.muted.fontSize).toBeCloseTo(43, 0);
+    expect(callbacks().style.height).toBeGreaterThanOrEqual(
+      104 + 8 + metrics.title.lineHeight + 2 + 2 * metrics.muted.lineHeight,
+    );
+  });
+
+  it('heads the shelf with a shelf title and its See all', () => {
+    render(
+      <PlaylistShelf
+        title="Popular"
+        items={[{ uuid: 'a' }]}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        cardText={cardText}
+        hasMore={false}
+        onEndReached={vi.fn()}
+        actionLabel="See all"
+        onActionPress={vi.fn()}
+        cardSize="large"
+      />,
+    );
+    expect(shelfHeader.current).toMatchObject({ title: 'Popular', action: { label: 'See all' } });
   });
 });

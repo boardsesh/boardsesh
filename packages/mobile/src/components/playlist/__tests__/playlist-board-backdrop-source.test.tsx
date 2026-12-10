@@ -23,12 +23,17 @@ vi.mock('expo-image', () => ({
 }));
 
 // A bundled asset resolves to a file named after its module id, so the test can
-// read which manifest entry was drawn.
+// read which manifest entry was drawn. The folder is where expo-updates keeps the
+// assets of an OTA update on iOS, written the way it hands them to expo-asset:
+// `URL.absoluteString`, so the space in "Application Support" arrives as %20.
+const OTA_ASSET_DIR = vi.hoisted(
+  () => 'file:///var/mobile/Containers/Data/Application/0F1E/Library/Application%20Support/.expo-internal',
+);
 const { MockAsset } = vi.hoisted(() => {
   class HoistedMockAsset {
     localUri: string;
     constructor(moduleId: number) {
-      this.localUri = `file:///bundled/${moduleId}.webp`;
+      this.localUri = `${OTA_ASSET_DIR}/${moduleId}.webp`;
     }
     async downloadAsync(): Promise<void> {}
     static fromModule(moduleId: number) {
@@ -73,7 +78,7 @@ describe('PlaylistBoardBackdrop source on a MoonBoard', () => {
     const { container } = render(
       createElement(PlaylistBoardBackdrop, { boardType: 'moonboard', layoutId: MOONBOARD_2024_LAYOUT_ID }) as ReactNode,
     );
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('/bundled/200.webp');
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(`${OTA_ASSET_DIR}/200.webp`);
   });
 
   it('keeps the label art out in dark mode too', () => {
@@ -82,6 +87,19 @@ describe('PlaylistBoardBackdrop source on a MoonBoard', () => {
       createElement(PlaylistBoardBackdrop, { boardType: 'moonboard', layoutId: MOONBOARD_2024_LAYOUT_ID }) as ReactNode,
     );
     // Hold Set D ships no dark copy, so the light thumb serves both schemes.
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('/bundled/200.webp');
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(`${OTA_ASSET_DIR}/200.webp`);
+  });
+
+  // The Discover covers drew flat colour on phones running an OTA update: the
+  // backdrop handed expo-image the bare path, `%20` and all, which iOS reads as a
+  // folder literally named "Application%20Support". expo-image must get back the
+  // exact URI the asset came with.
+  it('hands expo-image the asset URI, not a bare path that keeps its %20', () => {
+    const { container } = render(
+      createElement(PlaylistBoardBackdrop, { boardType: 'moonboard', layoutId: MOONBOARD_2024_LAYOUT_ID }) as ReactNode,
+    );
+    const src = container.querySelector('img')?.getAttribute('src');
+    expect(src).toMatch(/^file:\/\/\/var\/mobile\/.+\/Application%20Support\//);
+    expect(src).toBe(`${OTA_ASSET_DIR}/200.webp`);
   });
 });

@@ -124,6 +124,7 @@ export const OWN_DATA_RULES: OwnDataRules = Object.freeze({
     'notification_devices',
     'activity_push_tokens',
     'notification_deliveries',
+    'request_notification_push_budgets',
     'user_analytics_consent_events',
   ]),
   housekeepingTablePrefixes: Object.freeze(['auth_', 'oauth_']),
