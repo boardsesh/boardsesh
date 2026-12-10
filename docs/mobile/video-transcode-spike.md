@@ -41,17 +41,20 @@ Replace the sample UDID with the intended simulator; never use `booted` when con
 1. Start the isolated Metro server from the repository root:
 
    ```sh
-   EXPO_PUBLIC_STORY_MODE=1 vp run dev:mobile -- --localhost --port 8093
+   EXPO_PUBLIC_STORY_MODE=1 vp run dev:mobile -- --lan --port 8093
    ```
 
 2. Build the new native module in a second terminal:
 
    ```sh
-   RCT_METRO_PORT=8093 vp run mobile:ios -- --device '<SIMULATOR_UDID>' --no-bundler
+   vp run mobile:ios -- --device '<SIMULATOR_UDID>' --port 8093
    ```
 
-   Expo rejects `--port` together with `--no-bundler`; the environment variable
-   supplies the running server's port. A JS update alone cannot add this module.
+   Expo reuses the server on that port. It rejects `--port` together with
+   `--no-bundler`, and `RCT_METRO_PORT` alone does not change the launch URL.
+   Use LAN mode here because the native launch advertises the Mac's LAN address.
+   Verify `http://<MAC_LAN_IP>:8093/status` returns `packager-status:running`.
+   A JS update alone cannot add this module.
    On a fresh checkout, prebuild may replace `ios/build` with the shared-cache
    symlink after Metro starts. If Metro reports a file-map error for that path,
    restart Metro once the wrapper has created the symlink, using step 1 again.
@@ -92,17 +95,21 @@ Replace the sample UDID with the intended simulator; never use `booted` when con
 ## Physical iPhone session — 11 December 2026
 
 Connect and trust the iPhone, enable Developer Mode if required, and select its
-name/UDID in the build command. Use Metro's `--lan` mode instead of `--localhost`
-so the phone can reach the Mac, on the same network. Installing this development
+name/UDID in the build command. Metro's `--lan` mode lets the phone reach the Mac
+on the same network. Installing this development
 bundle ID may replace an installed Boardsesh binary; retain the user's app data.
 Do not submit App Store review or publish an OTA to supply the native module.
 
 ```sh
-EXPO_PUBLIC_STORY_MODE=1 vp run dev:mobile -- --lan --port 8093
-RCT_METRO_PORT=8093 vp run mobile:ios -- --device '<IPHONE_NAME_OR_UDID>' --no-bundler
+TAILSCALE_HOSTNAME='<MAC_LAN_IP>' EXPO_PUBLIC_STORY_MODE=1 vp run dev:mobile -- --lan --port 8093
+vp run mobile:ios -- --device '<IPHONE_NAME_OR_UDID>' --port 8093
 ```
 
-1. Choose a downloaded, roughly 60-second climbing clip, with permission to use it.
+The hostname override is needed when the dev wrapper cannot resolve Tailscale:
+its fallback advertises `localhost`, which points at the phone itself. Use the
+Mac's current LAN IP (no scheme or port), and verify the printed hostname matches.
+
+1. Tap **Video export lab** in Stories; choose a downloaded one-minute climbing clip.
 2. Run each preset three times; share each JSON before the next run.
 3. Preview footwork/chalk detail, portrait orientation, audio sync, and HDR colours.
 4. Cancel an export, retry it, then test leaving the app during an export.
@@ -114,6 +121,37 @@ the app foregrounded for successful runs. This spike has no background job or
 resume guarantee. Choose a target only after measured time, output size, and
 climbing detail are acceptable. If presets miss the cost model's byte budget,
 the next experiment is an explicit AVAssetReader/AVAssetWriter bitrate setting.
+
+## Simulator results — 10 December 2026
+
+The lab exported a 60-second, 30 fps, 1080 × 1920 synthetic H.264/AAC source
+of 151.075 MB. Host: Apple M5 Max, macOS 27.0.1, Xcode 27.2 (27B52).
+Target: iPhone Duo simulator, iOS 27.1. These are single successful runs,
+not a performance distribution. [Raw reports, probes, and fixture checksums](evidence/video-transcode-simulator-2026-12-10.json)
+identify the native implementation and source files.
+
+| Input / preset | Displayed output | Output MB | Total Mbps | Export + inspection seconds |
+| --- | --- | ---: | ---: | ---: |
+| Portrait / 720p | 720 × 1280 | 70.419 | 9.389 | 20.85 |
+| Portrait / 1080p | 1080 × 1920 | 114.637 | 15.285 | 23.12 |
+| Rotated / 720p | 1280 × 720 | 70.419 | 9.389 | 19.85 |
+
+Each output retained 60 seconds and H.264/AAC; an independent FFmpeg full decode
+passed. The rotated input carries a verified 90-degree display matrix, preserved
+in the output's displayed orientation. Native AVPlayer playback was observed.
+Photos selection and export, invalid input, cancellation, and retry passed through
+the actual screen. The repeatable negative/retry/preview flow is
+`packages/mobile/.maestro/video-transcode-lifecycle.yaml` (load fixtures first).
+Testing
+caught and fixed a cancellation acknowledgement that could overwrite the terminal
+status; the native job was already stopped and its partial output removed.
+
+**The presets did not meet the model's 3 Mbps / 22.5 MB per minute assumption.**
+This high-motion synthetic pattern is not representative of a climbing clip,
+and simulator encoding choices may differ from physical devices. Do not change
+the forecast to these bitrates or timings. Measure a real clip on the phone;
+an explicit bitrate-controlled experiment is needed before promising the model's
+byte budget. The successful export flow alone does not establish that budget.
 
 ## Evidence and next implementation boundary
 

@@ -129,11 +129,16 @@ export default function VideoTranscodeSpike() {
   }
 
   async function cancel() {
+    if (!busyRef.current) return;
+    // Set this before awaiting: native completion can arrive before its cancel
+    // acknowledgement, and the terminal status must remain visible.
+    setStatus('Cancellation requested. Waiting for native export to stop.');
     try {
       await cancelVideoTranscode();
-      setStatus('Cancellation requested. Waiting for native export to stop.');
     } catch {
-      setStatus('Could not request cancellation. Wait for the export to finish.');
+      if (mountedRef.current && busyRef.current) {
+        setStatus('Could not request cancellation. Wait for the export to finish.');
+      }
     }
   }
 

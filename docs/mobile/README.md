@@ -25,6 +25,7 @@ a production rollout or a physical-device result.
 | [Repeatable local iOS profiling](ios-profiling.md) | `ios-profiling.md` |
 | [Live Activity Board Control Roadmap](live-activity-board-control.md) | `live-activity-board-control.md` |
 | [Mobile CPU profiling on physical phones](mobile-performance-profiling.md) | `mobile-performance-profiling.md` |
+| [On-device video transcoding spike](video-transcode-spike.md) | `video-transcode-spike.md` |
 | [Mobile: sheets vs. routes — which surface to use](mobile-sheets-vs-routes.md) | `mobile-sheets-vs-routes.md` |
 | [Mobile view stories](mobile-stories.md) | `mobile-stories.md` |
 | [Testing what the climber sees and waits for](mobile-visible-performance.md) | `mobile-visible-performance.md` |

@@ -1,0 +1,42 @@
+appId: com.boardsesh.app
+name: Video lab cancellation failure retry and preview
+---
+- openLink: 'com.boardsesh.app://dev/stories/video-transcode?fixture=invalid'
+- tapOn:
+    text: '^Open$'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Synthetic fixture: invalid'
+    timeout: 15000
+- tapOn: 'Export 720p'
+- extendedWaitUntil:
+    visible: 'Export/report did not finish.*E_SOURCE.*'
+    timeout: 15000
+- takeScreenshot: invalid-source
+- openLink: 'com.boardsesh.app://dev/stories/video-transcode?fixture=portrait-60s'
+- tapOn:
+    text: '^Open$'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Synthetic fixture: portrait-60s'
+    timeout: 15000
+- tapOn: 'Export 1080p'
+- extendedWaitUntil:
+    visible: 'Cancel export'
+    timeout: 10000
+- tapOn: 'Cancel export'
+- extendedWaitUntil:
+    visible: 'Export/report did not finish.*E_CANCELLED.*'
+    timeout: 15000
+- takeScreenshot: cancellation
+- tapOn: 'Export 720p'
+- extendedWaitUntil:
+    visible: 'Export complete.*'
+    timeout: 120000
+- scrollUntilVisible:
+    element: 'Preview exported video'
+    direction: DOWN
+    timeout: 10000
+- tapOn: 'Preview exported video'
+- waitForAnimationToEnd
+- takeScreenshot: native-preview

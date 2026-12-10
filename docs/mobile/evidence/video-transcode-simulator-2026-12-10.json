@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 1,
+  "scope": "Simulator functional validation only; not physical-phone performance or climbing-video quality.",
+  "host": {
+    "cpu": "Apple M5 Max",
+    "macOS": "27.0.1",
+    "xcode": "27.2 (27B52)"
+  },
+  "simulator": {
+    "name": "iPhone Duo",
+    "iOS": "27.1.0"
+  },
+  "fixtureGenerator": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+  "fixtures": {
+    "portrait-60s": {
+      "bytes": 151075257,
+      "sha256": "c811fc5c77f7b3024d6c902a926cfeb58d5614f6a57c4c2ddf2b53f6023217a3"
+    },
+    "landscape-60s": {
+      "bytes": 151075257,
+      "sha256": "11e6b6d099059dc08c649e1cfede68b18a1379bae3e82aecec187388cfa19fed"
+    }
+  },
+  "runs": [
+    {
+      "schemaVersion": 1,
+      "recordedAt": "2026-12-10T11:49:40.610Z",
+      "sourceKind": "synthetic",
+      "preset": "720p",
+      "source": {
+        "durationSeconds": 60,
+        "bytes": 151075257,
+        "width": 1080,
+        "height": 1920,
+        "videoCodec": "avc1",
+        "audioCodec": "aac "
+      },
+      "output": {
+        "durationSeconds": 60,
+        "bytes": 70418846,
+        "width": 720,
+        "height": 1280,
+        "videoCodec": "avc1",
+        "audioCodec": "aac "
+      },
+      "elapsedSeconds": 20.85055424994789,
+      "exportElapsedSeconds": 20.708490958437324,
+      "simulator": true,
+      "deviceModel": "iPhone19,4",
+      "osVersion": "27.1.0",
+      "thermalStateBefore": "nominal",
+      "thermalStateAfter": "nominal",
+      "assumptions": {
+        "uploadMbps": 5,
+        "exportPresetControlsBitrate": false,
+        "pickerTimeIncluded": false
+      },
+      "estimatesAt5Mbps": {
+        "sourceMB": 151.075257,
+        "outputMB": 70.418846,
+        "outputMbps": 9.389179466666667,
+        "reductionPercent": 53.388233521257554,
+        "sourceUploadSeconds": 241.7204112,
+        "outputUploadSeconds": 112.6701536,
+        "exportPlusUploadSeconds": 133.52070784994788,
+        "secondsSaved": 108.1997033500521
+      },
+      "verification": {
+        "fixture": "portrait-60s",
+        "completeDecodePassed": true,
+        "ffprobe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "aac",
+              "avg_frame_rate": "0/0"
+            },
+            {
+              "codec_name": "h264",
+              "width": 720,
+              "height": 1280,
+              "avg_frame_rate": "30/1"
+            }
+          ],
+          "format": {
+            "duration": "60.000000",
+            "size": "70418846"
+          }
+        },
+        "nativeSourceCommit": "04c2879ad70deeefc2220a8ac673110d02498e10"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "recordedAt": "2026-12-10T11:51:18.489Z",
+      "sourceKind": "synthetic",
+      "preset": "1080p",
+      "source": {
+        "durationSeconds": 60,
+        "bytes": 151075257,
+        "width": 1080,
+        "height": 1920,
+        "videoCodec": "avc1",
+        "audioCodec": "aac "
+      },
+      "output": {
+        "durationSeconds": 60,
+        "bytes": 114636815,
+        "width": 1080,
+        "height": 1920,
+        "videoCodec": "avc1",
+        "audioCodec": "aac "
+      },
+      "elapsedSeconds": 23.124683583388105,
+      "exportElapsedSeconds": 23.116812499938533,
+      "simulator": true,
+      "deviceModel": "iPhone19,4",
+      "osVersion": "27.1.0",
+      "thermalStateBefore": "nominal",
+      "thermalStateAfter": "nominal",
+      "assumptions": {
+        "uploadMbps": 5,
+        "exportPresetControlsBitrate": false,
+        "pickerTimeIncluded": false
+      },
+      "estimatesAt5Mbps": {
+        "sourceMB": 151.075257,
+        "outputMB": 114.636815,
+        "outputMbps": 15.284908666666666,
+        "reductionPercent": 24.11939765887673,
+        "sourceUploadSeconds": 241.7204112,
+        "outputUploadSeconds": 183.418904,
+        "exportPlusUploadSeconds": 206.5435875833881,
+        "secondsSaved": 35.1768236166119
+      },
+      "verification": {
+        "fixture": "portrait-60s",
+        "completeDecodePassed": true,
+        "ffprobe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "aac",
+              "avg_frame_rate": "0/0"
+            },
+            {
+              "codec_name": "h264",
+              "width": 1080,
+              "height": 1920,
+              "avg_frame_rate": "30/1"
+            }
+          ],
+          "format": {
+            "duration": "60.000000",
+            "size": "114636815"
+          }
+        },
+        "nativeSourceCommit": "04c2879ad70deeefc2220a8ac673110d02498e10"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "recordedAt": "2026-12-10T11:54:53.385Z",
+      "sourceKind": "synthetic",
+      "preset": "720p",
+      "source": {
+        "durationSeconds": 60,
+        "bytes": 151075257,
+        "width": 1920,
+        "height": 1080,
+        "videoCodec": "avc1",
+        "audioCodec": "aac "
+      },
+      "output": {
+        "durationSeconds": 60,
+        "bytes": 70418846,
+        "width": 1280,
+        "height": 720,
+        "videoCodec": "avc1",
+        "audioCodec": "aac "
+      },
+      "elapsedSeconds": 19.853246374987066,
+      "exportElapsedSeconds": 19.84961691661738,
+      "simulator": true,
+      "deviceModel": "iPhone19,4",
+      "osVersion": "27.1.0",
+      "thermalStateBefore": "nominal",
+      "thermalStateAfter": "nominal",
+      "assumptions": {
+        "uploadMbps": 5,
+        "exportPresetControlsBitrate": false,
+        "pickerTimeIncluded": false
+      },
+      "estimatesAt5Mbps": {
+        "sourceMB": 151.075257,
+        "outputMB": 70.418846,
+        "outputMbps": 9.389179466666667,
+        "reductionPercent": 53.388233521257554,
+        "sourceUploadSeconds": 241.7204112,
+        "outputUploadSeconds": 112.6701536,
+        "exportPlusUploadSeconds": 132.52339997498706,
+        "secondsSaved": 109.19701122501293
+      },
+      "verification": {
+        "fixture": "landscape-60s",
+        "completeDecodePassed": true,
+        "ffprobe": {
+          "programs": [],
+          "stream_groups": [],
+          "streams": [
+            {
+              "codec_name": "aac",
+              "avg_frame_rate": "0/0"
+            },
+            {
+              "codec_name": "h264",
+              "width": 720,
+              "height": 1280,
+              "avg_frame_rate": "30/1",
+              "side_data_list": [
+                {
+                  "rotation": 90
+                }
+              ]
+            }
+          ],
+          "format": {
+            "duration": "60.000000",
+            "size": "70418846"
+          }
+        },
+        "nativeSourceCommit": "04c2879ad70deeefc2220a8ac673110d02498e10"
+      }
+    }
+  ]
+}

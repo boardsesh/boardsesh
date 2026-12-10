@@ -240,6 +240,16 @@ export function StoryIndexScreen() {
         ]}
       >
         <Text variant="largeTitle">Stories</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/dev/stories/video-transcode' as Href)}
+          style={[styles.row, { backgroundColor: systemColors.secondaryBackground }]}
+        >
+          <Text variant="body">Video export lab</Text>
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            Measure local iOS video exports
+          </Text>
+        </Pressable>
         {groups.map(([title, entries]) => (
           <Fragment key={title}>
             <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.groupTitle}>
