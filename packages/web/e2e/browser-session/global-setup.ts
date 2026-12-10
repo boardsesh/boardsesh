@@ -405,6 +405,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 
     const stack: BrowserSessionStack = {
       proxyServer: edge.proxyServer,
+      backendPort,
       accounts,
       nextAuthSecret,
       wwwMode,
