@@ -101,7 +101,9 @@ export function QaVerdictSheet({ sheetRef }: QaVerdictSheetProps) {
   const submissionPendingRef = useRef(false);
   submissionPendingRef.current = isPending || isUploading;
   const claimAction = useCallback((nextOwner: QaActionOwner) => {
-    if (actionOwnerRef.current !== null || submissionPendingRef.current) return false;
+    if (actionOwnerRef.current !== null || submissionPendingRef.current) {
+      return false;
+    }
     actionOwnerRef.current = nextOwner;
     setActionOwner(nextOwner);
     return true;
@@ -124,7 +126,9 @@ export function QaVerdictSheet({ sheetRef }: QaVerdictSheetProps) {
 
   const leavePreview = useCallback(
     (withoutFeedback: boolean) => {
-      if (actionOwnerRef.current !== 'leaving') return;
+      if (actionOwnerRef.current !== 'leaving') {
+        return;
+      }
       if (!surfingAvailable) {
         releaseAction();
         return;
@@ -132,12 +136,20 @@ export function QaVerdictSheet({ sheetRef }: QaVerdictSheetProps) {
       void returnToOwnTrack(earlyUpdatesMember)
         .then((outcome) => {
           // A native restart retains ownership until this runtime goes away.
-          if (outcome !== 'reloading') releaseAction();
-          if (withoutFeedback) track(QA_PREVIEW_LEFT_EVENT, { prNumber: runningPrNumber });
+          if (outcome !== 'reloading') {
+            releaseAction();
+          }
+          if (withoutFeedback) {
+            track(QA_PREVIEW_LEFT_EVENT, { prNumber: runningPrNumber });
+          }
           // nothing-to-load confirms production is the selected track. A refused
           // exit rejects into the failure handler instead of reporting success.
-          if (outcome === 'nothing-to-load') showToast(t('qa.shared.backOnProduction'), 'info');
-          if (outcome === 'early-updates-next-launch') showToast(t('qa.shared.backOnEarlyUpdates'), 'info');
+          if (outcome === 'nothing-to-load') {
+            showToast(t('qa.shared.backOnProduction'), 'info');
+          }
+          if (outcome === 'early-updates-next-launch') {
+            showToast(t('qa.shared.backOnEarlyUpdates'), 'info');
+          }
         })
         .catch((error: unknown) => {
           releaseAction();
@@ -169,7 +181,9 @@ export function QaVerdictSheet({ sheetRef }: QaVerdictSheetProps) {
   );
 
   const handleSubmit = async () => {
-    if (!canSubmit || runningPrNumber === null || userId === undefined || !claimAction('submitting')) return;
+    if (!canSubmit || runningPrNumber === null || userId === undefined || !claimAction('submitting')) {
+      return;
+    }
     const branch = prBranchName(runningPrNumber);
 
     try {
@@ -225,12 +239,16 @@ export function QaVerdictSheet({ sheetRef }: QaVerdictSheetProps) {
         showToast(t('qa.verdict.submitError'), 'error');
       }
     } finally {
-      if (actionOwnerRef.current === 'submitting') releaseAction();
+      if (actionOwnerRef.current === 'submitting') {
+        releaseAction();
+      }
     }
   };
 
   const handleLeaveWithoutFeedback = () => {
-    if (!surfingAvailable || !claimAction('leaving')) return;
+    if (!surfingAvailable || !claimAction('leaving')) {
+      return;
+    }
     // Ownership begins before the dismissal request, not when it settles.
     void dismissBeforeLeaving(true);
   };

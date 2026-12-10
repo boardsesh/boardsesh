@@ -23,7 +23,9 @@ export function useSprayDetection(wallUuid: string, versionId: string) {
   useEffect(() => {
     let mounted = true;
     void registerNotificationDevice(true).then((registered) => {
-      if (mounted) setPushReady(registered);
+      if (mounted) {
+        setPushReady(registered);
+      }
     });
     return () => {
       mounted = false;
@@ -44,7 +46,9 @@ export function useSprayDetection(wallUuid: string, versionId: string) {
         GET_SPRAY_DETECTION,
         { wallUuid, versionId },
       );
-      if (response.sprayWallDetectionForVersion) return response.sprayWallDetectionForVersion;
+      if (response.sprayWallDetectionForVersion) {
+        return response.sprayWallDetectionForVersion;
+      }
       const requested = await client.request<{ requestSprayWallDetection: SprayDetectionView }>(
         REQUEST_SPRAY_DETECTION,
         { input: { wallUuid, versionId } },

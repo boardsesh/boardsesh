@@ -18,7 +18,9 @@ const WALL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 const POSTER_LAYOUTS: ReadonlySet<string> = new Set(['photo', 'plain', 'cards']);
 
 function asList(value: string | string[] | undefined): string[] {
-  if (value === undefined) return [];
+  if (value === undefined) {
+    return [];
+  }
   return Array.isArray(value) ? value : [value];
 }
 

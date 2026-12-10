@@ -875,7 +875,9 @@ describe('PlayDrawerActionBar (anonymous viewer)', () => {
 describe('PlayDrawerActionBar haptics', () => {
   function press(container: HTMLElement, selector: string) {
     const node = container.querySelector(selector);
-    if (!node) throw new Error(`nothing matches ${selector}`);
+    if (!node) {
+      throw new Error(`nothing matches ${selector}`);
+    }
     fireEvent.click(node);
   }
 
@@ -1035,7 +1037,9 @@ describe('PlayDrawerActionBar (timed workout block)', () => {
     const primaryRow = view.container.querySelector('[data-testid="play-drawer-action-bar-primary-row"]');
     expect(primaryRow).not.toBeNull();
     expect(primaryRow).not.toBe(workoutRow);
-    for (const slot of primaryRow?.children ?? []) expect(workoutSlots).not.toContain(slot);
+    for (const slot of primaryRow?.children ?? []) {
+      expect(workoutSlots).not.toContain(slot);
+    }
     expect(primaryRow?.children).toHaveLength(5);
 
     view.rerender(createElement(PlayDrawerActionBar, workoutProps));

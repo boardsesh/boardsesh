@@ -101,9 +101,15 @@ export type FeatureFlagOverrideAction = { action: 'clear' } | { action: 'set'; v
  */
 export function resolveFeatureFlagOverrideAction(choice: string): FeatureFlagOverrideAction {
   const variant = variantFromChoiceKey(choice);
-  if (variant !== null) return { action: 'set', value: variant };
-  if (choice === 'on') return { action: 'set', value: true };
-  if (choice === 'off') return { action: 'set', value: false };
+  if (variant !== null) {
+    return { action: 'set', value: variant };
+  }
+  if (choice === 'on') {
+    return { action: 'set', value: true };
+  }
+  if (choice === 'off') {
+    return { action: 'set', value: false };
+  }
   return { action: 'clear' };
 }
 
@@ -127,9 +133,13 @@ export function findStaleFeatureFlagOverrideKeys(
   return definitions
     .filter((definition) => {
       const override = overrides[definition.key];
-      if (override === undefined) return false;
+      if (override === undefined) {
+        return false;
+      }
       const variants = definition.variants ?? [];
-      if (variants.length > 0) return typeof override !== 'string' || !variants.includes(override);
+      if (variants.length > 0) {
+        return typeof override !== 'string' || !variants.includes(override);
+      }
       return typeof override !== 'boolean';
     })
     .map((definition) => definition.key);

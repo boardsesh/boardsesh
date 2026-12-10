@@ -38,8 +38,12 @@ export function resolveBusyWallHolder({
   wallClimbUuid: string | null;
   currentClimbUuid: string | null;
 }): WallControlFace | null {
-  if (mover === null) return null;
-  if (wallClimbUuid === null || currentClimbUuid !== wallClimbUuid) return null;
+  if (mover === null) {
+    return null;
+  }
+  if (wallClimbUuid === null || currentClimbUuid !== wallClimbUuid) {
+    return null;
+  }
   return { name: mover.username, avatarUrl: mover.avatarUrl };
 }
 
@@ -132,8 +136,12 @@ export function resolveBusyWallFit({
   const halfLabelRoom = (rowWidth - BUSY_WALL_SEGMENT_GAP) / 2 - SEGMENT_CHROME;
   const fullLabelRoom = rowWidth - SEGMENT_CHROME;
   if (putLabelWidth <= halfLabelRoom) {
-    if (keepLabelWidth <= halfLabelRoom) return { stacked: false, keepLabel: 'full' };
-    if (keepShortLabelWidth <= halfLabelRoom) return { stacked: false, keepLabel: 'short' };
+    if (keepLabelWidth <= halfLabelRoom) {
+      return { stacked: false, keepLabel: 'full' };
+    }
+    if (keepShortLabelWidth <= halfLabelRoom) {
+      return { stacked: false, keepLabel: 'short' };
+    }
   }
   return { stacked: true, keepLabel: keepLabelWidth <= fullLabelRoom ? 'full' : 'short' };
 }

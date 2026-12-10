@@ -158,11 +158,15 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
   const isBoardConfigVisible = useIsBoardConfigVisible();
   const [storedFilter, setAppliedFilter] = useState<WallFinderFilter>(() => initialWallFinderFilter(boardType));
   const appliedFilter = useMemo(() => {
-    if (!storedFilter.boardTypes?.some((type) => !isBoardTypeVisible(type))) return storedFilter;
+    if (!storedFilter.boardTypes?.some((type) => !isBoardTypeVisible(type))) {
+      return storedFilter;
+    }
     const boardTypes = storedFilter.boardTypes.filter(isBoardTypeVisible);
     return { ...clearWallFinderChipFilters(storedFilter), boardTypes };
   }, [storedFilter, isBoardTypeVisible]);
-  if (storedFilter !== appliedFilter) setAppliedFilter(appliedFilter);
+  if (storedFilter !== appliedFilter) {
+    setAppliedFilter(appliedFilter);
+  }
   const appliedFilterRef = useRef(appliedFilter);
   appliedFilterRef.current = appliedFilter;
   const [viewCenter, setViewCenter] = useState<Coords | null>(null);
@@ -184,7 +188,9 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
   // Gym Finder Search Used: once per kind per visit.
   const searchUsedRef = useRef(new Set<GymFinderSearchKind>());
   const reportSearchUsed = useCallback((kind: GymFinderSearchKind) => {
-    if (searchUsedRef.current.has(kind)) return;
+    if (searchUsedRef.current.has(kind)) {
+      return;
+    }
     searchUsedRef.current.add(kind);
     const event = gymFinderSearchUsed({ surface: FINDER_SURFACE, kind });
     track(event.name, event.properties);
@@ -199,8 +205,12 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
       programmaticTargetRef.current = null;
       return current;
     }
-    if (!zoomedInToSearch(cameraZoomRef.current, current !== null)) return current;
-    if (current && !movedEnough(next, current)) return current;
+    if (!zoomedInToSearch(cameraZoomRef.current, current !== null)) {
+      return current;
+    }
+    if (current && !movedEnough(next, current)) {
+      return current;
+    }
     programmaticTargetRef.current = null;
     setViewCenter(next);
     setSearchLabel(null);
@@ -260,8 +270,12 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
   const { refetch: refetchGyms } = gymQuery;
   const { refetch: refetchBoards } = boardQuery;
   const retrySearch = useCallback(() => {
-    if (search.center !== null || search.filter.name?.trim()) void refetchGyms();
-    if (search.center !== null) void refetchBoards();
+    if (search.center !== null || search.filter.name?.trim()) {
+      void refetchGyms();
+    }
+    if (search.center !== null) {
+      void refetchBoards();
+    }
   }, [refetchGyms, refetchBoards, search.center, search.filter.name]);
 
   const gyms = useMemo(
@@ -296,10 +310,15 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
   const boardsByGym = useMemo(() => {
     const boardsIndex = new Map<string, UserBoard[]>();
     for (const board of boards) {
-      if (board.gymUuid == null) continue;
+      if (board.gymUuid == null) {
+        continue;
+      }
       const existing = boardsIndex.get(board.gymUuid);
-      if (existing) existing.push(board);
-      else boardsIndex.set(board.gymUuid, [board]);
+      if (existing) {
+        existing.push(board);
+      } else {
+        boardsIndex.set(board.gymUuid, [board]);
+      }
     }
     return boardsIndex;
   }, [boards]);
@@ -426,7 +445,9 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
       setInputText(text);
       // Editing a selected city must not leave its invisible geographic filter
       // attached to a later gym-name search (native gets town suggestions too).
-      if (searchLabel !== null) leaveSelectedPlace(appliedFilterRef.current);
+      if (searchLabel !== null) {
+        leaveSelectedPlace(appliedFilterRef.current);
+      }
     },
     [searchLabel, leaveSelectedPlace],
   );
@@ -472,7 +493,9 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
   }, []);
 
   useEffect(() => {
-    if (claimTargetGym) claimSheetRef.current?.present();
+    if (claimTargetGym) {
+      claimSheetRef.current?.present();
+    }
   }, [claimTargetGym]);
 
   // "See gym" on an expanded row: the gym's own page, in this screen's stack. It
@@ -523,7 +546,9 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
       const event = gymFinderGymPicked({ surface: FINDER_SURFACE, section: 'map_pin' });
       track(event.name, event.properties);
     }
-    if (isGym) setExpandedGymUuid(id);
+    if (isGym) {
+      setExpandedGymUuid(id);
+    }
     revealRowRef.current(isGym ? `gym:${id}` : `std:${id}`);
   }, []);
 
@@ -560,7 +585,9 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
     // Browsers select cities explicitly through searchPlaces; Enter without a
     // selection is always a gym-name search. Expo's geocoder is native-only.
     const coords = Platform.OS === 'web' ? null : await geocode(text);
-    if (generation !== searchGenerationRef.current) return;
+    if (generation !== searchGenerationRef.current) {
+      return;
+    }
     if (coords) {
       setViewCenter(coords);
       setSearchLabel(text);
@@ -612,8 +639,11 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
   }, []);
 
   const closeScreen = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.dismissTo(boardReturnTo);
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.dismissTo(boardReturnTo);
+    }
   }, [router, boardReturnTo]);
 
   // The map mounts once there is somewhere to look: a fix, a city, or location
@@ -625,12 +655,16 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
   // A map that opened without a fix flies to the climber once one arrives.
   const mapOpenedWithoutFixRef = useRef(false);
   useEffect(() => {
-    if (!showMap || mapMounted) return;
+    if (!showMap || mapMounted) {
+      return;
+    }
     mapOpenedWithoutFixRef.current = center === null;
     setMapMounted(true);
   }, [showMap, mapMounted, center]);
   useEffect(() => {
-    if (!location.coords || !mapOpenedWithoutFixRef.current || viewCenterRef.current !== null) return;
+    if (!location.coords || !mapOpenedWithoutFixRef.current || viewCenterRef.current !== null) {
+      return;
+    }
     mapOpenedWithoutFixRef.current = false;
     moveCameraTo(location.coords);
   }, [location.coords, moveCameraTo]);

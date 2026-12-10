@@ -42,7 +42,9 @@ export function GymSearchField({
   const activePlace = showListbox ? suggestions[activeIndex] : undefined;
   const inlineSuggestions = inline && showSuggestions ? suggestions : NO_PLACES;
   useEffect(() => {
-    if (inline) onSuggestionsChange?.(inlineSuggestions);
+    if (inline) {
+      onSuggestionsChange?.(inlineSuggestions);
+    }
   }, [inline, inlineSuggestions, onSuggestionsChange]);
   const fieldLabel = placeholder ?? t('mobile.gyms.searchPlaceholder');
 
@@ -97,14 +99,17 @@ export function GymSearchField({
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
-        if (activePlace) selectPlace(activePlace);
-        else {
+        if (activePlace) {
+          selectPlace(activePlace);
+        } else {
           setIsOpen(false);
           onSubmit();
         }
       }}
       onBlur={(event) => {
-        if (!inline && !event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+        if (!inline && !event.currentTarget.contains(event.relatedTarget)) {
+          setIsOpen(false);
+        }
       }}
       style={{ width: '100%' }}
     >

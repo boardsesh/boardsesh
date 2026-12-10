@@ -99,7 +99,9 @@ beforeEach(() => {
   fixtures.connectivity.reason = null;
   spies.setOfflineBoardEnabled.mockImplementation(
     (scopeKey: string, enabled: boolean, options?: { trigger?: string }) => {
-      if (enabled) requestDownload(scopeKey, options?.trigger ?? 'unknown');
+      if (enabled) {
+        requestDownload(scopeKey, options?.trigger ?? 'unknown');
+      }
     },
   );
   __resetSyncStatusForTests();

@@ -36,7 +36,9 @@ export function ClimbMenu({
   const select = useCallback(
     (index: number) => {
       const row = rows[index];
-      if (row && !row.disabled) row.run();
+      if (row && !row.disabled) {
+        row.run();
+      }
     },
     [rows],
   );
@@ -45,14 +47,18 @@ export function ClimbMenu({
   // thumbnail on every flip. A hold on it then opens nothing. A row that never
   // had a menu costs no anchor at all.
   const anchoredRef = useRef(false);
-  if (rows.length > 0) anchoredRef.current = true;
+  if (rows.length > 0) {
+    anchoredRef.current = true;
+  }
   const label = accessibilityLabel ?? t('mobile.climbRow.moreActions');
   // A row's hold menu is never remounted on a new target: that would remount
   // the row it wraps (thumbnail, board-art request) on every recycled cell. It
   // takes the key as data and retires only its drawn menu. The ⋯ button holds
   // no row, so a remount is the cheap, certain way to close it.
   if (children) {
-    if (!anchoredRef.current) return children;
+    if (!anchoredRef.current) {
+      return children;
+    }
     return (
       <AppMenu
         actions={rows}
@@ -70,7 +76,9 @@ export function ClimbMenu({
       </AppMenu>
     );
   }
-  if (rows.length === 0) return null;
+  if (rows.length === 0) {
+    return null;
+  }
   return (
     <AppMenu
       key={menuKey}

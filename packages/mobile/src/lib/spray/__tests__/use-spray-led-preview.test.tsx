@@ -47,7 +47,9 @@ beforeEach(() => {
   mocks.detach.mockResolvedValue(undefined);
   mocks.loadDriver.mockResolvedValue({});
   mocks.settings = { enabled: true, controller: { type: 'wled', url: 'http://wall.local' } };
-  for (const mock of [mocks.show, mocks.lightAll, mocks.stop, mocks.close]) mock.mockResolvedValue(true);
+  for (const mock of [mocks.show, mocks.lightAll, mocks.stop, mocks.close]) {
+    mock.mockResolvedValue(true);
+  }
   mocks.isOwner.mockReturnValue(true);
   mocks.create.mockReturnValue({
     show: mocks.show,

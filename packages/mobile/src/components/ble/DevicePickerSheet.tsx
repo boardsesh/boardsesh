@@ -136,10 +136,14 @@ export function DevicePickerSheet({
   const onClosedRef = useRef(onClosed);
   onClosedRef.current = onClosed;
   useEffect(() => {
-    if (!closing) return;
+    if (!closing) {
+      return;
+    }
     let active = true;
     void dismissManagedSheetAndWait(sheetRef.current).then(() => {
-      if (active) onClosedRef.current?.();
+      if (active) {
+        onClosedRef.current?.();
+      }
     });
     return () => {
       active = false;
@@ -158,7 +162,9 @@ export function DevicePickerSheet({
   const filteringTarget = Boolean(targetBoard?.boardUuid) && !showAllBoards;
   const devicesByRssi = useMemo(() => sortByRssi(devices), [devices]);
   const listedDevices = useMemo(() => {
-    if (!filteringTarget || !targetBoard) return devicesByRssi;
+    if (!filteringTarget || !targetBoard) {
+      return devicesByRssi;
+    }
     const groups = groupPickerDevices(devicesByRssi, resolvedBoards, targetBoard);
     return [...groups.target, ...groups.unknown];
   }, [devicesByRssi, filteringTarget, resolvedBoards, targetBoard]);
@@ -298,10 +304,14 @@ export function DevicePickerSheet({
   const targetNotListedShown = visible && targetNotListed;
   const hintsShown = visible && showHints;
   useEffect(() => {
-    if (targetNotListedShown) onSeenRef.current?.('target_not_listed');
+    if (targetNotListedShown) {
+      onSeenRef.current?.('target_not_listed');
+    }
   }, [targetNotListedShown]);
   useEffect(() => {
-    if (hintsShown) onSeenRef.current?.('tips');
+    if (hintsShown) {
+      onSeenRef.current?.('tips');
+    }
   }, [hintsShown]);
 
   // Shared by both bodies below. For a known board: "Search for any board",

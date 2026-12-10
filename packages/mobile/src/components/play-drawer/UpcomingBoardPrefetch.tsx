@@ -79,7 +79,9 @@ export const UpcomingBoardPrefetch = React.memo(function UpcomingBoardPrefetch({
   renderWidth,
   fieldColorOverride,
 }: UpcomingBoardPrefetchProps) {
-  if (renderWidth === undefined) return null;
+  if (renderWidth === undefined) {
+    return null;
+  }
 
   return (
     <>

@@ -18,8 +18,12 @@ export function discoverScopeWidthLabel(
   board: DiscoverScopeBoard | null | undefined,
   t: Translate,
 ): string {
-  if (!board || width === 'all') return t('library.scope.allBoards');
-  if (width === 'brand') return t('library.scope.allBrand', { brand: discoverBrandLabel(board.boardType) });
+  if (!board || width === 'all') {
+    return t('library.scope.allBoards');
+  }
+  if (width === 'brand') {
+    return t('library.scope.allBrand', { brand: discoverBrandLabel(board.boardType) });
+  }
   return discoverLayoutLabel(board.boardType, board.layoutId, board.name);
 }
 
@@ -48,7 +52,9 @@ export function buildDiscoverScopeCapsules(input: DiscoverScopeCapsuleInput, t: 
       // A control that picks what Discover shows, not a filter that is off.
       chevron: true,
       onSelect: (value) => {
-        if (isDiscoverScopeWidth(value)) onChange(value);
+        if (isDiscoverScopeWidth(value)) {
+          onChange(value);
+        }
       },
     },
   ];

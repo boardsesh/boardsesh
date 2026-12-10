@@ -140,7 +140,9 @@ describe('useWorkoutPreview with sent climbs as top-up', () => {
     const { result } = renderPreview(gradeFocus(6, skipping), fetchPool);
     await waitFor(() => expect(result.current.status).toBe('ready'));
     const borrowedRow = result.current.items.find((preview) => preview.borrowedFrom);
-    if (!borrowedRow) throw new Error('expected a row borrowed from grade 19');
+    if (!borrowedRow) {
+      throw new Error('expected a row borrowed from grade 19');
+    }
     fetchPool.mockClear();
 
     await act(async () => {

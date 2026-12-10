@@ -131,7 +131,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function readNumber(record: Record<string, unknown>, keys: string[]): number | undefined {
   for (const key of keys) {
     const value = record[key];
-    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return value;
+    }
   }
   return undefined;
 }
@@ -139,7 +141,9 @@ function readNumber(record: Record<string, unknown>, keys: string[]): number | u
 function readString(record: Record<string, unknown>, keys: string[]): string | undefined {
   for (const key of keys) {
     const value = record[key];
-    if (typeof value === 'string' && value.trim().length > 0) return value;
+    if (typeof value === 'string' && value.trim().length > 0) {
+      return value;
+    }
   }
   return undefined;
 }
@@ -150,7 +154,9 @@ function readAngles(preview: Record<string, unknown>): number[] {
     const numericAngles = angles.filter(
       (angle): angle is number => typeof angle === 'number' && Number.isFinite(angle),
     );
-    if (numericAngles.length > 0) return numericAngles;
+    if (numericAngles.length > 0) {
+      return numericAngles;
+    }
   }
   return [readNumber(preview, ['angle', 'boardAngle']) ?? 40];
 }
@@ -234,7 +240,9 @@ function moonBoardUnresolvedClimbs(result: MoonBoardImportResult): string[] {
 }
 
 function getMoonBoardProgressLabel(t: TFunction<'settings'>, progress: MoonBoardProgress | null): string {
-  if (!progress) return t('aurora.moonboard.csvImport.steps.resolving');
+  if (!progress) {
+    return t('aurora.moonboard.csvImport.steps.resolving');
+  }
   switch (progress.step) {
     case 'ascents':
       return t('aurora.moonboard.csvImport.steps.ascents');
@@ -263,7 +271,9 @@ function requestProviderSync(boardType: AuroraBoardName) {
 }
 
 function getSyncNowErrorMessage(t: TFunction<'settings'>, error: unknown): string {
-  if (isGraphqlRateLimitedError(error)) return t('aurora.mobile.syncNowRateLimited');
+  if (isGraphqlRateLimitedError(error)) {
+    return t('aurora.mobile.syncNowRateLimited');
+  }
   switch (extractGraphqlCode(error)) {
     case 'PROVIDER_SYNC_UNAVAILABLE':
       return t('aurora.mobile.syncNowUnavailable');
@@ -278,17 +288,25 @@ function getSyncNowErrorMessage(t: TFunction<'settings'>, error: unknown): strin
 // climber they picked the wrong one.
 function getAuroraFileErrorMessage(t: TFunction<'settings'>, error: unknown): string {
   // JSON.parse throws a SyntaxError for anything that isn't JSON at all.
-  if (error instanceof SyntaxError) return t('aurora.mobile.importNotJson');
+  if (error instanceof SyntaxError) {
+    return t('aurora.mobile.importNotJson');
+  }
   const errorCode = error instanceof Error ? error.message : '';
-  if (errorCode === 'missing_user' || errorCode === 'invalid_json') return t('aurora.mobile.importMissingUser');
+  if (errorCode === 'missing_user' || errorCode === 'invalid_json') {
+    return t('aurora.mobile.importMissingUser');
+  }
   return t('aurora.import.parseError');
 }
 
 function getMoonBoardFileErrorMessage(t: TFunction<'settings'>, error: unknown): string {
   const errorCode = error instanceof Error ? error.message : '';
-  if (errorCode === 'moonboard_parser_unavailable') return t('aurora.moonboard.csvImport.parserUnavailable');
+  if (errorCode === 'moonboard_parser_unavailable') {
+    return t('aurora.moonboard.csvImport.parserUnavailable');
+  }
   // No row looked like a MoonBoard log header: not an export at all.
-  if (errorCode === 'missing_moonboard_log_header') return t('aurora.moonboard.csvImport.notMoonExport');
+  if (errorCode === 'missing_moonboard_log_header') {
+    return t('aurora.moonboard.csvImport.notMoonExport');
+  }
   return t('aurora.moonboard.csvImport.parseError');
 }
 
@@ -383,7 +401,9 @@ export function BoardAccountsSection() {
   const { mutate: requestSync } = syncNowMutation;
   const handleSyncNow = useCallback(
     (boardType: AuroraBoardName) => {
-      if (syncRequestsInFlight.current.has(boardType)) return;
+      if (syncRequestsInFlight.current.has(boardType)) {
+        return;
+      }
       syncRequestsInFlight.current.add(boardType);
       setSyncRequests(new Set(syncRequestsInFlight.current));
       requestSync(boardType);
@@ -436,7 +456,9 @@ export function BoardAccountsSection() {
         cancelLabel: tCommon('actions.cancel'),
         destructive: true,
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       deleteCredentialMutation.mutate(boardType);
     },
     [confirm, deleteCredentialMutation, t, tCommon],
@@ -444,25 +466,33 @@ export function BoardAccountsSection() {
 
   const selectAuroraFile = useCallback(
     (session: AuroraImportSession) => {
-      if (importSession.current !== session || session.pickerStarted) return;
+      if (importSession.current !== session || session.pickerStarted) {
+        return;
+      }
       session.pickerStarted = true;
       void (async () => {
         let parsingFile = false;
         try {
           const DocumentPicker = await import('expo-document-picker');
-          if (importSession.current !== session) return;
+          if (importSession.current !== session) {
+            return;
+          }
           const document = await DocumentPicker.getDocumentAsync({
             type: getImportPickerTypes('auroraJson', Platform.OS),
             copyToCacheDirectory: true,
           });
-          if (importSession.current !== session) return;
+          if (importSession.current !== session) {
+            return;
+          }
           if (document.canceled) {
             resetImport();
             return;
           }
 
           const asset = document.assets[0];
-          if (!asset) throw new Error('missing_file');
+          if (!asset) {
+            throw new Error('missing_file');
+          }
           if (asset.size != null && asset.size > MAX_IMPORT_SIZE_BYTES) {
             session.canRetry = true;
             setImportFileError(t('aurora.import.tooLarge'));
@@ -472,10 +502,14 @@ export function BoardAccountsSection() {
 
           setImportPhase('preparing');
           const text = await new File(asset.uri).text();
-          if (importSession.current !== session) return;
+          if (importSession.current !== session) {
+            return;
+          }
           parsingFile = true;
           const parsedJson = JSON.parse(text) as unknown;
-          if (!isRecord(parsedJson)) throw new Error('invalid_json');
+          if (!isRecord(parsedJson)) {
+            throw new Error('invalid_json');
+          }
           const parsed = parseAuroraExportJson(parsedJson, session.boardType);
 
           setImportWarning(
@@ -490,7 +524,9 @@ export function BoardAccountsSection() {
           setImportPreview(parsed.preview);
           setImportPhase('preview');
         } catch (error) {
-          if (importSession.current !== session) return;
+          if (importSession.current !== session) {
+            return;
+          }
           session.canRetry = true;
           setImportFileError(parsingFile ? getAuroraFileErrorMessage(t, error) : t('aurora.import.readError'));
           setImportPhase('error');
@@ -502,25 +538,33 @@ export function BoardAccountsSection() {
 
   const handleImportPress = useCallback(
     (boardType: AuroraBoardName) => {
-      if (importSession.current) return;
+      if (importSession.current) {
+        return;
+      }
       const session = { boardType, pickerStarted: false, importStarted: false, canRetry: false };
       importSession.current = session;
       setImportBoard(boardType);
       setImportPhase('selecting');
       // Browsers require the file chooser to start from the user's tap. Native
       // waits for onShow, so Files is presented above an already-visible host.
-      if (Platform.OS === 'web') selectAuroraFile(session);
+      if (Platform.OS === 'web') {
+        selectAuroraFile(session);
+      }
     },
     [selectAuroraFile],
   );
 
   const handleImportShown = useCallback(() => {
-    if (importSession.current) selectAuroraFile(importSession.current);
+    if (importSession.current) {
+      selectAuroraFile(importSession.current);
+    }
   }, [selectAuroraFile]);
 
   const handleImportRetry = useCallback(() => {
     const previousSession = importSession.current;
-    if (!previousSession?.canRetry) return;
+    if (!previousSession?.canRetry) {
+      return;
+    }
     previousSession.canRetry = false;
     const session = {
       boardType: previousSession.boardType,
@@ -538,7 +582,9 @@ export function BoardAccountsSection() {
 
   const handleImportConfirm = useCallback(() => {
     const session = importSession.current;
-    if (!session || session.importStarted || !importBoard || !importData) return;
+    if (!session || session.importStarted || !importBoard || !importData) {
+      return;
+    }
     session.importStarted = true;
 
     setImportPhase('importing');
@@ -549,7 +595,9 @@ export function BoardAccountsSection() {
     void (async () => {
       try {
         await streamAuroraImport(importBoard, importData, (event: ImportProgressEvent) => {
-          if (importSession.current !== session) return;
+          if (importSession.current !== session) {
+            return;
+          }
           if (event.type === 'progress') {
             setImportProgress({
               step: event.step,
@@ -577,9 +625,13 @@ export function BoardAccountsSection() {
           showToast(t('aurora.mobile.importFailed'), 'error');
         });
       } catch {
-        if (importSession.current === session) setImportPhase('error');
+        if (importSession.current === session) {
+          setImportPhase('error');
+        }
       } finally {
-        if (importSession.current === session) setImportData(null);
+        if (importSession.current === session) {
+          setImportData(null);
+        }
       }
     })();
   }, [importBoard, importData, queryClient, showToast, t]);
@@ -612,11 +664,15 @@ export function BoardAccountsSection() {
     boardType: AuroraBoardName;
     variant: BoardAccountCardVariant;
   }>((boardType) => {
-    if (boardType !== 'kilter') return [{ key: boardType, boardType, variant: 'aurora' }];
+    if (boardType !== 'kilter') {
+      return [{ key: boardType, boardType, variant: 'aurora' }];
+    }
     const kilterCards: { key: string; boardType: AuroraBoardName; variant: BoardAccountCardVariant }[] = [
       { key: 'kilter-aurora', boardType: 'kilter', variant: 'kilterAurora' },
     ];
-    if (showKilterNew) kilterCards.push({ key: 'kilter-new', boardType: 'kilter', variant: 'kilterNew' });
+    if (showKilterNew) {
+      kilterCards.push({ key: 'kilter-new', boardType: 'kilter', variant: 'kilterNew' });
+    }
     return kilterCards;
   });
 
@@ -725,7 +781,9 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
   const [importError, setImportError] = useState<string | null>(null);
 
   const resetImport = useCallback(() => {
-    if (importPhase === 'importing') return;
+    if (importPhase === 'importing') {
+      return;
+    }
     setImportPreview(null);
     setImportData(null);
     setImportPhase(null);
@@ -772,10 +830,14 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
           type: getImportPickerTypes('moonBoardCsv', Platform.OS),
           copyToCacheDirectory: true,
         });
-        if (document.canceled) return;
+        if (document.canceled) {
+          return;
+        }
 
         const asset = document.assets[0];
-        if (!asset) return;
+        if (!asset) {
+          return;
+        }
         if (asset.size != null && asset.size > MAX_IMPORT_SIZE_BYTES) {
           showToast(t('aurora.import.tooLarge'), 'error');
           return;
@@ -798,7 +860,9 @@ const MoonBoardAccountCard = memo(function MoonBoardAccountCard() {
   }, [showToast, t]);
 
   const handleImportConfirm = useCallback(() => {
-    if (!importData) return;
+    if (!importData) {
+      return;
+    }
 
     setImportPhase('importing');
     setImportProgress(null);
@@ -1519,7 +1583,9 @@ function ResultLine({ title, summary }: { title: string; summary: string }) {
 function UnresolvedList({ title, names }: { title: string; names: string[] }) {
   const { t } = useTranslation('settings');
   const { systemColors } = useTheme();
-  if (names.length === 0) return null;
+  if (names.length === 0) {
+    return null;
+  }
 
   const shown = names.slice(0, IMPORT_RESULT_LIMIT);
   const remaining = names.length - shown.length;

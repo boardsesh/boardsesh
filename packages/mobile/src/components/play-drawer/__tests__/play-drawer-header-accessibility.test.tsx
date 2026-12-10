@@ -37,7 +37,9 @@ vi.mock('react-native', () => ({
     accessibilityActions,
     onAccessibilityAction,
   }: StandInProps) => {
-    if (testID === 'play-drawer-header-accessibility') recorded.onAccessibilityAction = onAccessibilityAction;
+    if (testID === 'play-drawer-header-accessibility') {
+      recorded.onAccessibilityAction = onAccessibilityAction;
+    }
     return createElement(
       'div',
       {

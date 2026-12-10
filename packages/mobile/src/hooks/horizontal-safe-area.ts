@@ -25,9 +25,13 @@ export type HorizontalSafeAreaInputs = {
  * container must not pad a second time.
  */
 export function resolveHorizontalSafeArea({ insets, appliedByAncestor }: HorizontalSafeAreaInputs): HorizontalSafeArea {
-  if (appliedByAncestor) return NO_HORIZONTAL_SAFE_AREA;
+  if (appliedByAncestor) {
+    return NO_HORIZONTAL_SAFE_AREA;
+  }
   const left = insets.left > 0 ? insets.left : 0;
   const right = insets.right > 0 ? insets.right : 0;
-  if (left === 0 && right === 0) return NO_HORIZONTAL_SAFE_AREA;
+  if (left === 0 && right === 0) {
+    return NO_HORIZONTAL_SAFE_AREA;
+  }
   return { left, right };
 }

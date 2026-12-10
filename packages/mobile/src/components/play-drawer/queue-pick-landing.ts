@@ -45,9 +45,15 @@ export function resolveQueuePickLanding({
   inSharedSession: boolean;
   heldQueueItemUuid: string | null;
 }): QueuePickLanding {
-  if (lightsOnPick) return 'commit';
-  if (!current || !isCommittedHeadClimb(picked.climb.uuid, current.climb.uuid)) return 'preview';
-  if (picked.uuid === current.uuid || inSharedSession || heldQueueItemUuid === current.uuid) return 'reopen';
+  if (lightsOnPick) {
+    return 'commit';
+  }
+  if (!current || !isCommittedHeadClimb(picked.climb.uuid, current.climb.uuid)) {
+    return 'preview';
+  }
+  if (picked.uuid === current.uuid || inSharedSession || heldQueueItemUuid === current.uuid) {
+    return 'reopen';
+  }
   return 'commit';
 }
 

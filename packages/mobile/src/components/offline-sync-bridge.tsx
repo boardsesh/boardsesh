@@ -153,7 +153,9 @@ export function OfflineSyncBridge() {
   // reported too. No ids.
   const reportedHolds = useRef(new Set<string>());
   const reportHoldOnce = useCallback((reason: OwnerClaimHold, cause?: unknown) => {
-    if (reportedHolds.current.has(reason)) return;
+    if (reportedHolds.current.has(reason)) {
+      return;
+    }
     reportedHolds.current.add(reason);
     for (const request of getDownloadRequests()) {
       transitionDownload(request, 'deferred', { reason: `owner-${reason}` });
@@ -167,7 +169,9 @@ export function OfflineSyncBridge() {
     // Ordinary offline reads can cache an empty fallback before initialization,
     // or personal results before the owner stamp. Remember recovery across auth
     // delays and canceled preparations, without refreshing normal ready launches.
-    if (!schemaReady || previousDatabase.current !== db) catalogueRecoveryPending.current = true;
+    if (!schemaReady || previousDatabase.current !== db) {
+      catalogueRecoveryPending.current = true;
+    }
     previousDatabase.current = db;
     if (!isAuthenticated) {
       // A claim belongs to one sign-in: the next one proves itself again.
@@ -176,7 +180,9 @@ export function OfflineSyncBridge() {
       reportedHolds.current.clear();
       return;
     }
-    if (!schemaReady || !launchWritesReady) return;
+    if (!schemaReady || !launchWritesReady) {
+      return;
+    }
     let cancelled = false;
     // This attempt answers any retry an earlier one asked for, whatever started
     // it: a claim that re-runs on a replacement connection (#5410) and succeeds,
@@ -188,16 +194,24 @@ export function OfflineSyncBridge() {
       let step: 'claim' | 'wipe' = 'claim';
       try {
         const account = await readSignedInAccount();
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         if (account.status === 'no-user-id') {
           reportHoldOnce('no-user-id');
           return;
         }
-        if (account.status === 'unsettled') throw new Error('The signed-in credentials could not be read yet');
+        if (account.status === 'unsettled') {
+          throw new Error('The signed-in credentials could not be read yet');
+        }
         localUserId = account.userId;
         const ownership = await assertLocalUserDataOwner(db, localUserId);
-        if (cancelled) return;
-        if (ownership !== 'ok') catalogueRecoveryPending.current = true;
+        if (cancelled) {
+          return;
+        }
+        if (ownership !== 'ok') {
+          catalogueRecoveryPending.current = true;
+        }
         // Only `mismatch` wipes. `unstamped` (nobody has claimed the database)
         // and `ok` go straight to the stamp, on the `claim` path.
         step = ownership === 'mismatch' ? 'wipe' : 'claim';
@@ -209,11 +223,17 @@ export function OfflineSyncBridge() {
           // (#6824). The wipe still bumps the global purge epoch first, as every
           // global wipe does.
           await wipePreviousAccountLocalData(db);
-          if (cancelled) return;
+          if (cancelled) {
+            return;
+          }
         }
         step = 'claim';
-        if (ownership !== 'ok') await stampLocalUserId(db, localUserId);
-        if (cancelled) return;
+        if (ownership !== 'ok') {
+          await stampLocalUserId(db, localUserId);
+        }
+        if (cancelled) {
+          return;
+        }
         // Owner recovery resets the ledger along with the old selection. Bind
         // the verified account again before its scheduler can create requests.
         setDownloadLifecycleOwner(localUserId);
@@ -221,7 +241,9 @@ export function OfflineSyncBridge() {
         // launch passes below.
         setOwnerClaim({ db });
       } catch (error) {
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         if (__DEV__) {
           console.warn('[OfflineSyncBridge] failed to claim local user data:', error);
         }
@@ -240,7 +262,9 @@ export function OfflineSyncBridge() {
           // Cancel even an initial fetch with no cached data: invalidation alone
           // would reuse its promise and accept results captured before stamping.
           await queryClient.cancelQueries({ predicate: isCatalogueQuery });
-          if (cancelled) return;
+          if (cancelled) {
+            return;
+          }
           void queryClient.invalidateQueries({ predicate: isCatalogueQuery });
           catalogueRecoveryPending.current = false;
         }
@@ -248,7 +272,9 @@ export function OfflineSyncBridge() {
         // Load again after the owner stamp, even when that query is still fresh,
         // so an empty follow list also gets its complete offline snapshot.
         await queryClient.cancelQueries({ queryKey: ['followedAuthors', localUserId], exact: true });
-        if (cancelled) return;
+        if (cancelled) {
+          return;
+        }
         const authors = await loadFollowedAuthors(localUserId);
         if (!cancelled) {
           queryClient.setQueryData(['followedAuthors', localUserId], authors);
@@ -273,19 +299,27 @@ export function OfflineSyncBridge() {
   // connection returns, which is when a locked database or a keychain that was
   // unavailable is likely to have recovered.
   useEffect(() => {
-    if (!isAuthenticated) return undefined;
+    if (!isAuthenticated) {
+      return undefined;
+    }
     const retryClaim = () => {
       const retry = claimRetry.current;
-      if (!retry.pending || retry.left <= 0) return;
+      if (!retry.pending || retry.left <= 0) {
+        return;
+      }
       retry.pending = false;
       retry.left -= 1;
       setClaimAttempt((attempt) => attempt + 1);
     };
     const appStateSubscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') retryClaim();
+      if (state === 'active') {
+        retryClaim();
+      }
     });
     const unsubscribeOnline = onlineManager.subscribe((online) => {
-      if (online) retryClaim();
+      if (online) {
+        retryClaim();
+      }
     });
     return () => {
       appStateSubscription.remove();
@@ -308,7 +342,9 @@ export function OfflineSyncBridge() {
   // sign-out already reported and cleared. Self-limiting across re-runs: it
   // clears the markers it reports, so a second pass finds nothing.
   useEffect(() => {
-    if (!isAuthenticated || !schemaReady || !launchWritesReady || !ownerClaimed) return;
+    if (!isAuthenticated || !schemaReady || !launchWritesReady || !ownerClaimed) {
+      return;
+    }
     void sweepDelistedDownloadTerminals(db);
   }, [db, isAuthenticated, schemaReady, launchWritesReady, ownerClaimed]);
 
@@ -327,14 +363,18 @@ export function OfflineSyncBridge() {
   // no backlog rather than the backlog it could not read. And for the owner
   // claim: before it, the backlog may be the previous account's (#6824).
   useEffect(() => {
-    if (!isAuthenticated || !schemaReady || !launchWritesReady || !ownerClaimed) return;
+    if (!isAuthenticated || !schemaReady || !launchWritesReady || !ownerClaimed) {
+      return;
+    }
     void recoverAndReportOutboxOnce(db);
   }, [db, isAuthenticated, schemaReady, launchWritesReady, ownerClaimed]);
 
   // Receipt upload has its own lifecycle: a failed mutation must not prevent
   // the denominator or a later local reconciliation from reaching the backend.
   useEffect(() => {
-    if (!isAuthenticated || !schemaReady || !launchWritesReady || !ownerClaimed) return;
+    if (!isAuthenticated || !schemaReady || !launchWritesReady || !ownerClaimed) {
+      return;
+    }
     return startOfflineWriteDeliveryPublisher(db);
   }, [db, isAuthenticated, schemaReady, launchWritesReady, ownerClaimed]);
 
@@ -342,19 +382,27 @@ export function OfflineSyncBridge() {
   // teardown, so React calls it on unmount / dependency change — including the
   // isAuthenticated flip on sign-out, which stops the scheduler.
   useEffect(() => {
-    if (!isAuthenticated) return undefined;
+    if (!isAuthenticated) {
+      return undefined;
+    }
     // Both branches below WRITE to the database — the scheduler pulls catalog rows
     // and the leftover drain flushes queued mutations — so both wait for a stamped
     // schema. Readiness usually lands before the first commit; when a contended
     // launch makes it late, this effect re-runs on the flip and starts then.
-    if (!schemaReady) return undefined;
+    if (!schemaReady) {
+      return undefined;
+    }
     // And for the launch to settle: see `launchWritesReady` above.
-    if (!launchWritesReady) return undefined;
+    if (!launchWritesReady) {
+      return undefined;
+    }
     // And for this account to own the database (#6824). Every cycle drains the
     // outbox first, and before the claim that outbox can hold the previous
     // account's writes. A write this account queued meanwhile was declined by
     // the drainer untouched, and this first cycle sends it.
-    if (!ownerClaimed) return undefined;
+    if (!ownerClaimed) {
+      return undefined;
+    }
     try {
       const getEnabledBoards = () => getSetting('syncEnabledBoards');
       const drainQueue = () => drainMutationQueue(db, queryClient, graphqlFetch);

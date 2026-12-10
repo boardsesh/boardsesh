@@ -5,7 +5,9 @@ import { FollowedAuthorsUnavailableError } from '../../lib/followed-authors-erro
 export type AuthorSnapshot = { authors: FollowedAuthors; incompleteUserIds: string[]; complete?: boolean };
 
 export async function readAuthorSnapshot(db: SqlExecutor, userId: string): Promise<AuthorSnapshot | null> {
-  if ((await assertLocalUserDataOwner(db, userId)) !== 'ok') return null;
+  if ((await assertLocalUserDataOwner(db, userId)) !== 'ok') {
+    return null;
+  }
   const row = await db.getFirstAsync<{ snapshot: string }>(
     'SELECT snapshot FROM followed_author_snapshots WHERE user_id = ?',
     [userId],
@@ -32,8 +34,9 @@ export async function followedAuthorsLocalCondition(db: OfflineDatabase): Promis
   const { readLocalUserId } = await import('../../lib/local-user-id');
   const userId = await readLocalUserId();
   const snapshot = userId ? await readAuthorSnapshot(db, userId) : null;
-  if (!snapshot || snapshot.complete === false || snapshot.incompleteUserIds.length > 0)
+  if (!snapshot || snapshot.complete === false || snapshot.incompleteUserIds.length > 0) {
     throw new FollowedAuthorsUnavailableError();
+  }
   return {
     sql: `(c.setter_username IN (SELECT value FROM json_each(?)) OR EXISTS (
       SELECT 1 FROM json_each(?) author
@@ -58,8 +61,9 @@ export function updateAuthorSnapshot(
   const incomplete = new Set(snapshot.incompleteUserIds);
   let complete = snapshot.complete;
   if (kind === 'setter') {
-    if (follow) setterUsernames.add(identifier);
-    else {
+    if (follow) {
+      setterUsernames.add(identifier);
+    } else {
       setterUsernames.delete(identifier);
       // unfollowSetter also removes the linked Boardsesh user follow. Mirror
       // that side effect so native climbs and their other board accounts stop

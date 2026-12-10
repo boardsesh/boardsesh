@@ -43,7 +43,9 @@ export function useCrewRestConfig(): CrewRestConfig | null {
 /** What the timer's controls show on a crew clock: this phone's unanswered edit, else the crew's config. */
 const getCrewControlsConfig = (): CrewRestConfig | null => {
   const { crew, crewPacingDraft } = getRestTimerState();
-  if (crew?.config == null) return null;
+  if (crew?.config == null) {
+    return null;
+  }
   return crewPacingDraft ?? crew.config;
 };
 
@@ -66,7 +68,9 @@ export type CrewRestStatus = 'none' | 'shared' | 'unsupported';
 
 const getCrewStatus = (): CrewRestStatus => {
   const { crew } = getRestTimerState();
-  if (crew === null) return 'none';
+  if (crew === null) {
+    return 'none';
+  }
   return crew.config === null ? 'unsupported' : 'shared';
 };
 

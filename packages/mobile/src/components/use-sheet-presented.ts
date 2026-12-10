@@ -13,10 +13,14 @@ export function useSheetPresented(
   callbackRef.current = onPresented;
   const enabled = onPresented !== undefined;
   useEffect(() => {
-    if (!isOpen || !contentLaidOut || !enabled) return;
+    if (!isOpen || !contentLaidOut || !enabled) {
+      return;
+    }
     let active = true;
     void waitForPresentation().then((result) => {
-      if (active && result.status === 'presented') callbackRef.current?.();
+      if (active && result.status === 'presented') {
+        callbackRef.current?.();
+      }
     });
     return () => {
       active = false;

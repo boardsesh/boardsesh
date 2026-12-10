@@ -84,7 +84,9 @@ vi.mock('../QueueSheetView', () => ({
   QueueSheetView: ({ children }: { children: ReactNode }) => {
     useEffect(() => {
       portal.children = children;
-      for (const listener of portal.listeners) listener();
+      for (const listener of portal.listeners) {
+        listener();
+      }
     }, [children]);
     return null;
   },

@@ -73,7 +73,9 @@ export function usePlaylistQuickPlay(playlist: QuickPlayPlaylist | null): Playli
       board: { boardName: string; layoutId: number; sizeId: number; setIds: string; angle: number };
       signal: AbortSignal;
     }): Promise<PlaylistActivationPage> => {
-      if (!playlistUuid) return { climbs: [], hasMore: false };
+      if (!playlistUuid) {
+        return { climbs: [], hasMore: false };
+      }
       const input: GetPlaylistClimbsInput = {
         playlistId: playlistUuid,
         boardName: board.boardName,
@@ -118,7 +120,9 @@ export function usePlaylistQuickPlay(playlist: QuickPlayPlaylist | null): Playli
   // Starts once the loaded page is what the activation hook holds, so the
   // track it builds is the playlist and not an empty list.
   useEffect(() => {
-    if (!startClimb || loadedClimbs[0] !== startClimb) return;
+    if (!startClimb || loadedClimbs[0] !== startClimb) {
+      return;
+    }
     setStartClimb(null);
     void activate(startClimb);
   }, [activate, loadedClimbs, startClimb]);
@@ -137,7 +141,9 @@ export function usePlaylistQuickPlay(playlist: QuickPlayPlaylist | null): Playli
   const play = useCallback(() => {
     // The ref, not `pending`: two taps inside one frame both see the old state
     // and would each fetch the first page.
-    if (!playlistUuid || !activeBoard || abortRef.current) return;
+    if (!playlistUuid || !activeBoard || abortRef.current) {
+      return;
+    }
     const controller = new AbortController();
     abortRef.current = controller;
     setPending(true);
@@ -154,7 +160,9 @@ export function usePlaylistQuickPlay(playlist: QuickPlayPlaylist | null): Playli
       signal: controller.signal,
     })
       .then(({ climbs }) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         if (climbs.length === 0) {
           // Nothing on this board's size or sets: the playlist screen says why.
           router.push(`/(tabs)/discover/${playlistUuid}`);
@@ -164,7 +172,9 @@ export function usePlaylistQuickPlay(playlist: QuickPlayPlaylist | null): Playli
         setStartClimb(climbs[0]);
       })
       .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted) {
+          return;
+        }
         reportHandledError(error, { tags: { source: 'playlist', op: 'quick-play' } });
         showToast(t('library.hero.playFailed'), 'error');
       })

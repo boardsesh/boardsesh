@@ -348,6 +348,8 @@ describe('BOARD_CARD_MENU_SYSTEM_ICONS', () => {
       'unfollow',
       'delete',
     ];
-    for (const action of actions) expect(BOARD_CARD_MENU_SYSTEM_ICONS[action]).toMatch(/\S/);
+    for (const action of actions) {
+      expect(BOARD_CARD_MENU_SYSTEM_ICONS[action]).toMatch(/\S/);
+    }
   });
 });

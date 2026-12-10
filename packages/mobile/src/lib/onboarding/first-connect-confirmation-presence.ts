@@ -25,9 +25,13 @@ function subscribe(listener: () => void): () => void {
 
 /** From the moment the host sees the connect it will confirm until the dialog is closed. */
 export function setFirstConnectConfirmationShowing(on: boolean): void {
-  if (showing === on) return;
+  if (showing === on) {
+    return;
+  }
   showing = on;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function isFirstConnectConfirmationShowing(): boolean {

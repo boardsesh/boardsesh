@@ -20,7 +20,9 @@ import { boardIsOwnedBy } from './manage-items';
  * follow.
  */
 export function sortViewerOwnedFirst(boards: readonly UserBoard[], currentUserId: string | undefined): UserBoard[] {
-  if (currentUserId === undefined) return [...boards];
+  if (currentUserId === undefined) {
+    return [...boards];
+  }
   const owned: UserBoard[] = [];
   const followed: UserBoard[] = [];
   for (const board of boards) {

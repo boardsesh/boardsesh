@@ -27,46 +27,64 @@ let midnightTimer: ReturnType<typeof setTimeout> | null = null;
 const MIDNIGHT_SLACK_MS = 1000;
 
 function getToday(): Date {
-  if (!today) today = startOfLocalDay(nowDate());
+  if (!today) {
+    today = startOfLocalDay(nowDate());
+  }
   return today;
 }
 
 /** Re-reads the clock; notifies readers only when the calendar day has changed. */
 export function refreshToday(): void {
   const next = startOfLocalDay(nowDate());
-  if (today && next.getTime() === today.getTime()) return;
+  if (today && next.getTime() === today.getTime()) {
+    return;
+  }
   today = next;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function handleAppStateChange(status: AppStateStatus): void {
-  if (status === 'active') refreshToday();
+  if (status === 'active') {
+    refreshToday();
+  }
 }
 
 /** One timer to the next local midnight while readers are mounted; it re-arms itself. */
 function scheduleMidnightRefresh(): void {
-  if (midnightTimer) clearTimeout(midnightTimer);
+  if (midnightTimer) {
+    clearTimeout(midnightTimer);
+  }
   const now = nowDate();
   const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   midnightTimer = setTimeout(
     () => {
       midnightTimer = null;
       refreshToday();
-      if (listeners.size > 0) scheduleMidnightRefresh();
+      if (listeners.size > 0) {
+        scheduleMidnightRefresh();
+      }
     },
     nextMidnight.getTime() - now.getTime() + MIDNIGHT_SLACK_MS,
   );
 }
 
 function stopMidnightRefresh(): void {
-  if (midnightTimer) clearTimeout(midnightTimer);
+  if (midnightTimer) {
+    clearTimeout(midnightTimer);
+  }
   midnightTimer = null;
 }
 
 function subscribe(onStoreChange: () => void): () => void {
   listeners.add(onStoreChange);
-  if (!appStateSubscription) appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
-  if (!midnightTimer) scheduleMidnightRefresh();
+  if (!appStateSubscription) {
+    appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
+  }
+  if (!midnightTimer) {
+    scheduleMidnightRefresh();
+  }
   // A reader mounting after midnight must not inherit yesterday from the module.
   refreshToday();
   return () => {

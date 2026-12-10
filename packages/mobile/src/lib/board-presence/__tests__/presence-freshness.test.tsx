@@ -84,7 +84,9 @@ describe('usePresenceFresh (frozen clock)', () => {
     const { result } = renderHook(() => usePresenceFresh(new Date(LIT_AT).toISOString()));
     vi.setSystemTime(minutes(61));
     act(() => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
     expect(result.current).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
@@ -96,7 +98,9 @@ describe('usePresenceFresh (frozen clock)', () => {
     const { unmount } = renderHook(() => usePresenceFresh(new Date(LIT_AT).toISOString()));
     vi.setSystemTime(minutes(59));
     act(() => {
-      for (const listener of appState.listeners) listener('active');
+      for (const listener of appState.listeners) {
+        listener('active');
+      }
     });
     expect(vi.getTimerCount()).toBe(1);
     unmount();

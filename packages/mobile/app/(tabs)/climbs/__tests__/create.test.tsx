@@ -403,7 +403,9 @@ describe('CreateClimbRoute invalid board inputs', () => {
   it.each(['woods', 'spray'])('accepts empty hold sets for %s', (boardName) => {
     // A spray wall must have said whether it is archived first; one that did
     // not load at all is not.
-    if (boardName === 'spray') settleSprayWallDiscoveryMiss(1);
+    if (boardName === 'spray') {
+      settleSprayWallDiscoveryMiss(1);
+    }
     routeParams.current = { boardName, layoutId: '1', sizeId: '1', setIds: '', angle: '40' };
     render(<CreateClimbRoute />);
     expect(editorBoard.latest).toMatchObject({ boardName, setIds: '' });

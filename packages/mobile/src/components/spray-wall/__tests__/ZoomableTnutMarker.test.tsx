@@ -207,7 +207,9 @@ function cornerHandles() {
 }
 function pinchTo(scale: number) {
   const pinch = runtime.gestures.find((gesture) => gesture.kind === 'pinch');
-  if (!pinch) throw new Error('No pinch');
+  if (!pinch) {
+    throw new Error('No pinch');
+  }
   fire(pinch, 'onStart');
   fire(pinch, 'onUpdate', { scale });
   fire(pinch, 'onFinalize');

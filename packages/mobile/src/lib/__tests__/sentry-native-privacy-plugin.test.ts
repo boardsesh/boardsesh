@@ -95,7 +95,9 @@ describe('supported native Sentry startup', () => {
     const androidTemplate = templates.get('package/android/app/src/main/java/com/helloworld/MainApplication.kt');
     expect(iosTemplate).toBeDefined();
     expect(androidTemplate).toBeDefined();
-    if (!iosTemplate || !androidTemplate) throw new Error('Expo native templates were not found');
+    if (!iosTemplate || !androidTemplate) {
+      throw new Error('Expo native templates were not found');
+    }
     const ios = plugin.applySwiftSentryPrivacy(iosTemplate, { dsn });
     const android = plugin.applyKotlinSentryPrivacy(androidTemplate, { dsn });
     expect(ios.indexOf('RNSentryStart.start(options: options)')).toBeLessThan(ios.indexOf('ExpoReactNativeFactory('));

@@ -44,7 +44,9 @@ export const ClimbedAtField = React.memo(function ClimbedAtField({
           ? applyDatePart(value, picked, { clampToPresent: false })
           : applyTimePart(value, picked, { clampToPresent: false });
       const clamped = clampToNow(requested);
-      if (clamped.getTime() !== requested.getTime()) onFutureAdjusted?.();
+      if (clamped.getTime() !== requested.getTime()) {
+        onFutureAdjusted?.();
+      }
       onChange(clamped);
     },
     [mode, value, onChange, onFutureAdjusted],
@@ -52,7 +54,9 @@ export const ClimbedAtField = React.memo(function ClimbedAtField({
 
   const handleIosChange = useCallback(
     (_event: DateTimePickerEvent, picked?: Date) => {
-      if (!picked) return;
+      if (!picked) {
+        return;
+      }
       commitPicked(picked);
     },
     [commitPicked],

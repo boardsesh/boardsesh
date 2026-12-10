@@ -82,13 +82,17 @@ export function useMiniPlayerButtonControls() {
   const onMove = useCallback(
     (buttonId: MiniPlayerButtonId, direction: SectionMoveDirection) => {
       const steps = miniPlayerMoveSteps(buttons, buttonId, direction, isTablet);
-      for (let step = 0; step < steps; step += 1) move(buttonId, direction);
+      for (let step = 0; step < steps; step += 1) {
+        move(buttonId, direction);
+      }
     },
     [move, buttons, isTablet],
   );
   const canRestoreDefaults = !isDefault;
   const handleRestoreDefaults = useCallback(() => {
-    if (!canRestoreDefaults) return;
+    if (!canRestoreDefaults) {
+      return;
+    }
     hapticSelection();
     restoreDefaults();
   }, [canRestoreDefaults, restoreDefaults]);

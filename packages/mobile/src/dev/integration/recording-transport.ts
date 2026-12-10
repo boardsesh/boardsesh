@@ -8,5 +8,7 @@ const recordingTransport: BluetoothTransportRuntime = {
   widgetCommandDelivery: 'javascript',
 };
 export function prepareRecordingTransport(): void {
-  if (process.env.EXPO_PUBLIC_SCREENSHOT_FAKE_BLE === '1') installBluetoothTransport(recordingTransport);
+  if (process.env.EXPO_PUBLIC_SCREENSHOT_FAKE_BLE === '1') {
+    installBluetoothTransport(recordingTransport);
+  }
 }

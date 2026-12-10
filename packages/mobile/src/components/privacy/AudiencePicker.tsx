@@ -56,7 +56,9 @@ export function AudiencePicker<TAudience extends PrivacyResourceAudience>({
   };
   const chooseAudience = async (next: TAudience) => {
     const confirmation = audienceConfirmation({ next, current: audience, confirmPublic, reconfirmPublic, resource, t });
-    if (confirmation && !(await confirm(confirmation))) return;
+    if (confirmation && !(await confirm(confirmation))) {
+      return;
+    }
     onChange(next);
     setExpanded(false);
   };

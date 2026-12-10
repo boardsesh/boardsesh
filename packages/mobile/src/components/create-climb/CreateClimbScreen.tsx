@@ -166,7 +166,9 @@ export function CreateClimbScreen({
   const toggleHeatmap = useCallback(() => {
     // Switching heat on with the eraser in hand would show nothing at all: pick
     // up the Hand brush, whose heat is the most useful default.
-    if (!heatmapActive && selectedBrush === 'OFF') setSelectedBrush('HAND');
+    if (!heatmapActive && selectedBrush === 'OFF') {
+      setSelectedBrush('HAND');
+    }
     // Functional, so two taps before a re-render still land as on → off.
     setHeatmapActive((active) => !active);
   }, [heatmapActive, selectedBrush, setSelectedBrush]);
@@ -218,8 +220,11 @@ export function CreateClimbScreen({
   // the editor is still up shows nothing.
   const { notifyDraftKeptOnDismiss } = controller;
   const handleClose = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)/climbs');
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)/climbs');
+    }
     notifyDraftKeptOnDismiss();
   }, [router, notifyDraftKeptOnDismiss]);
 
@@ -251,21 +256,30 @@ export function CreateClimbScreen({
       openingHoldEditorRef.current ||
       controller.saveState === 'saving' ||
       controller.pendingNewClimb
-    )
+    ) {
       return;
+    }
     openingHoldEditorRef.current = true;
     setOpeningHoldEditor(true);
     setHoldEditorOpenFailed(false);
     try {
       await persistWorkingDraft();
-      if (!editorMountedRef.current || !focusedRef.current) return;
-      if (editableSprayWallUuidFor(board.boardName, board.layoutId) !== editableWallUuid) return;
+      if (!editorMountedRef.current || !focusedRef.current) {
+        return;
+      }
+      if (editableSprayWallUuidFor(board.boardName, board.layoutId) !== editableWallUuid) {
+        return;
+      }
       router.push(sprayHoldEditorHref(editableWallUuid, 'climb-editor'));
     } catch {
-      if (editorMountedRef.current) setHoldEditorOpenFailed(true);
+      if (editorMountedRef.current) {
+        setHoldEditorOpenFailed(true);
+      }
     } finally {
       openingHoldEditorRef.current = false;
-      if (editorMountedRef.current) setOpeningHoldEditor(false);
+      if (editorMountedRef.current) {
+        setOpeningHoldEditor(false);
+      }
     }
   }, [
     editableWallUuid,
@@ -277,7 +291,9 @@ export function CreateClimbScreen({
     router,
   ]);
   useEffect(() => {
-    if (!isFocused) return undefined;
+    if (!isFocused) {
+      return undefined;
+    }
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       // The hold-role sheet is a native dialog that takes back itself, so this
       // should never run while it is up. If it does, back closes the sheet,
@@ -296,7 +312,9 @@ export function CreateClimbScreen({
     const revision = ++holdAnchorRevision.current;
     if (anchor && editorRootRef.current) {
       editorRootRef.current.measureInWindow((rootX, rootY) => {
-        if (revision !== holdAnchorRevision.current) return;
+        if (revision !== holdAnchorRevision.current) {
+          return;
+        }
         setHoldPopoverPoint({ x: anchor.x - rootX, y: anchor.y - rootY });
         setLongPressHoldId(holdId);
       });

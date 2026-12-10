@@ -101,12 +101,24 @@ function present(value: string | null | undefined): boolean {
 }
 
 export function gymViewerRole(gym: GymPageGym, viewer: GymPageViewer): GymViewerRole {
-  if (!viewer.isAuthenticated) return 'signed_out';
-  if (viewer.userId !== undefined && gym.ownerId === viewer.userId) return 'owner';
-  if (gym.myRole === 'admin') return 'admin';
-  if (gym.myRole === 'editor') return 'editor';
-  if (gym.canEdit) return 'moderator';
-  if (gym.myRole === 'member') return 'member';
+  if (!viewer.isAuthenticated) {
+    return 'signed_out';
+  }
+  if (viewer.userId !== undefined && gym.ownerId === viewer.userId) {
+    return 'owner';
+  }
+  if (gym.myRole === 'admin') {
+    return 'admin';
+  }
+  if (gym.myRole === 'editor') {
+    return 'editor';
+  }
+  if (gym.canEdit) {
+    return 'moderator';
+  }
+  if (gym.myRole === 'member') {
+    return 'member';
+  }
   return 'climber';
 }
 
@@ -151,16 +163,28 @@ function claimCardFor(
   pendingClaim: MyGymClaim | null,
   claimDenied: boolean,
 ): GymClaimCard {
-  if (staffRole !== null || viewerRole === 'moderator') return 'hidden';
-  if (!gym.isPublic) return 'hidden';
+  if (staffRole !== null || viewerRole === 'moderator') {
+    return 'hidden';
+  }
+  if (!gym.isPublic) {
+    return 'hidden';
+  }
   // The denial notice is the claimant's own: it means nothing signed out.
   if (viewerRole !== 'signed_out') {
     // A claim filed since the denial is the newer fact.
-    if (pendingClaim !== null) return gym.listingState === 'RUN_BY_GYM' ? 'hidden' : 'pending';
-    if (claimDenied) return gym.canClaim && gym.listingState !== 'RUN_BY_GYM' ? 'denied' : 'deniedClosed';
+    if (pendingClaim !== null) {
+      return gym.listingState === 'RUN_BY_GYM' ? 'hidden' : 'pending';
+    }
+    if (claimDenied) {
+      return gym.canClaim && gym.listingState !== 'RUN_BY_GYM' ? 'denied' : 'deniedClosed';
+    }
   }
-  if (gym.listingState === 'RUN_BY_GYM') return 'hidden';
-  if (viewerRole === 'signed_out') return 'signIn';
+  if (gym.listingState === 'RUN_BY_GYM') {
+    return 'hidden';
+  }
+  if (viewerRole === 'signed_out') {
+    return 'signIn';
+  }
   return gym.canClaim ? 'claim' : 'hidden';
 }
 
@@ -171,7 +195,9 @@ function claimCardFor(
  * the TV have no done state the app can read.
  */
 function startHereFor(gym: GymPageGym, staffRole: GymStaffRole | null): readonly GymStartRow[] {
-  if (staffRole === null || present(gym.hours)) return [];
+  if (staffRole === null || present(gym.hours)) {
+    return [];
+  }
   return gym.canEdit ? ['boards', 'hours', 'tv'] : ['boards', 'tv'];
 }
 
@@ -186,10 +212,18 @@ function staffToolsFor(gym: GymPageGym): readonly GymStaffTool[] {
 
 function infoFor(gym: GymPageGym): readonly GymInfoRow[] {
   const rows: GymInfoRow[] = [];
-  if (present(gym.hours)) rows.push('hours');
-  if (present(gym.website)) rows.push('website');
-  if (present(gym.contactPhone)) rows.push('phone');
-  if (present(gym.contactEmail)) rows.push('email');
+  if (present(gym.hours)) {
+    rows.push('hours');
+  }
+  if (present(gym.website)) {
+    rows.push('website');
+  }
+  if (present(gym.contactPhone)) {
+    rows.push('phone');
+  }
+  if (present(gym.contactEmail)) {
+    rows.push('email');
+  }
   return rows;
 }
 
@@ -231,8 +265,12 @@ export function deriveGymPageViewModel(
 export type GroupedCellPosition = 'only' | 'first' | 'middle' | 'last';
 
 export function groupedCellPosition(index: number, count: number): GroupedCellPosition {
-  if (count <= 1) return 'only';
-  if (index === 0) return 'first';
+  if (count <= 1) {
+    return 'only';
+  }
+  if (index === 0) {
+    return 'first';
+  }
   return index === count - 1 ? 'last' : 'middle';
 }
 
@@ -288,8 +326,12 @@ export function buildGymPageItems<Board extends { key: string }>({
   const items: GymPageItem<Board>[] = [{ kind: 'top', key: 'top' }];
   const claimItem: GymPageItem<Board> | null =
     model.claimCard === 'hidden' ? null : { kind: 'claim', key: 'claim', card: model.claimCard };
-  if (claimItem && claimCardLeads(model.claimCard)) items.push(claimItem);
-  if (model.startHere.length > 0) items.push({ kind: 'start', key: 'start', rows: model.startHere });
+  if (claimItem && claimCardLeads(model.claimCard)) {
+    items.push(claimItem);
+  }
+  if (model.startHere.length > 0) {
+    items.push({ kind: 'start', key: 'start', rows: model.startHere });
+  }
 
   const showRows = boards.length > 0;
   items.push({
@@ -315,10 +357,18 @@ export function buildGymPageItems<Board extends { key: string }>({
     items.push({ kind: 'boardsEmpty', key: 'boardsEmpty' });
   }
 
-  if (model.staffTools.length > 0) items.push({ kind: 'staff', key: 'staff', tools: model.staffTools });
-  if (model.info.length > 0) items.push({ kind: 'info', key: 'info', rows: model.info });
-  if (claimItem && !claimCardLeads(model.claimCard)) items.push(claimItem);
-  if (canReport) items.push({ kind: 'report', key: 'report' });
+  if (model.staffTools.length > 0) {
+    items.push({ kind: 'staff', key: 'staff', tools: model.staffTools });
+  }
+  if (model.info.length > 0) {
+    items.push({ kind: 'info', key: 'info', rows: model.info });
+  }
+  if (claimItem && !claimCardLeads(model.claimCard)) {
+    items.push(claimItem);
+  }
+  if (canReport) {
+    items.push({ kind: 'report', key: 'report' });
+  }
   return items;
 }
 
@@ -329,9 +379,13 @@ export function boardsHeaderIndex<Board>(items: readonly GymPageItem<Board>[]): 
 
 /** Whether the page should ask for the viewer's own pending claim: only where a claim card could show. */
 export function shouldLoadPendingClaim(gym: GymPageGym, viewer: GymPageViewer): boolean {
-  if (!viewer.isAuthenticated) return false;
+  if (!viewer.isAuthenticated) {
+    return false;
+  }
   const role = gymViewerRole(gym, viewer);
-  if (staffRoleOf(role) !== null || role === 'moderator') return false;
+  if (staffRoleOf(role) !== null || role === 'moderator') {
+    return false;
+  }
   return gym.listingState !== 'RUN_BY_GYM' && gym.isPublic;
 }
 
@@ -348,9 +402,13 @@ const WEB_ADDRESS = /^https?:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?([/?#][^\s]*)?$
  * Native's `URL` leaves several getters unimplemented.
  */
 export function gymWebsiteUrl(website: string | null | undefined): string | null {
-  if (!present(website)) return null;
+  if (!present(website)) {
+    return null;
+  }
   const trimmed = (website ?? '').trim();
-  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !HTTP_URL.test(trimmed)) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !HTTP_URL.test(trimmed)) {
+    return null;
+  }
   const candidate = HTTP_URL.test(trimmed) ? trimmed : `https://${trimmed}`;
   return WEB_ADDRESS.test(candidate) ? candidate : null;
 }
@@ -365,14 +423,18 @@ export function gymWebsiteLabel(website: string): string {
 
 /** A `tel:` link with only the characters a dialler reads. */
 export function gymPhoneUrl(phone: string | null | undefined): string | null {
-  if (!present(phone)) return null;
+  if (!present(phone)) {
+    return null;
+  }
   const dial = (phone ?? '').replace(/[^\d+]/g, '');
   return /\d{3,}/.test(dial) ? `tel:${dial}` : null;
 }
 
 /** A `mailto:` link for an address that looks like one. */
 export function gymEmailUrl(email: string | null | undefined): string | null {
-  if (!present(email)) return null;
+  if (!present(email)) {
+    return null;
+  }
   const trimmed = (email ?? '').trim();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed) ? `mailto:${trimmed}` : null;
 }
@@ -391,7 +453,9 @@ export function gymMapsUrl(
     typeof gym.longitude === 'number' &&
     Number.isFinite(gym.latitude) &&
     Number.isFinite(gym.longitude);
-  if (!hasCoordinates && !present(gym.address)) return null;
+  if (!hasCoordinates && !present(gym.address)) {
+    return null;
+  }
   if (platform === 'ios') {
     const where = hasCoordinates
       ? `ll=${gym.latitude},${gym.longitude}`

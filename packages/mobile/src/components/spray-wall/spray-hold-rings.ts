@@ -12,7 +12,9 @@ export function sprayHoldRings(
   const { frame } = source;
   const onPhoto = sprayPhotoCoverage(source);
   return holds.flatMap((hold) => {
-    if (!Number.isFinite(hold.r) || hold.r <= 0 || !onPhoto(hold.cx, hold.cy)) return [];
+    if (!Number.isFinite(hold.r) || hold.r <= 0 || !onPhoto(hold.cx, hold.cy)) {
+      return [];
+    }
     const outline = isValidOutlineRing(hold.outline)
       ? hold.outline
       : Array.from({ length: 64 }, (_, index) => {
@@ -20,11 +22,12 @@ export function sprayHoldRings(
           return index % 2 ? Math.sin(angle) : Math.cos(angle);
         });
     const points: TnutPoint[] = [];
-    for (let index = 0; index + 1 < outline.length; index += 2)
+    for (let index = 0; index + 1 < outline.length; index += 2) {
       points.push({
         x: (hold.cx + outline[index] * hold.r) / frame.width,
         y: (hold.cy + outline[index + 1] * hold.r) / frame.height,
       });
+    }
     return [{ id: hold.id, points }];
   });
 }

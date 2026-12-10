@@ -103,7 +103,9 @@ async function waitForBothStreams() {
     expect(socketWithBothStreams()).not.toBeNull();
   });
   const socket = socketWithBothStreams();
-  if (!socket) throw new Error('no socket carries both streams');
+  if (!socket) {
+    throw new Error('no socket carries both streams');
+  }
   return socket;
 }
 

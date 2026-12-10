@@ -98,7 +98,9 @@ export function ConnectivityBanner() {
   // Screenshot builds never show it: a store screenshot must not carry a "server
   // trouble" card, and the capture rig has no backend to reach anyway.
 
-  if (!ready || !enabled) return null;
+  if (!ready || !enabled) {
+    return null;
+  }
   return <ConnectivityBannerContent />;
 }
 
@@ -136,7 +138,9 @@ function ConnectivityBannerContent() {
   }, []);
 
   useEffect(() => {
-    if (visible) return;
+    if (visible) {
+      return;
+    }
     // Nothing on screen reserves nothing. Without this, every list would keep a
     // banner-sized hole at the bottom for the rest of the session.
     publishConnectivityBannerHeight(0);
@@ -151,12 +155,16 @@ function ConnectivityBannerContent() {
   const titleRef = useRef(presentation.title);
   titleRef.current = presentation.title;
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      return;
+    }
     const handle = setTimeout(() => AccessibilityInfo.announceForAccessibility(titleRef.current), ANNOUNCE_DEBOUNCE_MS);
     return () => clearTimeout(handle);
   }, [announceKey, visible]);
 
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
 
   const accentColor = presentation.tint === 'none' ? systemColors.secondaryLabel : brandColors[presentation.tint];
   // An opaque surface plus a brand-hued wash, exactly like Toast: the banner
@@ -400,10 +408,14 @@ function resolveActions({
       },
     ];
   }
-  if (state.kind !== 'active') return [];
+  if (state.kind !== 'active') {
+    return [];
+  }
 
   if (state.reason === 'offline_mode') {
-    if (!showsAccountUi) return [];
+    if (!showsAccountUi) {
+      return [];
+    }
     return [
       {
         key: 'go-online',

@@ -60,8 +60,12 @@ export function readingCursorPosition(
   indexById: ReadonlyMap<number, number>,
   id: number | null,
 ): { position: number; total: number } | null {
-  if (id == null) return null;
+  if (id == null) {
+    return null;
+  }
   const index = indexById.get(id);
-  if (index == null) return null;
+  if (index == null) {
+    return null;
+  }
   return { position: index + 1, total: indexById.size };
 }

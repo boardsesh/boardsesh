@@ -16,7 +16,9 @@ vi.mock('react-native-reanimated', () => ({
 }));
 import { waitForDrawCallbacks } from '../draw-input-admission';
 function drain(tasks: Array<() => void>) {
-  while (tasks.length > 0) tasks.shift()?.();
+  while (tasks.length > 0) {
+    tasks.shift()?.();
+  }
 }
 beforeEach(() => {
   queue.ui = [];
@@ -38,8 +40,9 @@ it('takes the publication snapshot after pre-press completions, and rejects a la
     brushMode: 'add',
   };
   const complete = () => {
-    if (strokeSessionIsCurrent(session, epoch, 'add', store.generation))
+    if (strokeSessionIsCurrent(session, epoch, 'add', store.generation)) {
       store.dispatch({ type: 'ADD_HOLD', geometry: { cx: 1, cy: 2, r: 3, outline: null } });
+    }
   };
   queue.ui.push(() => queue.js.push(complete));
   const barrier = waitForDrawCallbacks();

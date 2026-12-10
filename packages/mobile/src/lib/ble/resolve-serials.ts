@@ -30,8 +30,12 @@ export function serialsFromDiscoveredDevices(devices: ReadonlyArray<DiscoveredDe
   const serials = new Set<string>();
   for (const device of devices) {
     const serial = parseSerialNumber(device.name);
-    if (serial) serials.add(serial);
-    if (serials.size >= MAX_SERIALS_PER_REQUEST) break;
+    if (serial) {
+      serials.add(serial);
+    }
+    if (serials.size >= MAX_SERIALS_PER_REQUEST) {
+      break;
+    }
   }
   return [...serials];
 }
@@ -44,7 +48,9 @@ export async function resolveBleSerialNumbers(
   const uniqueSerialNumbers = [
     ...new Set(serialNumbers.filter((serialNumber) => serialNumber.trim().length > 0)),
   ].slice(0, MAX_SERIALS_PER_REQUEST);
-  if (uniqueSerialNumbers.length === 0) return new Map();
+  if (uniqueSerialNumbers.length === 0) {
+    return new Map();
+  }
 
   const client = getHttpClient();
   const authToken = providedAuthToken === undefined ? await getAuthToken() : providedAuthToken;
@@ -64,12 +70,18 @@ export async function resolveBleSerialNumbers(
   const resolvedBoards = new Map<string, ResolvedBoardEntry>();
   const selectedBoards = selectBleBoardCandidates(savedBoards, recordedResult.myBoardSerialConfigs, advertisedTypes);
   for (const board of selectedBoards) {
-    if (!board.serialNumber) continue;
+    if (!board.serialNumber) {
+      continue;
+    }
     resolvedBoards.set(board.serialNumber, { kind: 'saved', board });
   }
   for (const config of recordedResult.myBoardSerialConfigs) {
-    if (resolvedBoards.has(config.serialNumber)) continue;
-    if (!matchesAdvertisedType(config.serialNumber, config.boardName, advertisedTypes)) continue;
+    if (resolvedBoards.has(config.serialNumber)) {
+      continue;
+    }
+    if (!matchesAdvertisedType(config.serialNumber, config.boardName, advertisedTypes)) {
+      continue;
+    }
     resolvedBoards.set(config.serialNumber, { kind: 'recorded', config });
   }
   return resolvedBoards;

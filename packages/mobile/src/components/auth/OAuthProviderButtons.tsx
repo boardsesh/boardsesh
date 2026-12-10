@@ -54,7 +54,9 @@ export function OAuthProviderButtons({ disabled, onSignIn, providers }: OAuthPro
           cornerRadius={cornerRadius}
           style={[styles.providerButton, disabled ? styles.disabled : undefined]}
           onPress={() => {
-            if (!disabled) onSignIn('apple');
+            if (!disabled) {
+              onSignIn('apple');
+            }
           }}
         />
       ) : null}

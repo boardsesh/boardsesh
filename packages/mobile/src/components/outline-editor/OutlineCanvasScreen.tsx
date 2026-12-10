@@ -103,7 +103,9 @@ export function OutlineCanvasScreen({ boardName, layoutId, sizeId, setIds }: Out
   const boardControlsRef = useRef<FilterBoardControls | null>(null);
 
   const boardHolds = useMemo(() => {
-    if (!boardName) return null;
+    if (!boardName) {
+      return null;
+    }
     return getCreateBoardHolds({ boardName, layoutId, sizeId, setIds: parseSetIdsParam(setIds) });
   }, [boardName, layoutId, sizeId, setIds]);
 
@@ -117,7 +119,9 @@ export function OutlineCanvasScreen({ boardName, layoutId, sizeId, setIds }: Out
     const ledInnerByPlacement = new Map<number, number[]>();
     const outlines = outlinesQuery.data;
     if (outlines) {
-      for (const shard of outlines.shardOutlines) shardByPlacement.set(shard.placementId, shard.outline);
+      for (const shard of outlines.shardOutlines) {
+        shardByPlacement.set(shard.placementId, shard.outline);
+      }
       for (const override of outlines.overrides) {
         const target = override.kind === 'LED_INNER' ? ledInnerByPlacement : silhouetteByPlacement;
         target.set(override.placementId, override.outline);
@@ -141,12 +145,16 @@ export function OutlineCanvasScreen({ boardName, layoutId, sizeId, setIds }: Out
 
   const holdById = useMemo(() => {
     const index = new Map<number, BoardHoldTarget>();
-    for (const hold of boardHolds?.holdTargets ?? []) index.set(hold.id, hold);
+    for (const hold of boardHolds?.holdTargets ?? []) {
+      index.set(hold.id, hold);
+    }
     return index;
   }, [boardHolds]);
 
   const boardRender = useMemo(() => {
-    if (!boardHolds) return { width: 0, height: 0 };
+    if (!boardHolds) {
+      return { width: 0, height: 0 };
+    }
     const boardAspect = boardHolds.boardWidth / boardHolds.boardHeight;
     const availableWidth = windowWidth - spacing[4] * 2;
     const availableHeight = Math.max(200, windowHeight - insets.top - insets.bottom - CHROME_BUDGET);
@@ -173,7 +181,9 @@ export function OutlineCanvasScreen({ boardName, layoutId, sizeId, setIds }: Out
   const zoomToPlacement = useCallback(
     (placementId: number) => {
       const hold = holdById.get(placementId);
-      if (!hold || !boardHolds || boardRender.width <= 0) return;
+      if (!hold || !boardHolds || boardRender.width <= 0) {
+        return;
+      }
       boardControlsRef.current?.zoomTo(
         zoomTargetForHold({
           hold,
@@ -238,7 +248,9 @@ export function OutlineCanvasScreen({ boardName, layoutId, sizeId, setIds }: Out
       // Reachable: while zoomed the overlay nests inside the pan detector, so a
       // declined touch reaches the board's hold taps. A tap resolved on the UI
       // thread can still land on JS just after a stroke started, so drop it.
-      if (drawingRef.current) return;
+      if (drawingRef.current) {
+        return;
+      }
       goToPlacement(holdId);
     },
     [goToPlacement],
@@ -250,7 +262,9 @@ export function OutlineCanvasScreen({ boardName, layoutId, sizeId, setIds }: Out
       // rather than a scan of several hundred placements.
       const currentIndex = selectedPlacementId == null ? null : (orderPositionById.get(selectedPlacementId) ?? null);
       const next = stepPlacement(placementOrder, currentIndex, delta);
-      if (next == null) return;
+      if (next == null) {
+        return;
+      }
       goToPlacement(next);
     },
     [placementOrder, orderPositionById, selectedPlacementId, goToPlacement],
@@ -279,7 +293,9 @@ export function OutlineCanvasScreen({ boardName, layoutId, sizeId, setIds }: Out
     // draws), and without this guard one of those would wipe the preview of an
     // already-validated draft while Save stayed armed — you'd store a ring you
     // could no longer see.
-    if (!drawingRef.current) return;
+    if (!drawingRef.current) {
+      return;
+    }
     drawingRef.current = false;
     draftPointsSV.value = NO_POINTS;
   }, [draftPointsSV]);
@@ -312,7 +328,9 @@ export function OutlineCanvasScreen({ boardName, layoutId, sizeId, setIds }: Out
   );
 
   const handleSave = useCallback(() => {
-    if (!draftOutline || selectedPlacementId == null) return;
+    if (!draftOutline || selectedPlacementId == null) {
+      return;
+    }
     setErrorText(null);
     upsertOverride.mutate(
       { boardName, layoutId, sizeId, placementId: selectedPlacementId, kind: editKind, outline: draftOutline },
@@ -331,7 +349,9 @@ export function OutlineCanvasScreen({ boardName, layoutId, sizeId, setIds }: Out
   }, [draftOutline, selectedPlacementId, upsertOverride, boardName, layoutId, sizeId, editKind, clearDraft, showToast]);
 
   const handleRevert = useCallback(() => {
-    if (selectedPlacementId == null) return;
+    if (selectedPlacementId == null) {
+      return;
+    }
     setErrorText(null);
     deleteOverride.mutate(
       { boardName, layoutId, sizeId, placementId: selectedPlacementId, kind: editKind },
@@ -373,7 +393,9 @@ export function OutlineCanvasScreen({ boardName, layoutId, sizeId, setIds }: Out
   // "14 / 499" — mass correction is the job this screen exists for, so how far
   // through the board you are belongs on screen.
   const positionLabel = useMemo(() => {
-    if (selectedPlacementId == null) return null;
+    if (selectedPlacementId == null) {
+      return null;
+    }
     const position = orderPositionById.get(selectedPlacementId);
     return position == null ? null : `${position + 1} / ${placementOrder.length}`;
   }, [selectedPlacementId, orderPositionById, placementOrder.length]);
@@ -389,7 +411,9 @@ export function OutlineCanvasScreen({ boardName, layoutId, sizeId, setIds }: Out
       const author = meta.authorDisplayName ?? 'someone';
       return `#${selectedPlacementId} · overridden by ${author} on ${formatUpdatedAt(meta.updatedAt)}`;
     }
-    if (editKind === 'LED_INNER') return `#${selectedPlacementId} · no LED ring annotation yet`;
+    if (editKind === 'LED_INNER') {
+      return `#${selectedPlacementId} · no LED ring annotation yet`;
+    }
     return layerData.shardByPlacement.has(selectedPlacementId)
       ? `#${selectedPlacementId} · traced`
       : `#${selectedPlacementId} · missing — the renderer falls back to a plain ring`;
@@ -542,9 +566,15 @@ function confirmDiscardDraft(onConfirm: () => void): void {
 }
 
 function rejectionMessage(reason: StrokeRejection): string {
-  if (reason === 'centre-outside') return "That ring doesn't cover the hold's centre. Draw around the hold you picked.";
-  if (reason === 'out-of-bounds') return 'That ring is far bigger than a hold. Zoom in and trace the hold itself.';
-  if (reason === 'too-complex') return "That stroke has too much detail to store. Trace the hold's edge in one pass.";
+  if (reason === 'centre-outside') {
+    return "That ring doesn't cover the hold's centre. Draw around the hold you picked.";
+  }
+  if (reason === 'out-of-bounds') {
+    return 'That ring is far bigger than a hold. Zoom in and trace the hold itself.';
+  }
+  if (reason === 'too-complex') {
+    return "That stroke has too much detail to store. Trace the hold's edge in one pass.";
+  }
   return 'That stroke is too short to be an outline. Draw a full loop around the hold.';
 }
 

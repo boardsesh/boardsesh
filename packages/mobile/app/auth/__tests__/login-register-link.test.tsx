@@ -102,14 +102,18 @@ const RegisterScreen = (await import('../register')).default;
 /** The row holding a footer link (the link's Pressable sits directly in it). */
 function footerRowOf(link: HTMLElement): HTMLElement {
   const row = link.parentElement;
-  if (!row) throw new Error('footer link has no row');
+  if (!row) {
+    throw new Error('footer link has no row');
+  }
   return row;
 }
 
 /** A footer link, found by its translation key (the `t` stub is identity). */
 function linkByKey(container: HTMLElement, key: string): HTMLElement {
   const link = [...container.querySelectorAll('button')].find((candidate) => candidate.textContent?.includes(key));
-  if (!link) throw new Error(`${key} link not rendered`);
+  if (!link) {
+    throw new Error(`${key} link not rendered`);
+  }
   return link;
 }
 

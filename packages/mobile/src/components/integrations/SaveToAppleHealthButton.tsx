@@ -44,7 +44,9 @@ export function SaveToAppleHealthButton({ summary, exportContext = {} }: SaveToA
     })();
   }, [summary, exportContext, showToast, t, tSettings]);
 
-  if (Platform.OS !== 'ios') return null;
+  if (Platform.OS !== 'ios') {
+    return null;
+  }
 
   if (saveState === 'saving' || saveState === 'saved' || saveState === 'savedWithoutEnergy') {
     const isSaving = saveState === 'saving';

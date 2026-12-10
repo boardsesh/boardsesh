@@ -86,7 +86,9 @@ describe('useTrackPaging', () => {
     const source = trackWith(registerTrackPageLoader(loadPage));
     render(source, source.climbs[0].uuid);
 
-    for (let index = 0; index < 40; index += 1) registerTrackPageLoader(loadPage);
+    for (let index = 0; index < 40; index += 1) {
+      registerTrackPageLoader(loadPage);
+    }
 
     expect(canLoadMoreOfTrack(source)).toBe(true);
   });

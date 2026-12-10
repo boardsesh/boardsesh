@@ -43,7 +43,9 @@ export function useOptimisticVote(
   const count = optimistic ? optimistic.count : serverUpvotes;
 
   const toggle = useCallback(() => {
-    if (voteIsPending) return; // guard double-tap
+    if (voteIsPending) {
+      return;
+    } // guard double-tap
     const nextVoted = !voted;
     setOptimistic({ count: count + (nextVoted ? 1 : -1), voted: nextVoted });
     // The backend's vote mutation only accepts +1/-1 (no 0/null "clear vote"

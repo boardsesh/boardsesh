@@ -73,8 +73,12 @@ export function useCreateClimbPlayback({
   // reducer's active frame, so it follows for free — and so does the paint
   // target, which stays the frame you are watching.
   useEffect(() => {
-    if (!isPlaying) return;
-    if (frameIndex === currentFrameIndex) return;
+    if (!isPlaying) {
+      return;
+    }
+    if (frameIndex === currentFrameIndex) {
+      return;
+    }
     goToFrame(frameIndex);
   }, [isPlaying, frameIndex, currentFrameIndex, goToFrame]);
 
@@ -83,8 +87,12 @@ export function useCreateClimbPlayback({
   // reads a current frame index (seek-then-play in one tick would read a stale
   // ref inside the engine).
   useEffect(() => {
-    if (isPlaying) return;
-    if (frameIndex === currentFrameIndex) return;
+    if (isPlaying) {
+      return;
+    }
+    if (frameIndex === currentFrameIndex) {
+      return;
+    }
     engineSeek(currentFrameIndex);
   }, [isPlaying, frameIndex, currentFrameIndex, engineSeek]);
 

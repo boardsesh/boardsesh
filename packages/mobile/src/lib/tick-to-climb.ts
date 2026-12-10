@@ -42,7 +42,9 @@ export type TickLike = {
  * share one mapping instead of three drifting copies.
  */
 export function tickToClimb(tick: TickLike): Climb | null {
-  if (!tick.frames) return null;
+  if (!tick.frames) {
+    return null;
+  }
   return {
     uuid: tick.climbUuid,
     name: tick.climbName ?? tick.climbUuid,

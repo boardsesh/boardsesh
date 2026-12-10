@@ -106,7 +106,9 @@ export function GradeRangeRail({
   const centerStopId = useMemo(() => {
     // With centering-on-empty off (the logbook filter), only auto-center when a
     // grade is actually selected; otherwise open at the start, not mid-scrolled.
-    if (!centerOnEmpty && isAnyGrade(bound)) return undefined;
+    if (!centerOnEmpty && isAnyGrade(bound)) {
+      return undefined;
+    }
     const centerGradeId = gradeRailCenter(bound, grades, sendDifficultyIds, lastUsedGradeId);
     return centerGradeId == null ? undefined : findGradeStop(stops, centerGradeId)?.minGradeId;
   }, [centerOnEmpty, bound, grades, stops, sendDifficultyIds, lastUsedGradeId]);

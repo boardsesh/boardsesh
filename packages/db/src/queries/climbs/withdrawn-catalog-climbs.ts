@@ -13,7 +13,9 @@ import { supplierCatalogClimbCondition } from './quantum-catalog-ownership';
  * condition is `false`: Postgres has no empty IN list.
  */
 function boardTypeInCondition(boardType: SQLWrapper, boardNames: readonly string[]): SQL {
-  if (boardNames.length === 0) return sql`false`;
+  if (boardNames.length === 0) {
+    return sql`false`;
+  }
   return sql`${boardType} IN (${sql.raw(boardNames.map((boardName) => `'${boardName}'`).join(', '))})`;
 }
 

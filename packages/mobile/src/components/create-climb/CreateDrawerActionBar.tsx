@@ -141,7 +141,9 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
   useEffect(() => {
     const gainedAFrame = frameCount > previousFrameCountRef.current;
     previousFrameCountRef.current = frameCount;
-    if (!gainedAFrame) return;
+    if (!gainedAFrame) {
+      return;
+    }
     announce(t('mobile.create.frames.counter', { index: currentFrameIndex + 1, total: frameCount }));
   }, [frameCount, currentFrameIndex, announce, t]);
 
@@ -156,7 +158,9 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
   // add walks the count back. All three would have announced a delete.
   const previousFrameDeletionsRef = useRef(frameDeletions);
   useEffect(() => {
-    if (frameDeletions === previousFrameDeletionsRef.current) return;
+    if (frameDeletions === previousFrameDeletionsRef.current) {
+      return;
+    }
     previousFrameDeletionsRef.current = frameDeletions;
     announce(t('mobile.create.playback.frameDeleted', { total: frameCount }));
   }, [frameDeletions, frameCount, announce, t]);
@@ -349,7 +353,9 @@ function CreateBoardLightbulb({ lightbulb }: { lightbulb: AuthoringLightbulb }) 
   const { onPress } = lightbulb;
   const handlePress = useCallback(() => {
     // A stop buzzes light on its own; a dropped tap (just after a stop) does nothing.
-    if (takeTap()) return;
+    if (takeTap()) {
+      return;
+    }
     hapticMedium();
     onPress();
   }, [takeTap, onPress]);
@@ -372,8 +378,12 @@ function CreateBoardLightbulb({ lightbulb }: { lightbulb: AuthoringLightbulb }) 
 
 /** A failed save or "nothing is being stored" beats the heat line; a publish hint does not. */
 function statusOutranksHeatmap(status: DraftStatusView | null): boolean {
-  if (status === null) return false;
-  if (status.tone === 'muted') return false;
+  if (status === null) {
+    return false;
+  }
+  if (status.tone === 'muted') {
+    return false;
+  }
   return status.yieldsToHeatmap !== true;
 }
 

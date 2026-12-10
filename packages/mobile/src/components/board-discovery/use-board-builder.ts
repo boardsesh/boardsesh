@@ -91,7 +91,9 @@ export type BoardBuilderOptions = {
 };
 
 function sameSetup(preset: BoardConfigPreset, layoutId: number | null, sizeId: number | null, setIds: number[]) {
-  if (preset.layoutId !== layoutId || preset.sizeId !== sizeId) return false;
+  if (preset.layoutId !== layoutId || preset.sizeId !== sizeId) {
+    return false;
+  }
   return normaliseSetIds(preset.setIds.join(',')) === normaliseSetIds(setIds.join(','));
 }
 
@@ -187,7 +189,9 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
   const seedKey = seed ? `${seed.boardName}:${seed.layoutId}:${seed.sizeId}:${seed.setIds}:${seed.angle ?? ''}` : '';
   useEffect(() => {
     const current = seedRef.current;
-    if (!current) return;
+    if (!current) {
+      return;
+    }
     setBoardName(current.boardName);
     setLayoutId(current.layoutId);
     setSizeId(current.sizeId);
@@ -216,9 +220,13 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
   appliedPresetRef.current = appliedPreset;
   const presetOption = options?.preset;
   useEffect(() => {
-    if (seedRef.current || setupTouchedRef.current || appliedPresetRef.current) return;
+    if (seedRef.current || setupTouchedRef.current || appliedPresetRef.current) {
+      return;
+    }
     const latePreset = presetOption?.(boardNameRef.current) ?? null;
-    if (!latePreset) return;
+    if (!latePreset) {
+      return;
+    }
     setLayoutId(latePreset.layoutId);
     setSizeId(latePreset.sizeId);
     setSetIds(latePreset.setIds);
@@ -250,7 +258,9 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
   // hands back its ticked option too, and resetting the levels below on that
   // would throw away the setup under the climber's thumb.
   const selectBoard = useCallback((next: BoardName) => {
-    if (next === boardNameRef.current) return;
+    if (next === boardNameRef.current) {
+      return;
+    }
     const preset = presetRef.current?.(next) ?? null;
     setupTouchedRef.current = false;
     setBoardName(next);
@@ -269,7 +279,9 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
   }, []);
   const selectLayout = useCallback(
     (next: number) => {
-      if (next === layoutIdRef.current) return;
+      if (next === layoutIdRef.current) {
+        return;
+      }
       setupTouchedRef.current = true;
       // The layout's default size and every set of it come with it. The rule
       // replaces every level below the board type, so none is passed in.
@@ -277,7 +289,9 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
       setLayoutId(selected.layoutId);
       setSizeId(selected.sizeId);
       setSetIds(selected.setIds);
-      if (getBoardCapabilities(boardName).angleOptionsSource === 'catalog') setCatalogAngles([]);
+      if (getBoardCapabilities(boardName).angleOptionsSource === 'catalog') {
+        setCatalogAngles([]);
+      }
     },
     [boardName],
   );
@@ -285,12 +299,16 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
     (next: number) => {
       // Pre-select every set for the size — the common case (a "Full Ride" owner
       // has them all), and why the set toggles live behind Advanced.
-      if (next === sizeIdRef.current) return;
+      if (next === sizeIdRef.current) {
+        return;
+      }
       setupTouchedRef.current = true;
       const selected = selectSetupSize({ boardName, layoutId, sizeId: null, setIds: [] }, next);
       setSizeId(selected.sizeId);
       setSetIds(selected.setIds);
-      if (getBoardCapabilities(boardName).angleOptionsSource === 'catalog') setCatalogAngles([]);
+      if (getBoardCapabilities(boardName).angleOptionsSource === 'catalog') {
+        setCatalogAngles([]);
+      }
     },
     [boardName, layoutId],
   );
@@ -335,7 +353,9 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
   const setSelectedGym = useCallback(
     (gym: { uuid: string; name: string; latitude?: number | null; longitude?: number | null } | null) => {
       setSelectedGymState(gym ? { uuid: gym.uuid, name: gym.name } : null);
-      if (!gym) return;
+      if (!gym) {
+        return;
+      }
       if (gym.latitude != null && gym.longitude != null) {
         setCoords({ latitude: gym.latitude, longitude: gym.longitude });
       } else {
@@ -358,7 +378,9 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
    * used when the user left the name blank; defaults to the cleaned layout name.
    */
   const buildCreateInput = (fallbackName?: string): CreateBoardInput | null => {
-    if (layoutId == null || sizeId == null || setIds.length === 0 || !hasRequiredCatalogAngle) return null;
+    if (layoutId == null || sizeId == null || setIds.length === 0 || !hasRequiredCatalogAngle) {
+      return null;
+    }
     return {
       boardType: boardName,
       layoutId,
@@ -410,7 +432,9 @@ export function useBoardBuilder(seed?: BoardBuilderSeed | null, options?: BoardB
       currentConfig?: { layoutId: number; sizeId: number; setIds: string };
     },
   ): UpdateBoardInput | null => {
-    if (layoutId == null || sizeId == null || setIds.length === 0 || !hasRequiredCatalogAngle) return null;
+    if (layoutId == null || sizeId == null || setIds.length === 0 || !hasRequiredCatalogAngle) {
+      return null;
+    }
     const input: UpdateBoardInput = {
       boardUuid,
       name: name.trim() || options?.fallbackName?.trim() || cleanLayoutName(rawLayoutName, boardName),

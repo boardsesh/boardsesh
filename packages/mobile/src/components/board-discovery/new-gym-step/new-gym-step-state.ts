@@ -61,8 +61,12 @@ function roundedCoordinate(value: number): number {
  */
 export function similarGymsLookupInput(nameText: string, pin: Coords | null): FindSimilarGymsInput | null {
   const name = nameText.trim();
-  if (name.length < MIN_SIMILAR_LOOKUP_NAME_LENGTH || name.length > GYM_NAME_MAX_LENGTH) return null;
-  if (!pin) return { name };
+  if (name.length < MIN_SIMILAR_LOOKUP_NAME_LENGTH || name.length > GYM_NAME_MAX_LENGTH) {
+    return null;
+  }
+  if (!pin) {
+    return { name };
+  }
   return { name, latitude: roundedCoordinate(pin.latitude), longitude: roundedCoordinate(pin.longitude) };
 }
 
@@ -102,9 +106,15 @@ export function acknowledgedFor(
   nameText: string,
   pin: Coords | null,
 ): readonly string[] {
-  if (!acknowledgement) return [];
-  if (normalizedGymName(nameText) !== acknowledgement.name) return [];
-  if ((acknowledgement.pin === null) !== (pin === null)) return [];
+  if (!acknowledgement) {
+    return [];
+  }
+  if (normalizedGymName(nameText) !== acknowledgement.name) {
+    return [];
+  }
+  if ((acknowledgement.pin === null) !== (pin === null)) {
+    return [];
+  }
   if (acknowledgement.pin && pin && distanceBetweenMeters(acknowledgement.pin, pin) > ACKNOWLEDGEMENT_RADIUS_METERS) {
     return [];
   }
@@ -229,8 +239,9 @@ export function buildNewGymRows({
         position: groupedCellPosition(index, places.suggestions.length),
       });
     });
-    if (places.attribution)
+    if (places.attribution) {
       rows.push({ kind: 'placesAttribution', key: 'places:attribution', label: places.attribution });
+    }
   }
   rows.push({ kind: 'pin', key: 'pin' });
   if (similar.length > 0) {
@@ -248,7 +259,9 @@ export function buildNewGymRows({
     rows.push({ kind: 'addNew', key: 'similar:add-new' });
   }
   rows.push({ kind: 'address', key: ADDRESS_ROW_KEY });
-  if (notice) rows.push({ kind: 'notice', key: 'notice', label: notice });
+  if (notice) {
+    rows.push({ kind: 'notice', key: 'notice', label: notice });
+  }
   return rows;
 }
 
@@ -291,15 +304,24 @@ export function pinCaptionFor({
   placeLabel: string | null;
 }): PinCaption {
   if (!mapAvailable) {
-    if (!pin) return { kind: 'fallbackNeeded' };
-    if (pin.source === 'device') return { kind: 'fallbackYou' };
+    if (!pin) {
+      return { kind: 'fallbackNeeded' };
+    }
+    if (pin.source === 'device') {
+      return { kind: 'fallbackYou' };
+    }
     // Without a map a town can't be narrowed down to the gym: only a fix or an address places it.
-    if (pin.source === 'town') return { kind: 'fallbackNeeded' };
+    if (pin.source === 'town') {
+      return { kind: 'fallbackNeeded' };
+    }
     return placeLabel ? { kind: 'fallbackPlace', place: placeLabel } : { kind: 'fallbackNeeded' };
   }
-  if (!pin) return zoomedOut ? { kind: 'zoomIn' } : { kind: 'needed' };
-  if ((pin.source === 'town' || pin.source === 'address') && placeLabel)
+  if (!pin) {
+    return zoomedOut ? { kind: 'zoomIn' } : { kind: 'needed' };
+  }
+  if ((pin.source === 'town' || pin.source === 'address') && placeLabel) {
     return { kind: 'nearPlace', place: placeLabel };
+  }
   if (deviceCoords) {
     const meters = distanceBetweenMeters(deviceCoords, pin);
     return meters < AT_CLIMBER_METERS ? { kind: 'atYou' } : { kind: 'fromYou', distance: formatDistance(meters) };

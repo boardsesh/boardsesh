@@ -152,8 +152,12 @@ export function resolveWallControlState({
   // climb is the wall's, so that would claim it isn't up.
   const ledlessWall = pressAction === 'takeWall' || pressAction === 'releaseWall';
   if (!localConnected && !holderIsAuthoritative && displayedIsWallClimb && !offWall && !ledlessWall) {
-    if (presenceFresh) return 'on_wall_unlinked';
-    if (pressAction === 'connect' || pending) return 'connect';
+    if (presenceFresh) {
+      return 'on_wall_unlinked';
+    }
+    if (pressAction === 'connect' || pending) {
+      return 'connect';
+    }
   }
   // Another board at this gym draws the climb on screen. Put on the wall would
   // light it on a wall that can't draw it, so this wins over a preview's commit.
@@ -161,22 +165,40 @@ export function resolveWallControlState({
     // On the crew's board: a preview goes up through the crew, the climb they
     // already have up is theirs. Never Put on {board}, which would take the
     // board from the crewmate lighting it.
-    if (crewGymBoard) return commitButton === 'putOnWall' ? 'put_on_wall' : 'crew';
+    if (crewGymBoard) {
+      return commitButton === 'putOnWall' ? 'put_on_wall' : 'crew';
+    }
     return 'move_to_board';
   }
   // A board the climber isn't at draws the climb (#8510). Nothing here can
   // light it, so the one thing to offer is going there: ahead of a preview's
   // Put on the wall, a wall with no lights, and a crewmate's board.
-  if (switchBoard) return 'switch_board';
-  if (commitButton === 'putOnWall') return 'put_on_wall';
-  if (pressAction === 'takeWall') return 'take_wall';
-  if (pressAction === 'releaseWall') return 'release_wall';
-  if (offWall) return null;
-  if (localConnected) return displayedLit ? 'lit' : 'dark';
-  if (holderIsAuthoritative) return 'crew';
+  if (switchBoard) {
+    return 'switch_board';
+  }
+  if (commitButton === 'putOnWall') {
+    return 'put_on_wall';
+  }
+  if (pressAction === 'takeWall') {
+    return 'take_wall';
+  }
+  if (pressAction === 'releaseWall') {
+    return 'release_wall';
+  }
+  if (offWall) {
+    return null;
+  }
+  if (localConnected) {
+    return displayedLit ? 'lit' : 'dark';
+  }
+  if (holderIsAuthoritative) {
+    return 'crew';
+  }
   // A connect in flight keeps the state, so the control doesn't flicker away
   // while the board is found.
-  if (pressAction === 'connect' || pending) return 'connect';
+  if (pressAction === 'connect' || pending) {
+    return 'connect';
+  }
   return null;
 }
 
@@ -196,7 +218,9 @@ export function resolveWallHolder({
   wallHeldLocally: boolean;
   holderIsAuthoritative: boolean;
 }): WallHolder {
-  if (localConnected || wallHeldLocally) return 'self';
+  if (localConnected || wallHeldLocally) {
+    return 'self';
+  }
   return holderIsAuthoritative ? 'crew' : null;
 }
 
@@ -257,7 +281,9 @@ export function resolveWallControlAction({
   confirmArmed,
   displayedIsOwnCurrent = false,
 }: WallControlActionInput): WallControlAction {
-  if (confirmArmed) return 'noop';
+  if (confirmArmed) {
+    return 'noop';
+  }
   switch (state) {
     // On the wall per presence, no link: connect and light it again, in case
     // it went dark (Marco). The climber's own climb is re-lit; a preview is put
@@ -311,12 +337,20 @@ export function resolveWallBulbLook(
   displayedLit = true,
   driving = false,
 ): WallBulbLook {
-  if (driving && state === 'lit' && selfHolds) return 'driving';
-  if (state === 'lit' || state === 'release_wall' || selfHolds) return 'lit';
+  if (driving && state === 'lit' && selfHolds) {
+    return 'driving';
+  }
+  if (state === 'lit' || state === 'release_wall' || selfHolds) {
+    return 'lit';
+  }
   // A crewmate's board: an outline (their face says whose); filled means yours.
-  if (state === 'crew') return 'ready';
+  if (state === 'crew') {
+    return 'ready';
+  }
   // On the wall but not this phone's: an outline, never the filled "you have it".
-  if (state === 'on_wall_unlinked') return 'ready';
+  if (state === 'on_wall_unlinked') {
+    return 'ready';
+  }
   return 'off';
 }
 
@@ -341,8 +375,9 @@ export function isWallControlDrawn(
     row.includes('wallControl') ||
     layout.primaryCenter === 'wallControl' ||
     layout.primaryCenter === 'wallControlFull'
-  )
+  ) {
     return true;
+  }
   // The bulb: the player's, or with no first row the MiniPlayer's standing in for it.
   return state === 'connect' && (layout.trailingSlot === 'lightbulb' || layout.primaryCenter === 'none');
 }
@@ -617,15 +652,21 @@ function labelKeyOf(
       return 'putOnBoard';
     case 'put_on_wall':
       // No wall in reach: the press only makes it the current climb.
-      if (holder !== 'crew' && commitLabel === 'setActive') return 'setActive';
+      if (holder !== 'crew' && commitLabel === 'setActive') {
+        return 'setActive';
+      }
       return 'putOnBoard';
     case 'lit':
       return drivingLit ? 'youAreDriving' : 'disconnectBoard';
     case 'crew':
       // A relay puts the climb on the crewmate's board. With nothing to relay
       // the label says whose board it is instead.
-      if (tapAction === 'relay') return 'putOnBoard';
-      if (holderIsSelfAccount) return 'onOtherPhone';
+      if (tapAction === 'relay') {
+        return 'putOnBoard';
+      }
+      if (holderIsSelfAccount) {
+        return 'onOtherPhone';
+      }
       return holderName ? 'onBoard' : 'onCrewBoard';
     case 'take_wall':
       return 'takeWall';
@@ -658,7 +699,9 @@ function hintKeyOf(
     case 'relight':
       return 'lightHint';
     case 'relay':
-      if (holderIsSelfAccount) return 'relayHintOtherPhone';
+      if (holderIsSelfAccount) {
+        return 'relayHintOtherPhone';
+      }
       return holderName ? 'relayHint' : 'relayHintCrew';
     case 'move_to_board':
       return 'moveToGymBoardHint';
@@ -672,7 +715,9 @@ function hintKeyOf(
 /** The one rule for every view of the board control. */
 export function resolveWallControl(input: WallControlInput): WallControlModel {
   const state = resolveWallControlState(input);
-  if (state === 'switch_board') return switchBoardControl(input);
+  if (state === 'switch_board') {
+    return switchBoardControl(input);
+  }
   const selfHolds = input.localConnected || input.wallHeldLocally;
   // The crew's gym board is lit from a crewmate's phone, whatever this one holds.
   const onCrewGymBoard = Boolean(input.gymBoardName) && input.crewGymBoard === true;
@@ -708,18 +753,22 @@ export function resolveWallControl(input: WallControlInput): WallControlModel {
   // to light, so only a lit climb says You are driving the wall.
   const drivingLit = driving && state === 'lit';
   let tapAction: WallControlAction;
-  if (onCrewGymBoard) tapAction = input.confirmArmed || state !== 'put_on_wall' ? 'noop' : 'relay';
+  if (onCrewGymBoard) {
+    tapAction = input.confirmArmed || state !== 'put_on_wall' ? 'noop' : 'relay';
+  }
   // One rule, solo included: a press on the frosted button stops driving and
   // keeps the link; a press on the plain lit button disconnects (Marco). A
   // timed drive's press is the same stop, told apart for Wall Control Tapped.
-  else if (drivingLit) tapAction = input.confirmArmed ? 'noop' : windowLit ? 'stop_window' : 'stop_driving';
-  else
+  else if (drivingLit) {
+    tapAction = input.confirmArmed ? 'noop' : windowLit ? 'stop_window' : 'stop_driving';
+  } else {
     tapAction = resolveWallControlAction({
       state,
       pressAction: input.pressAction,
       confirmArmed: input.confirmArmed,
       displayedIsOwnCurrent: input.displayedIsOwnCurrent,
     });
+  }
   // Presence names this climber's own account holding the board through
   // another device's link: "On your other phone", never their own name.
   const onOtherPhone = state === 'crew' && !onCrewGymBoard && input.holderIsSelfAccount;
@@ -772,21 +821,37 @@ export function resolveWallControl(input: WallControlInput): WallControlModel {
       ? 'lightAgainHint'
       : hintKeyOf(tapAction, holderName, onOtherPhone, null);
   let a11yValueKey: WallControlA11yValueKey | null = null;
-  if (labelKey === null) a11yValueKey = null;
+  if (labelKey === null) {
+    a11yValueKey = null;
+  }
   // A timed drive's time left is its value, said by the button on its own 10 s step.
-  else if (windowLit) a11yValueKey = null;
-  else if (drivingLit) a11yValueKey = 'drivingEveryClimb';
-  else if (state === 'lit') a11yValueKey = 'youHaveBoardLit';
-  else if (state === 'on_wall_unlinked') a11yValueKey = 'onWall';
-  else if (onOtherPhone) a11yValueKey = labelKey === 'onOtherPhone' ? null : 'onOtherPhone';
-  else if (holder === 'self') a11yValueKey = 'youHaveBoard';
-  else if (holder === 'crew') a11yValueKey = holderName ? 'holderHasBoard' : 'crewHasBoard';
+  else if (windowLit) {
+    a11yValueKey = null;
+  } else if (drivingLit) {
+    a11yValueKey = 'drivingEveryClimb';
+  } else if (state === 'lit') {
+    a11yValueKey = 'youHaveBoardLit';
+  } else if (state === 'on_wall_unlinked') {
+    a11yValueKey = 'onWall';
+  } else if (onOtherPhone) {
+    a11yValueKey = labelKey === 'onOtherPhone' ? null : 'onOtherPhone';
+  } else if (holder === 'self') {
+    a11yValueKey = 'youHaveBoard';
+  } else if (holder === 'crew') {
+    a11yValueKey = holderName ? 'holderHasBoard' : 'crewHasBoard';
+  }
   let bulbValueKey: WallControlBulbValueKey = 'valueOff';
-  if (state === 'lit') bulbValueKey = 'youHaveBoardLit';
-  else if (state === 'on_wall_unlinked') bulbValueKey = 'onWall';
-  else if (onOtherPhone) bulbValueKey = 'onOtherPhone';
-  else if (state === 'crew') bulbValueKey = holderName ? 'onBoard' : 'onCrewBoard';
-  else if (input.localConnected && input.otherClimbLit) bulbValueKey = 'valueOtherClimb';
+  if (state === 'lit') {
+    bulbValueKey = 'youHaveBoardLit';
+  } else if (state === 'on_wall_unlinked') {
+    bulbValueKey = 'onWall';
+  } else if (onOtherPhone) {
+    bulbValueKey = 'onOtherPhone';
+  } else if (state === 'crew') {
+    bulbValueKey = holderName ? 'onBoard' : 'onCrewBoard';
+  } else if (input.localConnected && input.otherClimbLit) {
+    bulbValueKey = 'valueOtherClimb';
+  }
   return {
     state,
     holder,
@@ -886,9 +951,13 @@ export function resolveBoardSheetStatus(
   model: Pick<WallControlModel, 'state' | 'holder' | 'lightWindow' | 'driving'>,
 ): BoardSheetStatus | null {
   if (model.state === 'lit' && model.holder === 'self') {
-    if (model.lightWindow) return 'window';
+    if (model.lightWindow) {
+      return 'window';
+    }
     return model.driving ? 'driving' : 'on_wall';
   }
-  if (model.state === 'put_on_wall' && model.holder !== 'crew') return 'preview';
+  if (model.state === 'put_on_wall' && model.holder !== 'crew') {
+    return 'preview';
+  }
   return null;
 }

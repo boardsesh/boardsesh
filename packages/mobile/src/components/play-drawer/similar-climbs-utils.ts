@@ -36,7 +36,9 @@ export function buildClimbStub(similar: SimilarClimb, boardType: string): Climb 
 // `sends` key in the `climbs` namespace (compacts counts: "1.5k sends").
 export function formatByline(similar: SimilarClimb, t: TranslateSends): string {
   const parts: string[] = [];
-  if (similar.setterUsername) parts.push(similar.setterUsername);
+  if (similar.setterUsername) {
+    parts.push(similar.setterUsername);
+  }
   if (similar.qualityAverage != null && similar.qualityAverage > 0) {
     parts.push(`${formatQuality(String(similar.qualityAverage))}★`);
   }

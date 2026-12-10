@@ -290,7 +290,9 @@ describe('Widget target Swift drift', () => {
     const swiftCaseIterableMembers = (enumName: string): string[] => {
       const enumPattern = new RegExp(`enum ${enumName}: String, Codable, CaseIterable \\{([\\s\\S]*?)\\n\\}`, 'm');
       const enumMatch = recorderSource.match(enumPattern);
-      if (!enumMatch) throw new Error(`Could not find ${enumName} CaseIterable enum`);
+      if (!enumMatch) {
+        throw new Error(`Could not find ${enumName} CaseIterable enum`);
+      }
       return [...enumMatch[1].matchAll(/^\s*case (\w+)$/gm)].map((match) => match[1]).sort();
     };
 

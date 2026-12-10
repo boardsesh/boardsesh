@@ -184,7 +184,9 @@ function OtaBranchSurfingInitializer() {
   const [cleanupSettled, setCleanupSettled] = useState(!branchSurfingBuild);
 
   useEffect(() => {
-    if (!branchSurfingBuild) return;
+    if (!branchSurfingBuild) {
+      return;
+    }
 
     let cancelled = false;
     // Shared with the launch update gate, which needs the same answer to know
@@ -196,7 +198,9 @@ function OtaBranchSurfingInitializer() {
         // channel for this JS runtime and xprem reads it when resolving a
         // preview action. Stay not-ready for this runtime: the gate's reload,
         // or the next launch, starts one whose channel is the baked one.
-        if (!cancelled && !cleanupRun.staleOverrideActive) setCleanupSettled(true);
+        if (!cancelled && !cleanupRun.staleOverrideActive) {
+          setCleanupSettled(true);
+        }
       })
       .catch((error: unknown) => {
         reportHandledError(error, { tags: { source: 'ota', op: 'clear-legacy-channel-override' } });
@@ -224,7 +228,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   // A route chunk that failed to load (web only; the native predicate is
   // constant false) gets its own screen: this one's "Try again" and "Go home"
   // cannot recover it, a page load can (#5611).
-  if (isChunkLoadError(error)) return <ChunkLoadErrorScreen error={error} />;
+  if (isChunkLoadError(error)) {
+    return <ChunkLoadErrorScreen error={error} />;
+  }
   const SmokeError = integrationSmoke?.IntegrationSmokeError;
   return (
     <>
@@ -371,7 +377,9 @@ function RootLayout() {
     }
     // Once only: splashCanHide can hold across the placeholder hand-over and
     // then again once the app has settled.
-    if (!splashCanHide || splashHideRequestedRef.current) return;
+    if (!splashCanHide || splashHideRequestedRef.current) {
+      return;
+    }
     splashHideRequestedRef.current = true;
     markStartup('splash.hide.request');
     void SplashScreen.hideAsync().then(

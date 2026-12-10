@@ -53,7 +53,9 @@ export function GymReportingSettings({ stats, saveZone, saveAlias }: Props) {
   }
 
   async function updateAlias() {
-    if (!source || !canConfirm) return;
+    if (!source || !canConfirm) {
+      return;
+    }
     setPending(true);
     setAliasError(false);
     try {
@@ -172,7 +174,9 @@ export function GymReportingSettings({ stats, saveZone, saveAlias }: Props) {
                 }))}
                 onSelectIndex={(index) => {
                   const selected = aliasTargets[index];
-                  if (!selected) return;
+                  if (!selected) {
+                    return;
+                  }
                   setTargetUuid(selected.uuid);
                   setUnlink(selected.uuid === null);
                   setConfirmingAlias(false);

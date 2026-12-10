@@ -270,7 +270,9 @@ describe('BleControlSheetHost', () => {
     render(<BleControlSheetHost visible onClose={vi.fn()} showLightingSwitches={false} />);
     expect(mockBleControlSheet.props?.showLightAdjacentHolds).toBe(eligible);
     expect(mockBleControlSheet.props?.spraywallAdjacentLighting).toBe(eligible);
-    if (eligible) expect(mockBleControlSheet.props?.lightAdjacentHoldsEnabled).toBe(true);
+    if (eligible) {
+      expect(mockBleControlSheet.props?.lightAdjacentHoldsEnabled).toBe(true);
+    }
   });
 
   it('saves Spraywall upper lighting independently and leaves relighting to the committed setting', () => {

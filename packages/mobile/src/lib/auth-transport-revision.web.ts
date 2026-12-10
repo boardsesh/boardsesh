@@ -15,7 +15,9 @@ function getSnapshot(): number {
 /** Restart transport-owning effects after an in-memory browser credential changes. */
 export function bumpAuthTransportRevision(): void {
   revision += 1;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function useAuthTransportRevision(): number {

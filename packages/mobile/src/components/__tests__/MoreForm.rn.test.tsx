@@ -14,7 +14,9 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles },
   ActivityIndicator: () => null,
   View: ({ children, onLayout }: { children?: ReactNode; onLayout?: typeof controls.contentLayout }) => {
-    if (onLayout) controls.contentLayout = onLayout;
+    if (onLayout) {
+      controls.contentLayout = onLayout;
+    }
     return createElement('div', null, children);
   },
   ScrollView: ({ children }: { children?: ReactNode }) =>

@@ -52,7 +52,9 @@ export default function UserPlaylistsScreen() {
   }, [navigation, t]);
 
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+    if (hasNextPage && !isFetchingNextPage) {
+      void fetchNextPage();
+    }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   const retry = useCallback(() => void refetch(), [refetch]);
 

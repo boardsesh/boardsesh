@@ -57,7 +57,9 @@ function wrapper(networkMode: 'offlineFirst' | 'online' = 'online') {
 
 function lastInput(): ClimbSearchInput {
   const call = requestMock.mock.calls.at(-1);
-  if (!call) throw new Error('No GraphQL request was made');
+  if (!call) {
+    throw new Error('No GraphQL request was made');
+  }
   return (call[1] as { input: ClimbSearchInput }).input;
 }
 

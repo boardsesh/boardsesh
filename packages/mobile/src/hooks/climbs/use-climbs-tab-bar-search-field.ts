@@ -48,7 +48,9 @@ export function useClimbsTabBarSearchField(options: ClimbsTabBarSearchFieldOptio
   const visibleTextRef = useRef('');
 
   useEffect(() => {
-    if (!enabled || !searchReady) return;
+    if (!enabled || !searchReady) {
+      return;
+    }
     let cancelled = false;
     let attempts = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -56,7 +58,9 @@ export function useClimbsTabBarSearchField(options: ClimbsTabBarSearchFieldOptio
       latest.current.readPendingName() === name && visibleSearchTextNeedsSync(visibleTextRef.current, name);
     const sync = () => {
       timer = null;
-      if (cancelled || !needsSync()) return;
+      if (cancelled || !needsSync()) {
+        return;
+      }
       const field = fieldRef.current;
       if (field) {
         // setText does not call onChangeText, so this never re-arms the debounce.
@@ -65,17 +69,23 @@ export function useClimbsTabBarSearchField(options: ClimbsTabBarSearchFieldOptio
         return;
       }
       attempts += 1;
-      if (attempts < SYNC_ATTEMPTS) timer = setTimeout(sync, SYNC_RETRY_MS);
+      if (attempts < SYNC_ATTEMPTS) {
+        timer = setTimeout(sync, SYNC_RETRY_MS);
+      }
     };
     sync();
     return () => {
       cancelled = true;
-      if (timer !== null) clearTimeout(timer);
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
     };
   }, [enabled, searchReady, name, fieldRef]);
 
   return useMemo((): SearchBarOptions | undefined => {
-    if (!enabled) return undefined;
+    if (!enabled) {
+      return undefined;
+    }
     return {
       ref: fieldRef,
       placement: 'automatic',

@@ -14,9 +14,13 @@ export class SessionExportNotReadyError extends Error {
 
 /** Read at the action boundary; a stale summary must not export missing ticks. */
 export async function assertSessionExportReady(sessionId: string): Promise<void> {
-  if (getConnectivitySnapshot().effectiveOffline) throw new SessionExportNotReadyError();
+  if (getConnectivitySnapshot().effectiveOffline) {
+    throw new SessionExportNotReadyError();
+  }
   const pending = await readSessionExportPendingWrites(sessionId);
-  if (pending.ticks > 0 || pending.workouts > 0) throw new SessionExportNotReadyError();
+  if (pending.ticks > 0 || pending.workouts > 0) {
+    throw new SessionExportNotReadyError();
+  }
 }
 
 /**
@@ -50,7 +54,9 @@ export async function readSessionExportPendingWrites(sessionId: string) {
        )`,
     [sessionId, sessionId],
   );
-  if (!isAuthCredentialGenerationCurrent(generation)) throw new SessionExportNotReadyError();
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    throw new SessionExportNotReadyError();
+  }
   // A captured workout whose preparation failed has no outbox row yet. Keep
   // manual uploads and photo previews blocked until that snapshot is queued.
   const unpreparedWorkout = intents.some(
@@ -66,7 +72,9 @@ export async function getSessionExportOwnedDatabase() {
 
 async function getSessionExportOwner() {
   const database = getDatabaseHandle();
-  if (!database) throw new SessionExportNotReadyError();
+  if (!database) {
+    throw new SessionExportNotReadyError();
+  }
   const generation = captureAuthCredentialGeneration();
   const token = await getAuthToken();
   const userId = token ? userIdFromJwt(token) : null;

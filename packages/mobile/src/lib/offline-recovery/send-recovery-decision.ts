@@ -59,21 +59,37 @@ export type SendRecoveryDecision = 'wait' | 'none' | 'show';
  * quieter notice, it is no notice: nothing happened to that climber.
  */
 export function decideSendRecovery(input: SendRecoveryInput): SendRecoveryDecision {
-  if (!input.ready) return 'wait';
+  if (!input.ready) {
+    return 'wait';
+  }
   // The recovery runs inside the schema migration, so before that lands there is
   // nothing to read and no answer to give.
-  if (!input.schemaReady) return 'wait';
-  if (input.recoveredCount === undefined) return 'wait';
-  if (input.onboardingSeen === undefined) return 'wait';
+  if (!input.schemaReady) {
+    return 'wait';
+  }
+  if (input.recoveredCount === undefined) {
+    return 'wait';
+  }
+  if (input.onboardingSeen === undefined) {
+    return 'wait';
+  }
 
-  if (input.recoveredCount === null || input.recoveredCount < 1) return 'none';
-  if (input.launchedByDeepLink) return 'none';
+  if (input.recoveredCount === null || input.recoveredCount < 1) {
+    return 'none';
+  }
+  if (input.launchedByDeepLink) {
+    return 'none';
+  }
   // The first-run walkthrough always wins a cold start. `none`, not `wait`: the
   // notice is durable in the database, so skipping this launch costs nothing and
   // the climber gets told on the next one — whereas waiting would hold a session
   // guard open behind a flag that only flips after a whole tour.
-  if (!input.onboardingSeen) return 'none';
-  if (input.topSegment !== undefined && SEND_RECOVERY_BLOCKED_TOP_SEGMENTS.has(input.topSegment)) return 'none';
+  if (!input.onboardingSeen) {
+    return 'none';
+  }
+  if (input.topSegment !== undefined && SEND_RECOVERY_BLOCKED_TOP_SEGMENTS.has(input.topSegment)) {
+    return 'none';
+  }
 
   return 'show';
 }

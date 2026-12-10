@@ -62,24 +62,34 @@ function readHandlerError(body: string): string | null {
 
 function readHandlerSuccess(body: string, determinate: boolean): UploadedWallPhoto {
   const parsed = JSON.parse(body) as HandlerResponse;
-  if (!parsed.success || !parsed.photoId) throw new Error(parsed.error ?? 'The photo upload failed');
+  if (!parsed.success || !parsed.photoId) {
+    throw new Error(parsed.error ?? 'The photo upload failed');
+  }
   // The dimensions decide the canonical frame, so a response that cannot say
   // them is not a success we can build a wall on.
-  if (!(typeof parsed.width === 'number' && parsed.width > 0)) throw new Error('The photo upload failed');
-  if (!(typeof parsed.height === 'number' && parsed.height > 0)) throw new Error('The photo upload failed');
+  if (!(typeof parsed.width === 'number' && parsed.width > 0)) {
+    throw new Error('The photo upload failed');
+  }
+  if (!(typeof parsed.height === 'number' && parsed.height > 0)) {
+    throw new Error('The photo upload failed');
+  }
   return { photoId: parsed.photoId, width: parsed.width, height: parsed.height, determinate };
 }
 
 /** Send the photo with the progress-reporting native task, or `null` when it cannot run here. */
 async function uploadWithTask(options: WallPhotoUploadOptions): Promise<UploadedWallPhoto | null> {
-  if (Platform.OS === 'web') return null;
+  if (Platform.OS === 'web') {
+    return null;
+  }
   // Same refresh-then-read the interceptor does, because the task sends its own
   // request and never passes through it. A token that expires mid-upload is not
   // retried — the climber taps "Try again", which is the same cost as a silent
   // retry of a multi-megabyte body and is visible.
   await ensureFreshToken();
   const token = await getAuthToken();
-  if (!token) return null;
+  if (!token) {
+    return null;
+  }
 
   let task: ReturnType<typeof createUploadTask>;
   try {
@@ -110,7 +120,9 @@ async function uploadWithTask(options: WallPhotoUploadOptions): Promise<Uploaded
   }
 
   const result = await task.uploadAsync();
-  if (!result) throw new Error('The photo upload was cancelled');
+  if (!result) {
+    throw new Error('The photo upload was cancelled');
+  }
   if (result.status < 200 || result.status >= 300) {
     throw new Error(readHandlerError(result.body) ?? 'The photo upload failed');
   }
@@ -126,7 +138,9 @@ async function uploadWithFetch(options: WallPhotoUploadOptions): Promise<Uploade
 
   const response = await authenticatedFetch(SPRAY_WALL_PHOTO_ENDPOINT, { method: 'POST', body: formData });
   const body = await response.text();
-  if (!response.ok) throw new Error(readHandlerError(body) ?? 'The photo upload failed');
+  if (!response.ok) {
+    throw new Error(readHandlerError(body) ?? 'The photo upload failed');
+  }
   return readHandlerSuccess(body, false);
 }
 
@@ -139,6 +153,8 @@ async function uploadWithFetch(options: WallPhotoUploadOptions): Promise<Uploade
  */
 export async function uploadSprayWallPhoto(options: WallPhotoUploadOptions): Promise<UploadedWallPhoto> {
   const viaTask = await uploadWithTask(options);
-  if (viaTask) return viaTask;
+  if (viaTask) {
+    return viaTask;
+  }
   return uploadWithFetch(options);
 }

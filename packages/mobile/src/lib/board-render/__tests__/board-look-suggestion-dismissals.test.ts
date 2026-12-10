@@ -8,7 +8,9 @@ const store = vi.hoisted(() => ({
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
     getItem: async (key: string) => {
-      if (store.failReads) throw new Error('storage unavailable');
+      if (store.failReads) {
+        throw new Error('storage unavailable');
+      }
       return store.values.get(key) ?? null;
     },
     setItem: async (key: string, value: string) => {

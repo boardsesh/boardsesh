@@ -141,7 +141,9 @@ export function PlaylistFormSheet({
   // would be sent, so a fast tap could make a private playlist the line never named.
   const waitingForAudience = !isEdit && audience.loading;
   const handleSubmit = useCallback(() => {
-    if (waitingForAudience) return;
+    if (waitingForAudience) {
+      return;
+    }
     const result = buildPlaylistFormValues(mode, { name, description, color, icon, isPublic });
     if (!result.ok) {
       setError(
@@ -180,7 +182,9 @@ export function PlaylistFormSheet({
   const playlistBoardType = playlist?.boardType;
   const handleAudienceSaved = useCallback(
     (next: PrivacyAudience, previous: PrivacyAudience) => {
-      if (isMadePublic(next, previous)) trackPlaylistMadePublic('edit', playlistBoardType);
+      if (isMadePublic(next, previous)) {
+        trackPlaylistMadePublic('edit', playlistBoardType);
+      }
     },
     [playlistBoardType],
   );

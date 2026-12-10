@@ -16,7 +16,9 @@ export type ObservedBoard = UserBoard & { requestCard?: SerialBoardRequestCard }
 
 /** The request card a looked-up board carries, or null. Only an anonymous stub (empty uuid) ever carries one. */
 export function requestCardOf(board: UserBoard): SerialBoardRequestCard | null {
-  if (board.uuid || !('requestCard' in board)) return null;
+  if (board.uuid || !('requestCard' in board)) {
+    return null;
+  }
   return (board as ObservedBoard).requestCard ?? null;
 }
 
@@ -57,7 +59,9 @@ export function withInRangeRequestCard(
   copy: InRangeRequestCopy,
 ): DiscoveryBoardItem {
   const card = requestCardOf(board);
-  if (!card) return item;
+  if (!card) {
+    return item;
+  }
   const ownerName = card.ownerDisplayName?.trim();
   return {
     ...item,

@@ -240,7 +240,9 @@ describe('visible hold-maintenance controls', () => {
     const view = render(createElement(CreateDrawer, { ...element.props, onAddHolds: async () => undefined }));
     const addHolds = view.getByRole('button', { name: 'mobile.create.holds.add' });
     const actionBar = view.container.querySelector('[data-node="action-bar"]');
-    if (!actionBar) throw new Error('Expected painting tools');
+    if (!actionBar) {
+      throw new Error('Expected painting tools');
+    }
     expect(actionBar.compareDocumentPosition(addHolds) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(view.container.querySelector('[data-testid="create-drawer-board-block"]')?.contains(addHolds)).toBe(false);
   });

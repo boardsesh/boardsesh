@@ -85,9 +85,15 @@ export function buildGradeBarLabels(grades: readonly string[], barWidth: number,
     let lastLabelledGrade = grades[0];
     linesByBar[0] = linesFor(grades[0]);
     grades.forEach((grade, index) => {
-      if (index === 0) return;
-      if (grade === lastLabelledGrade) return;
-      if (index - lastLabelledIndex < columnsPerLabel) return;
+      if (index === 0) {
+        return;
+      }
+      if (grade === lastLabelledGrade) {
+        return;
+      }
+      if (index - lastLabelledIndex < columnsPerLabel) {
+        return;
+      }
       linesByBar[index] = linesFor(grade);
       lastLabelledIndex = index;
       lastLabelledGrade = grade;

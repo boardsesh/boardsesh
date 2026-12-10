@@ -6,7 +6,9 @@ export function useVisibleArtReadiness<T>(assetId: (item: T) => string | null, o
   const displayed = useRef(new Set<string>());
   const report = useCallback(() => {
     const pending = expected.current;
-    if (pending && [...pending].every((id) => displayed.current.has(id))) onReady();
+    if (pending && [...pending].every((id) => displayed.current.has(id))) {
+      onReady();
+    }
   }, [onReady]);
   const onDisplayed = useCallback(
     (id: string) => {
@@ -29,7 +31,9 @@ export function useVisibleArtReadiness<T>(assetId: (item: T) => string | null, o
   );
   const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: readonly { item: T }[] }) => {
-      if (!viewableItems.length) return;
+      if (!viewableItems.length) {
+        return;
+      }
       expected.current = new Set(
         viewableItems.flatMap(({ item }) => {
           const id = assetId(item);
@@ -51,7 +55,9 @@ export function readFlashListViewport<T>(list: FlashListRef<T>, items: readonly 
   const visible: T[] = [];
   for (let index = Math.max(0, startIndex); index <= endIndex && index < items.length; index += 1) {
     const layout = list.getLayout(index);
-    if (layout && layout.y < offset + height && layout.y + layout.height > offset) visible.push(items[index]!);
+    if (layout && layout.y < offset + height && layout.y + layout.height > offset) {
+      visible.push(items[index]!);
+    }
   }
   return visible;
 }

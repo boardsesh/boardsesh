@@ -35,11 +35,15 @@ function sortCssModuleExports(cssModuleExports) {
 // call, so replacing the property is enough; no patch file, which would move
 // the native fingerprint (the root patches/ dir is a fingerprint input).
 function installSortedCssModuleExports(lightningcss) {
-  if (lightningcss.transform[SORTED_MARKER]) return;
+  if (lightningcss.transform[SORTED_MARKER]) {
+    return;
+  }
   const upstreamTransform = lightningcss.transform;
   const transformWithSortedExports = function transformWithSortedExports(options) {
     const result = upstreamTransform.call(this, options);
-    if (result && result.exports) result.exports = sortCssModuleExports(result.exports);
+    if (result && result.exports) {
+      result.exports = sortCssModuleExports(result.exports);
+    }
     return result;
   };
   transformWithSortedExports[SORTED_MARKER] = true;

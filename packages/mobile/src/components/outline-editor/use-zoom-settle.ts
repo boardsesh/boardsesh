@@ -31,15 +31,21 @@ export function useZoomSettle(zoomSV: SharedValue<number>, onSettle: ((zoom: num
   useAnimatedReaction(
     () => zoomSV.value,
     () => {
-      if (!onSettle) return;
+      if (!onSettle) {
+        return;
+      }
       // Assigning cancels the pending delay (its callback gets `finished` false).
       timerSV.value = 0;
       timerSV.value = withDelay(
         ZOOM_SETTLE_MS,
         withTiming(1, { duration: 0 }, (finished) => {
-          if (!finished) return;
+          if (!finished) {
+            return;
+          }
           const zoom = zoomSV.value;
-          if (Math.abs(zoom - settledZoomSV.value) <= ZOOM_EPSILON) return;
+          if (Math.abs(zoom - settledZoomSV.value) <= ZOOM_EPSILON) {
+            return;
+          }
           settledZoomSV.value = zoom;
           runOnJS(onSettle)(zoom);
         }),

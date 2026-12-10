@@ -69,7 +69,9 @@ export function AvatarGroup({
 
   if (participants.length <= 1 && overflow === 0) {
     const only = participants[0];
-    if (!highlightColor || !highlightUserId || only?.userId !== highlightUserId) return renderAvatar(only);
+    if (!highlightColor || !highlightUserId || only?.userId !== highlightUserId) {
+      return renderAvatar(only);
+    }
     return (
       <View style={[styles.ring, { borderColor: ringFor(only), borderRadius: size / 2 }]}>{renderAvatar(only)}</View>
     );

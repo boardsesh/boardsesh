@@ -76,7 +76,9 @@ export function ConnectivityBridge() {
   useEffect(() => {
     const wasOfflineMode = previousOfflineModeRef.current;
     previousOfflineModeRef.current = offlineMode;
-    if (offlineMode && !wasOfflineMode) disposeWsClient();
+    if (offlineMode && !wasOfflineMode) {
+      disposeWsClient();
+    }
   }, [offlineMode]);
 
   return null;

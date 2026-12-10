@@ -79,7 +79,9 @@ export function withoutActiveBoardSections(sections: ClimbFilterSheetSections): 
     keyof typeof BOARD_SCOPED_SECTION_FIELDS,
     readonly PlaylistFilterField[],
   ][]) {
-    if (needsActiveBoard(fields)) withoutBoard[section] = false;
+    if (needsActiveBoard(fields)) {
+      withoutBoard[section] = false;
+    }
   }
   return withoutBoard;
 }

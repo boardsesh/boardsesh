@@ -54,8 +54,12 @@ export function PlaylistPublishNudgeCard({ playlist, isOwner, userId, hidden = f
   const [answered, setAnswered] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!eligible || hidden || effectiveOffline || shownFor !== null || !uuid || !userId) return;
-    if (!canOfferPublishNudge(readPublishNudgeAccount(userId), uuid)) return;
+    if (!eligible || hidden || effectiveOffline || shownFor !== null || !uuid || !userId) {
+      return;
+    }
+    if (!canOfferPublishNudge(readPublishNudgeAccount(userId), uuid)) {
+      return;
+    }
     markPublishNudgeShown(userId, uuid);
     trackPublishNudgeShown(boardType, climbCount);
     setShownFor(uuid);
@@ -65,17 +69,23 @@ export function PlaylistPublishNudgeCard({ playlist, isOwner, userId, hidden = f
     setBusy(true);
     const madePublic = await makePublic('nudge');
     setBusy(false);
-    if (madePublic) setAnswered(true);
+    if (madePublic) {
+      setAnswered(true);
+    }
   }, [makePublic]);
 
   const onNotNow = useCallback(() => {
-    if (!userId) return;
+    if (!userId) {
+      return;
+    }
     const notNowCount = recordPublishNudgeNotNow(userId);
     trackPublishNudgeDismissed(boardType, notNowCount);
     setAnswered(true);
   }, [userId, boardType]);
 
-  if (!playlist || !eligible || hidden || answered || shownFor !== playlist.uuid) return null;
+  if (!playlist || !eligible || hidden || answered || shownFor !== playlist.uuid) {
+    return null;
+  }
   return (
     <PlaylistPublishNudgeCardView
       name={playlist.name}

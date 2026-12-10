@@ -57,7 +57,9 @@ export const ClimbProgressView = memo(function ClimbProgressView({
   const { systemColors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const wording = useMemo(() => {
-    if (!progress) return null;
+    if (!progress) {
+      return null;
+    }
     const outcome =
       progress.outcome.kind === 'attempt'
         ? t('mobile.climbRow.progress.tries', { count: progress.outcome.tries })
@@ -99,12 +101,13 @@ export const ClimbProgressView = memo(function ClimbProgressView({
     };
   }, [progress, supportsMirroring, showDirectionStatuses, t, tSession, fontScale, i18n.language]);
 
-  if (!progress || !wording)
+  if (!progress || !wording) {
     return reserveLine ? (
       <View testID="climb-row-personal-line">
         <ClimbRowReservedLine variant="footnote" maxFontSizeMultiplier={PROGRESS_MAX_FONT_SCALE} />
       </View>
     ) : null;
+  }
   return (
     <View
       testID="climb-row-personal-line"

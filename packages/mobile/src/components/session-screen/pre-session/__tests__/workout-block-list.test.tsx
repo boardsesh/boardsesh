@@ -35,7 +35,9 @@ vi.mock('react-i18next', () => ({
       if (key === 'mobile.session.preGeneratorOptionAccessibilityLabel' && options) {
         return `${options.group}, ${options.value}`;
       }
-      if (key === 'mobile.session.preGeneratorBlockTitle' && options) return `Block ${options.position}`;
+      if (key === 'mobile.session.preGeneratorBlockTitle' && options) {
+        return `Block ${options.position}`;
+      }
       if (key === 'mobile.session.preGeneratorBlockHeaderAccessibilityLabel' && options) {
         return `Block ${options.position}: ${options.type}`;
       }
@@ -56,7 +58,9 @@ vi.mock('react-native', () => ({
     onLayout?: () => void;
     ref?: Ref<HTMLDivElement>;
   }) => {
-    if (testID && onLayout) layouts.byTestId.set(testID, onLayout);
+    if (testID && onLayout) {
+      layouts.byTestId.set(testID, onLayout);
+    }
     return createElement('div', { 'data-testid': testID, ref }, children);
   },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -190,7 +194,9 @@ function renderList(blocks: WorkoutBlock[]) {
 
 function lastSelection(): GeneratorSelection {
   const selection = changes.mock.calls.at(-1)?.[0];
-  if (!selection) throw new Error('expected a change');
+  if (!selection) {
+    throw new Error('expected a change');
+  }
   return selection;
 }
 
@@ -201,7 +207,9 @@ function headers(container: HTMLElement): HTMLElement[] {
 
 function menu(position: number) {
   const entry = menus.byLabel.get(`mobile.session.preGeneratorBlockActionsAccessibilityLabel(${position})`);
-  if (!entry) throw new Error(`no menu for block ${position}`);
+  if (!entry) {
+    throw new Error(`no menu for block ${position}`);
+  }
   return entry;
 }
 
@@ -400,7 +408,9 @@ describe('WorkoutBlockList', () => {
     it('are on every card with no flag provider, and turn a block into a 4x4 at its grade', () => {
       const screen = renderList([pyramid('first', 20)]);
 
-      for (const label of TIMED_CHIP_LABELS) expect(screen.getByLabelText(label)).toBeTruthy();
+      for (const label of TIMED_CHIP_LABELS) {
+        expect(screen.getByLabelText(label)).toBeTruthy();
+      }
       fireEvent.click(screen.getByLabelText('Block 1, mobile.session.preGeneratorFourByFour'));
 
       expect(lastSelection().blocks[0]).toEqual(workout('first', { ...DEFAULT_FOUR_BY_FOUR_OPTIONS, targetGrade: 20 }));

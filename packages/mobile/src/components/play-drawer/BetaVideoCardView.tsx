@@ -134,8 +134,12 @@ export const BetaVideoCardView = memo(function BetaVideoCardView({
 });
 
 export function detectPlatform(url: string): { name: 'instagram' | 'tiktok'; icon: IconName } | null {
-  if (isInstagramUrl(url)) return { name: 'instagram', icon: 'instagram' };
-  if (isTikTokUrl(url)) return { name: 'tiktok', icon: 'tiktok' };
+  if (isInstagramUrl(url)) {
+    return { name: 'instagram', icon: 'instagram' };
+  }
+  if (isTikTokUrl(url)) {
+    return { name: 'tiktok', icon: 'tiktok' };
+  }
   return null;
 }
 

@@ -52,15 +52,23 @@ export function playlistDetailCoverCandidates(
   const walked = Math.min(rows.length, DETAIL_COVER_WALK_CAP);
   for (let index = 0; index < walked; index += 1) {
     const row = rows[index];
-    if (row.is_draft || row.is_hidden || row.is_listed === false) continue;
-    if (row.boardType && row.boardType !== boardType) continue;
-    if (row.layoutId == null || !row.frames) continue;
+    if (row.is_draft || row.is_hidden || row.is_listed === false) {
+      continue;
+    }
+    if (row.boardType && row.boardType !== boardType) {
+      continue;
+    }
+    if (row.layoutId == null || !row.frames) {
+      continue;
+    }
     const render = resolvePlaylistCoverRender(
       boardType,
       { uuid: row.uuid, frames: row.frames, layoutId: row.layoutId, compatibleSizeIds: row.compatibleSizeIds ?? null },
       activeBoard,
     );
-    if (render) candidates.push(render);
+    if (render) {
+      candidates.push(render);
+    }
   }
   return candidates.length > 0 ? candidates : NO_CANDIDATES;
 }
@@ -131,7 +139,9 @@ export function usePlaylistDetailCover({
   const take = !loading && (inOwnOrder || kept === null || kept.candidates.length === 0);
   // React's "adjust state while rendering": one extra render when the pick
   // changes, never a loop (the guard compares keys).
-  if (take && kept?.key !== freshKey) setKept({ scope, key: freshKey, candidates: fresh });
+  if (take && kept?.key !== freshKey) {
+    setKept({ scope, key: freshKey, candidates: fresh });
+  }
   const candidates = take ? (kept?.key === freshKey ? kept.candidates : fresh) : (kept?.candidates ?? NO_CANDIDATES);
   const pending = loading && candidates.length === 0;
   return useMemo(() => ({ candidates, pending }), [candidates, pending]);

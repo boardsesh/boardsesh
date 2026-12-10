@@ -30,7 +30,9 @@ function useEnabledLaunchFlagBits(): number {
   // array, so the number and order of calls never change between renders, and
   // useFeatureFlag is only a context read.
   for (let flagIndex = 0; flagIndex < BOARD_LAUNCH_FLAGS.length; flagIndex += 1) {
-    if (useFeatureFlag(BOARD_LAUNCH_FLAGS[flagIndex]) === true) enabledBits |= launchFlagBit(flagIndex);
+    if (useFeatureFlag(BOARD_LAUNCH_FLAGS[flagIndex]) === true) {
+      enabledBits |= launchFlagBit(flagIndex);
+    }
   }
   return enabledBits;
 }

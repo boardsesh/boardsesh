@@ -29,8 +29,12 @@ export function ChineseTranslationOnboarding({
   const segments: readonly string[] = useSegments();
   const presented = useRef(false);
   const pickerRouteSeen = useRef(false);
-  if (!firstBoardPickerPresented) pickerRouteSeen.current = false;
-  if (firstBoardPickerPresented && segments[0] === 'boards') pickerRouteSeen.current = true;
+  if (!firstBoardPickerPresented) {
+    pickerRouteSeen.current = false;
+  }
+  if (firstBoardPickerPresented && segments[0] === 'boards') {
+    pickerRouteSeen.current = true;
+  }
   const eligible =
     ready &&
     consentSettled &&
@@ -40,12 +44,18 @@ export function ChineseTranslationOnboarding({
     (segments[0] === '(tabs)' || (segments[0] === 'settings' && segments[1] === 'general'));
 
   useEffect(() => {
-    if (!eligible || presented.current) return;
+    if (!eligible || presented.current) {
+      return;
+    }
     let cancelled = false;
     void (async () => {
       const key = chineseTranslationOnboardingKey(formUrl);
-      if (await hasSeenTip(key)) return;
-      if (cancelled || presented.current) return;
+      if (await hasSeenTip(key)) {
+        return;
+      }
+      if (cancelled || presented.current) {
+        return;
+      }
       presented.current = true;
       const choice = await choose({
         title: t('chineseTranslation.title'),

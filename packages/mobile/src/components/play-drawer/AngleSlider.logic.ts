@@ -9,7 +9,9 @@ import { hapticSelection } from '../../lib/haptics';
 
 /** Clamp `index` into the valid `[0, count - 1]` range. Empty set => 0. */
 export function clampIndex(index: number, count: number): number {
-  if (count <= 0) return 0;
+  if (count <= 0) {
+    return 0;
+  }
   return Math.max(0, Math.min(count - 1, index));
 }
 
@@ -35,7 +37,9 @@ export function sliderIndexForAngle(angles: number[], value: number): number {
  * isn't a finite number, and never mutates it.
  */
 export function withCurrentAngle(angles: number[], value: number): number[] {
-  if (!Number.isFinite(value) || angles.includes(value)) return angles;
+  if (!Number.isFinite(value) || angles.includes(value)) {
+    return angles;
+  }
   return [...angles, value].sort((left, right) => left - right);
 }
 
@@ -77,9 +81,13 @@ export function makeAngleSliderHandler(
 ): (sliderValue: number) => void {
   return (sliderValue: number) => {
     const index = snappedIndexForSliderValue(angles, sliderValue);
-    if (index === valueIndex) return;
+    if (index === valueIndex) {
+      return;
+    }
     const angle = angles[index];
-    if (angle === undefined) return;
+    if (angle === undefined) {
+      return;
+    }
     haptic();
     onChange(angle);
   };

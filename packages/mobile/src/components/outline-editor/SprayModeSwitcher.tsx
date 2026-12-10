@@ -81,7 +81,9 @@ export const SprayModeSwitcher = React.memo(function SprayModeSwitcher({
   const handleSelect = useCallback(
     (target: SprayEditorMode) => {
       if (target === mode) {
-        if (mode !== 'select') onChange('select');
+        if (mode !== 'select') {
+          onChange('select');
+        }
         return;
       }
       onChange(target);

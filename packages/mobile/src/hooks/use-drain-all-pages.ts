@@ -27,6 +27,8 @@ export type UseDrainAllPagesOptions = {
  */
 export function useDrainAllPages({ hasMore, isLoading, isLoadingMore, loadMore }: UseDrainAllPagesOptions): void {
   useEffect(() => {
-    if (hasMore && !isLoading && !isLoadingMore) loadMore();
+    if (hasMore && !isLoading && !isLoadingMore) {
+      loadMore();
+    }
   }, [hasMore, isLoading, isLoadingMore, loadMore]);
 }

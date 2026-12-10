@@ -56,7 +56,9 @@ export function useSyncIssues(): SyncIssues | null {
   // single-flight internally, but this avoids the wasted re-entrant work).
   const retryingRef = useRef(false);
   const retry = useCallback(async () => {
-    if (retryingRef.current) return;
+    if (retryingRef.current) {
+      return;
+    }
     retryingRef.current = true;
     try {
       const deadLetters = await getDeadLetters(db);

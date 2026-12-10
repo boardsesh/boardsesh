@@ -13,10 +13,16 @@ export async function explainSprayBluetooth(
   signal?: AbortSignal,
 ): Promise<boolean> {
   const generation = getCredentialGeneration();
-  if (signal?.aborted || dismissed) return false;
-  if (explained) return true;
+  if (signal?.aborted || dismissed) {
+    return false;
+  }
+  if (explained) {
+    return true;
+  }
   let alreadyAllowed = Platform.OS !== 'android';
-  if (Platform.OS === 'ios') alreadyAllowed = readBluetoothAuthorization() !== 'notDetermined';
+  if (Platform.OS === 'ios') {
+    alreadyAllowed = readBluetoothAuthorization() !== 'notDetermined';
+  }
   if (Platform.OS === 'android') {
     const permissions =
       androidApiLevel() >= 31
@@ -30,8 +36,12 @@ export async function explainSprayBluetooth(
       alreadyAllowed = false;
     }
   }
-  if (signal?.aborted || generation !== getCredentialGeneration()) return false;
-  if (alreadyAllowed) return true;
+  if (signal?.aborted || generation !== getCredentialGeneration()) {
+    return false;
+  }
+  if (alreadyAllowed) {
+    return true;
+  }
   const accepted = await new Promise<boolean>((resolve) => {
     const abort = () => resolve(false);
     signal?.addEventListener('abort', abort, { once: true });
@@ -49,7 +59,9 @@ export async function explainSprayBluetooth(
       { cancelable: true, onDismiss: () => finish(false) },
     );
   });
-  if (signal?.aborted || generation !== getCredentialGeneration()) return false;
+  if (signal?.aborted || generation !== getCredentialGeneration()) {
+    return false;
+  }
   explained = accepted;
   dismissed = !accepted;
   return accepted;

@@ -133,7 +133,9 @@ describe('useLiveActivity start-failure contract', () => {
     try {
       plugin.startLiveActivitySession.mockResolvedValue(undefined);
       const props = activeProps({ queue: [queueItem, nextQueueItem] });
-      if (source === 'initial') plugin.updateLiveActivity.mockRejectedValueOnce(new Error('native decoder'));
+      if (source === 'initial') {
+        plugin.updateLiveActivity.mockRejectedValueOnce(new Error('native decoder'));
+      }
       const { rerender, unmount } = render(<Harness {...props} />);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(0);

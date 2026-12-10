@@ -148,7 +148,9 @@ export function lookVariantDefaults(variant: BoardMotionVariant): LookVariantDef
 export function lookVariantTuning(params: ParamValues, defaults: LookVariantDefaults): WallSwapTuning {
   const tuning = tuningFromParams(params, defaults.tuning);
   const linear = paramOr(params, 'linear', defaults.linear);
-  if (!(linear > 0)) return tuning;
+  if (!(linear > 0)) {
+    return tuning;
+  }
   const amount = linear < 1 ? linear : 1;
   return { ...tuning, easeIn: towardLinear(tuning.easeIn, amount), easeOut: towardLinear(tuning.easeOut, amount) };
 }

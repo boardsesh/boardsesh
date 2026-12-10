@@ -39,7 +39,9 @@ export const WINDOW_FROST_STEP_MS = 5_000;
 function useWindowTiming(): { expiresAt: number; totalMs: number } | null {
   const expiresAt = useDriveWindowExpiresAt();
   const totalMs = useDriveWindowMs();
-  if (expiresAt === null || totalMs === null) return null;
+  if (expiresAt === null || totalMs === null) {
+    return null;
+  }
   return { expiresAt, totalMs };
 }
 
@@ -53,7 +55,9 @@ export function useWindowSecondsLeft(step: 1 | 10): { secondsLeft: number; total
   const timing = useWindowTiming();
   const expiresAt = timing?.expiresAt ?? null;
   const read = useCallback(() => {
-    if (expiresAt === null) return null;
+    if (expiresAt === null) {
+      return null;
+    }
     const left = expiresAt - Date.now();
     return step === 1 ? windowSecondsLeft(left) : windowValueSeconds(left);
   }, [expiresAt, step]);
@@ -62,26 +66,36 @@ export function useWindowSecondsLeft(step: 1 | 10): { secondsLeft: number; total
   const shownRef = useRef(secondsLeft);
   useEffect(() => {
     const show = (next: number | null) => {
-      if (shownRef.current === next) return;
+      if (shownRef.current === next) {
+        return;
+      }
       shownRef.current = next;
       setSecondsLeft(next);
     };
     show(read());
-    if (expiresAt === null) return undefined;
+    if (expiresAt === null) {
+      return undefined;
+    }
     let timer: ReturnType<typeof setTimeout> | null = null;
     const tick = () => {
       show(read());
       const left = expiresAt - Date.now();
-      if (left <= 0) return;
+      if (left <= 0) {
+        return;
+      }
       // To the next whole second; a timer that fires a beat early just ticks again.
       timer = setTimeout(tick, left % 1000 || 1000);
     };
     tick();
     return () => {
-      if (timer !== null) clearTimeout(timer);
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
     };
   }, [expiresAt, read]);
-  if (timing === null || secondsLeft === null) return null;
+  if (timing === null || secondsLeft === null) {
+    return null;
+  }
   return { secondsLeft, totalMs: timing.totalMs };
 }
 
@@ -90,7 +104,9 @@ type WallWindowDigitsProps = { color: ColorValue };
 /** " · 0:38" beside the label. Drawing only: the button speaks the time as its value. */
 function WallWindowDigitsComponent({ color }: WallWindowDigitsProps) {
   const clock = useWindowSecondsLeft(1);
-  if (!clock) return null;
+  if (!clock) {
+    return null;
+  }
   return (
     <Text
       emphasized
@@ -112,7 +128,9 @@ export const WallWindowDigits = memo(WallWindowDigitsComponent);
 
 /** How much of the timed drive is left, 0 to 1: how much of the frost shows now. */
 export function windowFractionLeft(leftMs: number, totalMs: number): number {
-  if (totalMs <= 0) return 0;
+  if (totalMs <= 0) {
+    return 0;
+  }
   return Math.min(1, Math.max(0, leftMs) / totalMs);
 }
 
@@ -121,7 +139,9 @@ export function windowFractionLeft(leftMs: number, totalMs: number): number {
  * so the frost holds still between steps and is full until the first 5 s pass.
  */
 export function steppedWindowFraction(leftMs: number, totalMs: number): number {
-  if (leftMs <= 0) return 0;
+  if (leftMs <= 0) {
+    return 0;
+  }
   return windowFractionLeft(Math.ceil(leftMs / WINDOW_FROST_STEP_MS) * WINDOW_FROST_STEP_MS, totalMs);
 }
 
@@ -149,7 +169,9 @@ export function useWindowDrain(
   const expiresAt = timing?.expiresAt ?? null;
   const totalMs = timing?.totalMs ?? null;
   const [startFraction] = useState(() => {
-    if (expiresAt === null || totalMs === null) return 1;
+    if (expiresAt === null || totalMs === null) {
+      return 1;
+    }
     const left = expiresAt - Date.now();
     return reduceMotion ? steppedWindowFraction(left, totalMs) : windowFractionLeft(left, totalMs);
   });
@@ -160,20 +182,26 @@ export function useWindowDrain(
   useEffect(() => {
     const renewed = drainedForRef.current !== expiresAt;
     drainedForRef.current = expiresAt;
-    if (expiresAt === null || totalMs === null || totalMs <= 0) return undefined;
+    if (expiresAt === null || totalMs === null || totalMs <= 0) {
+      return undefined;
+    }
     if (reduceMotion) {
       cancelAnimation(fraction);
       let timer: ReturnType<typeof setTimeout> | null = null;
       const step = () => {
         const left = expiresAt - Date.now();
         fraction.value = steppedWindowFraction(left, totalMs);
-        if (left <= 0) return;
+        if (left <= 0) {
+          return;
+        }
         // To the next 5 s step; a timer that fires a beat early just steps again.
         timer = setTimeout(step, left % WINDOW_FROST_STEP_MS || WINDOW_FROST_STEP_MS);
       };
       step();
       return () => {
-        if (timer !== null) clearTimeout(timer);
+        if (timer !== null) {
+          clearTimeout(timer);
+        }
       };
     }
     // To where the frost should be now (over 250 ms for a refill, at once

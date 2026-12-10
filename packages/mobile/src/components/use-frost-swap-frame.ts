@@ -65,7 +65,9 @@ export function useFrostSwapFrame<Target extends Component | ElementType>(
     // Undefined: nothing to send. Null is a frame too: "no frames".
     () => (enabled && frames ? frames.value : undefined),
     (frame) => {
-      if (frame === undefined) return;
+      if (frame === undefined) {
+        return;
+      }
       const next = sequence.value + 1;
       sequence.value = next;
       const sequenced = frostSwapFrame(frame, next);
@@ -73,8 +75,12 @@ export function useFrostSwapFrame<Target extends Component | ElementType>(
       // target yet) and for the first frame, never per frame. The command
       // carries the rest, and a view mounted later takes the stale copy only
       // until the next command, which the sequence lets through.
-      if (!targetMounted.value || latest.value === null) latest.value = sequenced;
-      if (targetMounted.value) dispatchCommand(target, SWAP_FRAME_COMMAND, sequenced);
+      if (!targetMounted.value || latest.value === null) {
+        latest.value = sequenced;
+      }
+      if (targetMounted.value) {
+        dispatchCommand(target, SWAP_FRAME_COMMAND, sequenced);
+      }
     },
     [enabled, frames],
   );

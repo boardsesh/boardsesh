@@ -113,8 +113,12 @@ type ChipPaint = {
 };
 
 function flatten(style: unknown): CapturedStyle {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
-  if (style && typeof style === 'object') return style as CapturedStyle;
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
+  if (style && typeof style === 'object') {
+    return style as CapturedStyle;
+  }
   return {};
 }
 

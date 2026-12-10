@@ -21,7 +21,9 @@ type Params = PlaylistSetterSourceParams & {
 const NO_LIST: PlaylistSetterSource = { kind: 'playlist', playlistId: '' };
 
 function parseSelectedSetters(serialized: string | undefined): string[] {
-  if (!serialized) return [];
+  if (!serialized) {
+    return [];
+  }
   try {
     const parsed: unknown = JSON.parse(serialized);
     return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === 'string') : [];
@@ -75,7 +77,9 @@ export default function PlaylistSettersScreen() {
   // Only removing the picker hands its picks back, never a push on top of it.
   useEffect(() => {
     const unsubscribe = navigation.addListener('removed', () => {
-      if (appliedRef.current) return;
+      if (appliedRef.current) {
+        return;
+      }
       emitSetterFilterSelection({ handoffId, setters: selectedSettersRef.current });
     });
     // `removed` arrives after unmount. Its callback only publishes to the
@@ -102,7 +106,9 @@ export default function PlaylistSettersScreen() {
   const clear = useCallback(() => commitSelection([]), [commitSelection]);
 
   const handleApply = useCallback(() => {
-    if (appliedRef.current) return;
+    if (appliedRef.current) {
+      return;
+    }
     appliedRef.current = true;
     emitSetterFilterSelection({ handoffId, setters: selectedSettersRef.current, apply: true });
     navigation.goBack();

@@ -151,12 +151,18 @@ export function isLaunchUpdateGateEligible({
   launchedInBackground,
   restartCount,
 }: LaunchUpdateEligibilityInput): boolean {
-  if (isWeb || development || !updatesEnabled) return false;
+  if (isWeb || development || !updatesEnabled) {
+    return false;
+  }
   // An emergency launch means expo-updates fell back to the embedded bundle
   // because a downloaded one would not start. Reloading onto the newest stored
   // update could walk straight back into it.
-  if (isEmergencyLaunch) return false;
-  if (launchedInBackground) return false;
+  if (isEmergencyLaunch) {
+    return false;
+  }
+  if (launchedInBackground) {
+    return false;
+  }
   return restartCount === 0;
 }
 
@@ -175,7 +181,9 @@ export function resolveLaunchUpdateTrigger({
 }: LaunchUpdateProfileInput): LaunchUpdateTrigger {
   // Without a runtime version there is nothing to key the marker on, so the
   // launch takes the unmarked profile rather than being gated at 15 s forever.
-  if (!isEmbeddedLaunch || !runtimeVersion || runtimeVersion === handledRuntimeVersion) return 'cold_start';
+  if (!isEmbeddedLaunch || !runtimeVersion || runtimeVersion === handledRuntimeVersion) {
+    return 'cold_start';
+  }
   return handledRuntimeVersion === null ? 'fresh_install' : 'binary_update';
 }
 
@@ -345,12 +353,18 @@ export function isPendingUpdateNew(
   runningUpdateId: string | null | undefined,
   isEmbeddedLaunch: boolean,
 ): boolean {
-  if (!updates.isUpdatePending) return false;
+  if (!updates.isUpdatePending) {
+    return false;
+  }
   // A rollback directive means "run the embedded bundle". Already there.
-  if (updates.pendingIsRollback) return !isEmbeddedLaunch;
+  if (updates.pendingIsRollback) {
+    return !isEmbeddedLaunch;
+  }
   // Pending with nothing downloaded is a state expo-updates should not produce.
   // Not provably new, so it applies on the next launch instead.
-  if (updates.pendingUpdateId === undefined) return false;
+  if (updates.pendingUpdateId === undefined) {
+    return false;
+  }
   return updates.pendingUpdateId !== runningUpdateId;
 }
 
@@ -382,7 +396,9 @@ export function resolveReloadTargetId(
   updates: Pick<LaunchUpdateState, 'pendingIsRollback' | 'pendingUpdateId'>,
   explicitFetchedUpdateId: string | null,
 ): string | null {
-  if (updates.pendingIsRollback) return null;
+  if (updates.pendingIsRollback) {
+    return null;
+  }
   return updates.pendingUpdateId ?? explicitFetchedUpdateId;
 }
 
@@ -401,10 +417,16 @@ export function resolveLaunchUpdatePhase(
     // a download actually in flight counts as the download phase.
     return updates.isDownloading ? 'download' : 'check';
   }
-  if (updates.isDownloading || pendingIsNew || explicitCheck === 'fetched') return 'download';
+  if (updates.isDownloading || pendingIsNew || explicitCheck === 'fetched') {
+    return 'download';
+  }
   // The manifest answered with an update and the download is about to start.
-  if (updates.isUpdateAvailable && updates.isStartupProcedureRunning) return 'download';
-  if (updates.isStartupProcedureRunning || updates.isChecking) return 'check';
+  if (updates.isUpdateAvailable && updates.isStartupProcedureRunning) {
+    return 'download';
+  }
+  if (updates.isStartupProcedureRunning || updates.isChecking) {
+    return 'check';
+  }
   return 'none';
 }
 
@@ -449,7 +471,9 @@ export function decideLaunchUpdateStep({
   lastReloadTargetId,
   explicitFetchedUpdateId,
 }: LaunchUpdateDecisionInput): LaunchUpdateDecision {
-  if (deviceOffline) return { step: 'release', outcome: 'offline', phase: 'none' };
+  if (deviceOffline) {
+    return { step: 'release', outcome: 'offline', phase: 'none' };
+  }
 
   const startupIdle = !updates.isStartupProcedureRunning && !updates.isChecking && !updates.isDownloading;
   const pendingIsNew = isPendingUpdateNew(updates, runningUpdateId, isEmbeddedLaunch);
@@ -461,10 +485,14 @@ export function decideLaunchUpdateStep({
     // The launch-time request used a retired override, so its errors and its
     // pending update say nothing about the channel this binary belongs to yet.
     // No verdict until the explicit check has answered, inside the same caps.
-    if (capReached) return { step: 'release', outcome: 'timed_out', phase };
+    if (capReached) {
+      return { step: 'release', outcome: 'timed_out', phase };
+    }
     // expo-updates runs its procedures one at a time, so an explicit check
     // issued earlier would only queue behind the startup procedure anyway.
-    if (explicitCheck === 'required' && startupIdle) return { step: 'check' };
+    if (explicitCheck === 'required' && startupIdle) {
+      return { step: 'check' };
+    }
     return { step: 'wait' };
   }
 
@@ -483,14 +511,20 @@ export function decideLaunchUpdateStep({
     return { step: 'reload', outcome: 'updated', phase, targetUpdateId };
   }
 
-  if (explicitCheck === 'failed') return { step: 'release', outcome: 'failed', phase };
+  if (explicitCheck === 'failed') {
+    return { step: 'release', outcome: 'failed', phase };
+  }
   // After a clean explicit check the launch-time errors are the retired
   // channel's, not this one's.
   if (explicitCheck === 'not_needed' && (updates.hasCheckError || updates.hasDownloadError)) {
     return { step: 'release', outcome: 'failed', phase };
   }
-  if (startupIdle) return { step: 'release', outcome: 'nothing_newer', phase };
-  if (capReached) return { step: 'release', outcome: 'timed_out', phase };
+  if (startupIdle) {
+    return { step: 'release', outcome: 'nothing_newer', phase };
+  }
+  if (capReached) {
+    return { step: 'release', outcome: 'timed_out', phase };
+  }
   return { step: 'wait' };
 }
 
@@ -550,7 +584,9 @@ export type LaunchUpdatePreparation =
  * - The reload-target read failing means no failed-update memory this launch.
  */
 export async function prepareLaunchUpdateGate(deps: LaunchUpdatePreparationDeps): Promise<LaunchUpdatePreparation> {
-  if (!isLaunchUpdateGateEligible(deps)) return { kind: 'skip' };
+  if (!isLaunchUpdateGateEligible(deps)) {
+    return { kind: 'skip' };
+  }
   const timeoutMs = deps.timeoutMs ?? LAUNCH_UPDATE_PREPARATION_TIMEOUT_MS;
 
   const markerRead = withLaunchUpdateTimeout(deps.readHandledRuntimeVersion(), timeoutMs, 'marker read').then(
@@ -578,7 +614,9 @@ export async function prepareLaunchUpdateGate(deps: LaunchUpdatePreparationDeps)
     staleOverrideRead,
     reloadTargetRead,
   ]);
-  if (!marker.ok) return { kind: 'storage_failed', error: marker.error };
+  if (!marker.ok) {
+    return { kind: 'storage_failed', error: marker.error };
+  }
 
   // The update the gate reloaded for is the one running: the reload took.
   let lastReloadTargetId = storedReloadTargetId;
@@ -625,11 +663,17 @@ export async function runExplicitUpdateCheck({
 }: ExplicitUpdateCheckDeps): Promise<ExplicitUpdateCheckResult> {
   try {
     const check = await checkForUpdate();
-    if (!check.isAvailable && !check.isRollBackToEmbedded) return { status: 'nothing' };
+    if (!check.isAvailable && !check.isRollBackToEmbedded) {
+      return { status: 'nothing' };
+    }
     const fetched = await fetchUpdate();
-    if (fetched.isNew) return { status: 'fetched', updateId: fetched.manifest?.id ?? null };
+    if (fetched.isNew) {
+      return { status: 'fetched', updateId: fetched.manifest?.id ?? null };
+    }
     // A rollback directive only changes anything when a downloaded update is running.
-    if (fetched.isRollBackToEmbedded && !isEmbeddedLaunch) return { status: 'fetched', updateId: null };
+    if (fetched.isRollBackToEmbedded && !isEmbeddedLaunch) {
+      return { status: 'fetched', updateId: null };
+    }
     return { status: 'nothing' };
   } catch (error) {
     return { status: 'failed', error };
@@ -711,7 +755,9 @@ export async function settleLaunchUpdate(
   }
 
   // On a release nothing waits on the marker, so the app opens without the round trip.
-  if (decision.step === 'release') return decision.outcome;
+  if (decision.step === 'release') {
+    return decision.outcome;
+  }
 
   const { targetUpdateId } = decision;
   if (targetUpdateId !== null) {
@@ -738,7 +784,9 @@ export async function settleLaunchUpdate(
   // is not, the grace timer is what says so.
   const reloadFailure = Promise.resolve()
     .then(() => {
-      if (deps.reloadWithStartSignal) return deps.reloadWithStartSignal(startReloadGrace);
+      if (deps.reloadWithStartSignal) {
+        return deps.reloadWithStartSignal(startReloadGrace);
+      }
       startReloadGrace();
       return deps.reload();
     })
@@ -749,7 +797,9 @@ export async function settleLaunchUpdate(
 
   const winner = await Promise.race([reloadFailure, graceElapsed]);
   clearTimeout(graceTimer);
-  if (winner === 'grace') return 'updated';
+  if (winner === 'grace') {
+    return 'updated';
+  }
   reportHandled(winner.error, 'reload');
   return 'failed';
 }

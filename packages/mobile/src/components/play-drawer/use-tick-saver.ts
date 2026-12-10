@@ -216,7 +216,9 @@ export function useTickSaver({
 
   const save = useCallback(
     (fields: TickSaveFields, handlers?: TickSaveHandlers): boolean => {
-      if (saveTick.isPending) return false;
+      if (saveTick.isPending) {
+        return false;
+      }
       const { status, climbedAtIso } = fields;
       // Mirrors the server's flash-is-one-try rule; a no-op for every value the picker can show.
       const attemptCount = clampAttempts(fields.attemptCount, status);
@@ -310,7 +312,7 @@ export function useTickSaver({
             // judges the tick fresh or history at `loggedAtMs`, as `isWorkoutGo`
             // does, so a rep whose save is slow still earns the set rest's
             // advance; `landedAtMs` only caps the anchor.
-            if (sameRestTimerForeground(foregroundAtLog) && sameRestTimerControlGeneration(controlAtLog))
+            if (sameRestTimerForeground(foregroundAtLog) && sameRestTimerControlGeneration(controlAtLog)) {
               noteRestTimerTick(
                 climbedAtIso,
                 getEffectiveRestPacing().mode,
@@ -318,6 +320,7 @@ export function useTickSaver({
                 { status, queueItemUuid },
                 loggedAtMs,
               );
+            }
             const tickUuid = result?.savedTick.uuid ?? null;
             // The workout's own count of tries and sends, by queue item: only a
             // go of the workout (`isWorkoutGo`, above) on a climb of this
@@ -411,7 +414,9 @@ export function useHasPriorTickHistory(climbUuid: string, boardName: string, ang
   const boardLogbook = useOptionalBoardLogbook();
   const { data: localPendingTicks = 0 } = useLocalPendingTicks(climbUuid, boardName);
   useEffect(() => {
-    if (!boardActions) return;
+    if (!boardActions) {
+      return;
+    }
     void boardActions.getLogbook([climbUuid]);
   }, [boardActions, climbUuid]);
 
@@ -421,15 +426,21 @@ export function useHasPriorTickHistory(climbUuid: string, boardName: string, ang
     // The pending count is per climb, not per angle, so an offline-queued 40°
     // tick also reads Send at 45°. Conservative on purpose: a wrong Send costs a
     // label, a wrong Flash writes a phantom flash.
-    if (localPendingTicks > 0) return true;
+    if (localPendingTicks > 0) {
+      return true;
+    }
     // No provider → assume history so the label stays `Send` (failure mode 1).
-    if (!boardLogbook) return true;
+    if (!boardLogbook) {
+      return true;
+    }
     // Not fetched yet → also assume history (failure mode 2). An empty index
     // lookup can't distinguish "no ticks" from "not loaded", and guessing
     // "no ticks" offers a green Flash on a climb the user has sent many times;
     // tapping it in that window writes a phantom flash, which is worse than a
     // Send label that resolves to Flash a moment later (#3940).
-    if (!boardLogbook.fetchedLogbookClimbUuids.has(climbUuid)) return true;
+    if (!boardLogbook.fetchedLogbookClimbUuids.has(climbUuid)) {
+      return true;
+    }
     // Flash vs Send asks about the angle being logged, not the one the caller
     // opened at: a climb sent at 40° is a flash candidate at 45°.
     return (boardLogbook.logbookByClimbAngle.get(logbookClimbAngleKey(climbUuid, angle))?.length ?? 0) > 0;
@@ -477,7 +488,9 @@ function boardRecordsOfModel(
     (board) => board.boardType === boardName && board.layoutId === layoutId,
   );
   const wallWhereabouts = sprayWallWhereabouts(boardName, layoutId);
-  if (wallWhereabouts) records.push(wallWhereabouts);
+  if (wallWhereabouts) {
+    records.push(wallWhereabouts);
+  }
   return records;
 }
 
@@ -501,7 +514,9 @@ function saveSurvivingUnmount(
 
 /** A save the server refused because the climb is gone (`saveTick`'s CLIMB_NOT_FOUND). */
 function isClimbNotFound(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
   const lifted = (error as { extensions?: { code?: unknown } | null }).extensions?.code;
   return (typeof lifted === 'string' ? lifted : extractGraphqlCode(error)) === 'CLIMB_NOT_FOUND';
 }

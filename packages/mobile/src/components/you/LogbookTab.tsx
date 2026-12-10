@@ -154,15 +154,20 @@ function buildLogbookRows({
     const seenTickUuids = new Set<string>();
     for (const group of groups) {
       for (const item of group.items) {
-        if (seenTickUuids.has(item.uuid) || hiddenTickUuids.has(item.uuid)) continue;
+        if (seenTickUuids.has(item.uuid) || hiddenTickUuids.has(item.uuid)) {
+          continue;
+        }
         seenTickUuids.add(item.uuid);
         // isMirror splits the bucket: on Tension/Decoy the mirrored ascent is
         // its own problem — collapsing it with the normal orientation would
         // sum tries across orientations and mislabel the row's mirror tag.
         const localKey = `${item.climbUuid}|${logbookDayKey(item.climbedAt)}|${item.angle}|${item.isMirror}`;
         const bucket = itemsByLocalKey.get(localKey);
-        if (bucket) bucket.push(item);
-        else itemsByLocalKey.set(localKey, [item]);
+        if (bucket) {
+          bucket.push(item);
+        } else {
+          itemsByLocalKey.set(localKey, [item]);
+        }
       }
     }
     const units: LogbookGroupUnit[] = Array.from(itemsByLocalKey.values()).map((bucketItems) => {
@@ -198,7 +203,11 @@ function buildLogbookRows({
 /** The ticks a logbook's rows show, in the order it shows them. */
 function logbookEntries(rows: LogbookListRow<LogbookGroupUnit>[]): LogbookGroupUnit[] {
   const entries: LogbookGroupUnit[] = [];
-  for (const row of rows) if (row.type === 'entry') entries.push(row.item);
+  for (const row of rows) {
+    if (row.type === 'entry') {
+      entries.push(row.item);
+    }
+  }
   return entries;
 }
 
@@ -306,29 +315,39 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
   const handleNameChange = useCallback(
     (text: string) => {
       const nextName = normalizeSearchName(text);
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
       debounceTimerRef.current = setTimeout(() => {
         setName(nextName);
-        if (nextName) track(SHARED_EVENTS.LogbookSearched, { length: nextName.length });
+        if (nextName) {
+          track(SHARED_EVENTS.LogbookSearched, { length: nextName.length });
+        }
       }, SEARCH_DEBOUNCE_MS);
     },
     [setName],
   );
   // The field's ×, the name token and Reset clear the committed term at once.
   const clearName = useCallback(() => {
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
     setName('');
   }, [setName]);
 
   const handleReset = useCallback(() => {
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
     track(SHARED_EVENTS.LogbookFilterChanged, { fields: 'reset', surface: 'sheet' });
     reset();
   }, [reset]);
 
   // The empty state's "Clear filters": every filter and the name, not the sort.
   const handleClearFilters = useCallback(() => {
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
     track(SHARED_EVENTS.LogbookFilterChanged, { fields: 'all', surface: 'empty_state' });
     setName('');
     setFilters(DEFAULT_LOGBOOK_FILTERS);
@@ -361,7 +380,9 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
   const setterPushReleaseRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const releaseSetterPush = useCallback(() => {
     setterPushInFlightRef.current = false;
-    if (setterPushReleaseRef.current) clearTimeout(setterPushReleaseRef.current);
+    if (setterPushReleaseRef.current) {
+      clearTimeout(setterPushReleaseRef.current);
+    }
     setterPushReleaseRef.current = null;
   }, []);
   useEffect(() => releaseSetterPush, [releaseSetterPush]);
@@ -372,7 +393,9 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
    */
   const handleOpenSetters = useCallback(
     (beforePush?: () => void): boolean => {
-      if (!userId || setterPushInFlightRef.current) return false;
+      if (!userId || setterPushInFlightRef.current) {
+        return false;
+      }
       setterPushInFlightRef.current = true;
       setterPushReleaseRef.current = setTimeout(releaseSetterPush, SETTER_PUSH_RELEASE_MS);
       beforePush?.();
@@ -400,10 +423,14 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
         const unchanged =
           current.length === setterUsernames.length &&
           current.every((setter, index) => setter === setterUsernames[index]);
-        if (!unchanged) changeFilters({ setterUsernames }, 'setter_picker');
+        if (!unchanged) {
+          changeFilters({ setterUsernames }, 'setter_picker');
+        }
         // "Show climbs": back to the list. A suspended sheet closes rather than
         // coming back over it.
-        if (apply) setFilterSheetOpen(false);
+        if (apply) {
+          setFilterSheetOpen(false);
+        }
       }),
     [setterHandoffId, changeFilters, releaseSetterPush],
   );
@@ -525,7 +552,9 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
     const input = listRowsInputRef.current;
     if (input.groupedMode) {
       const result = await fetchNextGroupedPage({ cancelRefetch: false });
-      if (result.isError) throw result.error;
+      if (result.isError) {
+        throw result.error;
+      }
       const hasMore = result.hasNextPage ?? false;
       return {
         rows: logbookEntries(
@@ -540,7 +569,9 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
       };
     }
     const result = await fetchNextFlatPage({ cancelRefetch: false });
-    if (result.isError) throw result.error;
+    if (result.isError) {
+      throw result.error;
+    }
     const hasMore = result.hasNextPage ?? false;
     return {
       rows: logbookEntries(
@@ -579,7 +610,9 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
   );
   const chooserEmptied = chooser != null && visibleChooserEntries.length === 0;
   useEffect(() => {
-    if (chooserEmptied) setChooser(null);
+    if (chooserEmptied) {
+      setChooser(null);
+    }
   }, [chooserEmptied]);
 
   const openEditSheet = useCallback((ascent: AscentFeedItem) => {
@@ -594,7 +627,9 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
   // Swipe left-to-right → edit this tick (owner-only). The old tap behaviour.
   const handleEdit = useCallback(
     (ascent: AscentFeedItem, method: 'swipe' | 'a11y' = 'swipe') => {
-      if (chooserOpenRef.current) return;
+      if (chooserOpenRef.current) {
+        return;
+      }
       const unit = ascent as LogbookGroupUnit;
       if (unit.groupItems && unit.groupItems.length > 1) {
         setChooser({ intent: 'edit', entries: unit.groupItems, method });
@@ -645,7 +680,9 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
               },
         );
         deleteFlowActiveRef.current = false;
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
         scheduleDelete({
           originScope,
           uuids: targetUuids,
@@ -657,7 +694,9 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
             // already filtered out of the sheet by visibleChooserEntries.
             if (viaChooser) {
               setChooser((current) => {
-                if (!current) return current;
+                if (!current) {
+                  return current;
+                }
                 const remainingEntries = current.entries.filter((chooserEntry) => chooserEntry.uuid !== deletedUuid);
                 return remainingEntries.length > 0 ? { ...current, entries: remainingEntries } : null;
               });
@@ -677,7 +716,9 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
 
   const handleDeleteRequest = useCallback(
     (ascent: AscentFeedItem, method: 'swipe' | 'a11y') => {
-      if (chooserOpenRef.current || deleteFlowActiveRef.current) return;
+      if (chooserOpenRef.current || deleteFlowActiveRef.current) {
+        return;
+      }
       const unit = ascent as LogbookGroupUnit;
       if (unit.groupItems && unit.groupItems.length > 1) {
         // The chooser is part of the delete flow: chooserOpenRef blocks
@@ -700,13 +741,17 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
   const handleChooserPick = useCallback(
     (entry: AscentFeedItem) => {
       const active = chooser;
-      if (!active) return;
+      if (!active) {
+        return;
+      }
       if (active.intent === 'edit') {
         setChooser(null);
         openEditSheet(entry);
         return;
       }
-      if (deleteFlowActiveRef.current) return;
+      if (deleteFlowActiveRef.current) {
+        return;
+      }
       deleteFlowActiveRef.current = true;
       startGuardedDelete([entry.uuid], active.method, true);
     },
@@ -716,8 +761,12 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
   // Chooser Delete all → every entry still on the sheet, behind one confirm and
   // one Undo. The sheet closes itself once they are all pending.
   const handleChooserDeleteAll = useCallback(() => {
-    if (!chooser || chooser.intent !== 'delete' || deleteFlowActiveRef.current) return;
-    if (visibleChooserEntries.length === 0) return;
+    if (!chooser || chooser.intent !== 'delete' || deleteFlowActiveRef.current) {
+      return;
+    }
+    if (visibleChooserEntries.length === 0) {
+      return;
+    }
     deleteFlowActiveRef.current = true;
     startGuardedDelete(
       visibleChooserEntries.map((chooserEntry) => chooserEntry.uuid),
@@ -738,7 +787,9 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
         difficultyName: ascent.difficultyName ?? ascent.consensusDifficultyName,
       });
       const config = renderBoardToPlaylistConfig(ascent.boardType, ascent.layoutId, ascent.renderBoard);
-      if (!climb || !config) return;
+      if (!climb || !config) {
+        return;
+      }
       return getClimbActions(
         climb,
         {
@@ -755,7 +806,9 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
   );
 
   const handleEndReached = useCallback(() => {
-    if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
+    if (feed.hasNextPage && !feed.isFetchingNextPage) {
+      void feed.fetchNextPage();
+    }
   }, [feed.hasNextPage, feed.isFetchingNextPage, feed.fetchNextPage]);
 
   const handleRetry = useCallback(() => {

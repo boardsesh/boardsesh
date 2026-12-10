@@ -89,17 +89,23 @@ export function BoardLookStepGate({
   // cleanup then cancels the reads before they can land. The step would arm and
   // then never decide.
   useEffect(() => {
-    if (preflight !== 'show') return;
+    if (preflight !== 'show') {
+      return;
+    }
     setArmed(true);
   }, [preflight]);
 
   useEffect(() => {
-    if (!armed) return;
+    if (!armed) {
+      return;
+    }
 
     let cancelled = false;
     void (async () => {
       const [seen, initialUrl] = await Promise.all([hasSeenBoardLookStep(), Linking.getInitialURL().catch(() => null)]);
-      if (cancelled) return;
+      if (cancelled) {
+        return;
+      }
       setStepSeen(seen);
       setLaunchedByDeepLink(initialUrl !== null);
     })();
@@ -114,7 +120,9 @@ export function BoardLookStepGate({
   // only probes once something asks for the Boardsesh drawing, and this step is
   // the thing that asks.
   useEffect(() => {
-    if (!expensiveInputsArmed) return;
+    if (!expensiveInputsArmed) {
+      return;
+    }
     ensureBoardseshSupportProbed();
     setRendererAvailable(getBoardseshRendererSupport());
     return subscribeToBoardseshSupport(() => {
@@ -169,8 +177,12 @@ export function BoardLookStepGate({
     // `launchedByDeepLink === undefined` means that read is still in flight; the
     // decision above substitutes `false` for it, which could show the step over
     // a deep-link landing, so hold until it has actually answered.
-    if (!present || !armed || pushedRef.current || launchedByDeepLink === undefined) return;
-    if (decision !== 'show' || !getConsentSnapshot().settled) return;
+    if (!present || !armed || pushedRef.current || launchedByDeepLink === undefined) {
+      return;
+    }
+    if (decision !== 'show' || !getConsentSnapshot().settled) {
+      return;
+    }
     pushedRef.current = true;
     router.push({ pathname: '/onboarding', params: { step: 'board-look' } });
   }, [present, armed, decision, launchedByDeepLink]);
@@ -180,9 +192,15 @@ export function BoardLookStepGate({
   // is final at once; an armed one waits for the reads like the push does.
   const reason = verdict.reason;
   useEffect(() => {
-    if (present || reportedRef.current) return;
-    if (armed && launchedByDeepLink === undefined) return;
-    if (!isSettledBoardLookReason(reason)) return;
+    if (present || reportedRef.current) {
+      return;
+    }
+    if (armed && launchedByDeepLink === undefined) {
+      return;
+    }
+    if (!isSettledBoardLookReason(reason)) {
+      return;
+    }
     reportedRef.current = true;
     void reportBoardLookStepEvaluationOnce(reason);
   }, [present, armed, launchedByDeepLink, reason]);

@@ -20,7 +20,9 @@ export function useClimbBoardPrewarming({
   colorScheme: BackgroundColorScheme;
 }) {
   useEffect(() => {
-    if (!boardConfig || !searchReady) return;
+    if (!boardConfig || !searchReady) {
+      return;
+    }
     let task: ReturnType<typeof scheduleIdleTask> | null = null;
     const timeout = setTimeout(() => {
       task = scheduleIdleTask(() => {
@@ -42,7 +44,9 @@ export function useClimbBoardPrewarming({
   // instantly. Backgrounds are bundled file:// assets — never fetch board art
   // over HTTP (the production CDN/WAF 403s the app's request).
   useEffect(() => {
-    if (!activeBoard) return;
+    if (!activeBoard) {
+      return;
+    }
     const task = scheduleIdleTask(() => {
       const parsedSetIds = activeBoard.setIds.split(',').map(Number);
       void ensureBackgroundsCached({

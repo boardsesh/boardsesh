@@ -38,7 +38,9 @@ vi.mock('@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIc
 vi.mock('@react-native-vector-icons/material-design-icons', () => ({
   MaterialDesignIcons: (props: { name: string; size?: number; color?: string }) => {
     nativeFont.mountIcon(props);
-    if (!nativeFont.registered) throw new Error('The pack started its dynamic loader before font registration');
+    if (!nativeFont.registered) {
+      throw new Error('The pack started its dynamic loader before font registration');
+    }
     return createElement('span', { 'data-glyph': props.name });
   },
 }));

@@ -75,7 +75,9 @@ export async function uploadAvatar(file: AvatarUploadFile, userId: string): Prom
 async function readErrorMessage(response: Response): Promise<string> {
   try {
     const data = (await response.json()) as { error?: string };
-    if (data.error) return data.error;
+    if (data.error) {
+      return data.error;
+    }
   } catch {
     // Non-JSON error body — fall through to the generic message.
   }

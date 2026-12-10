@@ -36,11 +36,21 @@ import {
 
 function publish(next: { flags?: Flags; progress?: number; stage?: 'checking' | 'installing'; firstLaunch?: boolean }) {
   act(() => {
-    if (next.flags) store.flags = next.flags;
-    if ('progress' in next) store.progress = next.progress;
-    if (next.stage) store.stage = next.stage;
-    if (next.firstLaunch !== undefined) store.firstLaunch = next.firstLaunch;
-    for (const listener of store.listeners) listener();
+    if (next.flags) {
+      store.flags = next.flags;
+    }
+    if ('progress' in next) {
+      store.progress = next.progress;
+    }
+    if (next.stage) {
+      store.stage = next.stage;
+    }
+    if (next.firstLaunch !== undefined) {
+      store.firstLaunch = next.firstLaunch;
+    }
+    for (const listener of store.listeners) {
+      listener();
+    }
   });
 }
 

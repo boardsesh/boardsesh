@@ -17,7 +17,9 @@ import type { RestTimerState } from './rest-timer-store';
 export const AUTO_ADVANCE_MAX_BACKDATE_MS = 60_000;
 
 export function isTickFreshEnoughToArm(tickMs: number | null, nowMs: number): boolean {
-  if (tickMs === null) return false;
+  if (tickMs === null) {
+    return false;
+  }
   return nowMs - tickMs <= AUTO_ADVANCE_MAX_BACKDATE_MS;
 }
 
@@ -86,11 +88,19 @@ export function getAfterTickRestFloorMs({
   nowMs,
   lastFiredDeadlineMs = null,
 }: DeadlineInput): number | null {
-  if (mode !== 'afterTick' || anchorMs === null || lastFiredDeadlineMs === null) return null;
-  if (targetSeconds === null || targetSeconds <= 0) return null;
+  if (mode !== 'afterTick' || anchorMs === null || lastFiredDeadlineMs === null) {
+    return null;
+  }
+  if (targetSeconds === null || targetSeconds <= 0) {
+    return null;
+  }
   const floorMs = lastFiredDeadlineMs - AUTO_ADVANCE_REST_FLOOR_SLACK_MS;
-  if (anchorMs >= floorMs) return null;
-  if (anchorMs + targetSeconds * 1000 <= nowMs) return null;
+  if (anchorMs >= floorMs) {
+    return null;
+  }
+  if (anchorMs + targetSeconds * 1000 <= nowMs) {
+    return null;
+  }
   return floorMs;
 }
 
@@ -114,15 +124,17 @@ export function getAutoAdvanceDeadlineMs(input: DeadlineInput): number | null {
     anchorMs === null ||
     targetSeconds === null ||
     (targetSeconds <= 0 && !(mode === 'afterTick' && input.qualifyingTickAcceptedAtMs != null))
-  )
+  ) {
     return null;
+  }
   const intervalMs = targetSeconds * 1000;
 
-  if (mode === 'afterTick')
+  if (mode === 'afterTick') {
     return Math.max(
       (getAfterTickRestFloorMs(input) ?? anchorMs) + intervalMs,
       input.qualifyingTickAcceptedAtMs ?? -Infinity,
     );
+  }
 
   const beatsElapsed = Math.floor((nowMs - anchorMs) / intervalMs);
   const deadlineMs = anchorMs + (beatsElapsed + 1) * intervalMs;
@@ -146,7 +158,9 @@ export function getAutoAdvanceDeadlineMs(input: DeadlineInput): number | null {
  * overdue timeout flushed on resume refuses to move the wall).
  */
 export function isAutoAdvanceDeadlineStale(deadlineMs: number | null, nowMs: number): boolean {
-  if (deadlineMs === null) return false;
+  if (deadlineMs === null) {
+    return false;
+  }
   return nowMs - deadlineMs > AUTO_ADVANCE_OVERDUE_GRACE_MS;
 }
 
@@ -163,12 +177,22 @@ type ScheduleInput = {
 };
 
 export function shouldScheduleAutoAdvance({ state, targetSeconds, autoAdvance, canDriveWall }: ScheduleInput): boolean {
-  if (!state.armed || !state.isRunning) return false;
-  if (!autoAdvance || !canDriveWall) return false;
-  if (targetSeconds === null || (targetSeconds <= 0 && state.qualifyingTickAcceptedAtMs == null)) return false;
-  if (state.anchorMs === null) return false;
+  if (!state.armed || !state.isRunning) {
+    return false;
+  }
+  if (!autoAdvance || !canDriveWall) {
+    return false;
+  }
+  if (targetSeconds === null || (targetSeconds <= 0 && state.qualifyingTickAcceptedAtMs == null)) {
+    return false;
+  }
+  if (state.anchorMs === null) {
+    return false;
+  }
   // Already found the end of the queue; don't beat against it every interval.
-  if (state.queueEnded) return false;
+  if (state.queueEnded) {
+    return false;
+  }
   return true;
 }
 
@@ -200,8 +224,12 @@ export function getRestTimerCycleElapsedSeconds({
   isRunning,
   pausedElapsedSeconds,
 }: ElapsedInput): number {
-  if (!isRunning) return elapsedWithinWindow(mode, targetSeconds, Math.max(0, pausedElapsedSeconds) * 1000);
-  if (anchorMs === null) return 0;
+  if (!isRunning) {
+    return elapsedWithinWindow(mode, targetSeconds, Math.max(0, pausedElapsedSeconds) * 1000);
+  }
+  if (anchorMs === null) {
+    return 0;
+  }
   return elapsedWithinWindow(mode, targetSeconds, Math.max(0, nowMs - anchorMs));
 }
 
@@ -230,7 +258,9 @@ function elapsedWithinWindow(mode: RestTimerMode, targetSeconds: number | null, 
  * rest is set, so there is nothing to count down to.
  */
 export function getRestTimerCountdownLeadSeconds(targetSeconds: number | null): number {
-  if (targetSeconds === null || targetSeconds <= 0) return 0;
+  if (targetSeconds === null || targetSeconds <= 0) {
+    return 0;
+  }
   const leadSeconds = targetSeconds <= 60 ? 3 : targetSeconds < 180 ? 4 : 5;
   return Math.max(0, Math.min(leadSeconds, Math.floor(targetSeconds) - 1));
 }
@@ -285,7 +315,9 @@ export function isRestTimerReachedCueLate(reachedAtMs: number, nowMs: number): b
  * rest, through 0:00. Past zero is the overrun, not the countdown.
  */
 export function isRestTimerFinalCountdown(remainingSeconds: number | null, leadSeconds: number): boolean {
-  if (remainingSeconds === null || leadSeconds <= 0) return false;
+  if (remainingSeconds === null || leadSeconds <= 0) {
+    return false;
+  }
   return remainingSeconds >= 0 && remainingSeconds <= leadSeconds;
 }
 
@@ -295,7 +327,9 @@ export function isRestTimerFinalCountdown(remainingSeconds: number | null, leadS
  * the countdown cues land on instead of up to a second off. Always in (0, 1000].
  */
 export function getMsUntilNextRestTimerSecond(anchorMs: number | null, nowMs: number): number {
-  if (anchorMs === null) return 1000;
+  if (anchorMs === null) {
+    return 1000;
+  }
   const intoSecondMs = (((nowMs - anchorMs) % 1000) + 1000) % 1000;
   return 1000 - intoSecondMs;
 }
@@ -330,7 +364,9 @@ export function getRestTimerReachedAtMs({
   nowMs,
   handledThroughMs,
 }: ReachedInput): number | null {
-  if (anchorMs === null || targetSeconds === null || targetSeconds <= 0) return null;
+  if (anchorMs === null || targetSeconds === null || targetSeconds <= 0) {
+    return null;
+  }
   const isHandled = (instantMs: number) => handledThroughMs !== null && instantMs <= handledThroughMs;
 
   if (mode === 'afterTick') {
@@ -341,6 +377,8 @@ export function getRestTimerReachedAtMs({
   const intervalMs = targetSeconds * 1000;
   const beatsElapsed = Math.floor((nowMs - anchorMs) / intervalMs);
   const lastBeatMs = anchorMs + beatsElapsed * intervalMs;
-  if (beatsElapsed >= 1 && !isHandled(lastBeatMs) && !isRestTimerReachedCueLate(lastBeatMs, nowMs)) return lastBeatMs;
+  if (beatsElapsed >= 1 && !isHandled(lastBeatMs) && !isRestTimerReachedCueLate(lastBeatMs, nowMs)) {
+    return lastBeatMs;
+  }
   return getAutoAdvanceDeadlineMs({ mode, anchorMs, targetSeconds, nowMs, lastFiredDeadlineMs: handledThroughMs });
 }

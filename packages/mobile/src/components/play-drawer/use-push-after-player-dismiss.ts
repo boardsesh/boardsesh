@@ -36,11 +36,15 @@ export function usePushAfterPlayerDismiss(
         }
         return;
       }
-      if (leavingRef.current) return;
+      if (leavingRef.current) {
+        return;
+      }
       leavingRef.current = true;
       void (async () => {
         try {
-          if ((await dismissPlayerAndWait()).status === 'aborted') return;
+          if ((await dismissPlayerAndWait()).status === 'aborted') {
+            return;
+          }
           push();
         } catch (error) {
           reportHandledError(error, { tags: { source: errorSource ?? 'play-drawer-route-handoff' } });

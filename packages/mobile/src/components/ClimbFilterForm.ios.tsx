@@ -79,7 +79,9 @@ function NameRow({ row, controlTint }: { row: FilterNameRow; controlTint: string
     onChangeTextRef.current(text);
   }, []);
   const handleFocusChange = useCallback((focused: boolean) => {
-    if (focused) onFocusRef.current();
+    if (focused) {
+      onFocusRef.current();
+    }
   }, []);
 
   return (

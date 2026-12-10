@@ -59,7 +59,9 @@ export function normalizeBoardDeviceId(deviceId: string): string {
 }
 
 function isRecognizedBoardDevice(value: unknown): value is RecognizedBoardDevice {
-  if (typeof value !== 'object' || value === null) return false;
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
   const candidate = value as Record<string, unknown>;
   return (
     typeof candidate.deviceId === 'string' &&
@@ -75,13 +77,19 @@ function isRecognizedBoardDevice(value: unknown): value is RecognizedBoardDevice
 
 /** The stored list, minus anything malformed and any repeat of an id. */
 export function parseRecognizedBoardDevices(stored: unknown): RecognizedBoardDevices {
-  if (!Array.isArray(stored)) return EMPTY_RECOGNIZED_BOARD_DEVICES;
+  if (!Array.isArray(stored)) {
+    return EMPTY_RECOGNIZED_BOARD_DEVICES;
+  }
   const seenDeviceIds = new Set<string>();
   const devices: RecognizedBoardDevice[] = [];
   for (const entry of stored) {
-    if (!isRecognizedBoardDevice(entry)) continue;
+    if (!isRecognizedBoardDevice(entry)) {
+      continue;
+    }
     const deviceId = normalizeBoardDeviceId(entry.deviceId);
-    if (seenDeviceIds.has(deviceId)) continue;
+    if (seenDeviceIds.has(deviceId)) {
+      continue;
+    }
     seenDeviceIds.add(deviceId);
     devices.push({ ...entry, deviceId });
   }
@@ -133,7 +141,9 @@ const listeners = new Set<() => void>();
 
 function publish(devices: RecognizedBoardDevices): void {
   recognizedDevices = devices;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /**
@@ -141,7 +151,9 @@ function publish(devices: RecognizedBoardDevices): void {
  * first unlock) is not cached, so the next caller reads again.
  */
 async function readCurrentList(): Promise<{ devices: RecognizedBoardDevices; readFailed: boolean }> {
-  if (hydrated) return { devices: recognizedDevices, readFailed: false };
+  if (hydrated) {
+    return { devices: recognizedDevices, readFailed: false };
+  }
   try {
     const stored = parseRecognizedBoardDevices(await getPreference<unknown>(RECOGNIZED_BOARD_DEVICES_KEY));
     hydrated = true;
@@ -169,7 +181,9 @@ function changeRecognizedDevices(change: (devices: RecognizedBoardDevices) => Re
   return enqueue(async () => {
     const { devices, readFailed } = await readCurrentList();
     const changed = change(devices);
-    if (changed === devices && !readFailed) return;
+    if (changed === devices && !readFailed) {
+      return;
+    }
     hydrated = true;
     publish(changed);
     await setPreference(RECOGNIZED_BOARD_DEVICES_KEY, changed);
@@ -195,7 +209,9 @@ export function rememberRecognizedBoardDevice(
   const boardUuid = boardUuidOrNull(board.uuid);
   const boardType = toBoardName(board.boardType);
   const normalizedDeviceId = normalizeBoardDeviceId(deviceId);
-  if (!boardUuid || !boardType || !normalizedDeviceId) return Promise.resolve();
+  if (!boardUuid || !boardType || !normalizedDeviceId) {
+    return Promise.resolve();
+  }
   const savedAt = Date.now();
   return changeRecognizedDevices((devices) =>
     withRecognizedBoardDevice(devices, { deviceId: normalizedDeviceId, boardUuid, boardType, savedAt }),
@@ -209,7 +225,9 @@ export function rememberRecognizedBoardDevice(
  */
 export function forgetRecognizedBoardDevice(deviceId: string, boardUuid: string | null | undefined): Promise<void> {
   const knownBoardUuid = boardUuidOrNull(boardUuid);
-  if (!knownBoardUuid) return Promise.resolve();
+  if (!knownBoardUuid) {
+    return Promise.resolve();
+  }
   return changeRecognizedDevices((devices) => withoutRecognizedBoardDevice(devices, deviceId, knownBoardUuid));
 }
 
@@ -240,7 +258,9 @@ function readRecognizedBoardDevicesSnapshot(): RecognizedBoardDevices {
 export function useRecognizedBoardDevices(enabled: boolean): RecognizedBoardDevices {
   const devices = useSyncExternalStore(subscribeRecognizedBoardDevices, readRecognizedBoardDevicesSnapshot);
   useEffect(() => {
-    if (enabled) void loadRecognizedBoardDevices();
+    if (enabled) {
+      void loadRecognizedBoardDevices();
+    }
   }, [enabled]);
   return enabled ? devices : EMPTY_RECOGNIZED_BOARD_DEVICES;
 }

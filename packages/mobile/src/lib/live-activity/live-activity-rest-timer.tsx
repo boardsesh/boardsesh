@@ -57,7 +57,9 @@ export function useLiveActivityRestTimer({ sessionId, activityStartCount }: UseL
   useEffect(() => {
     // A binary that predates the rest timer (this JS over the air) has nothing
     // to draw it with: build no snapshots and arm no timeouts there.
-    if (!sessionPresenceSupportsRestTimer) return undefined;
+    if (!sessionPresenceSupportsRestTimer) {
+      return undefined;
+    }
     const now = nowMs();
     const payload = buildRestTimerLiveActivityPayload({
       state: restState,
@@ -82,7 +84,9 @@ export function useLiveActivityRestTimer({ sessionId, activityStartCount }: UseL
     // moment in the future worth waking for.
     const isLiveCountdown = payload?.status === 'running' || payload?.status === 'queueEnded';
     const deadlineMs = isLiveCountdown ? payload.deadlineMs : null;
-    if (deadlineMs === null || deadlineMs <= now) return undefined;
+    if (deadlineMs === null || deadlineMs <= now) {
+      return undefined;
+    }
     const timeout = setTimeout(
       () => {
         deadlinePassedRef.current = true;
@@ -96,7 +100,9 @@ export function useLiveActivityRestTimer({ sessionId, activityStartCount }: UseL
   // Going to the background is the last chance to hand native a fresh window
   // before JS stops; coming back flushes whatever moved while away.
   useEffect(() => {
-    if (!sessionPresenceSupportsRestTimer) return undefined;
+    if (!sessionPresenceSupportsRestTimer) {
+      return undefined;
+    }
     const subscription = AppState.addEventListener('change', () => {
       setClockTick((tick) => tick + 1);
     });

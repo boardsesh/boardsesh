@@ -104,7 +104,9 @@ function LabBoardStage({
   );
   const climbCount = climbs.length;
   useEffect(() => {
-    if (climbCount > 0) onClimbChange?.(((position % climbCount) + climbCount) % climbCount);
+    if (climbCount > 0) {
+      onClimbChange?.(((position % climbCount) + climbCount) % climbCount);
+    }
   }, [position, climbCount, onClimbChange]);
 
   const boardRenderData = useMemo(
@@ -165,7 +167,9 @@ function LabBoardStage({
       }
       return hasLook ? { state: 'unsupported', swapLookVersion: climbOverlaySwapLookVersion } : undefined;
     }
-    if (!hasLook) return undefined;
+    if (!hasLook) {
+      return undefined;
+    }
     return currentLook ?? { state: 'waiting' };
   }, [hasLook, currentLook]);
   const currentTimings = timings?.renderKey === renderKey ? timings : null;
@@ -199,7 +203,9 @@ function LabBoardStage({
   // Once per change of path or reason, never per frame or per swipe.
   const pathSummary = status.path === 'png' ? `png: ${status.reason}` : status.path;
   useEffect(() => {
-    if (!__DEV__) return;
+    if (!__DEV__) {
+      return;
+    }
     console.info('[motion-lab] stage', JSON.stringify({ variant: variant.id, board: board.id, path: pathSummary }));
   }, [pathSummary, variant.id, board.id]);
 
@@ -214,13 +220,17 @@ function LabBoardStage({
   }, []);
   const scriptRunId = script?.runId ?? null;
   useEffect(() => {
-    if (scriptRunId !== null && hasCarousel) resetZoomRef.current?.();
+    if (scriptRunId !== null && hasCarousel) {
+      resetZoomRef.current?.();
+    }
   }, [scriptRunId, hasCarousel]);
   // Above the keyed carousel, so a remount never replays a run. With no
   // carousel a run is reported done at once: no finger will ever come.
   const onVirtualFinger = useVirtualFinger(script, { slowdown, hasCarousel, onDone: onScriptDone });
 
-  if (!boardRenderData || !current || !previous || !next) return <View style={styles.root} />;
+  if (!boardRenderData || !current || !previous || !next) {
+    return <View style={styles.root} />;
+  }
   return (
     // A real touch would fight the scripted finger: the board takes none while a script plays.
     <View style={styles.root} pointerEvents={script ? 'none' : 'auto'}>

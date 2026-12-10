@@ -24,7 +24,9 @@ export function useGeocodePlace(): PlaceSearch {
 
   const geocode = useCallback(async (queryText: string): Promise<Coords | null> => {
     const trimmed = queryText.trim();
-    if (!trimmed) return null;
+    if (!trimmed) {
+      return null;
+    }
 
     const ticket = inFlightRef.current + 1;
     inFlightRef.current = ticket;
@@ -40,7 +42,9 @@ export function useGeocodePlace(): PlaceSearch {
       // platform that can't geocode — caller falls back to name-only filtering.
       return null;
     } finally {
-      if (inFlightRef.current === ticket) setIsGeocoding(false);
+      if (inFlightRef.current === ticket) {
+        setIsGeocoding(false);
+      }
     }
   }, []);
 

@@ -48,7 +48,11 @@ export function wallDriverForClimb(
   unnamedLabel: string,
 ): WallDriver | null {
   const named = climb.sentByDisplayName?.trim();
-  if (named) return { label: named, avatarName: named, isUnnamed: false };
-  if (!climb.sentByUserId) return null;
+  if (named) {
+    return { label: named, avatarName: named, isUnnamed: false };
+  }
+  if (!climb.sentByUserId) {
+    return null;
+  }
   return { label: unnamedLabel, avatarName: null, isUnnamed: true };
 }

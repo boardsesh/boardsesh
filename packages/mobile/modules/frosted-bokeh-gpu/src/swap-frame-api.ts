@@ -21,7 +21,9 @@ export function swapFrameApiOf(nativeModule: { swapFrameApi?: unknown } | null |
  * wherever the module cannot be read.
  */
 export function readFrostedBokehSwapFrameApi(): number {
-  if (!frostedBokehPlatformSupported()) return 0;
+  if (!frostedBokehPlatformSupported()) {
+    return 0;
+  }
   try {
     const { requireOptionalNativeModule } = require('expo-modules-core') as typeof import('expo-modules-core');
     return swapFrameApiOf(requireOptionalNativeModule<{ swapFrameApi?: unknown }>('FrostedBokehGPU'));

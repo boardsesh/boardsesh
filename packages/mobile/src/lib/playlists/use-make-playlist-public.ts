@@ -52,13 +52,21 @@ export function useMakePlaylistPublic(
 
   return useCallback(
     async (source: MakePlaylistPublicSource) => {
-      if (!playlist) return false;
-      if (playlist.isPublic) return true;
-      if (busyRef.current) return false;
+      if (!playlist) {
+        return false;
+      }
+      if (playlist.isPublic) {
+        return true;
+      }
+      if (busyRef.current) {
+        return false;
+      }
       busyRef.current = true;
       try {
         const accountSettings = settings ?? (await refetchSettings()).data;
-        if (!accountSettings) throw new Error('Privacy settings could not be read.');
+        if (!accountSettings) {
+          throw new Error('Privacy settings could not be read.');
+        }
         const privateAccount = accountSettings.isPrivate;
         const privateMessage = privateAccount ? t('share.makePublic.privateAccount') : undefined;
         if (source === 'share') {
@@ -68,7 +76,9 @@ export function useMakePlaylistPublic(
             confirmLabel: t('share.makePublic.confirm'),
             cancelLabel: t('share.makePublic.cancel'),
           });
-          if (!yes) return false;
+          if (!yes) {
+            return false;
+          }
         } else if (privateAccount) {
           const yes = await confirm({
             title: t('share.nudge.confirmTitle'),
@@ -76,7 +86,9 @@ export function useMakePlaylistPublic(
             confirmLabel: t('share.nudge.makePublic'),
             cancelLabel: t('share.makePublic.cancel'),
           });
-          if (!yes) return false;
+          if (!yes) {
+            return false;
+          }
         }
 
         if (accountSettings.enabled) {
@@ -106,7 +118,9 @@ export function useMakePlaylistPublic(
           queryClient.setQueryData<Playlist[]>(['userPlaylists'], (prev) =>
             prev?.map((entry) => (entry.uuid === updated.uuid || entry.id === updated.id ? updated : entry)),
           );
-          if (!updated.isPublic) throw new Error('The playlist is still private.');
+          if (!updated.isPublic) {
+            throw new Error('The playlist is still private.');
+          }
         }
         trackPlaylistMadePublic(source, playlist.boardType);
         return true;

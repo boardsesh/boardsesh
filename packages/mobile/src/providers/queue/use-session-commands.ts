@@ -142,8 +142,12 @@ export function useSessionCommands({
   // (queue-snapshot-store) until the user starts or joins one, matching web.
   const createSessionWithConfig = useCallback(
     async (config?: StartSessionConfig): Promise<string | null> => {
-      if (sessionIdRef.current) return config?.appWorkoutSeed ? null : sessionIdRef.current;
-      if (sessionCreationRef.current) return config?.appWorkoutSeed ? null : sessionCreationRef.current;
+      if (sessionIdRef.current) {
+        return config?.appWorkoutSeed ? null : sessionIdRef.current;
+      }
+      if (sessionCreationRef.current) {
+        return config?.appWorkoutSeed ? null : sessionCreationRef.current;
+      }
 
       const createPromise = (async () => {
         const initialSessionId = sessionIdRef.current;
@@ -156,7 +160,9 @@ export function useSessionCommands({
             getActiveBoardWriteGeneration() === boardGeneration &&
             sessionIdRef.current === initialSessionId);
         const activeBoard = await getStoredActiveBoard();
-        if (!isPartnerScopeCurrent()) return null;
+        if (!isPartnerScopeCurrent()) {
+          return null;
+        }
         if (!activeBoard || !boardVisibilityRef.current(activeBoard)) {
           // The Start button is gated on the React Query copy of the active board;
           // if the stored board is somehow missing, fail loudly so the user knows
@@ -195,10 +201,13 @@ export function useSessionCommands({
             // The server committed even if the climber switched room during the request.
             await rememberPartnerWorkout(newId, config.appWorkoutId);
           }
-          if (!isPartnerScopeCurrent()) return null;
+          if (!isPartnerScopeCurrent()) {
+            return null;
+          }
           const winningQueue = config?.appWorkoutSeed ? response.createSession.queueState : null;
-          if (config?.appWorkoutSeed && !winningQueue)
+          if (config?.appWorkoutSeed && !winningQueue) {
             throw new Error('Partner session response omitted its committed queue');
+          }
           const winningItems = winningQueue?.queue.map(toClimbQueueItem);
           const winningCurrent = winningQueue?.currentClimbQueueItem
             ? toClimbQueueItem(winningQueue.currentClimbQueueItem)
@@ -206,11 +215,15 @@ export function useSessionCommands({
           // Partner Start remains retryable until all awaited storage work has
           // completed. A concurrent join must retain its own session context.
           if (!config?.appWorkoutSeed) {
-            if (sessionIdRef.current !== newId) onSessionContextChanging();
+            if (sessionIdRef.current !== newId) {
+              onSessionContextChanging();
+            }
             sessionIdRef.current = newId;
           }
           await setStoredSessionId(newId);
-          if (!isPartnerScopeCurrent()) return null;
+          if (!isPartnerScopeCurrent()) {
+            return null;
+          }
           // Device provenance: this phone STARTED the party, as opposed to
           // joining one. The in-session exit UI leads with End here and with
           // Leave everywhere else, which is the whole point of #3502 — the
@@ -240,9 +253,13 @@ export function useSessionCommands({
               );
             }
           } catch (provenanceError) {
-            if (__DEV__) console.warn('[queue] created-session provenance write failed', provenanceError);
+            if (__DEV__) {
+              console.warn('[queue] created-session provenance write failed', provenanceError);
+            }
           }
-          if (!isPartnerScopeCurrent()) return null;
+          if (!isPartnerScopeCurrent()) {
+            return null;
+          }
           // What the creator chose, so the in-session switch can show it while
           // the `session` query still returns null (empty roster right after
           // Start). Best-effort like the provenance above: losing it only hides
@@ -253,9 +270,13 @@ export function useSessionCommands({
               config?.appWorkoutSeed ? response.createSession.isPublic : config?.isPublic !== false,
             );
           } catch (visibilityError) {
-            if (__DEV__) console.warn('[queue] session visibility write failed', visibilityError);
+            if (__DEV__) {
+              console.warn('[queue] session visibility write failed', visibilityError);
+            }
           }
-          if (!isPartnerScopeCurrent()) return null;
+          if (!isPartnerScopeCurrent()) {
+            return null;
+          }
           // Seed the session with the locally-built queue BEFORE setSessionId
           // mounts the queueUpdates subscription — the subscription's FullSync
           // for an empty room would wipe the local queue via INITIAL_QUEUE_DATA.
@@ -265,7 +286,9 @@ export function useSessionCommands({
           if (config?.appWorkoutSeed) {
             // The server won the initial preview and solo seed atomically. A retry
             // must hydrate that winner and never seed/append this render's preview.
-            if (!winningQueue || !winningItems) throw new Error('Partner queue was not validated');
+            if (!winningQueue || !winningItems) {
+              throw new Error('Partner queue was not validated');
+            }
             try {
               await clearStoredQueueSnapshot();
             } catch (cleanupError) {
@@ -273,7 +296,9 @@ export function useSessionCommands({
               // a committed Start or leave its session ref half-installed.
               reportHandledError(cleanupError, { tags: { source: 'startSessionSeedCleanup' } });
             }
-            if (!isPartnerScopeCurrent()) return null;
+            if (!isPartnerScopeCurrent()) {
+              return null;
+            }
             onSessionContextChanging();
             sessionIdRef.current = newId;
             dispatch({
@@ -312,7 +337,9 @@ export function useSessionCommands({
               // local snapshot is untouched (clearStoredQueueSnapshot only runs
               // on success above), so a relaunch can still recover regardless.
               seedFailedSessionIdRef.current = newId;
-              if (__DEV__) console.warn('[queue] session queue seed failed', seedError);
+              if (__DEV__) {
+                console.warn('[queue] session queue seed failed', seedError);
+              }
               reportHandledError(seedError, { tags: { source: 'startSessionSeed' } });
             }
           }
@@ -338,8 +365,9 @@ export function useSessionCommands({
               errors?.some((entry) =>
                 ['CONFLICT', 'NOT_FOUND', 'BAD_USER_INPUT'].includes(entry.extensions?.code ?? ''),
               )
-            )
+            ) {
               return null;
+            }
           }
           if (isGraphqlRateLimitedError(error)) {
             showToast(t('mobile.queue.rateLimited'), 'error');
@@ -377,7 +405,9 @@ export function useSessionCommands({
         return await createPromise;
       } finally {
         // Includes board lookup failures and early scope/missing-board returns.
-        if (sessionCreationRef.current === createPromise) sessionCreationRef.current = null;
+        if (sessionCreationRef.current === createPromise) {
+          sessionCreationRef.current = null;
+        }
       }
     },
     [authenticatedUserIdRef, ensureJoined, onSessionContextChanging, setQueueMutation, showToast, t],
@@ -387,7 +417,9 @@ export function useSessionCommands({
     async (options?: { notifyServer?: boolean; isOperationCurrent?: () => boolean }) => {
       const sessionToClear = sessionIdRef.current;
       const activeBoardGeneration = getActiveBoardWriteGeneration();
-      if (options?.isOperationCurrent?.() === false) return;
+      if (options?.isOperationCurrent?.() === false) {
+        return;
+      }
       // This callback only resets the mutation lane. Solo queues also have
       // pending content writes, so invalidate them before LEAVE can await I/O.
       onSessionContextChanging();
@@ -404,7 +436,9 @@ export function useSessionCommands({
         try {
           await execute(getWsClient, { query: LEAVE_SESSION }, 5000);
         } catch (error) {
-          if (__DEV__) console.warn('[queue] leaveSession on switch failed', error);
+          if (__DEV__) {
+            console.warn('[queue] leaveSession on switch failed', error);
+          }
         } finally {
           settleLeave?.();
         }
@@ -415,14 +449,16 @@ export function useSessionCommands({
         options?.isOperationCurrent?.() === false ||
         sessionIdRef.current !== sessionToClear ||
         getActiveBoardWriteGeneration() !== activeBoardGeneration
-      )
+      ) {
         return;
+      }
       const markSavedSessionCleared = beginClearingSavedSession?.();
       const snapshotRemoval = clearStoredQueueSnapshot();
-      if (sessionToClear)
+      if (sessionToClear) {
         void clearActivePartnerWorkout(sessionToClear).catch((error: unknown) => {
           reportHandledError(error, { tags: { source: 'partner-workout', op: 'clear-session' } });
         });
+      }
       // Any pending seed-failure guard belongs to the session we're tearing down
       // (it's keyed by id, so a stale value can't match the next session anyway —
       // this just keeps the ref tidy).
@@ -439,11 +475,15 @@ export function useSessionCommands({
       await snapshotRemoval;
       // Teardown assigned null above; any non-null room now belongs to a
       // newer join, even if it happens to reuse the old room ID.
-      if (sessionIdRef.current !== null || getActiveBoardWriteGeneration() !== activeBoardGeneration) return;
+      if (sessionIdRef.current !== null || getActiveBoardWriteGeneration() !== activeBoardGeneration) {
+        return;
+      }
       // Enqueue both removals before yielding. Session-store serializes them
       // with new joins/starts, so a newer session's persisted identity wins.
       await Promise.all([clearStoredSessionId(), clearStoredCreatedSessionId()]);
-      if (sessionIdRef.current === null) markSavedSessionCleared?.();
+      if (sessionIdRef.current === null) {
+        markSavedSessionCleared?.();
+      }
     },
     [beginClearingSavedSession, beginSessionLeave, onSessionContextChanging],
   );
@@ -451,7 +491,9 @@ export function useSessionCommands({
   const endSession = useCallback(
     async (options?: EndSessionOptions): Promise<SessionSummary | null> => {
       const currentSessionId = sessionIdRef.current;
-      if (!currentSessionId) return null;
+      if (!currentSessionId) {
+        return null;
+      }
       const credentialGeneration = getCredentialGeneration();
       const isOperationCurrent = () =>
         credentialGeneration === getCredentialGeneration() && sessionIdRef.current === currentSessionId;
@@ -472,7 +514,9 @@ export function useSessionCommands({
             reportHandledError(error, { tags: { source: 'endSession', kind: 'before-end' } });
           }
         }
-        if (!isOperationCurrent()) return null;
+        if (!isOperationCurrent()) {
+          return null;
+        }
         const response = await getHttpClient().request<EndSessionMutationResponse>(END_SESSION, {
           sessionId: currentSessionId,
           // Device IANA zone so the backend can export wall-clock local times
@@ -480,17 +524,27 @@ export function useSessionCommands({
           timezone: getDeviceTimezone(),
           ...(trimmedNotes ? { notes: trimmedNotes } : {}),
         });
-        if (!isOperationCurrent()) return null;
+        if (!isOperationCurrent()) {
+          return null;
+        }
         endedOnServer = true;
         // Keep the stored session recoverable until its export intent is durable.
         await rememberIntegrationSessionEnd(currentSessionId);
-        if (!isOperationCurrent()) return null;
+        if (!isOperationCurrent()) {
+          return null;
+        }
         // The summary screen reads this cache next; without the write it can
         // show the copy cached at the start of the session (#6903).
-        if (queryClient && response.endSession) await seedEndedSessionCaches(queryClient, response.endSession);
-        if (!isOperationCurrent()) return null;
+        if (queryClient && response.endSession) {
+          await seedEndedSessionCaches(queryClient, response.endSession);
+        }
+        if (!isOperationCurrent()) {
+          return null;
+        }
         await clearSession({ isOperationCurrent });
-        if (credentialGeneration !== getCredentialGeneration() || sessionIdRef.current !== null) return null;
+        if (credentialGeneration !== getCredentialGeneration() || sessionIdRef.current !== null) {
+          return null;
+        }
         locallyEndingSessionIdRef.current = null;
         suppressedRemoteEndSessionIdRef.current = null;
         track(SHARED_EVENTS.SessionEnded, {
@@ -508,7 +562,9 @@ export function useSessionCommands({
         showToast(t('mobile.toast.sessionEnded'), 'success');
         return response.endSession;
       } catch (error) {
-        if (!isOperationCurrent()) return null;
+        if (!isOperationCurrent()) {
+          return null;
+        }
         const remoteEndAlreadyApplied = suppressedRemoteEndSessionIdRef.current === currentSessionId;
         locallyEndingSessionIdRef.current = null;
         suppressedRemoteEndSessionIdRef.current = null;
@@ -535,7 +591,9 @@ export function useSessionCommands({
         // Best-effort with its own timeout; when the remote end already
         // applied, LEAVE_SESSION is a no-op server-side (no ctx.sessionId).
         await clearSession({ notifyServer: true, isOperationCurrent });
-        if (credentialGeneration !== getCredentialGeneration() || sessionIdRef.current !== null) return null;
+        if (credentialGeneration !== getCredentialGeneration() || sessionIdRef.current !== null) {
+          return null;
+        }
         if (remoteEndAlreadyApplied) {
           showToast(t('mobile.toast.sessionEnded'), 'success');
         } else {
@@ -562,12 +620,18 @@ export function useSessionCommands({
         opts.isOperationCurrent?.() !== false &&
         boardVisibilityRef.current(opts.userBoard) &&
         (!pathBoard || boardVisibilityRef.current(pathBoard));
-      if (!isOperationCurrent()) return false;
+      if (!isOperationCurrent()) {
+        return false;
+      }
       // Idempotent against double-tap / re-entrant deep links.
-      if (sessionIdRef.current === sessionToJoin) return true;
+      if (sessionIdRef.current === sessionToJoin) {
+        return true;
+      }
       const commit = async () => {
         const activeBoardSet = await setActiveBoard(opts.userBoard, isOperationCurrent);
-        if (!activeBoardSet || !isOperationCurrent()) return false;
+        if (!activeBoardSet || !isOperationCurrent()) {
+          return false;
+        }
         onSessionContextChanging();
         if (opts.expectedBoardPath && previousSessionId) {
           seedFailedSessionIdRef.current = null;
@@ -585,22 +649,30 @@ export function useSessionCommands({
             setStoredSessionId(sessionToJoin),
             opts.expectedBoardPath && previousSessionId ? clearStoredCreatedSessionId() : undefined,
           ]);
-          if (!isOperationCurrent()) return;
+          if (!isOperationCurrent()) {
+            return;
+          }
           // A FullSync now owns the queue. Discard the stale solo snapshot.
           await clearStoredQueueSnapshot();
         };
         try {
           await persistJoin();
         } catch (error) {
-          if (!opts.expectedBoardPath) throw error;
+          if (!opts.expectedBoardPath) {
+            throw error;
+          }
           // The accepted room is already live. Surface a failed cold-start
           // preference write without making the accepted switch look refused.
           reportHandledError(error, { tags: { source: 'queue-sync', op: 'persist-confirmed-join' } });
         }
         return isOperationCurrent();
       };
-      if (!opts.expectedBoardPath) return commit();
-      if (!joinConfirmedSession) return false;
+      if (!opts.expectedBoardPath) {
+        return commit();
+      }
+      if (!joinConfirmedSession) {
+        return false;
+      }
       return joinConfirmedSession(
         {
           sessionId: sessionToJoin,

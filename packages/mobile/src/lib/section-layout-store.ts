@@ -111,9 +111,13 @@ export function createSectionLayoutStore<Id extends string>({
   let seenRecord = initial.record;
 
   function adopt(next: SectionLayout<Id>): void {
-    if (isSameSectionLayout(next, layout)) return;
+    if (isSameSectionLayout(next, layout)) {
+      return;
+    }
     layout = next;
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   }
 
   /**
@@ -124,7 +128,9 @@ export function createSectionLayoutStore<Id extends string>({
    */
   function syncWithStorage(reset = false): void {
     const { record, serialized } = readStored();
-    if (!reset && serialized === seenSerialized) return;
+    if (!reset && serialized === seenSerialized) {
+      return;
+    }
     seenSerialized = serialized;
     seenRecord = record;
     adopt(layoutOf(record));
@@ -134,14 +140,18 @@ export function createSectionLayoutStore<Id extends string>({
     const order = withUnknownSectionsKept(spec, next.order, seenRecord?.order);
     const unknownVisible = unknownSectionVisibility(spec, seenRecord?.visible);
     const keepsUnknown = order.length > next.order.length || Object.keys(unknownVisible).length > 0;
-    if (!keepsUnknown && isSameSectionLayout(next, defaults)) return null;
+    if (!keepsUnknown && isSameSectionLayout(next, defaults)) {
+      return null;
+    }
     return { version: 1, order, visible: { ...unknownVisible, ...next.visible } };
   }
 
   function mutate(change: (current: SectionLayout<Id>) => SectionLayout<Id>): void {
     syncWithStorage();
     const next = change(layout);
-    if (isSameSectionLayout(next, layout)) return;
+    if (isSameSectionLayout(next, layout)) {
+      return;
+    }
     adopt(next);
     try {
       // The settings store signals this write synchronously, and the

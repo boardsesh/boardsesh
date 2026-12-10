@@ -8,7 +8,9 @@ export type SprayDraftVersion = Pick<SprayWallVersion, 'photo' | 'anchors' | 'ho
  * Other paths fail closed instead of guessing a draft purpose.
  */
 export function sprayPhotoObjectIdentity(url: string | null | undefined): string | null {
-  if (!url) return null;
+  if (!url) {
+    return null;
+  }
   try {
     const pathname = new URL(url).pathname;
     return /(?:^|\/)(spray-walls\/[0-9a-f-]+\/[0-9a-f-]+\.jpg)$/i.exec(pathname)?.[1] ?? null;

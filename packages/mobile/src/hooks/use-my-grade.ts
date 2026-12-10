@@ -111,18 +111,24 @@ export function useMyGrade(climbUuid: string, angle: number, options: UseMyGrade
   return useMemo<MyGrade>(() => {
     // Turned off: report the same "never graded it" every surface already
     // handles, so all of them fall back to the crowd's number together.
-    if (!personalGradesEnabled) return NONE;
+    if (!personalGradesEnabled) {
+      return NONE;
+    }
     // The logbook is the freshest source — it carries an optimistic tick the
     // moment it is saved — so it wins whenever it has resolved this climb.
     if (logbookResolved) {
       const latest = pickLatestGradedTick(entries);
-      if (!latest || latest.difficulty == null) return NONE;
+      if (!latest || latest.difficulty == null) {
+        return NONE;
+      }
       return { status: 'set', difficultyId: clampToBoulderScale(latest.difficulty), climbedAt: latest.climbed_at };
     }
     // Next, the number the search row was filtered and sorted by. A null here
     // is a real answer — the search looked and found no graded tick.
     if (rowDifficulty !== undefined) {
-      if (rowDifficulty == null) return NONE;
+      if (rowDifficulty == null) {
+        return NONE;
+      }
       return { status: 'set', difficultyId: clampToBoulderScale(rowDifficulty), climbedAt: null };
     }
     const displayGrade = pickLatestGradedTick(displayEntries);
@@ -133,11 +139,17 @@ export function useMyGrade(climbUuid: string, angle: number, options: UseMyGrade
         climbedAt: displayGrade.climbed_at,
       };
     }
-    if (displayCovered) return NONE;
+    if (displayCovered) {
+      return NONE;
+    }
     // Last, the device's own ticks table. `undefined` means it was not read
     // (offline downloads off, no handle, still loading): genuinely unknown.
-    if (localGrade === undefined) return UNKNOWN;
-    if (localGrade === null) return NONE;
+    if (localGrade === undefined) {
+      return UNKNOWN;
+    }
+    if (localGrade === null) {
+      return NONE;
+    }
     return { status: 'set', difficultyId: clampToBoulderScale(localGrade.difficulty), climbedAt: localGrade.climbedAt };
   }, [personalGradesEnabled, logbookResolved, entries, rowDifficulty, displayEntries, displayCovered, localGrade]);
 }

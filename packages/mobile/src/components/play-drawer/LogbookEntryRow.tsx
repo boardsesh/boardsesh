@@ -37,9 +37,13 @@ const CLIMBED_AT_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
 // already local (#3569). `parseTickTime` recovers the true UTC instant and
 // converts it to local before we ever hand a `Date` to `Intl.DateTimeFormat`.
 function formatClimbedAt(iso: string): string {
-  if (!iso) return iso;
+  if (!iso) {
+    return iso;
+  }
   const date = parseTickTime(iso).toDate();
-  if (Number.isNaN(date.getTime())) return iso;
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
   return getCachedDateTimeFormat(undefined, CLIMBED_AT_FORMAT_OPTIONS).format(date);
 }
 

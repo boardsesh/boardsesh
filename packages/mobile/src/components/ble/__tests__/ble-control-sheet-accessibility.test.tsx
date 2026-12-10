@@ -145,8 +145,12 @@ it.each([
       onClose={onClose}
     />,
   );
-  for (const row of rows) getByText(row.repeat(3));
-  if (!linked) expect(queryByText('ble.relightBoard'.repeat(3))).toBeNull();
+  for (const row of rows) {
+    getByText(row.repeat(3));
+  }
+  if (!linked) {
+    expect(queryByText('ble.relightBoard'.repeat(3))).toBeNull();
+  }
   fireEvent.click(getByText('playView.wallControl.lightEveryClimb'.repeat(3)));
   expect(onDrive).toHaveBeenCalledOnce();
   expect(onClose).toHaveBeenCalledOnce();

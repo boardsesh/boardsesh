@@ -41,7 +41,9 @@ export function OnboardingLinkStep({
     resolvedRef.current = false;
     trackLinkPromptShown(boardType);
     return () => {
-      if (!resolvedRef.current) trackLinkPromptResolved(boardType, 'abandoned');
+      if (!resolvedRef.current) {
+        trackLinkPromptResolved(boardType, 'abandoned');
+      }
     };
   }, [boardType]);
 
@@ -54,7 +56,9 @@ export function OnboardingLinkStep({
 
   // A decline completes this optional step; linking remains available in Settings.
   const decline = useCallback(() => {
-    if (resolvedRef.current) return;
+    if (resolvedRef.current) {
+      return;
+    }
     resolvedRef.current = true;
     trackLinkPromptResolved(boardType, 'declined');
     hapticSelection();
@@ -63,7 +67,9 @@ export function OnboardingLinkStep({
 
   // Sync may continue after the account is linked.
   const handleLinked = useCallback(() => {
-    if (resolvedRef.current) return;
+    if (resolvedRef.current) {
+      return;
+    }
     resolvedRef.current = true;
     trackLinkPromptResolved(boardType, 'linked');
     onResolved();
@@ -73,10 +79,15 @@ export function OnboardingLinkStep({
   const closeDialog = useCallback(() => setDialogOpen(false), []);
 
   useEffect(() => {
-    if (!isFocused) return;
+    if (!isFocused) {
+      return;
+    }
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (dialogOpen) closeDialog();
-      else decline();
+      if (dialogOpen) {
+        closeDialog();
+      } else {
+        decline();
+      }
       return true;
     });
     return () => subscription.remove();

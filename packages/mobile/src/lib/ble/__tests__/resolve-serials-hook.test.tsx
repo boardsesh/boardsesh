@@ -117,7 +117,9 @@ describe('useResolvedBleDeviceBoards', () => {
     // and the board stays mis-identified for the rest of the scan.
     vi.mocked(useAuthToken).mockReturnValue({ data: null } as ReturnType<typeof useAuthToken>);
     harness.request.mockImplementation((operation: unknown) => {
-      if (operation === GET_OBSERVED_BOARD_SERIAL_MATCHES) return Promise.resolve({ observedBoardSerialMatches: [] });
+      if (operation === GET_OBSERVED_BOARD_SERIAL_MATCHES) {
+        return Promise.resolve({ observedBoardSerialMatches: [] });
+      }
       if (operation === GET_BOARDS_BY_SERIAL_NUMBERS) {
         return Promise.resolve({ boardsBySerialNumbers: [] });
       }

@@ -30,8 +30,12 @@ export function getFilterSummary(
   const namedGrades =
     grades && railLabels
       ? grades.map((grade) => {
-          if (grade.difficultyId === filters.minGrade && railLabels.min) return { ...grade, name: railLabels.min };
-          if (grade.difficultyId === filters.maxGrade && railLabels.max) return { ...grade, name: railLabels.max };
+          if (grade.difficultyId === filters.minGrade && railLabels.min) {
+            return { ...grade, name: railLabels.min };
+          }
+          if (grade.difficultyId === filters.maxGrade && railLabels.max) {
+            return { ...grade, name: railLabels.max };
+          }
           return grade;
         })
       : grades;
@@ -93,6 +97,8 @@ export function buildClimbFilterSummary(params: {
   more: (count: number) => string;
 }): string | null {
   const { labels, isMaterial, maxChars, more } = params;
-  if (labels.length === 0) return null;
+  if (labels.length === 0) {
+    return null;
+  }
   return isMaterial ? formatFilterSummary(labels, { more }, 2) : formatFilterSummary(labels, { more }, null, maxChars);
 }

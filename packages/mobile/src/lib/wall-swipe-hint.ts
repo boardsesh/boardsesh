@@ -49,7 +49,9 @@ let replayAsked = false;
 const replayListeners = new Set<() => void>();
 
 function emitReplay(): void {
-  for (const listener of replayListeners) listener();
+  for (const listener of replayListeners) {
+    listener();
+  }
 }
 
 /**
@@ -72,9 +74,13 @@ export function wallSwipePeekOwed({
   sessions: number | null;
   countedThisSession: boolean;
 }): boolean {
-  if (used) return false;
+  if (used) {
+    return false;
+  }
   const shown = sessions ?? 0;
-  if ((legacySessions ?? 0) >= MAX_PEEK_SESSIONS) return !counted && shown < UPGRADE_PEEKS;
+  if ((legacySessions ?? 0) >= MAX_PEEK_SESSIONS) {
+    return !counted && shown < UPGRADE_PEEKS;
+  }
   return counted || shown < MAX_PEEK_SESSIONS;
 }
 
@@ -84,7 +90,9 @@ const countOrNull = (value: number | null): number | null => (typeof value === '
 async function hintStillOwed(): Promise<boolean> {
   try {
     const used = (await getPreference<boolean>(USED_KEY)) === true;
-    if (used) return false;
+    if (used) {
+      return false;
+    }
     return wallSwipePeekOwed({
       used,
       legacySessions: countOrNull(await getPreference<number>(LEGACY_SESSIONS_KEY)),
@@ -101,13 +109,17 @@ async function hintStillOwed(): Promise<boolean> {
  * swipe has been used, or after three sessions.
  */
 export async function shouldPlayWallSwipePeek(): Promise<boolean> {
-  if (peekedThisSession) return false;
+  if (peekedThisSession) {
+    return false;
+  }
   return hintStillOwed();
 }
 
 /** Whether the replay should play now: owed, not played this session, and the hint still owed. */
 export async function shouldPlayWallSwipeReplay(): Promise<boolean> {
-  if (replayedThisSession || !replayAsked) return false;
+  if (replayedThisSession || !replayAsked) {
+    return false;
+  }
   return hintStillOwed();
 }
 
@@ -117,14 +129,18 @@ export async function shouldPlayWallSwipeReplay(): Promise<boolean> {
  * towards the three once a peek actually plays (`recordWallSwipePeekPlayed`).
  */
 export function claimWallSwipePeek(): boolean {
-  if (peekedThisSession) return false;
+  if (peekedThisSession) {
+    return false;
+  }
   peekedThisSession = true;
   return true;
 }
 
 /** Claim this session's replay, as `claimWallSwipePeek` does. */
 export function claimWallSwipeReplay(): boolean {
-  if (replayedThisSession || !replayAsked) return false;
+  if (replayedThisSession || !replayAsked) {
+    return false;
+  }
   replayedThisSession = true;
   return true;
 }
@@ -134,9 +150,13 @@ export function claimWallSwipeReplay(): boolean {
  * `PUT_ON_BOARD_REPLAY_WINDOW_MS` asks for the session's replay.
  */
 export function noteWallPutOnBoardPress(now = Date.now()): void {
-  if (replayedThisSession || replayAsked) return;
+  if (replayedThisSession || replayAsked) {
+    return;
+  }
   putOnBoardPresses = [...putOnBoardPresses.filter((at) => now - at < PUT_ON_BOARD_REPLAY_WINDOW_MS), now];
-  if (putOnBoardPresses.length < PUT_ON_BOARD_REPLAY_PRESSES) return;
+  if (putOnBoardPresses.length < PUT_ON_BOARD_REPLAY_PRESSES) {
+    return;
+  }
   putOnBoardPresses = [];
   replayAsked = true;
   emitReplay();
@@ -144,7 +164,9 @@ export function noteWallPutOnBoardPress(now = Date.now()): void {
 
 /** A peek played on screen: this session counts towards the three, once. */
 export function recordWallSwipePeekPlayed(): void {
-  if (countedThisSession) return;
+  if (countedThisSession) {
+    return;
+  }
   countedThisSession = true;
   void (async () => {
     try {
@@ -213,10 +235,14 @@ export function useWallSwipePeek({ offered, windowLive, screenReaderOn }: WallSw
   const replayOwed = useSyncExternalStore(subscribeReplay, readReplayAsked, readReplayAsked);
 
   useEffect(() => {
-    if (!offered || !windowLive || screenReaderOn) return undefined;
+    if (!offered || !windowLive || screenReaderOn) {
+      return undefined;
+    }
     let cancelled = false;
     void shouldPlayWallSwipePeek().then((play) => {
-      if (cancelled || !play || !claimWallSwipePeek()) return;
+      if (cancelled || !play || !claimWallSwipePeek()) {
+        return;
+      }
       setToken((current) => current + 1);
     });
     return () => {
@@ -225,10 +251,14 @@ export function useWallSwipePeek({ offered, windowLive, screenReaderOn }: WallSw
   }, [offered, windowLive, screenReaderOn]);
 
   useEffect(() => {
-    if (!offered || !replayOwed || screenReaderOn) return undefined;
+    if (!offered || !replayOwed || screenReaderOn) {
+      return undefined;
+    }
     let cancelled = false;
     void shouldPlayWallSwipeReplay().then((play) => {
-      if (cancelled || !play || !claimWallSwipeReplay()) return;
+      if (cancelled || !play || !claimWallSwipeReplay()) {
+        return;
+      }
       setToken((current) => current + 1);
     });
     return () => {

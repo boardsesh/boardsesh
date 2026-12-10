@@ -159,7 +159,9 @@ export type ConnectStepEnrolmentDecision =
  */
 export function decideConnectStepEnrolment(input: ConnectStepEnrolmentInput): ConnectStepEnrolmentDecision {
   const { existing, forcedArm } = input;
-  if (!input.userId) return { verdict: 'profile_unavailable', dropForced: false };
+  if (!input.userId) {
+    return { verdict: 'profile_unavailable', dropForced: false };
+  }
 
   const staleForced = existing !== null && existing.forced && forcedArm === null;
   const overrideMatches = existing !== null && existing.forced && existing.arm === forcedArm;
@@ -167,7 +169,9 @@ export function decideConnectStepEnrolment(input: ConnectStepEnrolmentInput): Co
     return { verdict: 'already_enrolled', enrolment: existing };
   }
 
-  if (!input.enabled) return { verdict: 'kill_switch', dropForced: staleForced };
+  if (!input.enabled) {
+    return { verdict: 'kill_switch', dropForced: staleForced };
+  }
 
   if (forcedArm !== null) {
     return {
@@ -177,7 +181,9 @@ export function decideConnectStepEnrolment(input: ConnectStepEnrolmentInput): Co
     };
   }
 
-  if (!input.productionBuild) return { verdict: 'not_production_build', dropForced: staleForced };
+  if (!input.productionBuild) {
+    return { verdict: 'not_production_build', dropForced: staleForced };
+  }
   if (!isNativeVersionAtLeast(input.nativeVersion, CONNECT_STEP_MIN_NATIVE_VERSION)) {
     return { verdict: 'below_native_floor', dropForced: staleForced };
   }
@@ -187,7 +193,9 @@ export function decideConnectStepEnrolment(input: ConnectStepEnrolmentInput): Co
   if (!isNewAccount(input.accountCreatedAt, input.nowMs)) {
     return { verdict: 'not_new_account', dropForced: staleForced };
   }
-  if (input.phoneHasConnected) return { verdict: 'connected_before', dropForced: staleForced };
+  if (input.phoneHasConnected) {
+    return { verdict: 'connected_before', dropForced: staleForced };
+  }
 
   return {
     verdict: 'enrolled',
@@ -212,7 +220,9 @@ export function isConnectStepTreatmentLive(input: {
   device: FirstConnectDeviceState | null;
 }): boolean {
   const { enrolment, device } = input;
-  if (!input.enabled || enrolment === null || enrolment.arm !== 'treatment' || device === null) return false;
+  if (!input.enabled || enrolment === null || enrolment.arm !== 'treatment' || device === null) {
+    return false;
+  }
   return device.connectedAt === null && device.noLightsAt === null;
 }
 
@@ -236,8 +246,12 @@ export type FirstConnectCardInput = {
  * keeps it (so recording the launch never hides the card it was recorded for).
  */
 export function shouldShowFirstConnectCard(input: FirstConnectCardInput): boolean {
-  if (!input.treatmentLive || !input.boardHasLights || input.dismissedThisLaunch || !input.wallFree) return false;
-  if (input.cardLaunchIds.includes(input.launchId)) return true;
+  if (!input.treatmentLive || !input.boardHasLights || input.dismissedThisLaunch || !input.wallFree) {
+    return false;
+  }
+  if (input.cardLaunchIds.includes(input.launchId)) {
+    return true;
+  }
   return input.cardLaunchIds.length < FIRST_CONNECT_CARD_MAX_LAUNCHES;
 }
 
@@ -257,7 +271,9 @@ export function shouldConfirmFirstConnect(input: {
   /** The phone's state BEFORE this connect was recorded. */
   device: FirstConnectDeviceState;
 }): boolean {
-  if (!input.enabled || input.enrolment === null) return false;
+  if (!input.enabled || input.enrolment === null) {
+    return false;
+  }
   return input.device.connectedAt === null && input.device.confirmationShownAt === null;
 }
 
@@ -336,8 +352,12 @@ export function firstConnectConfirmationCopy({
   /** Null when Put on board's drive is off for everyone (its `wall-swipe-to-drive` kill switch). */
   keepLighting: FirstConnectKeepLightingInput | null;
 }): FirstConnectConfirmationCopy {
-  if (alwaysDrive) return { variant: 'always_drive' };
-  if (keepLighting === null) return { variant: 'put_on_board' };
+  if (alwaysDrive) {
+    return { variant: 'always_drive' };
+  }
+  if (keepLighting === null) {
+    return { variant: 'put_on_board' };
+  }
   const reach = resolveKeepLightingReach({
     plan: resolveKeepLightingPlan(keepLighting),
     alwaysDrive: false,
@@ -349,7 +369,9 @@ export function firstConnectConfirmationCopy({
       return { variant: 'until_stop' };
     case 'window': {
       const length = driveLengthWords(reach.seconds);
-      if (length.unit === 'seconds') return { variant: 'window', seconds: length.count };
+      if (length.unit === 'seconds') {
+        return { variant: 'window', seconds: length.count };
+      }
       return length.count === 1 ? { variant: 'window_minute' } : { variant: 'window_minutes', minutes: length.count };
     }
   }

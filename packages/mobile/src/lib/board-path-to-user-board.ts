@@ -61,7 +61,9 @@ export type ResolveBoardDeps = {
  */
 export function parseBoardConfigFromPath(boardPath: string): ResolvedBoardConfig | null {
   const parsed = parseBoardPath(boardPath);
-  if (!parsed || parsed.angle == null) return null;
+  if (!parsed || parsed.angle == null) {
+    return null;
+  }
   return {
     boardType: parsed.boardName,
     layoutId: parsed.layoutId,
@@ -83,7 +85,9 @@ export function findOwnedBoardForSession(ownedBoards: UserBoard[], config: Resol
     sizeId: config.sizeId,
     setIds: config.setIds,
   });
-  if (!owned) return undefined;
+  if (!owned) {
+    return undefined;
+  }
   return owned.angle === config.angle ? owned : { ...owned, angle: config.angle };
 }
 
@@ -129,7 +133,9 @@ export function buildCreateBoardInput(config: ResolvedBoardConfig): CreateBoardI
 export async function resolveBoardForSession(boardPath: string, deps: ResolveBoardDeps): Promise<UserBoard> {
   const isBoardAvailable = deps.isBoardAvailable ?? isBoardConfigVisible;
   const assertBoardAvailable = (config: BoardVisibilityConfig) => {
-    if (!isBoardAvailable(config)) throw new Error('Session board unavailable');
+    if (!isBoardAvailable(config)) {
+      throw new Error('Session board unavailable');
+    }
   };
   const assertOperationCurrent = () => {
     if (deps.isOperationCurrent && !deps.isOperationCurrent()) {
@@ -171,7 +177,9 @@ export async function resolveBoardForSession(boardPath: string, deps: ResolveBoa
 
   const viewerBoards = snapshot.boards.filter((board) => board.ownerId === snapshot.viewerId);
   const owned = findOwnedBoardForSession(viewerBoards, config);
-  if (owned) return owned;
+  if (owned) {
+    return owned;
+  }
 
   assertOperationCurrent();
   const createdBoard = await deps.createBoard(buildCreateBoardInput(config));

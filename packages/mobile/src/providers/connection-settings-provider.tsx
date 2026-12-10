@@ -23,7 +23,9 @@ export function ConnectionSettingsProvider({ children }: { children: ReactNode }
 
 export function useConnectionSettings(): ConnectionSettingsContextValue {
   const ctx = useContext(ConnectionSettingsContext);
-  if (!ctx) throw new Error('useConnectionSettings must be used within a ConnectionSettingsProvider');
+  if (!ctx) {
+    throw new Error('useConnectionSettings must be used within a ConnectionSettingsProvider');
+  }
   return ctx;
 }
 

@@ -102,7 +102,9 @@ describe('resolveSprayShortcut', () => {
   it('does nothing to the wall while it is locked, but still closes a popover', () => {
     const locked = { ...RESTING, canEdit: false };
     for (const { id } of SPRAY_SHORTCUTS) {
-      if (id === 'escape') continue;
+      if (id === 'escape') {
+        continue;
+      }
       expect(resolveSprayShortcut(id, locked)).toBe('none');
     }
     expect(resolveSprayShortcut('escape', locked)).toBe('none');

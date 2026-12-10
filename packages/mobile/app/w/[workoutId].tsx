@@ -66,11 +66,15 @@ export default function AppWorkoutRoute() {
     refetchOnMount: 'always',
   });
   useEffect(() => {
-    if (!enabled || isAuthenticated || !isAppWorkoutId(workoutId)) return;
+    if (!enabled || isAuthenticated || !isAppWorkoutId(workoutId)) {
+      return;
+    }
     let cancelled = false;
     void AsyncStorage.setItem(PENDING_APP_WORKOUT_KEY, serializePendingAppWorkout(workoutId))
       .then(() => {
-        if (!cancelled && generation === getCredentialGeneration()) router.replace('/auth/login');
+        if (!cancelled && generation === getCredentialGeneration()) {
+          router.replace('/auth/login');
+        }
       })
       .catch((error: unknown) => {
         reportHandledError(error, { tags: { source: 'partner-workout', op: 'stash-link' } });
@@ -88,13 +92,16 @@ export default function AppWorkoutRoute() {
       !isAuthenticated ||
       !consentSettled ||
       generation !== getCredentialGeneration()
-    )
+    ) {
       return;
+    }
     if (query.data.status === 'started' && query.data.sessionId === sessionId && sessionId) {
       activatePartnerWorkout(sessionId, query.data);
     } else if (query.data.status === 'created' || query.data.status === 'opened') {
       setPendingWorkout(query.data);
-    } else return;
+    } else {
+      return;
+    }
     if (opened.current !== query.data.id) {
       opened.current = query.data.id;
       track(SHARED_EVENTS.AppWorkoutOpened, partnerWorkoutAnalytics(query.data, board?.boardType ?? null));
@@ -126,8 +133,9 @@ export default function AppWorkoutRoute() {
       generation !== getCredentialGeneration() ||
       !isAuthenticated ||
       !consentSettled
-    )
+    ) {
       return;
+    }
     // Joining owns confirmation, board resolution and the authoritative queue.
     // Reopening a link never appends a second copy of an existing workout.
     activatePartnerWorkout(workout.sessionId, workout);

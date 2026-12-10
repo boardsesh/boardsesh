@@ -41,7 +41,9 @@ export function useClimbsListLifecycle(options: Options) {
   const savedColumnsRef = useRef(listColumns);
   const previousSearchKey = useRef(searchKey);
   useLayoutEffect(() => {
-    if (previousSearchKey.current === searchKey) return;
+    if (previousSearchKey.current === searchKey) {
+      return;
+    }
     previousSearchKey.current = searchKey;
     generation.current += 1;
     isLoadingMoreRef.current = false;
@@ -75,8 +77,9 @@ export function useClimbsListLifecycle(options: Options) {
           endReachedPending: endReachedPendingRef.current,
           pageSize: PAGE_SIZE,
         })
-      )
+      ) {
         return;
+      }
       endReachedPendingRef.current = false;
       loadedCountAtLastFetchRef.current = pagination.loadedCount;
       isLoadingMoreRef.current = true;
@@ -84,27 +87,38 @@ export function useClimbsListLifecycle(options: Options) {
       void pagination
         .fetchNextPage()
         .then((result) => {
-          if (generation.current === requestedGeneration)
+          if (generation.current === requestedGeneration) {
             lastNextPageFailureAtRef.current = result.isFetchNextPageError ? Date.now() : null;
+          }
         })
         .catch(() => {
-          if (generation.current === requestedGeneration) lastNextPageFailureAtRef.current = Date.now();
+          if (generation.current === requestedGeneration) {
+            lastNextPageFailureAtRef.current = Date.now();
+          }
         })
         .finally(() => {
-          if (generation.current === requestedGeneration) isLoadingMoreRef.current = false;
+          if (generation.current === requestedGeneration) {
+            isLoadingMoreRef.current = false;
+          }
         });
     },
     [visibleRowsStore],
   );
   const handleEndReached = useCallback(() => {
     const pagination = latest.current;
-    if (pagination.hasNextPage && !pagination.isPlaceholderData) endReachedPendingRef.current = true;
+    if (pagination.hasNextPage && !pagination.isPlaceholderData) {
+      endReachedPendingRef.current = true;
+    }
     maybeFetchNextPage('scroll');
   }, [maybeFetchNextPage]);
   useLayoutEffect(() => {
-    if (savedColumnsRef.current === listColumns) return;
+    if (savedColumnsRef.current === listColumns) {
+      return;
+    }
     savedColumnsRef.current = listColumns;
-    if (columnChangeTopIndexRef.current !== null) return;
+    if (columnChangeTopIndexRef.current !== null) {
+      return;
+    }
     const firstVisibleIndex = visibleRowsStore.getFirst();
     columnChangeTopIndexRef.current = firstVisibleIndex > 0 ? firstVisibleIndex : null;
   }, [listColumns, visibleRowsStore]);
@@ -112,7 +126,9 @@ export function useClimbsListLifecycle(options: Options) {
   const handleListLoad = useCallback(() => {
     const index = columnChangeTopIndexRef.current;
     columnChangeTopIndexRef.current = null;
-    if (index === null || index >= latest.current.loadedCount) return;
+    if (index === null || index >= latest.current.loadedCount) {
+      return;
+    }
     void listRef.current?.scrollToIndex({ index, animated: false, viewOffset: -latest.current.topClearance });
   }, [listRef]);
   const handleViewableItemsChanged = useCallback(
@@ -120,11 +136,19 @@ export function useClimbsListLifecycle(options: Options) {
       let firstVisibleIndex = Number.POSITIVE_INFINITY;
       let lastVisibleIndex = -1;
       for (const viewable of viewableItems) {
-        if (viewable.index == null) continue;
-        if (viewable.index < firstVisibleIndex) firstVisibleIndex = viewable.index;
-        if (viewable.index > lastVisibleIndex) lastVisibleIndex = viewable.index;
+        if (viewable.index == null) {
+          continue;
+        }
+        if (viewable.index < firstVisibleIndex) {
+          firstVisibleIndex = viewable.index;
+        }
+        if (viewable.index > lastVisibleIndex) {
+          lastVisibleIndex = viewable.index;
+        }
       }
-      if (lastVisibleIndex < 0) return;
+      if (lastVisibleIndex < 0) {
+        return;
+      }
       visibleRowsStore.set(firstVisibleIndex, lastVisibleIndex);
       maybeFetchNextPage('scroll');
     },
@@ -132,11 +156,15 @@ export function useClimbsListLifecycle(options: Options) {
   );
 
   useEffect(() => {
-    if (!options.isFetchingNextPage) isLoadingMoreRef.current = false;
+    if (!options.isFetchingNextPage) {
+      isLoadingMoreRef.current = false;
+    }
   }, [options.isFetchingNextPage]);
 
   useEffect(() => {
-    if (!options.hasNextPage) endReachedPendingRef.current = false;
+    if (!options.hasNextPage) {
+      endReachedPendingRef.current = false;
+    }
     maybeFetchNextPage('settle');
   }, [
     maybeFetchNextPage,

@@ -109,8 +109,9 @@ const configurations: Record<string, StoryBoardConfig> = {
 /** Deterministic mock problem using real catalogue placements, for layouts absent from the recording. */
 function mockClimb(board: StoryBoardConfig): Climb {
   const geometry = getBoardRenderData({ ...board, setIds: board.setIds.split(',').map(Number) });
-  if (!geometry?.holdsData.length)
+  if (!geometry?.holdsData.length) {
     throw new Error(`No geometry for story board ${board.boardName}/${board.layoutId}/${board.sizeId}`);
+  }
   const roles = HOLD_STATE_MAP[board.boardName];
   const code = (name: string) => Number(Object.entries(roles).find(([, role]) => role.name === name)?.[0]);
   const used = new Set<number>();
@@ -172,8 +173,9 @@ for (const [alias, id] of Object.entries({
   tension: 'tension-2-mirror',
   moonboard: 'moonboard-2016',
   woods: 'woods-12x12',
-}))
+})) {
   STORY_BOARDS[alias] = STORY_BOARDS[id];
+}
 
 for (const id of ['spray-liz', 'spray-cherry', 'spray-bowlo'] as const) {
   const source = sprayGeometry[id];

@@ -33,7 +33,9 @@ export function holdStateColors(
 ): ReadonlyMap<string, string> {
   const colours = new Map<string, string>();
   for (const stateInfo of Object.values(HOLD_STATE_MAP[boardName] ?? {})) {
-    if (colours.has(stateInfo.name)) continue;
+    if (colours.has(stateInfo.name)) {
+      continue;
+    }
     const canonical = roleStateInfo(boardName, stateInfo.name) ?? stateInfo;
     colours.set(stateInfo.name, resolveHoldStateMarker(canonical, mode, colorOverrides, {}).color);
   }

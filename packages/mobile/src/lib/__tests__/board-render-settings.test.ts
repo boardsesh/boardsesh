@@ -533,7 +533,9 @@ describe('buildBoardRenderSignature', () => {
    * default a raw override would otherwise leave in place.
    */
   function overrideFor(field: keyof BoardseshRenderSettings): Partial<BoardseshRenderSettings> {
-    if (field === 'veilOpacity') return { veil: 'custom', veilOpacity: MOVED_OFF_DEFAULT.veilOpacity };
+    if (field === 'veilOpacity') {
+      return { veil: 'custom', veilOpacity: MOVED_OFF_DEFAULT.veilOpacity };
+    }
     return { [field]: MOVED_OFF_DEFAULT[field] } as Partial<BoardseshRenderSettings>;
   }
 

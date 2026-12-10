@@ -47,7 +47,9 @@ vi.mock('../../../../src/settings/hooks', () => ({
   getSetting: (key: string) => settings.values.get(key) ?? null,
   setSetting: (key: string, value: unknown) => {
     settings.values.set(key, value);
-    for (const listener of settings.listeners) listener({ kind: 'setting', key: key as never });
+    for (const listener of settings.listeners) {
+      listener({ kind: 'setting', key: key as never });
+    }
   },
 }));
 vi.mock('react-native', () => ({

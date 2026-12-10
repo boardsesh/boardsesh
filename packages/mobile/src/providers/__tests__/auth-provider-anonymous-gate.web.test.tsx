@@ -63,7 +63,9 @@ vi.mock('react-native', () => ({
       appStateState.listener = listener;
       return {
         remove: vi.fn(() => {
-          if (appStateState.listener === listener) appStateState.listener = null;
+          if (appStateState.listener === listener) {
+            appStateState.listener = null;
+          }
         }),
       };
     }),
@@ -93,7 +95,9 @@ vi.mock('../../lib/auth-token-events', () => ({
     authTokenEventsState.listener = listener;
     authTokenEventsState.subscribe(listener);
     return () => {
-      if (authTokenEventsState.listener === listener) authTokenEventsState.listener = null;
+      if (authTokenEventsState.listener === listener) {
+        authTokenEventsState.listener = null;
+      }
       authTokenEventsState.unsubscribe();
     };
   },

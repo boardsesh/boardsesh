@@ -31,14 +31,18 @@ export const PEEK_FADE_HOLD_MS = 300;
 /** How far a drag has wiped flat progress in: 0 to 1 of the width, leftward only. */
 export function wallSwipeProgress(translationX: number, width: number): number {
   'worklet';
-  if (width <= 0) return 0;
+  if (width <= 0) {
+    return 0;
+  }
   return Math.min(Math.max(-translationX / width, 0), 1);
 }
 
 /** Letting go here commits: past the commit point, or a leftward fling past a quarter. */
 export function wallSwipeCommits(progress: number, velocityX: number): boolean {
   'worklet';
-  if (progress >= SWIPE_COMMIT_PROGRESS) return true;
+  if (progress >= SWIPE_COMMIT_PROGRESS) {
+    return true;
+  }
   return velocityX <= SWIPE_FLING_VELOCITY && progress >= SWIPE_FLING_MIN_PROGRESS;
 }
 

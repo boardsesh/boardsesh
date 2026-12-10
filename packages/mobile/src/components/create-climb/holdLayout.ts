@@ -13,7 +13,9 @@ export function hexWithAlpha(hex: string, alpha: number): string {
   const aa = Math.round(clamped * 255)
     .toString(16)
     .padStart(2, '0');
-  if (/^#[0-9a-fA-F]{6}$/.test(hex)) return `${hex}${aa}`;
+  if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
+    return `${hex}${aa}`;
+  }
   if (/^#[0-9a-fA-F]{3}$/.test(hex)) {
     const [, r, g, b] = hex;
     return `#${r}${r}${g}${g}${b}${b}${aa}`;

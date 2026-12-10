@@ -9,7 +9,9 @@ import { withdrawnClimbTombstoneSql } from '@boardsesh/offline-sync/withdrawn-cl
  */
 export async function isClimbWithdrawn(climbUuid: string, database?: OfflineDatabase): Promise<boolean> {
   const db = database ?? (await import('../index')).getDatabaseHandle();
-  if (!db) return false;
+  if (!db) {
+    return false;
+  }
   const marker = await db.getFirstAsync<{ withdrawn: number }>(
     `SELECT 1 AS withdrawn FROM board_climbs c WHERE c.uuid = ? AND ${withdrawnClimbTombstoneSql('c.')}`,
     [climbUuid],

@@ -38,11 +38,15 @@ vi.mock('react-native-reanimated', async () => {
     useSharedValue: <T,>(value: T) => useRef({ value }).current,
     cancelAnimation: vi.fn(),
     withSpring: (to: number, _config?: unknown, done?: (finished: boolean) => void) => {
-      if (done) native.animationEnds.push(done);
+      if (done) {
+        native.animationEnds.push(done);
+      }
       return to;
     },
     withTiming: (to: number, _config?: unknown, done?: (finished: boolean) => void) => {
-      if (done) native.animationEnds.push(done);
+      if (done) {
+        native.animationEnds.push(done);
+      }
       return to;
     },
     withDelay: (_ms: number, value: number) => value,
@@ -79,7 +83,9 @@ function setup(overrides: Partial<UseWallSwipeOptions> = {}) {
 /** One drag: touch, activate past 10 pt, move, let go. */
 function drag(translationX: number, velocityX = 0, { canceled = false } = {}) {
   const pan = native.config;
-  if (!pan) throw new Error('no pan');
+  if (!pan) {
+    throw new Error('no pan');
+  }
   act(() => {
     pan.onBegin();
     pan.onActivate();
@@ -201,7 +207,9 @@ describe('useWallSwipe', () => {
   it('ignores a drag after a hold has fired in the same touch', () => {
     const { hook, onSwipe, onCancel } = setup();
     const pan = native.config;
-    if (!pan) throw new Error('no pan');
+    if (!pan) {
+      throw new Error('no pan');
+    }
     act(() => {
       pan.onBegin();
       hook.result.current.noteLongPress();
@@ -233,7 +241,9 @@ describe('useWallSwipe', () => {
   it('swallows the tap a pan ended in, and lets the next one through', () => {
     const { hook } = setup();
     const pan = native.config;
-    if (!pan) throw new Error('no pan');
+    if (!pan) {
+      throw new Error('no pan');
+    }
     act(() => {
       pan.onBegin();
       pan.onActivate();
@@ -258,7 +268,9 @@ describe('useWallSwipe', () => {
   it('mounts the frost once a drag gets going, never on a plain tap, and unmounts it at rest', () => {
     const { hook } = setup();
     const pan = native.config;
-    if (!pan) throw new Error('no pan');
+    if (!pan) {
+      throw new Error('no pan');
+    }
     act(() => {
       pan.onBegin();
       pan.onFinalize();
@@ -274,7 +286,9 @@ describe('useWallSwipe', () => {
   it('says when letting go would commit', () => {
     const { hook } = setup();
     const pan = native.config;
-    if (!pan) throw new Error('no pan');
+    if (!pan) {
+      throw new Error('no pan');
+    }
     act(() => {
       pan.onBegin();
       pan.onActivate();

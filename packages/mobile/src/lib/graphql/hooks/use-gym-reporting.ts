@@ -21,7 +21,9 @@ let reconnectAt = 0;
 
 function subscribeOnline(onChange: () => void) {
   return onlineManager.subscribe((online) => {
-    if (online) reconnectAt = Date.now();
+    if (online) {
+      reconnectAt = Date.now();
+    }
     onChange();
   });
 }
@@ -48,7 +50,9 @@ export async function requestForGymViewer<Result>(viewerId: string, request: () 
     throw new GymReportingViewerChangedError();
   }
   const result = await request();
-  if (!isAuthCredentialGenerationCurrent(generation)) throw new GymReportingViewerChangedError();
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    throw new GymReportingViewerChangedError();
+  }
   return result;
 }
 
@@ -83,7 +87,9 @@ export function useGymReporting(viewerId: string, gymUuid: string, boardUuid: st
   );
 
   useEffect(() => {
-    if (state !== 'denied') return;
+    if (state !== 'denied') {
+      return;
+    }
     const queryKey = gymReportingQueryKey(viewerId, gymUuid, boardUuid, period);
     // Keep the error for this mounted observer and drop every report payload in this gym.
     queryClient.getQueryCache().find({ queryKey, exact: true })?.setState({ data: undefined, dataUpdatedAt: 0 });

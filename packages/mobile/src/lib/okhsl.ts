@@ -287,8 +287,12 @@ function getCs(bigL: number, a: number, b: number): Triplet {
 }
 
 function clamp01(value: number): number {
-  if (value < 0) return 0;
-  if (value > 1) return 1;
+  if (value < 0) {
+    return 0;
+  }
+  if (value > 1) {
+    return 1;
+  }
   return value;
 }
 
@@ -301,8 +305,12 @@ export function okhslToRgb({ h, s, l }: Okhsl): Rgb {
   const lightness = clamp01(l);
   const saturation = clamp01(s);
 
-  if (lightness >= 1) return { red: 255, green: 255, blue: 255 };
-  if (lightness <= 0) return { red: 0, green: 0, blue: 0 };
+  if (lightness >= 1) {
+    return { red: 255, green: 255, blue: 255 };
+  }
+  if (lightness <= 0) {
+    return { red: 0, green: 0, blue: 0 };
+  }
 
   const hueTurns = (((h % 360) + 360) % 360) / 360;
   const aNorm = Math.cos(2 * Math.PI * hueTurns);
@@ -382,7 +390,9 @@ export function rgbToOkhsl({ red, green, blue }: Rgb): Okhsl {
 
 function parseHex(hex: string): Rgb | null {
   const trimmed = hex.trim().replace('#', '');
-  if (!/^[0-9a-fA-F]{6}$/.test(trimmed)) return null;
+  if (!/^[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return null;
+  }
   return {
     red: parseInt(trimmed.slice(0, 2), 16),
     green: parseInt(trimmed.slice(2, 4), 16),
@@ -398,7 +408,9 @@ function rgbToHexString({ red, green, blue }: Rgb): string {
 /** Parse a #rrggbb hex string into OKHSL, or null if malformed. */
 export function hexToOkhsl(hex: string): Okhsl | null {
   const rgb = parseHex(hex);
-  if (!rgb) return null;
+  if (!rgb) {
+    return null;
+  }
   return rgbToOkhsl(rgb);
 }
 

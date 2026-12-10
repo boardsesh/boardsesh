@@ -38,7 +38,9 @@ type MyGymRowProps = {
 // no badge (the query currently returns only owned gyms, but the badge is built to
 // survive the backend broadening to co-run gyms).
 function resolveRoleLabel(gym: Gym, currentUserId: string | undefined, labels: MyGymRoleLabels): string | null {
-  if (currentUserId && gym.ownerId === currentUserId) return labels.owner;
+  if (currentUserId && gym.ownerId === currentUserId) {
+    return labels.owner;
+  }
   switch (gym.myRole) {
     case 'admin':
       return labels.admin;

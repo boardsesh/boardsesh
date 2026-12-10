@@ -24,7 +24,9 @@ export function AngleSlider({ angles, value, onChange }: AngleSliderProps) {
   const valueIndex = Math.max(0, angles.indexOf(value));
   const emit = (index: number) => {
     const angle = angles[Math.max(0, Math.min(angles.length - 1, index))];
-    if (angle !== undefined) onChange(angle);
+    if (angle !== undefined) {
+      onChange(angle);
+    }
   };
 
   return (

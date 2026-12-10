@@ -26,7 +26,9 @@ const EMPTY_PAGE: ClimbLogsPage = { items: [], cursor: null, hasMore: false };
  * in validation, so the message names the field.
  */
 function isUnknownClimbLogsField(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
+  if (!(error instanceof Error)) {
+    return false;
+  }
   return /Cannot query field "climbLogs"|Unknown type "ClimbLogsInput"/.test(error.message);
 }
 
@@ -43,7 +45,9 @@ async function requestClimbLogs(input: ClimbLogsInput): Promise<ClimbLogsPage> {
     );
     return response.climbLogs;
   } catch (error) {
-    if (isUnknownClimbLogsField(error)) return EMPTY_PAGE;
+    if (isUnknownClimbLogsField(error)) {
+      return EMPTY_PAGE;
+    }
     throw error;
   }
 }
@@ -147,7 +151,9 @@ export function flattenClimbLogPages(pages: readonly ClimbLogsPage[] | undefined
   const logs: ClimbLogsQueryItem[] = [];
   for (const page of pages ?? []) {
     for (const log of page.items) {
-      if (seen.has(log.uuid)) continue;
+      if (seen.has(log.uuid)) {
+        continue;
+      }
       seen.add(log.uuid);
       logs.push(log);
     }

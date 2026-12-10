@@ -46,7 +46,9 @@ function SidebarWallCellComponent() {
   }, [openBoardSheet]);
 
   // The wall concept is inactive (no board bound) — leave the rail as-is.
-  if (!enabled || boardId === null) return null;
+  if (!enabled || boardId === null) {
+    return null;
+  }
 
   const grade = litClimb
     ? resolveGrade(auroraGrade ?? { difficulty: litClimb.grade ?? '' }, boardConfig?.boardName).label

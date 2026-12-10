@@ -35,8 +35,11 @@ export function useListChromeClearance({
         const previous = lastScrollRef.current;
         const pending = pendingScrollRef.current;
         if (pending?.list === list && previous?.list === list) {
-          if (offset <= topOffsetRef.current + TOP_SLACK) pendingScrollRef.current = null;
-          else pending.offset += offset - previous.offset;
+          if (offset <= topOffsetRef.current + TOP_SLACK) {
+            pendingScrollRef.current = null;
+          } else {
+            pending.offset += offset - previous.offset;
+          }
         }
         lastScrollRef.current = { list, offset };
       }
@@ -48,7 +51,9 @@ export function useListChromeClearance({
   const handleHeightChange = useCallback(
     (height: number) => {
       const previousHeight = measuredHeightRef.current;
-      if (height === previousHeight) return;
+      if (height === previousHeight) {
+        return;
+      }
       measuredHeightRef.current = height;
       const previousScroll = lastScrollRef.current;
       const list = listRef.current;
@@ -77,7 +82,9 @@ export function useListChromeClearance({
   const handleCommitLayout = useCallback(() => {
     const pending = pendingScrollRef.current;
     pendingScrollRef.current = null;
-    if (!pending || pending.list !== listRef.current) return;
+    if (!pending || pending.list !== listRef.current) {
+      return;
+    }
     const offset = Math.max(topOffsetRef.current, pending.offset);
     lastScrollRef.current = { list: pending.list, offset };
     pending.list.scrollToOffset({ offset, animated: false });

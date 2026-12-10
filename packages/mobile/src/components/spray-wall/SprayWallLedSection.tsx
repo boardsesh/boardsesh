@@ -174,7 +174,9 @@ function SprayWallLedEditor({
   const locked = disabled || loading || saving || savingRef.current || !settings;
 
   async function persistUrl(confirmedUrl: string): Promise<boolean> {
-    if (!settings || savingRef.current) return false;
+    if (!settings || savingRef.current) {
+      return false;
+    }
     savingRef.current = true;
     try {
       return await save({ ...settings, controller: { ...settings.controller, url: confirmedUrl } });
@@ -184,7 +186,9 @@ function SprayWallLedEditor({
   }
 
   async function toggleEnabled(enabled: boolean) {
-    if (locked || savingRef.current || !settings) return;
+    if (locked || savingRef.current || !settings) {
+      return;
+    }
     cancelRequest();
     setResult(null);
     setLighting(null);
@@ -198,7 +202,9 @@ function SprayWallLedEditor({
 
   /** Brightness and auto-off save to the wall, so every phone lights it the same way. */
   async function saveLighting(update: { brightness?: number; autoOffMinutes?: number }) {
-    if (locked || !settings || savingRef.current) return;
+    if (locked || !settings || savingRef.current) {
+      return;
+    }
     savingRef.current = true;
     try {
       await save({ ...settings, ...update });
@@ -209,7 +215,9 @@ function SprayWallLedEditor({
 
   /** Probe every address on the phone's Wi-Fi (a private /24 only) and list the WLED controllers that answer. */
   async function findOnWifi() {
-    if (locked || scanRequest.current || settings?.controller.type !== 'wled') return;
+    if (locked || scanRequest.current || settings?.controller.type !== 'wled') {
+      return;
+    }
     // Claim the scan before reading the network: a second press, Stop, typing an
     // address, turning LEDs off or leaving the screen during the lookup all abort
     // this controller, and then no scan starts.
@@ -218,7 +226,9 @@ function SprayWallLedEditor({
     setScan({ kind: 'scanning', checked: 0, total: 0, found: [] });
     try {
       const network = await NetInfo.fetch().catch(() => null);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        return;
+      }
       const details = network?.type === 'wifi' ? network.details : null;
       const hosts = details?.ipAddress ? wledScanHosts(details.ipAddress, details.subnet) : [];
       if (!hosts.length) {
@@ -236,16 +246,22 @@ function SprayWallLedEditor({
             current.kind === 'scanning' ? { ...current, found: [...current.found, entry] } : current,
           ),
       });
-      if (scanRequest.current === controller && !controller.signal.aborted) setScan({ kind: 'done', found });
+      if (scanRequest.current === controller && !controller.signal.aborted) {
+        setScan({ kind: 'done', found });
+      }
     } catch {
       // Cancelled: the climber typed, left or turned LEDs off.
     } finally {
-      if (scanRequest.current === controller) scanRequest.current = null;
+      if (scanRequest.current === controller) {
+        scanRequest.current = null;
+      }
     }
   }
 
   async function confirmUrl(candidate = url) {
-    if (locked || !settings?.enabled || request.current || settings.controller.type !== 'wled') return;
+    if (locked || !settings?.enabled || request.current || settings.controller.type !== 'wled') {
+      return;
+    }
     let normalized: string;
     try {
       normalized = normalizeLocalControllerUrl(candidate);
@@ -262,11 +278,15 @@ function SprayWallLedEditor({
     setDraftUrl(normalized);
     try {
       const info = await getLedControllerDriver(settings.controller.type).probe(normalized, controller.signal);
-      if (request.current !== controller || controller.signal.aborted) return;
+      if (request.current !== controller || controller.signal.aborted) {
+        return;
+      }
       setResult({ kind: 'connected', url: normalized, name: info.name, ledCount: info.ledCount });
       await persistUrl(normalized);
     } catch (failure) {
-      if (request.current !== controller || controller.signal.aborted) return;
+      if (request.current !== controller || controller.signal.aborted) {
+        return;
+      }
       const kind =
         failure instanceof LedControllerError && failure.code === 'timeout'
           ? 'timeout'
@@ -283,8 +303,12 @@ function SprayWallLedEditor({
   }
 
   async function sendLights(on: boolean) {
-    if (locked || !settings?.enabled || request.current || result?.kind !== 'connected') return;
-    if (url !== result.url || settings.controller.url !== result.url) return;
+    if (locked || !settings?.enabled || request.current || result?.kind !== 'connected') {
+      return;
+    }
+    if (url !== result.url || settings.controller.url !== result.url) {
+      return;
+    }
     const controller = new AbortController();
     request.current = controller;
     setPending('lights');
@@ -295,7 +319,9 @@ function SprayWallLedEditor({
         setLighting(completed ? (on ? 'lit' : 'off') : 'failed');
       }
     } catch {
-      if (request.current === controller && !controller.signal.aborted) setLighting('failed');
+      if (request.current === controller && !controller.signal.aborted) {
+        setLighting('failed');
+      }
     } finally {
       if (request.current === controller) {
         request.current = null;
@@ -344,7 +370,9 @@ function SprayWallLedEditor({
     <View>
       <PressableSurface
         onPress={() => {
-          if (expanded) cancelRequest();
+          if (expanded) {
+            cancelRequest();
+          }
           setExpanded(!expanded);
         }}
         accessibilityRole="button"
@@ -485,7 +513,9 @@ function SprayWallLedEditor({
                       variant="text"
                       disabled={locked || pending !== null}
                       onPress={() => {
-                        if (result?.url) void persistUrl(result.url);
+                        if (result?.url) {
+                          void persistUrl(result.url);
+                        }
                       }}
                     />
                   ) : null}
@@ -597,20 +627,28 @@ const styles = StyleSheet.create({
 function useRequiredLedCount(wallUuid: string, enabled: boolean): number | null {
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     let active = true;
     const load = () => {
       loadSprayWallTnutLayout(wallUuid)
         .then((layout) => {
-          if (active) setCount(wiringLedCount(layout?.wiring));
+          if (active) {
+            setCount(wiringLedCount(layout?.wiring));
+          }
         })
         .catch(() => {
-          if (active) setCount(null);
+          if (active) {
+            setCount(null);
+          }
         });
     };
     load();
     const unsubscribe = subscribeSprayLedConfiguration((changed) => {
-      if (changed === wallUuid) load();
+      if (changed === wallUuid) {
+        load();
+      }
     });
     return () => {
       active = false;

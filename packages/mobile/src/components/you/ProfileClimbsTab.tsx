@@ -39,7 +39,9 @@ const describedClimbs = new WeakMap<Climb, BoardListRow>();
  */
 function describeProfileClimb(climb: Climb): BoardListRow {
   const described = describedClimbs.get(climb);
-  if (described) return described;
+  if (described) {
+    return described;
+  }
   // boardType is typed optional on Climb but the userClimbs query always returns it.
   // A climb with no board to draw on gets `board: null` here, and `renderItem`
   // renders no row for it under the same two checks, so a tap never reaches
@@ -86,9 +88,13 @@ export function ProfileClimbsTab({ userId, topInset = 0, scrollEdge }: ProfileCl
   const progressTargets = useMemo<ClimbProgressTarget[]>(() => {
     const targets: ClimbProgressTarget[] = [];
     for (const climb of climbs) {
-      if (!climb.boardType) continue;
+      if (!climb.boardType) {
+        continue;
+      }
       const config = renderBoardToPlaylistConfig(climb.boardType, climb.layoutId, climb.renderBoard);
-      if (config) targets.push({ boardName: config.boardName as BoardName, climbUuid: climb.uuid });
+      if (config) {
+        targets.push({ boardName: config.boardName as BoardName, climbUuid: climb.uuid });
+      }
     }
     return targets;
   }, [climbs]);
@@ -99,7 +105,9 @@ export function ProfileClimbsTab({ userId, topInset = 0, scrollEdge }: ProfileCl
   const fetchNextClimbsPage = feed.fetchNextPage;
   const loadMoreClimbs = useCallback(async () => {
     const result = await fetchNextClimbsPage({ cancelRefetch: false });
-    if (result.isError) throw result.error;
+    if (result.isError) {
+      throw result.error;
+    }
     return { rows: result.data?.pages.flatMap((page) => page.climbs) ?? [], hasMore: result.hasNextPage ?? false };
   }, [fetchNextClimbsPage]);
   const handlePress = useBoardListActivation<Climb>({
@@ -115,9 +123,13 @@ export function ProfileClimbsTab({ userId, topInset = 0, scrollEdge }: ProfileCl
   // uses (the userClimbs payload carries no size/sets).
   const handleOpenActions = useCallback(
     (climb: Climb) => {
-      if (!climb.boardType) return;
+      if (!climb.boardType) {
+        return;
+      }
       const config = renderBoardToPlaylistConfig(climb.boardType, climb.layoutId, climb.renderBoard);
-      if (!config) return;
+      if (!config) {
+        return;
+      }
       return getClimbActions(climb, {
         boardName: config.boardName,
         layoutId: config.layoutId,
@@ -130,14 +142,20 @@ export function ProfileClimbsTab({ userId, topInset = 0, scrollEdge }: ProfileCl
   );
 
   const handleEndReached = useCallback(() => {
-    if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
+    if (feed.hasNextPage && !feed.isFetchingNextPage) {
+      void feed.fetchNextPage();
+    }
   }, [feed]);
 
   const renderItem = useCallback(
     ({ item }: { item: Climb }) => {
-      if (!item.boardType) return null;
+      if (!item.boardType) {
+        return null;
+      }
       const config = renderBoardToPlaylistConfig(item.boardType, item.layoutId, item.renderBoard);
-      if (!config) return null;
+      if (!config) {
+        return null;
+      }
       return (
         <ClimbListRow
           climb={item}

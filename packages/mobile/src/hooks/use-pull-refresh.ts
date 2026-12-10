@@ -24,7 +24,9 @@ export function usePullRefresh(refresh: () => unknown, busy = false): { refreshi
   }, []);
 
   const onRefresh = useCallback(() => {
-    if (refreshActiveRef.current) return;
+    if (refreshActiveRef.current) {
+      return;
+    }
     refreshActiveRef.current = true;
     setPulled(true);
     setAwaiting(true);
@@ -39,7 +41,9 @@ export function usePullRefresh(refresh: () => unknown, busy = false): { refreshi
     void Promise.resolve(refreshResult)
       .catch(() => undefined)
       .finally(() => {
-        if (mountedRef.current) setAwaiting(false);
+        if (mountedRef.current) {
+          setAwaiting(false);
+        }
       });
   }, [refresh]);
 

@@ -97,7 +97,9 @@ export function SprayWallDetailsStep({ builder, defaultName, saving, error }: Sp
   const selectVisibility = useCallback(
     (key: string) => {
       const next = parseSprayVisibility(key);
-      if (!next || next === visibility) return;
+      if (!next || next === visibility) {
+        return;
+      }
       hapticSelection();
       setIsPublic(next === 'public');
       setIsUnlisted(next === 'unlisted');

@@ -64,7 +64,9 @@ export function selectModerationStatus(proposals: Proposal[], angle: number): Mo
       } else if (proposal.status === 'open') {
         // At most one open hide exists per climb (the resolver joins reports
         // into it), but a stale duplicate must not win over the live one.
-        if (!openHide || createdAtMs(proposal) > createdAtMs(openHide)) openHide = proposal;
+        if (!openHide || createdAtMs(proposal) > createdAtMs(openHide)) {
+          openHide = proposal;
+        }
       }
       continue;
     }

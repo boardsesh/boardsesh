@@ -196,23 +196,30 @@ describe('withdrawal erases React Query payloads', () => {
       ['sprayWallWithVersions', WALL_UUID],
       ['sprayWallThumbnail', WALL_UUID, LAYOUT_ID, 'old'],
     ];
-    for (const key of erasedKeys)
+    for (const key of erasedKeys) {
       queryClient.setQueryData(
         key,
         key[0] === 'sprayWallWithVersions' ? { uuid: WALL_UUID, versions: wall.versions } : { sprayWall: wall },
       );
+    }
     const preservedKeys = [
       ['sprayWallByLayout', 4300, 'old'],
       ['sprayWallRenderData', 'wall-b', 'old'],
       ['sprayWallThumbnail', 'wall-b', 4300, 'old'],
       ['catalogue', 'kilter'],
     ];
-    for (const key of preservedKeys) queryClient.setQueryData(key, { secret: 'other payload' });
+    for (const key of preservedKeys) {
+      queryClient.setQueryData(key, { secret: 'other payload' });
+    }
 
     unregisterSprayWall(LAYOUT_ID);
 
-    for (const key of erasedKeys) expect(queryClient.getQueryData(key)).toBeUndefined();
-    for (const key of preservedKeys) expect(queryClient.getQueryData(key)).toEqual({ secret: 'other payload' });
+    for (const key of erasedKeys) {
+      expect(queryClient.getQueryData(key)).toBeUndefined();
+    }
+    for (const key of preservedKeys) {
+      expect(queryClient.getQueryData(key)).toEqual({ secret: 'other payload' });
+    }
     teardown();
     queryClient.clear();
   });
@@ -341,11 +348,17 @@ describe('loadSprayWall', () => {
       let revoked = false;
       requestMock.mockImplementation((operation) => {
         if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
-          if (revoked) return Promise.resolve({ sprayWallByLayout: null });
-          if (pendingStage === 'identity') return oldResponse;
+          if (revoked) {
+            return Promise.resolve({ sprayWallByLayout: null });
+          }
+          if (pendingStage === 'identity') {
+            return oldResponse;
+          }
           return Promise.resolve({ sprayWallByLayout: { uuid: WALL_UUID } });
         }
-        if (operation === sprayOperations.GET_SPRAY_WALL_LOOK) return Promise.resolve({ sprayWall: null });
+        if (operation === sprayOperations.GET_SPRAY_WALL_LOOK) {
+          return Promise.resolve({ sprayWall: null });
+        }
         return oldResponse;
       });
       registerExistingWall();
@@ -387,7 +400,9 @@ describe('loadSprayWall', () => {
       if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
         return Promise.resolve({ sprayWallByLayout: { uuid: WALL_UUID } });
       }
-      if (operation === sprayOperations.GET_SPRAY_WALL_LOOK) return Promise.resolve({ sprayWall: null });
+      if (operation === sprayOperations.GET_SPRAY_WALL_LOOK) {
+        return Promise.resolve({ sprayWall: null });
+      }
       return renderRequest;
     });
     const loading = loadSprayWall(fakeQueryClient(), LAYOUT_ID);
@@ -408,9 +423,12 @@ describe('loadSprayWall', () => {
       const delayedOperation =
         stage === 'identity' ? sprayOperations.GET_SPRAY_WALL_BY_LAYOUT : sprayOperations.GET_SPRAY_WALL_RENDER_DATA;
       requestMock.mockImplementation((operation) => {
-        if (operation === delayedOperation) return delayed.promise;
-        if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT)
+        if (operation === delayedOperation) {
+          return delayed.promise;
+        }
+        if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
           return Promise.resolve({ sprayWallByLayout: { uuid: WALL_UUID } });
+        }
         return Promise.resolve({ sprayWall: null });
       });
       const loading = loadSprayWall(fakeQueryClient(), LAYOUT_ID);
@@ -429,9 +447,12 @@ describe('loadSprayWall', () => {
   it('teardown rejects a loader already awaiting a render response', async () => {
     const delayed = deferredResponse();
     requestMock.mockImplementation((operation) => {
-      if (operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA) return delayed.promise;
-      if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT)
+      if (operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA) {
+        return delayed.promise;
+      }
+      if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
         return Promise.resolve({ sprayWallByLayout: { uuid: WALL_UUID } });
+      }
       return Promise.resolve({ sprayWall: null });
     });
     const teardown = installSprayWallLoader(fakeQueryClient());
@@ -590,7 +611,9 @@ describe('loadSprayWall', () => {
     const queryClient = fakeQueryClient();
     setSprayWallLoader((layoutId, options) => loadSprayWall(queryClient, layoutId, options));
     requestMock.mockImplementation(async (operation: unknown) => {
-      if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) return { sprayWallByLayout: { uuid: WALL_UUID } };
+      if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
+        return { sprayWallByLayout: { uuid: WALL_UUID } };
+      }
       if (operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA) {
         return renderDataPayload({
           wall: { uuid: WALL_UUID, board: { angle: 25 }, currentVersion: { id: '2', number: 2 }, viewerCanEdit: true },
@@ -611,7 +634,9 @@ describe('loadSprayWall', () => {
     // says "can edit"; the next viewer's says "cannot".
     let renderDataRequests = 0;
     requestMock.mockImplementation(async (operation: unknown) => {
-      if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) return { sprayWallByLayout: { uuid: WALL_UUID } };
+      if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
+        return { sprayWallByLayout: { uuid: WALL_UUID } };
+      }
       if (operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA) {
         renderDataRequests += 1;
         if (renderDataRequests === 1) {
@@ -644,7 +669,9 @@ describe('loadSprayWall', () => {
     // The account changes during BOTH requests. The loader stops at two; the
     // registry refuses the stale answer and marks the wall for a refetch.
     requestMock.mockImplementation(async (operation: unknown) => {
-      if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) return { sprayWallByLayout: { uuid: WALL_UUID } };
+      if (operation === sprayOperations.GET_SPRAY_WALL_BY_LAYOUT) {
+        return { sprayWallByLayout: { uuid: WALL_UUID } };
+      }
       if (operation === sprayOperations.GET_SPRAY_WALL_RENDER_DATA) {
         resetSprayWallViewerAccess();
         return renderDataPayload({
@@ -816,7 +843,9 @@ describe('loadSprayWall', () => {
     // not have yet fails validation for the whole operation: in the shared wall
     // fragment it broke creating, loading and drawing every wall at once.
     for (const [name, operation] of Object.entries(sprayOperations)) {
-      if (name === 'GET_SPRAY_WALL_LOOK' || name === 'SET_SPRAY_WALL_RENDER_SETTINGS') continue;
+      if (name === 'GET_SPRAY_WALL_LOOK' || name === 'SET_SPRAY_WALL_RENDER_SETTINGS') {
+        continue;
+      }
       expect(JSON.stringify(operation) ?? '', name).not.toContain('renderSettings');
     }
   });
@@ -825,7 +854,9 @@ describe('loadSprayWall', () => {
   // operation, so the archive fields live in their own query and nowhere else.
   it('never asks for the archive fields inside a query or mutation that loads, creates or draws a wall', () => {
     for (const [name, operation] of Object.entries(sprayOperations)) {
-      if (name === 'GET_SPRAY_WALL_ARCHIVE' || name === 'GET_MY_SPRAY_WALL_LIFECYCLE') continue;
+      if (name === 'GET_SPRAY_WALL_ARCHIVE' || name === 'GET_MY_SPRAY_WALL_LIFECYCLE') {
+        continue;
+      }
       // `UserBoard.sprayImport.resetOfWallUuid` is the import-progress field of the
       // same name, not the wall's archive link, and ships with `sprayImport`.
       const text = (JSON.stringify(operation) ?? '').replace(/sprayImport \{[^}]*\}/g, '');
@@ -1313,7 +1344,9 @@ describe('offline loader selection and reconnect', () => {
     await vi.waitFor(() => expect(getSprayWall(LAYOUT_ID)).not.toBeNull());
     requestMock.mockResolvedValue({ sprayWallByLayout: null });
     offlineState.offline = false;
-    for (const notify of offlineState.subscribers) notify();
+    for (const notify of offlineState.subscribers) {
+      notify();
+    }
     await vi.waitFor(() => expect(getSprayWall(LAYOUT_ID)).toBeNull());
     teardown();
     expect(offlineState.subscribers.size).toBe(0);
@@ -1338,7 +1371,9 @@ it('revalidates after a reconnect during the local decode in-flight slot', async
   await vi.waitFor(() => expect(finishLocal).toBeDefined());
   requestMock.mockResolvedValue({ sprayWallByLayout: null });
   offlineState.offline = false;
-  for (const notify of offlineState.subscribers) notify();
+  for (const notify of offlineState.subscribers) {
+    notify();
+  }
   finishLocal?.();
   await vi.waitFor(() => expect(requestMock).toHaveBeenCalled());
   expect(getSprayWall(LAYOUT_ID)).toBeNull();
@@ -1355,7 +1390,9 @@ describe('reconnect request ownership', () => {
     await vi.waitFor(() => expect(getSprayWallLoadState(LAYOUT_ID)).toBe('unavailable'));
     requestMock.mockResolvedValue({ sprayWallByLayout: null });
     offlineState.offline = false;
-    for (const notify of offlineState.subscribers) notify();
+    for (const notify of offlineState.subscribers) {
+      notify();
+    }
     await vi.waitFor(() => expect(requestMock).toHaveBeenCalled());
     teardown();
   });
@@ -1367,10 +1404,15 @@ describe('reconnect request ownership', () => {
     const { ensureSprayWallLoaded, getSprayWallLoadState } = await import('../spray-wall-registry');
     ensureSprayWallLoaded(LAYOUT_ID);
     await vi.waitFor(() => expect(getSprayWallLoadState(LAYOUT_ID)).toBe('unavailable'));
-    if (transition === 'wall removal') unregisterSprayWall(LAYOUT_ID);
-    else resetSprayWallViewerAccess();
+    if (transition === 'wall removal') {
+      unregisterSprayWall(LAYOUT_ID);
+    } else {
+      resetSprayWallViewerAccess();
+    }
     offlineState.offline = false;
-    for (const notify of offlineState.subscribers) notify();
+    for (const notify of offlineState.subscribers) {
+      notify();
+    }
     expect(invalidateQueriesMock).not.toHaveBeenCalled();
     expect(requestMock).not.toHaveBeenCalled();
     teardown();

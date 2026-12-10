@@ -117,7 +117,11 @@ export function setDatabaseHandle(db: SQLiteDatabase | null): void {
   // see this handle at all. Driving the store from here — rather than letting
   // callers poke it — keeps the two from ever disagreeing.
   setSchemaReady(db !== null);
-  if (changed) for (const listener of handleListeners) listener();
+  if (changed) {
+    for (const listener of handleListeners) {
+      listener();
+    }
+  }
 }
 
 export function getDatabaseHandle(): SQLiteDatabase | null {
@@ -139,7 +143,9 @@ export function getDatabaseHandle(): SQLiteDatabase | null {
  * for a database that is perfectly alive.
  */
 export function releaseDatabaseHandle(db: SQLiteDatabase): void {
-  if (databaseHandle === db) setDatabaseHandle(null);
+  if (databaseHandle === db) {
+    setDatabaseHandle(null);
+  }
 }
 
 /**
@@ -397,12 +403,16 @@ export function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   // from the instant `onInit` runs for the new connection no reader can be handed the
   // old one (#5292). The chain below republishes once the new connection's migrations
   // are in place.
-  if (databaseHandle !== null && databaseHandle !== db) setDatabaseHandle(null);
+  if (databaseHandle !== null && databaseHandle !== db) {
+    setDatabaseHandle(null);
+  }
   // Whatever lock the chain is sitting out belongs to a connection that no longer
   // exists, so the rest of the gap buys nothing — and at the slow #4314 gaps it costs
   // this mount up to a minute of null handle. End the sleep and let the loop retarget.
   // A no-op unless the chain is actually parked (see `wakeFromBackoff`).
-  if (replacesTheOneInFlight) wakeFromBackoff?.();
+  if (replacesTheOneInFlight) {
+    wakeFromBackoff?.();
+  }
   activeInitialization ??= beginInitialization(db);
   return activeInitialization;
 }
@@ -432,7 +442,9 @@ async function attemptInitialization(db: SQLiteDatabase): Promise<InitOutcome> {
     // instead of waiting the lock out once.
     await applyBusyTimeout(db);
     const compatibility = await readSchemaCompatibility(db);
-    if (compatibility.status === 'newer') return toSchemaNewerOutcome(compatibility);
+    if (compatibility.status === 'newer') {
+      return toSchemaNewerOutcome(compatibility);
+    }
     phase = 'wal';
     // WAL (persists on the file, so every later connection inherits it). It also
     // sets busy_timeout on the main connection, which by now is a repeat: the
@@ -447,7 +459,9 @@ async function attemptInitialization(db: SQLiteDatabase): Promise<InitOutcome> {
     // first statement. Unreachable after the read above, and handled anyway: a
     // `newer` here must never fall through to `ready`.
     const migrated = await runMigrations(db);
-    if (migrated.status === 'newer') return toSchemaNewerOutcome(migrated);
+    if (migrated.status === 'newer') {
+      return toSchemaNewerOutcome(migrated);
+    }
     return { status: 'ready' };
   } catch (error) {
     const { locked, code } = classifySqliteLockError(error);
@@ -481,7 +495,9 @@ let hasReportedSchemaDowngrade = false;
  */
 function noteSchemaDowngrade(downgrade: SchemaDowngrade): void {
   setSchemaDowngrade(downgrade);
-  if (hasReportedSchemaDowngrade) return;
+  if (hasReportedSchemaDowngrade) {
+    return;
+  }
   hasReportedSchemaDowngrade = true;
   if (__DEV__) {
     console.warn(
@@ -584,7 +600,9 @@ function beginInitialization(db: SQLiteDatabase): Promise<void> {
         // the JS changes. The guard is dropped so a later mount re-reads the file
         // rather than being handed this finished chain.
         activeInitialization = null;
-        if (attempts > 1) markStartup('sqlite.recovery.end', 'error');
+        if (attempts > 1) {
+          markStartup('sqlite.recovery.end', 'error');
+        }
         // Unconditional, not just the superseded retraction: whatever was published
         // before points at this same file.
         setDatabaseHandle(null);
@@ -606,7 +624,9 @@ function beginInitialization(db: SQLiteDatabase): Promise<void> {
         // fix, because neither exit below retracted it (#5366). Keeping it here rather
         // than inside `attemptInitialization` means no return path can leave a closed
         // connection published: there is only one place that could have published it.
-        if (!superseded) setDatabaseHandle(target);
+        if (!superseded) {
+          setDatabaseHandle(target);
+        }
         // The remount was handed this (about to resolve) promise and nothing else will
         // initialize its connection, so retarget here instead of returning and leaving
         // offline storage dead for the session. Spends a superseded refund, not retry
@@ -628,7 +648,9 @@ function beginInitialization(db: SQLiteDatabase): Promise<void> {
           // published, `isSchemaReady()` is false — and only another mount can restart
           // it, so it has to be visible. Falling through to the success path published
           // the closed connection as ready and reported nothing at all (#5366).
-          if (attempts > 1) markStartup('sqlite.recovery.end', 'error');
+          if (attempts > 1) {
+            markStartup('sqlite.recovery.end', 'error');
+          }
           retractSupersededHandle();
           reportSupersededExhaustion({
             attempts,
@@ -637,7 +659,9 @@ function beginInitialization(db: SQLiteDatabase): Promise<void> {
           });
           return;
         }
-        if (attempts > 1) markStartup('sqlite.recovery.end', 'ready');
+        if (attempts > 1) {
+          markStartup('sqlite.recovery.end', 'ready');
+        }
         // Only a chain that survived a GENUINE lock failure recovered from
         // contention. A chain whose only failure was against a superseded (closed)
         // handle worked around a remount, not a lock — firing the event for it
@@ -692,7 +716,9 @@ function beginInitialization(db: SQLiteDatabase): Promise<void> {
         Date.now() + retryDelayMs >= deadline;
 
       if (outOfRoad) {
-        if (attempts > 1) markStartup('sqlite.recovery.end', 'error');
+        if (attempts > 1) {
+          markStartup('sqlite.recovery.end', 'error');
+        }
         if (__DEV__) {
           console.warn(
             `[SQLite] initializeDatabase failed in phase "${outcome.phase}" after ${attempts} attempt(s); ` +
@@ -762,7 +788,9 @@ function beginInitialization(db: SQLiteDatabase): Promise<void> {
 
       markStartup('sqlite.recovery.start');
       await sleepUntilRetry(retryDelayMs);
-      if (epoch !== chainEpoch) return;
+      if (epoch !== chainEpoch) {
+        return;
+      }
     }
   })();
 
@@ -787,7 +815,9 @@ function reportInitRecovered(properties: {
   phase: InitPhase;
   sqliteCode: number | null;
 }): void {
-  if (hasReportedRecovery) return;
+  if (hasReportedRecovery) {
+    return;
+  }
   hasReportedRecovery = true;
   track(SHARED_EVENTS.OfflineSqliteInitRecovered, properties);
 }
@@ -868,11 +898,19 @@ function recoverDeadDatabaseHandle(shape: Exclude<SqliteHandleFailure, null>, or
   // worth doing even if the re-open below never succeeds.
   setDatabaseHandle(null);
 
-  if (activeRecovery !== null) return;
-  if (recoveryCount >= MAX_DEAD_HANDLE_RECOVERIES) return;
-  if (lastRecoveryStartedAt !== 0 && Date.now() - lastRecoveryStartedAt < MIN_RECOVERY_INTERVAL_MS) return;
+  if (activeRecovery !== null) {
+    return;
+  }
+  if (recoveryCount >= MAX_DEAD_HANDLE_RECOVERIES) {
+    return;
+  }
+  if (lastRecoveryStartedAt !== 0 && Date.now() - lastRecoveryStartedAt < MIN_RECOVERY_INTERVAL_MS) {
+    return;
+  }
   const opener = openReplacement;
-  if (opener === null) return;
+  if (opener === null) {
+    return;
+  }
 
   recoveryCount += 1;
   lastRecoveryStartedAt = Date.now();
@@ -1187,8 +1225,11 @@ export async function purgeLocalDataForSignOut(
       'SELECT status, COUNT(*) AS count FROM pending_mutations GROUP BY status',
     );
     for (const row of queueRows) {
-      if (row.status === 'dead_letter') deadLettersDiscarded += row.count;
-      else pendingDiscarded += row.count;
+      if (row.status === 'dead_letter') {
+        deadLettersDiscarded += row.count;
+      } else {
+        pendingDiscarded += row.count;
+      }
     }
     const downloadRow = await txn.getFirstAsync<{ has_rows: number }>(
       'SELECT EXISTS(SELECT 1 FROM board_climbs LIMIT 1) AS has_rows',
@@ -1218,7 +1259,9 @@ export async function purgeLocalDataForSignOut(
     // A key we cannot parse has no namespace to claim against, and the registry
     // never records one for it either — so nothing can be double-reported and it
     // is reported unconditionally rather than dropped.
-    if (namespace !== undefined && !claimAbandonedDownloadTerminal(scopeKey, namespace)) continue;
+    if (namespace !== undefined && !claimAbandonedDownloadTerminal(scopeKey, namespace)) {
+      continue;
+    }
     options?.onDownloadAbandoned?.({ scopeKey });
   }
 

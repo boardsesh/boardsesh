@@ -45,8 +45,11 @@ const boardFrom = (entries: Entry[]): { logbookByClimbAngle: Map<string, Entry[]
   for (const tick of entries) {
     const key = `${tick.climb_uuid}:${tick.angle}`;
     const bucket = index.get(key);
-    if (bucket) bucket.push(tick);
-    else index.set(key, [tick]);
+    if (bucket) {
+      bucket.push(tick);
+    } else {
+      index.set(key, [tick]);
+    }
   }
   return { logbookByClimbAngle: index };
 };

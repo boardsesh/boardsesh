@@ -238,7 +238,9 @@ export const PlayerPreviewTip = memo(PlayerPreviewTipComponent);
 
 /** The card's second line in words, each key spelled out so the catalog checks see it. */
 function previewFirstWindowText(line: PreviewFirstWindowLine, t: TFunction): string | null {
-  if (line === null) return null;
+  if (line === null) {
+    return null;
+  }
   switch (line.key) {
     case 'windowSeconds':
       return t('mobile.onboarding.tips.previewFirst.windowSeconds', { seconds: line.seconds });

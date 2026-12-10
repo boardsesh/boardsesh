@@ -158,7 +158,9 @@ function AnglePickerOpener({ open, openRef }: { open: () => void; openRef: RefOb
   useLayoutEffect(() => {
     openRef.current = open;
     return () => {
-      if (openRef.current === open) openRef.current = null;
+      if (openRef.current === open) {
+        openRef.current = null;
+      }
     };
   }, [open, openRef]);
   return null;
@@ -233,7 +235,9 @@ export function useClimbListBarItems({
   const { t: tBoards } = useTranslation('boards');
   const aboutBoardUuid = useDirectoryReportsEnabled() ? (activeBoard?.uuid ?? null) : null;
   const openAboutBoard = useCallback(() => {
-    if (aboutBoardUuid) router.push(aboutBoardHref(aboutBoardUuid));
+    if (aboutBoardUuid) {
+      router.push(aboutBoardHref(aboutBoardUuid));
+    }
   }, [router, aboutBoardUuid]);
   const aboutBoardLabel = tBoards('mobile.boardDetail.about');
   const badgeColor = brandColors.primary;

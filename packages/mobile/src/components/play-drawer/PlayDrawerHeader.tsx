@@ -88,7 +88,9 @@ export function useLivePlayDrawerHeaderModel({
   const hasSetterAction = onPressSetter !== undefined;
 
   return useMemo(() => {
-    if (!climb) return null;
+    if (!climb) {
+      return null;
+    }
     const headerProps: PreparedHeaderProps = {
       name: climb.name,
       difficulty,

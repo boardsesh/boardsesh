@@ -105,7 +105,9 @@ function renderWithHandle() {
     </ToastProvider>,
   );
   const handle = (): ToastHandle => {
-    if (!current) throw new Error('ToastProvider never rendered');
+    if (!current) {
+      throw new Error('ToastProvider never rendered');
+    }
     return current;
   };
   return { ...view, handle };

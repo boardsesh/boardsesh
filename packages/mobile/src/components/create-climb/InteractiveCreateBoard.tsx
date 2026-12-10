@@ -176,7 +176,9 @@ export const InteractiveCreateBoard = React.memo(function InteractiveCreateBoard
 
   const holdById = useMemo(() => {
     const map = new Map<number, BoardHoldTarget>();
-    for (const hold of holdTargets) map.set(hold.id, hold);
+    for (const hold of holdTargets) {
+      map.set(hold.id, hold);
+    }
     return map;
   }, [holdTargets]);
 
@@ -203,16 +205,23 @@ export const InteractiveCreateBoard = React.memo(function InteractiveCreateBoard
   const ghostIds = useMemo(() => new Set(ghostTargets.map((target) => target.id)), [ghostTargets]);
   const handleTap = useCallback(
     (holdId: number) => {
-      if (onGhostPress && ghostIds.has(holdId)) onGhostPress(holdId);
-      else onPaint(holdId);
+      if (onGhostPress && ghostIds.has(holdId)) {
+        onGhostPress(holdId);
+      } else {
+        onPaint(holdId);
+      }
     },
     [ghostIds, onGhostPress, onPaint],
   );
   const handleLongPress = useCallback(
     (holdId: number, anchor?: WindowAnchorPoint) => {
-      if (onGhostPress && ghostIds.has(holdId)) onGhostPress(holdId);
-      else if (anchor) onLongPressHold(holdId, anchor);
-      else onLongPressHold(holdId);
+      if (onGhostPress && ghostIds.has(holdId)) {
+        onGhostPress(holdId);
+      } else if (anchor) {
+        onLongPressHold(holdId, anchor);
+      } else {
+        onLongPressHold(holdId);
+      }
     },
     [ghostIds, onGhostPress, onLongPressHold],
   );

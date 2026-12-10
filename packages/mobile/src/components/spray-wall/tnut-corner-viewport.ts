@@ -7,7 +7,9 @@
 export function clampViewportPan(pan: number, size: number, zoom: number, minTravel = 0): number {
   'worklet';
   const limit = Math.max((size * (zoom - 1)) / 2, size * minTravel);
-  if (limit <= 0) return 0;
+  if (limit <= 0) {
+    return 0;
+  }
   return Math.max(-limit, Math.min(limit, pan));
 }
 
@@ -39,9 +41,15 @@ export function draggedCornerCoordinate(start: number, translation: number, size
 /** Quad storage order is TL, TR, BR, BL; hidden anchors are never removed from storage. */
 export function activeTnutCorners(rows: number, columns: number): readonly number[] {
   'worklet';
-  if (rows === 1 && columns === 1) return [0];
-  if (rows === 1) return [0, 1];
-  if (columns === 1) return [0, 3];
+  if (rows === 1 && columns === 1) {
+    return [0];
+  }
+  if (rows === 1) {
+    return [0, 1];
+  }
+  if (columns === 1) {
+    return [0, 3];
+  }
   return [0, 1, 2, 3];
 }
 

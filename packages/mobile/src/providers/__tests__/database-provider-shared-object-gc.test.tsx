@@ -83,7 +83,9 @@ const sqlite = vi.hoisted(() => {
     }
     nextConnectionId += 1;
     const connection: NativeConnection = { id: nextConnectionId, path, refCount: 1, freed: false, destroyed: false };
-    if (!useNewConnection) cache.set(path, connection);
+    if (!useNewConnection) {
+      cache.set(path, connection);
+    }
     return connection;
   }
 
@@ -102,12 +104,18 @@ const sqlite = vi.hoisted(() => {
       options,
       nativeDatabase: { sharedObjectId },
       prepareAsync: async (): Promise<void> => {
-        if (native.destroyed) throw new Error(ANDROID_DEAD_HANDLE);
-        if (native.freed) throw new Error('Access to closed resource');
+        if (native.destroyed) {
+          throw new Error(ANDROID_DEAD_HANDLE);
+        }
+        if (native.freed) {
+          throw new Error('Access to closed resource');
+        }
       },
       closeAsync: async (): Promise<void> => {
         native.refCount -= 1;
-        if (native.refCount > 0) return;
+        if (native.refCount > 0) {
+          return;
+        }
         native.freed = true;
         cache.delete(native.path);
         freedConnectionIds.push(native.id);
@@ -181,7 +189,9 @@ vi.mock('expo-sqlite', async () => {
     useEffect(() => {
       async function setup(): Promise<void> {
         const database = (await openDatabaseAsync(databaseName)) as { closeAsync: () => Promise<void> };
-        if (!sqlite.shouldSkipOnInit()) await onInit(database as never);
+        if (!sqlite.shouldSkipOnInit()) {
+          await onInit(database as never);
+        }
         databaseRef.current = database;
         setOpened(true);
       }
@@ -194,7 +204,9 @@ vi.mock('expo-sqlite', async () => {
       };
     }, [databaseName, onInit]);
 
-    if (databaseRef.current === null) return null;
+    if (databaseRef.current === null) {
+      return null;
+    }
     return createElement(SQLiteContext.Provider, { value: databaseRef.current }, children as never);
   }
 
@@ -250,7 +262,9 @@ async function mountUntilPublished(): Promise<{ unmount: () => void }> {
 // pin's skip-onInit case, each have a test that fails without them.
 function collectUnpinned(): void {
   for (const wrapper of sqlite.allWrappers()) {
-    if (!isDatabasePinned(wrapper as never)) sqlite.collect(wrapper);
+    if (!isDatabasePinned(wrapper as never)) {
+      sqlite.collect(wrapper);
+    }
   }
 }
 

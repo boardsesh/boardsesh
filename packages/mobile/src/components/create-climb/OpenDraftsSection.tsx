@@ -73,7 +73,9 @@ export function OpenDraftsSection({ board, onLoadDraft }: OpenDraftsSectionProps
         cancelLabel: t('createClimbForm.dismiss'),
         destructive: true,
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        return;
+      }
       deleteDraft.mutate(
         { uuid: climb.uuid, boardType: board.boardName },
         {

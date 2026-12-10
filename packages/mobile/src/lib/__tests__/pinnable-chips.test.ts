@@ -51,7 +51,9 @@ describe('pinnable-chips catalog', () => {
   });
 
   it('isValidChipKind accepts known kinds and rejects everything else', () => {
-    for (const kind of PINNABLE_CHIP_CATALOG) expect(isValidChipKind(kind)).toBe(true);
+    for (const kind of PINNABLE_CHIP_CATALOG) {
+      expect(isValidChipKind(kind)).toBe(true);
+    }
     expect(isValidChipKind('setters')).toBe(false);
     // The retired Shape menu chip is no longer a kind (its pins migrate instead).
     expect(isValidChipKind('shape')).toBe(false);
@@ -289,7 +291,9 @@ describe('a reordered list in an older bundle', () => {
   const loadInPreviousBundle = (stored: readonly unknown[]): PinnableChipKind[] => {
     const storedKinds = new Set(stored.flatMap((kind) => (kind === 'shape' ? ['tall', 'wide'] : [kind])));
     const pins = PINNABLE_CHIP_CATALOG.filter((kind) => storedKinds.has(kind));
-    if (pins.length === 0) return pins;
+    if (pins.length === 0) {
+      return pins;
+    }
     const savedBeforeRecentPin = !stored.includes('recent') && !stored.includes(RECENT_UNPINNED_MARKER);
     return savedBeforeRecentPin
       ? PINNABLE_CHIP_CATALOG.filter((kind) => kind === 'recent' || pins.includes(kind))

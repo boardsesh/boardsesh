@@ -65,7 +65,9 @@ export function SocialTab({ userId, scrollEdge, topInset = 0, registerScrollToTo
 
   const listRef = useRef<FlashListRef<SocialPerson>>(null);
   useEffect(() => {
-    if (!registerScrollToTop) return;
+    if (!registerScrollToTop) {
+      return;
+    }
     registerScrollToTop(() => listRef.current?.scrollToTop({ animated: true }));
     return () => registerScrollToTop(null);
   }, [listRef, registerScrollToTop]);
@@ -117,7 +119,9 @@ export function SocialTab({ userId, scrollEdge, topInset = 0, registerScrollToTo
 
   const handleRefresh = useCallback(() => {
     void publicProfile.refetch();
-    if (canRefetchActiveQuery) void activeQuery.refetch();
+    if (canRefetchActiveQuery) {
+      void activeQuery.refetch();
+    }
   }, [activeQuery, canRefetchActiveQuery, publicProfile]);
 
   const handleEndReached = useCallback(() => {
@@ -128,7 +132,9 @@ export function SocialTab({ userId, scrollEdge, topInset = 0, registerScrollToTo
 
   const handleToggleFollow = useCallback(
     (person: PublicUserProfile) => {
-      if (person.id === userId) return;
+      if (person.id === userId) {
+        return;
+      }
       toggleFollow.mutate({ userId: person.id, isFollowedByMe: person.isFollowedByMe });
     },
     [toggleFollow, userId],

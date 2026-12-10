@@ -134,7 +134,9 @@ export function createClimbEditDraftKey(boardType: string, uuid: string): string
 export function createClimbForkDraftKey(boardKey: string): string {
   const forkKey = `fork:${boardKey}`;
   const legacyKey = legacyDraftKeys.get(boardKey);
-  if (legacyKey) legacyDraftKeys.set(forkKey, `fork:${legacyKey}`);
+  if (legacyKey) {
+    legacyDraftKeys.set(forkKey, `fork:${legacyKey}`);
+  }
   return forkKey;
 }
 
@@ -156,7 +158,9 @@ function storageKey(boardKey: string): string {
 // draft already sitting on a device keeps validating and restoring. Every field
 // added since is optional — do not tighten this without a migration.
 function isCreateClimbDraft(value: unknown): value is CreateClimbDraft {
-  if (value == null || typeof value !== 'object') return false;
+  if (value == null || typeof value !== 'object') {
+    return false;
+  }
   const candidate = value as Partial<CreateClimbDraft>;
   return (
     typeof candidate.holdsJson === 'string' &&
@@ -170,10 +174,16 @@ function isCreateClimbDraft(value: unknown): value is CreateClimbDraft {
 export async function loadDraft(boardKey: string, _owner?: UserStorageOwner | null): Promise<CreateClimbDraft | null> {
   const legacyKey = legacyDraftKeys.get(boardKey);
   const stored = await getPreference<unknown>(storageKey(boardKey));
-  if (isCreateClimbDraft(stored)) return stored;
-  if (!legacyKey) return null;
+  if (isCreateClimbDraft(stored)) {
+    return stored;
+  }
+  if (!legacyKey) {
+    return null;
+  }
   const legacyDraft = await getPreference<unknown>(storageKey(legacyKey));
-  if (!isCreateClimbDraft(legacyDraft)) return null;
+  if (!isCreateClimbDraft(legacyDraft)) {
+    return null;
+  }
   try {
     await setPreference(storageKey(boardKey), legacyDraft);
   } catch {
@@ -196,7 +206,9 @@ export async function saveDraft(
 export async function clearDraft(boardKey: string, _owner?: UserStorageOwner | null): Promise<void> {
   const legacyKey = legacyDraftKeys.get(boardKey);
   await removePreference(storageKey(boardKey));
-  if (legacyKey) await removePreference(storageKey(legacyKey));
+  if (legacyKey) {
+    await removePreference(storageKey(legacyKey));
+  }
 }
 
 /** Kept for older callers; maintenance must never erase recoverable work. */

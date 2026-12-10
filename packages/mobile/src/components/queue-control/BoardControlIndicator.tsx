@@ -129,7 +129,9 @@ export function BoardControlIndicator({
     }
     // A double tap's second tap after a stop, or a stop aimed at a timed
     // drive that ran out under the thumb: never a hang-up or a reconnect.
-    if (tap === 'held') return;
+    if (tap === 'held') {
+      return;
+    }
     // connectedByMe → disconnect (or release, on a wall with no lights);
     // disconnected → connect (or take). The destructive Disconnect's
     // confirmation moved to the long-press controls sheet.
@@ -140,20 +142,26 @@ export function BoardControlIndicator({
     // Gated on the BLE-only `localConnected`, NOT the widened in-app value: the
     // sheet's Re-light / Turn off / Disconnect actions all write the radio, and
     // there is no controller behind a virtual hold to write to.
-    if (!localConnected) return;
+    if (!localConnected) {
+      return;
+    }
     hapticMedium();
     openBoardControls({ surface: 'board_control_indicator', placement });
   }, [localConnected, openBoardControls, placement]);
 
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'longpress') handleLongPress();
+      if (event.nativeEvent.actionName === 'longpress') {
+        handleLongPress();
+      }
     },
     [handleLongPress],
   );
 
   // No board bound yet → nothing to indicate or connect to.
-  if (!controlAvailable) return null;
+  if (!controlAvailable) {
+    return null;
+  }
 
   const heldByMe = inAppBoardConnection === 'connectedByMe';
   // The pin and the wall words only without a live link: this phone's link to a

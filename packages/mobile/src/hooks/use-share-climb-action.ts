@@ -43,7 +43,9 @@ export function useShareClimbAction({
   const { showToast } = useToast();
   const shareClimb = useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angle });
   return useCallback(() => {
-    if (!climb) return;
+    if (!climb) {
+      return;
+    }
     track(SHARED_EVENTS.ClimbShared, {
       ...analyticsContext,
       method: 'share',

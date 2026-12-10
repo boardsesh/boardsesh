@@ -66,7 +66,9 @@ function shared<T>(initial: T): SharedValue<T> {
     addListener() {},
     removeListener() {},
     modify(modifier) {
-      if (modifier) this.value = modifier(this.value);
+      if (modifier) {
+        this.value = modifier(this.value);
+      }
     },
   };
 }

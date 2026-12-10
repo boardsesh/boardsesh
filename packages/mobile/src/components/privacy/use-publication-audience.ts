@@ -7,14 +7,18 @@ export function usePublicationAudience(identity: string, active = true, existing
   const { data: settings } = usePrivacySettings();
   const [selection, setSelection] = useState<{ identity: string; publication: PrivacyPublicationInput } | null>(null);
   useEffect(() => {
-    if (!active) setSelection(null);
+    if (!active) {
+      setSelection(null);
+    }
   }, [active]);
   const choice = selection?.identity === identity ? selection.publication : undefined;
   const audience: PrivacyAudience =
     choice?.audience ?? existing?.audience ?? (settings?.isPrivate ? 'followers' : 'public');
   const chooseAudience = useCallback(
     (next: PrivacyAudience) => {
-      if (!settings?.enabled) return;
+      if (!settings?.enabled) {
+        return;
+      }
       setSelection({ identity, publication: { audience: next, privacyRevision: settings.privacyRevision } });
     },
     [identity, settings],

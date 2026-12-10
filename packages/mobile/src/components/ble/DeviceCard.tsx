@@ -122,14 +122,18 @@ function BoardPreview({ previewConfig, isUnknown }: { previewConfig?: BleBoardCo
   const { systemColors } = useTheme();
   const setIds = useMemo(() => (previewConfig ? parseSetIds(previewConfig.setIds) : []), [previewConfig]);
   const preview = useMemo(() => {
-    if (!previewConfig || setIds.length === 0) return null;
+    if (!previewConfig || setIds.length === 0) {
+      return null;
+    }
     const renderData = getBoardRenderData({
       boardName: previewConfig.boardName,
       layoutId: previewConfig.layoutId,
       sizeId: previewConfig.sizeId,
       setIds,
     });
-    if (!renderData) return null;
+    if (!renderData) {
+      return null;
+    }
     return {
       renderData,
       imageStyle: getPreviewImageStyle(renderData.boardWidth, renderData.boardHeight),

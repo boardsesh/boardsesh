@@ -17,7 +17,9 @@ function flattenStyle(style: unknown): Record<string, unknown> {
   if (Array.isArray(style)) {
     return style.reduce<Record<string, unknown>>((acc, part) => ({ ...acc, ...flattenStyle(part) }), {});
   }
-  if (style && typeof style === 'object') return style as Record<string, unknown>;
+  if (style && typeof style === 'object') {
+    return style as Record<string, unknown>;
+  }
   return {};
 }
 

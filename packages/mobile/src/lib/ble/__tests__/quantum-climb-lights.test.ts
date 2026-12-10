@@ -195,7 +195,9 @@ describe('assessQuantumActivationSafety', () => {
 
 describe('deriveQuantumLayerAction', () => {
   const targetResult = buildQuantumClimbLightTarget(climb(), geometry, 3, 7);
-  if (!targetResult.ok) throw new Error('fixture target did not resolve');
+  if (!targetResult.ok) {
+    throw new Error('fixture target did not resolve');
+  }
   const target = targetResult.target;
 
   it('shows the current color and reuses the same player for a color or route change', () => {

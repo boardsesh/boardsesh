@@ -78,7 +78,9 @@ function renderPrompt() {
 
 describe('OnboardingPrompt telemetry', () => {
   beforeEach(() => {
-    for (const fn of Object.values(analyticsMock)) fn.mockClear();
+    for (const fn of Object.values(analyticsMock)) {
+      fn.mockClear();
+    }
   });
 
   it('fires Started + one Step Viewed on mount', () => {

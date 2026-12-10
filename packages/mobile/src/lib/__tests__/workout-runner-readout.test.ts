@@ -90,7 +90,9 @@ function readoutFor(overrides: Partial<WorkoutRunnerInput> & Pick<WorkoutRunnerI
     canAdvanceQueue: true,
     ...overrides,
   });
-  if (!readout) throw new Error('expected a readout');
+  if (!readout) {
+    throw new Error('expected a readout');
+  }
   return readout;
 }
 
@@ -688,7 +690,9 @@ describe('formatWorkoutStagePositionWithGo', () => {
 
   it('adds the try to the stage position, and leaves it alone without one', () => {
     const position = locateInRun(run, 'l1', queue);
-    if (!position) throw new Error('expected a position');
+    if (!position) {
+      throw new Error('expected a position');
+    }
 
     expect(formatWorkoutStagePositionWithGo(position, { kind: 'try', number: 3 }, t)).toBe(
       'mobile.workoutRunner.positionWithTry(position=mobile.session.workoutStagePosition(stage=mobile.session.preGeneratorLimitBouldering,position=1,total=2),number=3)',
@@ -700,7 +704,9 @@ describe('formatWorkoutStagePositionWithGo', () => {
 
   it('says the set and the rep on a 4x4', () => {
     const position = locateInRun(run, 'c', queue);
-    if (!position) throw new Error('expected a position');
+    if (!position) {
+      throw new Error('expected a position');
+    }
 
     expect(formatWorkoutStagePositionWithGo(position, { kind: 'rep', number: 2, total: 2 }, t)).toBe(
       'mobile.session.workoutStageSetPosition(stage=mobile.session.preGeneratorFourByFour,rep=2,reps=2,set=3,sets=4)',

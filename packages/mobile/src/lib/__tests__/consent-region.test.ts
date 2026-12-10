@@ -4,7 +4,9 @@ import { GET_CONSENT_REGION } from '@boardsesh/graphql/operations/analytics-cons
 const { request, client } = vi.hoisted(() => ({ request: vi.fn(), client: { throws: false } }));
 vi.mock('../graphql/client', () => ({
   getHttpClient: () => {
-    if (client.throws) throw new Error('no backend URL');
+    if (client.throws) {
+      throw new Error('no backend URL');
+    }
     return { request };
   },
 }));

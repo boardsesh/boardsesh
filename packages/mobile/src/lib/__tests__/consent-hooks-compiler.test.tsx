@@ -55,11 +55,15 @@ function compileProductionModule(filename: string, imports: Record<string, unkno
       expoRequire('@babel/plugin-transform-modules-commonjs'),
     ],
   });
-  if (!compiled?.code) throw new Error(`Compiler produced no code for ${filename}`);
+  if (!compiled?.code) {
+    throw new Error(`Compiler produced no code for ${filename}`);
+  }
   const compiledModule = { exports: {} as Record<string, unknown> };
   compileFunction(compiled.code, ['require', 'module', 'exports'])(
     (specifier: string) => {
-      if (!(specifier in imports)) throw new Error(`Unexpected compiled import: ${specifier}`);
+      if (!(specifier in imports)) {
+        throw new Error(`Unexpected compiled import: ${specifier}`);
+      }
       return imports[specifier];
     },
     compiledModule,

@@ -25,7 +25,9 @@ export const BetaVideoCard = memo(function BetaVideoCard(
       climbUuid: link.climb_uuid,
       platform: detectPlatform(link.link)?.name ?? null,
     });
-    if (!(await openValidatedUrl(link.link, isBetaVideoUrl))) showToast(t('mobile.betaVideos.openError'), 'error');
+    if (!(await openValidatedUrl(link.link, isBetaVideoUrl))) {
+      showToast(t('mobile.betaVideos.openError'), 'error');
+    }
   }, [link.climb_uuid, link.link, showToast, t]);
   return <BetaVideoCardView {...props} onPress={onPress} />;
 });

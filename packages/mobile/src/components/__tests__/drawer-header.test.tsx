@@ -23,7 +23,9 @@ const layoutHandlers: Array<(event: LayoutEvent) => void> = [];
 
 vi.mock('react-native', () => ({
   View: ({ children, style, onLayout }: ViewMockProps) => {
-    if (onLayout) layoutHandlers.push(onLayout);
+    if (onLayout) {
+      layoutHandlers.push(onLayout);
+    }
     return createElement('div', { 'data-style': styleAttr(style) }, children);
   },
   StyleSheet: { create: (sheet: Record<string, unknown>) => sheet },

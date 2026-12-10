@@ -55,7 +55,9 @@ vi.mock('../GradeChip', () => ({
     onPress: () => void;
     onLayout?: (event: LayoutEvent) => void;
   }) => {
-    if (onLayout) strip.chipLayout.set(label, onLayout);
+    if (onLayout) {
+      strip.chipLayout.set(label, onLayout);
+    }
     return createElement('button', { onClick: onPress, 'data-label': label }, label);
   },
 }));

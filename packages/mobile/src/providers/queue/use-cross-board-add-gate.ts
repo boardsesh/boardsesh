@@ -135,7 +135,9 @@ export function useCrossBoardAddGate(): (request: CrossBoardAddRequest) => Promi
   return useCallback(
     (request: CrossBoardAddRequest) => {
       const existing = inFlightRef.current.get(request.climbConfigKey);
-      if (existing) return existing;
+      if (existing) {
+        return existing;
+      }
       const pending = runPrompt(request).finally(() => {
         inFlightRef.current.delete(request.climbConfigKey);
       });

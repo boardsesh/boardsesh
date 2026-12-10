@@ -60,7 +60,9 @@ export const SprayPlacementPreview = React.memo(function SprayPlacementPreview({
     };
   }, [boardScale, diameter, radius]);
 
-  if (diameter <= 0) return null;
+  if (diameter <= 0) {
+    return null;
+  }
 
   const shape = { width: diameter, height: diameter, borderRadius: diameter / 2 };
   return (

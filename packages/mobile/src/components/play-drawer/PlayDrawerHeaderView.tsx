@@ -133,9 +133,13 @@ function deriveHeaderFacts(
   // (`PlayListContext`): at the front of this one line they pushed the sends
   // and stars off the end on a phone (#6664, #6745).
   const statsParts: string[] = [];
-  if (ascensionistCount > 0) statsParts.push(formatSends(ascensionistCount, t));
+  if (ascensionistCount > 0) {
+    statsParts.push(formatSends(ascensionistCount, t));
+  }
   const qualityNum = qualityAverage == null ? Number.NaN : parseFloat(qualityAverage);
-  if (qualityAverage != null && qualityNum > 0) statsParts.push(`${formatQuality(qualityAverage)}★`);
+  if (qualityAverage != null && qualityNum > 0) {
+    statsParts.push(`${formatQuality(qualityAverage)}★`);
+  }
 
   // Woods states both rules on every problem, so we do too — see the
   // `explicitClimbRules` capability. Recomputed per climb, which is also what

@@ -163,13 +163,21 @@ export function getPaneWallControlVisual({
   if (look === 'driving' && driving) {
     return { iconName: 'lightbulb.fill', iconColor: driving.iconColor, haloColor: driving.fillColor };
   }
-  if (state === 'release_wall')
+  if (state === 'release_wall') {
     return { iconName: 'pin.fill', iconColor: wallHeldColor, haloColor: `${wallHeldColor}24` };
-  if (state === 'take_wall') return { iconName: solidGlyphs ? 'pin.fill' : 'pin', iconColor: disconnectedColor };
-  if (holder === 'crew') return { iconName: 'person.fill', iconColor: peerColor };
-  if (look === 'lit' || look === 'driving')
+  }
+  if (state === 'take_wall') {
+    return { iconName: solidGlyphs ? 'pin.fill' : 'pin', iconColor: disconnectedColor };
+  }
+  if (holder === 'crew') {
+    return { iconName: 'person.fill', iconColor: peerColor };
+  }
+  if (look === 'lit' || look === 'driving') {
     return { iconName: 'lightbulb.fill', iconColor: connectedColor, haloColor: `${connectedColor}24` };
-  if (look === 'ready') return { iconName: solidGlyphs ? 'lightbulb.fill' : 'lightbulb', iconColor: connectedColor };
+  }
+  if (look === 'ready') {
+    return { iconName: solidGlyphs ? 'lightbulb.fill' : 'lightbulb', iconColor: connectedColor };
+  }
   return { iconName: solidGlyphs ? 'lightbulb.fill' : 'lightbulb', iconColor: disconnectedColor };
 }
 

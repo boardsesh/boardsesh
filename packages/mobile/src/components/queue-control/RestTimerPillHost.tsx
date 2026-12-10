@@ -40,7 +40,9 @@ export function RestTimerPillHost({ compact = false }: RestTimerPillHostProps) {
   if (pending) {
     return <WorkoutStartPill compact={compact} onPress={startWorkout} firstClimbName={firstItem?.climb.name ?? null} />;
   }
-  if (!armed) return null;
+  if (!armed) {
+    return null;
+  }
 
   return (
     <>

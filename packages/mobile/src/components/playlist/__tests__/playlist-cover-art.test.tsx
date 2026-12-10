@@ -8,8 +8,12 @@ import type { PlaylistCoverRender } from '../../../lib/playlists/playlist-cover-
 type Style = Record<string, unknown>;
 type StyleInput = Style | false | null | undefined | StyleInput[];
 function flatten(style: StyleInput): Style {
-  if (!style) return {};
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+  if (!style) {
+    return {};
+  }
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flatten));
+  }
   return style;
 }
 
@@ -235,7 +239,9 @@ describe('PlaylistCoverTriptych', () => {
     );
     expect(screen.queryByTestId('render-super-sweet')).toBeNull();
     const evenKeel = ctrl.thumbnails.find((props) => props.climbUuid === 'even-keel');
-    if (!evenKeel) throw new Error('Even Keel was not drawn');
+    if (!evenKeel) {
+      throw new Error('Even Keel was not drawn');
+    }
     act(() => (evenKeel.onArtError as (error: unknown) => void)(new Error('no art')));
     expect(screen.queryByTestId('render-even-keel')).toBeNull();
     expect(screen.getByTestId('render-trs')).toBeTruthy();

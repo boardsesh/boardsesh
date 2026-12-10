@@ -51,7 +51,9 @@ function follow(pacing: Pacing = { targetSeconds: 60, mode: 'afterTick' }) {
         nowMs,
       });
       const commands = deriveSessionTimerCommands(previous, next, nowMs, savedTickAt);
-      if (next.status === 'off' || next.lastTickAt === savedTickAt) savedTickAt = null;
+      if (next.status === 'off' || next.lastTickAt === savedTickAt) {
+        savedTickAt = null;
+      }
       previous = next;
       return commands;
     },

@@ -129,7 +129,9 @@ beforeEach(() => {
   viewer.settled = false;
   server.request.mockReset();
   server.request.mockImplementation(async (document: unknown) => {
-    if (document === GET_BETA_LINKS) return { betaLinks: [] };
+    if (document === GET_BETA_LINKS) {
+      return { betaLinks: [] };
+    }
     throw new Error('unexpected document');
   });
 });

@@ -143,9 +143,13 @@ vi.mock('react-native', async () => {
     ScrollView: ({ children }: RNProps) => createElement('div', {}, children),
     KeyboardAvoidingView: ({ children }: RNProps) => createElement('div', {}, children),
     Modal: ({ visible, children, onShow }: RNProps) => {
-      if (onShow) mocks.modalOnShow = onShow;
+      if (onShow) {
+        mocks.modalOnShow = onShow;
+      }
       useEffect(() => {
-        if (visible && mocks.autoShowModal) onShow?.();
+        if (visible && mocks.autoShowModal) {
+          onShow?.();
+        }
       }, [visible, onShow]);
       return visible ? createElement('div', { 'data-modal': 'true' }, children) : null;
     },

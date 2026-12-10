@@ -364,7 +364,9 @@ describe('QueueSheet freeze contract', () => {
     const handleRef = createRef<QueueSheetHandle>();
     renderSheet(handleRef);
 
-    if (!handleRef.current) throw new Error('queue sheet handle did not mount');
+    if (!handleRef.current) {
+      throw new Error('queue sheet handle did not mount');
+    }
     await expect(handleRef.current.dismissAndWait()).resolves.toEqual({ status: 'dismissed' });
     expect(managedSheet.dismissAndWait).toHaveBeenCalledTimes(1);
   });

@@ -79,7 +79,9 @@ export function MarkerMultiplierSlider({
 
   const handleAccessibilityAction = useCallback(
     (event: { nativeEvent: { actionName: string } }) => {
-      if (event.nativeEvent.actionName !== 'increment' && event.nativeEvent.actionName !== 'decrement') return;
+      if (event.nativeEvent.actionName !== 'increment' && event.nativeEvent.actionName !== 'decrement') {
+        return;
+      }
       const delta = event.nativeEvent.actionName === 'increment' ? step : -step;
       const nextValue = normalizeToStep(value + delta, min, max, step);
       onChange(nextValue);

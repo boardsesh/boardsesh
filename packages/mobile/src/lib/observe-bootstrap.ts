@@ -35,7 +35,9 @@ setObserveRuntime({
     Observe.configure(buildObserveConfig(firstPartyConfigured ? overrides : { dispatchingEnabled: false })),
   dispatchEvents: () => (firstPartyConfigured ? Observe.dispatchEvents() : Promise.resolve()),
   reportError: (error: unknown) => {
-    if (firstPartyConfigured) Observe.reportError(error);
+    if (firstPartyConfigured) {
+      Observe.reportError(error);
+    }
   },
 });
 

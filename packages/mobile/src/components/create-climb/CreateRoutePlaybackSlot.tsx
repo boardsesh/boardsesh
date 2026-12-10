@@ -69,7 +69,9 @@ export const CreateRoutePlaybackSlot = memo(function CreateRoutePlaybackSlot({
     [onPaceChange],
   );
 
-  if (!showRouteTransport) return null;
+  if (!showRouteTransport) {
+    return null;
+  }
 
   // The nested root is load-bearing on Android, not decoration: the pace slider
   // is a GestureDetector, and this sheet's content lives inside a Jetpack Compose

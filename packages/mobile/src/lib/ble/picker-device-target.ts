@@ -42,16 +42,22 @@ export function classifyPickerDevice(
   // is keyed by serial. A controller that says it is a Tension is never the
   // gym's Kilter, whatever its serial resolves to.
   const advertisedType = parseAnyBoardTypeFromDeviceName(device.name);
-  if (advertisedType !== undefined && advertisedType !== target.boardName) return 'other';
+  if (advertisedType !== undefined && advertisedType !== target.boardName) {
+    return 'other';
+  }
 
   const serial = parseSerialNumber(device.name);
   const resolvedEntry = serial ? resolvedBoards.get(serial) : undefined;
   const resolvedConfig = resolvedEntry ? configFromResolvedEntry(resolvedEntry) : null;
   if (resolvedConfig) {
-    if (resolvedConfig.boardName !== target.boardName) return 'other';
+    if (resolvedConfig.boardName !== target.boardName) {
+      return 'other';
+    }
     // A recorded geometry with no board UUID names no physical board, so it
     // cannot contradict the target. Picking it still runs the geometry check.
-    if (resolvedConfig.boardUuid) return resolvedConfig.boardUuid === target.boardUuid ? 'target' : 'other';
+    if (resolvedConfig.boardUuid) {
+      return resolvedConfig.boardUuid === target.boardUuid ? 'target' : 'other';
+    }
   }
   // Nothing on record names this box's board. The one this phone remembers
   // for the target (by BLE id: no serial to resolve) is the target's own.

@@ -328,7 +328,9 @@ function settleRelightHeldAfterConnect(
   pending: RelightHeldAfterConnect | null,
   connected: boolean,
 ): void {
-  if (!pending || ref.current !== pending) return;
+  if (!pending || ref.current !== pending) {
+    return;
+  }
   if (!connected) {
     ref.current = null;
     return;
@@ -491,15 +493,22 @@ export function PlayCore({
       // trackpad, scrollbar, or keyboard scroll. Open the same deferred-content
       // gate from real movement so the lower drawer sections cannot stay absent.
       requestBelowFoldContentFromScrollOffset(offsetY);
-      if (offsetY > 0) pendingFirstSectionScrollRef.current = false;
+      if (offsetY > 0) {
+        pendingFirstSectionScrollRef.current = false;
+      }
     },
     [requestBelowFoldContentFromScrollOffset, scrollYSV, updateActionsScroll],
   );
   const handleDismiss = useCallback(() => {
     // The pane is persistent — nothing to dismiss (and no modal to pop).
-    if (isPane) return;
-    if (onClose) onClose();
-    else router.dismiss();
+    if (isPane) {
+      return;
+    }
+    if (onClose) {
+      onClose();
+    } else {
+      router.dismiss();
+    }
   }, [isPane, onClose]);
 
   // Which climb is in the middle of a swipe, and the offset it rides. The board
@@ -705,10 +714,14 @@ export function PlayCore({
   // In tabletop the sections start inside the viewport, under the controls,
   // rather than one header peek below the fold, so their bodies load at once.
   useEffect(() => {
-    if (tabletop && hasVisibleSections) requestBelowFoldContent();
+    if (tabletop && hasVisibleSections) {
+      requestBelowFoldContent();
+    }
   }, [tabletop, hasVisibleSections, requestBelowFoldContent]);
   const handleDeliberateScrollIntent = useCallback(() => {
-    if (hasVisibleSections) requestBelowFoldContent();
+    if (hasVisibleSections) {
+      requestBelowFoldContent();
+    }
   }, [hasVisibleSections, requestBelowFoldContent]);
   const handleScrollTowardBelowFold = useCallback(() => {
     pendingFirstSectionScrollRef.current = false;
@@ -775,7 +788,9 @@ export function PlayCore({
   const pushAfterSetterDismiss = usePushAfterPlayerDismiss(dismissPlayerAndWait, 'setter-playlist-handoff');
   const openSetterPlaylist = useCallback(() => {
     const username = displayedClimb?.setter_username;
-    if (!username) return;
+    if (!username) {
+      return;
+    }
     pushAfterSetterDismiss(() => router.push({ pathname: '/(tabs)/climbs/setter/[username]', params: { username } }));
   }, [displayedClimb?.setter_username, pushAfterSetterDismiss]);
   // The climb belongs to a genuinely DIFFERENT board model. Same gate as an
@@ -800,7 +815,9 @@ export function PlayCore({
   // canNext goes false and the swipe is disabled, so the climb this feature
   // exists to reach cannot be reached forward at all.
   const isReachableClimb = useMemo(() => {
-    if (!reachableBoardKeys || reachableBoardKeys.size === 0) return undefined;
+    if (!reachableBoardKeys || reachableBoardKeys.size === 0) {
+      return undefined;
+    }
     return (climb: { boardType?: string | null; layoutId?: number | null }) =>
       isClimbOnReachableBoard(climb, reachableBoardKeys);
   }, [reachableBoardKeys]);
@@ -850,7 +867,9 @@ export function PlayCore({
   const handleSwitchBoard = useCallback(() => {
     switchHoldRef.current = { previewUuid: previewItemUuidRef.current, fromBoardKey: activeBoardKeyRef.current };
     const outcome = onSwitchBoard?.(switchBoardConfig);
-    if (!outcome) return;
+    if (!outcome) {
+      return;
+    }
     // A failed switch moved nothing, so it keeps nothing. A second tap while it
     // was in flight only answered 'noop', so any hold left is this switch's;
     // 'noop' itself keeps it for the switch in flight, whose board change ends it.
@@ -858,7 +877,9 @@ export function PlayCore({
       switchHoldRef.current = null;
     };
     void outcome.then((result) => {
-      if (result === 'failed') releaseHold();
+      if (result === 'failed') {
+        releaseHold();
+      }
     }, releaseHold);
   }, [onSwitchBoard, switchBoardConfig]);
 
@@ -987,8 +1008,12 @@ export function PlayCore({
   // auto-sender's first send on the hold lights the climb.
   const connectLightbulb = useCallback<LightbulbControl['connect']>(
     (surface, climb) => {
-      if (!sprayLedWall) return connectRadio(surface, climb);
-      if (lightbulbPressAction !== 'connect') return Promise.resolve(false);
+      if (!sprayLedWall) {
+        return connectRadio(surface, climb);
+      }
+      if (lightbulbPressAction !== 'connect') {
+        return Promise.resolve(false);
+      }
       bluetooth?.takeVirtualWall();
       return Promise.resolve(bluetooth !== null);
     },
@@ -1319,7 +1344,9 @@ export function PlayCore({
   const browseLatchActiveRef = useRef(browseLatchActive);
   browseLatchActiveRef.current = browseLatchActive;
   useEffect(() => {
-    if (!browseLatchActive) return;
+    if (!browseLatchActive) {
+      return;
+    }
     const seed = latchSeedRef.current;
     latchSeedRef.current = null;
     if (seed && seed.itemUuid === previewItemUuidRef.current) {
@@ -1339,7 +1366,9 @@ export function PlayCore({
   // nothing and leave the confirm free to arm.
   const wallClimbSentAt = wallClimb.sentAt;
   useEffect(() => {
-    if (!browseLatchActive) return;
+    if (!browseLatchActive) {
+      return;
+    }
     if (
       shouldAdoptLateWallRead({
         wallUuidAtLatchStart: wallUuidAtLatchStartRef.current,
@@ -1369,13 +1398,17 @@ export function PlayCore({
   // when browsing started, or landing on the very climb about to be committed
   // all leave nothing to ask.
   useEffect(() => {
-    if (!busyWallConfirmArmed) return;
+    if (!busyWallConfirmArmed) {
+      return;
+    }
     const stillBusy = shouldArmBusyWallConfirm({
       wallClimbUuid,
       wallUuidAtLatchStart: wallUuidAtLatchStartRef.current,
       displayedClimbUuid: displayedClimbUuid ?? null,
     });
-    if (!stillBusy) setBusyWallConfirmArmed(false);
+    if (!stillBusy) {
+      setBusyWallConfirmArmed(false);
+    }
   }, [busyWallConfirmArmed, wallClimbUuid, displayedClimbUuid]);
 
   const commitBarModel = resolveCommitBarModel({
@@ -1426,13 +1459,17 @@ export function PlayCore({
   useEffect(() => {
     const dropped = linkedBeforeRef.current && !phoneLinked;
     linkedBeforeRef.current = phoneLinked;
-    if (dropped) resetWallCleared();
+    if (dropped) {
+      resetWallCleared();
+    }
   }, [phoneLinked]);
   const wallClimbBeforeRef = useRef(wallClimbUuid);
   useEffect(() => {
     const changed = wallClimbBeforeRef.current !== wallClimbUuid;
     wallClimbBeforeRef.current = wallClimbUuid;
-    if (changed && wallClimbUuid !== null && wallClimbUuid === wallClearedClimbUuid) resetWallCleared();
+    if (changed && wallClimbUuid !== null && wallClimbUuid === wallClearedClimbUuid) {
+      resetWallCleared();
+    }
   }, [wallClimbUuid, wallClearedClimbUuid]);
   const clearedClimbOnScreen =
     wallClearedClimbUuid !== null &&
@@ -1524,7 +1561,9 @@ export function PlayCore({
   // What a Fell / Sent tap logs against (`showWorkoutOutcome` above).
   const liveWorkoutOutcome = useMemo<WorkoutOutcomeTarget | null>(() => {
     const committedQueueItemUuid = currentClimbQueueItem?.uuid ?? null;
-    if (!showWorkoutOutcome || !displayedClimb || committedQueueItemUuid === null || sessionId === null) return null;
+    if (!showWorkoutOutcome || !displayedClimb || committedQueueItemUuid === null || sessionId === null) {
+      return null;
+    }
     return {
       climb: displayedClimb,
       queueItemUuid: committedQueueItemUuid,
@@ -1879,12 +1918,18 @@ export function PlayCore({
   const previewFirstDeciding = previewFirstTip.deciding;
   const previewFirstDue = previewFirstTip.announcementDue;
   useEffect(() => {
-    if (isAnonymous || !browseLatchActive) return;
+    if (isAnonymous || !browseLatchActive) {
+      return;
+    }
     // The preview-first card may be about to make its first show, and its line
     // replaces this notice: wait the few milliseconds its seen flag takes.
-    if (previewFirstDeciding) return;
+    if (previewFirstDeciding) {
+      return;
+    }
     const claimed = isSharedSession ? claimJoinedBrowseNotice(sessionId) : wallReachable && claimSoloBrowseNotice();
-    if (!claimed) return;
+    if (!claimed) {
+      return;
+    }
     // Spoken on both platforms. The drawer can open straight into a browse (a
     // crew climb-list tap), where there is no state transition for the
     // wall-state announcer to narrate. Its browse sentence stands down when this
@@ -1892,7 +1937,9 @@ export function PlayCore({
     suppressBrowseAnnouncement();
     // The preview-first line says the same thing for this moment (B1): it speaks
     // instead, and the notice is spent all the same.
-    if (previewFirstDue) return;
+    if (previewFirstDue) {
+      return;
+    }
     noteBrowseNoticeSpoken();
     AccessibilityInfo.announceForAccessibility(t('playView.wallState.joinedBrowseNotice'));
   }, [
@@ -2006,7 +2053,9 @@ export function PlayCore({
     ) {
       return;
     }
-    if (policy.isAnonymous || policy.previewOnOtherBoard || !policy.drivingLive) return;
+    if (policy.isAnonymous || policy.previewOnOtherBoard || !policy.drivingLive) {
+      return;
+    }
     setDrawerPreviewItem(null);
     setDrawerPreviewSuggestionSource(null);
   }, [activeAngle, setDrawerPreviewItem, setDrawerPreviewSuggestionSource]);
@@ -2032,7 +2081,9 @@ export function PlayCore({
       : null,
   );
   useEffect(() => {
-    if (!previewClimbAtAngle) return;
+    if (!previewClimbAtAngle) {
+      return;
+    }
     // `reanchorPreviewAtAngle` returns the same reference for a stale response
     // (one that landed after the climber swiped on) or an item already at this
     // angle, so this never churns the preview.
@@ -2143,7 +2194,9 @@ export function PlayCore({
   // anyway, Switch, Cancel) like any add (#8510), not a silent refusal.
   const handlePlayNext = useCallback(() => {
     const snapshot = getQueueSnapshot();
-    if (!displayedClimb || isAnonymous || displayedClimb.uuid === snapshot.currentClimbQueueItem?.climb.uuid) return;
+    if (!displayedClimb || isAnonymous || displayedClimb.uuid === snapshot.currentClimbQueueItem?.climb.uuid) {
+      return;
+    }
     void playNext({
       item: { uuid: randomUUID(), climb: displayedClimb },
       queueItemUuid: resolveQueuedSlotUuid(snapshot.queue, displayedQueueSlotUuid),
@@ -2302,10 +2355,16 @@ export function PlayCore({
   const relightHeldAfterConnectRef = useRef<RelightHeldAfterConnect | null>(null);
   useEffect(() => {
     const pending = relightHeldAfterConnectRef.current;
-    if (!pending || !staleCurrentHold) return;
+    if (!pending || !staleCurrentHold) {
+      return;
+    }
     relightHeldAfterConnectRef.current = null;
-    if (staleCurrentHold.queueItemUuid !== pending.queueItemUuid) return;
-    if (!pending.connecting && nowMs() - pending.at > RELIGHT_HELD_AFTER_CONNECT_MS) return;
+    if (staleCurrentHold.queueItemUuid !== pending.queueItemUuid) {
+      return;
+    }
+    if (!pending.connecting && nowMs() - pending.at > RELIGHT_HELD_AFTER_CONNECT_MS) {
+      return;
+    }
     bluetooth?.reassertWall();
   }, [staleCurrentHold, bluetooth]);
 
@@ -2322,10 +2381,14 @@ export function PlayCore({
   // (`useWallControl`) waits for its Put mine up.
   const handleLightThisClimb = useCallback((): boolean => {
     if (commitBarModel.mode === 'commit') {
-      if (!commitBarModel.connectsOnCommit) return handleSetActive();
+      if (!commitBarModel.connectsOnCommit) {
+        return handleSetActive();
+      }
       // The busy-wall question can take the tap instead of a commit: then nothing
       // went up, and connecting would light the old climb under the question.
-      if (!handleSetActive()) return false;
+      if (!handleSetActive()) {
+        return false;
+      }
       // The climb the connect is for picks the board to connect to (#7001): the
       // one just made current, which the queue may not report yet.
       void connectLightbulb('put_on_wall', displayedClimb ?? null);
@@ -2342,7 +2405,9 @@ export function PlayCore({
       );
       return true;
     }
-    if (!phoneLinked) return false;
+    if (!phoneLinked) {
+      return false;
+    }
     handlePutHeldClimbOnWall();
     return true;
   }, [
@@ -2366,7 +2431,9 @@ export function PlayCore({
     let climb = currentClimbQueueItem?.climb ?? null;
     const committing = commitBarModel.mode === 'commit';
     if (committing) {
-      if (!handleSetActive()) return false;
+      if (!handleSetActive()) {
+        return false;
+      }
       climb = displayedClimb ?? null;
     }
     const relight = (options?: ReassertWallOptions) => {
@@ -2380,7 +2447,9 @@ export function PlayCore({
     // This press connected: the link it brought up owes the climb a write
     // through the #4979 hold, even when that link mounts in this same render.
     void connectLightbulb(committing ? 'put_on_wall' : 'play_drawer', climb).then((connected) => {
-      if (connected) relight({ carryToConnect: true });
+      if (connected) {
+        relight({ carryToConnect: true });
+      }
     });
     return true;
   }, [currentClimbQueueItem, commitBarModel.mode, handleSetActive, displayedClimb, phoneLinked, connectLightbulb]);
@@ -2402,7 +2471,9 @@ export function PlayCore({
     (startedBy: DriveModeStartedBy): DriveStartOutcome => {
       // Behind the swipe's flag. During Put on board's keep-lighting window the
       // swipe and Light every climb make the drive open-ended (`startDrive`).
-      if (!swipeToDriveEnabled) return 'unavailable';
+      if (!swipeToDriveEnabled) {
+        return 'unavailable';
+      }
       const committing = commitBarModel.mode === 'commit';
       const climb = committing ? (displayedClimb ?? null) : (currentClimbQueueItem?.climb ?? null);
       return startDrive({
@@ -2455,7 +2526,9 @@ export function PlayCore({
   // A preview goes up first (the busy-wall question can take the tap instead),
   // then the move to that board, which connects there and lights it.
   const handleMoveToGymBoard = useCallback(() => {
-    if (commitBarModel.mode === 'commit' && !handleSetActive()) return;
+    if (commitBarModel.mode === 'commit' && !handleSetActive()) {
+      return;
+    }
     void moveLightbulbToClimbBoard('move_to_board', displayedClimb ?? null);
   }, [commitBarModel.mode, handleSetActive, moveLightbulbToClimbBoard, displayedClimb]);
   // The busy-wall question (#7017): who put the lit climb up, and the one
@@ -2528,14 +2601,18 @@ export function PlayCore({
   });
   const { markPreviewNoteShown } = thenSignposts;
   useEffect(() => {
-    if (previewNoteOnLine !== null) markPreviewNoteShown();
+    if (previewNoteOnLine !== null) {
+      markPreviewNoteShown();
+    }
   }, [previewNoteOnLine, markPreviewNoteShown]);
   const boardExtraValueText = previewNoteOnLine !== null ? spokenCaption(previewNoteOnLine) : boardSignposts.valueText;
   // The board sheet (Re-light / Turn off all lights / Disconnect). A hold on
   // the board control opens it through `useWallControl`, which logs Board
   // Controls Opened with the view; ⋯ › Board controls logs its own.
   const openBoardSheet = useCallback(() => {
-    if (!phoneLinked) return;
+    if (!phoneLinked) {
+      return;
+    }
     setBleControlVisible(true);
   }, [phoneLinked]);
   // The board sheet offers Light every climb wherever the swipe is offered
@@ -2544,15 +2621,20 @@ export function PlayCore({
   // even with no link, showing only that row.
   const sheetOffersDrive = swipeToDriveEnabled && !isAnonymous && wallControl.swipeAction === 'drive';
   const handleMenuBoardControls = useCallback(() => {
-    if (!phoneLinked && !sheetOffersDrive) return;
+    if (!phoneLinked && !sheetOffersDrive) {
+      return;
+    }
     trackBoardControlsOpened({ surface: 'play_drawer', source: 'player_menu' });
     setBleControlVisible(true);
   }, [phoneLinked, sheetOffersDrive]);
   // Disconnect board. A spray wall's LAN hold has no radio to hang up, so it
   // gives the wall back, as the board sheet's Disconnect does there.
   const handleDisconnectBoard = useCallback(() => {
-    if (sprayLedHold) bluetooth?.releaseVirtualWall();
-    else disconnectAllBluetooth();
+    if (sprayLedHold) {
+      bluetooth?.releaseVirtualWall();
+    } else {
+      disconnectAllBluetooth();
+    }
   }, [sprayLedHold, bluetooth]);
   // The bulb's own press would take a crewmate's spray wall from them: it knows
   // nothing of the LED setup, so the relay is run from here.
@@ -2612,7 +2694,9 @@ export function PlayCore({
   const trackEndAction = trackEndCard?.action ?? null;
   const handleTrackEndKeepGoing = useCallback(() => {
     setTrackEndCardClimbUuid(null);
-    if (!trackEndAction) return;
+    if (!trackEndAction) {
+      return;
+    }
     if (trackEndAction.kind === 'backToCommitted') {
       // A preview's list ended: its queue starts back at the committed climb.
       handleBackToLive();
@@ -2633,7 +2717,9 @@ export function PlayCore({
   }, [commitDisplayedToWall]);
 
   const handleMirror = useCallback(() => {
-    if (!displayedClimbUuid) return;
+    if (!displayedClimbUuid) {
+      return;
+    }
     track(SHARED_EVENTS.MirrorClimb, {
       ...actionsAnalytics,
       climbUuid: displayedClimbUuid,
@@ -2647,7 +2733,9 @@ export function PlayCore({
       setPreviewMirrorFlip({ climbUuid: displayedClimbUuid, mirrored: !isMirrored });
     } else if (currentClimbQueueItem) {
       const headItem = getQueueSnapshot().currentClimbQueueItem;
-      if (headItem?.uuid !== currentClimbQueueItem.uuid || headItem.climb.uuid !== displayedClimbUuid) return;
+      if (headItem?.uuid !== currentClimbQueueItem.uuid || headItem.climb.uuid !== displayedClimbUuid) {
+        return;
+      }
       void mirrorCurrentClimb(!(headItem.climb.mirrored === true), headItem.uuid);
     }
   }, [
@@ -2665,7 +2753,9 @@ export function PlayCore({
 
   // Pin the current target before opening the beta composer.
   const handleOpenAddBetaVideo = useCallback(() => {
-    if (!displayedClimb) return;
+    if (!displayedClimb) {
+      return;
+    }
     setBetaVideoTarget({ climb: displayedClimb, boardConfig: { boardName, layoutId, sizeId, setIds, angle } });
     setAddBetaVideoOpen(true);
   }, [displayedClimb, boardName, layoutId, sizeId, setIds, angle, setBetaVideoTarget]);
@@ -2757,7 +2847,9 @@ export function PlayCore({
     playlist: handleOpenAddToPlaylistForClimb,
   };
   useEffect(() => {
-    if (isPane || isAnonymous || !isAuthenticated) return;
+    if (isPane || isAnonymous || !isAuthenticated) {
+      return;
+    }
     return registerClimbActionPresenters({
       tick: (climb, board, source) => climbActionPresentersRef.current.tick(climb, board, source),
       beta: (climb, board) => climbActionPresentersRef.current.beta(climb, board),
@@ -2836,7 +2928,9 @@ export function PlayCore({
   const handleFirstSectionToggle = useCallback(
     (expanded: boolean) => {
       pendingFirstSectionScrollRef.current = expanded;
-      if (expanded) requestBelowFoldContent();
+      if (expanded) {
+        requestBelowFoldContent();
+      }
     },
     [requestBelowFoldContent],
   );
@@ -2853,7 +2947,9 @@ export function PlayCore({
   // `displayedClimb`, and a null climbUuid would pollute the
   // Dismissed + Saved <= Opened watchdog this event exists to power.
   const trackTickOpened = useCallback(() => {
-    if (!displayedClimb) return;
+    if (!displayedClimb) {
+      return;
+    }
     track(SHARED_EVENTS.QuickTickOpened, {
       ...actionsAnalytics,
       climbUuid: displayedClimb.uuid,
@@ -2865,7 +2961,9 @@ export function PlayCore({
   const handleTickFabPress = useCallback(() => {
     resetZoomRef.current?.();
     trackTickOpened();
-    if (!displayedClimb) return;
+    if (!displayedClimb) {
+      return;
+    }
     // Keep the draft tied to its target even if the live queue or privacy changes.
     setTickTarget({
       climb: displayedClimb,
@@ -3002,7 +3100,9 @@ export function PlayCore({
     [wallControl, wallControlHandlers],
   );
   useEffect(() => {
-    if (!miniPlayerMirrors) return undefined;
+    if (!miniPlayerMirrors) {
+      return undefined;
+    }
     const owner = wallControlOwnerRef.current;
     registerPaneWallControl(owner, paneWallControl);
     return () => registerPaneWallControl(owner, null);
@@ -3027,7 +3127,9 @@ export function PlayCore({
   );
   const holdStateColours = useHoldStateColors(boardName as BoardName, layoutId);
   const wallGlowInput = useMemo<WallGlowInput | null>(() => {
-    if (!wallGlowWanted || !boardRenderData) return null;
+    if (!wallGlowWanted || !boardRenderData) {
+      return null;
+    }
     return buildWallGlowInput({
       parsedHolds: wallGlowParsed,
       roleColors: holdStateColours,
@@ -3062,7 +3164,9 @@ export function PlayCore({
   const nextClimbUuid = nextHeaderClimb?.uuid ?? null;
   const previousClimbUuid = previousHeaderClimb?.uuid ?? null;
   const nextWallGlowInput = useMemo<WallGlowInput | null>(() => {
-    if (!nextGlowFrames || !boardRenderData) return null;
+    if (!nextGlowFrames || !boardRenderData) {
+      return null;
+    }
     return buildWallGlowInput({
       parsedHolds: nextGlowParsed,
       roleColors: holdStateColours,
@@ -3074,7 +3178,9 @@ export function PlayCore({
     });
   }, [nextGlowFrames, boardRenderData, nextGlowParsed, holdStateColours, nextClimbUuid, isMirrored]);
   const previousWallGlowInput = useMemo<WallGlowInput | null>(() => {
-    if (!previousGlowFrames || !boardRenderData) return null;
+    if (!previousGlowFrames || !boardRenderData) {
+      return null;
+    }
     return buildWallGlowInput({
       parsedHolds: previousGlowParsed,
       roleColors: holdStateColours,
@@ -3204,7 +3310,9 @@ export function PlayCore({
   // fixed-height first screen, past the DeferredSections top padding.
   const handleFirstSectionLayout = useCallback(
     (sectionHeight: number) => {
-      if (!pendingFirstSectionScrollRef.current) return;
+      if (!pendingFirstSectionScrollRef.current) {
+        return;
+      }
       const target = computeFirstSectionScrollTarget({
         // In tabletop the controls sit between the first screen and the sections,
         // and the preview-first card sits above them while it is up.

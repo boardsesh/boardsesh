@@ -87,15 +87,21 @@ export default function SessionDetailScreen() {
 
   // Session name, falling back to a generated "<date>" label when unnamed.
   const title = useMemo(() => {
-    if (!session) return '';
-    if (session.sessionName) return session.sessionName;
+    if (!session) {
+      return '';
+    }
+    if (session.sessionName) {
+      return session.sessionName;
+    }
     return formatTickAbsoluteTime(session.lastTickAt, 'MMM D, YYYY');
   }, [session]);
 
   const isMultiUser = (session?.participants.length ?? 0) > 1;
   const participantById = useMemo(() => {
     const map = new Map<string, SessionFeedParticipant>();
-    for (const participant of session?.participants ?? []) map.set(participant.userId, participant);
+    for (const participant of session?.participants ?? []) {
+      map.set(participant.userId, participant);
+    }
     return map;
   }, [session]);
 
@@ -153,7 +159,7 @@ export default function SessionDetailScreen() {
     });
   }, [navigation, headerTitle, canShare, sessionId, isDaily, t]);
 
-  if (isPending || !session)
+  if (isPending || !session) {
     return (
       <SessionDetailView
         loading={isPending}
@@ -163,6 +169,7 @@ export default function SessionDetailScreen() {
         paddingBottom={paddingBottom}
       />
     );
+  }
 
   const header = (
     <View>

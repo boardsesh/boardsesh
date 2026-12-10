@@ -36,7 +36,9 @@ vi.mock('react-native', () => ({
         'data-style': JSON.stringify(style),
         'data-pointer-events': pointerEvents ?? '',
         ref: (node: (HTMLElement & { fireLayout?: () => void }) | null) => {
-          if (node && onLayout) node.fireLayout = () => onLayout({ nativeEvent: { layout: { height: 72 } } });
+          if (node && onLayout) {
+            node.fireLayout = () => onLayout({ nativeEvent: { layout: { height: 72 } } });
+          }
         },
       },
       children,
@@ -129,8 +131,11 @@ describe('SessionStartFab', () => {
       ctrl.variant = variant;
       const { getByTestId } = render(<SessionStartFab {...makeProps({ actionTestID: 'session-start' })} />);
       expect(getByTestId('pre-session-footer').getAttribute('data-pointer-events')).toBe('box-none');
-      if (variant === 'material') expect(fab.props?.testID).toBe('session-start');
-      else expect(getByTestId('session-start').tagName).toBe('BUTTON');
+      if (variant === 'material') {
+        expect(fab.props?.testID).toBe('session-start');
+      } else {
+        expect(getByTestId('session-start').tagName).toBe('BUTTON');
+      }
     },
   );
 

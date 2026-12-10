@@ -73,14 +73,18 @@ function rowLayout(y: number, height: number): LayoutChangeEvent {
 function appState(state: AppStateStatus) {
   act(() => {
     lifecycle.currentState = state;
-    for (const listener of lifecycle.appListeners) listener(state);
+    for (const listener of lifecycle.appListeners) {
+      listener(state);
+    }
   });
 }
 
 function changeConsent() {
   act(() => {
     lifecycle.consent = { revision: lifecycle.consent.revision + 1 };
-    for (const listener of lifecycle.consentListeners) listener();
+    for (const listener of lifecycle.consentListeners) {
+      listener();
+    }
   });
 }
 

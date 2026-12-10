@@ -23,8 +23,11 @@ export function useClimbRowDisplayControls() {
   }, []);
   const selectPreset = useCallback((preset: ClimbRowPresetId | 'custom') => {
     hapticSelection();
-    if (preset === 'custom') restoreLastCustomClimbRow();
-    else applyClimbRowPreset(preset);
+    if (preset === 'custom') {
+      restoreLastCustomClimbRow();
+    } else {
+      applyClimbRowPreset(preset);
+    }
     track(SHARED_EVENTS.ClimbRowDisplayChanged, { kind: 'preset', preset });
   }, []);
   return { display, activePreset, hasLastCustom, setField, selectPreset };

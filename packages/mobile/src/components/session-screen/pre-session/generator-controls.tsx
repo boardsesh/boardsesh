@@ -33,16 +33,22 @@ import { iosSystemColors } from '../../../theme/ios-colors';
 type Translate = (key: string) => string;
 
 export function getDefaultTargetGrade(boardName: BoardName | null): number {
-  if (!boardName) return 15;
+  if (!boardName) {
+    return 15;
+  }
   const grades = getGradesForBoard(boardName);
-  if (grades.length === 0) return 15;
+  if (grades.length === 0) {
+    return 15;
+  }
   return grades[Math.floor(grades.length / 2)].difficulty_id;
 }
 
 // Map the board-config grade table (snake_case BoulderGrade) onto the GraphQL
 // Grade shape GradeSingleSelectRail consumes.
 export function toRailGrades(boardName: BoardName | null): Grade[] {
-  if (!boardName) return [];
+  if (!boardName) {
+    return [];
+  }
   return getGradesForBoard(boardName).map((grade) => ({
     difficultyId: grade.difficulty_id,
     name: grade.difficulty_name,

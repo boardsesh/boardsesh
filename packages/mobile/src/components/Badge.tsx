@@ -42,7 +42,9 @@ function BadgeMaterial({ count, visible = true, color, size = 'medium' }: BadgeP
 function BadgeGlass({ count, visible = true, color, size = 'medium' }: BadgeProps) {
   const styles = useTypographyStyles(createStyles);
   const { systemColors } = useTheme();
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
   const badgeColor = color ?? systemColors.error;
 
   const isDot = count === undefined || count === 0;

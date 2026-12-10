@@ -33,9 +33,13 @@ export function advertisedBoardTypesBySerial(devices: ReadonlyArray<NamedDevice>
   const advertisedTypes = new Map<string, string>();
   for (const device of devices) {
     const serial = parseSerialNumber(device.name);
-    if (!serial || advertisedTypes.has(serial)) continue;
+    if (!serial || advertisedTypes.has(serial)) {
+      continue;
+    }
     const boardType = parseAnyBoardTypeFromDeviceName(device.name);
-    if (boardType) advertisedTypes.set(serial, boardType);
+    if (boardType) {
+      advertisedTypes.set(serial, boardType);
+    }
   }
   return advertisedTypes;
 }
@@ -61,6 +65,8 @@ export function matchesAdvertisedType(
   advertisedTypes: AdvertisedBoardTypes,
 ): boolean {
   const advertisedType = advertisedTypes.get(serialNumber);
-  if (!advertisedType || !boardType) return true;
+  if (!advertisedType || !boardType) {
+    return true;
+  }
   return boardType === advertisedType;
 }

@@ -20,8 +20,12 @@ export function canDeleteClimb({
   currentUserId: string | null | undefined;
   wallArchived: boolean;
 }): boolean {
-  if (!climb || boardName !== 'spray' || wallArchived) return false;
-  if (!currentUserId || climb.userId !== currentUserId) return false;
+  if (!climb || boardName !== 'spray' || wallArchived) {
+    return false;
+  }
+  if (!currentUserId || climb.userId !== currentUserId) {
+    return false;
+  }
   return climb.is_draft !== true;
 }
 
@@ -39,10 +43,14 @@ const REFUSAL_BY_CODE: Record<string, DeleteClimbRefusal> = {
 
 /** The refusal a failed delete was, or null for anything else (a dropped connection, a server error). */
 export function deleteClimbRefusal(error: unknown): DeleteClimbRefusal | null {
-  if (!error || typeof error !== 'object') return null;
+  if (!error || typeof error !== 'object') {
+    return null;
+  }
   const lifted = (error as { extensions?: { code?: unknown } | null }).extensions?.code;
   const code = typeof lifted === 'string' ? lifted : extractGraphqlCode(error);
-  if (!code || !Object.hasOwn(REFUSAL_BY_CODE, code)) return null;
+  if (!code || !Object.hasOwn(REFUSAL_BY_CODE, code)) {
+    return null;
+  }
   return REFUSAL_BY_CODE[code];
 }
 

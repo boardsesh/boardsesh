@@ -112,7 +112,9 @@ export function useQueuePersistence({
 } {
   const [verifiedOwner, setVerifiedOwner] = useState<{ userId: string; generation: number } | null>(null);
   useEffect(() => {
-    if (identityReady) return;
+    if (identityReady) {
+      return;
+    }
     let cancelled = false;
     const generation = getCredentialGeneration();
     void (async () => {
@@ -128,7 +130,9 @@ export function useQueuePersistence({
         import('@boardsesh/offline-sync'),
         import('../../lib/local-user-id'),
       ]);
-      if (cancelled || generation !== getCredentialGeneration()) return;
+      if (cancelled || generation !== getCredentialGeneration()) {
+        return;
+      }
       const database = getDatabaseHandle();
       const [stampedUserId, tokenUserId] = database
         ? await Promise.all([getLocalUserId(database), readLocalUserId()])
@@ -159,7 +163,9 @@ export function useQueuePersistence({
     setVerifiedSessionScope(null);
     setBlockedRestoreScope(hydrationScope);
     return () => {
-      if (revision !== savedSessionRevisionRef.current || generation !== getCredentialGeneration()) return;
+      if (revision !== savedSessionRevisionRef.current || generation !== getCredentialGeneration()) {
+        return;
+      }
       setBlockedRestoreScope(null);
       setVerifiedSessionScope(hydrationScope);
       setHydratedScope(hydrationScope);
@@ -221,7 +227,9 @@ export function useQueuePersistence({
   // solo queue snapshot hydrates the reducer. The gate flag below keeps the
   // save effect from clobbering a stored snapshot with the initial empty state.
   useEffect(() => {
-    if (!ownerReady) return;
+    if (!ownerReady) {
+      return;
+    }
     if (activeBoardRolloutBlocked) {
       setHydratedScope(hydrationScope);
       return;
@@ -235,11 +243,17 @@ export function useQueuePersistence({
     const hydrateLocalSnapshot = async () => {
       const snapshotGeneration = getQueueSnapshotGeneration();
       const snapshot = await getStoredQueueSnapshot(owner);
-      if (!isCurrent() || !snapshot || snapshotGeneration !== getQueueSnapshotGeneration()) return;
+      if (!isCurrent() || !snapshot || snapshotGeneration !== getQueueSnapshotGeneration()) {
+        return;
+      }
       // The user may have started acting — or a session may have appeared —
       // before the async load resolved; never clobber newer state.
-      if (sessionIdRef.current !== null) return;
-      if (stateRef.current.queue.length > 0 || stateRef.current.currentClimbQueueItem) return;
+      if (sessionIdRef.current !== null) {
+        return;
+      }
+      if (stateRef.current.queue.length > 0 || stateRef.current.currentClimbQueueItem) {
+        return;
+      }
       // Marked done in the same tick as the restore's dispatch, so the render
       // that lands the restored climb is the render that says `restored`; the
       // `finally` below then changes nothing. LastPickWatcher reads the two
@@ -249,7 +263,9 @@ export function useQueuePersistence({
     };
     void getStoredSessionId(undefined, { requireReadable: true })
       .then(async (storedId) => {
-        if (!isCurrent() || sessionIdRef.current !== null) return;
+        if (!isCurrent() || sessionIdRef.current !== null) {
+          return;
+        }
         if (__DEV__) {
           console.info(`[session] restored from store: ${storedId ?? '(none)'}`);
         }
@@ -260,27 +276,37 @@ export function useQueuePersistence({
           return;
         }
         const storedBoard = await getSessionRestoreBoard?.();
-        if (!isCurrent() || sessionIdRef.current !== null) return;
+        if (!isCurrent() || sessionIdRef.current !== null) {
+          return;
+        }
         const isLocalBoardBlocked = () =>
           boardAvailabilityRef.current.activeBoardRolloutBlocked ||
           !!(storedBoard && !boardAvailabilityRef.current.isBoardAvailable(storedBoard));
         setBlockedRestoreScope(hydrationScope);
-        if (isLocalBoardBlocked()) return;
+        if (isLocalBoardBlocked()) {
+          return;
+        }
         // This run will not rejoin the saved crew. Its id stays for a later
         // launch, but the solo queue comes back and keeps saving meanwhile.
         const restoreSoloQueue = async () => {
           await hydrateLocalSnapshot();
-          if (isCurrent()) setBlockedRestoreScope(null);
+          if (isCurrent()) {
+            setBlockedRestoreScope(null);
+          }
         };
         try {
           const { status, board } = await readSessionRestoreBoard(storedId);
-          if (!isCurrent() || sessionIdRef.current !== null || isLocalBoardBlocked()) return;
+          if (!isCurrent() || sessionIdRef.current !== null || isLocalBoardBlocked()) {
+            return;
+          }
           if (status === 'ended' || status === null) {
             // An ended or missing session cannot be rejoined. A missing board
             // on an active session has different meaning: keep that session ID.
             if (status === 'ended') {
               await rememberIntegrationSessionEnd(storedId);
-              if (!isCurrent() || sessionIdRef.current !== null || isLocalBoardBlocked()) return;
+              if (!isCurrent() || sessionIdRef.current !== null || isLocalBoardBlocked()) {
+                return;
+              }
             }
             announceStoredSessionEnded(storedId);
             await clearStoredSessionId();
@@ -299,7 +325,9 @@ export function useQueuePersistence({
           setBlockedRestoreScope(null);
           setVerifiedSessionScope(hydrationScope);
         } catch (error) {
-          if (!isCurrent() || isLocalBoardBlocked()) return;
+          if (!isCurrent() || isLocalBoardBlocked()) {
+            return;
+          }
           const didAnswer = !!error && typeof error === 'object' && 'response' in error;
           if (didAnswer) {
             // The server answered, so nothing retries this run.
@@ -314,13 +342,17 @@ export function useQueuePersistence({
         }
       })
       .catch(async (error: unknown) => {
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         setBlockedRestoreScope(hydrationScope);
         reportError(error, { tags: { source: 'storedSessionRead' } });
         await hydrateLocalSnapshot();
       })
       .finally(() => {
-        if (isCurrent()) setHydratedScope(hydrationScope);
+        if (isCurrent()) {
+          setHydratedScope(hydrationScope);
+        }
       });
     return () => {
       cancelled = true;
@@ -354,13 +386,16 @@ export function useQueuePersistence({
       sessionId !== null ||
       !activeBoardSettled ||
       activeBoardRolloutBlocked
-    )
+    ) {
       return undefined;
+    }
     const snapshotGeneration = getQueueSnapshotGeneration();
     const generation = getCredentialGeneration();
     const owner = getCurrentUserStorageOwner() ?? (ownerUserId ? { userId: ownerUserId, authSessionId: '' } : null);
     const persistTimeout = setTimeout(() => {
-      if (generation !== getCredentialGeneration()) return;
+      if (generation !== getCredentialGeneration()) {
+        return;
+      }
       void setStoredQueueSnapshot(
         {
           queue,
@@ -420,7 +455,9 @@ function reportQueueSnapshotRestored(
   lastCurrentChangeAt: number | null,
   lastCurrentChangeSource: 'snapshot' | 'savedAt',
 ): void {
-  if (queueSnapshotRestoreReported) return;
+  if (queueSnapshotRestoreReported) {
+    return;
+  }
   queueSnapshotRestoreReported = true;
   const lineState = {
     queue: snapshot.queue,
@@ -452,8 +489,11 @@ function countRepeatedClimbs(items: readonly ClimbQueueItem[]): number {
   const repeated = new Set<ClimbQueueItem>();
   for (const item of items) {
     const first = firstCopies.find((candidate) => isSameWallClimb(candidate.climb, item.climb));
-    if (first) repeated.add(first);
-    else firstCopies.push(item);
+    if (first) {
+      repeated.add(first);
+    } else {
+      firstCopies.push(item);
+    }
   }
   return repeated.size;
 }

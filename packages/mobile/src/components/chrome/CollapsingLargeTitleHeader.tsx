@@ -83,7 +83,7 @@ export function CollapsingLargeTitleHeader({
     [onHeightChange],
   );
 
-  if (nativeHeader)
+  if (nativeHeader) {
     return (
       <NativeRootHeader
         leftActions={leftActions}
@@ -99,6 +99,7 @@ export function CollapsingLargeTitleHeader({
         {children}
       </NativeRootHeader>
     );
+  }
 
   return (
     <View pointerEvents="box-none" style={styles.container}>

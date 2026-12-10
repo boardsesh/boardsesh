@@ -80,12 +80,18 @@ export function watchMoonBoardImportCompletion(queryClient: QueryClient): () => 
   // every observer) cost a Set lookup instead of a settings read.
   const decided = new Set<string>();
   return queryClient.getQueryCache().subscribe(({ query }) => {
-    if (query.queryKey.length !== 1 || query.queryKey[0] !== MOONBOARD_IMPORT_STATUS_QUERY_KEY[0]) return;
+    if (query.queryKey.length !== 1 || query.queryKey[0] !== MOONBOARD_IMPORT_STATUS_QUERY_KEY[0]) {
+      return;
+    }
     const requestId = completedMoonBoardImportRequestId(query.state.data as MoonBoardImportStatus | undefined);
-    if (requestId === null || decided.has(requestId)) return;
+    if (requestId === null || decided.has(requestId)) {
+      return;
+    }
     decided.add(requestId);
     const refreshed = readRefreshed();
-    if (refreshed.includes(requestId)) return;
+    if (refreshed.includes(requestId)) {
+      return;
+    }
     setSetting('moonboardImportRefreshedRequestIds', withMoonBoardImportRefreshed(refreshed, requestId));
     invalidateMoonBoardImportedData(queryClient);
   });

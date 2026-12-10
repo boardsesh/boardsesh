@@ -52,8 +52,12 @@ export type LocalQueueSnapshot = {
 
 export async function getStoredQueueSnapshot(owner?: UserStorageOwner | null): Promise<LocalQueueSnapshot | null> {
   const snapshot = await getPreference<LocalQueueSnapshot>(QUEUE_SNAPSHOT_KEY);
-  if (!snapshot) return null;
-  if (snapshot.ownerUserId && snapshot.ownerUserId !== owner?.userId) return null;
+  if (!snapshot) {
+    return null;
+  }
+  if (snapshot.ownerUserId && snapshot.ownerUserId !== owner?.userId) {
+    return null;
+  }
   // An unowned legacy queue keeps its references, never its copied content.
   return sanitizeQueueSnapshot(snapshot);
 }

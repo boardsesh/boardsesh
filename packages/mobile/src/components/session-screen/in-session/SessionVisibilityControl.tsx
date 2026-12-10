@@ -36,9 +36,15 @@ export const SessionVisibilityControl = memo(function SessionVisibilityControl({
     rosterResolved: selfUserId != null,
   });
 
-  if (!sessionId || isPublic === null) return null;
-  if (!isKnownSessionCreator({ startedOnThisDevice, ownerUserId, selfUserId })) return null;
+  if (!sessionId || isPublic === null) {
+    return null;
+  }
+  if (!isKnownSessionCreator({ startedOnThisDevice, ownerUserId, selfUserId })) {
+    return null;
+  }
 
-  if (privacySettings?.enabled) return <ResourcePrivacyControl kind="session" resourceId={sessionId} />;
+  if (privacySettings?.enabled) {
+    return <ResourcePrivacyControl kind="session" resourceId={sessionId} />;
+  }
   return <SessionVisibilityRow isPublic={isPublic} onChange={setIsPublic} />;
 });

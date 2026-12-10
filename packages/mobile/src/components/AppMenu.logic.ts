@@ -29,7 +29,9 @@ export const MAX_PALETTE_ROWS = 3;
  */
 export function paletteRowCount(actions: readonly AppMenuAction[]): number {
   let count = 0;
-  while (count < actions.length && count < MAX_PALETTE_ROWS && actions[count].palette === true) count += 1;
+  while (count < actions.length && count < MAX_PALETTE_ROWS && actions[count].palette === true) {
+    count += 1;
+  }
   return count >= 2 ? count : 0;
 }
 
@@ -91,6 +93,8 @@ export const isOverflowAnchor = (iconName: IconName): boolean => OVERFLOW_ANCHOR
 export type AndroidAnchorIcon = 'more_vert' | 'add';
 
 export const androidAnchorIcon = (iconName: IconName): AndroidAnchorIcon | null => {
-  if (isOverflowAnchor(iconName)) return 'more_vert';
+  if (isOverflowAnchor(iconName)) {
+    return 'more_vert';
+  }
   return iconName === 'plus' ? 'add' : null;
 };

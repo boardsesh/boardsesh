@@ -156,7 +156,9 @@ const SimilarClimbsPeekRequest = memo(function SimilarClimbsPeekRequest({
       ? t('mobile.similarClimbs.collapsedDownload')
       : null;
   useEffect(() => {
-    if (line !== null) onAnswer({ climbUuid, angle, line });
+    if (line !== null) {
+      onAnswer({ climbUuid, angle, line });
+    }
   }, [climbUuid, angle, line, onAnswer]);
   return null;
 });
@@ -339,19 +341,26 @@ export const DeferredSections = memo(function DeferredSections({
     // Logged-out visitors have no logbook, so "not tried yet" would be a lie —
     // show no subtitle at all. The section body carries the sign-in line instead
     // (LogbookSection's signed-out branch).
-    if (!isAuthenticated) return null;
+    if (!isAuthenticated) {
+      return null;
+    }
     const sends = Math.max(climb.userAscents ?? 0, angleTickCounts.sends);
     const attempts = Math.max(climb.userAttempts ?? 0, angleTickCounts.attempts);
     const sendsLabel = t('mobile.logbook.sendCount', { count: sends });
     const attemptsLabel = t('mobile.logbook.attemptCount', { count: attempts });
     let body: string;
-    if (sends > 0 && attempts > 0)
+    if (sends > 0 && attempts > 0) {
       body = t('mobile.logbook.summarySendsAndAttempts', { sends: sendsLabel, attempts: attemptsLabel });
-    else if (sends > 0) body = sendsLabel;
+    } else if (sends > 0) {
+      body = sendsLabel;
+    }
     // Attempts but no send yet — the "how often did I fight this" case, named as
     // unfinished business to invite the return.
-    else if (attempts > 0) body = t('mobile.logbook.summaryAttemptsNoSend', { attempts: attemptsLabel });
-    else body = t('mobile.logbook.summaryUntried');
+    else if (attempts > 0) {
+      body = t('mobile.logbook.summaryAttemptsNoSend', { attempts: attemptsLabel });
+    } else {
+      body = t('mobile.logbook.summaryUntried');
+    }
 
     const line = t('mobile.logbook.summaryAnglePrefix', { angle, body });
     // Followed climbers who sent it at this angle. The climber's own status
@@ -453,7 +462,9 @@ export const DeferredSections = memo(function DeferredSections({
   const renderSection = useCallback(
     (sectionId: BelowFoldSectionId) => {
       const isFirst = firstSectionId === sectionId;
-      if (!readyToRender && !isFirst) return null;
+      if (!readyToRender && !isFirst) {
+        return null;
+      }
       const onHeaderLayout = isFirst ? onFirstSectionHeaderLayout : undefined;
       const onToggle = isFirst ? onFirstSectionToggle : undefined;
       let section: ReactNode;

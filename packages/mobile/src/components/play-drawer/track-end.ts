@@ -89,7 +89,9 @@ export function resolveListWalkUpNextBadge(trackLabel: TrackLabelModel, upNextCo
  */
 export function truncateClimbName(name: string, maxLength = MAX_FIRST_UP_NEXT_NAME_LENGTH): string {
   const characters = Array.from(name.trim());
-  if (characters.length <= maxLength) return characters.join('');
+  if (characters.length <= maxLength) {
+    return characters.join('');
+  }
   return `${characters
     .slice(0, maxLength - 1)
     .join('')
@@ -153,18 +155,24 @@ export function resolveTrackEndCard({
   /** The queue's Now, by name: what a preview's action goes back to. */
   committedClimbName?: string | null;
 }): TrackEndCardModel | null {
-  if (!navigationState.atTrackEnd || moreToLoad) return null;
+  if (!navigationState.atTrackEnd || moreToLoad) {
+    return null;
+  }
   // Up next can run out at the list's end too (#6777): the card still names the list.
   const listName = trackLabelListName(trackLabel);
   const upNextCount = countUpNext(queue, committedQueueIndex, historyCount);
   const finished = { listName, upNextCount, firstUpNextName: null, backToName: null, action: null };
-  if (upNextCount <= 0) return { ...finished, upNextCount: 0 };
+  if (upNextCount <= 0) {
+    return { ...finished, upNextCount: 0 };
+  }
   // A preview's action goes back to Now, which is not Up next: it names Now
   // rather than promising the first of Up next.
   if (previewOverNow) {
     return { ...finished, backToName: cardClimbName(committedClimbName), action: { kind: 'backToCommitted' } };
   }
   const target = queueSuccessor ?? queue[upNextStartAt(queue, committedQueueIndex, historyCount)];
-  if (!target) return finished;
+  if (!target) {
+    return finished;
+  }
   return { ...finished, firstUpNextName: firstUpNextNameOf(target), action: { kind: 'nextInQueue', target } };
 }

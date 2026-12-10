@@ -106,7 +106,9 @@ export default function SmartPlaylistDetail() {
   const openTrackedRef = useRef(false);
   const knownType = preset?.type ?? null;
   useEffect(() => {
-    if (!knownType || openTrackedRef.current) return;
+    if (!knownType || openTrackedRef.current) {
+      return;
+    }
     openTrackedRef.current = true;
     track(SHARED_EVENTS.SmartPlaylistOpened, { type: knownType, source: parseSmartPlaylistOpenSource(source) });
   }, [knownType, source]);
@@ -254,11 +256,15 @@ function SmartPlaylistBody({
   // Only a filtering view carries it, so it also says "the rows on screen are filtered".
   const unfilteredCount = firstPage?.unfilteredCount ?? null;
   useEffect(() => {
-    if (totalCount !== undefined) setSheetMatchCount(totalCount);
+    if (totalCount !== undefined) {
+      setSheetMatchCount(totalCount);
+    }
   }, [totalCount]);
   // With no active board, the grade rail and tokens read the list's own board.
   const firstClimbBoardType = allClimbs[0]?.boardType ?? '';
-  if (!listBoardType && firstClimbBoardType) setListBoardType(firstClimbBoardType);
+  if (!listBoardType && firstClimbBoardType) {
+    setListBoardType(firstClimbBoardType);
+  }
 
   // Suggestion-refresh fetcher pages the smart playlist scoped to the active
   // board name so the play-drawer swipe walks the full computed list, under the
@@ -372,7 +378,9 @@ function SmartPlaylistBody({
   const { refetch: retryClimbs } = query;
   const queriedName = settledSelection?.name ?? '';
   const emptyMessage = useMemo(() => {
-    if (climbsFailed) return t('detail.errors.loadTitle');
+    if (climbsFailed) {
+      return t('detail.errors.loadTitle');
+    }
     switch (emptyKind) {
       case 'noName':
         return t('detail.view.empty.noName', { name: queriedName });
@@ -389,8 +397,12 @@ function SmartPlaylistBody({
     }
   }, [climbsFailed, emptyKind, queriedName, preset, t]);
   const emptyState = useMemo<PlaylistDetailEmptyState | undefined>(() => {
-    if (climbsFailed) return { icon: 'error', title: emptyMessage, supporting: t('detail.errors.loadDescription') };
-    if (emptyKind) return { icon: 'filter', title: emptyMessage };
+    if (climbsFailed) {
+      return { icon: 'error', title: emptyMessage, supporting: t('detail.errors.loadDescription') };
+    }
+    if (emptyKind) {
+      return { icon: 'filter', title: emptyMessage };
+    }
     if (preset?.type === 'CREATED_CLIMBS') {
       return {
         icon: 'boards',
@@ -410,8 +422,12 @@ function SmartPlaylistBody({
   }, [climbsFailed, emptyKind, emptyMessage, preset, t]);
   const emptyIcon = climbsFailed ? 'error' : emptyKind ? 'filter' : undefined;
   const emptyAction = useMemo(() => {
-    if (climbsFailed) return { label: t('detail.errors.tryAgain'), onPress: () => void retryClimbs() };
-    if (emptyKind) return { label: t('detail.view.clearFilters'), onPress: clearFilters };
+    if (climbsFailed) {
+      return { label: t('detail.errors.tryAgain'), onPress: () => void retryClimbs() };
+    }
+    if (emptyKind) {
+      return { label: t('detail.view.clearFilters'), onPress: clearFilters };
+    }
     return undefined;
   }, [climbsFailed, retryClimbs, emptyKind, clearFilters, t]);
 

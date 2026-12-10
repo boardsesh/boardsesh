@@ -42,7 +42,9 @@ vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ variant
 const { ADD_BOARD_MENU_KINDS, AddBoardMenu } = await import('../AddBoardMenu');
 
 function renderedMenu(): MenuProps {
-  if (!menu.last) throw new Error('AddBoardMenu drew no AppMenu');
+  if (!menu.last) {
+    throw new Error('AddBoardMenu drew no AppMenu');
+  }
   return menu.last;
 }
 

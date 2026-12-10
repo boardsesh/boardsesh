@@ -34,14 +34,16 @@ function AfterRecovery({ filtered = true }: { filtered?: boolean }) {
   const [hasRating, setHasRating] = useState(filtered);
   const [hasSetter, setHasSetter] = useState(filtered);
   const tokens: FilterToken[] = [];
-  if (hasRating)
+  if (hasRating) {
     tokens.push({ key: 'minRating', label: t('mobile.search.rating', { count: 4 }), clear: () => setHasRating(false) });
-  if (hasSetter)
+  }
+  if (hasSetter) {
     tokens.push({
       key: 'setter',
       label: t('mobile.search.setterName', { setter: 'Sam' }),
       clear: () => setHasSetter(false),
     });
+  }
   return (
     <SearchEmptyRecovery
       query="Moonage"

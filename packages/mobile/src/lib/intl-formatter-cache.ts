@@ -29,7 +29,9 @@ export function getCachedDateTimeFormat(
 ): Intl.DateTimeFormat {
   const key = cacheKey(locale, options);
   const cached = dateTimeFormatCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const formatter = new Intl.DateTimeFormat(locale, options);
   dateTimeFormatCache.set(key, formatter);
   return formatter;
@@ -42,7 +44,9 @@ export function getCachedNumberFormat(
 ): Intl.NumberFormat {
   const key = cacheKey(locale, options);
   const cached = numberFormatCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const formatter = new Intl.NumberFormat(locale, options);
   numberFormatCache.set(key, formatter);
   return formatter;

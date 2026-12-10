@@ -12,7 +12,9 @@ function listSourceFiles(directory: string): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const fullPath = join(directory, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === '__tests__' || entry.name === 'node_modules') continue;
+      if (entry.name === '__tests__' || entry.name === 'node_modules') {
+        continue;
+      }
       files.push(...listSourceFiles(fullPath));
     } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
       files.push(fullPath);
@@ -27,13 +29,20 @@ function customSnapPercents(source: string): string[] {
   const expressions: string[] = [];
   for (const match of content.matchAll(/\b(?:const|let|var)\s+([\w$]+)(?:\s*:[^=;]+)?\s*=\s*([\s\S]*?);/g)) {
     declarations.set(match[1], match[2]);
-    if (/snap.*point|detent/i.test(match[1])) expressions.push(match[2]);
+    if (/snap.*point|detent/i.test(match[1])) {
+      expressions.push(match[2]);
+    }
   }
-  for (const match of content.matchAll(/\bsnapPoints\s*=\s*\{([\s\S]*?)\}/g)) expressions.push(match[1]);
+  for (const match of content.matchAll(/\bsnapPoints\s*=\s*\{([\s\S]*?)\}/g)) {
+    expressions.push(match[1]);
+  }
   const points = new Set<string>();
   const read = (expression: string, seen: Set<string>) => {
-    for (const match of expression.matchAll(/['"](\d+(?:\.\d+)?%)['"]/g))
-      if (!STANDARD_PERCENTS.has(match[1])) points.add(match[1]);
+    for (const match of expression.matchAll(/['"](\d+(?:\.\d+)?%)['"]/g)) {
+      if (!STANDARD_PERCENTS.has(match[1])) {
+        points.add(match[1]);
+      }
+    }
     for (const match of expression.matchAll(/\b[\w$]+\b/g)) {
       const name = match[0];
       const initializer = declarations.get(name);
@@ -43,7 +52,9 @@ function customSnapPercents(source: string): string[] {
       }
     }
   };
-  for (const expression of expressions) read(expression, new Set());
+  for (const expression of expressions) {
+    read(expression, new Set());
+  }
   return [...points];
 }
 

@@ -20,7 +20,9 @@ export function RadioGroup<T extends string>({ options, value, onChange }: Radio
       value={value ?? ''}
       onValueChange={(next) => {
         const option = options.find((candidate) => candidate.value === next);
-        if (option) handleSelect(option);
+        if (option) {
+          handleSelect(option);
+        }
       }}
     >
       {options.map((option) => (

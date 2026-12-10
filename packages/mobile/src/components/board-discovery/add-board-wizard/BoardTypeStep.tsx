@@ -169,7 +169,9 @@ function ThumbnailOrNothing({ art, size }: { art: BoardTypeArt | null; size: num
     () => (art ? { boardType: art.boardType, layoutId: art.layoutId, sizeId: art.sizeId, setIds: art.setIds } : null),
     [art],
   );
-  if (!board) return <BoardThumbnail board={EMPTY_BOARD} size={size} />;
+  if (!board) {
+    return <BoardThumbnail board={EMPTY_BOARD} size={size} />;
+  }
   return <BoardThumbnail board={board} size={size} />;
 }
 

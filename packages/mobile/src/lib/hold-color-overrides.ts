@@ -119,31 +119,45 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function normalizeHexColor(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
+  if (typeof value !== 'string') {
+    return null;
+  }
   const trimmed = value.trim();
-  if (!HEX_COLOR_PATTERN.test(trimmed)) return null;
+  if (!HEX_COLOR_PATTERN.test(trimmed)) {
+    return null;
+  }
   const withoutHash = trimmed.replace('#', '').toLowerCase();
   return `#${withoutHash}`;
 }
 
 export function sanitizeHoldColorOverrides(rawOverrides: unknown): HoldColorOverrides {
-  if (!isRecord(rawOverrides)) return {};
+  if (!isRecord(rawOverrides)) {
+    return {};
+  }
 
   const nextOverrides: HoldColorOverrides = {};
   for (const [role, rawColor] of Object.entries(rawOverrides)) {
-    if (!isHoldColorOverrideRole(role)) continue;
+    if (!isHoldColorOverrideRole(role)) {
+      continue;
+    }
     const color = normalizeHexColor(rawColor);
-    if (color) nextOverrides[role] = color;
+    if (color) {
+      nextOverrides[role] = color;
+    }
   }
   return nextOverrides;
 }
 
 export function sanitizeHoldShapeOverrides(rawOverrides: unknown): HoldShapeOverrides {
-  if (!isRecord(rawOverrides)) return {};
+  if (!isRecord(rawOverrides)) {
+    return {};
+  }
 
   const nextOverrides: HoldShapeOverrides = {};
   for (const [role, rawShape] of Object.entries(rawOverrides)) {
-    if (!isHoldColorOverrideRole(role) || !isHoldMarkerShape(rawShape)) continue;
+    if (!isHoldColorOverrideRole(role) || !isHoldMarkerShape(rawShape)) {
+      continue;
+    }
     // A stored circle is kept: with Differentiate Without Color on, it is the
     // climber saying "circle" over the per-role default, and dropping it would
     // hand that role back to the system.
@@ -153,24 +167,32 @@ export function sanitizeHoldShapeOverrides(rawOverrides: unknown): HoldShapeOver
 }
 
 export function normalizeBrushThickness(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_HOLD_BRUSH_THICKNESS;
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_HOLD_BRUSH_THICKNESS;
+  }
   const clamped = Math.min(MAX_HOLD_BRUSH_THICKNESS, Math.max(MIN_HOLD_BRUSH_THICKNESS, value));
   return Math.round(clamped * 10) / 10;
 }
 
 export function normalizeHoldShapeSize(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_HOLD_SHAPE_SIZE;
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_HOLD_SHAPE_SIZE;
+  }
   const clamped = Math.min(MAX_HOLD_SHAPE_SIZE, Math.max(MIN_HOLD_SHAPE_SIZE, value));
   return Math.round(clamped * 10) / 10;
 }
 
 function getColorSource(rawOverrides: unknown): unknown {
-  if (!isRecord(rawOverrides)) return {};
+  if (!isRecord(rawOverrides)) {
+    return {};
+  }
   return isRecord(rawOverrides.colors) ? rawOverrides.colors : rawOverrides;
 }
 
 export function sanitizeHoldMarkerOverrides(rawOverrides: unknown): HoldMarkerOverrides {
-  if (!isRecord(rawOverrides)) return DEFAULT_HOLD_MARKER_OVERRIDES;
+  if (!isRecord(rawOverrides)) {
+    return DEFAULT_HOLD_MARKER_OVERRIDES;
+  }
 
   return {
     colors: sanitizeHoldColorOverrides(getColorSource(rawOverrides)),
@@ -184,7 +206,9 @@ export function buildHoldColorOverrideSignature(overrides: HoldColorOverrides): 
   const parts: string[] = [];
   for (const role of HOLD_COLOR_OVERRIDE_ROLES) {
     const color = normalizeHexColor(overrides[role]);
-    if (color) parts.push(`${role.toLowerCase()}-${color.slice(1)}`);
+    if (color) {
+      parts.push(`${role.toLowerCase()}-${color.slice(1)}`);
+    }
   }
   return parts.length > 0 ? parts.join('.') : DEFAULT_HOLD_COLOR_SIGNATURE;
 }
@@ -198,7 +222,9 @@ export function buildHoldRenderOverrideSignature(overrides: HoldMarkerOverrides)
     const shape = sanitizedOverrides.shapes[role];
     // A circle draws exactly what an absent shape draws, so it must not split
     // the render cache.
-    if (shape && shape !== DEFAULT_HOLD_MARKER_SHAPE) markerParts.push(`${role.toLowerCase()}-${shape}`);
+    if (shape && shape !== DEFAULT_HOLD_MARKER_SHAPE) {
+      markerParts.push(`${role.toLowerCase()}-${shape}`);
+    }
   }
 
   if (sanitizedOverrides.brushThickness !== DEFAULT_HOLD_BRUSH_THICKNESS) {
@@ -209,10 +235,14 @@ export function buildHoldRenderOverrideSignature(overrides: HoldMarkerOverrides)
     markerParts.push(`size-${sanitizedOverrides.shapeSize.toFixed(1)}`);
   }
 
-  if (markerParts.length === 0) return colorSignature;
+  if (markerParts.length === 0) {
+    return colorSignature;
+  }
 
   const parts: string[] = [];
-  if (colorSignature !== DEFAULT_HOLD_COLOR_SIGNATURE) parts.push(`colors-${colorSignature}`);
+  if (colorSignature !== DEFAULT_HOLD_COLOR_SIGNATURE) {
+    parts.push(`colors-${colorSignature}`);
+  }
   parts.push(...markerParts);
   return parts.length > 0 ? parts.join('.') : DEFAULT_HOLD_COLOR_SIGNATURE;
 }
@@ -248,7 +278,9 @@ export function resolveEffectiveHoldShapes(
   const resolved: HoldShapeOverrides = {};
   for (const role of HOLD_COLOR_OVERRIDE_ROLES) {
     const shape = storedShapes[role] ?? getDefaultHoldRoleShape(role, prefersRoleShapes);
-    if (shape !== DEFAULT_HOLD_MARKER_SHAPE) resolved[role] = shape;
+    if (shape !== DEFAULT_HOLD_MARKER_SHAPE) {
+      resolved[role] = shape;
+    }
   }
   return resolved;
 }
@@ -265,7 +297,9 @@ export function hasStoredHoldMarkerChoices(overrides: HoldMarkerOverrides): bool
  * answer is reused.
  */
 export function setSystemPrefersRoleShapes(enabled: boolean): void {
-  if (systemPrefersRoleShapes === enabled) return;
+  if (systemPrefersRoleShapes === enabled) {
+    return;
+  }
   systemPrefersRoleShapes = enabled;
   notify();
 }
@@ -273,8 +307,12 @@ export function setSystemPrefersRoleShapes(enabled: boolean): void {
 function compactHoldMarkerOverrides(overrides: HoldMarkerOverrides): Partial<HoldMarkerOverrides> {
   const sanitizedOverrides = sanitizeHoldMarkerOverrides(overrides);
   const storedOverrides: Partial<HoldMarkerOverrides> = {};
-  if (hasHoldColorOverrides(sanitizedOverrides.colors)) storedOverrides.colors = sanitizedOverrides.colors;
-  if (Object.keys(sanitizedOverrides.shapes).length > 0) storedOverrides.shapes = sanitizedOverrides.shapes;
+  if (hasHoldColorOverrides(sanitizedOverrides.colors)) {
+    storedOverrides.colors = sanitizedOverrides.colors;
+  }
+  if (Object.keys(sanitizedOverrides.shapes).length > 0) {
+    storedOverrides.shapes = sanitizedOverrides.shapes;
+  }
   if (sanitizedOverrides.brushThickness !== DEFAULT_HOLD_BRUSH_THICKNESS) {
     storedOverrides.brushThickness = sanitizedOverrides.brushThickness;
   }
@@ -298,7 +336,9 @@ function notify(): void {
     // key, so it has to change when the OS setting changes what is drawn.
     renderSignature: buildHoldRenderOverrideSignature({ ...currentMarkerOverrides, shapes: effectiveShapes }),
   };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export async function loadHoldColorOverrides(): Promise<HoldColorOverrides> {
@@ -307,9 +347,13 @@ export async function loadHoldColorOverrides(): Promise<HoldColorOverrides> {
 }
 
 export async function loadHoldMarkerOverrides(): Promise<HoldMarkerOverrides> {
-  if (hasLoaded) return currentMarkerOverrides;
+  if (hasLoaded) {
+    return currentMarkerOverrides;
+  }
   const storedOverrides = await getPreference<unknown>(STORAGE_KEY);
-  if (hasLoaded) return currentMarkerOverrides;
+  if (hasLoaded) {
+    return currentMarkerOverrides;
+  }
   currentMarkerOverrides = sanitizeHoldMarkerOverrides(storedOverrides);
   hasLoaded = true;
   notify();
@@ -317,7 +361,9 @@ export async function loadHoldMarkerOverrides(): Promise<HoldMarkerOverrides> {
 }
 
 export async function setHoldColorOverridesPreference(nextOverrides: HoldColorOverrides): Promise<void> {
-  if (!hasLoaded) await loadHoldMarkerOverrides();
+  if (!hasLoaded) {
+    await loadHoldMarkerOverrides();
+  }
   await setHoldMarkerOverridesPreference({
     ...currentMarkerOverrides,
     colors: sanitizeHoldColorOverrides(nextOverrides),
@@ -338,7 +384,9 @@ export async function setHoldMarkerOverridesPreference(nextOverrides: HoldMarker
 }
 
 export async function setHoldColorOverridePreference(role: HoldColorOverrideRole, color: string | null): Promise<void> {
-  if (!hasLoaded) await loadHoldMarkerOverrides();
+  if (!hasLoaded) {
+    await loadHoldMarkerOverrides();
+  }
   const nextColors: HoldColorOverrides = { ...currentMarkerOverrides.colors };
   const normalizedColor = normalizeHexColor(color);
   if (normalizedColor) {
@@ -353,7 +401,9 @@ export async function setHoldShapeOverridePreference(
   role: HoldColorOverrideRole,
   shape: HoldMarkerShape,
 ): Promise<void> {
-  if (!hasLoaded) await loadHoldMarkerOverrides();
+  if (!hasLoaded) {
+    await loadHoldMarkerOverrides();
+  }
   const nextShapes: HoldShapeOverrides = { ...currentMarkerOverrides.shapes };
   // Every selection is explicit, even when it matches today's OS default.
   nextShapes[role] = shape;
@@ -365,7 +415,9 @@ export async function setHoldRoleMarkerOverridePreference(
   color: string | null,
   shape?: HoldMarkerShape,
 ): Promise<void> {
-  if (!hasLoaded) await loadHoldMarkerOverrides();
+  if (!hasLoaded) {
+    await loadHoldMarkerOverrides();
+  }
 
   const nextColors: HoldColorOverrides = { ...currentMarkerOverrides.colors };
   const normalizedColor = normalizeHexColor(color);
@@ -377,7 +429,9 @@ export async function setHoldRoleMarkerOverridePreference(
 
   const nextShapes: HoldShapeOverrides = { ...currentMarkerOverrides.shapes };
   // An untouched picker omits shape so colour-only saves keep following the OS.
-  if (shape !== undefined) nextShapes[role] = shape;
+  if (shape !== undefined) {
+    nextShapes[role] = shape;
+  }
 
   await setHoldMarkerOverridesPreference({
     ...currentMarkerOverrides,
@@ -387,7 +441,9 @@ export async function setHoldRoleMarkerOverridePreference(
 }
 
 export async function setHoldBrushThicknessPreference(brushThickness: number): Promise<void> {
-  if (!hasLoaded) await loadHoldMarkerOverrides();
+  if (!hasLoaded) {
+    await loadHoldMarkerOverrides();
+  }
   await setHoldMarkerOverridesPreference({
     ...currentMarkerOverrides,
     brushThickness: normalizeBrushThickness(brushThickness),
@@ -395,7 +451,9 @@ export async function setHoldBrushThicknessPreference(brushThickness: number): P
 }
 
 export async function setHoldShapeSizePreference(shapeSize: number): Promise<void> {
-  if (!hasLoaded) await loadHoldMarkerOverrides();
+  if (!hasLoaded) {
+    await loadHoldMarkerOverrides();
+  }
   await setHoldMarkerOverridesPreference({
     ...currentMarkerOverrides,
     shapeSize: normalizeHoldShapeSize(shapeSize),
@@ -508,9 +566,13 @@ export function getDefaultHoldRoleColor(
   variant: 'display' | 'led' = 'display',
 ): string {
   const roleCode = STATE_TO_PRIMARY_CODE[boardName]?.[role];
-  if (roleCode === undefined) return FALLBACK_ROLE_COLOR;
+  if (roleCode === undefined) {
+    return FALLBACK_ROLE_COLOR;
+  }
   const roleInfo = HOLD_STATE_MAP[boardName]?.[roleCode];
-  if (!roleInfo) return FALLBACK_ROLE_COLOR;
+  if (!roleInfo) {
+    return FALLBACK_ROLE_COLOR;
+  }
   return variant === 'display' ? (roleInfo.displayColor ?? roleInfo.color) : roleInfo.color;
 }
 
@@ -567,7 +629,9 @@ export function getBluetoothColorOverrides(
 
 export function hexToRgb(hexColor: string): RgbColor | null {
   const normalizedColor = normalizeHexColor(hexColor);
-  if (!normalizedColor) return null;
+  if (!normalizedColor) {
+    return null;
+  }
   const hex = normalizedColor.slice(1);
   return {
     red: parseInt(hex.slice(0, 2), 16),
@@ -577,13 +641,17 @@ export function hexToRgb(hexColor: string): RgbColor | null {
 }
 
 export function rgbToHex({ red, green, blue }: RgbColor): string | null {
-  if (!isRgbChannel(red) || !isRgbChannel(green) || !isRgbChannel(blue)) return null;
+  if (!isRgbChannel(red) || !isRgbChannel(green) || !isRgbChannel(blue)) {
+    return null;
+  }
   const hex = [red, green, blue].map((channel) => channel.toString(16).padStart(2, '0')).join('');
   return `#${hex}`;
 }
 
 export function parseRgbChannel(value: string): number | null {
-  if (!/^\d{1,3}$/.test(value.trim())) return null;
+  if (!/^\d{1,3}$/.test(value.trim())) {
+    return null;
+  }
   const channel = Number(value);
   return isRgbChannel(channel) ? channel : null;
 }

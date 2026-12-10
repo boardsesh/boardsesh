@@ -156,7 +156,9 @@ const TouchBottomSheet = forwardRef<BottomSheetMethods, WebBottomSheetProps>(fun
   }, []);
   const handleChange = useCallback(
     (index: number) => {
-      if (index >= 0) markPresented();
+      if (index >= 0) {
+        markPresented();
+      }
       onChangeRef.current?.(index);
     },
     [markPresented],
@@ -164,7 +166,9 @@ const TouchBottomSheet = forwardRef<BottomSheetMethods, WebBottomSheetProps>(fun
   const handleClose = useCallback(() => {
     const transition = transitionSheetDismissal(dismissalStateRef.current, 'dismiss');
     dismissalStateRef.current = transition.state;
-    if (!transition.shouldNotify) return;
+    if (!transition.shouldNotify) {
+      return;
+    }
     onCloseRef.current?.();
     onDismissRef.current?.();
     onFullyDismissedRef.current?.();
@@ -174,7 +178,9 @@ const TouchBottomSheet = forwardRef<BottomSheetMethods, WebBottomSheetProps>(fun
     ref,
     () => ({
       snapToIndex: (index) => {
-        if (index >= 0) markPresented();
+        if (index >= 0) {
+          markPresented();
+        }
         innerRef.current?.snapToIndex(index);
       },
       snapToPosition: (position) => {
@@ -291,7 +297,9 @@ const TouchBottomSheetModal = forwardRef<
 
   const requestOpen = useCallback((action: PendingModalAction | null = null) => {
     const modal = innerRef.current;
-    if (!modal) return;
+    if (!modal) {
+      return;
+    }
 
     if (dismissalStateRef.current === 'dismissed') {
       dismissalStateRef.current = presentedDismissalState();
@@ -315,7 +323,9 @@ const TouchBottomSheetModal = forwardRef<
     if (index >= 0) {
       dismissalStateRef.current = presentedDismissalState();
     }
-    if (!duplicateClose) onChangeRef.current?.(index);
+    if (!duplicateClose) {
+      onChangeRef.current?.(index);
+    }
 
     const pendingAction = index >= 0 ? pendingActionRef.current : null;
     if (pendingAction && innerRef.current) {
@@ -329,7 +339,9 @@ const TouchBottomSheetModal = forwardRef<
     pendingActionRef.current = null;
     const transition = transitionSheetDismissal(dismissalStateRef.current, 'dismiss');
     dismissalStateRef.current = transition.state;
-    if (!transition.shouldNotify) return;
+    if (!transition.shouldNotify) {
+      return;
+    }
     // Gorhom web can dismiss without reporting index -1. The coordinator needs
     // that close edge before the terminal callback, or it keeps this sheet
     // marked as presented and ignores the next request to open it.
@@ -385,8 +397,11 @@ const TouchBottomSheetModal = forwardRef<
 type SurfaceAction = PendingModalAction | { type: 'present' };
 
 function runSurfaceAction(surface: BottomSheetMethods, action: SurfaceAction): void {
-  if (action.type === 'present') surface.present();
-  else runModalAction(surface, action);
+  if (action.type === 'present') {
+    surface.present();
+  } else {
+    runModalAction(surface, action);
+  }
 }
 
 /** The controller owns presentation identity; resizing only updates geometry. */
@@ -418,28 +433,46 @@ const AdaptiveBottomSheet = forwardRef<BottomSheetMethods, WebBottomSheetProps &
     const { capturePresentation, releasePresentation, preparePresentation, modeRef } = presentation;
 
     const closeDialog = useCallback(() => {
-      if (phaseRef.current !== 'dismissed') phaseRef.current = 'closing';
+      if (phaseRef.current !== 'dismissed') {
+        phaseRef.current = 'closing';
+      }
       dialogVisibleRef.current = false;
       setDialogVisible(false);
     }, []);
     const closeSurface = useCallback(() => {
       pendingTouchActionRef.current = null;
-      if (phaseRef.current !== 'dismissed') phaseRef.current = 'closing';
-      if (modeRef.current === 'dialog') closeDialog();
-      else touchRef.current?.close();
+      if (phaseRef.current !== 'dismissed') {
+        phaseRef.current = 'closing';
+      }
+      if (modeRef.current === 'dialog') {
+        closeDialog();
+      } else {
+        touchRef.current?.close();
+      }
     }, [closeDialog, modeRef]);
     const requestUserClose = useCallback(() => {
-      if (requestCloseRef.current) requestCloseRef.current();
-      else if (propsRef.current.enablePanDownToClose) closeSurface();
+      if (requestCloseRef.current) {
+        requestCloseRef.current();
+      } else if (propsRef.current.enablePanDownToClose) {
+        closeSurface();
+      }
     }, [closeSurface]);
     const requestOpen = useCallback(
       (action: SurfaceAction) => {
-        if (phaseRef.current === 'closing' && action.type !== 'present') return;
-        if (phaseRef.current === 'dismissed' && action.type !== 'present' && action.type !== 'index') return;
-        if (phaseRef.current === 'dismissed') phaseRef.current = 'opening';
+        if (phaseRef.current === 'closing' && action.type !== 'present') {
+          return;
+        }
+        if (phaseRef.current === 'dismissed' && action.type !== 'present' && action.type !== 'index') {
+          return;
+        }
+        if (phaseRef.current === 'dismissed') {
+          phaseRef.current = 'opening';
+        }
         const mode = capturePresentation();
         if (mode === 'dialog') {
-          if (!dialogVisibleRef.current) dialogNotifiedRef.current = false;
+          if (!dialogVisibleRef.current) {
+            dialogNotifiedRef.current = false;
+          }
           dialogDismissalRef.current = presentedDismissalState();
           dialogVisibleRef.current = true;
           setDialogVisible(true);
@@ -456,33 +489,48 @@ const AdaptiveBottomSheet = forwardRef<BottomSheetMethods, WebBottomSheetProps &
       [capturePresentation, modal],
     );
     useEffect(() => {
-      if (presentation.mode !== 'sheet' || !pendingTouchActionRef.current || !touchRef.current) return;
+      if (presentation.mode !== 'sheet' || !pendingTouchActionRef.current || !touchRef.current) {
+        return;
+      }
       const action = pendingTouchActionRef.current;
       pendingTouchActionRef.current = null;
       runSurfaceAction(touchRef.current, action);
     }, [presentation.mode, touchVisible]);
     const previousIndexRef = useRef(props.index);
     useEffect(() => {
-      if (modal) return;
+      if (modal) {
+        return;
+      }
       if (previousIndexRef.current !== props.index) {
         previousIndexRef.current = props.index;
-        if (props.index === -1) closeSurface();
-        else requestOpen({ type: 'index', index: props.index ?? 0 });
-      } else if (props.index !== -1) capturePresentation();
+        if (props.index === -1) {
+          closeSurface();
+        } else {
+          requestOpen({ type: 'index', index: props.index ?? 0 });
+        }
+      } else if (props.index !== -1) {
+        capturePresentation();
+      }
     }, [modal, props.index, capturePresentation, closeSurface, requestOpen]);
 
     const handleDialogShown = useCallback(() => {
-      if (!dialogVisibleRef.current || dialogNotifiedRef.current) return;
+      if (!dialogVisibleRef.current || dialogNotifiedRef.current) {
+        return;
+      }
       dialogNotifiedRef.current = true;
       phaseRef.current = 'open';
       propsRef.current.onChange?.(0);
     }, []);
     const handleDialogDismissed = useCallback(() => {
       // A stale animation completion cannot close a presentation that reopened.
-      if (dialogVisibleRef.current) return;
+      if (dialogVisibleRef.current) {
+        return;
+      }
       const transition = transitionSheetDismissal(dialogDismissalRef.current, 'dismiss');
       dialogDismissalRef.current = transition.state;
-      if (!transition.shouldNotify) return;
+      if (!transition.shouldNotify) {
+        return;
+      }
       dialogNotifiedRef.current = false;
       phaseRef.current = 'dismissed';
       releasePresentation();
@@ -509,12 +557,18 @@ const AdaptiveBottomSheet = forwardRef<BottomSheetMethods, WebBottomSheetProps &
       () => ({
         preparePresentation,
         snapToIndex: (index) => {
-          if (index >= 0) requestOpen({ type: 'index', index });
-          else {
+          if (index >= 0) {
+            requestOpen({ type: 'index', index });
+          } else {
             pendingTouchActionRef.current = null;
-            if (phaseRef.current !== 'dismissed') phaseRef.current = 'closing';
-            if (modeRef.current === 'dialog') closeDialog();
-            else touchRef.current?.snapToIndex(index);
+            if (phaseRef.current !== 'dismissed') {
+              phaseRef.current = 'closing';
+            }
+            if (modeRef.current === 'dialog') {
+              closeDialog();
+            } else {
+              touchRef.current?.snapToIndex(index);
+            }
           }
         },
         snapToPosition: (position) => requestOpen({ type: 'position', position }),
@@ -522,15 +576,25 @@ const AdaptiveBottomSheet = forwardRef<BottomSheetMethods, WebBottomSheetProps &
         collapse: () => requestOpen({ type: 'collapse' }),
         close: closeSurface,
         forceClose: () => {
-          if (phaseRef.current !== 'dismissed') phaseRef.current = 'closing';
-          if (modeRef.current === 'dialog') closeDialog();
-          else touchRef.current?.forceClose();
+          if (phaseRef.current !== 'dismissed') {
+            phaseRef.current = 'closing';
+          }
+          if (modeRef.current === 'dialog') {
+            closeDialog();
+          } else {
+            touchRef.current?.forceClose();
+          }
         },
         present: () => requestOpen({ type: 'present' }),
         dismiss: () => {
-          if (phaseRef.current !== 'dismissed') phaseRef.current = 'closing';
-          if (modeRef.current === 'dialog') closeDialog();
-          else touchRef.current?.dismiss();
+          if (phaseRef.current !== 'dismissed') {
+            phaseRef.current = 'closing';
+          }
+          if (modeRef.current === 'dialog') {
+            closeDialog();
+          } else {
+            touchRef.current?.dismiss();
+          }
         },
       }),
       [preparePresentation, closeSurface, requestOpen, modeRef, closeDialog],

@@ -38,7 +38,9 @@ export type LiveCardModel = {
 };
 
 function toPerson(user: LiveSession['host']): LiveCardPerson | null {
-  if (!user) return null;
+  if (!user) {
+    return null;
+  }
   return { userId: user.userId, displayName: user.displayName, avatarUrl: user.avatarUrl };
 }
 
@@ -79,24 +81,34 @@ export function orderLiveCards(previousOrder: readonly string[], cards: readonly
   const ordered: LiveCardModel[] = [];
   for (const sessionId of previousOrder) {
     const card = pending.get(sessionId);
-    if (!card) continue;
+    if (!card) {
+      continue;
+    }
     ordered.push(card);
     pending.delete(sessionId);
   }
   for (const card of cards) {
-    if (pending.has(card.sessionId)) ordered.push(card);
+    if (pending.has(card.sessionId)) {
+      ordered.push(card);
+    }
   }
   const own = ordered.filter((card) => card.viewerIsMember);
-  if (own.length === 0) return ordered;
+  if (own.length === 0) {
+    return ordered;
+  }
   return [...own, ...ordered.filter((card) => !card.viewerIsMember)];
 }
 
 /** "Priya Nair" → "Priya N."; a one-word name or handle stays as it is. */
 export function shortPersonName(displayName: string | null | undefined): string | null {
   const trimmed = displayName?.trim();
-  if (!trimmed) return null;
+  if (!trimmed) {
+    return null;
+  }
   const parts = trimmed.split(/\s+/);
-  if (parts.length < 2) return parts[0] ?? null;
+  if (parts.length < 2) {
+    return parts[0] ?? null;
+  }
   const last = parts[parts.length - 1] ?? '';
   return `${parts[0]} ${last.charAt(0).toUpperCase()}.`;
 }
@@ -131,9 +143,13 @@ export function describeLiveNames(card: LiveCardModel, viewerUserId: string | nu
 
   if (card.viewerIsMember) {
     const others = total - 1;
-    if (others <= 0) return { kind: 'justYou' };
+    if (others <= 0) {
+      return { kind: 'justYou' };
+    }
     const [onlyOther] = named;
-    if (others === 1 && onlyOther) return { kind: 'youAnd', name: onlyOther };
+    if (others === 1 && onlyOther) {
+      return { kind: 'youAnd', name: onlyOther };
+    }
     return { kind: 'you', others };
   }
 
@@ -141,7 +157,9 @@ export function describeLiveNames(card: LiveCardModel, viewerUserId: string | nu
   if (!first) {
     return { kind: 'one', name: shortPersonName(card.host?.displayName), others: Math.max(0, total - 1) };
   }
-  if (total === 2 && second) return { kind: 'two', first, second };
+  if (total === 2 && second) {
+    return { kind: 'two', first, second };
+  }
   return { kind: 'one', name: first, others: Math.max(0, total - 1) };
 }
 
@@ -155,7 +173,9 @@ export type LiveCardAction = 'join' | 'open' | 'invite';
 export function liveCardAction(
   card: Pick<LiveCardModel, 'viewerIsMember' | 'participantCount' | 'reasons'>,
 ): LiveCardAction {
-  if (card.viewerIsMember) return card.participantCount <= 1 ? 'invite' : 'open';
+  if (card.viewerIsMember) {
+    return card.participantCount <= 1 ? 'invite' : 'open';
+  }
   const onViewersBoard = card.reasons.includes('FOLLOWED_BOARD') || card.reasons.includes('SELECTED_BOARD');
   return onViewersBoard ? 'join' : 'open';
 }
@@ -251,11 +271,19 @@ export function planLiveRail({
   const findLeads = showFind && knowsNobody;
 
   const entries: RailEntry[] = [];
-  if (findLeads) entries.push({ kind: 'find', key: 'find' });
-  for (const card of cards) entries.push({ kind: 'session', key: card.sessionId, card });
+  if (findLeads) {
+    entries.push({ kind: 'find', key: 'find' });
+  }
+  for (const card of cards) {
+    entries.push({ kind: 'session', key: card.sessionId, card });
+  }
   const showsStartTile = showStart && !compactStart;
-  if (showsStartTile) entries.push({ kind: 'start', key: 'start' });
-  if (showFind && !findLeads) entries.push({ kind: 'find', key: 'find' });
+  if (showsStartTile) {
+    entries.push({ kind: 'start', key: 'start' });
+  }
+  if (showFind && !findLeads) {
+    entries.push({ kind: 'find', key: 'find' });
+  }
 
   return { entries, compactStart, showsStartTile, pending: false };
 }

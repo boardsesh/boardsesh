@@ -15,7 +15,9 @@ export type { SprayWallBackground };
  * before generated looks existed.
  */
 export function sprayWallBackgroundOf(renderSettings: unknown): SprayWallBackground {
-  if (renderSettings == null || typeof renderSettings !== 'object') return 'photo';
+  if (renderSettings == null || typeof renderSettings !== 'object') {
+    return 'photo';
+  }
   const background = (renderSettings as { background?: unknown }).background;
   return (SPRAY_WALL_BACKGROUNDS as readonly unknown[]).includes(background)
     ? (background as SprayWallBackground)
@@ -24,7 +26,11 @@ export function sprayWallBackgroundOf(renderSettings: unknown): SprayWallBackgro
 
 /** The cached file a background is drawn from, or `null` for the raw photo. */
 export function artVariantForBackground(background: SprayWallBackground | undefined): SprayArtVariant | null {
-  if (background === 'wall-crop') return 'crop';
-  if (background === 'hold-cutouts') return 'cutout';
+  if (background === 'wall-crop') {
+    return 'crop';
+  }
+  if (background === 'hold-cutouts') {
+    return 'cutout';
+  }
   return null;
 }

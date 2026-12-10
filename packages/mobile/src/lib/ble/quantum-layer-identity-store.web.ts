@@ -13,7 +13,9 @@ export async function getOrCreateQuantumSoloPlayer(
 }
 
 export async function getQuantumSessionPlayer(scope: QuantumSessionPlayerScope): Promise<QuantumLocalPlayer | null> {
-  if (sessionPlayer?.sessionId !== scope.sessionId || sessionPlayer.accountId !== scope.accountId) return null;
+  if (sessionPlayer?.sessionId !== scope.sessionId || sessionPlayer.accountId !== scope.accountId) {
+    return null;
+  }
   return { controllerUserUuid: sessionPlayer.controllerUserUuid };
 }
 
@@ -23,7 +25,8 @@ export async function rememberStartedQuantumSessionPlayer(
   isCurrent: () => boolean,
   generateUuid: () => string = randomUUID,
 ): Promise<void> {
-  if (!isCurrent() || (sessionPlayer?.sessionId === scope.sessionId && sessionPlayer.accountId === scope.accountId))
+  if (!isCurrent() || (sessionPlayer?.sessionId === scope.sessionId && sessionPlayer.accountId === scope.accountId)) {
     return;
+  }
   sessionPlayer = { ...scope, controllerUserUuid: generateUuid() };
 }

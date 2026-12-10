@@ -63,7 +63,9 @@ function reply(applied = true): SetSessionRestCadencePayload {
 
 async function flush() {
   // Let the publisher's queued sends and their replies settle.
-  for (let round = 0; round < 10; round++) await Promise.resolve();
+  for (let round = 0; round < 10; round++) {
+    await Promise.resolve();
+  }
 }
 
 beforeEach(() => {
@@ -83,7 +85,9 @@ beforeEach(() => {
     sessionId: SESSION,
     send: (input) => {
       sent.push(input);
-      if (autoReply) return Promise.resolve(reply());
+      if (autoReply) {
+        return Promise.resolve(reply());
+      }
       return new Promise((resolve, reject) => pendingReplies.push({ resolve, reject }));
     },
     getOwnParticipantId: () => ME,
@@ -1412,8 +1416,11 @@ describe('local controls supersede an unseen tick acceptance', () => {
     const tickAcceptanceId = sent.at(-1)?.tickAcceptanceId;
     expect(tickAcceptanceId).toBeTruthy();
     currentNowMs += 5_000;
-    if (control === 'pause') pauseRestTimer(currentNowMs);
-    else resetRestTimer(currentNowMs);
+    if (control === 'pause') {
+      pauseRestTimer(currentNowMs);
+    } else {
+      resetRestTimer(currentNowMs);
+    }
     const intendedAnchor = getRestTimerState().anchorMs;
     const lateReply: SetSessionRestCadencePayload = {
       applied: true,
@@ -1446,7 +1453,9 @@ describe('local controls supersede an unseen tick acceptance', () => {
         ownParticipantId: ME,
         receivedAtMs: currentNowMs,
       });
-    if (order === 'subscription-first') receive();
+    if (order === 'subscription-first') {
+      receive();
+    }
     pendingReplies.shift()?.resolve(lateReply);
     await flush();
     expect(getRestTimerState().qualifyingTickAcceptedAtMs ?? null).toBeNull();

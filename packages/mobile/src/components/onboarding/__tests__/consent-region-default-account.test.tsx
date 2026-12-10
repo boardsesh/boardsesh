@@ -97,10 +97,14 @@ beforeEach(() => {
       network.accountReads += 1;
       // A read loop would never yield to the test. Past 20 reads, stop answering,
       // which ends the loop, so the count below reports it.
-      if (network.accountReads > 20) return new Promise<never>(() => {});
+      if (network.accountReads > 20) {
+        return new Promise<never>(() => {});
+      }
       return { myAnalyticsConsent: null };
     }
-    if (document === SET_ANALYTICS_CONSENT) network.writes += 1;
+    if (document === SET_ANALYTICS_CONSENT) {
+      network.writes += 1;
+    }
     throw new Error('unexpected operation');
   });
 });

@@ -38,13 +38,17 @@ class BrowserSocket extends EventTarget {
   send(contents: string) {
     const message = JSON.parse(contents) as Record<string, unknown>;
     this.sent.push(message);
-    if (message.type === 'connection_init') queueMicrotask(() => this.receive({ type: 'connection_ack' }));
+    if (message.type === 'connection_init') {
+      queueMicrotask(() => this.receive({ type: 'connection_ack' }));
+    }
   }
   receive(message: Record<string, unknown>) {
     this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(message) }));
   }
   close(code = 1000, reason = '') {
-    if (this.readyState === BrowserSocket.CLOSED) return;
+    if (this.readyState === BrowserSocket.CLOSED) {
+      return;
+    }
     this.readyState = BrowserSocket.CLOSED;
     this.onclose?.(new CloseEvent('close', { code, reason, wasClean: true }));
   }
@@ -75,15 +79,19 @@ beforeAll(async () => {
       response.end(JSON.stringify(body));
     };
     request.resume();
-    if (site.unavailable) return send(503, { error: 'unavailable' });
+    if (site.unavailable) {
+      return send(503, { error: 'unavailable' });
+    }
     const { cookie } = site;
-    if (request.url === '/api/auth/session')
+    if (request.url === '/api/auth/session') {
       return send(200, cookie ? { user: { id: cookie.userId }, authSessionId: cookie.authSessionId } : {});
-    if (request.url === '/api/internal/ws-auth')
+    }
+    if (request.url === '/api/internal/ws-auth') {
       return send(
         200,
         cookie ? { authenticated: true, token: tokenFor(cookie), ...cookie } : { authenticated: false, token: null },
       );
+    }
     send(404, {});
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -112,8 +120,14 @@ beforeEach(async () => {
 afterEach(async () => {
   facade.disposeWsClient();
   await store.clearTokens();
-  for (const socket of BrowserSocket.instances) if (socket.readyState === BrowserSocket.CONNECTING) socket.open();
-  for (let turn = 0; turn < 40; turn++) await Promise.resolve();
+  for (const socket of BrowserSocket.instances) {
+    if (socket.readyState === BrowserSocket.CONNECTING) {
+      socket.open();
+    }
+  }
+  for (let turn = 0; turn < 40; turn++) {
+    await Promise.resolve();
+  }
   lifecycle.__resetWsClientLifecycleForTests();
   BrowserSocket.instances = [];
   vi.unstubAllGlobals();
@@ -200,7 +214,9 @@ describe('Expo web WebSocket on a real browser session', () => {
     const old = facade.getWsClient();
     const replacements: (typeof old)[] = [];
     const unsubscribe = lifecycle.subscribeWsClientDisposed((disposed) => {
-      if (disposed === old) replacements.push(facade.getWsClient());
+      if (disposed === old) {
+        replacements.push(facade.getWsClient());
+      }
     });
     facade.disposeWsClient();
     expect(replacements).toHaveLength(1);

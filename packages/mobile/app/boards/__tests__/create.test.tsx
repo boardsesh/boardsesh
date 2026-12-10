@@ -1008,7 +1008,9 @@ describe('CreateBoard existing-wall recheck (#8151)', () => {
       ]),
     );
     fetchBoardByUuidMock.mockImplementation(async (uuid: string) => {
-      if (uuid === 'lost-wall') throw new Error('offline');
+      if (uuid === 'lost-wall') {
+        throw new Error('offline');
+      }
       return gymWall;
     });
     render(createElement(CreateBoard));
@@ -1406,7 +1408,9 @@ describe('CreateBoard from the gym-first flow (#8151)', () => {
 describe("CreateBoard as the add-a-board wizard's Set up", () => {
   function form(container: HTMLElement) {
     const element = container.querySelector('[data-testid="board-form"]');
-    if (!element) throw new Error('no form');
+    if (!element) {
+      throw new Error('no form');
+    }
     return element;
   }
 

@@ -16,7 +16,9 @@ const SWIFT_PATH = resolve(here, '../../../../targets/BoardseshWidgets/ClimbSess
 function parseSwiftGradeTable(): Record<string, string> {
   const source = readFileSync(SWIFT_PATH, 'utf8');
   const block = source.match(/static let table: \[String: String\] = \[([\s\S]*?)\]/);
-  if (!block) throw new Error('GradeColors.table literal not found in ClimbSessionLiveActivity.swift');
+  if (!block) {
+    throw new Error('GradeColors.table literal not found in ClimbSessionLiveActivity.swift');
+  }
   const table: Record<string, string> = {};
   for (const entry of block[1].matchAll(/"(V\d+)"\s*:\s*"(#[0-9A-Fa-f]{6})"/g)) {
     table[entry[1]] = entry[2].toUpperCase();

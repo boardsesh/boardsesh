@@ -116,7 +116,9 @@ vi.mock('react-native', () => {
         return { ...mergedStyle, ...flattenStyle(styleEntry) };
       }, {});
     }
-    if (style && typeof style === 'object') return style as Record<string, unknown>;
+    if (style && typeof style === 'object') {
+      return style as Record<string, unknown>;
+    }
     return {};
   };
   const renderList = ({ data, renderItem, ListHeaderComponent, ListEmptyComponent, keyExtractor }: ListMockProps) =>

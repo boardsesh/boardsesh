@@ -2,7 +2,9 @@ import { ContentRenderObserverProvider } from '../../../../src/components/Conten
 // @vitest-environment jsdom
 vi.mock('../../../../src/lib/schedule-idle-task', () => ({
   scheduleIdleTask: (callback: () => void) => {
-    if (!mocks.holdInteractions) callback();
+    if (!mocks.holdInteractions) {
+      callback();
+    }
     return { cancel: () => undefined };
   },
 }));
@@ -254,7 +256,9 @@ vi.mock('react-native', () => ({
   }) => {
     // The list's frame: the one absolutely placed box that reports its layout.
     const flat = Object.assign({}, ...[style].flat(10).filter(Boolean)) as { position?: string };
-    if (onLayout && flat.position === 'absolute') mocks.listClipLayout = onLayout;
+    if (onLayout && flat.position === 'absolute') {
+      mocks.listClipLayout = onLayout;
+    }
     return createElement('div', testID ? { 'data-testid': testID } : null, children);
   },
   StyleSheet: {
@@ -432,9 +436,15 @@ vi.mock('expo-crypto', () => ({ randomUUID: () => 'queue-item-1' }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { board?: string; angle?: number; filter?: string; filters?: string }) => {
-      if (key === 'mobile.emptyState.recovery.scope') return `${options?.board} · ${options?.angle}°`;
-      if (key === 'mobile.emptyState.recovery.filters') return `Active filters: ${options?.filters}`;
-      if (key === 'mobile.search.removeFilterAria') return `Remove ${options?.filter}`;
+      if (key === 'mobile.emptyState.recovery.scope') {
+        return `${options?.board} · ${options?.angle}°`;
+      }
+      if (key === 'mobile.emptyState.recovery.filters') {
+        return `Active filters: ${options?.filters}`;
+      }
+      if (key === 'mobile.search.removeFilterAria') {
+        return `Remove ${options?.filter}`;
+      }
       return key;
     },
   }),
@@ -810,7 +820,9 @@ vi.mock('../../../../src/settings', async () => {
     useSetting: (key: string) => {
       // Read through a store, like the real hook, so a write re-renders the screen.
       const gradeRowShown = useSyncExternalStore(subscribeGradeRow, () => mocks.gradeRow.shown);
-      if (key === 'gradeRowShown') return [gradeRowShown, mocks.gradeRow.set];
+      if (key === 'gradeRowShown') {
+        return [gradeRowShown, mocks.gradeRow.set];
+      }
       return key === 'alwaysDrive' ? [mocks.alwaysDrive, vi.fn()] : [false, vi.fn()];
     },
     setSetting: mocks.setSetting,
@@ -828,7 +840,9 @@ vi.mock('../../../../src/hooks/use-climb-list-layout', async () => {
       useSyncExternalStore(subscribeListLayout, () => mocks.listLayout.preference),
       (preference: 'one' | 'two') => {
         mocks.listLayout.preference = preference;
-        for (const listener of mocks.listLayout.listeners) listener();
+        for (const listener of mocks.listLayout.listeners) {
+          listener();
+        }
       },
     ],
   };
@@ -1060,29 +1074,45 @@ beforeEach(() => {
   mocks.isAuthenticated = true;
   mocks.setName.mockReset();
   mocks.setName.mockImplementation((name: string) => {
-    if (!mocks.statefulSearch) return;
+    if (!mocks.statefulSearch) {
+      return;
+    }
     mocks.searchState = { ...mocks.searchState, name };
-    for (const listener of mocks.searchListeners) listener();
+    for (const listener of mocks.searchListeners) {
+      listener();
+    }
   });
   mocks.replaceSearch.mockReset();
   mocks.replaceSearch.mockImplementation(
     (filters: ClimbFilters, name: string, boardFilters: ClimbBoardFilterState = {}) => {
-      if (!mocks.statefulSearch) return;
+      if (!mocks.statefulSearch) {
+        return;
+      }
       mocks.searchState = { filters, boardFilters, name };
-      for (const listener of mocks.searchListeners) listener();
+      for (const listener of mocks.searchListeners) {
+        listener();
+      }
     },
   );
   mocks.patchFilters.mockReset();
   mocks.patchFilters.mockImplementation((patch: Partial<ClimbFilters>) => {
-    if (!mocks.statefulSearch) return;
+    if (!mocks.statefulSearch) {
+      return;
+    }
     mocks.searchState = { ...mocks.searchState, filters: { ...mocks.searchState.filters, ...patch } };
-    for (const listener of mocks.searchListeners) listener();
+    for (const listener of mocks.searchListeners) {
+      listener();
+    }
   });
   mocks.patchBoardFilters.mockReset();
   mocks.patchBoardFilters.mockImplementation((patch: Partial<ClimbBoardFilterState>) => {
-    if (!mocks.statefulSearch) return;
+    if (!mocks.statefulSearch) {
+      return;
+    }
     mocks.searchState = { ...mocks.searchState, boardFilters: { ...mocks.searchState.boardFilters, ...patch } };
-    for (const listener of mocks.searchListeners) listener();
+    for (const listener of mocks.searchListeners) {
+      listener();
+    }
   });
   mocks.isOffline = false;
   mocks.offlineSearchSupported = true;
@@ -1126,7 +1156,9 @@ beforeEach(() => {
   mocks.gradeRow.set.mockReset();
   mocks.gradeRow.set.mockImplementation((shown: boolean) => {
     mocks.gradeRow.shown = shown;
-    for (const listener of mocks.gradeRow.listeners) listener();
+    for (const listener of mocks.gradeRow.listeners) {
+      listener();
+    }
   });
   mocks.listLayout.preference = 'two';
   mocks.listLayout.listeners.clear();
@@ -1215,7 +1247,9 @@ describe('ClimbList columns follow the list width', () => {
   const chooseColumns = (preference: 'one' | 'two') =>
     act(() => {
       mocks.listLayout.preference = preference;
-      for (const listener of mocks.listLayout.listeners) listener();
+      for (const listener of mocks.listLayout.listeners) {
+        listener();
+      }
     });
 
   // #7065: Settings → Climb list → Columns changed the count without a width
@@ -1358,7 +1392,9 @@ describe('ClimbList with Climbs as the bar search tab', () => {
     const { findByText, queryByTestId } = render(<ClimbList />);
     await findByText('Moonage');
     const ref = searchBarOptions()?.ref as { current: unknown } | undefined;
-    if (!ref) throw new Error('Expected the tab bar search field');
+    if (!ref) {
+      throw new Error('Expected the tab bar search field');
+    }
     const focus = vi.fn();
     ref.current = { focus, blur: vi.fn(), setText: vi.fn(), clearText: vi.fn() };
 
@@ -1542,7 +1578,9 @@ describe('ClimbList rows scrolling under the pinned filter chips', () => {
     const { store } = await renderUnderFloatingChips();
     const rendersWired = mocks.chromeRenders;
 
-    for (const offsetY of [-100, -40, 300, 900, -100, 600]) scrollListTo(offsetY);
+    for (const offsetY of [-100, -40, 300, 900, -100, 600]) {
+      scrollListTo(offsetY);
+    }
 
     expect(store.isScrolledUnder()).toBe(true);
     expect(mocks.chromeRenders).toBe(rendersWired);
@@ -2230,8 +2268,11 @@ describe('ClimbList presentation injection boundary', () => {
       expect(mocks.activateClimb).not.toHaveBeenCalled();
       expect(mocks.setGrade).not.toHaveBeenCalled();
     } finally {
-      if (prior === undefined) delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
-      else process.env.EXPO_PUBLIC_SCREENSHOT_MODE = prior;
+      if (prior === undefined) {
+        delete process.env.EXPO_PUBLIC_SCREENSHOT_MODE;
+      } else {
+        process.env.EXPO_PUBLIC_SCREENSHOT_MODE = prior;
+      }
     }
   });
 });
@@ -2381,7 +2422,9 @@ describe('ClimbList with the climber’s row switches', () => {
     { label: 'text-only rows (58pt)', off: ['thumbnail'], rows: 20 },
     { label: 'name-only rows (44pt)', off: ['thumbnail', 'sends', 'rating', 'setter'], rows: 26 },
   ] as const)('draws $rows placeholder rows to cover the same height in $label', ({ off, rows }) => {
-    for (const fieldId of off) setClimbRowField(fieldId, false);
+    for (const fieldId of off) {
+      setClimbRowField(fieldId, false);
+    }
     loadingFirstPage();
 
     expect(skeletonRows(render(<ClimbList />).container)).toHaveLength(rows);
@@ -2529,7 +2572,9 @@ describe('ClimbList with the Recent chip unpinned', () => {
     timestamp: 1,
   };
   const chipRowProps = (): FilterChipRowProps => {
-    if (!mocks.chipRowProps) throw new Error('the filter chip row was not drawn');
+    if (!mocks.chipRowProps) {
+      throw new Error('the filter chip row was not drawn');
+    }
     return mocks.chipRowProps;
   };
   const recentPinned = () => chipRowProps().pinnedChips.includes('recent');
@@ -2911,7 +2956,9 @@ describe('ClimbList grade filter analytics', () => {
     act(() => mocks.changeGrade?.({ minGradeId: 10, maxGradeId: 14 }, { gesture: 'hold' }));
     act(() => mocks.changeGrade?.({ minGradeId: undefined, maxGradeId: undefined }, { gesture: 'clear' }));
 
-    for (const payload of gradeChanges()) expect(payload).not.toHaveProperty('withinRangeWindow');
+    for (const payload of gradeChanges()) {
+      expect(payload).not.toHaveProperty('withinRangeWindow');
+    }
   });
 
   it('sends no free text and no identifier', () => {
@@ -2981,7 +3028,9 @@ describe('ClimbList scroll reset on a new search', () => {
 describe('ClimbList row keys across a new search', () => {
   const GRADED_SEARCH = { filters: { minGrade: 28, maxGrade: 28 }, boardFilters: {}, name: '' };
   const rowKey = (climb: Climb) => {
-    if (!mocks.listKeyExtractor) throw new Error('Expected the list to be rendered');
+    if (!mocks.listKeyExtractor) {
+      throw new Error('Expected the list to be rendered');
+    }
     return mocks.listKeyExtractor(climb);
   };
   const climbsBefore = () => [mocks.climb, mocks.secondClimb];
@@ -3032,7 +3081,9 @@ describe('ClimbList live filter session integration', () => {
   const selectedFilters: ClimbFilters = { sortBy: 'ascents', sortOrder: 'desc', status: 'any', minGrade: 14 };
   const selectedBoardFilters: ClimbBoardFilterState = { onlyBenchmarks: true };
   const latestSheet = () => {
-    if (!mocks.filterSheetProps) throw new Error('Expected an open filter sheet');
+    if (!mocks.filterSheetProps) {
+      throw new Error('Expected an open filter sheet');
+    }
     return mocks.filterSheetProps;
   };
   const openSheet = async () => {
@@ -3055,7 +3106,9 @@ describe('ClimbList live filter session integration', () => {
     await view.findByText('Moonage');
     const field = mocks.stackOptions.findLast((options) => options.headerSearchBarOptions)?.headerSearchBarOptions;
     const ref = field?.ref as { current: unknown } | undefined;
-    if (!ref) throw new Error('Expected the tab bar search field');
+    if (!ref) {
+      throw new Error('Expected the tab bar search field');
+    }
     ref.current = fieldCommands;
     vi.useFakeTimers();
 
@@ -3093,7 +3146,9 @@ describe('ClimbList live filter session integration', () => {
       const pendingRestore = new Promise<LastSearch>((resolve) => {
         resolveRestore = resolve;
       });
-      if (arrival === 'board arrival') mocks.getLastSearch.mockReturnValueOnce(pendingRestore);
+      if (arrival === 'board arrival') {
+        mocks.getLastSearch.mockReturnValueOnce(pendingRestore);
+      }
       const view = render(<ClimbList />);
       let previousBoardOpen: (() => void) | undefined;
       if (arrival === 'sign-out') {
@@ -3263,8 +3318,11 @@ describe('ClimbList live filter session integration', () => {
         boardKey: 'kilter|1|10|1',
         updatedAt: 1,
       });
-      if (scopeChange === 'signed out') mocks.isAuthenticated = false;
-      else mocks.activeBoard = { boardType: 'tension', layoutId: 10, sizeId: 7, setIds: '4', angle: 35 };
+      if (scopeChange === 'signed out') {
+        mocks.isAuthenticated = false;
+      } else {
+        mocks.activeBoard = { boardType: 'tension', layoutId: 10, sizeId: 7, setIds: '4', angle: 35 };
+      }
       await act(async () => view.rerender(<ClimbList />));
       expect(view.queryByTestId('filter-sheet')).toBeNull();
       expect(mocks.searchState.name).toBe(nameAfterChange);

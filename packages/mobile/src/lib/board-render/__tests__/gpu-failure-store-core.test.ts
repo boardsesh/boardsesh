@@ -138,7 +138,9 @@ describe('GPU failure store', () => {
     const writes: GpuFailureRecord[] = [];
     const write = vi.fn(async (record: GpuFailureRecord) => {
       writes.push(record);
-      if (writes.length === 1) await firstWrite.promise;
+      if (writes.length === 1) {
+        await firstWrite.promise;
+      }
     });
     const store = createGpuFailureStore({ binaryIdentity, read: async () => null, write });
     await store.hydrate();
@@ -159,7 +161,9 @@ describe('GPU failure store', () => {
       binaryIdentity,
       read: async () => null,
       write: async () => {
-        if (++writes === 1) store.record(configHash(2));
+        if (++writes === 1) {
+          store.record(configHash(2));
+        }
       },
     });
     store.record(configHash(1));
@@ -171,7 +175,9 @@ describe('GPU failure store', () => {
   it('keeps at most 64 entries and evicts the oldest failure first', async () => {
     const write = vi.fn(async (_record: GpuFailureRecord) => {});
     const store = createGpuFailureStore({ binaryIdentity, read: async () => null, write });
-    for (let index = 0; index < 70; index++) store.record(configHash(index));
+    for (let index = 0; index < 70; index++) {
+      store.record(configHash(index));
+    }
     await store.flush();
     expect([...store.getSnapshot().keys]).toEqual(Array.from({ length: 64 }, (_, index) => configHash(index + 6)));
     expect(write).toHaveBeenLastCalledWith(persisted(Array.from({ length: 64 }, (_, index) => configHash(index + 6))));
@@ -279,8 +285,9 @@ describe('GPU failure store', () => {
       'F'.repeat(64),
       'f'.repeat(65),
       'x'.repeat(1_000_000),
-    ])
+    ]) {
       store.record(raw);
+    }
     expect(store.getSnapshot().keys.size).toBe(0);
     expect(read).not.toHaveBeenCalled();
     store.record(configHash(1));

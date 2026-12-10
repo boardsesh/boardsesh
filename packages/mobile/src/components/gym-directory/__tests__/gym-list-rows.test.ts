@@ -100,7 +100,9 @@ describe('buildGymListRows', () => {
     });
     const gymRow = rows.find((row) => row.kind === 'gym');
     expect(gymRow?.kind).toBe('gym');
-    if (gymRow?.kind !== 'gym') throw new Error('expected gym row');
+    if (gymRow?.kind !== 'gym') {
+      throw new Error('expected gym row');
+    }
     expect(gymRow.expanded).toBe(true);
     expect(gymRow.selected).toBe(true);
     expect(gymRow.boards).toEqual(boards);

@@ -28,7 +28,9 @@ export function useUserPublicPlaylists(
     queryKey: [USER_PUBLIC_PLAYLISTS_QUERY_KEY, userId, pageSize],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      if (!userId) throw new Error('Cannot load public playlists without a user id.');
+      if (!userId) {
+        throw new Error('Cannot load public playlists without a user id.');
+      }
       const variables: GetUserPublicPlaylistsQueryVariables = {
         input: { userId, page: Number(pageParam), pageSize },
       };

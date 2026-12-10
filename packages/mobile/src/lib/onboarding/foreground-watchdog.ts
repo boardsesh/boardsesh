@@ -35,14 +35,18 @@ export function startForegroundWatchdog({
   let finished = false;
 
   const pause = () => {
-    if (timer === null) return;
+    if (timer === null) {
+      return;
+    }
     clearTimeout(timer);
     timer = null;
     remainingMs = Math.max(0, remainingMs - (now() - resumedAt));
   };
 
   const resume = () => {
-    if (finished || timer !== null) return;
+    if (finished || timer !== null) {
+      return;
+    }
     resumedAt = now();
     timer = setTimeout(() => {
       timer = null;
@@ -53,13 +57,20 @@ export function startForegroundWatchdog({
   };
 
   const subscription = appState.addEventListener('change', (nextState) => {
-    if (nextState === 'active') resume();
-    else pause();
+    if (nextState === 'active') {
+      resume();
+    } else {
+      pause();
+    }
   });
-  if (appState.currentState === 'active') resume();
+  if (appState.currentState === 'active') {
+    resume();
+  }
 
   return () => {
-    if (finished) return;
+    if (finished) {
+      return;
+    }
     finished = true;
     pause();
     subscription.remove();

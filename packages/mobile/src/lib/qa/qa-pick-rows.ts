@@ -106,7 +106,9 @@ export function buildQaPickRows({ branches, previews, refusedPrNumber }: BuildQa
   // of the rows built above.
   const branchedPrNumbers = new Set(branches.map((branch) => branch.prNumber));
   for (const preview of previews) {
-    if (preview.otaBuild !== 'building' || branchedPrNumbers.has(preview.prNumber)) continue;
+    if (preview.otaBuild !== 'building' || branchedPrNumbers.has(preview.prNumber)) {
+      continue;
+    }
     rows.push({
       prNumber: preview.prNumber,
       // Deterministic, and unique per PR — so it is still a safe list key even
@@ -138,13 +140,17 @@ function compareQaPickRows(left: QaPickRow, right: QaPickRow): number {
   // Untested first: a PR nobody has run is the one that needs a tester.
   const leftTested = left.myVerdict === null ? 0 : 1;
   const rightTested = right.myVerdict === null ? 0 : 1;
-  if (leftTested !== rightTested) return leftTested - rightTested;
+  if (leftTested !== rightTested) {
+    return leftTested - rightTested;
+  }
 
   // Then riskiest first. An unknown risk sorts below every stated one rather
   // than above it — a PR that never declared its risk is not thereby urgent.
   const leftRisk = left.risk ?? 0;
   const rightRisk = right.risk ?? 0;
-  if (leftRisk !== rightRisk) return rightRisk - leftRisk;
+  if (leftRisk !== rightRisk) {
+    return rightRisk - leftRisk;
+  }
 
   return rowTimeMs(right) - rowTimeMs(left);
 }
@@ -160,7 +166,9 @@ function rowTimeMs(row: QaPickRow): number {
 }
 
 function parseTimeMs(timestamp: string | null): number {
-  if (timestamp === null) return 0;
+  if (timestamp === null) {
+    return 0;
+  }
   const parsed = Date.parse(timestamp);
   return Number.isFinite(parsed) ? parsed : 0;
 }
@@ -172,9 +180,15 @@ export type QaRiskTone = 'unknown' | 'low' | 'medium' | 'high';
  * the palette so the mapping is testable and the same on both platforms.
  */
 export function riskTone(risk: number | null): QaRiskTone {
-  if (risk === null || !Number.isFinite(risk)) return 'unknown';
-  if (risk <= 2) return 'low';
-  if (risk <= 3) return 'medium';
+  if (risk === null || !Number.isFinite(risk)) {
+    return 'unknown';
+  }
+  if (risk <= 2) {
+    return 'low';
+  }
+  if (risk <= 3) {
+    return 'medium';
+  }
   return 'high';
 }
 
@@ -223,7 +237,9 @@ const LABEL_TOO_DARK_FOR_DARK = 60;
  * Null means "no usable colour here — let the chip use the theme's own".
  */
 export function labelChipColor(color: string, colorScheme: 'light' | 'dark'): string | null {
-  if (!/^[0-9a-fA-F]{6}$/.test(color)) return null;
+  if (!/^[0-9a-fA-F]{6}$/.test(color)) {
+    return null;
+  }
   const red = Number.parseInt(color.slice(0, 2), 16);
   const green = Number.parseInt(color.slice(2, 4), 16);
   const blue = Number.parseInt(color.slice(4, 6), 16);
@@ -254,7 +270,9 @@ const PR_QUERY_PATTERN = /^(?:#|pr[-#\s]?)?(\d+)$/i;
  */
 export function parsePrQuery(query: string): number | null {
   const match = PR_QUERY_PATTERN.exec(query.trim());
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const prNumber = Number.parseInt(match[1], 10);
   return Number.isSafeInteger(prNumber) && prNumber > 0 ? prNumber : null;
 }
@@ -288,7 +306,9 @@ function foldForSearch(text: string): string {
  */
 export function filterQaPickRows(rows: QaPickRow[], query: string): QaPickRow[] {
   const folded = foldForSearch(query);
-  if (folded.length === 0) return rows;
+  if (folded.length === 0) {
+    return rows;
+  }
 
   const tokens = folded.split(/\s+/);
   const prNumber = parsePrQuery(query);
@@ -301,7 +321,9 @@ export function filterQaPickRows(rows: QaPickRow[], query: string): QaPickRow[] 
     // `5` is a substring of `pr-1523`. Such a row stays findable through the
     // number rule below, which answers `1523`, `#1523` and `pr-1523` alike.
     const haystack = foldForSearch(row.title ?? '');
-    if (haystack.length > 0 && tokens.every((token) => haystack.includes(token))) return true;
+    if (haystack.length > 0 && tokens.every((token) => haystack.includes(token))) {
+      return true;
+    }
     return numberPrefix !== null && String(row.prNumber).startsWith(numberPrefix);
   });
 }
@@ -320,7 +342,9 @@ export function filterQaPickRows(rows: QaPickRow[], query: string): QaPickRow[] 
  */
 export function unlistedPrNumber(rows: QaPickRow[], query: string): number | null {
   const prNumber = parsePrQuery(query);
-  if (prNumber === null) return null;
+  if (prNumber === null) {
+    return null;
+  }
   return rows.some((row) => row.prNumber === prNumber) ? null : prNumber;
 }
 
@@ -361,15 +385,27 @@ export function qaPickListState(input: QaPickListStateInput): QaPickListState {
   // serves no previews at all, and xprem's own 404 path CLEARS any branch pin when
   // it does. Offering a search field or an escape hatch here would invite a device
   // to re-pin itself into exactly the state the server is switching off.
-  if (input.surfingOff) return { kind: 'surfing-off' };
-  if (input.isPending) return { kind: 'loading' };
-  if (input.isError) return { kind: 'unreachable' };
-  if (input.isMetadataPending) return { kind: 'loading' };
+  if (input.surfingOff) {
+    return { kind: 'surfing-off' };
+  }
+  if (input.isPending) {
+    return { kind: 'loading' };
+  }
+  if (input.isError) {
+    return { kind: 'unreachable' };
+  }
+  if (input.isMetadataPending) {
+    return { kind: 'loading' };
+  }
   // Before the empty check, not after. When nothing at all is published AND the
   // tester has typed a number, the escape hatch is the single most useful thing on
   // the screen — an empty list is the signature of a fingerprint drift, which is
   // the case someone hands you a PR number for.
-  if (input.hasQuery && input.visibleRows.length === 0) return { kind: 'no-match' };
-  if (input.rows.length === 0) return { kind: 'empty' };
+  if (input.hasQuery && input.visibleRows.length === 0) {
+    return { kind: 'no-match' };
+  }
+  if (input.rows.length === 0) {
+    return { kind: 'empty' };
+  }
   return { kind: 'rows', rows: input.visibleRows };
 }

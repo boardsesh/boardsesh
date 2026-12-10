@@ -35,7 +35,9 @@ export function useDeleteClimbAction(): RequestDeleteClimb {
 
   return useCallback(
     async (climb, boardName, onDeleted) => {
-      if (inFlight.current.has(climb.uuid)) return;
+      if (inFlight.current.has(climb.uuid)) {
+        return;
+      }
       // Never queued: a delete waiting in the outbox could land after somebody
       // ticked the climb. Say so instead of sending a request that cannot land.
       if (getConnectivitySnapshot().effectiveOffline) {
@@ -57,7 +59,9 @@ export function useDeleteClimbAction(): RequestDeleteClimb {
           cancelLabel: t('mobile.climbActions.deleteClimb.cancel'),
           destructive: true,
         });
-        if (!confirmed) return;
+        if (!confirmed) {
+          return;
+        }
         try {
           await mutateAsync({ uuid: climb.uuid, boardType: boardName });
         } catch (error) {

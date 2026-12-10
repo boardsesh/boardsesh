@@ -120,7 +120,9 @@ function ToastGlass({ toast, onDismiss }: ToastProps) {
   useEffect(() => {
     timerRef.current = setTimeout(() => onDismiss(toast.id), toast.duration);
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
     };
   }, [toast.id, toast.duration, onDismiss]);
 

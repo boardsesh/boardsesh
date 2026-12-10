@@ -12,7 +12,9 @@ import { useDrawerHost } from '../../providers/drawer-host-provider';
  */
 function IpadWallColumnComponent() {
   const { boardPanelProps } = useDrawerHost();
-  if (!boardPanelProps) return null;
+  if (!boardPanelProps) {
+    return null;
+  }
   return <NowOnTheWallPanel variant="column" {...boardPanelProps} />;
 }
 

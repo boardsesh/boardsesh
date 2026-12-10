@@ -46,7 +46,9 @@ const SprayWallReportCard = memo(function SprayWallReportCard({
   const failedPhoto = useRef<string | null>(null);
   const retryPhoto = useCallback(() => {
     const photoUrl = group.photo?.url;
-    if (!photoUrl || failedPhoto.current === photoUrl) return;
+    if (!photoUrl || failedPhoto.current === photoUrl) {
+      return;
+    }
     failedPhoto.current = photoUrl;
     onRefreshPhoto();
   }, [group.photo?.url, onRefreshPhoto]);
@@ -72,7 +74,9 @@ const SprayWallReportCard = memo(function SprayWallReportCard({
   );
   const choose = useCallback(
     (index: number) => {
-      if (!canReview || reviewState === 'pending' || effectiveOffline) return;
+      if (!canReview || reviewState === 'pending' || effectiveOffline) {
+        return;
+      }
       onReview(group.wallUuid, index === 0);
     },
     [canReview, reviewState, effectiveOffline, group.wallUuid, onReview],
@@ -133,12 +137,16 @@ export function SprayWallReportsScreen() {
   }, [sessionScope]);
   const onReview = useCallback(
     (wallUuid: string, hidden: boolean) => {
-      if (!canReview || effectiveOffline || inFlightWalls.current.has(wallUuid)) return;
+      if (!canReview || effectiveOffline || inFlightWalls.current.has(wallUuid)) {
+        return;
+      }
       inFlightWalls.current.add(wallUuid);
       setReviewStates((priorStates) => new Map(priorStates).set(wallUuid, 'pending'));
       void reviewWall({ input: { uuid: wallUuid, hidden } })
         .then(() => {
-          if (currentSession.current !== sessionScope) return;
+          if (currentSession.current !== sessionScope) {
+            return;
+          }
           setReviewStates((priorStates) => {
             const nextStates = new Map(priorStates);
             nextStates.delete(wallUuid);
@@ -151,7 +159,9 @@ export function SprayWallReportsScreen() {
           }
         })
         .finally(() => {
-          if (currentSession.current === sessionScope) inFlightWalls.current.delete(wallUuid);
+          if (currentSession.current === sessionScope) {
+            inFlightWalls.current.delete(wallUuid);
+          }
         });
     },
     [canReview, effectiveOffline, reviewWall, sessionScope],
@@ -172,7 +182,9 @@ export function SprayWallReportsScreen() {
   );
   const offline = useOfflineQueryState({ status, fetchStatus, data: reports });
   const refresh = useCallback(() => {
-    if (canReview) void refetch();
+    if (canReview) {
+      void refetch();
+    }
   }, [canReview, refetch]);
   const renderItem = useCallback(
     ({ item }: { item: ReportRow }) => (
@@ -187,12 +199,13 @@ export function SprayWallReportsScreen() {
     ),
     [refresh, canReview, effectiveOffline, onReview],
   );
-  if (!canReview)
+  if (!canReview) {
     return (
       <View style={styles.state}>
         <Text>{t('sprayModeration.unavailable')}</Text>
       </View>
     );
+  }
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <FlashList

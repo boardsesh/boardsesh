@@ -27,8 +27,12 @@ const RECON_SCAN_MS = 8_000;
 const MAX_RECON_DEVICES = 30;
 
 function classifyFamily(name: string | undefined, serviceUuids: string[]): BoardScanFamily | undefined {
-  if (isLikelyBoardDevice({ name, serviceUuids, scanFamily: 'aurora' })) return 'aurora';
-  if (isLikelyBoardDevice({ name, serviceUuids, scanFamily: 'moonboard' })) return 'moonboard';
+  if (isLikelyBoardDevice({ name, serviceUuids, scanFamily: 'aurora' })) {
+    return 'aurora';
+  }
+  if (isLikelyBoardDevice({ name, serviceUuids, scanFamily: 'moonboard' })) {
+    return 'moonboard';
+  }
   return undefined;
 }
 
@@ -40,9 +44,13 @@ function classifyFamily(name: string | undefined, serviceUuids: string[]): Board
  */
 export async function runBleAdvertisementRecon(reconCorrelationId: string): Promise<number> {
   const permissionsGranted = await requestBleRuntimePermissions();
-  if (!permissionsGranted) return 0;
+  if (!permissionsGranted) {
+    return 0;
+  }
   const poweredOn = await waitForBlePoweredOn();
-  if (!poweredOn) return 0;
+  if (!poweredOn) {
+    return 0;
+  }
 
   // Accumulate per device across the whole window and emit once at the end. BLE
   // splits the advertisement across packets (ADV_IND vs SCAN_RSP), so the name,
@@ -58,16 +66,24 @@ export async function runBleAdvertisementRecon(reconCorrelationId: string): Prom
   const entries = new Map<string, ReconEntry>();
   const evidenceCollector = new BleEvidenceCollector('bug_report', Platform.OS, reconCorrelationId);
   const scanToken = Symbol('board-advertisement-recon');
-  if (!claimBleScan(scanToken)) return 0;
+  if (!claimBleScan(scanToken)) {
+    return 0;
+  }
 
   return new Promise<number>((resolve) => {
     let settled = false;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
-      if (timeoutId) clearTimeout(timeoutId);
-      if (releaseBleScan(scanToken)) void getBleManager().stopDeviceScan();
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+      if (releaseBleScan(scanToken)) {
+        void getBleManager().stopDeviceScan();
+      }
       for (const [deviceId, entry] of entries) {
         const observed = evidenceCollector.snapshot(deviceId, true);
         capture(SHARED_EVENTS.BleAdvertisementRecon, {
@@ -96,7 +112,9 @@ export async function runBleAdvertisementRecon(reconCorrelationId: string): Prom
         finish();
         return;
       }
-      if (!device) return;
+      if (!device) {
+        return;
+      }
 
       const observation = evidenceCollector.observe(blePlxEvidencePacket(device));
       const name = observation.localName ?? observation.cachedName;
@@ -104,18 +122,26 @@ export async function runBleAdvertisementRecon(reconCorrelationId: string): Prom
       // Only keep board-like peripherals so unrelated BLE devices never reach
       // analytics. Classify on this packet's fields plus anything already merged.
       const existing = entries.get(device.id);
-      if (!existing && entries.size >= MAX_RECON_DEVICES) return;
+      if (!existing && entries.size >= MAX_RECON_DEVICES) {
+        return;
+      }
       const mergedName = name ?? existing?.name;
       const mergedServiceUuids = new Set([...(existing?.serviceUuids ?? []), ...serviceUuids]);
-      if (!classifyFamily(mergedName, [...mergedServiceUuids])) return;
+      if (!classifyFamily(mergedName, [...mergedServiceUuids])) {
+        return;
+      }
 
       const entry: ReconEntry = existing ?? { serviceUuids: new Set() };
       entry.name = mergedName;
       entry.serviceUuids = mergedServiceUuids;
       entry.manufacturerData = observation.manufacturerData ?? entry.manufacturerData;
       const serviceData = observation.serviceData;
-      if (serviceData) entry.serviceData = { ...entry.serviceData, ...serviceData };
-      if (device.rssi != null) entry.rssi = device.rssi;
+      if (serviceData) {
+        entry.serviceData = { ...entry.serviceData, ...serviceData };
+      }
+      if (device.rssi != null) {
+        entry.rssi = device.rssi;
+      }
       entries.set(device.id, entry);
     });
 

@@ -85,7 +85,9 @@ function phoneRecord(): WorkoutRunRecord {
       };
       for (const tickUuid of climb.tickUuids ?? []) {
         const tick = ticks.find((candidate) => candidate.uuid === tickUuid);
-        if (!tick) continue;
+        if (!tick) {
+          continue;
+        }
         log.push({
           queueItemUuid: climb.queueItemUuid,
           status: tick.status as WorkoutRepOutcome,

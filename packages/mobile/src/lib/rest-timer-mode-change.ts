@@ -27,7 +27,9 @@ export function changeRestTimerMode(
   sessionId: string | null,
   armed: boolean = getRestTimerState().armed,
 ): boolean {
-  if (nextMode === getSetting('restTimerMode')) return false;
+  if (nextMode === getSetting('restTimerMode')) {
+    return false;
+  }
   setSetting('restTimerMode', nextMode);
   // Only the climber's own cadence is re-armed. While a stage or the crew paces
   // the timer, the saved cadence is not what runs, and re-arming would drop the

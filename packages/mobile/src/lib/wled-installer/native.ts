@@ -29,7 +29,9 @@ import {
 const AWAKE_TAG = 'boardsesh-wled-install';
 const activeUploads = new Set<string>();
 function ensureNative() {
-  if (Platform.OS === 'web' || !documentDirectory || !cacheDirectory) throw new WledInstallerError('unavailable');
+  if (Platform.OS === 'web' || !documentDirectory || !cacheDirectory) {
+    throw new WledInstallerError('unavailable');
+  }
 }
 async function ensureDirectory(): Promise<string> {
   ensureNative();
@@ -50,9 +52,13 @@ async function urlKey(url: string): Promise<string> {
  * process to the hotspot network, so fetch already stays on it.
  */
 function pinnedToHotspot(url: string): boolean {
-  if (Platform.OS !== 'ios' || !(url === WLED_HOTSPOT_URL || url.startsWith(`${WLED_HOTSPOT_URL}/`))) return false;
+  if (Platform.OS !== 'ios' || !(url === WLED_HOTSPOT_URL || url.startsWith(`${WLED_HOTSPOT_URL}/`))) {
+    return false;
+  }
   // A binary without the pinned transport must not fall back to an unbound request.
-  if (!hasPinnedTransport()) throw new WledInstallerError('unavailable');
+  if (!hasPinnedTransport()) {
+    throw new WledInstallerError('unavailable');
+  }
   return true;
 }
 async function pinnedRequest<Result>(
@@ -69,10 +75,16 @@ async function pinnedRequest<Result>(
     accept: 'application/json',
     ...(jsonBody === undefined ? {} : { method: 'POST', body: jsonBody, contentType: 'application/json' }),
   });
-  if ('error' in answer) throw new WledInstallerError(answer.error === 'cancelled' ? 'cancelled' : 'unavailable');
-  if (answer.status === 401 || answer.status === 403) throw new WledInstallerError('locked');
+  if ('error' in answer) {
+    throw new WledInstallerError(answer.error === 'cancelled' ? 'cancelled' : 'unavailable');
+  }
+  if (answer.status === 401 || answer.status === 403) {
+    throw new WledInstallerError('locked');
+  }
   // No redirects are followed, as with fetch's redirect: 'error' below.
-  if (answer.status < 200 || answer.status > 299) throw new WledInstallerError('unavailable');
+  if (answer.status < 200 || answer.status > 299) {
+    throw new WledInstallerError('unavailable');
+  }
   return read(new Response(answer.body, { status: answer.status }));
 }
 async function request<Result>(
@@ -83,11 +95,15 @@ async function request<Result>(
   allowAssetRedirects = false,
   jsonBody?: string,
 ): Promise<Result> {
-  if (pinnedToHotspot(url)) return pinnedRequest(url, signal, read, timeoutMs, jsonBody);
+  if (pinnedToHotspot(url)) {
+    return pinnedRequest(url, signal, read, timeoutMs, jsonBody);
+  }
   const abortController = new AbortController();
   const cancel = () => abortController.abort();
   signal.addEventListener('abort', cancel, { once: true });
-  if (signal.aborted) abortController.abort();
+  if (signal.aborted) {
+    abortController.abort();
+  }
   const timeout = setTimeout(cancel, timeoutMs);
   try {
     const response = await fetch(url, {
@@ -100,8 +116,12 @@ async function request<Result>(
       },
       ...(jsonBody === undefined ? {} : { method: 'POST', body: jsonBody }),
     });
-    if (response.status === 401 || response.status === 403) throw new WledInstallerError('locked');
-    if (!response.ok) throw new WledInstallerError('unavailable');
+    if (response.status === 401 || response.status === 403) {
+      throw new WledInstallerError('locked');
+    }
+    if (!response.ok) {
+      throw new WledInstallerError('unavailable');
+    }
     return await read(response);
   } finally {
     clearTimeout(timeout);
@@ -115,8 +135,9 @@ function requireHttpsAssetUrl(url: string): void {
   } catch {
     throw new WledInstallerError('incompatible');
   }
-  if (assetUrl.protocol !== 'https:' || assetUrl.username || assetUrl.password)
+  if (assetUrl.protocol !== 'https:' || assetUrl.username || assetUrl.password) {
     throw new WledInstallerError('incompatible');
+  }
 }
 export const nativeInstallerIO: InstallerIO = {
   async readJson(url, signal) {
@@ -125,7 +146,9 @@ export const nativeInstallerIO: InstallerIO = {
   async checkUpdateAccess(url, signal) {
     // WLED returns the update form only after checking its PIN and OTA locks.
     const form = await request(`${installerControllerUrl(url)}/update`, signal, (response) => response.text());
-    if (!form.includes('/update') || !form.includes('multipart/form-data')) throw new WledInstallerError('locked');
+    if (!form.includes('/update') || !form.includes('multipart/form-data')) {
+      throw new WledInstallerError('locked');
+    }
   },
   async writeConfig(url, changes, signal) {
     // WLED merges the posted keys into its settings and saves them; a settings PIN answers 401.
@@ -137,7 +160,9 @@ export const nativeInstallerIO: InstallerIO = {
       false,
       JSON.stringify(changes),
     );
-    if (!isObject(result) || result.success !== true) throw new WledInstallerError('unavailable');
+    if (!isObject(result) || result.success !== true) {
+      throw new WledInstallerError('unavailable');
+    }
   },
   async saveBackup(identity, config, presets) {
     const directory = await ensureDirectory();
@@ -160,28 +185,39 @@ export const nativeInstallerIO: InstallerIO = {
         // before reading bytes; controller requests retain redirect:error above.
         requireHttpsAssetUrl(response.url);
         const declaredLength = response.headers.get('content-length');
-        if (declaredLength !== null && Number(declaredLength) !== release.imageBytes)
+        if (declaredLength !== null && Number(declaredLength) !== release.imageBytes) {
           throw new WledInstallerError('imageSize');
+        }
         return response.arrayBuffer();
       },
       30_000,
       true,
     );
-    if (bytes.byteLength !== release.imageBytes) throw new WledInstallerError('imageSize');
+    if (bytes.byteLength !== release.imageBytes) {
+      throw new WledInstallerError('imageSize');
+    }
     const checksum = [...new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, bytes))]
       .map((byte) => byte.toString(16).padStart(2, '0'))
       .join('');
-    if (checksum !== release.sha256) throw new WledInstallerError('checksum');
-    if (signal.aborted) throw new WledInstallerError('cancelled');
+    if (checksum !== release.sha256) {
+      throw new WledInstallerError('checksum');
+    }
+    if (signal.aborted) {
+      throw new WledInstallerError('cancelled');
+    }
     const uri = `${cacheDirectory}boardsesh-wled-${release.sha256}.bin`;
     await new File(uri).write(new Uint8Array(bytes));
     return { uri, bytes: bytes.byteLength, sha256: checksum };
   },
   async upload(url, uri, signal, progress) {
     ensureNative();
-    if (signal.aborted) throw new WledInstallerError('cancelled');
+    if (signal.aborted) {
+      throw new WledInstallerError('cancelled');
+    }
     const target = installerControllerUrl(url);
-    if (activeUploads.has(target)) throw new WledInstallerError('unavailable');
+    if (activeUploads.has(target)) {
+      throw new WledInstallerError('unavailable');
+    }
     if (pinnedToHotspot(target)) {
       activeUploads.add(target);
       try {
@@ -193,9 +229,15 @@ export const nativeInstallerIO: InstallerIO = {
           signal,
           onProgress: (fraction) => progress(Math.min(1, fraction)),
         });
-        if ('error' in answer) throw new WledInstallerError(answer.error === 'cancelled' ? 'cancelled' : 'unavailable');
-        if (answer.status === 401 || answer.status === 403) throw new WledInstallerError('locked');
-        if (answer.status !== 200) throw new WledInstallerError('unavailable');
+        if ('error' in answer) {
+          throw new WledInstallerError(answer.error === 'cancelled' ? 'cancelled' : 'unavailable');
+        }
+        if (answer.status === 401 || answer.status === 403) {
+          throw new WledInstallerError('locked');
+        }
+        if (answer.status !== 200) {
+          throw new WledInstallerError('unavailable');
+        }
         return;
       } finally {
         activeUploads.delete(target);
@@ -233,8 +275,12 @@ export const nativeInstallerIO: InstallerIO = {
       const nativeCompletion = task.uploadAsync();
       void nativeCompletion.finally(() => activeUploads.delete(target)).catch(() => undefined);
       const result = await Promise.race([nativeCompletion, interrupted]);
-      if (result?.status === 401 || result?.status === 403) throw new WledInstallerError('locked');
-      if (!result || result.status !== 200) throw new WledInstallerError('unavailable');
+      if (result?.status === 401 || result?.status === 403) {
+        throw new WledInstallerError('locked');
+      }
+      if (!result || result.status !== 200) {
+        throw new WledInstallerError('unavailable');
+      }
     } finally {
       clearTimeout(deadline);
       signal.removeEventListener('abort', cancel);
@@ -242,7 +288,9 @@ export const nativeInstallerIO: InstallerIO = {
   },
   async readJournal(url) {
     const uri = `${await ensureDirectory()}pending-${await urlKey(url)}.json`;
-    if (!(await getInfoAsync(uri)).exists) return null;
+    if (!(await getInfoAsync(uri)).exists) {
+      return null;
+    }
     const parsed: unknown = JSON.parse(await readAsStringAsync(uri));
     if (
       !isObject(parsed) ||
@@ -270,8 +318,11 @@ export const nativeInstallerIO: InstallerIO = {
     await deleteAsync(`${await ensureDirectory()}pending-${await urlKey(url)}.json`, { idempotent: true });
   },
   async awake(enabled) {
-    if (enabled) await activateKeepAwakeAsync(AWAKE_TAG);
-    else await deactivateKeepAwake(AWAKE_TAG);
+    if (enabled) {
+      await activateKeepAwakeAsync(AWAKE_TAG);
+    } else {
+      await deactivateKeepAwake(AWAKE_TAG);
+    }
   },
   wait(milliseconds, signal) {
     return new Promise<void>((resolve, reject) => {
@@ -285,7 +336,9 @@ export const nativeInstallerIO: InstallerIO = {
         resolve();
       }, milliseconds);
       signal.addEventListener('abort', cancel, { once: true });
-      if (signal.aborted) cancel();
+      if (signal.aborted) {
+        cancel();
+      }
     });
   },
 };

@@ -86,8 +86,12 @@ describe('getPendingFavoriteOverridesLocal', () => {
 
   it.each(['other-owner', 'no-stamp', 'signed-out'])('does not overlay rows for %s', async (gateState) => {
     await queueFavorite('add', 'create');
-    if (gateState === 'other-owner') await stampLocalUserId(db, 'user-b');
-    if (gateState === 'no-stamp') await db.runAsync("DELETE FROM sync_meta WHERE key = 'local_user_id'");
+    if (gateState === 'other-owner') {
+      await stampLocalUserId(db, 'user-b');
+    }
+    if (gateState === 'no-stamp') {
+      await db.runAsync("DELETE FROM sync_meta WHERE key = 'local_user_id'");
+    }
     const reads = vi.spyOn(db, 'getAllAsync');
     expect(await getPendingFavoriteOverridesLocal(db, ['add'], gateState === 'signed-out' ? '' : 'user-a')).toEqual(
       new Map(),
@@ -143,7 +147,9 @@ describe('getFavoriteStatusLocal', () => {
 
   it('deduplicates the request and stays below the SQLite binding limit', async () => {
     const climbUuids = Array.from({ length: 950 }, (_, index) => `climb-${index}`);
-    for (const climbUuid of [climbUuids[0], climbUuids[420], climbUuids[949]]) await insertFavorite(climbUuid);
+    for (const climbUuid of [climbUuids[0], climbUuids[420], climbUuids[949]]) {
+      await insertFavorite(climbUuid);
+    }
     const reads = vi.spyOn(db, 'getAllAsync');
 
     expect(await getFavoriteStatusLocal(db, [...climbUuids, ...climbUuids], 'user-a')).toEqual({
@@ -157,10 +163,15 @@ describe('getFavoriteStatusLocal', () => {
     'declines instead of claiming no favorites for %s',
     async (gateState) => {
       await insertFavorite('mine');
-      if (gateState === 'other-owner') await stampLocalUserId(db, 'user-b');
-      if (gateState === 'no-stamp') await db.runAsync("DELETE FROM sync_meta WHERE key = 'local_user_id'", []);
-      if (gateState === 'incomplete')
+      if (gateState === 'other-owner') {
+        await stampLocalUserId(db, 'user-b');
+      }
+      if (gateState === 'no-stamp') {
+        await db.runAsync("DELETE FROM sync_meta WHERE key = 'local_user_id'", []);
+      }
+      if (gateState === 'incomplete') {
         await db.runAsync('DELETE FROM sync_meta WHERE key = ?', [USER_DATA_COMPLETE_KEY]);
+      }
       const reads = vi.spyOn(db, 'getAllAsync');
 
       expect(await getFavoriteStatusLocal(db, ['mine'], gateState === 'signed-out' ? '' : 'user-a')).toBeNull();

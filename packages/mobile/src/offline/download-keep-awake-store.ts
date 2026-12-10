@@ -141,16 +141,22 @@ function quietly(work: () => void): void {
   try {
     work();
   } catch (error) {
-    if (__DEV__) console.warn('[offline] download keep-awake failed:', error);
+    if (__DEV__) {
+      console.warn('[offline] download keep-awake failed:', error);
+    }
   }
 }
 
 function handleSettingsChange(): void {
-  if (isPruningDelisted) return;
+  if (isPruningDelisted) {
+    return;
+  }
   quietly(() => {
     const { pending, delisted, removed } = readUserStarted();
     userStartedScopeKeys = pending;
-    if (tracking.scopeKey !== null && !pending.has(tracking.scopeKey)) tracking = IDLE_KEEP_AWAKE_TRACKING;
+    if (tracking.scopeKey !== null && !pending.has(tracking.scopeKey)) {
+      tracking = IDLE_KEEP_AWAKE_TRACKING;
+    }
     evaluate();
     // After the evaluation: closing a hold that was still open charges it.
     for (const scopeKey of new Set([...delisted, ...removed])) {
@@ -162,7 +168,9 @@ function handleSettingsChange(): void {
 }
 
 function userStarted(): Set<string> {
-  if (userStartedScopeKeys !== null) return userStartedScopeKeys;
+  if (userStartedScopeKeys !== null) {
+    return userStartedScopeKeys;
+  }
   unsubscribeSettings = subscribeSettings(handleSettingsChange);
   const { pending } = readUserStarted();
   userStartedScopeKeys = pending;
@@ -183,7 +191,9 @@ export function markUserStartedDownload(scopeKey: string): void {
   setSetting('offlineDownloadIndicatorHidden', false);
   userStarted();
   heldMsByScope.delete(scopeKey);
-  if (currentHold?.scopeKey === scopeKey) currentHold.startedAt = Date.now();
+  if (currentHold?.scopeKey === scopeKey) {
+    currentHold.startedAt = Date.now();
+  }
   rememberUserStartedDownload(scopeKey);
   waitingScopeKeys.add(scopeKey);
   queueDownloadActivity(scopeKey);
@@ -222,18 +232,28 @@ export function getPendingUserStartedDownloads(): string[] {
  * progress frame or a telemetry read runs first after a resume sees the gap.
  */
 function sampleHeartbeat(now: number): void {
-  if (heartbeatTimer === null) return;
+  if (heartbeatTimer === null) {
+    return;
+  }
   const suspendedMs = suspendedMsForHeartbeatGap(now - lastHeartbeatAt);
   lastHeartbeatAt = now;
-  if (suspendedMs === 0) return;
+  if (suspendedMs === 0) {
+    return;
+  }
   // A stopped JS thread means a suspended app, and the lock holds nothing on
   // then. Keep that time off the cap.
-  if (currentHold) currentHold.startedAt += suspendedMs;
-  if (cycleScopeKey !== null) telemetryFor(cycleScopeKey).suspendedMs += suspendedMs;
+  if (currentHold) {
+    currentHold.startedAt += suspendedMs;
+  }
+  if (cycleScopeKey !== null) {
+    telemetryFor(cycleScopeKey).suspendedMs += suspendedMs;
+  }
 }
 
 function startHeartbeat(now: number): void {
-  if (heartbeatTimer !== null) return;
+  if (heartbeatTimer !== null) {
+    return;
+  }
   lastHeartbeatAt = now;
   heartbeatTimer = setInterval(() => sampleHeartbeat(Date.now()), HEARTBEAT_INTERVAL_MS);
 }
@@ -244,23 +264,32 @@ function startHeartbeat(now: number): void {
  * download never held the screen has nothing left worth keeping.
  */
 function endCycle(): void {
-  if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
+  if (heartbeatTimer !== null) {
+    clearInterval(heartbeatTimer);
+  }
   heartbeatTimer = null;
   cycleScopeKey = null;
   for (const [scopeKey, telemetry] of telemetryByScope) {
-    if (telemetry.keepAwake) telemetry.suspendedMs = 0;
-    else telemetryByScope.delete(scopeKey);
+    if (telemetry.keepAwake) {
+      telemetry.suspendedMs = 0;
+    } else {
+      telemetryByScope.delete(scopeKey);
+    }
   }
 }
 
 function clearLapseTimer(): void {
-  if (lapseTimer !== null) clearTimeout(lapseTimer);
+  if (lapseTimer !== null) {
+    clearTimeout(lapseTimer);
+  }
   lapseTimer = null;
 }
 
 function heldMsFor(scopeKey: string, now: number): number {
   const earlierHolds = heldMsByScope.get(scopeKey) ?? 0;
-  if (currentHold?.scopeKey !== scopeKey) return earlierHolds;
+  if (currentHold?.scopeKey !== scopeKey) {
+    return earlierHolds;
+  }
   return earlierHolds + Math.max(0, now - currentHold.startedAt);
 }
 
@@ -308,9 +337,13 @@ function evaluate(now: number = Date.now()): void {
     }, msUntilKeepAwakeLapses({ msSinceProgress, heldMs }));
   }
 
-  if (nextActive === isKeepAwakeActive) return;
+  if (nextActive === isKeepAwakeActive) {
+    return;
+  }
   isKeepAwakeActive = nextActive;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /**
@@ -330,7 +363,9 @@ export function noteDownloadProgress(progress: SyncProgress): DownloadProgressSu
     cycleScopeKey = subject.kind === 'scope' ? subject.scopeKey : null;
   }
   userStarted();
-  if (subject.kind === 'scope') waitingScopeKeys.delete(subject.scopeKey);
+  if (subject.kind === 'scope') {
+    waitingScopeKeys.delete(subject.scopeKey);
+  }
   const queuedRequestedScope = [...waitingScopeKeys].find((scopeKey) => userStarted().has(scopeKey));
   const holdSubject =
     subject.kind !== 'idle' &&
@@ -351,7 +386,9 @@ export function noteDownloadProgress(progress: SyncProgress): DownloadProgressSu
 export function takeDownloadTelemetry(scopeKey: string): DownloadTelemetry {
   sampleHeartbeat(Date.now());
   const telemetry = telemetryByScope.get(scopeKey);
-  if (!telemetry) return { keepAwake: false, suspendedMs: 0 };
+  if (!telemetry) {
+    return { keepAwake: false, suspendedMs: 0 };
+  }
   const reported: DownloadTelemetry = { ...telemetry };
   telemetry.suspendedMs = 0;
   return reported;
@@ -375,7 +412,9 @@ export function subscribeDownloadKeepAwake(listener: () => void): () => void {
   evaluate();
   return () => {
     listeners.delete(listener);
-    if (listeners.size > 0) return;
+    if (listeners.size > 0) {
+      return;
+    }
     appStateSubscription?.remove();
     appStateSubscription = null;
     evaluate();
@@ -390,7 +429,9 @@ export function isDownloadKeepAwakeActive(): boolean {
 /** Test-only: forget everything, including the settings and app-state subscriptions. */
 export function __resetDownloadKeepAwakeForTests(): void {
   clearLapseTimer();
-  if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
+  if (heartbeatTimer !== null) {
+    clearInterval(heartbeatTimer);
+  }
   heartbeatTimer = null;
   unsubscribeSettings?.();
   unsubscribeSettings = null;

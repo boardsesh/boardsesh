@@ -157,7 +157,9 @@ describe('ProgressiveBlur', () => {
       themeMock.colorScheme = 'light';
       const { container } = render(<ProgressiveBlur layers={2} />);
       // No plateau: each mask is one gradient over the full height.
-      for (const mask of gradients(container)) expect(mask.height).toBe('');
+      for (const mask of gradients(container)) {
+        expect(mask.height).toBe('');
+      }
     });
 
     it('drops the dark status-bar scrim when asked to', () => {

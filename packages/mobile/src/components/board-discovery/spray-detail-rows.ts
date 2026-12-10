@@ -85,11 +85,17 @@ export type SprayShareTarget = {
  * friend about; the link grants exactly the access the viewer has.
  */
 export function sprayShareTarget(board: SprayShareBoard | null | undefined): SprayShareTarget | null {
-  if (!board) return null;
-  if (toBoardName(board.boardType) !== 'spray') return null;
+  if (!board) {
+    return null;
+  }
+  if (toBoardName(board.boardType) !== 'spray') {
+    return null;
+  }
 
   const visibility = sprayWallVisibility(board);
-  if (visibility === 'private') return null;
+  if (visibility === 'private') {
+    return null;
+  }
 
   const wall = {
     slug: board.slug,
@@ -143,9 +149,15 @@ export function sprayDetailRows(
   board: SprayDetailRowBoard | null | undefined,
   { viewerUserId, archive }: SprayDetailRowContext,
 ): SprayDetailRow[] {
-  if (!board || !archive) return [];
-  if (toBoardName(board.boardType) !== 'spray') return [];
-  if (archive.archivedAt != null) return [];
+  if (!board || !archive) {
+    return [];
+  }
+  if (toBoardName(board.boardType) !== 'spray') {
+    return [];
+  }
+  if (archive.archivedAt != null) {
+    return [];
+  }
   const isOwner = viewerOwnsSprayWall(board, viewerUserId);
   const canEdit = board.canEdit === true;
   const rows: SprayDetailRow[] = [];

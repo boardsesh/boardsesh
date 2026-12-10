@@ -27,24 +27,32 @@ export function useSprayWallLedsEnabled(
   const [answer, setAnswer] = useState<LedSetupAnswer | null>(null);
 
   useEffect(() => {
-    if (wallUuid === null) return undefined;
+    if (wallUuid === null) {
+      return undefined;
+    }
     let latestRead = 0;
     const read = () => {
       const thisRead = ++latestRead;
       setAnswer(null);
       loadSprayWallLedSettings(wallUuid).then(
         (settings) => {
-          if (thisRead !== latestRead) return;
+          if (thisRead !== latestRead) {
+            return;
+          }
           setAnswer({ wallUuid, enabled: settings.enabled && settings.controller.url !== '' });
         },
         () => {
-          if (thisRead === latestRead) setAnswer({ wallUuid, enabled: false });
+          if (thisRead === latestRead) {
+            setAnswer({ wallUuid, enabled: false });
+          }
         },
       );
     };
     read();
     const unsubscribe = subscribeSprayLedConfiguration((changedWallUuid) => {
-      if (changedWallUuid === wallUuid) read();
+      if (changedWallUuid === wallUuid) {
+        read();
+      }
     });
     return () => {
       latestRead = -1;

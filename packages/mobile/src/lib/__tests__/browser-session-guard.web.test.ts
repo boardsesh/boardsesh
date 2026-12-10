@@ -44,15 +44,21 @@ beforeAll(async () => {
     };
     const path = request.url ?? '';
     if (path === '/api/auth/session') {
-      if (site.sessionStatus !== 200) return send(site.sessionStatus, {});
-      if (site.sessionBody !== null) return send(200, site.sessionBody);
+      if (site.sessionStatus !== 200) {
+        return send(site.sessionStatus, {});
+      }
+      if (site.sessionBody !== null) {
+        return send(200, site.sessionBody);
+      }
       return send(
         200,
         site.cookie ? { user: { id: site.cookie.userId }, authSessionId: site.cookie.authSessionId } : {},
       );
     }
     if (path === '/api/internal/ws-auth') {
-      if (!site.cookie) return send(200, { authenticated: false, token: null });
+      if (!site.cookie) {
+        return send(200, { authenticated: false, token: null });
+      }
       return send(200, { authenticated: true, token: tokenFor(site.cookie), ...site.cookie });
     }
     if (path === '/graphql') {
@@ -61,8 +67,11 @@ beforeAll(async () => {
       request.resume();
       const status = site.graphqlStatus.shift() ?? 200;
       const answer = () => send(status, status === 200 ? { data: { viewer: authorization } } : { errors: [] });
-      if (site.hold) site.held.push(answer);
-      else answer();
+      if (site.hold) {
+        site.held.push(answer);
+      } else {
+        answer();
+      }
       return;
     }
     send(404, {});
@@ -72,7 +81,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  for (const answer of site.held.splice(0)) answer();
+  for (const answer of site.held.splice(0)) {
+    answer();
+  }
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 

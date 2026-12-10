@@ -22,12 +22,16 @@ export function getViewOnlyPreviewNavigationTarget({
    */
   forceViewOnly?: boolean;
 }): ViewOnlyPreviewNavigationTarget {
-  if (forceViewOnly) return { viewOnly: true, targetItem };
+  if (forceViewOnly) {
+    return { viewOnly: true, targetItem };
+  }
   // A preview carries the list it came from as previewSuggestionSource (the
   // wrong board, a crew, a list tap outside a drive, board history, similar climbs), so
   // its swipes stay previews. It is null for a committed climb and for a
   // trackless preview (a deep link, the Home new-climb card, workout rows).
-  if (!previewSuggestionSource || !previewItem) return { viewOnly: false };
+  if (!previewSuggestionSource || !previewItem) {
+    return { viewOnly: false };
+  }
   return { viewOnly: true, targetItem };
 }
 
@@ -143,7 +147,11 @@ export function getSimilarClimbTapMode(
   viewer: 'member' | 'anonymous',
   { inSharedSession = false, driving = false }: { inSharedSession?: boolean; driving?: boolean } = {},
 ): 'queue' | 'preview' {
-  if (viewer === 'anonymous') return 'preview';
-  if (driving) return 'queue';
+  if (viewer === 'anonymous') {
+    return 'preview';
+  }
+  if (driving) {
+    return 'queue';
+  }
   return inSharedSession ? 'preview' : 'queue';
 }

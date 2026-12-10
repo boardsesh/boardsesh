@@ -118,12 +118,16 @@ class BrowserSocketStub {
   }
 
   send(data: string | ArrayBufferLike | Blob | ArrayBufferView): void {
-    if (typeof data !== 'string') throw new Error('graphql-ws sent a non-string frame');
+    if (typeof data !== 'string') {
+      throw new Error('graphql-ws sent a non-string frame');
+    }
     this.sentMessages.push(data);
   }
 
   close(code = 1000, reason = ''): void {
-    if (this.readyState === BrowserSocketStub.CLOSED) return;
+    if (this.readyState === BrowserSocketStub.CLOSED) {
+      return;
+    }
     this.serverClose(code, reason);
   }
 }
@@ -142,12 +146,16 @@ const recoverAuthRejectionMock = recoverAuthRejection as Mock;
 const ensureFreshTokenMock = ensureFreshToken as Mock;
 
 function connectionParams(): () => Promise<Record<string, unknown>> {
-  if (!capturedOptions?.connectionParams) throw new Error('connectionParams not captured');
+  if (!capturedOptions?.connectionParams) {
+    throw new Error('connectionParams not captured');
+  }
   return capturedOptions.connectionParams;
 }
 
 function browserWebSocketImplementation(): typeof WebSocket {
-  if (!capturedOptions?.webSocketImpl) throw new Error('webSocketImpl not captured');
+  if (!capturedOptions?.webSocketImpl) {
+    throw new Error('webSocketImpl not captured');
+  }
   return capturedOptions.webSocketImpl;
 }
 
@@ -328,7 +336,9 @@ describe('Expo web GraphQL WebSocket auth', () => {
 
     await vi.waitFor(() => expect(BrowserSocketStub.instances).toHaveLength(1));
     const firstSocket = BrowserSocketStub.instances[0];
-    if (!firstSocket) throw new Error('first socket was not created');
+    if (!firstSocket) {
+      throw new Error('first socket was not created');
+    }
     firstSocket.open();
     await vi.waitFor(() => expect(messagesOfType(firstSocket, 'connection_init')).toHaveLength(1));
     expect(messagesOfType(firstSocket, 'connection_init')[0]?.payload).toEqual({
@@ -346,7 +356,9 @@ describe('Expo web GraphQL WebSocket auth', () => {
     releaseRefresh('authenticated');
     await vi.waitFor(() => expect(BrowserSocketStub.instances).toHaveLength(2));
     const secondSocket = BrowserSocketStub.instances[1];
-    if (!secondSocket) throw new Error('retry socket was not created');
+    if (!secondSocket) {
+      throw new Error('retry socket was not created');
+    }
     secondSocket.open();
 
     await vi.waitFor(() => expect(messagesOfType(secondSocket, 'connection_init')).toHaveLength(1));
@@ -388,7 +400,9 @@ describe('Expo web GraphQL WebSocket auth', () => {
 
     await vi.waitFor(() => expect(BrowserSocketStub.instances).toHaveLength(1));
     const socket = BrowserSocketStub.instances[0];
-    if (!socket) throw new Error('socket was not created');
+    if (!socket) {
+      throw new Error('socket was not created');
+    }
     socket.open();
     await vi.waitFor(() => expect(messagesOfType(socket, 'connection_init')).toHaveLength(1));
     socket.receive({ type: 'connection_ack' });
@@ -431,7 +445,9 @@ describe('Expo web WebSocket session guard', () => {
     capturedOptions = null;
 
     currentGeneration = 2;
-    for (const listener of generationListeners) listener(currentGeneration);
+    for (const listener of generationListeners) {
+      listener(currentGeneration);
+    }
 
     expect(disposeSpy).toHaveBeenCalledTimes(1);
     getWsClient();

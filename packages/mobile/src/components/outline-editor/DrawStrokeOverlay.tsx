@@ -257,22 +257,35 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
   callbacksRef.current = { onStrokeStart, onStrokeEnd, onStrokeCancel, onStylusSeen };
   // Captured once by the gesture memo — only closes over the stable ref.
   const handleStart = (session?: DrawStrokeSession) => {
-    if (session) callbacksRef.current.onStrokeStart(session);
-    else callbacksRef.current.onStrokeStart();
+    if (session) {
+      callbacksRef.current.onStrokeStart(session);
+    } else {
+      callbacksRef.current.onStrokeStart();
+    }
   };
   const handleEnd = (boardPoints: number[], session?: DrawStrokeSession) => {
-    if (session) callbacksRef.current.onStrokeEnd(boardPoints, session);
-    else callbacksRef.current.onStrokeEnd(boardPoints);
+    if (session) {
+      callbacksRef.current.onStrokeEnd(boardPoints, session);
+    } else {
+      callbacksRef.current.onStrokeEnd(boardPoints);
+    }
   };
   const handleCancel = (session?: DrawStrokeSession) => {
-    if (session) callbacksRef.current.onStrokeCancel(session);
-    else callbacksRef.current.onStrokeCancel();
+    if (session) {
+      callbacksRef.current.onStrokeCancel(session);
+    } else {
+      callbacksRef.current.onStrokeCancel();
+    }
   };
   useEffect(
     () => () => {
-      if (!strokeBinding) return;
+      if (!strokeBinding) {
+        return;
+      }
       const session = sessionSV.get();
-      if (!session) return;
+      if (!session) {
+        return;
+      }
       runOnUI(releaseOwnedStroke)(pointsSV, strokeBinding.previewIdSV, strokeBinding.activeIdSV, session.id);
     },
     [pointsSV, sessionSV, strokeBinding],
@@ -282,12 +295,16 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
   const gesture = useMemo(() => {
     const stopOwnLoupe = () => {
       'worklet';
-      if (loupe && loupe.touchDownAtSV.value === strokeDownAtSV.value) stopLoupe(loupe);
+      if (loupe && loupe.touchDownAtSV.value === strokeDownAtSV.value) {
+        stopLoupe(loupe);
+      }
     };
     /** Points the loupe at a finger stroke's pointer. Never for a stylus. */
     const followWithLoupe = (screenX: number, screenY: number) => {
       'worklet';
-      if (strokeIsStylusSV.value) return;
+      if (strokeIsStylusSV.value) {
+        return;
+      }
       trackLoupe(
         loupe,
         strokeDownAtSV.value,
@@ -302,7 +319,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
     };
     const reportStylus = () => {
       'worklet';
-      if (stylusReportedSV.value) return;
+      if (stylusReportedSV.value) {
+        return;
+      }
       stylusReportedSV.value = true;
       runOnJS(handleStylusSeen)();
     };
@@ -315,9 +334,13 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
     // inside that radius claimed by neither. Always false without the opt-in.
     const touchesSelection = (screenX: number, screenY: number) => {
       'worklet';
-      if (declineOnSelectionSV === undefined) return false;
+      if (declineOnSelectionSV === undefined) {
+        return false;
+      }
       const selected = declineOnSelectionSV.value;
-      if (selected.length < 4) return false;
+      if (selected.length < 4) {
+        return false;
+      }
       const centreX = containerWidthSV.value / 2;
       const centreY = containerHeightSV.value / 2;
       const boardX = ((screenX - translateXSV.value - centreX) / scaleSV.value + centreX) * boardScaleSV.value;
@@ -333,7 +356,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
     const returnsToHead = (current: number[], boardX: number, boardY: number) => {
       'worklet';
       const count = current.length;
-      if (count < 2) return false;
+      if (count < 2) {
+        return false;
+      }
       if (
         closeOnReturnSV.value &&
         strokeReturnsToHead(
@@ -357,7 +382,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
     // without the opt-in.
     const startsOffPhoto = (screenX: number, screenY: number) => {
       'worklet';
-      if (!startsOnPhotoOnly) return false;
+      if (!startsOnPhotoOnly) {
+        return false;
+      }
       const centreX = containerWidthSV.value / 2;
       const centreY = containerHeightSV.value / 2;
       const boardX = ((screenX - translateXSV.value - centreX) / scaleSV.value + centreX) * boardScaleSV.value;
@@ -382,13 +409,19 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
         const boardY = ((screenY - translateYSV.value - centreY) / scaleSV.value + centreY) * boardScaleSV.value;
         const current = pointsSV.value;
         const count = current.length;
-        if (count >= MAX_STROKE_NUMBERS) return false;
+        if (count >= MAX_STROKE_NUMBERS) {
+          return false;
+        }
         if (count > 0) {
           const deltaX = boardX - current[count - 2];
           const deltaY = boardY - current[count - 1];
-          if (deltaX * deltaX + deltaY * deltaY < MIN_SAMPLE_DISTANCE_SQUARED) return false;
+          if (deltaX * deltaX + deltaY * deltaY < MIN_SAMPLE_DISTANCE_SQUARED) {
+            return false;
+          }
         }
-        if (returnsToHead(current, boardX, boardY)) return true;
+        if (returnsToHead(current, boardX, boardY)) {
+          return true;
+        }
         pointsSV.value = [...current, boardX, boardY];
         return false;
       };
@@ -399,22 +432,29 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
         ownerPointerIdSV.value = -1;
         stopOwnLoupe();
         const session = sessionSV.value;
-        if (strokeBinding && session && strokeBinding.activeIdSV.value === session.id)
+        if (strokeBinding && session && strokeBinding.activeIdSV.value === session.id) {
           strokeBinding.activeIdSV.value = 0;
+        }
         runOnJS(handleEnd)([...pointsSV.value], session ?? undefined);
         manager.end();
       };
       const cancelStroke = () => {
         'worklet';
-        if (!isDrawingSV.value) return;
+        if (!isDrawingSV.value) {
+          return;
+        }
         // Clear ownership before fail/end: either can synchronously finalize.
         isDrawingSV.value = false;
         ownerPointerIdSV.value = -1;
         const session = sessionSV.value;
         if (strokeBinding && session) {
-          if (strokeBinding.activeIdSV.value === session.id) strokeBinding.activeIdSV.value = 0;
+          if (strokeBinding.activeIdSV.value === session.id) {
+            strokeBinding.activeIdSV.value = 0;
+          }
           clearOwnedStroke(pointsSV, strokeBinding.previewIdSV, session.id);
-        } else pointsSV.value = [];
+        } else {
+          pointsSV.value = [];
+        }
         stopOwnLoupe();
         runOnJS(handleCancel)(session ?? undefined);
       };
@@ -423,7 +463,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
           'worklet';
           if (isDrawingSV.value) {
             // Ignore palm touches before considering a second finger pinch.
-            if (strokeIsStylusSV.value) return;
+            if (strokeIsStylusSV.value) {
+              return;
+            }
             cancelStroke();
             manager.fail();
             return;
@@ -433,7 +475,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
             return;
           }
           const isStylus = event.pointerType === STYLUS_POINTER_TYPE;
-          if (isStylus) reportStylus();
+          if (isStylus) {
+            reportStylus();
+          }
           const pointer = event.changedTouches[0];
           if (!pointer || (!isStylus && (!fingerDrawSV.value || event.numberOfTouches > 1))) {
             manager.fail();
@@ -456,7 +500,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
             strokeBinding.previewIdSV.value = id;
             strokeBinding.activeIdSV.value = id;
           }
-          if (strokeZoomSV) strokeZoomSV.value = scaleSV.value;
+          if (strokeZoomSV) {
+            strokeZoomSV.value = scaleSV.value;
+          }
           pointsSV.value = [];
           farthestSV.value = 0;
           appendSample(pointer.x, pointer.y);
@@ -467,7 +513,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
         })
         .onTouchesMove((event, manager) => {
           'worklet';
-          if (!isDrawingSV.value) return;
+          if (!isDrawingSV.value) {
+            return;
+          }
           if (strokeBinding && sessionSV.value?.epoch !== strokeBinding.contextSV.value.epoch) {
             cancelStroke();
             manager.fail();
@@ -479,7 +527,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
             return;
           }
           const pointer = event.changedTouches.find((touch) => touch.id === ownerPointerIdSV.value);
-          if (!pointer) return;
+          if (!pointer) {
+            return;
+          }
           // Back at the start: the outline is done, whatever the pointer does next.
           if (appendSample(pointer.x, pointer.y)) {
             commitStroke(manager);
@@ -489,22 +539,29 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
         })
         .onTouchesUp((event, manager) => {
           'worklet';
-          if (!isDrawingSV.value) return;
+          if (!isDrawingSV.value) {
+            return;
+          }
           // changedTouches identifies the released pointer even when iOS
           // allTouches still includes it in the pre-unregister snapshot.
           const pointer = event.changedTouches.find((touch) => touch.id === ownerPointerIdSV.value);
-          if (!pointer) return;
+          if (!pointer) {
+            return;
+          }
           appendSample(pointer.x, pointer.y);
           commitStroke(manager);
         })
         .onTouchesCancelled((event, manager) => {
           'worklet';
-          if (!isDrawingSV.value) return;
+          if (!isDrawingSV.value) {
+            return;
+          }
           if (
             event.changedTouches.length > 0 &&
             !event.changedTouches.some((touch) => touch.id === ownerPointerIdSV.value)
-          )
+          ) {
             return;
+          }
           cancelStroke();
           manager.fail();
         })
@@ -526,7 +583,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
         if (isDrawingSV.value) {
           // A stylus stroke is live: a second touch (typically the palm) must
           // neither restart nor fail it.
-          if (strokeIsStylusSV.value) return;
+          if (strokeIsStylusSV.value) {
+            return;
+          }
           // The loop already closed and is only waiting on the move that ends
           // the pan: keep it, rather than drop a finished outline for a pinch.
           if (returnedSV.value) {
@@ -542,7 +601,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
           return;
         }
         const isStylus = event.pointerType === STYLUS_POINTER_TYPE;
-        if (isStylus) reportStylus();
+        if (isStylus) {
+          reportStylus();
+        }
         // Two fingers at once are a pinch from the start, not a stroke.
         if (isStylus || (fingerDrawSV.value && event.numberOfTouches < 2)) {
           const touch = event.changedTouches[0] ?? event.allTouches[0];
@@ -567,7 +628,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
         const centreY = containerHeightSV.value / 2;
         const renderX = (event.x - translateXSV.value - centreX) / scaleSV.value + centreX;
         const renderY = (event.y - translateYSV.value - centreY) / scaleSV.value + centreY;
-        if (strokeZoomSV) strokeZoomSV.value = scaleSV.value;
+        if (strokeZoomSV) {
+          strokeZoomSV.value = scaleSV.value;
+        }
         farthestSV.value = 0;
         returnedSV.value = false;
         pointsSV.value = [renderX * boardScaleSV.value, renderY * boardScaleSV.value];
@@ -576,11 +639,15 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
       })
       .onUpdate((event) => {
         'worklet';
-        if (returnedSV.value) return;
+        if (returnedSV.value) {
+          return;
+        }
         followWithLoupe(event.x, event.y);
         const current = pointsSV.value;
         const count = current.length;
-        if (count === 0 || count >= MAX_STROKE_NUMBERS) return;
+        if (count === 0 || count >= MAX_STROKE_NUMBERS) {
+          return;
+        }
         const centreX = containerWidthSV.value / 2;
         const centreY = containerHeightSV.value / 2;
         const renderX = (event.x - translateXSV.value - centreX) / scaleSV.value + centreX;
@@ -591,7 +658,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
         const deltaY = boardY - current[count - 1];
         // Gate the append on real movement so a resting stylus doesn't push a
         // point (and reallocate the shared value) every frame.
-        if (deltaX * deltaX + deltaY * deltaY < MIN_SAMPLE_DISTANCE_SQUARED) return;
+        if (deltaX * deltaX + deltaY * deltaY < MIN_SAMPLE_DISTANCE_SQUARED) {
+          return;
+        }
         if (returnsToHead(current, boardX, boardY)) {
           returnedSV.value = true;
           return;
@@ -602,11 +671,15 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
         'worklet';
         // onUpdate can't end the pan; this does, so onEnd commits the closed
         // loop now rather than when the pointer lifts.
-        if (returnedSV.value) manager.end();
+        if (returnedSV.value) {
+          manager.end();
+        }
       })
       .onEnd((_event, success) => {
         'worklet';
-        if (!success || abandonedSV.value) return;
+        if (!success || abandonedSV.value) {
+          return;
+        }
         runOnJS(handleEnd)(pointsSV.value);
       })
       .onFinalize((_event, success) => {
@@ -616,7 +689,9 @@ export const DrawStrokeOverlay = React.memo(function DrawStrokeOverlay({
         stopOwnLoupe();
         const abandoned = abandonedSV.value;
         abandonedSV.value = false;
-        if (success && !abandoned) return;
+        if (success && !abandoned) {
+          return;
+        }
         runOnJS(handleCancel)();
       });
 

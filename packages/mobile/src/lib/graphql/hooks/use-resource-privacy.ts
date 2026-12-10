@@ -63,7 +63,9 @@ export function useUpdateResourcePrivacy() {
       input: Pick<ResourcePrivacySettings, 'kind' | 'resourceId' | 'audience'> &
         Partial<Pick<ResourcePrivacySettings, 'locationAudience' | 'inheritFollowers' | 'listedToFollowers'>>,
     ) => {
-      if (getConnectivitySnapshot().effectiveOffline) throw new Error('Privacy changes require a connection.');
+      if (getConnectivitySnapshot().effectiveOffline) {
+        throw new Error('Privacy changes require a connection.');
+      }
       return (
         await getHttpClient().request<{ updateResourcePrivacy: ResourcePrivacySettings }>(UPDATE_RESOURCE_PRIVACY, {
           input,
@@ -176,7 +178,9 @@ export function useResourceAccessAction() {
       resourceId: string;
       userId?: string;
     }) => {
-      if (getConnectivitySnapshot().effectiveOffline) throw new Error('Privacy changes require a connection.');
+      if (getConnectivitySnapshot().effectiveOffline) {
+        throw new Error('Privacy changes require a connection.');
+      }
       return getHttpClient().request(RESOURCE_ACTIONS[action], variables);
     },
     onSuccess: (_result, { action }) => {

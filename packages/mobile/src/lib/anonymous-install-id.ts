@@ -61,9 +61,12 @@ function uuidFromBytes(bytes: Uint8Array): string {
  */
 async function secureRandomId(): Promise<string | null> {
   const webCrypto = globalThis.crypto;
-  if (typeof webCrypto?.randomUUID === 'function') return webCrypto.randomUUID();
-  if (typeof webCrypto?.getRandomValues === 'function')
+  if (typeof webCrypto?.randomUUID === 'function') {
+    return webCrypto.randomUUID();
+  }
+  if (typeof webCrypto?.getRandomValues === 'function') {
     return uuidFromBytes(webCrypto.getRandomValues(new Uint8Array(16)));
+  }
   try {
     // Loaded on demand: the native module ships in every binary (auth uses it),
     // and test graphs that never reach this line need no native stub.
@@ -90,11 +93,19 @@ async function readInstallationTime(): Promise<number | null> {
 }
 
 function parseStored(stored: unknown): StoredInstallId | null {
-  if (!stored || typeof stored !== 'object') return null;
+  if (!stored || typeof stored !== 'object') {
+    return null;
+  }
   const { id, installedAt, createdAt } = stored as Record<string, unknown>;
-  if (typeof id !== 'string' || !UUID_PATTERN.test(id)) return null;
-  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return null;
-  if (installedAt !== null && (typeof installedAt !== 'number' || !Number.isFinite(installedAt))) return null;
+  if (typeof id !== 'string' || !UUID_PATTERN.test(id)) {
+    return null;
+  }
+  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) {
+    return null;
+  }
+  if (installedAt !== null && (typeof installedAt !== 'number' || !Number.isFinite(installedAt))) {
+    return null;
+  }
   return { id, installedAt, createdAt };
 }
 
@@ -106,8 +117,12 @@ function expiresAt(createdAt: number): number {
 
 /** Still this install's id: same install time (where both are known) and not past its lifetime. */
 function isCurrent(record: StoredInstallId, installedAt: number | null, now: number): boolean {
-  if (now >= expiresAt(record.createdAt)) return false;
-  if (record.installedAt === null || installedAt === null) return true;
+  if (now >= expiresAt(record.createdAt)) {
+    return false;
+  }
+  if (record.installedAt === null || installedAt === null) {
+    return true;
+  }
   return Math.abs(record.installedAt - installedAt) < INSTALL_TIME_TOLERANCE_MS;
 }
 
@@ -118,9 +133,13 @@ async function loadOrCreate(): Promise<string | null> {
   ]);
   const now = Date.now();
   const record = parseStored(stored);
-  if (record && isCurrent(record, installedAt, now)) return record.id;
+  if (record && isCurrent(record, installedAt, now)) {
+    return record.id;
+  }
   const created = await secureRandomId();
-  if (!created) return null;
+  if (!created) {
+    return null;
+  }
   const replacement: StoredInstallId = { id: created, installedAt, createdAt: now };
   await setPreference(ANONYMOUS_INSTALL_ID_KEY, replacement);
   return created;
@@ -133,7 +152,9 @@ async function loadOrCreate(): Promise<string | null> {
  * launch-only id without caching it, and the next call tries storage again.
  */
 export function getAnonymousInstallId(): Promise<string | null> {
-  if (storedId) return Promise.resolve(storedId);
+  if (storedId) {
+    return Promise.resolve(storedId);
+  }
   pending ??= loadOrCreate()
     .then((id) => {
       storedId = id;

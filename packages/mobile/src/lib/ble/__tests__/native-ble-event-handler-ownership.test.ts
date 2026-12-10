@@ -23,15 +23,21 @@ const MODULE_SOURCE = readFileSync(
 /** The body of the first `<name> { ... }` block, matched by brace depth. */
 function blockBody(source: string, name: string): string {
   const start = source.indexOf(`${name} {`);
-  if (start === -1) throw new Error(`${name} block not found in BoardBleModule.swift`);
+  if (start === -1) {
+    throw new Error(`${name} block not found in BoardBleModule.swift`);
+  }
   const open = source.indexOf('{', start);
   let depth = 0;
   for (let index = open; index < source.length; index++) {
     const character = source[index];
-    if (character === '{') depth++;
+    if (character === '{') {
+      depth++;
+    }
     if (character === '}') {
       depth--;
-      if (depth === 0) return source.slice(open + 1, index);
+      if (depth === 0) {
+        return source.slice(open + 1, index);
+      }
     }
   }
   throw new Error(`${name} block is not closed in BoardBleModule.swift`);

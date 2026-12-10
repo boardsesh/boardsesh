@@ -71,16 +71,22 @@ export function heatMetricCount(holdStat: HoldStat, metric: Exclude<HeatMetric, 
  */
 export function midRankPercentiles(values: readonly number[]): number[] {
   const total = values.length;
-  if (total === 0) return [];
+  if (total === 0) {
+    return [];
+  }
   const order = values.map((value, index) => ({ value, index })).sort((left, right) => left.value - right.value);
   const percentiles: number[] = Array.from({ length: total }, () => 0);
   let groupStart = 0;
   while (groupStart < total) {
     let groupEnd = groupStart;
-    while (groupEnd + 1 < total && order[groupEnd + 1].value === order[groupStart].value) groupEnd++;
+    while (groupEnd + 1 < total && order[groupEnd + 1].value === order[groupStart].value) {
+      groupEnd++;
+    }
     const equalCount = groupEnd - groupStart + 1;
     const percentile = (groupStart + 0.5 * equalCount) / total;
-    for (let position = groupStart; position <= groupEnd; position++) percentiles[order[position].index] = percentile;
+    for (let position = groupStart; position <= groupEnd; position++) {
+      percentiles[order[position].index] = percentile;
+    }
     groupStart = groupEnd + 1;
   }
   return percentiles;
@@ -88,10 +94,14 @@ export function midRankPercentiles(values: readonly number[]): number[] {
 
 /** Bucket 0–4 for a percentile, or null below the first edge (not drawn). */
 export function heatBucketIndex(percentile: number): number | null {
-  if (!Number.isFinite(percentile) || percentile < HEAT_BUCKET_EDGES[0]) return null;
+  if (!Number.isFinite(percentile) || percentile < HEAT_BUCKET_EDGES[0]) {
+    return null;
+  }
   let bucket = 0;
   for (let index = 1; index < HEAT_BUCKET_EDGES.length; index++) {
-    if (percentile >= HEAT_BUCKET_EDGES[index]) bucket = index;
+    if (percentile >= HEAT_BUCKET_EDGES[index]) {
+      bucket = index;
+    }
   }
   return bucket;
 }
@@ -113,7 +123,9 @@ export function shrunkDifficulty(
 /** The app's grade colour for a difficulty id, or null off the grade table. */
 export function gradeColorForDifficulty(difficulty: number): { vNumber: number; color: string } | null {
   const vNumber = difficultyIdToVNumber(difficulty);
-  if (vNumber === null) return null;
+  if (vNumber === null) {
+    return null;
+  }
   const color = V_GRADE_COLORS[`V${vNumber}`];
   return color ? { vNumber, color } : null;
 }
@@ -181,16 +193,24 @@ const EMPTY_COUNT_LEGEND: HeatLegend = { kind: 'count', edgeValues: [null, null,
  * v1's `log1p(v)/log1p(max)` put ~90% of a board in the top two buckets.
  */
 export function buildHeatLayer({ statsByHoldId, holdIds, metric, ramp, skipHoldIds }: BuildHeatLayerParams): HeatLayer {
-  if (metric === 'grade') return buildGradeLayer(statsByHoldId, holdIds, skipHoldIds);
+  if (metric === 'grade') {
+    return buildGradeLayer(statsByHoldId, holdIds, skipHoldIds);
+  }
 
   const ranked: { holdId: number; value: number }[] = [];
   for (const holdId of holdIds) {
     const holdStat = statsByHoldId.get(holdId);
-    if (!holdStat) continue;
+    if (!holdStat) {
+      continue;
+    }
     const value = heatMetricCount(holdStat, metric);
-    if (value > 0) ranked.push({ holdId, value });
+    if (value > 0) {
+      ranked.push({ holdId, value });
+    }
   }
-  if (ranked.length === 0) return { cells: [], codeColors: {}, legend: EMPTY_COUNT_LEGEND };
+  if (ranked.length === 0) {
+    return { cells: [], codeColors: {}, legend: EMPTY_COUNT_LEGEND };
+  }
 
   const percentiles = midRankPercentiles(ranked.map((entry) => entry.value));
   const edgeValues: (number | null)[] = [null, null, null, null, null];
@@ -199,8 +219,12 @@ export function buildHeatLayer({ statsByHoldId, holdIds, metric, ramp, skipHoldI
   const codeColors: Record<number, { color: string }> = {};
   let lowest = Number.POSITIVE_INFINITY;
   for (const { value } of ranked) {
-    if (value > total) total = value;
-    if (value < lowest) lowest = value;
+    if (value > total) {
+      total = value;
+    }
+    if (value < lowest) {
+      lowest = value;
+    }
   }
   if (lowest === total) {
     // Nothing to rank: the hottest colour would claim these holds stand out.
@@ -208,7 +232,9 @@ export function buildHeatLayer({ statsByHoldId, holdIds, metric, ramp, skipHoldI
     const code = HEAT_BUCKET_CODES[middle];
     const color = ramp[middle] ?? ramp[0];
     for (const { holdId } of ranked) {
-      if (skipHoldIds?.has(holdId)) continue;
+      if (skipHoldIds?.has(holdId)) {
+        continue;
+      }
       codeColors[code] = { color };
       cells.push({ holdId, bucket: middle, code, color });
     }
@@ -221,10 +247,16 @@ export function buildHeatLayer({ statsByHoldId, holdIds, metric, ramp, skipHoldI
     // holds the top mid-rank is below 0.95, so a tight filter would otherwise
     // never show the last bucket at all.
     const bucket = value === total ? HEAT_BUCKET_CODES.length - 1 : heatBucketIndex(percentiles[index]);
-    if (bucket === null) return;
+    if (bucket === null) {
+      return;
+    }
     const lowest = edgeValues[bucket];
-    if (lowest === null || value < lowest) edgeValues[bucket] = value;
-    if (skipHoldIds?.has(holdId)) return;
+    if (lowest === null || value < lowest) {
+      edgeValues[bucket] = value;
+    }
+    if (skipHoldIds?.has(holdId)) {
+      return;
+    }
     const code = HEAT_BUCKET_CODES[bucket];
     const color = ramp[bucket] ?? ramp[ramp.length - 1];
     codeColors[code] = { color };
@@ -245,7 +277,9 @@ function buildGradeLayer(
   const graded: { holdId: number; average: number; climbCount: number }[] = [];
   for (const holdId of holdIds) {
     const holdStat = statsByHoldId.get(holdId);
-    if (!holdStat || holdStat.averageDifficulty == null || holdStat.totalUses <= 0) continue;
+    if (!holdStat || holdStat.averageDifficulty == null || holdStat.totalUses <= 0) {
+      continue;
+    }
     weightedSum += holdStat.averageDifficulty * holdStat.totalUses;
     weight += holdStat.totalUses;
     if (holdStat.totalUses >= GRADE_MIN_CLIMBS) {
@@ -266,10 +300,18 @@ function buildGradeLayer(
   let highVNumber: number | null = null;
   graded.forEach(({ holdId, average, climbCount }, index) => {
     const grade = gradeColorForDifficulty(shrunkDifficulty(average, climbCount, boardMean));
-    if (!grade) return;
-    if (lowVNumber === null || grade.vNumber < lowVNumber) lowVNumber = grade.vNumber;
-    if (highVNumber === null || grade.vNumber > highVNumber) highVNumber = grade.vNumber;
-    if (skipHoldIds?.has(holdId)) return;
+    if (!grade) {
+      return;
+    }
+    if (lowVNumber === null || grade.vNumber < lowVNumber) {
+      lowVNumber = grade.vNumber;
+    }
+    if (highVNumber === null || grade.vNumber > highVNumber) {
+      highVNumber = grade.vNumber;
+    }
+    if (skipHoldIds?.has(holdId)) {
+      return;
+    }
     const code = GRADE_CODE_BASE + grade.vNumber;
     codeColors[code] = { color: grade.color };
     cells.push({ holdId, bucket: heatBucketIndex(percentiles[index]) ?? 0, code, color: grade.color });
@@ -283,12 +325,16 @@ function buildGradeLayer(
 
 /** Five grade colours evenly spanning `low → high` (repeats when the span is narrow). */
 export function gradeSwatches(lowVNumber: number | null, highVNumber: number | null): string[] {
-  if (lowVNumber === null || highVNumber === null) return [];
+  if (lowVNumber === null || highVNumber === null) {
+    return [];
+  }
   const swatches: string[] = [];
   for (let step = 0; step < 5; step++) {
     const vNumber = Math.round(lowVNumber + ((highVNumber - lowVNumber) * step) / 4);
     const color = V_GRADE_COLORS[`V${vNumber}`];
-    if (color) swatches.push(color);
+    if (color) {
+      swatches.push(color);
+    }
   }
   return swatches;
 }

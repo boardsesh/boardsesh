@@ -56,9 +56,13 @@ export function presetBoardConfig(
   popularConfigs: readonly PopularBoardConfig[] | undefined,
 ): BoardConfigPreset | null {
   for (const config of popularConfigs ?? []) {
-    if (toBoardName(config.boardType) !== boardName) continue;
+    if (toBoardName(config.boardType) !== boardName) {
+      continue;
+    }
     const popularPreset = catalogueBackedPreset(boardName, config);
-    if (popularPreset) return popularPreset;
+    if (popularPreset) {
+      return popularPreset;
+    }
   }
   return boardName === 'moonboard' ? moonboardDefaultPreset() : null;
 }
@@ -84,12 +88,18 @@ function catalogueBackedPreset(
   boardName: BoardName,
   config: Pick<PopularBoardConfig, 'layoutId' | 'sizeId' | 'setIds'>,
 ): BoardConfigPreset | null {
-  if (!getBoardLayouts(boardName).some((layout) => layout.id === config.layoutId)) return null;
-  if (!getBoardSizesForLayoutId(boardName, config.layoutId).some((size) => size.id === config.sizeId)) return null;
+  if (!getBoardLayouts(boardName).some((layout) => layout.id === config.layoutId)) {
+    return null;
+  }
+  if (!getBoardSizesForLayoutId(boardName, config.layoutId).some((size) => size.id === config.sizeId)) {
+    return null;
+  }
   const catalogueSetIds = new Set(
     getBoardSetsForLayoutAndSize(boardName, config.layoutId, config.sizeId).map((set) => set.id),
   );
   const setIds = config.setIds.filter((setId) => catalogueSetIds.has(setId));
-  if (setIds.length === 0) return null;
+  if (setIds.length === 0) {
+    return null;
+  }
   return { layoutId: config.layoutId, sizeId: config.sizeId, setIds };
 }

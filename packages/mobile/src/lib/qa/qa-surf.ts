@@ -79,7 +79,9 @@ export function qaSurfingAvailable(): boolean {
 
 function requireSurfConfig(): SurfConfig {
   const config = isSurfCapableBinary() ? readConfig() : null;
-  if (config === null) throw new Error(BRANCH_SURFING_UNAVAILABLE_MESSAGE);
+  if (config === null) {
+    throw new Error(BRANCH_SURFING_UNAVAILABLE_MESSAGE);
+  }
   return config;
 }
 
@@ -111,7 +113,9 @@ const SURFING_DISABLED_HEADER = 'xprem-branch-surfing';
 type ServerBranch = { name: string; lastUpdateAt: string };
 
 function isServerBranch(entry: unknown): entry is ServerBranch {
-  if (typeof entry !== 'object' || entry === null) return false;
+  if (typeof entry !== 'object' || entry === null) {
+    return false;
+  }
   const { name, lastUpdateAt } = entry as Record<string, unknown>;
   return typeof name === 'string' && typeof lastUpdateAt === 'string';
 }
@@ -166,25 +170,39 @@ async function readQaBranches(signal: AbortSignal): Promise<QaBranchesAnswer> {
   if (response.status === 404) {
     return response.headers.get(SURFING_DISABLED_HEADER) === null ? { kind: 'unavailable' } : { kind: 'surfing-off' };
   }
-  if (!response.ok) throw new Error(`Could not reach the update server (${response.status}).`);
+  if (!response.ok) {
+    throw new Error(`Could not reach the update server (${response.status}).`);
+  }
 
   // This build outlives the server it was written against, so a body of another
   // shape reads as "no list" instead of crashing the screen that asked.
   const page: unknown = await response.json();
-  if (signal.aborted) throw new Error('The update server took too long.');
-  if (typeof page !== 'object' || page === null) return { kind: 'unavailable' };
+  if (signal.aborted) {
+    throw new Error('The update server took too long.');
+  }
+  if (typeof page !== 'object' || page === null) {
+    return { kind: 'unavailable' };
+  }
   const { branches } = page as Record<string, unknown>;
-  if (!Array.isArray(branches)) return { kind: 'unavailable' };
+  if (!Array.isArray(branches)) {
+    return { kind: 'unavailable' };
+  }
 
   const previews: QaPrBranch[] = [];
   let staging: QaBranchList['staging'] = null;
   let earlyUpdates: QaBranchList['earlyUpdates'] = null;
   for (const branch of branches.filter(isServerBranch)) {
     const kind = otaBranchKind(branch.name);
-    if (kind === 'staging') staging = { lastUpdateAt: branch.lastUpdateAt };
-    if (kind === 'early-updates') earlyUpdates = { lastUpdateAt: branch.lastUpdateAt };
+    if (kind === 'staging') {
+      staging = { lastUpdateAt: branch.lastUpdateAt };
+    }
+    if (kind === 'early-updates') {
+      earlyUpdates = { lastUpdateAt: branch.lastUpdateAt };
+    }
     const prNumber = parsePrBranch(branch.name);
-    if (prNumber === null) continue;
+    if (prNumber === null) {
+      continue;
+    }
     previews.push({ prNumber, branch: branch.name, lastUpdateAt: branch.lastUpdateAt });
   }
   previews.sort((left, right) => branchTimeMs(right.lastUpdateAt) - branchTimeMs(left.lastUpdateAt));
@@ -196,17 +214,23 @@ export async function fetchQaBranches(signal?: AbortSignal): Promise<QaBranchesA
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener('abort', abort, { once: true });
-  if (signal?.aborted) abort();
+  if (signal?.aborted) {
+    abort();
+  }
   const timer = setTimeout(abort, 30_000);
   let removeAbort = () => {};
   const cancelled = new Promise<never>((_resolve, reject) => {
     const rejectAbort = () => reject(new Error('The update server request was cancelled or took too long.'));
     controller.signal.addEventListener('abort', rejectAbort, { once: true });
     removeAbort = () => controller.signal.removeEventListener('abort', rejectAbort);
-    if (controller.signal.aborted) rejectAbort();
+    if (controller.signal.aborted) {
+      rejectAbort();
+    }
   });
   try {
-    if (controller.signal.aborted) return await cancelled;
+    if (controller.signal.aborted) {
+      return await cancelled;
+    }
     return await Promise.race([readQaBranches(controller.signal), cancelled]);
   } finally {
     clearTimeout(timer);
@@ -268,7 +292,9 @@ type Pin = string | null;
 function headersForBranch(config: SurfConfig, branch: string): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const [key, value] of Object.entries(config.requestHeaders)) {
-    if (typeof value === 'string' && value !== '') headers[key] = value;
+    if (typeof value === 'string' && value !== '') {
+      headers[key] = value;
+    }
   }
   headers['expo-channel-name'] = config.channel;
   headers['expo-app-id'] = config.appId;
@@ -314,17 +340,25 @@ export function readRunningUpdateId(): string | null {
 const launchPin: Pin | undefined = readLaunchPin();
 
 function readLaunchPin(): Pin | undefined {
-  if (Updates.isEmergencyLaunch) return undefined;
+  if (Updates.isEmergencyLaunch) {
+    return undefined;
+  }
   // A preview, staging or early-updates bundle names its own pin.
   const runningBranch = readOtaBranch(Updates.manifest);
-  if (otaBranchKind(runningBranch) !== 'default') return runningBranch;
+  if (otaBranchKind(runningBranch) !== 'default') {
+    return runningBranch;
+  }
   // A switch the app was killed in the middle of: the override was written and
   // never restored, and this launch succeeded under it.
   const interrupted = getSetting('otaPinSwitchInFlight');
-  if (interrupted !== null) return interrupted.to;
+  if (interrupted !== null) {
+    return interrupted.to;
+  }
   // Android's embedded row always carries the baked headers. iOS's may carry a
   // pin's, so there the record has to answer.
-  if (Platform.OS === 'android' && Updates.isEmbeddedLaunch) return null;
+  if (Platform.OS === 'android' && Updates.isEmbeddedLaunch) {
+    return null;
+  }
   return getSetting('otaPinnedBranch');
 }
 
@@ -364,8 +398,12 @@ function readPendingUpdateId(): string | undefined {
  * BEFORE its download, since afterwards the pending update is its own.
  */
 function knownOnDisk(updateId: string, pendingUpdateId: string | undefined): DiskKnowledge {
-  if (stampedThisSession.has(updateId)) return { onDisk: true, stamp: stampedThisSession.get(updateId) };
-  if (updateId === Updates.updateId) return { onDisk: true, stamp: launchPin };
+  if (stampedThisSession.has(updateId)) {
+    return { onDisk: true, stamp: stampedThisSession.get(updateId) };
+  }
+  if (updateId === Updates.updateId) {
+    return { onDisk: true, stamp: launchPin };
+  }
   // Downloaded by the launch-time check, waiting for the next cold start.
   if (updateId === pendingUpdateId) {
     return { onDisk: true, stamp: readOtaHeaderRevision() === 0 ? launchPin : undefined };
@@ -411,9 +449,13 @@ export function clearOwnedOtaHeaders(): void {
 export async function fetchOwnedOtaUpdate(): Promise<Updates.UpdateFetchResult> {
   rememberPendingUpdate();
   const knownBefore = new Set(stampedThisSession.keys());
-  if (Updates.updateId) knownBefore.add(Updates.updateId);
+  if (Updates.updateId) {
+    knownBefore.add(Updates.updateId);
+  }
   const pendingBefore = readPendingUpdateId();
-  if (pendingBefore) knownBefore.add(pendingBefore);
+  if (pendingBefore) {
+    knownBefore.add(pendingBefore);
+  }
   const rollbackBefore = Updates.latestContext.rollback?.commitTime;
   const heldPin = configuredHeaderIdentity;
   pendingOwnedRollback = undefined;
@@ -434,7 +476,9 @@ export async function fetchOwnedOtaUpdate(): Promise<Updates.UpdateFetchResult> 
     // State events may report the download before a native rejection reaches
     // JS. Its provenance still belongs to this operation, even after timeout.
     const pendingAfter = readPendingUpdateId();
-    if (pendingAfter && !knownBefore.has(pendingAfter)) stampedThisSession.set(pendingAfter, heldPin);
+    if (pendingAfter && !knownBefore.has(pendingAfter)) {
+      stampedThisSession.set(pendingAfter, heldPin);
+    }
     const rollbackAfter = Updates.latestContext.rollback?.commitTime;
     if (rollbackAfter && rollbackAfter !== rollbackBefore && !rollbackStamps.has(rollbackAfter)) {
       rollbackStamps.set(rollbackAfter, heldPin);
@@ -452,11 +496,14 @@ export type OtaReloadReceipt = {
 /** Unknown or differently stamped pending data must never be a reload fallback. */
 export function captureOtaReloadReceipt(): OtaReloadReceipt | null {
   rememberPendingUpdate();
-  if (Updates.latestContext.isUpdatePending === false) return null;
+  if (Updates.latestContext.isUpdatePending === false) {
+    return null;
+  }
   const pendingId = readPendingUpdateId();
   if (pendingId) {
-    if (!stampedThisSession.has(pendingId) || stampedThisSession.get(pendingId) !== configuredHeaderIdentity)
+    if (!stampedThisSession.has(pendingId) || stampedThisSession.get(pendingId) !== configuredHeaderIdentity) {
       return null;
+    }
     return {
       headerRevision: readOtaHeaderRevision(),
       pin: configuredHeaderIdentity,
@@ -468,8 +515,9 @@ export function captureOtaReloadReceipt(): OtaReloadReceipt | null {
     !rollback ||
     !rollbackStamps.has(rollback.commitTime) ||
     rollbackStamps.get(rollback.commitTime) !== configuredHeaderIdentity
-  )
+  ) {
     return null;
+  }
   return {
     headerRevision: readOtaHeaderRevision(),
     pin: configuredHeaderIdentity,
@@ -483,22 +531,33 @@ export async function waitForOtaReloadReceipt(
   fetched?: Updates.UpdateFetchResult,
 ): Promise<OtaReloadReceipt | null> {
   lease.assertActive();
-  if (!fetched) return captureOtaReloadReceipt();
-  if (!fetched.isNew && !fetched.isRollBackToEmbedded) return null;
+  if (!fetched) {
+    return captureOtaReloadReceipt();
+  }
+  if (!fetched.isNew && !fetched.isRollBackToEmbedded) {
+    return null;
+  }
   const matchingReceipt = () => {
     const receipt = captureOtaReloadReceipt();
-    if (receipt === null) return null;
-    if (fetched.isNew)
+    if (receipt === null) {
+      return null;
+    }
+    if (fetched.isNew) {
       return receipt.target.kind === 'update' && receipt.target.id === fetched.manifest.id ? receipt : null;
+    }
     return receipt.target.kind === 'rollback' ? receipt : null;
   };
   const ready = matchingReceipt();
-  if (ready) return ready;
+  if (ready) {
+    return ready;
+  }
   let subscription: { remove: () => void } | undefined;
   const pending = new Promise<OtaReloadReceipt>((resolve) => {
     const check = () => {
       const receipt = matchingReceipt();
-      if (receipt) resolve(receipt);
+      if (receipt) {
+        resolve(receipt);
+      }
     };
     subscription = Updates.addUpdatesStateChangeListener(check);
     check();
@@ -512,8 +571,9 @@ export async function waitForOtaReloadReceipt(
 
 export function isOtaReloadReceiptCurrent(receipt: OtaReloadReceipt): boolean {
   const current = captureOtaReloadReceipt();
-  if (current === null || current.headerRevision !== receipt.headerRevision || current.pin !== receipt.pin)
+  if (current === null || current.headerRevision !== receipt.headerRevision || current.pin !== receipt.pin) {
     return false;
+  }
   if (receipt.target.kind === 'rollback') {
     return current.target.kind === 'rollback' && current.target.commitTime === receipt.target.commitTime;
   }
@@ -527,9 +587,15 @@ export function isOtaReloadReceiptCurrent(receipt: OtaReloadReceipt): boolean {
  * After an emergency launch there is nothing to adopt: `dropPinAfterEmergencyLaunch`.
  */
 export function adoptRunningOtaPin(): void {
-  if (launchPin === undefined) return;
-  if (getSetting('otaPinSwitchInFlight') !== null) setSetting('otaPinSwitchInFlight', null);
-  if (readOtaPinnedBranch() !== launchPin) setSetting('otaPinnedBranch', launchPin);
+  if (launchPin === undefined) {
+    return;
+  }
+  if (getSetting('otaPinSwitchInFlight') !== null) {
+    setSetting('otaPinSwitchInFlight', null);
+  }
+  if (readOtaPinnedBranch() !== launchPin) {
+    setSetting('otaPinnedBranch', launchPin);
+  }
 }
 
 /** A submission deadline includes waiting for earlier OTA work and startup. */
@@ -555,7 +621,9 @@ export async function waitForOtaUpdatesIdle(lease: OtaOperationLease): Promise<v
   let timer: ReturnType<typeof setTimeout> | undefined;
   const idle = new Promise<void>((resolve, reject) => {
     const finish = () => {
-      if (!updatesBusy()) resolve();
+      if (!updatesBusy()) {
+        resolve();
+      }
     };
     subscription = Updates.addUpdatesStateChangeListener(finish);
     timer = setTimeout(() => reject(new Error('expo-updates stayed busy')), UPDATES_IDLE_TIMEOUT_MS);
@@ -599,7 +667,9 @@ async function surfOwningPin(branch: Pin, lease: OtaOperationLease): Promise<Sur
     return 'nothing-to-load';
   }
   const receipt = await waitForOtaReloadReceipt(lease, fetched);
-  if (receipt === null || !isOtaReloadReceiptCurrent(receipt)) return 'nothing-to-load';
+  if (receipt === null || !isOtaReloadReceiptCurrent(receipt)) {
+    return 'nothing-to-load';
+  }
   try {
     await lease.reload(() => Updates.reloadAsync());
   } catch (cause) {
@@ -611,8 +681,12 @@ async function surfOwningPin(branch: Pin, lease: OtaOperationLease): Promise<Sur
 }
 
 function settleOwedLeave(): void {
-  if (getSetting('otaLeaveOwed')) setSetting('otaLeaveOwed', false);
-  if (getSetting('otaLeaveBlockedUpdateId') !== null) setSetting('otaLeaveBlockedUpdateId', null);
+  if (getSetting('otaLeaveOwed')) {
+    setSetting('otaLeaveOwed', false);
+  }
+  if (getSetting('otaLeaveBlockedUpdateId') !== null) {
+    setSetting('otaLeaveBlockedUpdateId', null);
+  }
 }
 
 /**
@@ -652,15 +726,21 @@ async function findUpdateLaunchableUnder(
     if (served.onDisk) {
       // The one answer that looks like success and is not. expo-updates would
       // report this id "downloaded" and leave its old stamp on it.
-      if (served.stamp !== target) return { launchable: false, blockedOnUpdateId: check.manifest.id };
+      if (served.stamp !== target) {
+        return { launchable: false, blockedOnUpdateId: check.manifest.id };
+      }
       // A preview reload needs native's pending target updated even when the
       // served UUID is already safely stamped on disk.
-      if (!onFetched) return { launchable: true };
+      if (!onFetched) {
+        return { launchable: true };
+      }
     }
     const pendingBefore = readPendingUpdateId();
     const fetched = await lease.native(() => fetchOwnedOtaUpdate());
     onFetched?.(fetched);
-    if (!fetched.isNew) return { launchable: false };
+    if (!fetched.isNew) {
+      return { launchable: false };
+    }
     // A newer publish can land between the check and the download.
     const downloaded = knownOnDisk(fetched.manifest.id, pendingBefore);
     if (downloaded.onDisk && downloaded.stamp !== target) {
@@ -731,20 +811,28 @@ async function switchTrackWithoutReload(
     const verdict = await findUpdateLaunchableUnder(target, lease, onFetched);
     lease.assertActive();
     if (!verdict.launchable) {
-      if (target !== null || verdict.blockedOnUpdateId === undefined) return 'nothing-to-launch';
+      if (target !== null || verdict.blockedOnUpdateId === undefined) {
+        return 'nothing-to-launch';
+      }
       setSetting('otaLeaveBlockedUpdateId', verdict.blockedOnUpdateId);
       return 'blocked';
     }
     setSetting('otaPinnedBranch', target);
     setSetting('otaPinSwitchInFlight', null);
-    if (getSetting('otaLeaveBlockedUpdateId') !== null) setSetting('otaLeaveBlockedUpdateId', null);
-    if (target === null && getSetting('otaLeaveOwed')) setSetting('otaLeaveOwed', false);
+    if (getSetting('otaLeaveBlockedUpdateId') !== null) {
+      setSetting('otaLeaveBlockedUpdateId', null);
+    }
+    if (target === null && getSetting('otaLeaveOwed')) {
+      setSetting('otaLeaveOwed', false);
+    }
     committed = true;
     return 'switched';
   } finally {
     // A timed-out native phase is still awaited by lease.native, so restoration
     // cannot change the headers used by its unfinished download.
-    if (!committed) restorePin(config, pinnedBefore, lease);
+    if (!committed) {
+      restorePin(config, pinnedBefore, lease);
+    }
   }
 }
 
@@ -753,7 +841,9 @@ async function switchTrackWithoutReload(
  * `switchTrackWithoutReload`. Call inside `runPinChangeExclusively`.
  */
 export async function joinEarlyUpdatesTrack(lease?: OtaOperationLease): Promise<TrackSwitchOutcome> {
-  if (!lease) return runPinChangeExclusively((owned) => joinEarlyUpdatesTrack(owned));
+  if (!lease) {
+    return runPinChangeExclusively((owned) => joinEarlyUpdatesTrack(owned));
+  }
   return switchTrackWithoutReload(EARLY_UPDATES_OTA_BRANCH, lease);
 }
 
@@ -762,7 +852,9 @@ export async function joinEarlyUpdatesTrack(lease?: OtaOperationLease): Promise<
  * `switchTrackWithoutReload`. Call inside `runPinChangeExclusively`.
  */
 export async function leaveForProductionTrack(lease?: OtaOperationLease): Promise<TrackSwitchOutcome> {
-  if (!lease) return runPinChangeExclusively((owned) => leaveForProductionTrack(owned));
+  if (!lease) {
+    return runPinChangeExclusively((owned) => leaveForProductionTrack(owned));
+  }
   return switchTrackWithoutReload(null, lease);
 }
 
@@ -787,8 +879,12 @@ export function dropPinAfterEmergencyLaunch(): boolean {
   emergencyPinEvidence ||=
     readOtaPinnedBranch() !== null || getSetting('otaPinSwitchInFlight') !== null || getSetting('earlyUpdates');
   writePin(config, null);
-  if (readOtaPinnedBranch() !== null) setSetting('otaPinnedBranch', null);
-  if (getSetting('otaPinSwitchInFlight') !== null) setSetting('otaPinSwitchInFlight', null);
+  if (readOtaPinnedBranch() !== null) {
+    setSetting('otaPinnedBranch', null);
+  }
+  if (getSetting('otaPinSwitchInFlight') !== null) {
+    setSetting('otaPinSwitchInFlight', null);
+  }
   settleOwedLeave();
   return emergencyPinEvidence;
 }
@@ -799,9 +895,13 @@ export function dropPinAfterEmergencyLaunch(): boolean {
  * effort; it throws offline. Call inside `runPinChangeExclusively`.
  */
 export async function fetchRegularUpdateAfterEmergencyLaunch(lease?: OtaOperationLease): Promise<void> {
-  if (!lease) return runPinChangeExclusively((owned) => fetchRegularUpdateAfterEmergencyLaunch(owned));
+  if (!lease) {
+    return runPinChangeExclusively((owned) => fetchRegularUpdateAfterEmergencyLaunch(owned));
+  }
   await waitForOtaUpdatesIdle(lease);
   const check = await lease.native(() => Updates.checkForUpdateAsync());
-  if (!check.isAvailable || knownOnDisk(check.manifest.id, readPendingUpdateId()).onDisk) return;
+  if (!check.isAvailable || knownOnDisk(check.manifest.id, readPendingUpdateId()).onDisk) {
+    return;
+  }
   await lease.native(() => fetchOwnedOtaUpdate());
 }

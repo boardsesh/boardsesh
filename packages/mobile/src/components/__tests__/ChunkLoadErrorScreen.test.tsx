@@ -152,7 +152,9 @@ describe('root ErrorBoundary wiring', () => {
   it('sends chunk failures to ChunkLoadErrorScreen before the generic crash screen', () => {
     const boundary = layoutSource.slice(layoutSource.indexOf('export function ErrorBoundary('));
     const body = boundary.slice(0, boundary.indexOf('\n}\n'));
-    expect(body).toMatch(/if \(isChunkLoadError\(error\)\) return <ChunkLoadErrorScreen error=\{error\} \/>;/);
+    expect(body).toMatch(
+      /if \(isChunkLoadError\(error\)\)\s*\{\s*return <ChunkLoadErrorScreen error=\{error\} \/>;\s*\}/,
+    );
     expect(body).toMatch(/<CrashScreen error=\{error\} retry=\{retry\} \/>/);
   });
 });

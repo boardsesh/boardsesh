@@ -75,11 +75,15 @@ export function noteOwnMove(queueItemUuid: string): void {
   ownMoves.delete(queueItemUuid);
   ownMoves.set(queueItemUuid, now);
   for (const [uuid, movedAt] of ownMoves) {
-    if (ownMoves.size <= MAX_TRACKED_OWN_MOVES && now - movedAt <= RELAY_RECEIPT_MAX_AGE_MS) break;
+    if (ownMoves.size <= MAX_TRACKED_OWN_MOVES && now - movedAt <= RELAY_RECEIPT_MAX_AGE_MS) {
+      break;
+    }
     ownMoves.delete(uuid);
   }
   // The climber picked it here, so its write is not a relay any more.
-  if (pendingReceipt?.queueItemUuid === queueItemUuid) pendingReceipt = null;
+  if (pendingReceipt?.queueItemUuid === queueItemUuid) {
+    pendingReceipt = null;
+  }
 }
 
 export function relayClockMs(): number {
@@ -114,11 +118,17 @@ export function noteRelayReceipt({
   currentChangedBy?: string | null;
   participantId?: string | null;
 }): void {
-  if (!incomingQueueItemUuid || incomingQueueItemUuid === localQueueItemUuid || ownEcho) return;
+  if (!incomingQueueItemUuid || incomingQueueItemUuid === localQueueItemUuid || ownEcho) {
+    return;
+  }
   const knownActor = !!currentChangedBy && !!participantId;
-  if (knownActor && currentChangedBy === participantId) return;
+  if (knownActor && currentChangedBy === participantId) {
+    return;
+  }
   const receivedAt = relayClockMs();
-  if (!knownActor && isRecentOwnMove(incomingQueueItemUuid, receivedAt)) return;
+  if (!knownActor && isRecentOwnMove(incomingQueueItemUuid, receivedAt)) {
+    return;
+  }
   pendingReceipt = {
     queueItemUuid: incomingQueueItemUuid,
     eventType,
@@ -126,7 +136,9 @@ export function noteRelayReceipt({
     receivedAt,
     ...(currentChangedBy === undefined ? {} : { currentChangedBy }),
   };
-  for (const listener of crewMoveListeners) listener(incomingQueueItemUuid);
+  for (const listener of crewMoveListeners) {
+    listener(incomingQueueItemUuid);
+  }
 }
 
 /**
@@ -136,12 +148,16 @@ export function noteRelayReceipt({
  */
 export function takeRelayReceipt(queueItemUuid: string): RelayReceipt | null {
   const receipt = pendingReceipt;
-  if (!receipt) return null;
+  if (!receipt) {
+    return null;
+  }
   if (relayClockMs() - receipt.receivedAt > RELAY_RECEIPT_MAX_AGE_MS) {
     pendingReceipt = null;
     return null;
   }
-  if (receipt.queueItemUuid !== queueItemUuid) return null;
+  if (receipt.queueItemUuid !== queueItemUuid) {
+    return null;
+  }
   pendingReceipt = null;
   return receipt;
 }

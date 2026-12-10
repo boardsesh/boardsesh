@@ -33,17 +33,29 @@ export type StageStatusInput = {
 export function stageStatus(input: StageStatusInput): LabRenderStatus {
   const { apiVersion } = input;
   const png = (reason: string): LabRenderStatus => ({ path: 'png', apiVersion, reason });
-  if (!input.hasRenderData) return png('no bundled art for this board');
-  if (!input.hasClimbs) return png('no climbs in this set');
-  if (apiVersion === 0) return png('this build has no GPU board');
+  if (!input.hasRenderData) {
+    return png('no bundled art for this board');
+  }
+  if (!input.hasClimbs) {
+    return png('no climbs in this set');
+  }
+  if (apiVersion === 0) {
+    return png('this build has no GPU board');
+  }
   if (!input.hasMotionView) {
     return png(
       `native API ${apiVersion} has no moving GPU board (needs ${MOTION_NATIVE_API}; the iOS Simulator reports 1)`,
     );
   }
-  if (!input.gpuSettingOn) return png('GPU acceleration is off in Settings › Board');
-  if (!input.gpuAllowed) return png('GPU switched off remotely (aura-gpu-enabled)');
-  if (!input.gpuBoard) return png('no GPU drawing for this board or render style');
+  if (!input.gpuSettingOn) {
+    return png('GPU acceleration is off in Settings › Board');
+  }
+  if (!input.gpuAllowed) {
+    return png('GPU switched off remotely (aura-gpu-enabled)');
+  }
+  if (!input.gpuBoard) {
+    return png('no GPU drawing for this board or render style');
+  }
   if (input.renderPath === 'png') {
     return png(
       input.gpuError ? `GPU failed: ${input.gpuError}` : 'GPU refused these climbs (an earlier failure is latched)',

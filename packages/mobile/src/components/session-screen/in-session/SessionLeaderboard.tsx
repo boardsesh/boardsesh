@@ -30,7 +30,9 @@ export function SessionLeaderboard({ participants, selfUserId }: SessionLeaderbo
     [participants],
   );
 
-  if (ranked.length <= 1) return null;
+  if (ranked.length <= 1) {
+    return null;
+  }
 
   return (
     <View>

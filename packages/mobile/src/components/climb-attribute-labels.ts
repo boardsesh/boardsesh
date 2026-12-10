@@ -67,9 +67,14 @@ function extraCharacteristicLabels(
   t: TFunction<'climbs'>,
 ): string[] {
   const labels: string[] = [];
-  if (isCampus(characteristics)) labels.push(t('mobile.climbRow.campus'));
-  else if (isAnyFeet(characteristics)) labels.push(t('mobile.climbRow.anyFeet'));
-  if (isNoKickboard(characteristics)) labels.push(t('mobile.climbRow.noKickboard'));
+  if (isCampus(characteristics)) {
+    labels.push(t('mobile.climbRow.campus'));
+  } else if (isAnyFeet(characteristics)) {
+    labels.push(t('mobile.climbRow.anyFeet'));
+  }
+  if (isNoKickboard(characteristics)) {
+    labels.push(t('mobile.climbRow.noKickboard'));
+  }
   return labels;
 }
 

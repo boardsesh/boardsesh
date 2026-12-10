@@ -44,6 +44,8 @@ export class BackendUnavailableError extends Error {
  * would put the outage storm straight back into Sentry.
  */
 export function isBackendUnavailableError(error: unknown): error is BackendUnavailableError {
-  if (typeof error !== 'object' || error === null) return false;
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
   return (error as { name?: unknown }).name === BACKEND_UNAVAILABLE_ERROR_NAME;
 }

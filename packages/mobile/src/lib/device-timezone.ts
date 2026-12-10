@@ -7,7 +7,9 @@ export function getDeviceTimezone(): string | undefined {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     // iOS Hermes reports GMT for the same zero-offset zone Android calls UTC.
     // Keep equivalent device zones consistent in request and cache keys.
-    if (timeZone === 'GMT') return 'UTC';
+    if (timeZone === 'GMT') {
+      return 'UTC';
+    }
     return timeZone || undefined;
   } catch {
     return undefined;

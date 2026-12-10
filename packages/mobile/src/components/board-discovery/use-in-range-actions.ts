@@ -94,19 +94,27 @@ export function useInRangeActions({
     appStateWatchRef.current = null;
     stopRadioWatchRef.current?.();
     stopRadioWatchRef.current = null;
-    if (radioWatchTimerRef.current !== null) clearTimeout(radioWatchTimerRef.current);
+    if (radioWatchTimerRef.current !== null) {
+      clearTimeout(radioWatchTimerRef.current);
+    }
     radioWatchTimerRef.current = null;
   }, []);
   useEffect(() => stopWatchingReturn, [stopWatchingReturn]);
   const scanWhenBackIfOn = useCallback(() => {
     stopWatchingReturn();
-    if (!mountedRef.current) return;
+    if (!mountedRef.current) {
+      return;
+    }
     appStateWatchRef.current = AppState.addEventListener('change', (nextAppState) => {
-      if (nextAppState !== 'active') return;
+      if (nextAppState !== 'active') {
+        return;
+      }
       stopWatchingReturn();
       stopRadioWatchRef.current = watchBluetoothPoweredOn(() => {
         stopWatchingReturn();
-        if (mountedRef.current) startRef.current();
+        if (mountedRef.current) {
+          startRef.current();
+        }
       });
       radioWatchTimerRef.current = setTimeout(stopWatchingReturn, RADIO_RETURN_WATCH_MS);
     });
@@ -120,9 +128,14 @@ export function useInRangeActions({
   const onTurnOnBluetooth = useCallback(() => {
     chooseFirstBoardPath('scan');
     void turnOnBluetooth().then((outcome) => {
-      if (!mountedRef.current) return;
-      if (outcome === 'already_on') start();
-      else scanWhenBackIfOn();
+      if (!mountedRef.current) {
+        return;
+      }
+      if (outcome === 'already_on') {
+        start();
+      } else {
+        scanWhenBackIfOn();
+      }
     });
   }, [chooseFirstBoardPath, start, scanWhenBackIfOn]);
 
@@ -151,7 +164,9 @@ export function useInRangeActions({
       chooseFirstBoardPath('scan');
       dropHeldBox();
       clearHeardSerialOffer();
-      if (row.kind === 'unknown_setup' || !row.deviceId || !soleBoxHeardLongEnough) return false;
+      if (row.kind === 'unknown_setup' || !row.deviceId || !soleBoxHeardLongEnough) {
+        return false;
+      }
       setPendingBoardRecognition({ deviceId: row.deviceId, boardType: row.boardType });
       return true;
     },
@@ -178,7 +193,9 @@ export function useInRangeActions({
     (row: UnnamedInRangeRow) => {
       const serial = builderSerialForRow(row, listenedLongEnough(), lookup);
       startUnnamedRowAction(row);
-      if (serial) offerHeardSerial({ serial, boardType: row.boardType });
+      if (serial) {
+        offerHeardSerial({ serial, boardType: row.boardType });
+      }
       const serialParams = serial ? { serial } : {};
       if (wizardEnabled) {
         trackBoardKindChosen({ kind: 'home', surface: 'in_range', preAnswered: true });

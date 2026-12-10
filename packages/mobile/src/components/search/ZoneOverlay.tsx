@@ -96,14 +96,30 @@ function clampRectWorklet(rect: RenderRect, minSize: number, boundWidth: number,
   let rectTop = rect.top;
   let rectWidth = rect.width;
   let rectHeight = rect.height;
-  if (rectWidth < minSize) rectWidth = minSize;
-  if (rectHeight < minSize) rectHeight = minSize;
-  if (rectWidth > boundWidth) rectWidth = boundWidth;
-  if (rectHeight > boundHeight) rectHeight = boundHeight;
-  if (rectLeft < 0) rectLeft = 0;
-  if (rectTop < 0) rectTop = 0;
-  if (rectLeft + rectWidth > boundWidth) rectLeft = boundWidth - rectWidth;
-  if (rectTop + rectHeight > boundHeight) rectTop = boundHeight - rectHeight;
+  if (rectWidth < minSize) {
+    rectWidth = minSize;
+  }
+  if (rectHeight < minSize) {
+    rectHeight = minSize;
+  }
+  if (rectWidth > boundWidth) {
+    rectWidth = boundWidth;
+  }
+  if (rectHeight > boundHeight) {
+    rectHeight = boundHeight;
+  }
+  if (rectLeft < 0) {
+    rectLeft = 0;
+  }
+  if (rectTop < 0) {
+    rectTop = 0;
+  }
+  if (rectLeft + rectWidth > boundWidth) {
+    rectLeft = boundWidth - rectWidth;
+  }
+  if (rectTop + rectHeight > boundHeight) {
+    rectTop = boundHeight - rectHeight;
+  }
   return { left: rectLeft, top: rectTop, width: rectWidth, height: rectHeight };
 }
 
@@ -167,7 +183,9 @@ export const ZoneOverlay = React.memo(function ZoneOverlay({
   // Sync the shared rect whenever the committed grid box (or layout) changes.
   // After a commit the prop updates and we re-seed, so drag handoff is seamless.
   useEffect(() => {
-    if (renderWidth <= 0 || renderHeight <= 0) return;
+    if (renderWidth <= 0 || renderHeight <= 0) {
+      return;
+    }
     const rect = gridBoxToRenderRect(zoneBox, dims, renderWidth);
     left.value = rect.left;
     top.value = rect.top;
@@ -297,8 +315,11 @@ export const ZoneOverlay = React.memo(function ZoneOverlay({
 
   const onBodyAccessibilityAction = useCallback(
     (event: { nativeEvent: { actionName: string } }) => {
-      if (event.nativeEvent.actionName === 'increment') moveByGrid(1);
-      else if (event.nativeEvent.actionName === 'decrement') moveByGrid(-1);
+      if (event.nativeEvent.actionName === 'increment') {
+        moveByGrid(1);
+      } else if (event.nativeEvent.actionName === 'decrement') {
+        moveByGrid(-1);
+      }
     },
     [moveByGrid],
   );
@@ -333,7 +354,9 @@ export const ZoneOverlay = React.memo(function ZoneOverlay({
     height: height.value,
   }));
 
-  if (renderWidth <= 0 || renderHeight <= 0) return null;
+  if (renderWidth <= 0 || renderHeight <= 0) {
+    return null;
+  }
 
   const scrimColumn: ViewStyle = { position: 'absolute', left: 0, right: 0, backgroundColor: scrimColor };
   const scrimSide: ViewStyle = { position: 'absolute', left: 0, backgroundColor: scrimColor };
@@ -536,10 +559,18 @@ const CornerHandle = React.memo(function CornerHandle({
     (direction: 1 | -1) => {
       const next: ZoneBoxInput = { ...zoneBox };
       const delta = direction * A11Y_STEP;
-      if (mode === 'nw' || mode === 'sw') next.edgeLeft = zoneBox.edgeLeft - delta;
-      if (mode === 'ne' || mode === 'se') next.edgeRight = zoneBox.edgeRight + delta;
-      if (mode === 'nw' || mode === 'ne') next.edgeTop = zoneBox.edgeTop + delta;
-      if (mode === 'sw' || mode === 'se') next.edgeBottom = zoneBox.edgeBottom - delta;
+      if (mode === 'nw' || mode === 'sw') {
+        next.edgeLeft = zoneBox.edgeLeft - delta;
+      }
+      if (mode === 'ne' || mode === 'se') {
+        next.edgeRight = zoneBox.edgeRight + delta;
+      }
+      if (mode === 'nw' || mode === 'ne') {
+        next.edgeTop = zoneBox.edgeTop + delta;
+      }
+      if (mode === 'sw' || mode === 'se') {
+        next.edgeBottom = zoneBox.edgeBottom - delta;
+      }
       const clamped = clampZoneBox(next, dims);
       const renderWidth = renderWidthSV.value;
       if (renderWidth > 0) {
@@ -556,8 +587,11 @@ const CornerHandle = React.memo(function CornerHandle({
 
   const onAccessibilityAction = useCallback(
     (event: { nativeEvent: { actionName: string } }) => {
-      if (event.nativeEvent.actionName === 'increment') adjust(1);
-      else if (event.nativeEvent.actionName === 'decrement') adjust(-1);
+      if (event.nativeEvent.actionName === 'increment') {
+        adjust(1);
+      } else if (event.nativeEvent.actionName === 'decrement') {
+        adjust(-1);
+      }
     },
     [adjust],
   );

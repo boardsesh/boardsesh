@@ -164,7 +164,9 @@ export function buildUserDataExportModel(input: UserDataExportModelInput): MoreF
           label: t('export.expiresAt', { date: input.formatDate(selectedFile.expiresAt) }),
         },
       );
-      if (fileExpired) statusRows.push({ kind: 'value', key: 'fileExpired', label: t('export.fileExpired') });
+      if (fileExpired) {
+        statusRows.push({ kind: 'value', key: 'fileExpired', label: t('export.fileExpired') });
+      }
     } else {
       statusRows.push({ kind: 'value', key: 'formatUnavailable', label: t('export.formatUnavailable') });
     }

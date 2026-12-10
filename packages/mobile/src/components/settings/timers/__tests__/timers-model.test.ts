@@ -56,7 +56,9 @@ function rowsOf(input: TimersModelInput) {
 }
 function find<T>(input: TimersModelInput, key: string, kind: string): T {
   const row = rowsOf(input).find((candidate) => candidate.key === key);
-  if (row?.kind !== kind) throw new Error(`no ${kind} row ${key}`);
+  if (row?.kind !== kind) {
+    throw new Error(`no ${kind} row ${key}`);
+  }
   return row as T;
 }
 

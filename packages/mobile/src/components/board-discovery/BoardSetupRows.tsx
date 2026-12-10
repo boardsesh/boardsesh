@@ -42,7 +42,9 @@ export type BoardSetupRowsProps = {
 
 export function BoardSetupRows({ rows, placeholder, disabled = false, onOpenList }: BoardSetupRowsProps) {
   const shown = rows.filter((row) => row.options.length > 0);
-  if (shown.length === 0) return null;
+  if (shown.length === 0) {
+    return null;
+  }
   return (
     <View
       pointerEvents={disabled ? 'none' : 'auto'}
@@ -77,7 +79,9 @@ const SetupChoiceRow = memo(function SetupChoiceRow({
     [options],
   );
   const openList = useCallback(() => {
-    if (listField) onOpenList(listField);
+    if (listField) {
+      onOpenList(listField);
+    }
   }, [listField, onOpenList]);
   // The menu's anchor is native and sizes to its label: cap it at the row's
   // inner width, so a long size ("10×12 · Full Ride") truncates at 320 pt

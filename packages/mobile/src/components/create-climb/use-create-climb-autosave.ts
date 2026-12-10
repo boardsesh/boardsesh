@@ -94,10 +94,14 @@ export function useCreateClimbAutosave({
       storageOperationRef.current = nextOperation;
       void nextOperation.then(
         () => {
-          if (storageOperationRef.current === nextOperation) storageOperationRef.current = null;
+          if (storageOperationRef.current === nextOperation) {
+            storageOperationRef.current = null;
+          }
         },
         () => {
-          if (storageOperationRef.current === nextOperation) storageOperationRef.current = null;
+          if (storageOperationRef.current === nextOperation) {
+            storageOperationRef.current = null;
+          }
         },
       );
       return nextOperation;
@@ -117,14 +121,18 @@ export function useCreateClimbAutosave({
   }, [enqueueStorageOperation]);
 
   useEffect(() => {
-    if (!restoredRef.current) return;
+    if (!restoredRef.current) {
+      return;
+    }
     pendingOperationRef.current = hasContent ? { type: 'save', key: slotKey } : { type: 'clear', key: slotKey };
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
       executePendingOperation();
     }, AUTOSAVE_DEBOUNCE_MS);
     return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
       debounceTimerRef.current = null;
     };
     // `draftSignature` stands in for the payload contents; `draftRef` carries the
@@ -138,14 +146,20 @@ export function useCreateClimbAutosave({
   // the debounce window — so persist the latest payload immediately on both.
   // `restoredRef` is a ref object, stable for the hook's lifetime.
   const flush = useCallback(() => {
-    if (!restoredRef.current) return;
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    if (!restoredRef.current) {
+      return;
+    }
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
     debounceTimerRef.current = null;
     executePendingOperation();
   }, [restoredRef, executePendingOperation]);
 
   const cancelPending = useCallback(() => {
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
     debounceTimerRef.current = null;
     pendingOperationRef.current = { type: 'none' };
   }, []);
@@ -183,7 +197,9 @@ export function useCreateClimbAutosave({
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state: AppStateStatus) => {
-      if (state === 'background' || state === 'inactive') flush();
+      if (state === 'background' || state === 'inactive') {
+        flush();
+      }
     });
     return () => {
       subscription.remove();

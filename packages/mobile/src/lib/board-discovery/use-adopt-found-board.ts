@@ -115,7 +115,9 @@ export function useAdoptFoundBoard({ offerOffline = true, follow = true }: Adopt
           confirmLabel: t('mobile.offline.enableConfirm'),
           cancelLabel: t('mobile.manage.cancel'),
         });
-        if (confirmed) enableBoardsOffline(board, { trigger: 'adopt-confirmed', source: 'adopt' });
+        if (confirmed) {
+          enableBoardsOffline(board, { trigger: 'adopt-confirmed', source: 'adopt' });
+        }
       }
     },
     // followBoard.mutate is stable; depending on the whole `followBoard` object

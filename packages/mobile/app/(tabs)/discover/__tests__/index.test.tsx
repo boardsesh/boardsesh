@@ -188,9 +188,15 @@ vi.mock('@boardsesh/playlists-react', async (importOriginal) => {
     },
     useCommunityPlaylists: (options: CommunityOptions) => {
       communityOptions.push(options);
-      if (options.input.followedOnly) return followingHook;
-      if (options.input.generatedKind === 'new-benchmarks') return newBenchmarksHook;
-      if (options.input.generatedRecommendation) return madeHook;
+      if (options.input.followedOnly) {
+        return followingHook;
+      }
+      if (options.input.generatedKind === 'new-benchmarks') {
+        return newBenchmarksHook;
+      }
+      if (options.input.generatedRecommendation) {
+        return madeHook;
+      }
       return options.input.sortBy === 'popular' ? popularHook : newHook;
     },
     usePlaylistScopeCounts: (options: { enabled?: boolean }) => {
@@ -1364,7 +1370,9 @@ describe('DiscoverLibrary owned playlists and the active board', () => {
     renderHub();
 
     expect(userPlaylistsOptions.length).toBeGreaterThan(0);
-    for (const options of userPlaylistsOptions) expect(options.token).toBeNull();
+    for (const options of userPlaylistsOptions) {
+      expect(options.token).toBeNull();
+    }
   });
 
   it('asks for every board’s playlists when the read settles with no active board', () => {
@@ -1393,7 +1401,9 @@ describe('DiscoverLibrary owned playlists in a screenshot capture', () => {
     renderHub();
 
     expect(userPlaylistsOptions.length).toBeGreaterThan(0);
-    for (const options of userPlaylistsOptions) expect(options.token).toBe('token');
+    for (const options of userPlaylistsOptions) {
+      expect(options.token).toBe('token');
+    }
   });
 });
 
@@ -1666,7 +1676,9 @@ describe('DiscoverLibrary Material create FAB', () => {
   function readFabBottom(container: HTMLElement): number {
     const style = container.querySelector('[data-create-fab]')?.getAttribute('data-style') ?? '';
     const match = /"bottom":(-?\d+(?:\.\d+)?)/.exec(style);
-    if (!match) throw new Error(`no bottom in FAB style: ${style}`);
+    if (!match) {
+      throw new Error(`no bottom in FAB style: ${style}`);
+    }
     return Number(match[1]);
   }
 

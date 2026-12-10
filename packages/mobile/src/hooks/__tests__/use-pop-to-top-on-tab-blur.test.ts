@@ -185,6 +185,8 @@ describe('usePopToTopOnTabBlur', () => {
     expect(cfg.navigation.addListener).toHaveBeenCalledExactlyOnceWith('state', expect.any(Function));
     unmount();
     expect(listenerUnsubscribes).toHaveLength(1);
-    for (const unsubscribe of listenerUnsubscribes) expect(unsubscribe).toHaveBeenCalledOnce();
+    for (const unsubscribe of listenerUnsubscribes) {
+      expect(unsubscribe).toHaveBeenCalledOnce();
+    }
   });
 });

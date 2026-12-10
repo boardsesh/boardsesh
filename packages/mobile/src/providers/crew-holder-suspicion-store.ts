@@ -8,9 +8,13 @@ let suspectedHolderUserId: string | null = null;
 const listeners = new Set<() => void>();
 
 export function publishSuspectedCrewHolder(next: string | null): void {
-  if (next === suspectedHolderUserId) return;
+  if (next === suspectedHolderUserId) {
+    return;
+  }
   suspectedHolderUserId = next;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function subscribe(listener: () => void): () => void {

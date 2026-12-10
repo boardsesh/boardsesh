@@ -49,7 +49,9 @@ function OnboardingTipBannerComponent({
   const { brandColors, systemColors } = useTheme();
 
   const handlePress = useCallback(() => {
-    if (!onPress) return;
+    if (!onPress) {
+      return;
+    }
     hapticSelection();
     onPress();
   }, [onPress]);

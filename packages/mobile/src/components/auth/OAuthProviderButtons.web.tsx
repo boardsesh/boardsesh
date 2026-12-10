@@ -58,17 +58,23 @@ export function useOAuthProviders(): OAuthProviderAvailability {
       signal: abortController.signal,
     })
       .then(async (response) => {
-        if (!response.ok) throw new Error(`Provider discovery failed with ${response.status}`);
+        if (!response.ok) {
+          throw new Error(`Provider discovery failed with ${response.status}`);
+        }
         return (await response.json()) as ProvidersConfigResponse;
       })
       .then((response) => {
         clearTimeout(timeoutId);
-        if (disposed) return;
+        if (disposed) {
+          return;
+        }
         setProviders({ ...parseProvidersConfig(response), retry });
       })
       .catch(() => {
         clearTimeout(timeoutId);
-        if (disposed) return;
+        if (disposed) {
+          return;
+        }
         setProviders({ ...UNAVAILABLE_PROVIDERS, error: true, retry });
       });
 

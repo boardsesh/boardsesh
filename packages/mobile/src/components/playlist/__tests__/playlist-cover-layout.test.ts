@@ -15,7 +15,9 @@ describe('coverRenderBox', () => {
     for (const board of boards) {
       const aspect = getBoardAspectRatio({ ...board, setIds: board.setIds.split(',').map(Number) });
       const box = coverRenderBox(board, 117, 160);
-      if (!box) throw new Error(`no box for ${board.boardName}`);
+      if (!box) {
+        throw new Error(`no box for ${board.boardName}`);
+      }
       expect(box.width).toBeLessThanOrEqual(117);
       expect(box.height).toBeLessThanOrEqual(160);
       expect(box.width === 117 || box.height === 160).toBe(true);

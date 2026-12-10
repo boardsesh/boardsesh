@@ -163,8 +163,12 @@ function readLatestContext(): NativeContext {
  * launch is offline or that its download belongs to a retired channel.
  */
 function resolveStage(context: NativeContext): LaunchUpdateStage {
-  if (stage === 'installing' || settlingReload) return 'installing';
-  if (gatePhase !== 'waiting') return stage;
+  if (stage === 'installing' || settlingReload) {
+    return 'installing';
+  }
+  if (gatePhase !== 'waiting') {
+    return stage;
+  }
   return resolveLaunchUpdateStage({
     updates: launchUpdateStateFromContext(context),
     explicitCheck,
@@ -204,13 +208,19 @@ function publish(): void {
     flags.showPlaceholder !== showPlaceholder ||
     flags.placeholderPainted !== placeholderPainted;
   const statusChanged = progress !== nextProgress || stage !== nextStage || firstLaunch !== nextFirstLaunch;
-  if (!flagsChanged && !statusChanged) return;
+  if (!flagsChanged && !statusChanged) {
+    return;
+  }
   // Reference-stable between changes: useSyncExternalStore compares by identity.
-  if (flagsChanged) flags = { resolved, showPlaceholder, placeholderPainted };
+  if (flagsChanged) {
+    flags = { resolved, showPlaceholder, placeholderPainted };
+  }
   progress = nextProgress;
   stage = nextStage;
   firstLaunch = nextFirstLaunch;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function schedule(callback: () => void, delayMs: number): void {
@@ -222,7 +232,9 @@ function schedule(callback: () => void, delayMs: number): void {
 }
 
 function resolveGate(): void {
-  if (gatePhase === 'resolved') return;
+  if (gatePhase === 'resolved') {
+    return;
+  }
   gatePhase = 'resolved';
   // From here the gate never reloads this runtime, so writers may start (#6689).
   setLaunchReloadPossible(false);
@@ -233,7 +245,9 @@ function resolveGate(): void {
   explicitCheckController?.abort();
   unsubscribeFromUpdates?.();
   unsubscribeFromUpdates = null;
-  for (const timer of timers) clearTimeout(timer);
+  for (const timer of timers) {
+    clearTimeout(timer);
+  }
   timers.clear();
   publish();
 }
@@ -253,7 +267,9 @@ function reportGateError(error: unknown, op: string): void {
  */
 function failOpen(op: string, generation: number) {
   return (error: unknown): void => {
-    if (generation !== runGeneration) return;
+    if (generation !== runGeneration) {
+      return;
+    }
     try {
       // Whatever was in flight, no reload is coming from this run any more.
       setLaunchReloadRequested(false);
@@ -297,7 +313,9 @@ function settle(decision: LaunchUpdateTerminalDecision, prepared: GatePreparatio
   // Synchronously, before anything awaits: from this moment the database init
   // chain starts no new setup attempt, and writers keep waiting even if the gate
   // resolves on the grace path (#6689).
-  if (settlingReload) setLaunchReloadRequested(true);
+  if (settlingReload) {
+    setLaunchReloadRequested(true);
+  }
   const generation = runGeneration;
   // A reload still has its flush and marker writes to do, so it may start
   // until the cap plus the start window. Without the window a download
@@ -363,10 +381,15 @@ function settle(decision: LaunchUpdateTerminalDecision, prepared: GatePreparatio
     onHandledError: reportGateError,
   }).then(
     (outcome) => {
-      if (generation !== runGeneration) return;
+      if (generation !== runGeneration) {
+        return;
+      }
       if (decision.step === 'reload') {
-        if (outcome === 'updated') holdWritesAfterGrace();
-        else setLaunchReloadRequested(false);
+        if (outcome === 'updated') {
+          holdWritesAfterGrace();
+        } else {
+          setLaunchReloadRequested(false);
+        }
       }
       resolveGate();
     },
@@ -379,9 +402,13 @@ function readPreviousReloadOutlivedGrace(generation: number): void {
   try {
     void getPreference<boolean>(OTA_LAUNCH_UPDATE_RELOAD_OUTLIVED_GRACE_KEY).then(
       (outlived) => {
-        if (generation !== runGeneration) return;
+        if (generation !== runGeneration) {
+          return;
+        }
         previousReloadOutlivedGrace = outlived === true;
-        if (outlived === true) void removePreference(OTA_LAUNCH_UPDATE_RELOAD_OUTLIVED_GRACE_KEY).catch(() => {});
+        if (outlived === true) {
+          void removePreference(OTA_LAUNCH_UPDATE_RELOAD_OUTLIVED_GRACE_KEY).catch(() => {});
+        }
       },
       () => {},
     );
@@ -398,7 +425,9 @@ function readPreviousReloadOutlivedGrace(generation: number): void {
  * more, and the next gated launch reports that this happened.
  */
 function holdWritesAfterGrace(): void {
-  if (reloadOutstandingTimer !== null) clearTimeout(reloadOutstandingTimer);
+  if (reloadOutstandingTimer !== null) {
+    clearTimeout(reloadOutstandingTimer);
+  }
   reloadOutstandingTimer = setTimeout(() => {
     reloadOutstandingTimer = null;
     setLaunchReloadRequested(false);
@@ -422,14 +451,22 @@ function startExplicitCheck(): void {
     { signal: explicitCheckController.signal },
   )
     .then((result) => {
-      if (generation !== runGeneration || gatePhase !== 'waiting') return;
-      if (result.status === 'failed') reportGateError(result.error, 'explicit-check');
-      if (result.status === 'fetched') explicitFetchedUpdateId = result.updateId;
+      if (generation !== runGeneration || gatePhase !== 'waiting') {
+        return;
+      }
+      if (result.status === 'failed') {
+        reportGateError(result.error, 'explicit-check');
+      }
+      if (result.status === 'fetched') {
+        explicitFetchedUpdateId = result.updateId;
+      }
       explicitCheck = result.status;
       evaluate();
     })
     .catch((error: unknown) => {
-      if (generation === runGeneration && gatePhase === 'waiting') failOpen('explicit-check', generation)(error);
+      if (generation === runGeneration && gatePhase === 'waiting') {
+        failOpen('explicit-check', generation)(error);
+      }
     });
 }
 
@@ -451,8 +488,11 @@ function evaluate(): void {
       lastReloadTargetId: preparation.lastReloadTargetId,
       explicitFetchedUpdateId,
     });
-    if (decision.step === 'check') startExplicitCheck();
-    else if (decision.step !== 'wait') settle(decision, preparation);
+    if (decision.step === 'check') {
+      startExplicitCheck();
+    } else if (decision.step !== 'wait') {
+      settle(decision, preparation);
+    }
     publish();
   } catch (error) {
     failOpen('evaluate', runGeneration)(error);
@@ -510,7 +550,9 @@ const DEFAULT_ENVIRONMENT: LaunchUpdateGateEnvironment = { development: __DEV__ 
  * which is what makes a remounted root layout read the existing verdict.
  */
 export function startLaunchUpdateGate(environment: LaunchUpdateGateEnvironment = DEFAULT_ENVIRONMENT): void {
-  if (gatePhase !== 'idle') return;
+  if (gatePhase !== 'idle') {
+    return;
+  }
   // The first root layout render calls this. Whatever throws in here, that
   // render must not: the gate opens and the launch carries on without it.
   try {
@@ -590,7 +632,9 @@ function beginLaunchUpdateGate(environment: LaunchUpdateGateEnvironment): void {
     resolveStaleOverride: async () => (await runChannelOverrideCleanupOnce()).staleOverrideActive,
   })
     .then((prepared) => {
-      if (generation === runGeneration) onPrepared(prepared);
+      if (generation === runGeneration) {
+        onPrepared(prepared);
+      }
     })
     .catch(failOpen('prepare', generation));
 }
@@ -601,14 +645,18 @@ function beginLaunchUpdateGate(environment: LaunchUpdateGateEnvironment): void {
  * more than once.
  */
 export function notifyLaunchUpdateAuthReady(): void {
-  if (authReady) return;
+  if (authReady) {
+    return;
+  }
   authReady = true;
   evaluate();
 }
 
 /** The placeholder has laid out, so the native splash can hide over it. */
 export function notifyLaunchUpdatePlaceholderPainted(): void {
-  if (placeholderPainted) return;
+  if (placeholderPainted) {
+    return;
+  }
   placeholderPainted = true;
   publish();
 }
@@ -646,12 +694,16 @@ export function resetLaunchUpdateGateForTests(): void {
   unsubscribeFromUpdates = null;
   unsubscribeFromDatabaseInit?.();
   unsubscribeFromDatabaseInit = null;
-  if (reloadOutstandingTimer !== null) clearTimeout(reloadOutstandingTimer);
+  if (reloadOutstandingTimer !== null) {
+    clearTimeout(reloadOutstandingTimer);
+  }
   reloadOutstandingTimer = null;
   previousReloadOutlivedGrace = null;
   setLaunchReloadPossible(false);
   setLaunchReloadRequested(false);
-  for (const timer of timers) clearTimeout(timer);
+  for (const timer of timers) {
+    clearTimeout(timer);
+  }
   timers.clear();
   listeners.clear();
   runGeneration += 1;

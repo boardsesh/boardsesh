@@ -3,24 +3,39 @@ import type { ReleaseContextInput } from '@boardsesh/shared-schema';
 type ReportInputType = 'SubmitAppFeedbackInput' | 'SubmitQaVerdictInput' | 'ReportClimbInput' | 'ReportSprayWallInput';
 
 function rejectsReleaseContextBeforeExecution(error: unknown, inputType: ReportInputType): boolean {
-  if (error === null || typeof error !== 'object') return false;
-  const response = (error as Record<string, unknown>).response;
-  if (response === null || typeof response !== 'object') return false;
-  const responseRecord = response as Record<string, unknown>;
-  if (responseRecord.data != null) return false;
-  if (responseRecord.status !== undefined && responseRecord.status !== 200 && responseRecord.status !== 400)
+  if (error === null || typeof error !== 'object') {
     return false;
+  }
+  const response = (error as Record<string, unknown>).response;
+  if (response === null || typeof response !== 'object') {
+    return false;
+  }
+  const responseRecord = response as Record<string, unknown>;
+  if (responseRecord.data != null) {
+    return false;
+  }
+  if (responseRecord.status !== undefined && responseRecord.status !== 200 && responseRecord.status !== 400) {
+    return false;
+  }
   const errors = responseRecord.errors;
-  if (!Array.isArray(errors) || errors.length === 0) return false;
+  if (!Array.isArray(errors) || errors.length === 0) {
+    return false;
+  }
   const clause = `Field "releaseContext" is not defined by type "${inputType}".`;
   return errors.every((graphqlError: unknown) => {
-    if (graphqlError === null || typeof graphqlError !== 'object') return false;
+    if (graphqlError === null || typeof graphqlError !== 'object') {
+      return false;
+    }
     const errorRecord = graphqlError as Record<string, unknown>;
-    if (errorRecord.path !== undefined) return false;
+    if (errorRecord.path !== undefined) {
+      return false;
+    }
     const extensions = errorRecord.extensions;
     if (extensions !== null && typeof extensions === 'object') {
       const code = (extensions as Record<string, unknown>).code;
-      if (code !== undefined && code !== 'BAD_USER_INPUT' && code !== 'GRAPHQL_VALIDATION_FAILED') return false;
+      if (code !== undefined && code !== 'BAD_USER_INPUT' && code !== 'GRAPHQL_VALIDATION_FAILED') {
+        return false;
+      }
     }
     const message = errorRecord.message;
     return (

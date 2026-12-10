@@ -113,7 +113,9 @@ export function useWallSwipe({
   const armFrost = useCallback(() => setFrostArmed(true), []);
   // Back at rest: the frost goes, so an idle button carries none of it.
   const disarmFrost = useCallback(() => {
-    if (committedRef.current || previewRef.current !== null) return;
+    if (committedRef.current || previewRef.current !== null) {
+      return;
+    }
     setFrostArmed(false);
   }, []);
   const markPanned = useCallback(() => {
@@ -128,12 +130,16 @@ export function useWallSwipe({
   const springBack = useCallback(() => {
     progress.value = withSpring(0, SWIPE_SPRING_BACK, (finished) => {
       'worklet';
-      if (finished) runOnJS(disarmFrost)();
+      if (finished) {
+        runOnJS(disarmFrost)();
+      }
     });
   }, [progress, disarmFrost]);
   const handleCross = useCallback((past: boolean) => {
     setReleaseArmed(past);
-    if (past) hapticMedium();
+    if (past) {
+      hapticMedium();
+    }
   }, []);
   const handleCommit = useCallback(() => {
     setReleaseArmed(false);
@@ -163,7 +169,9 @@ export function useWallSwipe({
     onActivate: () => {
       'worklet';
       runOnJS(markPanned)();
-      if (longPressed.value) return;
+      if (longPressed.value) {
+        return;
+      }
       cancelAnimation(progress);
       opacity.value = 1;
       crossed.value = false;
@@ -171,7 +179,9 @@ export function useWallSwipe({
     },
     onUpdate: (event) => {
       'worklet';
-      if (longPressed.value) return;
+      if (longPressed.value) {
+        return;
+      }
       const next = wallSwipeProgress(event.translationX, widthValue.value);
       progress.value = next;
       const past = next >= SWIPE_COMMIT_PROGRESS;
@@ -182,7 +192,9 @@ export function useWallSwipe({
     },
     onDeactivate: (event) => {
       'worklet';
-      if (longPressed.value) return;
+      if (longPressed.value) {
+        return;
+      }
       crossed.value = false;
       if (!event.canceled && wallSwipeCommits(progress.value, event.velocityX)) {
         progress.value = withTiming(1, { duration: SWIPE_FILL_MS });
@@ -192,7 +204,9 @@ export function useWallSwipe({
       // A system gesture (Android's edge back) cancels the pan: the same cancel.
       progress.value = withSpring(0, SWIPE_SPRING_BACK, (finished) => {
         'worklet';
-        if (finished) runOnJS(disarmFrost)();
+        if (finished) {
+          runOnJS(disarmFrost)();
+        }
       });
       runOnJS(handleCancel)();
     },
@@ -204,11 +218,15 @@ export function useWallSwipe({
 
   // A committed swipe holds full flat progress until the drive lands or ends.
   useEffect(() => {
-    if (!committed) return undefined;
+    if (!committed) {
+      return undefined;
+    }
     const release = (withError: boolean) => {
       commit(false);
       springBack();
-      if (withError) hapticError();
+      if (withError) {
+        hapticError();
+      }
     };
     if (driving) {
       // The full frost takes over: the wipe goes away under it.
@@ -241,9 +259,13 @@ export function useWallSwipe({
   const playedPeekRef = useRef(0);
   useEffect(() => {
     // Only a new token plays it, never a change of Reduce Motion.
-    if (peekToken === playedPeekRef.current || preview !== null) return;
+    if (peekToken === playedPeekRef.current || preview !== null) {
+      return;
+    }
     const share = peekProgress(width);
-    if (share <= 0) return;
+    if (share <= 0) {
+      return;
+    }
     playedPeekRef.current = peekToken;
     recordWallSwipePeekPlayed();
     setFrostArmed(true);
@@ -256,7 +278,9 @@ export function useWallSwipe({
           PEEK_FADE_HOLD_MS,
           withTiming(0, { duration: PEEK_FADE_MS }, (finished) => {
             'worklet';
-            if (!finished) return;
+            if (!finished) {
+              return;
+            }
             progress.value = 0;
             opacity.value = 1;
             runOnJS(disarmFrost)();
@@ -271,7 +295,9 @@ export function useWallSwipe({
         PEEK_HOLD_MS,
         withSpring(0, SWIPE_SPRING_BACK, (finished) => {
           'worklet';
-          if (finished) runOnJS(disarmFrost)();
+          if (finished) {
+            runOnJS(disarmFrost)();
+          }
         }),
       ),
     );
@@ -279,7 +305,9 @@ export function useWallSwipe({
 
   // The stories' frozen frame.
   useEffect(() => {
-    if (preview === null) return;
+    if (preview === null) {
+      return;
+    }
     setFrostArmed(true);
     progress.value = preview;
     opacity.value = 1;

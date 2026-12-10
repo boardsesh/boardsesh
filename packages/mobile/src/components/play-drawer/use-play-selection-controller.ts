@@ -198,7 +198,9 @@ function useSwipeSelection({
         previewOnOtherBoard,
       });
       if (previewTarget.viewOnly) {
-        if (!previewTarget.targetItem) return;
+        if (!previewTarget.targetItem) {
+          return;
+        }
         clearPreviewCommitOptions();
         setDrawerPreviewItem(previewTarget.targetItem);
         // The look keeps the list this walk is on, with its place in Up next
@@ -223,7 +225,9 @@ function useSwipeSelection({
       // placed as `nextClimb` places one: a fresh copy at the Now slot, never a
       // climb pulled out of History.
       if (drawerPreviewItem && drawerPreviewSuggestionSource) {
-        if (!targetItem) return;
+        if (!targetItem) {
+          return;
+        }
         clearPreviewCommitOptions();
         const { item, options } = resolvePreviewStepCommit({
           previewSuggestionSource: previewSource ?? drawerPreviewSuggestionSource,
@@ -261,7 +265,9 @@ function useSwipeSelection({
       navigateQueue();
       clearMirror();
       // No target means the controls read disabled: nothing to count.
-      if (targetItem) onNavigationStep({ direction, method, outcome: 'moved', artWait });
+      if (targetItem) {
+        onNavigationStep({ direction, method, outcome: 'moved', artWait });
+      }
     },
     [
       drawerPreviewSuggestionSource,
@@ -392,7 +398,9 @@ export function usePlaySelectionController({
       // put a climb up, so they land the drawer live rather than mid-browse. A
       // preview open leaves the latch alone — the arm effect picks it up if a
       // crew is present.
-      if (!pinnedItem) setSharedBrowseLatched(false);
+      if (!pinnedItem) {
+        setSharedBrowseLatched(false);
+      }
       clearMirror();
       // The MiniPlayer reopening the last pick puts the preview's flip back.
       const restoredMirror = pinnedItem ? options?.previewMirrored : undefined;
@@ -472,7 +480,9 @@ export function usePlaySelectionController({
   // second time. It still reads the target's own options, so a tap that opened
   // as a browse preview shows that preview in the later pane too.
   useEffect(() => {
-    if (!openTarget) return;
+    if (!openTarget) {
+      return;
+    }
     const replay = openTarget.claimFirstApply ? !openTarget.claimFirstApply() : false;
     openDrawerRef.current(openTarget.climb, openTarget.options, { replay });
   }, [openTarget]);
@@ -523,7 +533,9 @@ export function usePlaySelectionController({
   // question; their crewmates still do.
   const handleSetActive = useCallback(
     ({ skipBusyWall = false }: { skipBusyWall?: boolean } = {}): boolean => {
-      if (!drawerPreviewItem) return false;
+      if (!drawerPreviewItem) {
+        return false;
+      }
       // First tap on a wall someone else moved mid-browse: ask instead of taking
       // it. Only under the browse latch — that is what makes
       // `wallUuidAtLatchStartRef` mean "the wall as it was when you started
@@ -639,7 +651,9 @@ export function usePlaySelectionController({
   );
 
   const commitDisplayedToWall = useCallback(() => {
-    if (!drawerPreviewItem || showBoardMismatch) return;
+    if (!drawerPreviewItem || showBoardMismatch) {
+      return;
+    }
     handleSetActive();
   }, [drawerPreviewItem, showBoardMismatch, handleSetActive]);
 

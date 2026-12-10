@@ -49,9 +49,15 @@ export function phoneDrivesTheWall({
 }
 
 export function resolveBulbDriveCue({ mode, drivesTheWall, showsLitClimb }: BulbDriveCueInput): BulbDriveCue {
-  if (!drivesTheWall) return null;
-  if (mode === 'window') return 'drain';
-  if (mode === 'driving') return showsLitClimb ? 'disc' : 'whole';
+  if (!drivesTheWall) {
+    return null;
+  }
+  if (mode === 'window') {
+    return 'drain';
+  }
+  if (mode === 'driving') {
+    return showsLitClimb ? 'disc' : 'whole';
+  }
   // Arming: the climb isn't up yet, so nothing is driving.
   return null;
 }
@@ -62,7 +68,9 @@ export function resolveBulbDriveCue({ mode, drivesTheWall, showsLitClimb }: Bulb
  * `lightWindow` and whose live drive is `look: 'driving'`.
  */
 export function resolvePaneBulbDriveCue(model: Pick<WallControlModel, 'look' | 'lightWindow'>): BulbDriveCue {
-  if (model.lightWindow) return 'drain';
+  if (model.lightWindow) {
+    return 'drain';
+  }
   return model.look === 'driving' ? 'disc' : null;
 }
 

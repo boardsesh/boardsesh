@@ -708,7 +708,9 @@ describe('GymAnalyticsScreen', () => {
     mocks.gradeRequest.mockImplementation(
       (request: { document: string; variables: { input: { playlistUuid?: string } } }) => {
         if (request.document.includes('query GetGymGradeComparison')) {
-          if (++gradeReads === 1) return Promise.resolve({ gymGradeComparison: initial });
+          if (++gradeReads === 1) {
+            return Promise.resolve({ gymGradeComparison: initial });
+          }
           if (gradeReads === 2) {
             return new Promise((resolve) => {
               completeGradeRefresh = resolve;

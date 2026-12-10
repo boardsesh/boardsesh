@@ -34,7 +34,9 @@ const QR_TILE_BACKGROUND = '#FFFFFF';
 // The store this device installs from. In the browser app `Platform.OS` is
 // `web` on every phone, so the user agent says which store it is.
 function initialStore(): StorePlatform {
-  if (Platform.OS === 'android') return 'android';
+  if (Platform.OS === 'android') {
+    return 'android';
+  }
   if (Platform.OS === 'web' && typeof navigator !== 'undefined') {
     return detectStorePlatform(navigator.userAgent) ?? 'ios';
   }
@@ -95,7 +97,9 @@ export function ShareAppSheet({ onDismiss }: ShareAppSheetProps) {
     }
     void Share.share({ message }).catch((error: unknown) => {
       // Backing out of the browser's share menu rejects with AbortError: not a failure.
-      if (error instanceof Error && error.name === 'AbortError') return;
+      if (error instanceof Error && error.name === 'AbortError') {
+        return;
+      }
       void copyToClipboard(message, messageToasts);
     });
   }, [copyToClipboard, store, t]);

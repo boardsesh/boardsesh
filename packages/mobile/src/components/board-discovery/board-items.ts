@@ -47,7 +47,9 @@ export function userBoardToItem(
   labelOptions?: BoardLabelOptions,
 ): DiscoveryBoardItem | null {
   const boardName = toBoardName(board.boardType);
-  if (boardName === null) return null;
+  if (boardName === null) {
+    return null;
+  }
   return {
     key: board.uuid,
     boardName,
@@ -114,7 +116,9 @@ export function userBoardsToItems(boards: UserBoard[], options: UserBoardItemsOp
       pinnedOverrides?.get(board.uuid),
       labelOptions,
     );
-    if (item !== null) rendered.push({ item: { ...item, importStatusStale }, board });
+    if (item !== null) {
+      rendered.push({ item: { ...item, importStatusStale }, board });
+    }
   }
   const subtitles = disambiguateBoardSubtitles(
     rendered.map((entry) => entry.board),
@@ -165,9 +169,13 @@ export function pickerTopBoardsToItems(
   const topBoardsByKey = new Map(boards.map((topBoard) => [topBoard.key, topBoard]));
   return boardRowsToItems(boards, options).flatMap((item) => {
     const topBoard = topBoardsByKey.get(item.key);
-    if (!topBoard) return [];
+    if (!topBoard) {
+      return [];
+    }
     const placed = { ...item, title: topBoard.title, isActive: topBoard.selected };
-    if (climbersBoardKeys === undefined || climbersBoardKeys.has(item.key)) return [placed];
+    if (climbersBoardKeys === undefined || climbersBoardKeys.has(item.key)) {
+      return [placed];
+    }
     return [
       {
         ...placed,

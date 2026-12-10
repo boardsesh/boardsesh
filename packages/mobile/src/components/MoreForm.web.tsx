@@ -65,7 +65,9 @@ const MORE_ICON: Record<MoreIconName, string> = {
  */
 function useNamedRowText(accessibilityLabel: string | undefined, description: string | undefined) {
   const descriptionId = useId();
-  if (!accessibilityLabel || !description) return { description, describedBy: undefined };
+  if (!accessibilityLabel || !description) {
+    return { description, describedBy: undefined };
+  }
   return {
     // Nested inside Paper's description Text, so it keeps that line's style.
     description: <RNText nativeID={descriptionId}>{description}</RNText>,
@@ -93,7 +95,9 @@ function SelectRow({ row }: { row: MoreSelectRow }) {
           style={row.disabled ? styles.disabledRow : undefined}
           aria-disabled={row.disabled ?? false}
           onPress={() => {
-            if (!row.disabled) setVisible(true);
+            if (!row.disabled) {
+              setVisible(true);
+            }
           }}
           right={() => (
             <Text style={[styles.selectValue, { color: systemColors.secondaryLabel as string }]}>{currentLabel}</Text>
@@ -107,7 +111,9 @@ function SelectRow({ row }: { row: MoreSelectRow }) {
           title={option.label}
           onPress={() => {
             setVisible(false);
-            if (!row.disabled) row.onSelect(option.key);
+            if (!row.disabled) {
+              row.onSelect(option.key);
+            }
           }}
         />
       ))}
@@ -128,7 +134,9 @@ function ToggleRow({ row }: { row: MoreToggleRow }) {
       disabled={row.disabled}
       style={row.disabled ? styles.disabledToggle : undefined}
       onPress={() => {
-        if (!row.disabled) row.onValueChange(!row.value);
+        if (!row.disabled) {
+          row.onValueChange(!row.value);
+        }
       }}
       accessibilityRole="switch"
       aria-checked={row.value}

@@ -19,21 +19,31 @@ export function subscribeVerifiedAuthResult(listener: (result: VerifiedAuthResul
 /** Called only after the auth provider commits a successful credential owner. */
 export function commitVerifiedAuthResult(result: VerifiedAuthResult | null): void {
   verifiedAuthResult = result;
-  for (const listener of listeners) listener(result);
+  for (const listener of listeners) {
+    listener(result);
+  }
 }
 
 subscribeConsent(() => {
   const currentEpoch = getConsentSnapshot().authEpoch;
-  if (authEpoch === currentEpoch) return;
+  if (authEpoch === currentEpoch) {
+    return;
+  }
   authEpoch = currentEpoch;
-  if (verifiedAuthResult !== null) commitVerifiedAuthResult(null);
+  if (verifiedAuthResult !== null) {
+    commitVerifiedAuthResult(null);
+  }
 });
 
 /** Additive metadata is optional when an older backend still returns only tokens. */
 export function parseVerifiedAuthResult(candidate: unknown): VerifiedAuthResult | null {
-  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return null;
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+    return null;
+  }
   const response = candidate as Record<string, unknown>;
-  if (typeof response.userId !== 'string' || response.userId.length === 0) return null;
+  if (typeof response.userId !== 'string' || response.userId.length === 0) {
+    return null;
+  }
   const receipt = parseAccountCreationReceipt(response.accountCreation);
   return {
     userId: response.userId,

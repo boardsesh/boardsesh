@@ -12,6 +12,8 @@ export const SEARCH_ZOOM_THRESHOLD = 8;
  * say), but the world view's never is.
  */
 export function zoomedInToSearch(zoom: number | undefined, hasSearchCenter: boolean): boolean {
-  if (zoom === undefined) return hasSearchCenter;
+  if (zoom === undefined) {
+    return hasSearchCenter;
+  }
   return zoom >= SEARCH_ZOOM_THRESHOLD;
 }

@@ -21,7 +21,9 @@ export function useDeferredAfterInteractions(active: boolean, resetKey?: string 
 
     let settled = false;
     const markReady = () => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       setReady(true);
     };

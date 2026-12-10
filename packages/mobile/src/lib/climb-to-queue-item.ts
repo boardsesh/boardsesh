@@ -209,7 +209,9 @@ export type CommittableQueueItem = {
  * runtime-safe.
  */
 export function resolveCommittableQueueItem(item: ClimbQueueItem): CommittableQueueItem {
-  if (!isPlaylistPeekQueueItemUuid(item.uuid)) return { item, converted: false };
+  if (!isPlaylistPeekQueueItemUuid(item.uuid)) {
+    return { item, converted: false };
+  }
   return {
     item: climbToQueueItem(item.climb as unknown as Climb, { suggested: true }),
     converted: true,

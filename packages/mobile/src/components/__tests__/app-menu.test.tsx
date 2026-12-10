@@ -118,7 +118,9 @@ describe('AppMenu.logic — isMenuActionSelectable', () => {
     const onSelectIndex = vi.fn();
     // What every platform's row handler does: guard, then report the tapped index.
     [0, 1].forEach((index) => {
-      if (!isMenuActionSelectable(RESOLVED, index)) return;
+      if (!isMenuActionSelectable(RESOLVED, index)) {
+        return;
+      }
       onSelectIndex(index);
     });
     expect(onSelectIndex).toHaveBeenCalledTimes(1);

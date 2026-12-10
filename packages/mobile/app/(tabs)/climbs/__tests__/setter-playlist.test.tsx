@@ -107,7 +107,9 @@ vi.mock('../../../../src/providers/auth-provider', () => ({ useAuth: () => ({ is
 /** The status the page hands its filter bar, or null without one. */
 function filterBarStatus(): { shown: number; total: number } | null {
   const filterBar = mocks.detail?.filterBar;
-  if (!isValidElement(filterBar)) return null;
+  if (!isValidElement(filterBar)) {
+    return null;
+  }
   return (filterBar as ReactElement<{ status: { shown: number; total: number } | null }>).props.status;
 }
 

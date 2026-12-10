@@ -36,23 +36,33 @@ export function setOnForcedSignOut(callback: (() => void) | null): void {
 }
 
 function forceSignOut(generation: number): Promise<void> {
-  if (!isAuthCredentialGenerationCurrent(generation)) return Promise.resolve();
-  if (forcedSignOut?.generation === generation) return forcedSignOut.promise;
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    return Promise.resolve();
+  }
+  if (forcedSignOut?.generation === generation) {
+    return forcedSignOut.promise;
+  }
 
   const notifyProvider = onForcedSignOut;
   const promise = (async () => {
     try {
       const performed = await signOutForGeneration(generation);
-      if (performed && isAuthCredentialGenerationCurrent(generation + 1)) notifyProvider?.();
+      if (performed && isAuthCredentialGenerationCurrent(generation + 1)) {
+        notifyProvider?.();
+      }
     } catch (error) {
       // Durable cookie revocation may fail after the memory credential has
       // already been invalidated. Isolate provider state for that same owner,
       // but never let its callback clean up a later login.
       reportHandledError(error);
-      if (isAuthCredentialGenerationCurrent(generation + 1)) notifyProvider?.();
+      if (isAuthCredentialGenerationCurrent(generation + 1)) {
+        notifyProvider?.();
+      }
     }
   })().finally(() => {
-    if (forcedSignOut?.promise === promise) forcedSignOut = null;
+    if (forcedSignOut?.promise === promise) {
+      forcedSignOut = null;
+    }
   });
   forcedSignOut = { generation, promise };
   return promise;
@@ -60,7 +70,9 @@ function forceSignOut(generation: number): Promise<void> {
 
 function deduplicatedSessionRefresh(): Promise<WebRefreshResult> {
   const generation = captureAuthCredentialGeneration();
-  if (refresh?.generation === generation) return refresh.promise;
+  if (refresh?.generation === generation) {
+    return refresh.promise;
+  }
 
   const promise = (async (): Promise<WebRefreshResult> => {
     const session = await synchronizeWebSession();
@@ -73,7 +85,9 @@ function deduplicatedSessionRefresh(): Promise<WebRefreshResult> {
     if (session.status === 'anonymous') {
       return { status: 'anonymous', generation: captureAuthCredentialGeneration() };
     }
-    if (!isAuthCredentialGenerationCurrent(generation)) return { status: 'superseded' };
+    if (!isAuthCredentialGenerationCurrent(generation)) {
+      return { status: 'superseded' };
+    }
     if (session.status === 'authenticated') {
       return {
         status: 'authenticated',
@@ -84,7 +98,9 @@ function deduplicatedSessionRefresh(): Promise<WebRefreshResult> {
     }
     return { status: 'unavailable', generation };
   })().finally(() => {
-    if (refresh?.promise === promise) refresh = null;
+    if (refresh?.promise === promise) {
+      refresh = null;
+    }
   });
   refresh = { generation, promise };
   return promise;
@@ -97,7 +113,9 @@ function deduplicatedSessionRefresh(): Promise<WebRefreshResult> {
  */
 export async function deduplicatedRefresh(): Promise<boolean> {
   const refreshResult = await deduplicatedSessionRefresh();
-  if (refreshResult.status === 'anonymous') await forceSignOut(refreshResult.generation);
+  if (refreshResult.status === 'anonymous') {
+    await forceSignOut(refreshResult.generation);
+  }
   return refreshResult.status === 'authenticated';
 }
 
@@ -108,7 +126,9 @@ export async function deduplicatedRefresh(): Promise<boolean> {
  */
 export async function recoverAuthRejection(): Promise<AuthRejectionResult> {
   const refreshResult = await deduplicatedSessionRefresh();
-  if (refreshResult.status === 'anonymous') await forceSignOut(refreshResult.generation);
+  if (refreshResult.status === 'anonymous') {
+    await forceSignOut(refreshResult.generation);
+  }
   return refreshResult.status;
 }
 
@@ -122,13 +142,23 @@ export async function recoverAuthRejection(): Promise<AuthRejectionResult> {
 export async function ensureFreshToken(): Promise<boolean> {
   const generation = captureAuthCredentialGeneration();
   const held = await getAuthToken();
-  if (held && !(await isTokenExpiringSoon())) return isAuthCredentialGenerationCurrent(generation);
-  if (!isAuthCredentialGenerationCurrent(generation)) return false;
+  if (held && !(await isTokenExpiringSoon())) {
+    return isAuthCredentialGenerationCurrent(generation);
+  }
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    return false;
+  }
   // A failed refresh is backing off: send the held token while it lasts, read nothing.
-  if (held && !isAuthTokenRefreshAllowed()) return !isAuthTokenExpired();
+  if (held && !isAuthTokenRefreshAllowed()) {
+    return !isAuthTokenExpired();
+  }
   const session = await synchronizeWebSession();
-  if (!isAuthCredentialGenerationCurrent(generation)) return false;
-  if (session.status === 'authenticated') return true;
+  if (!isAuthCredentialGenerationCurrent(generation)) {
+    return false;
+  }
+  if (session.status === 'authenticated') {
+    return true;
+  }
   return (await getAuthToken()) !== null && !isAuthTokenExpired();
 }
 
@@ -138,17 +168,24 @@ export async function authenticatedFetch(url: string | URL | Request, options: R
   assertBrowserPageLive();
   const requestGeneration = captureAuthCredentialGeneration();
   const fresh = await ensureFreshToken();
-  if (!isAuthCredentialGenerationCurrent(requestGeneration)) throw new SessionSupersededError();
-  if (!fresh && !hasConfirmedAnonymousWebSession())
+  if (!isAuthCredentialGenerationCurrent(requestGeneration)) {
+    throw new SessionSupersededError();
+  }
+  if (!fresh && !hasConfirmedAnonymousWebSession()) {
     throw new Error('Authentication session is unavailable before the request could be sent');
+  }
 
   const token = await getAuthToken();
-  if (!isAuthCredentialGenerationCurrent(requestGeneration)) throw new SessionSupersededError();
+  if (!isAuthCredentialGenerationCurrent(requestGeneration)) {
+    throw new SessionSupersededError();
+  }
   const headers = new Headers(options.headers);
   // Which app is calling (identification only). The 401 retry copies these
   // headers, so it carries the identity too.
   headers.set(CLIENT_IDENTITY_HEADER, getClientIdentityHeaderValue());
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
 
   // Again at the send itself: a session read inside the awaits above can retire
   // the page without a new generation (a page that had lost its confirmed login
@@ -162,7 +199,9 @@ export async function authenticatedFetch(url: string | URL | Request, options: R
   // this page no longer has is cancelled and becomes a SessionSupersededError,
   // and its body reads keep checking after the caller receives it.
   const deliver = (delivered: Response): Promise<Response> => admitSessionResponse(delivered, stamp);
-  if (response.status !== 401 || !token) return deliver(response);
+  if (response.status !== 401 || !token) {
+    return deliver(response);
+  }
 
   const refreshResult = await deduplicatedSessionRefresh();
   if (refreshResult.status === 'anonymous') {
@@ -175,7 +214,9 @@ export async function authenticatedFetch(url: string | URL | Request, options: R
 
   if (refreshResult.status === 'authenticated') {
     const refreshedToken = await getAuthToken();
-    if (!isAuthCredentialGenerationCurrent(requestGeneration) || isBrowserPageRetired()) return deliver(response);
+    if (!isAuthCredentialGenerationCurrent(requestGeneration) || isBrowserPageRetired()) {
+      return deliver(response);
+    }
     if (refreshedToken) {
       const retryHeaders = new Headers(headers);
       retryHeaders.set('Authorization', `Bearer ${refreshedToken}`);
@@ -188,7 +229,9 @@ export async function authenticatedFetch(url: string | URL | Request, options: R
         // permission-401 never logs the user out. Only a confirmed-anonymous
         // cookie triggers sign-out.
         const confirmation = await deduplicatedSessionRefresh();
-        if (confirmation.status === 'anonymous') await forceSignOut(confirmation.generation);
+        if (confirmation.status === 'anonymous') {
+          await forceSignOut(confirmation.generation);
+        }
       }
       return deliver(retryResponse);
     }

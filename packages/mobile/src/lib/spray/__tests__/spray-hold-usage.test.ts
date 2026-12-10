@@ -31,7 +31,9 @@ const t = (key: string, values?: { count: number }) => (values ? `${key}#${value
 
 function press(label: string) {
   const button = alert.calls.at(-1)?.buttons.find((candidate) => candidate.text === label);
-  if (!button) throw new Error(`no ${label} button`);
+  if (!button) {
+    throw new Error(`no ${label} button`);
+  }
   button.onPress?.();
 }
 

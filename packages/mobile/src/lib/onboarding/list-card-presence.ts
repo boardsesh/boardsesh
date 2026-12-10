@@ -24,10 +24,17 @@ function subscribe(listener: () => void): () => void {
 
 /** The Climbs list says whether one of its cards is on screen (focused and drawn). */
 export function setListCardShowing(card: ListCard, on: boolean): void {
-  if (showing.has(card) === on) return;
-  if (on) showing.add(card);
-  else showing.delete(card);
-  for (const listener of listeners) listener();
+  if (showing.has(card) === on) {
+    return;
+  }
+  if (on) {
+    showing.add(card);
+  } else {
+    showing.delete(card);
+  }
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** Whether this card is on the Climbs list's screen right now. */

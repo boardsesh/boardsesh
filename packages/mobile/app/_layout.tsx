@@ -23,7 +23,9 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
       pathname.startsWith('/dev/story-tabs'))
   ) {
     const StoryBoundary = loadStoryErrorBoundary();
-    if (StoryBoundary) return <StoryBoundary {...props} />;
+    if (StoryBoundary) {
+      return <StoryBoundary {...props} />;
+    }
   }
   const Boundary = loadApplication().ErrorBoundary;
   return <Boundary {...props} />;
@@ -43,7 +45,9 @@ export default function RootLayout() {
       pathname.startsWith('/dev/story-tabs'))
   ) {
     const StoryRoot = loadStoryRoot();
-    if (StoryRoot) return <StoryRoot />;
+    if (StoryRoot) {
+      return <StoryRoot />;
+    }
   }
   const Bootstrap = loadIntegrationBootstrap();
   return Bootstrap ? <Bootstrap renderApplication={renderApplication} /> : renderApplication();

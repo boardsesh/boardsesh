@@ -56,7 +56,9 @@ function PlaylistBoardBackdropImpl({
 
   // Sync fast-path so production builds paint the backdrop on the first frame.
   const [path, setPath] = useState<string | null>(() => {
-    if (!backdropConfig) return null;
+    if (!backdropConfig) {
+      return null;
+    }
     return tryGetBackgroundPathsSync(backdropConfig)?.paths[0] ?? null;
   });
 
@@ -74,7 +76,9 @@ function PlaylistBoardBackdropImpl({
     }
     let cancelled = false;
     void ensureBackgroundsCached(backdropConfig).then((result) => {
-      if (!cancelled) setPath(result?.paths[0] ?? null);
+      if (!cancelled) {
+        setPath(result?.paths[0] ?? null);
+      }
     });
     return () => {
       cancelled = true;
@@ -82,13 +86,17 @@ function PlaylistBoardBackdropImpl({
   }, [backdropConfig]);
 
   const imageStyle = useMemo(() => {
-    if (zoom === 1) return [StyleSheet.absoluteFill, { opacity }];
+    if (zoom === 1) {
+      return [StyleSheet.absoluteFill, { opacity }];
+    }
     const overflow = `${(-(zoom - 1) / 2) * 100}%` as const;
     const extent = `${zoom * 100}%` as const;
     return { position: 'absolute' as const, width: extent, height: extent, left: overflow, top: overflow, opacity };
   }, [zoom, opacity]);
 
-  if (!config || !path) return null;
+  if (!config || !path) {
+    return null;
+  }
 
   return (
     <Image

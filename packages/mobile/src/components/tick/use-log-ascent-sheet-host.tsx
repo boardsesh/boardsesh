@@ -15,10 +15,14 @@ export function useLogAscentSheetHost(presenterGroup?: PresenterGroup, parentShe
     (input: LogAscentInput) => {
       const request: TickRequest = { id: ++nextRequestId.current, input, visible: true };
       setState((previous) => {
-        if (!previous) return { current: request, pending: null };
+        if (!previous) {
+          return { current: request, pending: null };
+        }
         // Ignore duplicate taps. A new open during dismissal waits for that
         // native host to settle instead of tearing it down mid-animation.
-        if (previous.current.visible) return previous;
+        if (previous.current.visible) {
+          return previous;
+        }
         return { ...previous, pending: request };
       });
     },
@@ -36,7 +40,9 @@ export function useLogAscentSheetHost(presenterGroup?: PresenterGroup, parentShe
   }, [requestId, setState]);
   const clear = useCallback(() => {
     setState((previous) => {
-      if (!previous || previous.current.id !== requestId || previous.current.visible) return previous;
+      if (!previous || previous.current.id !== requestId || previous.current.visible) {
+        return previous;
+      }
       return previous.pending ? { current: previous.pending, pending: null } : null;
     });
   }, [requestId, setState]);

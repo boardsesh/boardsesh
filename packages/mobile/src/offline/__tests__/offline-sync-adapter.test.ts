@@ -13,7 +13,9 @@ const authToken = vi.hoisted(() => ({
 }));
 vi.mock('../../lib/auth-store', () => ({
   getAuthToken: async () => {
-    if (authToken.readFails) throw new Error('SecureStore unavailable');
+    if (authToken.readFails) {
+      throw new Error('SecureStore unavailable');
+    }
     return authToken.token;
   },
   captureAuthCredentialGeneration: () => authToken.generation,
@@ -138,7 +140,9 @@ const connectivity = vi.hoisted(() => {
     confirmBackendAvailability: vi.fn(() => Promise.resolve(true)),
     publish(next: Partial<ConnectivitySnapshotStub>) {
       state.snapshot = { ...state.snapshot, ...next };
-      for (const listener of listeners) listener();
+      for (const listener of listeners) {
+        listener();
+      }
     },
     reset() {
       state.snapshot = { ...online };
@@ -1487,7 +1491,9 @@ describe('download lifecycle bindings (issue #7987)', () => {
   function captureContext(options: SchedulerOptions) {
     const context = options.getScopeDownloadContext?.(KILTER);
     expect(context).toBeDefined();
-    if (!context) throw new Error('download lifecycle context was not captured');
+    if (!context) {
+      throw new Error('download lifecycle context was not captured');
+    }
     return context;
   }
 

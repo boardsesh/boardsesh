@@ -12,8 +12,9 @@ export function wallControlUsesFrost(model: Pick<WallControlModel, 'state' | 'la
     model.state === 'take_wall' ||
     model.state === 'release_wall' ||
     model.labelKey === 'setActive'
-  )
+  ) {
     return false;
+  }
   return model.driving;
 }
 

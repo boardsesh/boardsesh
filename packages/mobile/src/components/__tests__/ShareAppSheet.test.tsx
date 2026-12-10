@@ -32,7 +32,9 @@ vi.mock('react-native', () => ({
     accessibilityRole?: string;
     accessibilityLabel?: string;
   }) => {
-    if (accessibilityRole === 'image') captures.qrLabel = accessibilityLabel;
+    if (accessibilityRole === 'image') {
+      captures.qrLabel = accessibilityLabel;
+    }
     return createElement('div', null, children);
   },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },

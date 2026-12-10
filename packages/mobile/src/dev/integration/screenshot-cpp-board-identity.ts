@@ -27,9 +27,12 @@ export function screenshotCppBoardMatches(
     board.name !== selector ||
     board.boardType !== identity.boardType ||
     (identity.uuid && board.uuid !== identity.uuid)
-  )
+  ) {
     return false;
-  if (identity.boardType === 'spray') return true;
+  }
+  if (identity.boardType === 'spray') {
+    return true;
+  }
   const sortedSets = (sets: readonly number[]) => [...sets].sort((first, second) => first - second).join(',');
   return (
     board.layoutId === identity.layoutId &&

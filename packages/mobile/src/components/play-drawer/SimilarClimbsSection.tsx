@@ -83,8 +83,12 @@ export const SimilarClimbsSection = memo(function SimilarClimbsSection({
       const similarClimbs: Climb[] = [];
       let tapped: Climb | null = null;
       for (const { stub, compatible } of rankedStubs) {
-        if (stub.uuid === similar.uuid) tapped = stub;
-        if (compatible || stub.uuid === similar.uuid) similarClimbs.push(stub);
+        if (stub.uuid === similar.uuid) {
+          tapped = stub;
+        }
+        if (compatible || stub.uuid === similar.uuid) {
+          similarClimbs.push(stub);
+        }
       }
       onClimbPress(tapped ?? buildClimbStub(similar, boardName), similarClimbs);
     },
@@ -146,7 +150,9 @@ export const SimilarClimbsSection = memo(function SimilarClimbsSection({
     );
   }
 
-  if (ranked.length === 0) return <SimilarClimbsEmpty message={t('mobile.similarClimbs.empty')} />;
+  if (ranked.length === 0) {
+    return <SimilarClimbsEmpty message={t('mobile.similarClimbs.empty')} />;
+  }
 
   return (
     <ScrollView
@@ -243,7 +249,9 @@ const SimilarClimbsDownloadOffer = memo(function SimilarClimbsDownloadOffer({
   const { showToast } = useToast();
 
   const handleDownload = useCallback(() => {
-    if (!board) return;
+    if (!board) {
+      return;
+    }
     void Haptics.selectionAsync();
     const attribution = { trigger: 'similar_climbs', source: 'play_drawer' } as const;
     // No signal: arm only. A cycle kicked from here would fail and spend a
@@ -258,7 +266,9 @@ const SimilarClimbsDownloadOffer = memo(function SimilarClimbsDownloadOffer({
     // The size dialog inside confirmAndDownload is the consent gate: only a
     // confirmed download counts as an accept.
     void confirmAndDownload(board, attribution).then((confirmed) => {
-      if (confirmed) nudge.accept('download');
+      if (confirmed) {
+        nudge.accept('download');
+      }
     });
   }, [board, isOffline, nudge, armWithoutConfirm, confirmAndDownload, showToast, tBoards]);
 

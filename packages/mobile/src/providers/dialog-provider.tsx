@@ -83,8 +83,12 @@ function showConfirmationDialog(options: ConfirmOptions): Promise<boolean> {
 
 /** Map an option to the native Alert button style (cancel wins over destructive). */
 function alertButtonStyle(option: ChooseOption<string>): 'cancel' | 'destructive' | undefined {
-  if (option.cancel) return 'cancel';
-  if (option.destructive) return 'destructive';
+  if (option.cancel) {
+    return 'cancel';
+  }
+  if (option.destructive) {
+    return 'destructive';
+  }
   return undefined;
 }
 
@@ -177,7 +181,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     async (options: ConfirmOptions) => {
       // iOS only: Android keeps the M3 dialog (or the Alert on Liquid Glass),
       // which is Material's own pattern for a destructive confirm.
-      if (options.destructive && Platform.OS === 'ios') return showConfirmationDialog(options);
+      if (options.destructive && Platform.OS === 'ios') {
+        return showConfirmationDialog(options);
+      }
       const picked = await choose({
         title: options.title,
         message: options.message,
@@ -200,7 +206,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   // Stable (no `current` dep) and one-shot, so racing handlers can't slice the wrong
   // entry or resolve twice.
   const settle = useCallback((target: PendingChoice, result: string) => {
-    if (settledIdsRef.current.has(target.id)) return;
+    if (settledIdsRef.current.has(target.id)) {
+      return;
+    }
     settledIdsRef.current.add(target.id);
     target.resolve(result);
     setQueue((pending) => pending.filter((item) => item.id !== target.id));
@@ -212,7 +220,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const pendingIds = new Set(queue.map((item) => item.id));
     for (const settledId of settledIdsRef.current) {
-      if (!pendingIds.has(settledId)) settledIdsRef.current.delete(settledId);
+      if (!pendingIds.has(settledId)) {
+        settledIdsRef.current.delete(settledId);
+      }
     }
   }, [queue]);
 

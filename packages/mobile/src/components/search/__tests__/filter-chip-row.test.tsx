@@ -88,7 +88,9 @@ function renderIn(variant: 'liquidGlass' | 'material') {
   state.variant = variant;
   render(createElement(FilterChipRow, PROPS));
   const capsules = state.capsules.at(-1);
-  if (!capsules) throw new Error('CapsuleRow did not render');
+  if (!capsules) {
+    throw new Error('CapsuleRow did not render');
+  }
   return capsules;
 }
 

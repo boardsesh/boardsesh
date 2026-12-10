@@ -27,7 +27,9 @@ vi.mock('expo-router', () => ({
 import { useTabReselect } from '../use-tab-reselect';
 
 function pressTab(data?: { isPrevented?: boolean }) {
-  for (const listener of cfg.tabPressListeners) listener({ data });
+  for (const listener of cfg.tabPressListeners) {
+    listener({ data });
+  }
 }
 
 describe('useTabReselect', () => {
@@ -38,7 +40,9 @@ describe('useTabReselect', () => {
     cfg.unsubscribe.mockReset();
     cfg.parent = {
       addListener: (type, listener) => {
-        if (type === 'tabPress') cfg.tabPressListeners.push(listener);
+        if (type === 'tabPress') {
+          cfg.tabPressListeners.push(listener);
+        }
         return cfg.unsubscribe;
       },
     };

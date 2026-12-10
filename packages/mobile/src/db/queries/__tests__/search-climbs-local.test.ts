@@ -1895,7 +1895,9 @@ describe('searchClimbsLocal: liked climbs', () => {
     await insertClimb(db, { uuid: 'hidden', isHidden: 1 });
     await insertClimb(db, { uuid: 'unlisted', isListed: 0 });
     await insertClimb(db, { uuid: 'draft', isDraft: 1 });
-    for (const climbUuid of ['visible', 'hidden', 'unlisted', 'draft']) await insertFavorite({ climbUuid });
+    for (const climbUuid of ['visible', 'hidden', 'unlisted', 'draft']) {
+      await insertFavorite({ climbUuid });
+    }
 
     expect(uuids(await searchClimbsLocal(db, liked))).toEqual(['visible']);
   });
@@ -2003,8 +2005,9 @@ describe('spray first-ascent grades before pagination', () => {
       { uuid: 'anonymous', status: 'send', userId: null },
       { uuid: 'other-angle', status: 'send', angle: 35 },
       { uuid: 'other-board', status: 'send', boardType: 'kilter' },
-    ])
+    ]) {
       await insertTick(db, { climbUuid: 'ungraded', boardType: 'spray', difficulty: 20, ...tick });
+    }
     expect(await countClimbsLocal(db, search({ minGrade: 20, maxGrade: 20 }))).toBe(0);
     expect(uuids(await searchClimbsLocal(db, search({ minGrade: 20, maxGrade: 20 })))).toEqual([]);
     await insertTick(db, {

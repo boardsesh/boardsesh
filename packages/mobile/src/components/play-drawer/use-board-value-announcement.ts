@@ -37,9 +37,13 @@ export function useBoardValueAnnouncement({
 
   useEffect(() => {
     const pending = pendingRef.current;
-    if (!pending || displayedClimbUuid === pending.from) return;
+    if (!pending || displayedClimbUuid === pending.from) {
+      return;
+    }
     pendingRef.current = null;
-    if (displayedClimbUuid === pending.to && value) announceQueued(value);
+    if (displayedClimbUuid === pending.to && value) {
+      announceQueued(value);
+    }
   }, [displayedClimbUuid, value]);
 
   return noteStep;

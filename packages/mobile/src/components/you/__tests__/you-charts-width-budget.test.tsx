@@ -53,7 +53,9 @@ vi.mock('react-native', () => ({
     onLayout?: (event: unknown) => void;
     testID?: string;
   }) => {
-    if (onLayout) frameLayout.onLayout = onLayout;
+    if (onLayout) {
+      frameLayout.onLayout = onLayout;
+    }
     useEffect(() => {
       onLayout?.({ nativeEvent: { layout: { width: frameLayout.width, height: 160, x: 0, y: 0 } } });
       // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once on mount, matching a real layout pass

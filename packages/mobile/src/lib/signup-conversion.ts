@@ -30,15 +30,18 @@ export function createSignupConsentLease(): SignupConsentLease {
 
 /** One genuine creation conversion; delayed attribution enriches the person separately. */
 export function publishSignupConversion(receipt: AccountCreationReceipt, consentLease?: SignupConsentLease): void {
-  if (consentLease && !consentLease.isCurrent()) return;
+  if (consentLease && !consentLease.isCurrent()) {
+    return;
+  }
   const validated = parseAccountCreationReceipt(receipt);
   if (
     !validated?.accountCreated ||
     forgotten.has(validated.userId) ||
     pending.has(validated.userId) ||
     published.has(validated.userId)
-  )
+  ) {
     return;
+  }
   const captureWhenReady = createConsentBoundAnalyticsRunner({
     accountId: validated.userId,
     handoff: consentLease,
@@ -51,7 +54,9 @@ export function publishSignupConversion(receipt: AccountCreationReceipt, consent
   const preferenceKey = `signupConversion:${validated.userId}`;
   void getPreference<unknown>(preferenceKey)
     .then((storedTimestamp) => {
-      if (forgotten.has(validated.userId)) return;
+      if (forgotten.has(validated.userId)) {
+        return;
+      }
       if (storedTimestamp === validated.createdAt) {
         published.add(validated.userId);
         return;
@@ -61,23 +66,30 @@ export function publishSignupConversion(receipt: AccountCreationReceipt, consent
           forgotten.has(validated.userId) ||
           published.has(validated.userId) ||
           getAnalyticsIdentity()?.distinctId !== validated.userId
-        )
+        ) {
           return;
+        }
         const authMethod = validated.provider === 'email' ? 'credentials' : validated.provider;
         const forwarded = capture(
           SHARED_EVENTS.SignupCompleted,
           { ...loginProviderProperties(authMethod), flow: Platform.OS === 'web' ? 'web' : 'native' },
           { timestamp: new Date(validated.createdAt), uuid: validated.userId },
         );
-        if (!forwarded || forgotten.has(validated.userId)) return;
+        if (!forwarded || forgotten.has(validated.userId)) {
+          return;
+        }
         published.add(validated.userId);
         setPersonProperties(undefined, { signup_at: validated.createdAt, signup_auth_method: authMethod });
         // The stable event UUID prevents duplication if persistence fails or the app exits here.
-        if (forgotten.has(validated.userId)) return;
+        if (forgotten.has(validated.userId)) {
+          return;
+        }
         const write = setPreference(preferenceKey, validated.createdAt).catch(() => {});
         markerWrites.set(validated.userId, write);
         void write.finally(() => {
-          if (markerWrites.get(validated.userId) === write) markerWrites.delete(validated.userId);
+          if (markerWrites.get(validated.userId) === write) {
+            markerWrites.delete(validated.userId);
+          }
         });
       });
     })

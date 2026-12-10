@@ -89,9 +89,13 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
   }, [board.boardName, savedRouteReady, saveInFlightRef, savedClimb, showToast, tCommon, t]);
 
   const setActive = useCallback(() => {
-    if (!ensureCanSetActive()) return;
+    if (!ensureCanSetActive()) {
+      return;
+    }
     const climb = prepareClimb();
-    if (climb) commitClimb(climb);
+    if (climb) {
+      commitClimb(climb);
+    }
   }, [ensureCanSetActive, prepareClimb, commitClimb]);
 
   const pressAction: PlayDrawerLightbulbPressAction = explicitSlots
@@ -107,16 +111,24 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
         : 'connect';
   const labels = useLightbulbLabels(pressAction);
   const onPress = useCallback(() => {
-    if (!available || pending) return;
+    if (!available || pending) {
+      return;
+    }
     if (explicitSlots) {
-      if (!quantumActions) return;
+      if (!quantumActions) {
+        return;
+      }
       if (!connected) {
         void quantumActions.connect();
         return;
       }
-      if (!ensureCanSetActive()) return;
+      if (!ensureCanSetActive()) {
+        return;
+      }
       const climb = prepareClimb();
-      if (!climb) return;
+      if (!climb) {
+        return;
+      }
       commitClimb(climb);
       // The queue ignores same-UUID Set Active. Hold the exact saved editor
       // snapshot beside the sheet so an existing queue entry cannot retarget it.
@@ -124,7 +136,9 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
       setControlsVisible(true);
       return;
     }
-    if (!bluetooth) return;
+    if (!bluetooth) {
+      return;
+    }
     if (!wallMatchesEditor || editSizeMismatch) {
       showToast(t('mobile.create.wallSizeMismatch'), 'info');
       return;
@@ -134,8 +148,11 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
       return;
     }
     if (board.boardName === 'spray') {
-      if (bluetooth.virtualWallHeld) bluetooth.releaseVirtualWall();
-      else bluetooth.takeVirtualWall();
+      if (bluetooth.virtualWallHeld) {
+        bluetooth.releaseVirtualWall();
+      } else {
+        bluetooth.takeVirtualWall();
+      }
       return;
     }
     trackBoardConnectTapped({ surface: 'create_climb', boardName: bluetooth.boardName, reconnect: false });
@@ -170,7 +187,9 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
   const invalidateWallStateRef = useRef(invalidateWallState);
   invalidateWallStateRef.current = invalidateWallState;
   useEffect(() => {
-    if (!previewsFrames || playback.isPlaying) return;
+    if (!previewsFrames || playback.isPlaying) {
+      return;
+    }
     const handle = setTimeout(() => {
       invalidateWallStateRef.current?.();
       void sendFramesRef.current?.(currentFrameBleString());

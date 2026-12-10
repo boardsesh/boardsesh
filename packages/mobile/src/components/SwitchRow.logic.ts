@@ -23,7 +23,9 @@ export function makeToggleHandler(
   haptic: () => void = hapticSelection,
 ): (next: boolean) => void {
   return (next: boolean) => {
-    if (disabled) return;
+    if (disabled) {
+      return;
+    }
     haptic();
     onValueChange(next);
   };

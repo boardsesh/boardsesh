@@ -70,11 +70,15 @@ export function GymFinderCardScreen() {
     // already applied), so no later pick would bring the card back.
     const typedText = inputTextRef.current.trim();
     const pickedTownLabel = searchLabelRef.current?.trim() ?? null;
-    if (typedText.length === 0 || typedText === pickedTownLabel) setMapFolded(false);
+    if (typedText.length === 0 || typedText === pickedTownLabel) {
+      setMapFolded(false);
+    }
   }, []);
   const placePicked = finder.searchLabel !== null;
   useEffect(() => {
-    if (placePicked) setMapFolded(false);
+    if (placePicked) {
+      setMapFolded(false);
+    }
   }, [placePicked]);
 
   const data = finder.locationPromptShown ? LOCATION_PROMPT_ROWS : finder.rows;

@@ -116,7 +116,9 @@ export async function buildPartnerWorkoutPreview({
   getAvoidedClimbUuids?: () => ReadonlySet<string>;
 }): Promise<PartnerWorkoutPreview> {
   const slots = partnerPlan.slots;
-  if (slots.length > MAX_SESSION_WORKOUT_ITEMS) throw new Error('Partner workout exceeds queue capacity');
+  if (slots.length > MAX_SESSION_WORKOUT_ITEMS) {
+    throw new Error('Partner workout exceeds queue capacity');
+  }
   const built = await buildPreview(slots, ctx, fetchPool, grades, { getAvoidedClimbUuids });
   return toPartnerPreview(slots, built, spec, partnerPlan.plan);
 }

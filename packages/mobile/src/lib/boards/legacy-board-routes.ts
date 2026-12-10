@@ -15,8 +15,12 @@ type Href = { pathname: string; params: Record<string, string> };
 /** The builder as it was before the wizard, carrying only the picker's return and source. */
 export function legacyBuilderHref({ returnTo, source }: { returnTo?: string; source?: string }): Href {
   const params: Record<string, string> = {};
-  if (returnTo !== undefined) params.returnTo = returnTo;
-  if (source !== undefined) params.source = source;
+  if (returnTo !== undefined) {
+    params.returnTo = returnTo;
+  }
+  if (source !== undefined) {
+    params.source = source;
+  }
   return { pathname: '/boards/create', params };
 }
 

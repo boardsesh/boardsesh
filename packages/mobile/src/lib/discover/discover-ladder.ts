@@ -60,7 +60,9 @@ export type DiscoverLadderInput = {
 /** The ladder for the current width, or null when the shelves have enough. */
 export function buildDiscoverLadder(input: DiscoverLadderInput): DiscoverLadder | null {
   const { width, shelfCount, counts } = input;
-  if (!isDiscoverLadderNeeded(width, shelfCount)) return null;
+  if (!isDiscoverLadderNeeded(width, shelfCount)) {
+    return null;
+  }
   const countHere = shelfCount ?? 0;
   const widen: DiscoverWidenRow[] = [];
   // Spray walls: every wall is its own layout, and `otherLayouts` is always empty.
@@ -76,7 +78,9 @@ export function buildDiscoverLadder(input: DiscoverLadderInput): DiscoverLadder 
     }
   }
   const scopedCount = counts ? (width === 'layout' ? counts.layoutCount : counts.boardTypeCount) : countHere;
-  if (counts && counts.allBoardsCount > scopedCount) widen.push({ target: 'all' });
+  if (counts && counts.allBoardsCount > scopedCount) {
+    widen.push({ target: 'all' });
+  }
   return {
     count: countHere,
     privatePlaylistCount: Math.max(input.privatePlaylistCount, 0),
@@ -94,7 +98,9 @@ export type LayoutNameJoiner = (kind: 'pair' | 'series', first: string, second: 
  */
 export function joinLayoutNames(names: readonly string[], moreFollow: boolean, join: LayoutNameJoiner): string {
   return names.reduce((joined, name, index) => {
-    if (index === 0) return name;
+    if (index === 0) {
+      return name;
+    }
     const closesList = index === names.length - 1 && !moreFollow;
     return join(closesList ? 'pair' : 'series', joined, name);
   }, '');

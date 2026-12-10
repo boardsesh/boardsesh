@@ -332,13 +332,19 @@ export function ThemeProvider({
   const hasUserChosenVariantRef = useRef(false);
 
   useEffect(() => {
-    if (preferences === null) return;
+    if (preferences === null) {
+      return;
+    }
     let cancelled = false;
     preferences
       .get<ThemeOverride>(THEME_OVERRIDE_KEY)
       .then((value) => {
-        if (cancelled || hasUserChosenRef.current) return;
-        if (isThemeOverride(value)) setThemeOverrideState(value);
+        if (cancelled || hasUserChosenRef.current) {
+          return;
+        }
+        if (isThemeOverride(value)) {
+          setThemeOverrideState(value);
+        }
       })
       .catch(() => {
         // Storage read can fail if the platform store is unavailable (rare).
@@ -348,8 +354,12 @@ export function ThemeProvider({
     preferences
       .get<UiVariantPreference>(UI_VARIANT_KEY)
       .then((value) => {
-        if (cancelled || hasUserChosenVariantRef.current) return;
-        if (isUiVariantPreference(value)) setUiVariantPreferenceState(value);
+        if (cancelled || hasUserChosenVariantRef.current) {
+          return;
+        }
+        if (isUiVariantPreference(value)) {
+          setUiVariantPreferenceState(value);
+        }
       })
       .catch(() => {
         // Same rationale as the theme override read — stay on 'auto'.
@@ -371,8 +381,12 @@ export function ThemeProvider({
   }, [themeOverride]);
 
   const colorScheme: ColorScheme = useMemo(() => {
-    if (themeOverride === 'light') return 'light';
-    if (themeOverride === 'dark') return 'dark';
+    if (themeOverride === 'light') {
+      return 'light';
+    }
+    if (themeOverride === 'dark') {
+      return 'dark';
+    }
     return deviceColorScheme === 'dark' ? 'dark' : 'light';
   }, [themeOverride, deviceColorScheme]);
 

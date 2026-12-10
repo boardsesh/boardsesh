@@ -26,10 +26,14 @@ const unsupportedSignatureListeners = new Set<() => void>();
 let unsupportedSignatureRevision = 0;
 
 export function markRenderSignatureUnsupported(renderSignature: string): void {
-  if (unsupportedRenderSignatures.has(renderSignature)) return;
+  if (unsupportedRenderSignatures.has(renderSignature)) {
+    return;
+  }
   unsupportedRenderSignatures.add(renderSignature);
   unsupportedSignatureRevision += 1;
-  for (const listener of unsupportedSignatureListeners) listener();
+  for (const listener of unsupportedSignatureListeners) {
+    listener();
+  }
 }
 
 export function isRenderSignatureUnsupported(renderSignature: string): boolean {

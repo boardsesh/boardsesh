@@ -48,7 +48,9 @@ export function AngleBoardDiagram({
     let cancelled = false;
     AccessibilityInfo.isReduceMotionEnabled()
       .then((enabled) => {
-        if (!cancelled) setReduceMotion(enabled);
+        if (!cancelled) {
+          setReduceMotion(enabled);
+        }
       })
       .catch(() => {
         // Query can reject if the bridge is unavailable; stay on the default.

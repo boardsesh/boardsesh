@@ -47,7 +47,9 @@ function overlayKeyUrl(cacheKey: string): string {
 }
 
 function cacheKeyFromUrl(url: string): string | null {
-  if (!url.startsWith(OVERLAY_KEY_URL_PREFIX)) return null;
+  if (!url.startsWith(OVERLAY_KEY_URL_PREFIX)) {
+    return null;
+  }
   try {
     return decodeURIComponent(url.slice(OVERLAY_KEY_URL_PREFIX.length));
   } catch {
@@ -72,7 +74,9 @@ export function rememberObjectUrl(cacheKey: string, objectUrl: string): void {
 }
 
 export function releaseAllObjectUrls(): void {
-  for (const objectUrl of renderedObjectUrls.values()) URL.revokeObjectURL(objectUrl);
+  for (const objectUrl of renderedObjectUrls.values()) {
+    URL.revokeObjectURL(objectUrl);
+  }
   renderedObjectUrls.clear();
 }
 
@@ -81,12 +85,16 @@ if (typeof window !== 'undefined') {
     // Persisted pagehide = bfcache freeze; the page may be restored with its
     // <Image>s still mounted, so keep the URLs alive. Only a real teardown
     // (persisted === false) releases them.
-    if (!event.persisted) releaseAllObjectUrls();
+    if (!event.persisted) {
+      releaseAllObjectUrls();
+    }
   });
 }
 
 async function openOverlayCache(): Promise<Cache | null> {
-  if (!overlayCacheAvailable()) return null;
+  if (!overlayCacheAvailable()) {
+    return null;
+  }
   try {
     return await caches.open(OVERLAY_CACHE_NAME);
   } catch {
@@ -99,7 +107,9 @@ async function openOverlayCache(): Promise<Cache | null> {
 /** Persist the rendered PNG bytes so the overlay survives a reload. Best-effort. */
 export async function writeOverlayToCache(cacheKey: string, pngBlob: Blob): Promise<void> {
   const cache = await openOverlayCache();
-  if (!cache) return;
+  if (!cache) {
+    return;
+  }
   try {
     await cache.put(overlayKeyUrl(cacheKey), new Response(pngBlob, { headers: { 'Content-Type': 'image/png' } }));
   } catch {
@@ -114,17 +124,25 @@ export async function writeOverlayToCache(cacheKey: string, pngBlob: Blob): Prom
  */
 export async function readOverlayFromCache(cacheKey: string): Promise<string | undefined> {
   const existing = renderedObjectUrls.get(cacheKey);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
 
   const cache = await openOverlayCache();
-  if (!cache) return undefined;
+  if (!cache) {
+    return undefined;
+  }
   try {
     const response = await cache.match(overlayKeyUrl(cacheKey));
-    if (!response) return undefined;
+    if (!response) {
+      return undefined;
+    }
     const blob = await response.blob();
     // A concurrent render may have populated the map while we awaited the cache.
     const raced = renderedObjectUrls.get(cacheKey);
-    if (raced) return raced;
+    if (raced) {
+      return raced;
+    }
     const objectUrl = URL.createObjectURL(blob);
     rememberObjectUrl(cacheKey, objectUrl);
     return objectUrl;
@@ -141,7 +159,9 @@ export async function deleteOverlayFromCache(cacheKey: string): Promise<void> {
     renderedObjectUrls.delete(cacheKey);
   }
   const cache = await openOverlayCache();
-  if (!cache) return;
+  if (!cache) {
+    return;
+  }
   try {
     await cache.delete(overlayKeyUrl(cacheKey));
   } catch {
@@ -166,10 +186,14 @@ let hydratePromise: Promise<void> | null = null;
  * behaviour.
  */
 export function hydrateOverlayCache(currentVersionPrefix?: string): Promise<void> {
-  if (hydratePromise) return hydratePromise;
+  if (hydratePromise) {
+    return hydratePromise;
+  }
   hydratePromise = (async () => {
     const cache = await openOverlayCache();
-    if (!cache) return;
+    if (!cache) {
+      return;
+    }
     let requests: readonly Request[];
     try {
       requests = await cache.keys();
@@ -194,15 +218,21 @@ export function hydrateOverlayCache(currentVersionPrefix?: string): Promise<void
     const recent = currentRequests.slice(-OVERLAY_HYDRATE_LIMIT);
     for (const request of recent) {
       const cacheKey = cacheKeyFromUrl(request.url);
-      if (!cacheKey || renderedObjectUrls.has(cacheKey)) continue;
+      if (!cacheKey || renderedObjectUrls.has(cacheKey)) {
+        continue;
+      }
       try {
         const response = await cache.match(request);
-        if (!response) continue;
+        if (!response) {
+          continue;
+        }
         const blob = await response.blob();
         // A concurrent render may have minted this key while we awaited the
         // cache; re-check before creating a second URL so we never orphan the
         // one already stored (and referenced by a mounted <Image>).
-        if (renderedObjectUrls.has(cacheKey)) continue;
+        if (renderedObjectUrls.has(cacheKey)) {
+          continue;
+        }
         rememberObjectUrl(cacheKey, URL.createObjectURL(blob));
       } catch {
         // Skip an unreadable entry; the rest still hydrate.

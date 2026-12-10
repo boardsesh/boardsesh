@@ -29,7 +29,9 @@ export async function fetchSprayHoldUsage(
   holdIds: readonly number[],
 ): Promise<SprayHoldUsage | null> {
   const ids = [...new Set(holdIds)];
-  if (ids.length === 0) return { publishedClimbCount: 0, draftClimbCount: 0 };
+  if (ids.length === 0) {
+    return { publishedClimbCount: 0, draftClimbCount: 0 };
+  }
   try {
     const response = await getHttpClient().request<HoldUsageResponse>(GET_SPRAY_WALL_HOLD_USAGE_SUMMARY, {
       wallUuid,
@@ -64,7 +66,9 @@ export function confirmRemovingUsedHolds(
   holdCount: number,
   t: SprayHoldUsageTranslator,
 ): Promise<boolean> {
-  if (usage && usage.publishedClimbCount === 0) return Promise.resolve(true);
+  if (usage && usage.publishedClimbCount === 0) {
+    return Promise.resolve(true);
+  }
   return new Promise((resolve) => {
     Alert.alert(
       t('sprayHoldUsage.title'),

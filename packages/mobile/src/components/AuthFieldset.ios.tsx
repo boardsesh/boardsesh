@@ -180,8 +180,11 @@ export function AuthFieldset({ fields, onSubmit }: AuthFieldsetProps) {
   const onAdvance = useCallback(
     (index: number) => {
       const next = focusers.current[index + 1];
-      if (next) next();
-      else onSubmit?.();
+      if (next) {
+        next();
+      } else {
+        onSubmit?.();
+      }
     },
     [onSubmit],
   );

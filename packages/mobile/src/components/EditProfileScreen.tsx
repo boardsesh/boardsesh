@@ -81,7 +81,9 @@ export function EditProfileScreen() {
         // We compress ourselves below; ask the picker for the full-quality crop.
         quality: 1,
       });
-      if (result.canceled) return;
+      if (result.canceled) {
+        return;
+      }
       const asset = result.assets[0];
       const compressedUri = await compressPickedImage(asset.uri, asset.width, asset.height, {
         maxDimension: MAX_DIMENSION,
@@ -101,7 +103,9 @@ export function EditProfileScreen() {
   const savingRef = useRef(false);
 
   const handleSave = async () => {
-    if (savingRef.current || !canSave || !profile?.id) return;
+    if (savingRef.current || !canSave || !profile?.id) {
+      return;
+    }
     savingRef.current = true;
     setIsSaving(true);
     try {
@@ -131,7 +135,9 @@ export function EditProfileScreen() {
       }
 
       await updateProfile.mutateAsync(input);
-      if (avatarUploadFailed) return;
+      if (avatarUploadFailed) {
+        return;
+      }
       // showToast fires the success/error haptic itself based on the variant.
       showToast(t('profile.saved'), 'success');
       router.back();

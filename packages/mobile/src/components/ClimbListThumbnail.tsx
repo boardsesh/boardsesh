@@ -60,7 +60,9 @@ export const ClimbListThumbnailPrewarm = React.memo(function ClimbListThumbnailP
   useEffect(() => {
     // Rows just above the viewport were on screen a moment ago and are usually
     // still decoded; nothing to ask for then.
-    if (overlayUri && !isBoardArtInMemory(overlayUri)) warmBoardArtMemory([overlayUri]);
+    if (overlayUri && !isBoardArtInMemory(overlayUri)) {
+      warmBoardArtMemory([overlayUri]);
+    }
   }, [overlayUri]);
   return null;
 });
@@ -193,8 +195,9 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
     loadKey: null,
     notified: false,
   });
-  if (displayedRef.current.identity !== displayIdentity)
+  if (displayedRef.current.identity !== displayIdentity) {
     displayedRef.current = { identity: displayIdentity, loadKey: null, notified: false };
+  }
   const artworkAvailable =
     !backgroundsLoading &&
     missingBackgroundCount === 0 &&
@@ -205,7 +208,9 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   const handleArtReadinessChange = useCallback(
     (ready: boolean) => {
       const displayed = displayedRef.current;
-      if (!ready || !artworkAvailable || displayed.identity !== displayIdentity || displayed.notified) return;
+      if (!ready || !artworkAvailable || displayed.identity !== displayIdentity || displayed.notified) {
+        return;
+      }
       displayed.notified = true;
       onArtDisplayed?.();
     },
@@ -214,7 +219,9 @@ const ClimbListThumbnail = React.memo(function ClimbListThumbnail({
   if (readyBoardArtRef) {
     readyBoardArtRef.current = {
       read: () => {
-        if (!climbUuid || !artworkAvailable || displayedRef.current.identity !== displayIdentity) return undefined;
+        if (!climbUuid || !artworkAvailable || displayedRef.current.identity !== displayIdentity) {
+          return undefined;
+        }
         return getReadyBoardArtSnapshot(climbUuid, mirrored ?? false, displayedRef.current.loadKey);
       },
     };

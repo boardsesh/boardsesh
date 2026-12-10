@@ -21,7 +21,9 @@ describe('preview viewport', () => {
     { fontScale: 2.643, presetScale: 36 / 15 },
   ])('fits all rows at font scale $fontScale without switch-dependent sizing', ({ fontScale, presetScale }) => {
     const allFields = { ...DEFAULT_CLIMB_ROW_DISPLAY };
-    for (const field of CLIMB_ROW_FIELD_IDS) allFields[field] = true;
+    for (const field of CLIMB_ROW_FIELD_IDS) {
+      allFields[field] = true;
+    }
     const typeScale: ClimbRowLayoutInput['typeScale'] = { body: { lineHeight: 24 }, footnote: { lineHeight: 20 } };
     const preview = climbRowPreviewLayout(fontScale, typeScale);
     for (const thumbnail of [false, true]) {

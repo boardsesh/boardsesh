@@ -511,7 +511,9 @@ export { _resetBoardseshSupportForTests, _getBoardseshSupportForTests } from './
  * drawing to render.
  */
 export function ensureBoardseshSupportProbed(): void {
-  if (getBoardseshRendererSupport() !== null || getBoardseshSupportProbe()) return;
+  if (getBoardseshRendererSupport() !== null || getBoardseshSupportProbe()) {
+    return;
+  }
   const nativeModule = getNativeModule();
   if (!nativeModule) {
     // `getNativeModule` retries across renders and only latches its failure
@@ -648,10 +650,14 @@ const reportedConfigMismatchKeys = new Set<string>();
 
 /** @returns true the FIRST time this cache key is seen, false afterwards. */
 function claimConfigMismatchKey(cacheKey: string): boolean {
-  if (reportedConfigMismatchKeys.has(cacheKey)) return false;
+  if (reportedConfigMismatchKeys.has(cacheKey)) {
+    return false;
+  }
   if (reportedConfigMismatchKeys.size >= CONFIG_MISMATCH_KEY_MEMORY) {
     const oldestKey = reportedConfigMismatchKeys.keys().next().value;
-    if (oldestKey !== undefined) reportedConfigMismatchKeys.delete(oldestKey);
+    if (oldestKey !== undefined) {
+      reportedConfigMismatchKeys.delete(oldestKey);
+    }
   }
   reportedConfigMismatchKeys.add(cacheKey);
   return true;
@@ -691,7 +697,9 @@ function noteRenderFailure(note: RenderFailureNote): number {
   const isStall = note.stage === 'native' && note.failureKind === 'render_stalled';
   // A stall is late, not failed: it reads the running count but never advances
   // it (see STALL_EVENT_CAP).
-  if (!isStall) renderFailuresThisSession += 1;
+  if (!isStall) {
+    renderFailuresThisSession += 1;
+  }
   const failuresThisSession = renderFailuresThisSession;
 
   addErrorBreadcrumb({
@@ -712,13 +720,19 @@ function noteRenderFailure(note: RenderFailureNote): number {
   // STALL_EVENT_CAP for why neither the config stage nor a slow session may
   // spend the one the real failures rely on.
   if (note.stage === 'config') {
-    if (configFailureEventsSent >= CONFIG_FAILURE_EVENT_CAP) return failuresThisSession;
+    if (configFailureEventsSent >= CONFIG_FAILURE_EVENT_CAP) {
+      return failuresThisSession;
+    }
     configFailureEventsSent += 1;
   } else if (isStall) {
-    if (stallEventsSent >= STALL_EVENT_CAP) return failuresThisSession;
+    if (stallEventsSent >= STALL_EVENT_CAP) {
+      return failuresThisSession;
+    }
     stallEventsSent += 1;
   } else {
-    if (renderFailureEventsSent >= RENDER_FAILURE_EVENT_CAP) return failuresThisSession;
+    if (renderFailureEventsSent >= RENDER_FAILURE_EVENT_CAP) {
+      return failuresThisSession;
+    }
     renderFailureEventsSent += 1;
   }
 
@@ -774,7 +788,9 @@ function reportOverlayLoadDiagnosticOnce(
   boardName: BoardName,
   failuresThisSession: number,
 ): void {
-  if (reportedOverlayLoadTelemetry.has(kind)) return;
+  if (reportedOverlayLoadTelemetry.has(kind)) {
+    return;
+  }
   reportedOverlayLoadTelemetry.add(kind);
   reportError(new Error(`Generated overlay image load failed: ${kind}`), {
     level: 'warning',
@@ -816,7 +832,9 @@ function reportOverlayLoadFailure(params: {
     errorCode,
     context,
   });
-  if (alsoDiagnose) reportOverlayLoadDiagnosticOnce(alsoDiagnose, context.boardName, failuresThisSession);
+  if (alsoDiagnose) {
+    reportOverlayLoadDiagnosticOnce(alsoDiagnose, context.boardName, failuresThisSession);
+  }
   reportOverlayLoadDiagnosticOnce(kind, context.boardName, failuresThisSession);
 }
 
@@ -856,8 +874,12 @@ const DISK_FULL_FREE_SPACE_BYTES = 32 * 1024 * 1024;
  * question asked in a way no locale can change the answer to.
  */
 export function classifyRenderFailure(message: string, freeDiskBytes: number | null = null): RenderFailureKind {
-  if (DISK_FULL_PATTERN.test(message)) return 'disk_full';
-  if (freeDiskBytes !== null && freeDiskBytes < DISK_FULL_FREE_SPACE_BYTES) return 'disk_full';
+  if (DISK_FULL_PATTERN.test(message)) {
+    return 'disk_full';
+  }
+  if (freeDiskBytes !== null && freeDiskBytes < DISK_FULL_FREE_SPACE_BYTES) {
+    return 'disk_full';
+  }
   return 'render_failed';
 }
 
@@ -885,7 +907,9 @@ function reportRenderFailureOnce(params: {
   extra: Record<string, unknown>;
 }): void {
   const { kind, error, message, boardName, extra } = params;
-  if (reportedRenderFailures.has(kind)) return;
+  if (reportedRenderFailures.has(kind)) {
+    return;
+  }
   reportedRenderFailures.add(kind);
   const isDiskFull = kind === 'disk_full';
   reportError(new Error(`Board overlay render failed: ${kind}`, { cause: error }), {
@@ -1036,11 +1060,15 @@ const CACHE_DIR_NAME = 'board-thumbnails';
 let warmupRun = false;
 
 function warmupRenderedOverlaysOnce(): void {
-  if (warmupRun) return;
+  if (warmupRun) {
+    return;
+  }
   warmupRun = true;
   try {
     const entries = listOverlayCacheEntries(CACHE_DIR_NAME);
-    if (!entries) return;
+    if (!entries) {
+      return;
+    }
     // Only PNGs from the current RENDERER_VERSION can be reused. Older
     // version prefixes (e.g. v1_*) describe a different render format and
     // would never be matched by cacheKey lookups, so loading them into
@@ -1048,14 +1076,20 @@ function warmupRenderedOverlaysOnce(): void {
     // files to reclaim disk while we're already walking the directory.
     const currentVersionPrefix = `v${RENDERER_VERSION}_`;
     for (const entry of entries) {
-      if (typeof entry.uri !== 'string') continue;
+      if (typeof entry.uri !== 'string') {
+        continue;
+      }
       // Files only — skip subdirectories. expo-file-system returns
       // File and Directory instances; File has a .name like "<key>.png".
       const name = entry.name;
-      if (!name || !name.endsWith('.png')) continue;
+      if (!name || !name.endsWith('.png')) {
+        continue;
+      }
       // The capability probe owns these files and may still be comparing them.
       // Deleting its first PNG here permanently misclassifies Aura as unavailable.
-      if (name.startsWith('boardsesh-probe-')) continue;
+      if (name.startsWith('boardsesh-probe-')) {
+        continue;
+      }
       if (!name.startsWith(currentVersionPrefix) || !isSprayOverlayCurrent(name.slice(0, -'.png'.length))) {
         // Stale leftover from a prior RENDERER_VERSION. Best-effort delete;
         // any failure (permissions, race with another writer) is non-fatal
@@ -1129,9 +1163,13 @@ export function getOrStartInflightRender(
   cacheKey: string,
   startRender: () => Promise<string>,
 ): Promise<RenderedOverlayEntry> {
-  if (!isSprayOverlayCurrent(cacheKey)) return Promise.reject(new RenderCancelledError(cacheKey));
+  if (!isSprayOverlayCurrent(cacheKey)) {
+    return Promise.reject(new RenderCancelledError(cacheKey));
+  }
   const existing = inflightRenders.get(cacheKey);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
 
   // Evict the oldest entry before inserting so we never grow past the
   // cap, even briefly.
@@ -1177,7 +1215,9 @@ export function getOrStartInflightRender(
   // observe rejections.
   void promise
     .finally(() => {
-      if (inflightRenders.get(cacheKey) === promise) inflightRenders.delete(cacheKey);
+      if (inflightRenders.get(cacheKey) === promise) {
+        inflightRenders.delete(cacheKey);
+      }
     })
     .catch(() => {
       // Swallow — the original promise's rejection is observed by the
@@ -1211,7 +1251,9 @@ export const _MARKER_RENDERER_UNAVAILABLE_MESSAGE_FOR_TESTS = MARKER_RENDERER_UN
  * one step the way `_setNativeModuleForTests(null)` would.
  */
 export function _resetNativeModuleLoadForTests(): void {
-  if (!__DEV__) return;
+  if (!__DEV__) {
+    return;
+  }
   renderModule = null;
   moduleLoadAttempted = false;
   moduleLoadFailureCount = 0;
@@ -1221,7 +1263,9 @@ export function _setNativeModuleForTests(module: typeof renderModule): void {
   // No-op in release bundles — this seam mutates module state and must not be
   // reachable from production code paths. (Mobile vitest runs with __DEV__ set,
   // so tests pass through.)
-  if (!__DEV__) return;
+  if (!__DEV__) {
+    return;
+  }
   renderModule = module;
   moduleLoadAttempted = true;
   moduleLoadFailureCount = 0;
@@ -1292,16 +1336,24 @@ function getBoardHoldIds(
   // that no longer exist.
   const boardKey = `${boardName}-${layoutId}-${sizeId}-${setIds}${sprayCacheToken(boardName, layoutId)}`;
   const cached = boardHoldIdsCache.get(boardKey);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const renderData = getBoardRenderData({ boardName, layoutId, sizeId, setIds: setIdsArray });
-  if (!renderData) return null;
+  if (!renderData) {
+    return null;
+  }
 
   const holdIds = new Set<number>();
-  for (const hold of renderData.holdsData) holdIds.add(hold.id);
+  for (const hold of renderData.holdsData) {
+    holdIds.add(hold.id);
+  }
   if (boardHoldIdsCache.size >= BOARD_HOLD_IDS_CACHE_MAX) {
     const oldestKey = boardHoldIdsCache.keys().next().value;
-    if (oldestKey !== undefined) boardHoldIdsCache.delete(oldestKey);
+    if (oldestKey !== undefined) {
+      boardHoldIdsCache.delete(oldestKey);
+    }
   }
   boardHoldIdsCache.set(boardKey, holdIds);
   return holdIds;
@@ -1350,7 +1402,9 @@ const boardConfigCache = new Map<
 function parseLitHoldIds(frames: string): Set<number> {
   const litHoldIds = new Set<number>();
   const firstFrame = parseFramesSegments(frames)[0];
-  if (!firstFrame) return litHoldIds;
+  if (!firstFrame) {
+    return litHoldIds;
+  }
   for (const match of firstFrame.body.matchAll(/p(\d+)r(\d+)/g)) {
     litHoldIds.add(Number(match[1]));
   }
@@ -1373,7 +1427,9 @@ function withLitHoldGeometry(
   litHoldIds: Set<number>,
   spillNeighbours = false,
 ): RenderHold[] {
-  if (litHoldIds.size === 0) return holds;
+  if (litHoldIds.size === 0) {
+    return holds;
+  }
   // A spill-bearing style's light spill brightens glow landing on unlit TRACED
   // silhouettes, so those holds need their outline in the config too — but
   // only the ones a glow can actually reach, not all ~500 on the board.
@@ -1397,7 +1453,9 @@ function withLitHoldGeometry(
     // anything against that silhouette, and the table is absent on every shard
     // nobody has annotated, so it rides along with `outline` and never alone.
     const ledInner = outline ? geometry.ledInner?.[hold.id] : undefined;
-    if (!outline && !hasLightness) return hold;
+    if (!outline && !hasLightness) {
+      return hold;
+    }
     return {
       ...hold,
       ...(outline ? { outline } : {}),
@@ -1594,7 +1652,9 @@ function getBoardConfig(
   if (!cached) {
     const setIdsArray = setIds.split(',').map(Number).filter(Boolean);
     const renderData = getBoardRenderData({ boardName, layoutId, sizeId, setIds: setIdsArray });
-    if (!renderData) return null;
+    if (!renderData) {
+      return null;
+    }
 
     // The traced art for this board. Null where the catalogue has no shard for
     // this layout+size — the mode still renders, it just glows a ring at each
@@ -1834,7 +1894,9 @@ const MODULE_LOAD_MAX_ATTEMPTS = 5;
 const MODULE_LOAD_RETRY_DELAY_MS = 150;
 
 function getNativeModule() {
-  if (moduleLoadAttempted) return renderModule;
+  if (moduleLoadAttempted) {
+    return renderModule;
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     // oxlint-disable-next-line import/no-commonjs
@@ -2085,7 +2147,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // the veil never quieted.
   const fieldColor = fieldColorOverride ?? boardFieldColorForScheme(colorScheme);
   const veilOpacity = useMemo(() => {
-    if (effectiveRenderSettings.mode !== 'aura') return 0;
+    if (effectiveRenderSettings.mode !== 'aura') {
+      return 0;
+    }
     const resolved = resolveVeilOpacity(
       effectiveRenderSettings.boardsesh,
       getWallLightness({ boardName, layoutId, sizeId }),
@@ -2114,7 +2178,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // code → colour map is a different picture. Hashed rather than spelled out, so
   // a grade map with eighteen entries still yields a short key.
   const extraHoldStatesSignature = useMemo(() => {
-    if (!extraHoldStates) return '';
+    if (!extraHoldStates) {
+      return '';
+    }
     const entries = Object.entries(extraHoldStates)
       .map(([code, state]) => [Number(code), state.color] as const)
       .sort(([left], [right]) => left - right)
@@ -2153,7 +2219,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // session. This is the ask, in the one place every board-drawing surface
   // already goes through. A Map lookup off spray, at most one request per wall.
   useEffect(() => {
-    if (boardName === 'spray' && loadSprayWall) ensureSprayWallLoaded(layoutId);
+    if (boardName === 'spray' && loadSprayWall) {
+      ensureSprayWallLoaded(layoutId);
+    }
     // `sprayVersionToken` is here because a RESET moves it, and a wall whose
     // version changed under us is a wall worth asking about again. It says
     // nothing about time — it is `-sv<version>` — so it cannot be what refreshes
@@ -2222,10 +2290,13 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       effectiveRenderSettings.boardsesh.markStyle === 'glow-fill' ||
       extraHoldStates ||
       boardArtChunkPending
-    )
+    ) {
       return null;
+    }
     const holdIds = getBoardHoldIds(boardName, layoutId, sizeId, setIds, setIdsArray);
-    if (!holdIds) return null;
+    if (!holdIds) {
+      return null;
+    }
     const boardConfig = getBoardConfig(
       boardName,
       layoutId,
@@ -2246,7 +2317,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       },
       holdIds,
     );
-    if (!boardConfig) return null;
+    if (!boardConfig) {
+      return null;
+    }
     const roleMap = boardConfig.configBase.hold_state_map as Record<number, unknown>;
     const holdStateMap = gpuCatalogueNative
       ? roleMap
@@ -2268,8 +2341,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         markStyle:
           typeof boardConfig.configBase.mark_style === 'string' ? boardConfig.configBase.mark_style : undefined,
       })
-    )
+    ) {
       return null;
+    }
     return {
       holdIds,
       roleCodes,
@@ -2306,8 +2380,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       (!flatFrames && !gpuAllowEmpty) ||
       !gpuStaticConfig ||
       gpuStaticConfig.json === gpuFallbackConfigJson
-    )
+    ) {
       return null;
+    }
     const rolesSupported = supportsAuraGpu({
       boardName,
       layoutId,
@@ -2315,9 +2390,13 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       roleCodes: gpuStaticConfig.roleCodes,
       frames: flatFrames,
     });
-    if (!rolesSupported) return null;
+    if (!rolesSupported) {
+      return null;
+    }
     const litIds = parseLitHoldIds(flatFrames);
-    if (litIds.size > 0 && ![...litIds].some((holdId) => gpuStaticConfig.holdIds.has(holdId))) return null;
+    if (litIds.size > 0 && ![...litIds].some((holdId) => gpuStaticConfig.holdIds.has(holdId))) {
+      return null;
+    }
     return gpuStaticConfig.json;
   }, [
     gpuStaticConfig,
@@ -2402,7 +2481,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   } else if (overlayArrivalRef.current.key !== currentCacheKey) {
     const existing = rendersOverlay ? getRenderedOverlay(currentCacheKey) : undefined;
     overlayArrivalRef.current = { key: currentCacheKey, immediate: existing !== undefined };
-    if (existing) setNativeRender({ key: currentCacheKey, entry: existing, loadAttempt: 0 });
+    if (existing) {
+      setNativeRender({ key: currentCacheKey, entry: existing, loadAttempt: 0 });
+    }
   }
   const [verifiedOverlay, setVerifiedOverlay] = useState<{
     cacheKey: string;
@@ -2439,7 +2520,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       variant,
       colorScheme,
     });
-    if (!sync) return null;
+    if (!sync) {
+      return null;
+    }
     return {
       key: currentBoardKey,
       paths: sync.paths,
@@ -2546,15 +2629,21 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         variant,
         colorScheme,
       });
-      if (cancelled || !mountedRef.current) return;
+      if (cancelled || !mountedRef.current) {
+        return;
+      }
       // Null = getBoardRenderData failed; leave existing state alone.
-      if (!resolved) return;
+      if (!resolved) {
+        return;
+      }
       // Guard against a stale resolution from a previous boardKey
       // clobbering the current climb's state. mountedRef alone isn't
       // enough — the hook instance is still mounted, just on different
       // props now.
       const latestBoardKey = buildBoardKey(boardName, layoutId, sizeId, setIds, variant, colorScheme);
-      if (latestBoardKey !== currentBoardKey) return;
+      if (latestBoardKey !== currentBoardKey) {
+        return;
+      }
       setStoredBackgrounds((prev) => {
         // Skip the state update when nothing actually changed, to avoid
         // a needless re-render. Paths are content-addressed so a length
@@ -2607,16 +2696,21 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     setFailedOverlayKey((failedKey) => (failedKey === currentCacheKey ? null : failedKey));
     // The board already shows this configuration's GPU drawable: it stays on
     // screen until the next frame presents, so there is nothing for a PNG to do.
-    if (gpuConfigJson && gpuConfigJson === gpuPresentedConfigJson) return;
+    if (gpuConfigJson && gpuConfigJson === gpuPresentedConfigJson) {
+      return;
+    }
     // A v2 GPU binary has Aura support, but the ordinary capability probe may
     // still be resolving on first mount. Do not launch a competing classic PNG.
     if (
       gpuSurface &&
       requestedBoardRenderMode(boardRenderSettings, boardRenderDefault) === 'aura' &&
       getBoardseshRendererSupport() === null
-    )
+    ) {
       return;
-    if (!rendersOverlay || isRenderSignatureUnsupported(effectiveOverrideSignature)) return;
+    }
+    if (!rendersOverlay || isRenderSignatureUnsupported(effectiveOverrideSignature)) {
+      return;
+    }
 
     // The lit placement ids the renderer will actually draw, parsed ONCE: the
     // hold-match check right below needs them, and so does the Aura outline
@@ -2653,7 +2747,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     if (boardHoldIds) {
       let matchedCount = 0;
       for (const holdId of litHoldIds) {
-        if (boardHoldIds.has(holdId)) matchedCount += 1;
+        if (boardHoldIds.has(holdId)) {
+          matchedCount += 1;
+        }
       }
       const unmatchedCount = litHoldIds.size - matchedCount;
       if (unmatchedCount > 0) {
@@ -2686,7 +2782,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
           // on the next visit. Overlay stays null and the wall photo still
           // shows: the existing missing-layer contract.
           const staleEntry = getRenderedOverlay(currentCacheKey);
-          if (staleEntry) invalidateRenderedOverlay(currentCacheKey, staleEntry);
+          if (staleEntry) {
+            invalidateRenderedOverlay(currentCacheKey, staleEntry);
+          }
           // The state seed reads the index during the FIRST render, before this
           // effect ever runs, so a stale entry is already on screen by now.
           // Dropping it from the index alone would leave it painted.
@@ -2725,13 +2823,17 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         // how many times one key may be re-fetched, and past that cap it answers
         // `null` for good, which clears `boardArtChunkPending` and moves the key
         // off `_geopending` to the clean name the ring then renders under.
-        if (!geometry) return;
+        if (!geometry) {
+          return;
+        }
         // Nothing to evict: `boardArtChunkPending` is false from here on, so the
         // re-render this bump causes moves `currentCacheKey` off the
         // `_geopending` name the ring PNG was cached under. The geometry render
         // is submitted under the clean key, which no store has an entry for, and
         // the ring entry is simply never looked up again.
-        if (mountedRef.current) setRecoveryRequest((request) => request + 1);
+        if (mountedRef.current) {
+          setRecoveryRequest((request) => request + 1);
+        }
       });
     }
 
@@ -2769,9 +2871,12 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       (gpuConfigJson !== null || gpuStatus === 'loading') &&
       !gpuProcessCold &&
       gpuHedgeCacheKey !== currentCacheKey
-    )
+    ) {
       return;
-    if (cachedOnlyOnceGpuWarm && gpuWarmKey !== null && isGpuConfigWarm(gpuWarmKey)) return;
+    }
+    if (cachedOnlyOnceGpuWarm && gpuWarmKey !== null && isGpuConfigWarm(gpuWarmKey)) {
+      return;
+    }
 
     const nativeModule = getNativeModule();
     if (!nativeModule) {
@@ -2789,7 +2894,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       } else {
         renderRetryTimerRef.current = setTimeout(() => {
           renderRetryTimerRef.current = null;
-          if (mountedRef.current) setRecoveryRequest((request) => request + 1);
+          if (mountedRef.current) {
+            setRecoveryRequest((request) => request + 1);
+          }
         }, MODULE_LOAD_RETRY_DELAY_MS);
       }
       return;
@@ -2834,15 +2941,21 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       // so it recovers on its own; a stationary play view never re-runs this
       // effect, and would sit with no overlay for the rest of the mount even
       // though the sweep this back-off kicked off may have freed the space.
-      if (diskPressureRetriesRef.current >= DISK_PRESSURE_MAX_RETRIES) return;
+      if (diskPressureRetriesRef.current >= DISK_PRESSURE_MAX_RETRIES) {
+        return;
+      }
       // Never for a prefetch: three speculative children each resuming PNG
       // writes on a full disk is the storm the latch exists to stop, and the
       // play view will make its own attempt when the climb is swiped to.
-      if (prefetch) return;
+      if (prefetch) {
+        return;
+      }
       diskPressureRetriesRef.current += 1;
       // +1ms so the latch has certainly expired by the time the effect re-runs.
       const retryTimer = setTimeout(() => {
-        if (mountedRef.current) setRecoveryRequest((request) => request + 1);
+        if (mountedRef.current) {
+          setRecoveryRequest((request) => request + 1);
+        }
       }, diskPressureRemainingMs() + 1);
       return () => clearTimeout(retryTimer);
     }
@@ -2883,10 +2996,14 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       const stallArmedAtMs = Date.now();
       renderStallTimer = setTimeout(() => {
         renderStallTimer = null;
-        if (!mountedRef.current) return;
+        if (!mountedRef.current) {
+          return;
+        }
         // Wall clock, not the request's monotonic wait: it keeps counting while
         // the app is suspended, which is exactly the case being excluded.
-        if (Date.now() - stallArmedAtMs > RENDER_STALL_TIMEOUT_MS + RENDER_STALL_TIMER_SLACK_MS) return;
+        if (Date.now() - stallArmedAtMs > RENDER_STALL_TIMEOUT_MS + RENDER_STALL_TIMER_SLACK_MS) {
+          return;
+        }
         const stall = renderRequest.snapshot();
         // eslint-disable-next-line no-console
         console.warn(
@@ -2922,7 +3039,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         // the request was still in the scheduler's queue. Not a failure: the
         // render was never attempted, so nothing below applies. First, before
         // the log line and both telemetry paths.
-        if (isRenderCancelled(error)) return;
+        if (isRenderCancelled(error)) {
+          return;
+        }
         const message = error instanceof Error ? error.message : String(error);
         // A renderer that cannot honour this config's marker overrides is a
         // designed capability fallback (a native binary that predates marker
@@ -2943,7 +3062,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         // unsupported signature instead would degrade the climber's marker
         // overrides, which this binary draws perfectly well.
         const isBoardseshFallback = message.includes(BOARDSESH_RENDERER_UNAVAILABLE_MESSAGE);
-        if (isBoardseshFallback) setBoardseshRendererSupport(false);
+        if (isBoardseshFallback) {
+          setBoardseshRendererSupport(false);
+        }
         const isCapabilityFallback = isMarkerFallback || isBoardseshFallback;
         // Native render failed -- overlay stays null, backgrounds still show.
         // Surface the cause in Metro logs so we can diagnose; without this
@@ -2966,7 +3087,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
           return;
         }
         const kind = classifyRenderFailure(message, measureFreeCacheSpaceBytes());
-        if (kind === 'disk_full') latchDiskPressure();
+        if (kind === 'disk_full') {
+          latchDiskPressure();
+        }
         const failuresThisSession = noteRenderFailure({
           stage: 'native',
           failureKind: kind,
@@ -3004,10 +3127,14 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         // view that follows makes its own attempt under the same key.
         if (kind === 'render_failed' && !prefetch && !retriedCacheKeysRef.current.has(currentCacheKey)) {
           retriedCacheKeysRef.current.add(currentCacheKey);
-          if (renderRetryTimerRef.current !== null) clearTimeout(renderRetryTimerRef.current);
+          if (renderRetryTimerRef.current !== null) {
+            clearTimeout(renderRetryTimerRef.current);
+          }
           renderRetryTimerRef.current = setTimeout(() => {
             renderRetryTimerRef.current = null;
-            if (mountedRef.current) setRecoveryRequest((request) => request + 1);
+            if (mountedRef.current) {
+              setRecoveryRequest((request) => request + 1);
+            }
           }, RENDER_RETRY_DELAY_MS);
         } else if (kind === 'render_failed' && mountedRef.current && latestCacheKeyRef.current === currentCacheKey) {
           setFailedOverlayKey(currentCacheKey);
@@ -3074,8 +3201,12 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
    */
   const clearPaintWatchdog = useCallback((emittingLoadKey: string | null) => {
     const pending = paintWatchdogRef.current;
-    if (!pending) return;
-    if (emittingLoadKey !== null && pending.loadKey !== emittingLoadKey) return;
+    if (!pending) {
+      return;
+    }
+    if (emittingLoadKey !== null && pending.loadKey !== emittingLoadKey) {
+      return;
+    }
     clearTimeout(pending.timer);
     paintWatchdogRef.current = null;
   }, []);
@@ -3119,12 +3250,16 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
   // gone, and says nothing about the one that is here.
   const mountedOverlayRef = useRef<{ loadKey: string; answered: boolean } | null>(null);
   const noteOverlayAnswered = useCallback((emittingLoadKey: string | null) => {
-    if (mountedOverlayRef.current?.loadKey === emittingLoadKey) mountedOverlayRef.current.answered = true;
+    if (mountedOverlayRef.current?.loadKey === emittingLoadKey) {
+      mountedOverlayRef.current.answered = true;
+    }
   }, []);
   const armPaintWatchdog = useCallback((loadKey: string) => {
     const timer = setTimeout(() => {
       paintWatchdogRef.current = null;
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        return;
+      }
       // eslint-disable-next-line no-console
       console.warn(`[useNativeClimbRender] overlay never painted within ${OVERLAY_PAINT_TIMEOUT_MS}ms`);
       noteRenderFailure({
@@ -3153,7 +3288,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       }
       // Whatever mounts, even the same file again, has to answer for itself.
       mountedOverlayRef.current = { loadKey: mountedLoadKey, answered: false };
-      if (!playSurfaceRef.current) return;
+      if (!playSurfaceRef.current) {
+        return;
+      }
       armPaintWatchdog(mountedLoadKey);
     },
     [armPaintWatchdog],
@@ -3171,7 +3308,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
       return;
     }
     const mounted = mountedOverlayRef.current;
-    if (mounted && !mounted.answered && !pending) armPaintWatchdog(mounted.loadKey);
+    if (mounted && !mounted.answered && !pending) {
+      armPaintWatchdog(mounted.loadKey);
+    }
   }, [playSurface, armPaintWatchdog]);
 
   // The view layer's mount effect disarms on its own teardown, but only while it
@@ -3199,8 +3338,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         !isLoadedNativeRender(expected) ||
         expected.key !== currentCacheKey ||
         `${expected.entry.generation}:${expected.loadAttempt}` !== emittingLoadKey
-      )
+      ) {
         return;
+      }
 
       // A successful replacement is the only event that replenishes this
       // consumer's retry budget. Merely finishing the native render is not proof
@@ -3229,8 +3369,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         !isLoadedNativeRender(expected) ||
         expected.key !== currentCacheKey ||
         `${expected.entry.generation}:${expected.loadAttempt}` !== emittingLoadKey
-      )
+      ) {
         return;
+      }
       const expectedEntry = expected.entry;
 
       const peerReplacement = getRenderedOverlay(expected.key);
@@ -3359,7 +3500,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
 
   const verifyOverlayForNativeUse = useCallback(
     (requestedUri: string | null, requestedLoadKey: string | null): string | null => {
-      if (!verifyOverlayFile || !requestedUri) return requestedUri;
+      if (!verifyOverlayFile || !requestedUri) {
+        return requestedUri;
+      }
       const expected = nativeRenderRef.current;
       if (
         !isLoadedNativeRender(expected) ||
@@ -3453,7 +3596,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
     (climbUuid: string, mirrored: boolean, displayedOverlayLoadKey: string | null) => {
       // Credential invalidation is synchronous, before React gets to
       // replace this recycled row's closure. Never bless its old pixels anew.
-      if (artworkCredentialGeneration !== getCredentialGeneration()) return undefined;
+      if (artworkCredentialGeneration !== getCredentialGeneration()) {
+        return undefined;
+      }
       const width = getPlayOverlayWidth({ boardName, layoutId, sizeId, setIds });
       if (width !== undefined) {
         // This is the renderer's own key builder and resolved signature, not a
@@ -3509,8 +3654,9 @@ export function useNativeClimbRender(params: NativeClimbRenderParams): NativeCli
         !isBoardArtInMemory(overlayUri, String(entry.generation)) ||
         missingBackgroundCount !== 0 ||
         backgroundPaths.length === 0
-      )
+      ) {
         return undefined;
+      }
       return captureReadyBoardArt({
         ...artworkIdentity,
         climbUuid,
@@ -3596,7 +3742,9 @@ export function useEffectiveBoardRenderSettings(boardDefault: BoardRenderSetting
     getBoardseshSupportRevision,
   );
 
-  if (requestedBoardRenderMode(settings, boardDefault) === 'aura') ensureBoardseshSupportProbed();
+  if (requestedBoardRenderMode(settings, boardDefault) === 'aura') {
+    ensureBoardseshSupportProbed();
+  }
 
   const effectiveRenderSettings = useMemo(() => {
     void boardseshSupportTick;

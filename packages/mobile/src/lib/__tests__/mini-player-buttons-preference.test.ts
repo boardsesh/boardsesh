@@ -15,7 +15,9 @@ vi.mock('react-native-mmkv', () => ({
 /** A fresh settings store and mini-player store over what is stored, as at launch. */
 async function launchWith(stored: Record<string, unknown> = {}) {
   mockStorage.clear();
-  for (const [key, value] of Object.entries(stored)) mockStorage.set(key, JSON.stringify(value));
+  for (const [key, value] of Object.entries(stored)) {
+    mockStorage.set(key, JSON.stringify(value));
+  }
   vi.resetModules();
   const preference = await import('../mini-player-buttons-preference');
   const settings = await import('../../settings/hooks');

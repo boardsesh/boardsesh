@@ -167,7 +167,9 @@ describe('classifyRenderFailure', () => {
 
 describe('out-of-space render storm', () => {
   it('reports once across many failing rows, not once per row', async () => {
-    for (let index = 0; index < 20; index += 1) renderRow(index);
+    for (let index = 0; index < 20; index += 1) {
+      renderRow(index);
+    }
     await waitFor(() => expect(reportErrorMock).toHaveBeenCalled());
     // Give every rejection a chance to land before asserting the count.
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -208,7 +210,9 @@ describe('out-of-space render storm', () => {
     await waitFor(() => expect(sweepBoardArtCache).toHaveBeenCalledWith({ trigger: 'disk-pressure' }));
     const callsBeforeBackoff = fakeNativeModule.renderHoldsOverlay.mock.calls.length;
 
-    for (let index = 1; index < 20; index += 1) renderRow(index);
+    for (let index = 1; index < 20; index += 1) {
+      renderRow(index);
+    }
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     // Every row after the latch skipped the bridge entirely.

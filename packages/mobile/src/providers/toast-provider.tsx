@@ -16,7 +16,9 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function useToast(): ToastContextValue {
   const context = useContext(ToastContext);
-  if (!context) throw new Error('useToast must be used within ToastProvider');
+  if (!context) {
+    throw new Error('useToast must be used within ToastProvider');
+  }
   return context;
 }
 
@@ -30,24 +32,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback((message: string, variant: ToastVariant = 'info', duration = DEFAULT_DURATION) => {
     // A browser page whose account left is cleaning up before it reloads; a
     // late result from that account must not speak (#7596). Native never asks.
-    if (Platform.OS === 'web' && isBrowserPageRetired()) return;
+    if (Platform.OS === 'web' && isBrowserPageRetired()) {
+      return;
+    }
     const id = String(++nextId);
     const toast: ToastData = { id, message, variant, duration };
 
     // The toast OWNS the outcome haptic (HIG "Playing haptics"): a caller that
     // shows a success or error toast must not play its own notification haptic
     // as well, or the climber feels it twice.
-    if (variant === 'success') hapticSuccess();
-    if (variant === 'error') hapticError();
+    if (variant === 'success') {
+      hapticSuccess();
+    }
+    if (variant === 'error') {
+      hapticError();
+    }
 
     // VoiceOver ignores `accessibilityLiveRegion` (Android-only), so iOS is told
     // explicitly, once per toast. Android already reads the live region; an
     // announce there would read the message twice.
-    if (Platform.OS === 'ios') announceQueued(message);
+    if (Platform.OS === 'ios') {
+      announceQueued(message);
+    }
 
     setToasts((prev) => {
       const next = [...prev, toast];
-      if (next.length > MAX_VISIBLE_TOASTS) return next.slice(-MAX_VISIBLE_TOASTS);
+      if (next.length > MAX_VISIBLE_TOASTS) {
+        return next.slice(-MAX_VISIBLE_TOASTS);
+      }
       return next;
     });
   }, []);

@@ -46,7 +46,9 @@ function QueueStory({
   const markArtReady = useCallback(() => setArtReady(true), []);
   const art = useVisibleArtReadiness(assetId, markArtReady);
   useEffect(() => {
-    if (presented && artReady) onReady();
+    if (presented && artReady) {
+      onReady();
+    }
   }, [presented, artReady, onReady]);
   const insets = useSafeAreaInsets();
   const [queue, setQueue] = useState(empty ? [] : initialQueue);
@@ -62,8 +64,11 @@ function QueueStory({
     (uuid: string) =>
       setSelected((previous) => {
         const next = new Set(previous);
-        if (next.has(uuid)) next.delete(uuid);
-        else next.add(uuid);
+        if (next.has(uuid)) {
+          next.delete(uuid);
+        } else {
+          next.add(uuid);
+        }
         return next;
       }),
     [],

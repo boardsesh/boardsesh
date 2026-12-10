@@ -25,7 +25,9 @@ export function SessionGradeChart({ distribution, boardName }: SessionGradeChart
   );
   const bars = useMemo(() => buildSessionGradeBars(distribution, formatGrade), [distribution, formatGrade]);
 
-  if (!bars) return null;
+  if (!bars) {
+    return null;
+  }
 
   return <StackedBarChart bars={bars} colorBy="grade" gradeAxis height={120} fitYAxisToData />;
 }

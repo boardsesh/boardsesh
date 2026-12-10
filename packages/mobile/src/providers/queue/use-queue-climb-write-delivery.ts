@@ -21,19 +21,30 @@ export function useQueueClimbWriteDelivery(
     let active = true;
     const unsubscribe = subscribeMutationDelivery((event) => {
       const prefix = 'climb:spray:';
-      if (event.status !== 'acknowledged' || event.tableName !== 'board_climbs' || !event.entityKey?.startsWith(prefix))
+      if (
+        event.status !== 'acknowledged' ||
+        event.tableName !== 'board_climbs' ||
+        !event.entityKey?.startsWith(prefix)
+      ) {
         return;
+      }
       const climbUuid = event.entityKey.slice(prefix.length);
       const credentialGeneration = getCredentialGeneration();
       const db = getDatabaseHandle();
-      if (!db) return;
+      if (!db) {
+        return;
+      }
       void (async () => {
         const climb = await db.getFirstAsync<CanonicalQueueClimb>(
           "SELECT name, frames, published_at, is_draft FROM board_climbs WHERE uuid = ? AND board_type = 'spray'",
           [climbUuid],
         );
-        if (!climb || (await getLatestClimbMutationKey(db, 'spray', climbUuid))) return;
-        if (!active || credentialGeneration !== getCredentialGeneration()) return;
+        if (!climb || (await getLatestClimbMutationKey(db, 'spray', climbUuid))) {
+          return;
+        }
+        if (!active || credentialGeneration !== getCredentialGeneration()) {
+          return;
+        }
         refreshAuthoredClimb(climbUuid, {
           name: climb.name,
           frames: climb.frames,

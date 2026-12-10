@@ -20,7 +20,9 @@ vi.mock('../spray-wall-loader', () => ({
   invalidateSprayWallRenderData: invalidateMock,
   primeSprayWallLook: vi.fn(),
   mapSprayWallRenderData: (layoutId: number, payload: SprayWallRenderData, versionId: number, receivedAtMs: number) => {
-    if (!payload.photo.width || !payload.photo.height) return null;
+    if (!payload.photo.width || !payload.photo.height) {
+      return null;
+    }
     return {
       layoutId,
       wallUuid: payload.wall.uuid,
@@ -335,7 +337,9 @@ describe('draft render ownership', () => {
     requestMock.mockImplementation(async () => {
       calls += 1;
       // The second read is itself overtaken by another removal of the wall.
-      if (calls === 2) unregisterSprayWall(LAYOUT_ID);
+      if (calls === 2) {
+        unregisterSprayWall(LAYOUT_ID);
+      }
       return { sprayWallRenderData: payload() };
     });
     renderHook(() => useSprayWallDraft(LAYOUT_ID, 'wall-1', 3, '30'), { wrapper });

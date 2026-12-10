@@ -82,7 +82,9 @@ export const HomeProjectsSection = memo(function HomeProjectsSection() {
     router.push(smartPlaylistHref('PROJECTS', 'home'), { withAnchor: true });
   }, [router]);
 
-  if (shown.length === 0) return null;
+  if (shown.length === 0) {
+    return null;
+  }
   const seeAllLabel = t('mobile.home.sections.projects.seeAll');
   return (
     <HomeSectionFrame title={t('mobile.home.sections.projects.title')} testID="home-section-projects">
@@ -129,7 +131,9 @@ const ProjectRow = memo(function ProjectRow({
   const boardConfig = view?.boardConfig ?? null;
   const frames = view?.frames ?? null;
   const handlePress = useCallback(() => {
-    if (boardConfig) onOpen(project, boardConfig);
+    if (boardConfig) {
+      onOpen(project, boardConfig);
+    }
   }, [onOpen, project, boardConfig]);
   const placeholderStyle = useMemo(
     () => [styles.placeholder, { backgroundColor: systemColors.tertiaryFill }],

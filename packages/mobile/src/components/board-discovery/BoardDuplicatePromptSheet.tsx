@@ -44,12 +44,16 @@ export function BoardDuplicatePromptSheet({
   // `visible` is constant true and the coordinator handles present/dismiss.
 
   const handleUseExisting = useCallback(() => {
-    if (busy) return;
+    if (busy) {
+      return;
+    }
     onUseExisting();
   }, [busy, onUseExisting]);
 
   const handleAddAnother = useCallback(() => {
-    if (busy) return;
+    if (busy) {
+      return;
+    }
     onAddAnother();
   }, [busy, onAddAnother]);
 
@@ -58,7 +62,9 @@ export function BoardDuplicatePromptSheet({
   // activated the old board and threw the form away — the #4166 symptom,
   // through this sheet.
   const handleCancel = useCallback(() => {
-    if (busy) return;
+    if (busy) {
+      return;
+    }
     onDismiss();
   }, [busy, onDismiss]);
 

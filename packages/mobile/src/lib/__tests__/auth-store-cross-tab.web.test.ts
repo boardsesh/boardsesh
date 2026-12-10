@@ -22,19 +22,25 @@ class MockBroadcastChannel {
   }
 
   addEventListener(type: string, listener: MessageListener): void {
-    if (type === 'message') this.messageListeners.add(listener);
+    if (type === 'message') {
+      this.messageListeners.add(listener);
+    }
   }
 
   postMessage(message: unknown): void {
     this.sentMessages.push(message);
     for (const channel of MockBroadcastChannel.channels) {
-      if (channel !== this && channel.name === this.name) channel.dispatchMessage(message);
+      if (channel !== this && channel.name === this.name) {
+        channel.dispatchMessage(message);
+      }
     }
   }
 
   private dispatchMessage(message: unknown): void {
     const event = { data: message } as MessageEvent<unknown>;
-    for (const listener of this.messageListeners) listener(event);
+    for (const listener of this.messageListeners) {
+      listener(event);
+    }
   }
 }
 
@@ -398,7 +404,9 @@ describe('auth-store web cross-tab invalidation', () => {
       .mockResolvedValueOnce(authenticatedBridgeResponse('new-backend-jwe', 'user-2', 'login-2'));
     let remoteRevalidation: Promise<unknown> | null = null;
     remoteTab.subscribeAuthTokenChanges((_token, source) => {
-      if (source === 'remote') remoteRevalidation = remoteTab.synchronizeWebSession();
+      if (source === 'remote') {
+        remoteRevalidation = remoteTab.synchronizeWebSession();
+      }
     });
 
     await signingInTab.clearTokens();

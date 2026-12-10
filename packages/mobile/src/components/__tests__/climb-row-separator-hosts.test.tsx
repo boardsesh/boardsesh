@@ -245,7 +245,9 @@ function drawnRow(container: HTMLElement): { leadingPadding: number; columnGap: 
       (style.columnGap ?? style.gap) !== undefined &&
       (style.paddingHorizontal ?? style.paddingStart) !== undefined,
   );
-  if (!row) throw new Error('The host drew no padded row with a column gap');
+  if (!row) {
+    throw new Error('The host drew no padded row with a column gap');
+  }
   return {
     leadingPadding: Number(row.paddingHorizontal ?? row.paddingStart),
     columnGap: Number(row.columnGap ?? row.gap),

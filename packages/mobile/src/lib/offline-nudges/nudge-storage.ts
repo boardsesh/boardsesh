@@ -28,18 +28,28 @@ function isFiniteNumber(value: unknown): value is number {
  */
 export function parseNudgeState(stored: unknown): OfflineNudgeState {
   const state = emptyNudgeState();
-  if (typeof stored !== 'object' || stored === null) return state;
+  if (typeof stored !== 'object' || stored === null) {
+    return state;
+  }
   const record = stored as Record<string, unknown>;
 
-  if (isFiniteNumber(record.lastPromptAtMs)) state.lastPromptAtMs = record.lastPromptAtMs;
-  if (isFiniteNumber(record.lastAcceptedAtMs)) state.lastAcceptedAtMs = record.lastAcceptedAtMs;
+  if (isFiniteNumber(record.lastPromptAtMs)) {
+    state.lastPromptAtMs = record.lastPromptAtMs;
+  }
+  if (isFiniteNumber(record.lastAcceptedAtMs)) {
+    state.lastAcceptedAtMs = record.lastAcceptedAtMs;
+  }
 
   const surfaces = record.surfaces;
-  if (typeof surfaces !== 'object' || surfaces === null) return state;
+  if (typeof surfaces !== 'object' || surfaces === null) {
+    return state;
+  }
   const surfaceRecord = surfaces as Record<string, unknown>;
   for (const surface of NUDGE_SURFACES) {
     const raw = surfaceRecord[surface];
-    if (typeof raw !== 'object' || raw === null) continue;
+    if (typeof raw !== 'object' || raw === null) {
+      continue;
+    }
     const entry = raw as Record<string, unknown>;
     state.surfaces[surface] = {
       lastShownAtMs: isFiniteNumber(entry.lastShownAtMs) ? entry.lastShownAtMs : null,
@@ -51,7 +61,9 @@ export function parseNudgeState(stored: unknown): OfflineNudgeState {
 }
 
 export async function loadNudgeState(): Promise<OfflineNudgeState> {
-  if (cachedState) return cachedState;
+  if (cachedState) {
+    return cachedState;
+  }
   if (!loadPromise) {
     loadPromise = getPreference<unknown>(OFFLINE_NUDGE_STATE_KEY)
       .then((stored) => {

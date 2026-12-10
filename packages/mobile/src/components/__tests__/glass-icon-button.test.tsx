@@ -18,7 +18,9 @@ function readBackgroundColor(style: unknown): string {
   if (Array.isArray(style)) {
     for (let index = style.length - 1; index >= 0; index -= 1) {
       const color = readBackgroundColor(style[index]);
-      if (color) return color;
+      if (color) {
+        return color;
+      }
     }
     return '';
   }

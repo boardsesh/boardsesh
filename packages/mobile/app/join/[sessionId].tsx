@@ -38,7 +38,9 @@ import { holdUntilLaunchReady } from '../../src/components/launch-update/hold-un
 /** Human board label for the confirmation card, e.g. "Kilter · 40°". */
 function boardLabelFromPath(boardPath: string): string {
   const parsed = parseBoardPath(boardPath);
-  if (!parsed) return boardPath;
+  if (!parsed) {
+    return boardPath;
+  }
   const name = formatBoardDisplayName(parsed.boardName);
   return parsed.angle != null ? `${name} · ${parsed.angle}°` : name;
 }
@@ -116,9 +118,13 @@ function JoinSessionScreen() {
   }, []);
 
   const beginJoinOperation = useCallback((): JoinOperation | null => {
-    if (!session || !isAuthenticatedRef.current || !screenMountedRef.current || blockedBoardRef.current) return null;
+    if (!session || !isAuthenticatedRef.current || !screenMountedRef.current || blockedBoardRef.current) {
+      return null;
+    }
     const activeOperation = activeJoinOperationRef.current;
-    if (activeOperation && isJoinOperationCurrent(activeOperation)) return null;
+    if (activeOperation && isJoinOperationCurrent(activeOperation)) {
+      return null;
+    }
     const operation = {
       sessionId: session.id,
       boardPath: session.boardPath,
@@ -159,9 +165,13 @@ function JoinSessionScreen() {
       const isCurrent = () =>
         isJoinOperationCurrent(operation) && (!userBoard || boardVisibilityRef.current(userBoard));
       try {
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         const currentTarget = await readSessionRestoreBoard(operation.sessionId);
-        if (!isCurrent() || activeSessionIdRef.current !== operation.previousSessionId) return;
+        if (!isCurrent() || activeSessionIdRef.current !== operation.previousSessionId) {
+          return;
+        }
         const expectedBoardPath = currentTarget.geometryPath;
         if (
           currentTarget.status !== 'active' ||
@@ -185,7 +195,9 @@ function JoinSessionScreen() {
             createBoardOrAdoptDuplicate(input, (createInput) => createBoard.mutateAsync(createInput), isCurrent),
           fetchBoardBySlug,
         });
-        if (!isCurrent() || activeSessionIdRef.current !== operation.previousSessionId) return;
+        if (!isCurrent() || activeSessionIdRef.current !== operation.previousSessionId) {
+          return;
+        }
         const resolvedGeometry = buildBoardPath(
           userBoard.boardType,
           userBoard.layoutId,
@@ -204,7 +216,9 @@ function JoinSessionScreen() {
           userBoard,
           isOperationCurrent: isCurrent,
         });
-        if (!joined || !isCurrent()) return;
+        if (!joined || !isCurrent()) {
+          return;
+        }
         // Web fires `Session Joined` on a genuine new-session entry (board-session-
         // bridge). The mobile equivalent is a successful deep-link join — the
         // queue provider only emits Session Started/Ended, never Joined. Mirror
@@ -226,8 +240,12 @@ function JoinSessionScreen() {
         // Land on the Record tab so the user drops straight into the joined session.
         router.replace('/(tabs)/record');
       } catch (error) {
-        if (!isCurrent()) return;
-        if (__DEV__) console.warn('[join] failed to join session', error);
+        if (!isCurrent()) {
+          return;
+        }
+        if (__DEV__) {
+          console.warn('[join] failed to join session', error);
+        }
         // Resolving the session's board needs the network, so a join attempted with
         // no signal fails on the transport rather than on anything the climber did.
         // Saying so is the difference between "move to where you have bars" and a
@@ -244,7 +262,9 @@ function JoinSessionScreen() {
   );
 
   const handleJoinPress = useCallback(() => {
-    if (!session || !isAuthenticatedRef.current || blockedBoardRef.current) return;
+    if (!session || !isAuthenticatedRef.current || blockedBoardRef.current) {
+      return;
+    }
     // Already in a different session — confirm the switch before clearing it.
     if (activeSessionId && activeSessionId !== session.id) {
       const confirmationGeneration = captureAuthCredentialGeneration();
@@ -268,14 +288,18 @@ function JoinSessionScreen() {
               return;
             }
             const operation = beginJoinOperation();
-            if (operation) void performJoin(operation);
+            if (operation) {
+              void performJoin(operation);
+            }
           },
         },
       ]);
       return;
     }
     const operation = beginJoinOperation();
-    if (operation) void performJoin(operation);
+    if (operation) {
+      void performJoin(operation);
+    }
   }, [activeSessionId, beginJoinOperation, performJoin, session, t]);
 
   const activeJoinOperation = activeJoinOperationRef.current;

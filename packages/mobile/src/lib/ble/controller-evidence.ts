@@ -67,8 +67,9 @@ function basisFor(
   if (
     /^(moonboard|woods|kilter|tension|grasshopper|touchstone|decoy|soill)(?:[\s#@-]|$)/i.test(name) ||
     parseBoardTypeFromDeviceName(name) === 'soill'
-  )
+  ) {
     return 'board_name';
+  }
   if (
     device.serviceUuids.some((uuid) =>
       [
@@ -77,14 +78,16 @@ function basisFor(
         '7a112233-4455-6677-8899-aabbccddee01',
       ].includes(uuid.toLowerCase()),
     )
-  )
+  ) {
     return 'board_service';
+  }
   if (
     device.serviceUuids.some((uuid) =>
       ['6e400001-b5a3-f393-e0a9-e50e24dcca9e', '713d0000-503e-4c75-ba94-3148f18d941e'].includes(uuid.toLowerCase()),
     )
-  )
+  ) {
     return 'generic_transport';
+  }
   return 'unknown';
 }
 export function evidenceHandleKind(platform: string): BleEvidenceDevice['handleKind'] {
@@ -132,7 +135,9 @@ export class BleEvidenceCollector {
   private selectedDeviceId?: string;
   select(deviceId: string, cachedEvidence?: BleEvidenceDevice): void {
     this.selectedDeviceId = deviceId;
-    if (this.entries.has(deviceId) || cachedEvidence?.deviceId !== deviceId) return;
+    if (this.entries.has(deviceId) || cachedEvidence?.deviceId !== deviceId) {
+      return;
+    }
     // The picker can outlive the bounded collector. Restore only the exact
     // handle the climber chose, preserving its already-bounded observations.
     const eligible = [...this.entries.values()].filter((device) =>
@@ -156,9 +161,13 @@ export class BleEvidenceCollector {
     const originalLengths = { ...existing?.originalLengths };
     let truncated = existing?.truncated ?? false;
     const bound = (key: string, text: string | null | undefined, limit: number): string | undefined => {
-      if (text == null) return undefined;
+      if (text == null) {
+        return undefined;
+      }
       originalLengths[key] = Math.max(originalLengths[key] ?? 0, text.length);
-      if (text.length > limit) truncated = true;
+      if (text.length > limit) {
+        truncated = true;
+      }
       const bounded = text.slice(0, limit);
       return /[\uD800-\uDBFF]$/.test(bounded) ? bounded.slice(0, -1) : bounded;
     };
@@ -169,7 +178,9 @@ export class BleEvidenceCollector {
         ),
       ),
     ];
-    if (services.length > 32) truncated = true;
+    if (services.length > 32) {
+      truncated = true;
+    }
     originalLengths.serviceUuids = services.length;
     const serviceData = { ...existing?.serviceData };
     for (const [uuid, hex] of Object.entries(packet.serviceData ?? {})) {
@@ -185,8 +196,11 @@ export class BleEvidenceCollector {
     }
     const rawScanRecords = [...(existing?.rawScanRecords ?? [])];
     if (packet.rawScanRecord && !rawScanRecords.includes(packet.rawScanRecord.slice(0, MAX_HEX))) {
-      if (rawScanRecords.length < 4) rawScanRecords.push(bound('rawScanRecord', packet.rawScanRecord, MAX_HEX) ?? '');
-      else truncated = true;
+      if (rawScanRecords.length < 4) {
+        rawScanRecords.push(bound('rawScanRecord', packet.rawScanRecord, MAX_HEX) ?? '');
+      } else {
+        truncated = true;
+      }
     }
     const observation: BleEvidenceDevice = {
       deviceId: packet.deviceId,
@@ -215,7 +229,9 @@ export class BleEvidenceCollector {
     );
     if (cohort.length >= (eligible ? MAX_DEVICES : MAX_PENDING)) {
       const evicted = cohort.find(([deviceId]) => deviceId !== this.selectedDeviceId)?.[0];
-      if (evicted) this.entries.delete(evicted);
+      if (evicted) {
+        this.entries.delete(evicted);
+      }
       this.droppedCount += 1;
     }
     this.entries.set(packet.deviceId, observation);
@@ -243,9 +259,11 @@ function encodedLength(text: string): number {
   let bytes = 0;
   for (let index = 0; index < text.length; index += 1) {
     const code = text.charCodeAt(index);
-    if (code < 0x80) bytes += 1;
-    else if (code < 0x800) bytes += 2;
-    else if (
+    if (code < 0x80) {
+      bytes += 1;
+    } else if (code < 0x800) {
+      bytes += 2;
+    } else if (
       code >= 0xd800 &&
       code <= 0xdbff &&
       text.charCodeAt(index + 1) >= 0xdc00 &&
@@ -253,14 +271,18 @@ function encodedLength(text: string): number {
     ) {
       bytes += 4;
       index += 1;
-    } else bytes += 3;
+    } else {
+      bytes += 3;
+    }
   }
   return bytes;
 }
 export function bleEvidenceProperties(
   evidence?: BleConnectionEvidence | BleEvidenceBatch,
 ): Record<string, string | number | boolean> {
-  if (!evidence) return { bleEvidenceVersion: 1, bleEvidenceStatus: 'not_observed' };
+  if (!evidence) {
+    return { bleEvidenceVersion: 1, bleEvidenceStatus: 'not_observed' };
+  }
   try {
     const connection: BleConnectionEvidence = 'scan' in evidence ? evidence : { scan: evidence };
     const orderedDevices = [...connection.scan.devices].sort(
@@ -353,7 +375,9 @@ export function nativeControllerEvidence(
   source = 'native_ios_adoption',
 ): BleConnectionEvidence {
   const collector = new BleEvidenceCollector(source, 'ios');
-  if (native) collector.observe({ ...native, cachedName: native.cachedName });
+  if (native) {
+    collector.observe({ ...native, cachedName: native.cachedName });
+  }
   const scan = collector.snapshot(deviceId, true);
   scan.capability = native ? 'supported' : 'unsupported';
   if (native && scan.devices[0]) {
@@ -378,12 +402,16 @@ export function nativeScanEvidence(
   selectedDeviceId?: string,
 ): BleEvidenceBatch {
   const collector = new BleEvidenceCollector('native_ios_picker', 'ios', batch.scanId);
-  for (const device of batch.devices) collector.observe(device);
+  for (const device of batch.devices) {
+    collector.observe(device);
+  }
   const scan = collector.snapshot(selectedDeviceId, batch.complete);
   scan.droppedCount += batch.droppedCount;
   for (const device of scan.devices) {
     const native = batch.devices.find((candidate) => candidate.deviceId === device.deviceId);
-    if (!native) continue;
+    if (!native) {
+      continue;
+    }
     device.observedAt = native.observedAt;
     device.advertisementStatus = native.advertisementStatus;
     device.truncated ||= native.truncated === true;
@@ -393,9 +421,12 @@ export function nativeScanEvidence(
 }
 
 function preserveNativeOriginalLengths(device: BleEvidenceDevice, native: NativeControllerEvidenceInput): void {
-  if (typeof native.manufacturerDataOriginalBytes === 'number')
+  if (typeof native.manufacturerDataOriginalBytes === 'number') {
     device.originalLengths.manufacturerData = native.manufacturerDataOriginalBytes * 2;
+  }
   for (const [uuid, bytes] of Object.entries(native.serviceDataOriginalBytes ?? {}).slice(0, 16)) {
-    if (/^[a-f\d-]{4,36}$/i.test(uuid)) device.originalLengths[`serviceData.${uuid}`] = bytes * 2;
+    if (/^[a-f\d-]{4,36}$/i.test(uuid)) {
+      device.originalLengths[`serviceData.${uuid}`] = bytes * 2;
+    }
   }
 }

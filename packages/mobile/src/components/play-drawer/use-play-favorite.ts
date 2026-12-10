@@ -47,7 +47,9 @@ export function usePlayFavorite({
   const isFavorited = serverFavorited ?? false;
   const toggleFavorite = useCallback(
     (source: PlayFavoriteSource) => {
-      if (!displayedClimb || !toggleFavoriteMutate) return;
+      if (!displayedClimb || !toggleFavoriteMutate) {
+        return;
+      }
       // No haptic here: the button that toggles it ticks a selection, and a
       // failure buzzes through its error toast. The toggle tracks the tap, in
       // the direction it really goes.

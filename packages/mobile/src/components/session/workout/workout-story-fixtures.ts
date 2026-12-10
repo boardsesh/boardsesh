@@ -54,10 +54,15 @@ function tally(climbs: WorkoutClimbView[]): WorkoutStageView['tally'] {
   let attempts = 0;
   let skipped = 0;
   for (const item of climbs) {
-    if (item.skipped) skipped += 1;
+    if (item.skipped) {
+      skipped += 1;
+    }
     for (const rep of item.reps) {
-      if (rep === 'attempt') attempts += 1;
-      else sent += 1;
+      if (rep === 'attempt') {
+        attempts += 1;
+      } else {
+        sent += 1;
+      }
     }
   }
   return { sent, attempts, skipped, climbs: climbs.length };

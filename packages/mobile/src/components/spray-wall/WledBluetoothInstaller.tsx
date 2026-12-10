@@ -109,7 +109,9 @@ export function WledBluetoothInstaller({
     };
   }, [url]);
   useEffect(() => {
-    if (!disabled) return;
+    if (!disabled) {
+      return;
+    }
     generation.current++;
     stopSession();
   }, [disabled]);
@@ -117,7 +119,9 @@ export function WledBluetoothInstaller({
     // A binding left behind would cut the app off from the internet. Android
     // reports its own join prompt as backgrounding, so that one is let through.
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next !== 'background' || !link.current || link.current.isJoining()) return;
+      if (next !== 'background' || !link.current || link.current.isJoining()) {
+        return;
+      }
       installer.current?.release();
     });
     return () => subscription.remove();
@@ -128,14 +132,18 @@ export function WledBluetoothInstaller({
       () => () => {
         // Imports may still be pending before a hotspot link exists.
         generation.current++;
-        if (link.current) installer.current?.release();
+        if (link.current) {
+          installer.current?.release();
+        }
       },
       [],
     ),
   );
 
   async function inspect() {
-    if (disabled || busy || inspecting.current || !active.current) return;
+    if (disabled || busy || inspecting.current || !active.current) {
+      return;
+    }
     inspecting.current = true;
     setModelConfirmed(false);
     setAudioDisabledConfirmed(false);
@@ -144,21 +152,31 @@ export function WledBluetoothInstaller({
     setLedCountConfirmed(false);
     setDroppedAtInstall([]);
     // The hotspot route downloads before it joins, so beta consent comes first there.
-    if (!hotspotMode) setBetaConfirmed(false);
+    if (!hotspotMode) {
+      setBetaConfirmed(false);
+    }
     const startedAt = generation.current;
     stopSession();
     try {
       const { nativeInstallerIO } = await import('../../lib/wled-installer/native');
-      if (!active.current || startedAt !== generation.current) return;
+      if (!active.current || startedAt !== generation.current) {
+        return;
+      }
       const publish = (next: InstallerSnapshot) => {
-        if (!active.current || installer.current !== session) return;
+        if (!active.current || installer.current !== session) {
+          return;
+        }
         setSnapshot(next);
-        if (next.stage === 'complete' && next.identity) onInstalled?.(next.identity.controllerId);
+        if (next.stage === 'complete' && next.identity) {
+          onInstalled?.(next.identity.controllerId);
+        }
       };
       let session: InstallerSession;
       if (hotspotMode) {
         const { createNativeHotspotLink, hotspotInstallerIO } = await import('../../lib/wled-installer/hotspot');
-        if (!active.current || startedAt !== generation.current) return;
+        if (!active.current || startedAt !== generation.current) {
+          return;
+        }
         const hotspotLink = createNativeHotspotLink(hotspot, nativeInstallerIO);
         session = createWledHotspotInstaller(
           hotspotInstallerIO(nativeInstallerIO, hotspotLink.isJoined),
@@ -172,7 +190,9 @@ export function WledBluetoothInstaller({
       installer.current = session;
       await session.inspect(hotspotMode && betaConfirmed);
     } catch {
-      if (active.current && startedAt === generation.current) setSnapshot({ stage: 'failed', error: 'unavailable' });
+      if (active.current && startedAt === generation.current) {
+        setSnapshot({ stage: 'failed', error: 'unavailable' });
+      }
     } finally {
       inspecting.current = false;
     }

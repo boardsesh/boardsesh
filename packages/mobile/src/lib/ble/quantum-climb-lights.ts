@@ -52,8 +52,12 @@ export function resolveQuantumPlacementDiodes(
   geometry: QuantumGeometryRegistration | null,
   selectedLayoutId: number,
 ): QuantumPlacementDiodeResult {
-  if (!geometry || geometry.layoutId !== selectedLayoutId) return { ok: false, reason: 'missing-geometry' };
-  if (placementIds.length === 0) return { ok: false, reason: 'empty-climb' };
+  if (!geometry || geometry.layoutId !== selectedLayoutId) {
+    return { ok: false, reason: 'missing-geometry' };
+  }
+  if (placementIds.length === 0) {
+    return { ok: false, reason: 'empty-climb' };
+  }
   const ledByPlacementId = new Map(
     geometry.placements.map((placement) => [placement.placementId, placement.ledPosition] as const),
   );
@@ -61,12 +65,18 @@ export function resolveQuantumPlacementDiodes(
   const seenDiodes = new Set<number>();
   for (const placementId of placementIds) {
     const ledPosition = ledByPlacementId.get(placementId);
-    if (ledPosition === undefined) return { ok: false, reason: 'missing-led-position' };
-    if (seenDiodes.has(ledPosition)) continue;
+    if (ledPosition === undefined) {
+      return { ok: false, reason: 'missing-led-position' };
+    }
+    if (seenDiodes.has(ledPosition)) {
+      continue;
+    }
     seenDiodes.add(ledPosition);
     diodeIds.push(ledPosition);
   }
-  if (diodeIds.length > MAX_DIODES_PER_LAYER) return { ok: false, reason: 'too-many-diodes' };
+  if (diodeIds.length > MAX_DIODES_PER_LAYER) {
+    return { ok: false, reason: 'too-many-diodes' };
+  }
   return { ok: true, diodeIds };
 }
 
@@ -78,8 +88,12 @@ export function buildQuantumClimbLightTarget(
   selectedLayoutId: number,
   geometryGeneration: number | null,
 ): QuantumClimbLightTargetResult {
-  if (climb.boardType !== 'quantum') return { ok: false, reason: 'wrong-board' };
-  if (climb.layoutId !== selectedLayoutId) return { ok: false, reason: 'wrong-layout' };
+  if (climb.boardType !== 'quantum') {
+    return { ok: false, reason: 'wrong-board' };
+  }
+  if (climb.layoutId !== selectedLayoutId) {
+    return { ok: false, reason: 'wrong-layout' };
+  }
   if (
     !climb.controllerRouteUuid ||
     !QUANTUM_UUID_PATTERN.test(climb.controllerRouteUuid) ||
@@ -100,15 +114,23 @@ export function buildQuantumClimbLightTarget(
   // Aurora multi-frame strings contain both absolute and delta frames. Unioning
   // every placement would relight holds that a later frame explicitly removed,
   // while Quantum's controller accepts only one static diode set per player.
-  if (climb.frames?.includes(',')) return { ok: false, reason: 'multi-frame-unsupported' };
+  if (climb.frames?.includes(',')) {
+    return { ok: false, reason: 'multi-frame-unsupported' };
+  }
 
-  if (!climb.frames) return { ok: false, reason: 'empty-climb' };
+  if (!climb.frames) {
+    return { ok: false, reason: 'empty-climb' };
+  }
   // Parse the whole route so large valid climbs get the limit message and
   // an incomplete suffix never becomes a partial lighting command.
   const placementIds = parseBoardLayerPlacementIds(climb.frames, Number.POSITIVE_INFINITY);
-  if (!placementIds) return { ok: false, reason: 'invalid-frames' };
+  if (!placementIds) {
+    return { ok: false, reason: 'invalid-frames' };
+  }
   const diodeResult = resolveQuantumPlacementDiodes(placementIds, geometry, selectedLayoutId);
-  if (!diodeResult.ok) return diodeResult;
+  if (!diodeResult.ok) {
+    return diodeResult;
+  }
 
   return {
     ok: true,
@@ -145,10 +167,14 @@ function findResolvedRouteDiodes(
   routeUuid: string,
 ): readonly number[] | null | undefined {
   const directMatch = resolvedDiodesByRoute.get(routeUuid.toLowerCase());
-  if (directMatch !== undefined) return directMatch;
+  if (directMatch !== undefined) {
+    return directMatch;
+  }
   const canonicalRouteUuid = canonicalUuid(routeUuid);
   for (const [resolvedRouteUuid, diodeIds] of resolvedDiodesByRoute) {
-    if (canonicalUuid(resolvedRouteUuid) === canonicalRouteUuid) return diodeIds;
+    if (canonicalUuid(resolvedRouteUuid) === canonicalRouteUuid) {
+      return diodeIds;
+    }
   }
   return undefined;
 }
@@ -164,7 +190,9 @@ export function assessQuantumActivationSafety(
 ): QuantumActivationSafetyResult {
   const candidateDiodes = new Set(candidateDiodeIds);
   for (const player of players) {
-    if (quantumUuidsEqual(player.userId, selectedControllerUserUuid)) continue;
+    if (quantumUuidsEqual(player.userId, selectedControllerUserUuid)) {
+      continue;
+    }
     const activeDiodeIds = findResolvedRouteDiodes(resolvedDiodesByRoute, player.routeId);
     if (!activeDiodeIds || activeDiodeIds.length === 0) {
       return { ok: false, reason: 'unresolved-active-route' };
@@ -201,6 +229,8 @@ export function deriveQuantumLayerAction(
   ) {
     return { kind: 'active' };
   }
-  if (!target) return { kind: 'unavailable', reason: 'no-target' };
+  if (!target) {
+    return { kind: 'unavailable', reason: 'no-target' };
+  }
   return ownPlayer ? { kind: 'replace', activeRouteUuid: ownPlayer.routeId } : { kind: 'light' };
 }

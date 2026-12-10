@@ -24,10 +24,14 @@ let boardseshSupportRevision = 0;
 let boardseshSupportProbe: Promise<void> | null = null;
 
 export function setBoardseshRendererSupport(supported: boolean): void {
-  if (boardseshRendererSupport === supported) return;
+  if (boardseshRendererSupport === supported) {
+    return;
+  }
   boardseshRendererSupport = supported;
   boardseshSupportRevision += 1;
-  for (const listener of boardseshSupportListeners) listener();
+  for (const listener of boardseshSupportListeners) {
+    listener();
+  }
 }
 
 export function subscribeToBoardseshSupport(onStoreChange: () => void): () => void {
@@ -59,7 +63,9 @@ export function _resetBoardseshSupportForTests(): void {
   boardseshRendererSupport = null;
   boardseshSupportProbe = null;
   boardseshSupportRevision += 1;
-  for (const listener of boardseshSupportListeners) listener();
+  for (const listener of boardseshSupportListeners) {
+    listener();
+  }
 }
 
 export const _getBoardseshSupportForTests = getBoardseshRendererSupport;

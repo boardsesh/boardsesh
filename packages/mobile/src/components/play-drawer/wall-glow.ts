@@ -72,7 +72,9 @@ function labelZonePoints(pill: PillSize, readableZone: WallGlowReadableZone): { 
     return points;
   }
   for (let column = 0; column <= 8; column += 1) {
-    for (const dy of [-6, 0, 6]) points.push({ x: pill.w * (0.2 + (0.6 * column) / 8), y: pill.h / 2 + dy });
+    for (const dy of [-6, 0, 6]) {
+      points.push({ x: pill.w * (0.2 + (0.6 * column) / 8), y: pill.h / 2 + dy });
+    }
   }
   return points;
 }
@@ -124,7 +126,9 @@ export function wallGlowLabelFade(
   },
 ): number {
   for (const fade of LABEL_FADE_STEPS) {
-    if (wallGlowLabelContrast(blobs, pill, { ...options, fade }) >= MIN_LABEL_CONTRAST) return fade;
+    if (wallGlowLabelContrast(blobs, pill, { ...options, fade }) >= MIN_LABEL_CONTRAST) {
+      return fade;
+    }
   }
   return 1;
 }

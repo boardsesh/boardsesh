@@ -24,13 +24,21 @@ export const RELAXES_ANONYMOUS_ROUTES = true;
  * it at build time. Mirrors `appCallbackUrl()` in `src/lib/auth.web.ts`.
  */
 function currentAppPath(): string {
-  if (typeof window === 'undefined') return '/';
+  if (typeof window === 'undefined') {
+    return '/';
+  }
   const exportBasePath = process.env.EXPO_BASE_URL || '/';
   const normalisedBase = exportBasePath === '/' ? '' : exportBasePath.replace(/\/$/, '');
   const { pathname } = window.location;
-  if (!normalisedBase) return pathname;
-  if (pathname === normalisedBase) return '/';
-  if (pathname.startsWith(`${normalisedBase}/`)) return pathname.slice(normalisedBase.length);
+  if (!normalisedBase) {
+    return pathname;
+  }
+  if (pathname === normalisedBase) {
+    return '/';
+  }
+  if (pathname.startsWith(`${normalisedBase}/`)) {
+    return pathname.slice(normalisedBase.length);
+  }
   return pathname;
 }
 
@@ -50,7 +58,9 @@ export function isAnonymousReadOnlyLocation(): boolean {
  */
 export function buildLoginHrefWithReturn(): string {
   const path = currentAppPath();
-  if (!isSafeReturnPath(path) || !isReadOnlyAnonymousPath(path)) return '/auth/login';
+  if (!isSafeReturnPath(path) || !isReadOnlyAnonymousPath(path)) {
+    return '/auth/login';
+  }
   return `/auth/login?next=${encodeURIComponent(path)}`;
 }
 
@@ -65,7 +75,9 @@ export function buildLoginHrefWithReturn(): string {
  * so `%2f%2fevil` arrives as `//evil` and the protocol-relative rule catches it.
  */
 export function readPostLoginReturnHref(): string | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined') {
+    return null;
+  }
   const next = new URLSearchParams(window.location.search).get('next');
   return isSafeReturnPath(next) && isReadOnlyAnonymousPath(next) ? next : null;
 }

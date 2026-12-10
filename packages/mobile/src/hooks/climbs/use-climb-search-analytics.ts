@@ -13,9 +13,15 @@ import type { useGradeFormat } from '../use-grade-format';
 
 function queryLengthBucket(query: string): 'none' | 'short' | 'medium' | 'long' {
   const queryLength = query.trim().length;
-  if (queryLength === 0) return 'none';
-  if (queryLength <= 8) return 'short';
-  if (queryLength <= 24) return 'medium';
+  if (queryLength === 0) {
+    return 'none';
+  }
+  if (queryLength <= 8) {
+    return 'short';
+  }
+  if (queryLength <= 24) {
+    return 'medium';
+  }
   return 'long';
 }
 
@@ -54,7 +60,9 @@ export function useClimbSearchAnalytics({
     // Placeholder rows are the PREVIOUS search's results. Tracking them would log
     // the old result count under the new filters and burn the track key, so the
     // real result for these filters would never be logged.
-    if (!firstSearchPage || isPlaceholderData || showFilters) return;
+    if (!firstSearchPage || isPlaceholderData || showFilters) {
+      return;
+    }
     // Skip the default state (no search text, no active filters): the initial
     // tab-mount load is not a user search/apply, and web suppresses it the same
     // way (only fires when at least one filter/term is active).
@@ -65,7 +73,9 @@ export function useClimbSearchAnalytics({
       return;
     }
     const trackKey = JSON.stringify({ name, filters, boardFilters, boardName, layoutId, sizeId, setIds, angle });
-    if (lastSearchTrackKeyRef.current === trackKey) return;
+    if (lastSearchTrackKeyRef.current === trackKey) {
+      return;
+    }
     lastSearchTrackKeyRef.current = trackKey;
     // Matches the `isEmpty` check driving the empty-state UI below (deduped
     // count, not the raw page-0 length) so the snapshot fires exactly when the

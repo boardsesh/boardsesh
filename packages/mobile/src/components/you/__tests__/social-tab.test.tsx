@@ -84,11 +84,21 @@ vi.mock('react-i18next', () => ({
         'mobile.social.retry': 'Try again',
       };
       const name = typeof options?.name === 'string' ? options.name : '';
-      if (key === 'mobile.social.followUser') return `Follow ${name}`;
-      if (key === 'mobile.social.unfollowUser') return `Unfollow ${name}`;
-      if (key === 'mobile.social.followerCount') return `${count} follower${count === 1 ? '' : 's'}`;
-      if (key === 'mobile.social.followingCount') return `${count} following`;
-      if (key === 'mobile.social.recentAscents') return `${count} ascents this month`;
+      if (key === 'mobile.social.followUser') {
+        return `Follow ${name}`;
+      }
+      if (key === 'mobile.social.unfollowUser') {
+        return `Unfollow ${name}`;
+      }
+      if (key === 'mobile.social.followerCount') {
+        return `${count} follower${count === 1 ? '' : 's'}`;
+      }
+      if (key === 'mobile.social.followingCount') {
+        return `${count} following`;
+      }
+      if (key === 'mobile.social.recentAscents') {
+        return `${count} ascents this month`;
+      }
       return translations[key] ?? key;
     },
   }),
@@ -454,15 +464,18 @@ describe('SocialTab', () => {
       const scrollEdge = createScrollEdgeBackdrop();
       render(<SocialTab userId="me" scrollEdge={scrollEdge} />);
 
-      for (const listener of SCROLL_LISTENERS)
+      for (const listener of SCROLL_LISTENERS) {
         expect(social.listProps?.[listener]).toBe(scrollEdge.listProps[listener]);
+      }
     });
 
     // Under an opaque header the screen passes no store.
     it('gives its list no scroll listeners without a store', () => {
       render(<SocialTab userId="me" />);
 
-      for (const listener of SCROLL_LISTENERS) expect(social.listProps?.[listener]).toBeUndefined();
+      for (const listener of SCROLL_LISTENERS) {
+        expect(social.listProps?.[listener]).toBeUndefined();
+      }
     });
 
     it('puts the store at rest when the list goes away', () => {

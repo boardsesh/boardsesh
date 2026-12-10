@@ -33,7 +33,9 @@ export function setStoredQueueSnapshot(
   expectedGeneration = getQueueSnapshotGeneration(),
 ): Promise<void> {
   const storageKey = userScopedStorageKey(QUEUE_SNAPSHOT_KEY, owner);
-  if (!storageKey) return Promise.resolve();
+  if (!storageKey) {
+    return Promise.resolve();
+  }
   const references: LocalQueueSnapshot = {
     ...sanitizeQueueSnapshot(snapshot),
     savedAt: new Date().toISOString(),

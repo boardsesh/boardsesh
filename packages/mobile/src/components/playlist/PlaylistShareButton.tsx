@@ -55,7 +55,9 @@ export function PlaylistShareButton({
   }, [uuid, needsPublishing]);
 
   // Someone else's private playlist has no link that opens for anyone.
-  if (needsPublishing && !isOwner) return null;
+  if (needsPublishing && !isOwner) {
+    return null;
+  }
   return (
     <ShareIconButton
       url={`${WEB_BASE_URL}/playlists/${encodeURIComponent(uuid)}`}

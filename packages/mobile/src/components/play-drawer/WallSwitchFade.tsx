@@ -50,7 +50,9 @@ export function WallSwitchFade({
   useLayoutEffect(() => {
     const previous = previousRef.current;
     previousRef.current = { state, label };
-    if (previous.state !== 'switch_board' || state === 'switch_board') return;
+    if (previous.state !== 'switch_board' || state === 'switch_board') {
+      return;
+    }
     cancelAnimation(progress);
     if (reduceMotion) {
       progress.value = 1;
@@ -60,7 +62,9 @@ export function WallSwitchFade({
     setOutgoingLabel(previous.label);
     progress.value = 0;
     progress.value = withTiming(1, { duration: timing.fast }, (finished) => {
-      if (finished) runOnJS(setOutgoingLabel)(null);
+      if (finished) {
+        runOnJS(setOutgoingLabel)(null);
+      }
     });
   }, [state, label, reduceMotion, progress]);
   const restingStyle = useAnimatedStyle(() => ({ opacity: progress.value }));

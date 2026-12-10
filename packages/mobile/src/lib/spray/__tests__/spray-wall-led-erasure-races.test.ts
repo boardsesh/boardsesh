@@ -18,7 +18,11 @@ vi.mock('../../preference-store', () => ({
     storage.records.delete(key);
   },
   removePreferencesMatching: async (matches: (key: string) => boolean) => {
-    for (const key of storage.records.keys()) if (matches(key)) storage.records.delete(key);
+    for (const key of storage.records.keys()) {
+      if (matches(key)) {
+        storage.records.delete(key);
+      }
+    }
   },
 }));
 
@@ -43,7 +47,9 @@ function deferred() {
 }
 const settle = async () => {
   await vi.dynamicImportSettled();
-  for (let turn = 0; turn < 80; turn += 1) await Promise.resolve();
+  for (let turn = 0; turn < 80; turn += 1) {
+    await Promise.resolve();
+  }
 };
 
 beforeEach(async () => {

@@ -19,15 +19,21 @@ export function boardsWithFinishedImport(
   previous: readonly BoardImportState[] | undefined,
   next: readonly BoardImportState[],
 ): string[] {
-  if (!previous) return [];
+  if (!previous) {
+    return [];
+  }
   const before = indexByBoard(previous);
   const finished: string[] = [];
   for (const credential of next) {
     const prior = before.get(credential.boardType);
-    if (!prior) continue;
+    if (!prior) {
+      continue;
+    }
     const runCleared = Boolean(prior.pendingRunId) && !credential.pendingRunId;
     const syncAdvanced = credential.lastSyncAt !== null && credential.lastSyncAt !== prior.lastSyncAt;
-    if (runCleared || syncAdvanced) finished.push(credential.boardType);
+    if (runCleared || syncAdvanced) {
+      finished.push(credential.boardType);
+    }
   }
   return finished;
 }
@@ -60,9 +66,13 @@ export function watchBoardImportCompletion(queryClient: QueryClient): () => void
   let previous: BoardImportState[] | undefined;
   const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
     const { query } = event;
-    if (query.queryKey.length !== 1 || query.queryKey[0] !== AURORA_CREDENTIALS_QUERY_KEY[0]) return;
+    if (query.queryKey.length !== 1 || query.queryKey[0] !== AURORA_CREDENTIALS_QUERY_KEY[0]) {
+      return;
+    }
     const data = query.state.data as { credentials?: BoardImportState[] } | undefined;
-    if (!data?.credentials) return;
+    if (!data?.credentials) {
+      return;
+    }
     const next = data.credentials.map(({ boardType, pendingRunId, lastSyncAt }) => ({
       boardType,
       pendingRunId: pendingRunId ?? null,
@@ -70,7 +80,9 @@ export function watchBoardImportCompletion(queryClient: QueryClient): () => void
     }));
     const finished = boardsWithFinishedImport(previous, next);
     previous = next;
-    if (finished.length === 0) return;
+    if (finished.length === 0) {
+      return;
+    }
     invalidateOwnDataAfterImport(queryClient);
   });
   const unsubscribePrivacy = subscribeToCredentialChanges(() => {

@@ -42,7 +42,9 @@ export function ResourcePrivacyControl({
   const { data: gym } = useGym(kind === 'board' ? (gymUuid ?? null) : null);
   const update = useUpdateResourcePrivacy();
   const { effectiveOffline } = useConnectivity();
-  if (!settings?.enabled || !privacy || privacy.ownerId !== profile?.id) return null;
+  if (!settings?.enabled || !privacy || privacy.ownerId !== profile?.id) {
+    return null;
+  }
   const disabled = effectiveOffline || update.isPending;
   const locationLabels: Record<PrivacyLocationAudience, string> = {
     only_me: t('privacy.audiences.onlyMe'),

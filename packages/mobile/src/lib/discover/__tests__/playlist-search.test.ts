@@ -308,7 +308,9 @@ describe('buildBrowseRows', () => {
 
 describe('recents', () => {
   it('keeps the newest first and drops the oldest past the cap', () => {
-    for (let index = 1; index <= MAX_RECENT_PLAYLIST_SEARCHES + 2; index += 1) rememberPlaylistSearch(`query ${index}`);
+    for (let index = 1; index <= MAX_RECENT_PLAYLIST_SEARCHES + 2; index += 1) {
+      rememberPlaylistSearch(`query ${index}`);
+    }
     const recents = readRecentPlaylistSearches();
     expect(recents).toHaveLength(MAX_RECENT_PLAYLIST_SEARCHES);
     expect(recents[0]).toEqual({ kind: 'query', query: `query ${MAX_RECENT_PLAYLIST_SEARCHES + 2}` });

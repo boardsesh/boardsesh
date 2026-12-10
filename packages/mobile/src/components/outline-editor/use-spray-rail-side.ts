@@ -16,11 +16,15 @@ export function useSprayRailSide(enabled: boolean): readonly [SprayRailSide, (si
   const [picked, setPicked] = useState(false);
 
   useEffect(() => {
-    if (!enabled || picked) return;
+    if (!enabled || picked) {
+      return;
+    }
     let cancelled = false;
     void getPreference<string>(SPRAY_RAIL_SIDE_KEY)
       .then((stored) => {
-        if (!cancelled) setSide(parseSprayRailSide(stored));
+        if (!cancelled) {
+          setSide(parseSprayRailSide(stored));
+        }
       })
       .catch(() => {
         // Unreadable reads as never moved: leading.

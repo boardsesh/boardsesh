@@ -35,7 +35,9 @@ export function useStoryWallGlow({
   const parsed = useParseFrames(frames, board.boardName, renderData?.holdsData ?? NO_HOLDS, mirrored);
   const roleColors = useHoldStateColors(board.boardName, board.layoutId);
   return useMemo(() => {
-    if (!shown || !renderData) return null;
+    if (!shown || !renderData) {
+      return null;
+    }
     return buildWallGlowInput({
       parsedHolds: parsed,
       roleColors,

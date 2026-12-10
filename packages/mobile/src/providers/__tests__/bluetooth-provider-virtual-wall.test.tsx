@@ -353,8 +353,11 @@ describe('BluetoothProvider — taking a wall with no LED light kit', () => {
     view.rerender(providerElement({ hasLeds: true }));
     expect(capturedBluetooth?.lastLocalHolderUserId).toBe('me');
 
-    if (scope === 'board') presence.boardId = 99;
-    else queue.sessionId = 'session-2';
+    if (scope === 'board') {
+      presence.boardId = 99;
+    } else {
+      queue.sessionId = 'session-2';
+    }
     view.rerender(providerElement({ hasLeds: true }));
 
     expect(capturedBluetooth?.lastLocalHolderUserId).toBeNull();
@@ -364,8 +367,11 @@ describe('BluetoothProvider — taking a wall with no LED light kit', () => {
     presence.holder = { userId: 'me' };
     bluetooth.state.isConnected = true;
     const view = renderProvider({ hasLeds: true });
-    if (scope === 'board') presence.boardId = 99;
-    else queue.sessionId = 'session-2';
+    if (scope === 'board') {
+      presence.boardId = 99;
+    } else {
+      queue.sessionId = 'session-2';
+    }
     view.rerender(providerElement({ hasLeds: true }));
     bluetooth.state.isConnected = false;
     view.rerender(providerElement({ hasLeds: true }));
@@ -759,7 +765,9 @@ describe('BluetoothProvider — a real link always wins over a virtual hold', ()
     async (phase) => {
       const { rerender } = renderProvider();
       await takeTheWall();
-      if (phase === 'settled') await settle();
+      if (phase === 'settled') {
+        await settle();
+      }
       wallConfirm.emitWallConfirm.mockClear();
 
       const confirmCountsAtWrite: number[] = [];
@@ -847,8 +855,11 @@ describe('BluetoothProvider — a real link always wins over a virtual hold', ()
       const { rerender } = renderProvider();
       await takeTheWall();
 
-      if (delayed === 'profile') viewer.profile = { id: 'me' };
-      else presence.holder = { userId: 'someone-else' };
+      if (delayed === 'profile') {
+        viewer.profile = { id: 'me' };
+      } else {
+        presence.holder = { userId: 'someone-else' };
+      }
       await rerenderWith(rerender);
       await settle();
 
@@ -886,7 +897,9 @@ describe('BluetoothProvider — a real link always wins over a virtual hold', ()
         await vi.advanceTimersByTimeAsync(SETTLE_MS / 2);
       });
       await act(async () => {
-        if (release === 'user') capturedBluetooth?.releaseVirtualWall();
+        if (release === 'user') {
+          capturedBluetooth?.releaseVirtualWall();
+        }
         if (release === 'peer') {
           presence.holder = { userId: 'someone-else' };
           presence.lastConnectionSeq = 2;
@@ -896,7 +909,9 @@ describe('BluetoothProvider — a real link always wins over a virtual hold', ()
           presence.boardId = 99;
           view.rerender(providerElement({ boardUuid: 'another-board' }));
         }
-        if (release === 'unmount') view.unmount();
+        if (release === 'unmount') {
+          view.unmount();
+        }
       });
       await settle();
 
@@ -956,8 +971,12 @@ describe('BluetoothProvider — a real link always wins over a virtual hold', ()
       const view = renderProvider({ hasLeds: true });
       act(() => capturedPickerHost?.onNoLeds());
       await act(async () => {
-        if (change === 'board switch') view.rerender(providerElement({ boardUuid: 'another-board', hasLeds: true }));
-        if (change === 'unmount') view.unmount();
+        if (change === 'board switch') {
+          view.rerender(providerElement({ boardUuid: 'another-board', hasLeds: true }));
+        }
+        if (change === 'unmount') {
+          view.unmount();
+        }
         if (change === 'Bluetooth connect') {
           bluetooth.state.isConnected = true;
           view.rerender(providerElement({ hasLeds: true }));
@@ -967,7 +986,9 @@ describe('BluetoothProvider — a real link always wins over a virtual hold', ()
         await vi.advanceTimersByTimeAsync(SHEET_SETTLE_MS + SETTLE_MS);
       });
       expect(capturedBluetooth?.virtualWallHeld).toBe(false);
-      if (change !== 'Bluetooth connect') expect(presence.reportClimbForBoard).not.toHaveBeenCalled();
+      if (change !== 'Bluetooth connect') {
+        expect(presence.reportClimbForBoard).not.toHaveBeenCalled();
+      }
     },
   );
 });
@@ -1142,8 +1163,11 @@ describe('BluetoothProvider — a rejected report re-stamps membership once', ()
     expect(presence.restampBoardMembershipByUuid).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      if (change === 'release') capturedBluetooth?.releaseVirtualWall();
-      else view.rerender(providerElement({ boardUuid: 'another-board' }));
+      if (change === 'release') {
+        capturedBluetooth?.releaseVirtualWall();
+      } else {
+        view.rerender(providerElement({ boardUuid: 'another-board' }));
+      }
     });
     await act(async () => {
       finishRestamp?.(true);

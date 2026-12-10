@@ -59,7 +59,9 @@ const hiddenState = { loaded: true, dismissed: true, hiddenClimbUuid: 'wax-on' }
 
 function foreground() {
   act(() => {
-    for (const listener of appState.listeners) listener('active');
+    for (const listener of appState.listeners) {
+      listener('active');
+    }
   });
 }
 
@@ -208,7 +210,9 @@ describe('wall capsule dismissal', () => {
     if (retry === 'remount') {
       mounted.unmount();
       mounted = renderDismissal();
-    } else foreground();
+    } else {
+      foreground();
+    }
     await waitFor(() => expect(mounted.result.current).toEqual(hiddenState));
     expect(preferences.getPreference).toHaveBeenCalledTimes(2);
   });

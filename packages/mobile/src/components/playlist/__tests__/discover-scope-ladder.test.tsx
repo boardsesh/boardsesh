@@ -33,7 +33,9 @@ vi.mock('react-i18next', () => ({
       const count = params?.count;
       const template =
         (typeof count === 'number' ? lookup(`${key}_${count === 1 ? 'one' : 'other'}`) : undefined) ?? lookup(key);
-      if (!template) return key;
+      if (!template) {
+        return key;
+      }
       return template.replace(/\{\{(\w+)(?:, number)?\}\}/g, (placeholder, name: string) =>
         String(params?.[name] ?? placeholder),
       );

@@ -151,7 +151,9 @@ export function useBoardScan({
       timeoutRef.current = null;
     }
     if (scanningRef.current) {
-      if (releaseBleScan(scanToken.current)) void getBleManager().stopDeviceScan();
+      if (releaseBleScan(scanToken.current)) {
+        void getBleManager().stopDeviceScan();
+      }
       scanningRef.current = false;
       capture(SHARED_EVENTS.BoardQuickstartScanFinished, {
         ...bleEvidenceProperties(evidenceCollectorRef.current?.snapshot(undefined, true)),
@@ -171,7 +173,9 @@ export function useBoardScan({
 
   const start = useCallback(
     async (trigger: BoardScanTrigger) => {
-      if (scanningRef.current) return;
+      if (scanningRef.current) {
+        return;
+      }
       if (bluetoothTransport()?.discovery === 'external') {
         setStatus('done');
         return;
@@ -182,7 +186,9 @@ export function useBoardScan({
       const isCurrentScanAttempt = () => mountedRef.current && scanAttemptRef.current === scanAttempt;
 
       const permissionStatus = await requestBleRuntimePermissionStatus();
-      if (!isCurrentScanAttempt()) return;
+      if (!isCurrentScanAttempt()) {
+        return;
+      }
 
       if (permissionStatus === 'unsupported') {
         // Expo web in a browser with no Web Bluetooth: not a denial, and nothing
@@ -208,27 +214,35 @@ export function useBoardScan({
       }
 
       const bluetoothPoweredOn = await waitForBlePoweredOn();
-      if (!isCurrentScanAttempt()) return;
+      if (!isCurrentScanAttempt()) {
+        return;
+      }
 
       if (!bluetoothPoweredOn) {
         // iOS reports a denied Bluetooth permission here, not from the permission
         // request above: waitForBlePoweredOn is where iOS asks (at this first scan,
         // on binaries that no longer ask at launch) and hears the answer.
         const reason = await readBluetoothUnavailableReason();
-        if (!isCurrentScanAttempt()) return;
+        if (!isCurrentScanAttempt()) {
+          return;
+        }
         trackBluetoothUnavailable(reason, 'quickstart_scan');
         showUnavailable(reason);
         return;
       }
 
-      if (mayStartRadioRef.current && !mayStartRadioRef.current()) return;
+      if (mayStartRadioRef.current && !mayStartRadioRef.current()) {
+        return;
+      }
 
       // The one scan ble-plx runs. This scan skips rather than stop another
       // owner's; nothing has been reset yet, so a skipped scan changes nothing
       // but its status. Once running, it gives way to any other scan: it stops
       // its radio before that scan starts and ends keeping what it heard.
       const giveWay = () => {
-        if (!isCurrentScanAttempt() || !scanningRef.current) return;
+        if (!isCurrentScanAttempt() || !scanningRef.current) {
+          return;
+        }
         scanAttemptRef.current += 1;
         void getBleManager().stopDeviceScan();
         stop('preempted');
@@ -265,7 +279,9 @@ export function useBoardScan({
       // cause as the picker scan in adapter.ts.
       // High-power scan options (LowLatency on Android) — see scan-options.ts.
       void getBleManager().startDeviceScan(null, HIGH_POWER_BOARD_SCAN_OPTIONS, (error, device) => {
-        if (!isCurrentScanAttempt()) return;
+        if (!isCurrentScanAttempt()) {
+          return;
+        }
         if (error) {
           stop('error');
           // Radio switched off or permission pulled mid-scan: work out which before
@@ -275,12 +291,16 @@ export function useBoardScan({
           // every stop is counted; only the state write needs the attempt check.
           void readBluetoothUnavailableReason().then((reason) => {
             trackBluetoothUnavailable(reason, 'quickstart_scan');
-            if (!isCurrentScanAttempt()) return;
+            if (!isCurrentScanAttempt()) {
+              return;
+            }
             showUnavailable(reason);
           });
           return;
         }
-        if (!device) return;
+        if (!device) {
+          return;
+        }
         evidenceCollector.observe(blePlxEvidencePacket(device));
         // The unfiltered scan surfaces every nearby peripheral. The classifier
         // gates Aurora names on the same board/service check the picker uses
@@ -294,7 +314,9 @@ export function useBoardScan({
           serviceUuids: [...(device.serviceUUIDs ?? []), ...(device.overflowServiceUUIDs ?? [])],
           rssi: device.rssi,
         });
-        if (!scanned) return;
+        if (!scanned) {
+          return;
+        }
         // A box can be reported first under a name with no serial (a cached
         // device name, or a packet without the advertised one) and only then as
         // `Kilter Board#751737@3`. The serial is the better answer, so it
@@ -303,14 +325,22 @@ export function useBoardScan({
         // already known by its serial ignores later serial-less reports.
         const earlierKey = keyByDeviceId.get(scanned.deviceId);
         const earlier = earlierKey === undefined ? undefined : found.get(earlierKey);
-        if (earlier && scanned.kind !== 'serial') return;
+        if (earlier && scanned.kind !== 'serial') {
+          return;
+        }
         const replacesEarlier = earlier !== undefined && earlier.kind !== 'serial';
-        if (replacesEarlier) found.delete(earlier.key);
+        if (replacesEarlier) {
+          found.delete(earlier.key);
+        }
         // Advertisements repeat many times a second. Only a board not heard yet
         // writes state; its signal is the first one heard (the picker, unlike this scan, refreshes it).
         const isNewBoard = !found.has(scanned.key);
-        if (!isNewBoard && !replacesEarlier) return;
-        if (isNewBoard) found.set(scanned.key, scanned);
+        if (!isNewBoard && !replacesEarlier) {
+          return;
+        }
+        if (isNewBoard) {
+          found.set(scanned.key, scanned);
+        }
         keyByDeviceId.set(scanned.deviceId, scanned.key);
         if (isNewBoard && scanned.kind === 'serial') {
           // Keep the whole name, not just the serial: the advertised board type
@@ -331,7 +361,9 @@ export function useBoardScan({
       });
 
       timeoutRef.current = setTimeout(() => {
-        if (!isCurrentScanAttempt()) return;
+        if (!isCurrentScanAttempt()) {
+          return;
+        }
         stop('completed');
         setStatus('done');
       }, SCAN_TIMEOUT_MS);
@@ -353,7 +385,9 @@ export function useBoardScan({
 
   const finish = useCallback(() => {
     scanAttemptRef.current += 1;
-    if (!scanningRef.current) return;
+    if (!scanningRef.current) {
+      return;
+    }
     stop('stopped');
     setStatus('done');
   }, [stop]);

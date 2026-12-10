@@ -385,7 +385,9 @@ const BoardImageNative = React.memo(function BoardImageNative({
   firstHoldsContextRef.current = { boardName, editorSurface, gpuWarmKey };
   const reportFirstHolds = useCallback((shownBy: 'gpu' | 'png') => {
     const wait = firstHoldsWaitRef.current;
-    if (!wait || wait.reported) return;
+    if (!wait || wait.reported) {
+      return;
+    }
     wait.reported = true;
     const context = firstHoldsContextRef.current;
     reportGpuFirstHolds(
@@ -402,11 +404,15 @@ const BoardImageNative = React.memo(function BoardImageNative({
   }, []);
   const handleGpuPresented = useCallback(
     (requestId: string, configJson: string) => {
-      if (currentGpuRequest.current !== requestId) return;
+      if (currentGpuRequest.current !== requestId) {
+        return;
+      }
       reportFirstHolds('gpu');
       // From here this drawing is warm for every board in this process.
       const { gpuWarmKey: presentedWarmKey } = firstHoldsContextRef.current;
-      if (presentedWarmKey !== null) markGpuConfigWarm(presentedWarmKey);
+      if (presentedWarmKey !== null) {
+        markGpuConfigWarm(presentedWarmKey);
+      }
       setGpuPresented(requestId);
       recordGpuPresented(configJson);
     },
@@ -415,12 +421,19 @@ const BoardImageNative = React.memo(function BoardImageNative({
   const handleGpuRelease = useCallback(() => setGpuPaintedConfig(null), []);
   const handleGpuFailure = useCallback(
     (requestId: string, configJson: string, reason: GpuFallbackReason, failureScope: ClimbOverlayGPUFailureScope) => {
-      if (currentGpuRequest.current !== requestId) return;
-      if (reason === 'cancelled') return;
+      if (currentGpuRequest.current !== requestId) {
+        return;
+      }
+      if (reason === 'cancelled') {
+        return;
+      }
       const frameOnly = failureScope !== 'static';
       setGpuFailure({ configJson, frames: frameOnly ? frames : null });
-      if (!frameOnly) recordGpuConfigFailure(configJson, climbOverlayGpuApiVersion);
-      else if (reason === 'presentation-timeout') recordGpuPresentationTimeout(configJson);
+      if (!frameOnly) {
+        recordGpuConfigFailure(configJson, climbOverlayGpuApiVersion);
+      } else if (reason === 'presentation-timeout') {
+        recordGpuPresentationTimeout(configJson);
+      }
     },
     [frames],
   );
@@ -468,7 +481,9 @@ const BoardImageNative = React.memo(function BoardImageNative({
 
   const hasGpuTransition = gpuTransition !== undefined;
   useEffect(() => {
-    if (!hasGpuTransition) return;
+    if (!hasGpuTransition) {
+      return;
+    }
     onGpuTransitionStateChange?.(
       !gpuSurface || gpuStatus === 'unavailable'
         ? 'unavailable'
@@ -506,7 +521,9 @@ const BoardImageNative = React.memo(function BoardImageNative({
   // keep one timer running; a new climb, a GPU frame, a cached PNG, the app
   // leaving the foreground or an unmount cancels it.
   useEffect(() => {
-    if (!gpuHedgeArmed) return;
+    if (!gpuHedgeArmed) {
+      return;
+    }
     const timer = setTimeout(() => setGpuHedgeCacheKey(overlayCacheKey), GPU_PNG_HEDGE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [gpuHedgeArmed, overlayCacheKey]);
@@ -516,7 +533,9 @@ const BoardImageNative = React.memo(function BoardImageNative({
       firstHoldsWaitRef.current = null;
       return;
     }
-    if (firstHoldsWaitRef.current?.cacheKey === firstHoldsWaitKey) return;
+    if (firstHoldsWaitRef.current?.cacheKey === firstHoldsWaitKey) {
+      return;
+    }
     // A new wait (another climb, or this one again after the GPU drawable was
     // released) earns its own grace period.
     setGpuHedgeCacheKey((hedgedKey) => (hedgedKey === null ? hedgedKey : null));
@@ -618,7 +637,9 @@ const BoardImageNative = React.memo(function BoardImageNative({
       // stack reports that frame a commit or two later (its reveal settles in a
       // passive effect). The bridge's last word stands until then, so the board
       // never blips to "loading" in between.
-      if (!ready && gpuDisplayedRef.current) return;
+      if (!ready && gpuDisplayedRef.current) {
+        return;
+      }
       pngBridgeReadyForRef.current = ready ? currentArtIdentity : null;
       publishArtReadiness();
     },
@@ -628,10 +649,14 @@ const BoardImageNative = React.memo(function BoardImageNative({
     (ready: boolean) => {
       liveArtReadyRef.current = ready;
       // A live board that is ready has taken over from any bridge.
-      if (ready) pngBridgeReadyForRef.current = null;
+      if (ready) {
+        pngBridgeReadyForRef.current = null;
+      }
       if (liveOverlay && ready) {
         setGpuPaintedConfig(gpuConfigJson);
-        if (bridging) setDisplayedArtIdentity(currentArtIdentity);
+        if (bridging) {
+          setDisplayedArtIdentity(currentArtIdentity);
+        }
       }
       publishArtReadiness();
     },
@@ -646,11 +671,15 @@ const BoardImageNative = React.memo(function BoardImageNative({
   } | null>(null);
   useEffect(() => {
     const pending = pendingVisibleArtRef.current;
-    if (bridging || !pending || pending.identity !== currentArtIdentity) return;
+    if (bridging || !pending || pending.identity !== currentArtIdentity) {
+      return;
+    }
     // onDisplay beneath an opacity-zero bridge means the replacement is ready,
     // not yet visible. Report after the visibility commit reaches a frame.
     const frame = requestAnimationFrame(() => {
-      if (liveArtRef.current.identity !== pending.identity || liveArtRef.current.bridging) return;
+      if (liveArtRef.current.identity !== pending.identity || liveArtRef.current.bridging) {
+        return;
+      }
       pendingVisibleArtRef.current = null;
       liveArtRef.current.onReadyArtDisplayed?.(pending.art);
     });
@@ -757,13 +786,21 @@ const BoardImageNative = React.memo(function BoardImageNative({
           // The bare wall is only ready with its veil: never on the photo alone.
           overlayRequired={liveOverlay !== undefined || bareWall || (!!frames && !overlayUnavailable)}
           onArtDisplayed={(loadKey) => {
-            if (liveOverlay || !overlayUri || loadKey !== overlayLoadKey) return;
+            if (liveOverlay || !overlayUri || loadKey !== overlayLoadKey) {
+              return;
+            }
             // A GPU board whose config is still loading shows its PNG here.
             reportFirstHolds('png');
             const displayedArt = { ...artworkIdentity, overlayUri, overlayLoadKey: loadKey };
-            if (bridging) pendingVisibleArtRef.current = { identity: currentArtIdentity, art: displayedArt };
-            if (openingArt) setDisplayedArtIdentity(currentArtIdentity);
-            if (!bridging) onReadyArtDisplayed?.(displayedArt);
+            if (bridging) {
+              pendingVisibleArtRef.current = { identity: currentArtIdentity, art: displayedArt };
+            }
+            if (openingArt) {
+              setDisplayedArtIdentity(currentArtIdentity);
+            }
+            if (!bridging) {
+              onReadyArtDisplayed?.(displayedArt);
+            }
           }}
           backgroundPaths={backgroundPaths}
           baseColor={backgroundBaseColor}

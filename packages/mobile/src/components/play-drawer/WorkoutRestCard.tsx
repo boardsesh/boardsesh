@@ -79,7 +79,9 @@ export const WorkoutRestCard = memo(WorkoutRestCardImpl);
  */
 function RestCardUntilRestRunsOut(props: WorkoutRestCardProps) {
   const { phase } = useRestTimerDisplay();
-  if (phase === 'exceeded') return null;
+  if (phase === 'exceeded') {
+    return null;
+  }
   return <RestCardBody {...props} />;
 }
 
@@ -168,7 +170,9 @@ function RestCardSummary({ heading, caption }: { heading: RestCardLine; caption:
   const { systemColors } = useTheme();
   const display = useRestTimerDisplay();
   const spokenParts = [heading.spoken, restTimerClockAccessibilityLabel(display, t)];
-  if (caption) spokenParts.push(caption.spoken);
+  if (caption) {
+    spokenParts.push(caption.spoken);
+  }
   return (
     <View
       accessible
@@ -257,7 +261,9 @@ export function restCardCaptionText(
     case 'nextClimb': {
       const name = caption.item.climb.name;
       const grade = gradeOf(caption);
-      if (!grade) return sameLine(t('mobile.workoutRunner.restCardNextClimbName', { name }));
+      if (!grade) {
+        return sameLine(t('mobile.workoutRunner.restCardNextClimbName', { name }));
+      }
       return {
         text: t('mobile.workoutRunner.restCardNextClimb', { name, grade }),
         spoken: t('mobile.workoutRunner.restCardNextClimbAccessibilityLabel', { name, grade }),
@@ -271,7 +277,9 @@ export function restCardCaptionText(
       );
     case 'movedByHolder':
       // The crew's own lines, so the card and the rest timer sheet agree.
-      if (role === 'unheld') return sameLine(t('mobile.restTimer.crew.autoAdvanceUnheld'));
+      if (role === 'unheld') {
+        return sameLine(t('mobile.restTimer.crew.autoAdvanceUnheld'));
+      }
       return sameLine(
         pacerDisplayName
           ? t('mobile.restTimer.crew.autoAdvanceByName', { name: pacerDisplayName })

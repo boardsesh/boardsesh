@@ -15,9 +15,13 @@ export async function readSprayLedRouteDenial(wallUuid: string, key: string): Pr
   try {
     return await serializeSprayWallLedCacheWrite(wallUuid, async () => {
       const stored = await getPreference<unknown>(key, { strictParsing: true });
-      if (stored !== null) knownDenials.add(key);
+      if (stored !== null) {
+        knownDenials.add(key);
+      }
       // Retry a failed write before a restart can lose this process's evidence.
-      if (stored === null && knownDenials.has(key)) await setPreference(key, true);
+      if (stored === null && knownDenials.has(key)) {
+        await setPreference(key, true);
+      }
       return knownDenials.has(key);
     });
   } catch {

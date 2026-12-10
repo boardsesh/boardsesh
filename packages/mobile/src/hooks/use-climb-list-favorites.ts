@@ -12,7 +12,9 @@ import { getCredentialGeneration } from '../lib/privacy/privacy-cache';
 
 async function pendingFavoriteOverrides(climbUuids: readonly string[], userId: string | undefined) {
   const db = getDatabaseHandle();
-  if (!db || !userId) return new Map<string, boolean>();
+  if (!db || !userId) {
+    return new Map<string, boolean>();
+  }
   try {
     return await getPendingFavoriteOverridesLocal(db, climbUuids, userId);
   } catch {
@@ -67,7 +69,9 @@ export function useClimbListFavorites({ boardName, angle, climbUuids }: UseClimb
   // store owns the "which context is this data for" check, so it still fires
   // for a board or angle change that happened while the list was unmounted.
   useEffect(() => {
-    if (!favoritesStore.applyContext(contextKey)) return;
+    if (!favoritesStore.applyContext(contextKey)) {
+      return;
+    }
     fetchedRef.current = new Set();
   }, [contextKey]);
 
@@ -78,9 +82,13 @@ export function useClimbListFavorites({ boardName, angle, climbUuids }: UseClimb
   useEffect(() => {
     // Waiting out the id read costs nothing and saves a wasted round trip: the
     // key changes the moment it resolves, which would reset and refetch anyway.
-    if (!isAuthenticated || isUserIdLoading || !boardName || climbUuids.length === 0) return;
+    if (!isAuthenticated || isUserIdLoading || !boardName || climbUuids.length === 0) {
+      return;
+    }
     const toFetch = climbUuids.filter((uuid) => !fetchedRef.current.has(uuid));
-    if (toFetch.length === 0) return;
+    if (toFetch.length === 0) {
+      return;
+    }
 
     let cancelled = false;
     // Capture the set itself, not `fetchedRef.current`: a context change swaps
@@ -92,12 +100,16 @@ export function useClimbListFavorites({ boardName, angle, climbUuids }: UseClimb
     // Puts back every uuid whose chunk never merged, so a later run retries it.
     // Leaving them marked would wedge those climbs' hearts for the session.
     const releaseUnmerged = () => {
-      for (const uuid of toFetch.slice(mergedCount)) fetchedForContext.delete(uuid);
+      for (const uuid of toFetch.slice(mergedCount)) {
+        fetchedForContext.delete(uuid);
+      }
     };
     const handle = scheduleIdleTask(async () => {
       // Mark up-front so an overlapping effect run doesn't double-request the
       // same uuids while this batch is in flight.
-      for (const uuid of toFetch) fetchedForContext.add(uuid);
+      for (const uuid of toFetch) {
+        fetchedForContext.add(uuid);
+      }
       try {
         for (let offset = 0; offset < toFetch.length; offset += CHUNK_SIZE) {
           const chunk = toFetch.slice(offset, offset + CHUNK_SIZE);
@@ -107,17 +119,24 @@ export function useClimbListFavorites({ boardName, angle, climbUuids }: UseClimb
           // Capture BEFORE the network request: the drainer can acknowledge and
           // remove an outbox row while that request still holds pre-write truth.
           const overrides = await pendingFavoriteOverrides(chunk, userId);
-          if (cancelled || getCredentialGeneration() !== credentialGeneration) return;
+          if (cancelled || getCredentialGeneration() !== credentialGeneration) {
+            return;
+          }
           const response = await offlineAwareRequest<FavoritesQueryResponse>(GET_FAVORITES, {
             boardName,
             climbUuids: chunk,
             angle,
           });
-          if (cancelled || getCredentialGeneration() !== credentialGeneration) return;
+          if (cancelled || getCredentialGeneration() !== credentialGeneration) {
+            return;
+          }
           const favoriteUuids = new Set(response.favorites);
           for (const [climbUuid, favorited] of overrides) {
-            if (favorited) favoriteUuids.add(climbUuid);
-            else favoriteUuids.delete(climbUuid);
+            if (favorited) {
+              favoriteUuids.add(climbUuid);
+            } else {
+              favoriteUuids.delete(climbUuid);
+            }
           }
           // The query returns only the favourited subset; `mergeFavorites`
           // clears the rest of the chunk so an unfavourite made elsewhere

@@ -157,7 +157,9 @@ function StoryShareButton({ playlist, iconColor }: { playlist: Playlist; iconCol
         confirmLabel: t('share.makePublic.confirm'),
         cancelLabel: t('share.makePublic.cancel'),
       });
-      if (!yes) return;
+      if (!yes) {
+        return;
+      }
     }
     const message = playlistShareMessage(t, playlist, {
       gradeFormat: 'v-grade',

@@ -36,7 +36,9 @@ vi.mock('expo-image-manipulator', () => ({
         resize: (size: unknown) => (call.ops.push(['resize', size]), context),
         renderAsync: async () => {
           const rendered = manipulator.renders.get(source) ?? { width: 0, height: 0 };
-          if (rendered instanceof Error) throw rendered;
+          if (rendered instanceof Error) {
+            throw rendered;
+          }
           return {
             width: rendered.width,
             height: rendered.height,

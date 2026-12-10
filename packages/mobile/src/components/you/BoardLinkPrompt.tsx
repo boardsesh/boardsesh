@@ -35,10 +35,14 @@ function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPrompt
 
   const [dismissed, setDismissed] = useState<boolean | undefined>(undefined);
   useEffect(() => {
-    if (!eligible) return;
+    if (!eligible) {
+      return;
+    }
     let cancelled = false;
     void hasSeenTip(ONBOARDING_LINK_EMPTY_DISMISSED_KEY).then((seen) => {
-      if (!cancelled) setDismissed(seen);
+      if (!cancelled) {
+        setDismissed(seen);
+      }
     });
     return () => {
       cancelled = true;
@@ -61,12 +65,16 @@ function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPrompt
   const unlinked = hasNoLinkedBoardAccount(credentials);
   // `undefined` on either read means "not known yet". Rendering optimistically
   // would flash a card at a climber who linked months ago.
-  if (!eligible || dismissed !== false || unlinked !== true) return null;
+  if (!eligible || dismissed !== false || unlinked !== true) {
+    return null;
+  }
 
   const boardType = activeBoard?.boardType;
   const isMoonBoard = boardType === 'moonboard';
   const linkable = isLinkableBoard(boardType);
-  if (boardType && !isMoonBoard && !linkable) return null;
+  if (boardType && !isMoonBoard && !linkable) {
+    return null;
+  }
   const boardName = linkable ? boardTypeLabel(boardType) : '';
 
   // Static `t()` literals only — the linter hard-fails on `t(variable)` and the

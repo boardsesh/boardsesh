@@ -145,7 +145,9 @@ export const PolygonTapOverlay = React.memo(function PolygonTapOverlay({
     /** Points the loupe at the placing finger. Never for a stylus. */
     const followWithLoupe = (screenX: number, screenY: number) => {
       'worklet';
-      if (!loupeFingerSV.value) return;
+      if (!loupeFingerSV.value) {
+        return;
+      }
       trackLoupe(
         loupe,
         touchDownAtSV.value,
@@ -177,7 +179,9 @@ export const PolygonTapOverlay = React.memo(function PolygonTapOverlay({
 
       const current = verticesSV.value;
       const count = current.length / 2;
-      if (count === 0 && Date.now() - lastCloseAtSV.value < AFTER_CLOSE_QUIET_MS) return;
+      if (count === 0 && Date.now() - lastCloseAtSV.value < AFTER_CLOSE_QUIET_MS) {
+        return;
+      }
       if (count >= 3) {
         // Screen points → board px at the live zoom, capped by the outline's
         // own size so a small hold's next corner is not read as closing it.
@@ -250,29 +254,40 @@ export const PolygonTapOverlay = React.memo(function PolygonTapOverlay({
       })
       .onTouchesMove((event) => {
         'worklet';
-        if (ownerPointerIdSV.value === -1) return;
+        if (ownerPointerIdSV.value === -1) {
+          return;
+        }
         const pointer = event.changedTouches.find((touch) => touch.id === ownerPointerIdSV.value);
-        if (pointer) followWithLoupe(pointer.x, pointer.y);
+        if (pointer) {
+          followWithLoupe(pointer.x, pointer.y);
+        }
       })
       .onTouchesUp((event, manager) => {
         'worklet';
-        if (ownerPointerIdSV.value === -1) return;
+        if (ownerPointerIdSV.value === -1) {
+          return;
+        }
         // changedTouches names the lifted pointer even when iOS's allTouches
         // snapshot still holds it.
         const pointer = event.changedTouches.find((touch) => touch.id === ownerPointerIdSV.value);
-        if (!pointer) return;
+        if (!pointer) {
+          return;
+        }
         release();
         placeCorner(pointer.x, pointer.y);
         manager.end();
       })
       .onTouchesCancelled((event, manager) => {
         'worklet';
-        if (ownerPointerIdSV.value === -1) return;
+        if (ownerPointerIdSV.value === -1) {
+          return;
+        }
         if (
           event.changedTouches.length > 0 &&
           !event.changedTouches.some((touch) => touch.id === ownerPointerIdSV.value)
-        )
+        ) {
           return;
+        }
         release();
         manager.fail();
       })

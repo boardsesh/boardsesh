@@ -36,7 +36,9 @@ function findRow(input: SprayDetailsModelInput, key: string): MoreRow {
   const row = buildSprayDetailsModel(input)
     .sections.flatMap((section) => section.rows)
     .find((candidate) => candidate.key === key);
-  if (!row) throw new Error(`no row ${key}`);
+  if (!row) {
+    throw new Error(`no row ${key}`);
+  }
   return row;
 }
 
@@ -63,7 +65,9 @@ describe('buildSprayDetailsModel', () => {
   it('shows the name as a row that opens the rename sheet', () => {
     const onRename = vi.fn();
     const row = findRow(makeInput({ onRename }), 'name');
-    if (row.kind !== 'value') throw new Error('name is not a value row');
+    if (row.kind !== 'value') {
+      throw new Error('name is not a value row');
+    }
     expect(row.value).toBe('Garage wall');
     expect(row.label).toBe('sprayWizard.details.name');
     expect(row.accessibilityHint).toBe('sprayWizard.details.renameHint');
@@ -73,7 +77,9 @@ describe('buildSprayDetailsModel', () => {
 
   it('falls back to the default name while the name is blank', () => {
     const row = findRow(makeInput({ name: '   ' }), 'name');
-    if (row.kind !== 'value') throw new Error('name is not a value row');
+    if (row.kind !== 'value') {
+      throw new Error('name is not a value row');
+    }
     expect(row.value).toBe("Marco's Spray wall");
   });
 
@@ -90,7 +96,9 @@ describe('buildSprayDetailsModel', () => {
   it('offers the three visibilities in one control, wired to the stable handler it is given', () => {
     const onVisibilitySelect = vi.fn();
     const row = findRow(makeInput({ onVisibilitySelect }), 'visibility');
-    if (row.kind !== 'segmented') throw new Error('visibility is not segmented');
+    if (row.kind !== 'segmented') {
+      throw new Error('visibility is not segmented');
+    }
     expect(row.options.map((option) => option.key)).toEqual(['private', 'unlisted', 'public']);
     expect(row.selectedKey).toBe('private');
     // The same function, not a fresh closure per build: the form rebuilds on every drag frame.
@@ -101,7 +109,9 @@ describe('buildSprayDetailsModel', () => {
     const onAngleChange = vi.fn();
     const onAngleCommit = vi.fn();
     const row = findRow(makeInput({ onAngleChange, onAngleCommit }), 'angle');
-    if (row.kind !== 'slider') throw new Error('angle is not a slider');
+    if (row.kind !== 'slider') {
+      throw new Error('angle is not a slider');
+    }
     expect({ min: row.min, max: row.max, step: row.step, value: row.value }).toEqual({
       min: 0,
       max: 70,
@@ -121,13 +131,17 @@ describe('buildSprayDetailsModel', () => {
   it('shows the gym, or that the wall is not at one, and ends on the wall cap', () => {
     const onOpenGym = vi.fn();
     const none = findRow(makeInput({ onOpenGym }), 'gym');
-    if (none.kind !== 'nav') throw new Error('gym is not a nav row');
+    if (none.kind !== 'nav') {
+      throw new Error('gym is not a nav row');
+    }
     expect(none.value).toBe('mobile.create.gymNone');
     none.onPress();
     expect(onOpenGym).toHaveBeenCalledOnce();
 
     const linked = findRow(makeInput({ gymName: 'The Arch' }), 'gym');
-    if (linked.kind !== 'nav') throw new Error('gym is not a nav row');
+    if (linked.kind !== 'nav') {
+      throw new Error('gym is not a nav row');
+    }
     expect(linked.value).toBe('The Arch');
 
     const sections = buildSprayDetailsModel(makeInput()).sections;

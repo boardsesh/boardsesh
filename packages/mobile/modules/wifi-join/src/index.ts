@@ -83,8 +83,12 @@ const nativeModule = requireOptionalNativeModule<WifiJoinNativeModule>('WifiJoin
 
 function invalidOptions({ ssid, passphrase, hostIp }: WifiJoinOptions): WifiJoinErrorCode | null {
   const ssidBytes = new TextEncoder().encode(ssid).length;
-  if (ssidBytes === 0 || ssidBytes > 32 || !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostIp)) return 'failed';
-  if (passphrase && (passphrase.length < 8 || passphrase.length > 63)) return 'wrong-password';
+  if (ssidBytes === 0 || ssidBytes > 32 || !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostIp)) {
+    return 'failed';
+  }
+  if (passphrase && (passphrase.length < 8 || passphrase.length > 63)) {
+    return 'wrong-password';
+  }
   return null;
 }
 
@@ -95,13 +99,19 @@ function invalidOptions({ ssid, passphrase, hostIp }: WifiJoinOptions): WifiJoin
  * `release()`: a binding left behind cuts the app off from the internet.
  */
 export async function join(options: WifiJoinOptions): Promise<WifiJoinResult> {
-  if (!nativeModule) return { joined: false, error: 'unsupported' };
+  if (!nativeModule) {
+    return { joined: false, error: 'unsupported' };
+  }
   const invalid = invalidOptions(options);
-  if (invalid) return { joined: false, error: invalid };
+  if (invalid) {
+    return { joined: false, error: invalid };
+  }
   const timeoutMs = Math.round(Math.min(MAX_TIMEOUT_MS, Math.max(MIN_TIMEOUT_MS, options.timeoutMs)));
   try {
     const result = await nativeModule.join(options.ssid, options.passphrase || null, timeoutMs, options.hostIp);
-    if (result.joined) return { joined: true };
+    if (result.joined) {
+      return { joined: true };
+    }
     const error = ERROR_CODES.find((code) => code === result.error) ?? 'failed';
     return { joined: false, error };
   } catch {
@@ -111,7 +121,9 @@ export async function join(options: WifiJoinOptions): Promise<WifiJoinResult> {
 
 /** Leaves the hotspot and restores normal routing. Safe to call any number of times. */
 export async function release(): Promise<void> {
-  if (!nativeModule) return;
+  if (!nativeModule) {
+    return;
+  }
   try {
     await nativeModule.release();
   } catch {
@@ -121,7 +133,9 @@ export async function release(): Promise<void> {
 
 /** True while the joined hotspot is up and this app's requests go to it. */
 export function isJoined(): boolean {
-  if (!nativeModule) return false;
+  if (!nativeModule) {
+    return false;
+  }
   try {
     return nativeModule.isJoined();
   } catch {
@@ -140,23 +154,30 @@ export function hasPinnedTransport(): boolean {
 }
 
 function settle(response: NativeResponse): HotspotResponse {
-  if (typeof response.status === 'number' && typeof response.body === 'string')
+  if (typeof response.status === 'number' && typeof response.body === 'string') {
     return { status: response.status, body: response.body };
+  }
   return { error: response.error === 'timeout' || response.error === 'cancelled' ? response.error : 'unavailable' };
 }
 async function pinned(
   signal: AbortSignal | undefined,
   run: (id: string) => Promise<NativeResponse> | undefined,
 ): Promise<HotspotResponse> {
-  if (signal?.aborted) return { error: 'cancelled' };
-  if (!hasPinnedTransport()) return { error: 'unavailable' };
+  if (signal?.aborted) {
+    return { error: 'cancelled' };
+  }
+  if (!hasPinnedTransport()) {
+    return { error: 'unavailable' };
+  }
   let id: string | null | undefined;
   try {
     id = nativeModule?.reserveRequest?.();
   } catch {
     return { error: 'unavailable' };
   }
-  if (!id) return { error: 'unavailable' };
+  if (!id) {
+    return { error: 'unavailable' };
+  }
   const requestId = id;
   const cancel = () => {
     try {
@@ -167,7 +188,9 @@ async function pinned(
   };
   signal?.addEventListener('abort', cancel, { once: true });
   try {
-    if (signal?.aborted) return { error: 'cancelled' };
+    if (signal?.aborted) {
+      return { error: 'cancelled' };
+    }
     const pending = run(requestId);
     const result = pending ? settle(await pending) : { error: 'unavailable' as const };
     return signal?.aborted ? { error: 'cancelled' } : result;
@@ -200,7 +223,9 @@ export async function hotspotUpload({
   try {
     subscription = onProgress
       ? nativeModule?.addListener?.('onUploadProgress', ({ id, fraction }) => {
-          if (id === ownId) onProgress(fraction);
+          if (id === ownId) {
+            onProgress(fraction);
+          }
         })
       : undefined;
     return await pinned(signal, (id) => {

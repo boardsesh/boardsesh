@@ -27,13 +27,19 @@ let lastRegisteredState: OfflineEngineState | undefined;
 
 function register(state: OfflineEngineState, client?: Pick<PostHog, 'register'> | null): void {
   const target = client ?? getPostHogClient();
-  if (!target) return;
+  if (!target) {
+    return;
+  }
   try {
     void Promise.resolve(target.register({ [OFFLINE_ENGINE_STATE_SUPER_PROPERTY]: state })).catch((error: unknown) => {
-      if (__DEV__) console.warn('[analytics] failed to register the offline engine state', error);
+      if (__DEV__) {
+        console.warn('[analytics] failed to register the offline engine state', error);
+      }
     });
   } catch (error) {
-    if (__DEV__) console.warn('[analytics] failed to register the offline engine state', error);
+    if (__DEV__) {
+      console.warn('[analytics] failed to register the offline engine state', error);
+    }
   }
 }
 
@@ -55,7 +61,9 @@ export function registerOfflineEngineState(state: OfflineEngineState): void {
  * and the effect's own registration is still coming.
  */
 export function reregisterOfflineEngineState(client?: Pick<PostHog, 'register'> | null): void {
-  if (lastRegisteredState === undefined) return;
+  if (lastRegisteredState === undefined) {
+    return;
+  }
   register(lastRegisteredState, client);
 }
 

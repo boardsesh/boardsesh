@@ -30,19 +30,31 @@ import { workoutFeatured } from './workout/workout-summary-format';
 type TFunc = (key: string, opts?: Record<string, unknown>) => string;
 
 function formatDuration(minutes: number | null | undefined, t: TFunc): string {
-  if (!minutes || minutes <= 0) return '';
-  if (minutes < 60) return t('summary.minutes', { count: minutes });
+  if (!minutes || minutes <= 0) {
+    return '';
+  }
+  if (minutes < 60) {
+    return t('summary.minutes', { count: minutes });
+  }
   const hours = Math.floor(minutes / 60);
   const remainingMins = minutes % 60;
-  if (remainingMins === 0) return t('summary.hours', { count: hours });
+  if (remainingMins === 0) {
+    return t('summary.hours', { count: hours });
+  }
   return t('summary.hoursAndMinutes', { hours, mins: remainingMins });
 }
 
 /** Count-based celebratory headline. Deterministic, no historical lookup. */
 function heroHeadline(isParty: boolean, totalSends: number, t: TFunc): string {
-  if (isParty) return t('summary.heroCrewSession');
-  if (totalSends === 0) return t('summary.heroLoggedWork');
-  if (totalSends >= 5) return t('summary.heroCrushedIt');
+  if (isParty) {
+    return t('summary.heroCrewSession');
+  }
+  if (totalSends === 0) {
+    return t('summary.heroLoggedWork');
+  }
+  if (totalSends >= 5) {
+    return t('summary.heroCrushedIt');
+  }
   return t('summary.heroNiceSession');
 }
 
@@ -109,7 +121,9 @@ export function SessionSummaryView({
   // documents), pad the scroll content by it, and scroll the editor into view
   // on focus.
   useEffect(() => {
-    if (Platform.OS !== 'android') return undefined;
+    if (Platform.OS !== 'android') {
+      return undefined;
+    }
     const onShow = Keyboard.addListener('keyboardDidShow', (event) => {
       setKeyboardHeight(event.endCoordinates?.height ?? 0);
       // Scroll after the padding from the state update has been laid out.
@@ -171,7 +185,9 @@ export function SessionSummaryView({
     tilesTranslate.value = withDelay(
       timing.fast,
       withSpring(0, springs.gentle, (finished) => {
-        if (finished && onPresented) runOnJS(onPresented)();
+        if (finished && onPresented) {
+          runOnJS(onPresented)();
+        }
       }),
     );
   }, [heroOpacity, heroScale, tilesOpacity, tilesTranslate, onPresented]);

@@ -117,7 +117,9 @@ export function ClimbCapsule({ height = TOOLBAR_CAPSULE_HEIGHT, endAction, endAc
     };
   }, [currentClimb, resolveGrade, targetBoard?.boardName]);
 
-  if (!currentClimb) return null;
+  if (!currentClimb) {
+    return null;
+  }
 
   const capsuleRadius = height / 2;
   // Reserve room on the right so the name/grade never slide under the inline tick.

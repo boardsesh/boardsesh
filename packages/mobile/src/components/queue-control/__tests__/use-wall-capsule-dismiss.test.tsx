@@ -37,8 +37,11 @@ vi.mock('react-native-reanimated', async () => {
     runOnJS:
       (callback: (...args: unknown[]) => unknown) =>
       (...args: unknown[]) => {
-        if (native.queueJs) native.jsCallbacks.push(() => callback(...args));
-        else callback(...args);
+        if (native.queueJs) {
+          native.jsCallbacks.push(() => callback(...args));
+        } else {
+          callback(...args);
+        }
       },
     withSpring: (to: number) => to,
     withTiming: (to: number, _config: unknown, done: (finished: boolean) => void) => {
@@ -61,7 +64,9 @@ function setup(overrides: Partial<WallCapsuleDismissOptions> = {}) {
   return { hook, initial, onDismiss };
 }
 function pan() {
-  if (!native.config) throw new Error('No capsule pan');
+  if (!native.config) {
+    throw new Error('No capsule pan');
+  }
   return native.config;
 }
 function drag(translationX: number, velocityX = 0, canceled = false) {
@@ -82,7 +87,9 @@ function translation() {
 }
 function flushJs() {
   act(() => {
-    while (native.jsCallbacks.length > 0) native.jsCallbacks.shift()?.();
+    while (native.jsCallbacks.length > 0) {
+      native.jsCallbacks.shift()?.();
+    }
   });
 }
 

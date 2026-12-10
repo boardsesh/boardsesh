@@ -22,7 +22,9 @@ export function useDeleteDraftClimb() {
     mutationFn: async (variables: DeleteDraftClimbMutationVariables) => {
       const authGeneration = captureAuthCredentialGeneration();
       await assertClimbDeleteReady(variables);
-      if (!isAuthCredentialGenerationCurrent(authGeneration)) throw new Error('Account changed before deleting climb');
+      if (!isAuthCredentialGenerationCurrent(authGeneration)) {
+        throw new Error('Account changed before deleting climb');
+      }
       const response = await getHttpClient().request<DeleteDraftClimbMutationResponse>(
         DELETE_DRAFT_CLIMB_MUTATION,
         variables,

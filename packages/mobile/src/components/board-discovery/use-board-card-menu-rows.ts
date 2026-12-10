@@ -42,7 +42,9 @@ export function useBoardCardMenuRows(item: DiscoveryBoardItem, menu: BoardCardMe
   const labels = menu?.labels;
   const onMenuAction = menu?.onAction;
   const rows = useMemo<readonly BoardCardMenuRow[]>(() => {
-    if (capabilities === undefined || labels === undefined) return NO_ROWS;
+    if (capabilities === undefined || labels === undefined) {
+      return NO_ROWS;
+    }
     const entries = boardCardMenuEntries(
       {
         isPinned,
@@ -58,7 +60,9 @@ export function useBoardCardMenuRows(item: DiscoveryBoardItem, menu: BoardCardMe
       },
       capabilities,
     );
-    if (entries.length === 0) return NO_ROWS;
+    if (entries.length === 0) {
+      return NO_ROWS;
+    }
     return entries.map((entry) => ({
       ...entry,
       label: boardCardMenuLabel(entry.action, labels, isSprayWall, gymName),
@@ -92,7 +96,9 @@ export function useBoardCardMenuRows(item: DiscoveryBoardItem, menu: BoardCardMe
   const runMenuRow = useCallback(
     (index: number, via: BoardCardMenuVia) => {
       const row = rows[index];
-      if (row !== undefined && !row.disabled) onMenuAction?.(item, row.action, via);
+      if (row !== undefined && !row.disabled) {
+        onMenuAction?.(item, row.action, via);
+      }
     },
     [rows, onMenuAction, item],
   );

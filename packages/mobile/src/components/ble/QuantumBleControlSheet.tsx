@@ -57,13 +57,21 @@ function assertNever(colorKey: never): never {
 }
 
 function targetErrorLabel(reason: QuantumClimbLightTargetError | null, t: TFunction<'common'>): string {
-  if (reason === 'missing-route') return t('lightControl.quantum.routeMissing');
+  if (reason === 'missing-route') {
+    return t('lightControl.quantum.routeMissing');
+  }
   if (reason === 'missing-geometry' || reason === 'missing-led-position') {
     return t('lightControl.quantum.geometryMissing');
   }
-  if (reason === 'multi-frame-unsupported') return t('lightControl.quantum.multiFrameUnsupported');
-  if (reason === 'invalid-frames') return t('lightControl.quantum.invalidFrames');
-  if (reason === 'too-many-diodes') return t('lightControl.quantum.tooManyHolds');
+  if (reason === 'multi-frame-unsupported') {
+    return t('lightControl.quantum.multiFrameUnsupported');
+  }
+  if (reason === 'invalid-frames') {
+    return t('lightControl.quantum.invalidFrames');
+  }
+  if (reason === 'too-many-diodes') {
+    return t('lightControl.quantum.tooManyHolds');
+  }
   return t('lightControl.quantum.noClimb');
 }
 
@@ -80,8 +88,12 @@ function actionLabel(
     case 'active':
       return t('lightControl.quantum.active');
     case 'unavailable':
-      if (action.reason === 'color-in-use') return t('lightControl.quantum.foreign');
-      if (action.reason === 'board-full') return t('lightControl.quantum.boardFull');
+      if (action.reason === 'color-in-use') {
+        return t('lightControl.quantum.foreign');
+      }
+      if (action.reason === 'board-full') {
+        return t('lightControl.quantum.boardFull');
+      }
       return targetErrorLabel(targetError, t);
   }
 }

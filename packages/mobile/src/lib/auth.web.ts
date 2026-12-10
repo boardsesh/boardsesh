@@ -50,7 +50,9 @@ const AUTH_COOKIE_LOCK_WAIT_TIMEOUT_MS = 15_000;
 // hardcoded '/app' that is a 404 on app.boardsesh.com.
 function appCallbackUrl(): string {
   const exportBasePath = process.env.EXPO_BASE_URL || '/';
-  if (typeof window === 'undefined') return exportBasePath;
+  if (typeof window === 'undefined') {
+    return exportBasePath;
+  }
   return new URL(exportBasePath, window.location.origin).toString();
 }
 
@@ -91,7 +93,9 @@ async function fetchJsonObject(
     return { ok: false, responseReceived: false, failure: { success: false, status: null, error: 'network' } };
   }
 
-  if (onResponse) await onResponse(response);
+  if (onResponse) {
+    await onResponse(response);
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -114,7 +118,9 @@ async function getCsrfToken(): Promise<CsrfResult> {
     headers: { Accept: 'application/json' },
     signal: createTimeoutSignal(15_000),
   });
-  if (!outcome.ok) return outcome.failure;
+  if (!outcome.ok) {
+    return outcome.failure;
+  }
 
   const { response, body } = outcome;
   if (!response.ok || typeof body.csrfToken !== 'string' || !body.csrfToken) {
@@ -141,7 +147,9 @@ function callbackFailure(callbackUrl: unknown, responseStatus: number): AuthFail
     return { success: false, status: responseStatus, error: 'invalid_response' };
   }
   const errorCode = parsedCallbackUrl.searchParams.get('error');
-  if (!errorCode) return null;
+  if (!errorCode) {
+    return null;
+  }
   if (errorCode === 'EmailNotVerified') {
     return { success: false, status: 403, error: 'email_not_verified' };
   }
@@ -155,7 +163,9 @@ type CredentialsCallbackAttempt = {
 
 async function replaceCredentialsCookie(email: string, password: string): Promise<CredentialsCallbackAttempt> {
   const csrf = await getCsrfToken();
-  if (!csrf.success) return { result: csrf, responseReceived: false };
+  if (!csrf.success) {
+    return { result: csrf, responseReceived: false };
+  }
 
   const outcome = await fetchJsonObject(
     webApiUrl('/api/auth/callback/credentials'),
@@ -181,11 +191,15 @@ async function replaceCredentialsCookie(email: string, password: string): Promis
     // or malformed body cannot leave its JWE usable under another login.
     () => clearTokens(),
   );
-  if (!outcome.ok) return { result: outcome.failure, responseReceived: outcome.responseReceived };
+  if (!outcome.ok) {
+    return { result: outcome.failure, responseReceived: outcome.responseReceived };
+  }
 
   const { response, body: responseBody } = outcome;
   const failure = callbackFailure(responseBody.url, response.status);
-  if (failure) return { result: failure, responseReceived: true };
+  if (failure) {
+    return { result: failure, responseReceived: true };
+  }
   if (!response.ok) {
     return {
       result: {
@@ -211,18 +225,24 @@ export async function signInWithCredentials(email: string, password: string): Pr
   } catch {
     return { success: false, status: null, error: 'network' };
   }
-  if (!callbackAttempt.responseReceived) return callbackAttempt.result;
+  if (!callbackAttempt.responseReceived) {
+    return callbackAttempt.result;
+  }
 
   const session = await synchronizeWebSession();
   if (session.status === 'authenticated') {
-    if (callbackAttempt.result.success) return { success: true };
+    if (callbackAttempt.result.success) {
+      return { success: true };
+    }
     const identityChanged =
       previousIdentity === null ||
       previousIdentity.userId !== session.userId ||
       previousIdentity.authSessionId !== session.authSessionId;
     return identityChanged ? { success: true } : callbackAttempt.result;
   }
-  if (!callbackAttempt.result.success) return callbackAttempt.result;
+  if (!callbackAttempt.result.success) {
+    return callbackAttempt.result;
+  }
   if (session.status === 'anonymous') {
     return { success: false, status: 401, error: 'invalid_credentials' };
   }
@@ -242,7 +262,9 @@ export async function registerWithCredentials(
     body: JSON.stringify({ email, password, ...(name ? { name } : {}) }),
     signal: createTimeoutSignal(15_000),
   });
-  if (!outcome.ok) return outcome.failure;
+  if (!outcome.ok) {
+    return outcome.failure;
+  }
 
   const { response, body: responseBody } = outcome;
   if (!response.ok) {
@@ -263,7 +285,9 @@ export async function registerWithCredentials(
 
   try {
     const signInResult = await signInWithCredentials(email, password);
-    if (signInResult.success) return { success: true };
+    if (signInResult.success) {
+      return { success: true };
+    }
   } catch {
     // Account creation has already committed. Normalize an unexpected callback
     // parsing/runtime failure to the same sign-in-next outcome as transport
@@ -296,7 +320,9 @@ async function postPasswordEndpoint(path: string, body: Record<string, string>):
     return { success: false, status: null, error: 'network' };
   }
 
-  if (response.ok) return { success: true };
+  if (response.ok) {
+    return { success: true };
+  }
 
   try {
     const responseBody = await readJsonObject(response);
@@ -344,8 +370,12 @@ async function resolveCookieOwnership(departingIdentity: WebAuthIdentity | null)
   }
   // During an outage the session read answers 503. Carry on to the POST: its
   // expected identity still binds the sign-out to the departing login.
-  if (response.status === 503) return departingIdentity === null ? 'changed' : 'owned';
-  if (!response.ok) throw new Error(`Could not verify the browser session to sign out: HTTP ${response.status}`);
+  if (response.status === 503) {
+    return departingIdentity === null ? 'changed' : 'owned';
+  }
+  if (!response.ok) {
+    throw new Error(`Could not verify the browser session to sign out: HTTP ${response.status}`);
+  }
 
   let responseBody: Record<string, unknown>;
   try {
@@ -353,7 +383,9 @@ async function resolveCookieOwnership(departingIdentity: WebAuthIdentity | null)
   } catch (error) {
     throw new Error('Could not verify the browser session to sign out', { cause: error });
   }
-  if (responseBody.user === undefined || responseBody.user === null) return 'anonymous';
+  if (responseBody.user === undefined || responseBody.user === null) {
+    return 'anonymous';
+  }
   if (
     typeof responseBody.user !== 'object' ||
     Array.isArray(responseBody.user) ||
@@ -366,7 +398,9 @@ async function resolveCookieOwnership(departingIdentity: WebAuthIdentity | null)
   if (typeof sessionUser.id !== 'string' || !sessionUser.id) {
     throw new Error('Could not verify the browser session to sign out');
   }
-  if (departingIdentity === null) return 'changed';
+  if (departingIdentity === null) {
+    return 'changed';
+  }
   return sessionUser.id === departingIdentity.userId && responseBody.authSessionId === departingIdentity.authSessionId
     ? 'owned'
     : 'changed';
@@ -377,15 +411,25 @@ async function revokeOwnedNextAuthCookie(
   departingIdentity: WebAuthIdentity | null,
 ): Promise<'performed' | 'changed' | 'superseded'> {
   return withAuthCookieLock(async () => {
-    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) return 'superseded';
+    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) {
+      return 'superseded';
+    }
     const ownership = await resolveCookieOwnership(departingIdentity);
-    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) return 'superseded';
-    if (ownership === 'changed') return 'changed';
+    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) {
+      return 'superseded';
+    }
+    if (ownership === 'changed') {
+      return 'changed';
+    }
     // A peer may already have deleted the shared cookie. That is still a
     // durable signed-out state owned by this generation, so callers must run
     // provider/cache cleanup even though no second sign-out POST is needed.
-    if (ownership === 'anonymous') return 'performed';
-    if (departingIdentity === null) return 'changed';
+    if (ownership === 'anonymous') {
+      return 'performed';
+    }
+    if (departingIdentity === null) {
+      return 'changed';
+    }
 
     // Peers immediately fence requests made with their in-memory JWE. Their
     // provider revalidation queues behind this operation; this lock owner does
@@ -393,8 +437,12 @@ async function revokeOwnedNextAuthCookie(
     broadcastSignOutStarted(departingIdentity);
 
     const csrf = await getCsrfToken();
-    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) return 'superseded';
-    if (!csrf.success) throw new Error(`Could not start sign-out: ${csrf.error}`);
+    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) {
+      return 'superseded';
+    }
+    if (!csrf.success) {
+      throw new Error(`Could not start sign-out: ${csrf.error}`);
+    }
 
     let response: Response;
     try {
@@ -423,7 +471,9 @@ async function revokeOwnedNextAuthCookie(
     } catch (error) {
       throw new Error('Could not reach Boardsesh to sign out', { cause: error });
     }
-    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) return 'superseded';
+    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) {
+      return 'superseded';
+    }
     if (response.status === 409) {
       let conflictBody: Record<string, unknown>;
       try {
@@ -431,11 +481,17 @@ async function revokeOwnedNextAuthCookie(
       } catch {
         throw new Error('Could not sign out: HTTP 409');
       }
-      if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) return 'superseded';
-      if (conflictBody.error === 'signout_identity_changed') return 'changed';
+      if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) {
+        return 'superseded';
+      }
+      if (conflictBody.error === 'signout_identity_changed') {
+        return 'changed';
+      }
       throw new Error('Could not sign out: HTTP 409');
     }
-    if (!response.ok) throw new Error(`Could not sign out: HTTP ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`Could not sign out: HTTP ${response.status}`);
+    }
 
     let responseBody: Record<string, unknown>;
     try {
@@ -443,8 +499,12 @@ async function revokeOwnedNextAuthCookie(
     } catch (error) {
       throw new Error('Could not confirm sign-out', { cause: error });
     }
-    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) return 'superseded';
-    if (typeof responseBody.url !== 'string') throw new Error('Could not confirm sign-out');
+    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) {
+      return 'superseded';
+    }
+    if (typeof responseBody.url !== 'string') {
+      throw new Error('Could not confirm sign-out');
+    }
 
     const parsingBaseUrl = typeof window === 'undefined' ? 'http://localhost/app' : window.location.origin;
     const returnedUrl = new URL(responseBody.url, parsingBaseUrl);
@@ -457,7 +517,9 @@ async function revokeOwnedNextAuthCookie(
 }
 
 export async function signOutForGeneration(signOutGeneration: number): Promise<boolean> {
-  if (!isAuthCredentialGenerationCurrent(signOutGeneration)) return false;
+  if (!isAuthCredentialGenerationCurrent(signOutGeneration)) {
+    return false;
+  }
   const departingIdentity = captureConfirmedWebAuthIdentity();
 
   // Stop exposing the backend JWE before either network phase. The HttpOnly
@@ -466,11 +528,15 @@ export async function signOutForGeneration(signOutGeneration: number): Promise<b
   // the current credential generation.
   const isolatedGeneration = signOutGeneration + 1;
   await isolateTokensForSignOut();
-  if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) return false;
+  if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) {
+    return false;
+  }
 
   try {
     const durableSignOut = await revokeOwnedNextAuthCookie(isolatedGeneration, departingIdentity);
-    if (durableSignOut === 'superseded') return false;
+    if (durableSignOut === 'superseded') {
+      return false;
+    }
     if (durableSignOut === 'changed') {
       // Re-read after releasing the cookie lock. A changed owner belongs to a
       // newer login and does not permit this stale caller to post NextAuth
@@ -480,7 +546,9 @@ export async function signOutForGeneration(signOutGeneration: number): Promise<b
       return false;
     }
   } catch (error) {
-    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) return false;
+    if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) {
+      return false;
+    }
     // A same-login peer may have fenced its JWE on `signout-started`. This
     // non-authoritative hint restores the old session when durable revocation
     // failed, or confirms anonymous state if deletion headers already arrived.
@@ -488,7 +556,9 @@ export async function signOutForGeneration(signOutGeneration: number): Promise<b
     throw error;
   }
 
-  if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) return false;
+  if (!isAuthCredentialGenerationCurrent(isolatedGeneration)) {
+    return false;
+  }
 
   // Only a validated successful response proves the shared HttpOnly cookie is
   // gone. Peer tabs treat this as an authoritative logout instead of a login
@@ -536,7 +606,9 @@ export function buildWebOAuthStartUrl(
   const callbackUrl = new URL(`${normalizedBasePath}/auth/${isRegistration ? 'register' : 'login'}`, appOrigin);
   callbackUrl.searchParams.set(WEB_OAUTH_RETURN_PROVIDER_PARAM, provider);
   callbackUrl.searchParams.set(WEB_OAUTH_RETURN_ATTEMPT_PARAM, attemptId);
-  if (returnHref) callbackUrl.searchParams.set('next', returnHref);
+  if (returnHref) {
+    callbackUrl.searchParams.set('next', returnHref);
+  }
   const startUrl = new URL('/auth/native-start', WEB_BASE_URL);
   startUrl.searchParams.set('provider', provider);
   startUrl.searchParams.set('callbackUrl', callbackUrl.toString());

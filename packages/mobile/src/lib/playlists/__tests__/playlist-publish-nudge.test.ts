@@ -77,13 +77,16 @@ describe('once per playlist', () => {
   });
 
   it('remembers a capped number of playlists and accounts, newest last', () => {
-    for (let index = 0; index < PUBLISH_NUDGE_PLAYLIST_LIMIT + 5; index += 1)
+    for (let index = 0; index < PUBLISH_NUDGE_PLAYLIST_LIMIT + 5; index += 1) {
       markPublishNudgeShown('u-1', `p-${index}`);
+    }
     const account = readPublishNudgeAccount('u-1');
     expect(account?.shownPlaylistUuids).toHaveLength(PUBLISH_NUDGE_PLAYLIST_LIMIT);
     expect(account?.shownPlaylistUuids.at(-1)).toBe(`p-${PUBLISH_NUDGE_PLAYLIST_LIMIT + 4}`);
 
-    for (let index = 0; index < PUBLISH_NUDGE_ACCOUNT_LIMIT + 3; index += 1) markPublishNudgeShown(`u-${index}`, 'p-1');
+    for (let index = 0; index < PUBLISH_NUDGE_ACCOUNT_LIMIT + 3; index += 1) {
+      markPublishNudgeShown(`u-${index}`, 'p-1');
+    }
     expect(getSetting('playlistPublishNudgeV1')?.accounts).toHaveLength(PUBLISH_NUDGE_ACCOUNT_LIMIT);
   });
 });

@@ -92,7 +92,9 @@ export function createScrollEdgeBackdrop(): ScrollEdgeBackdrop {
   let coasting = false;
 
   const notify = () => {
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      listener();
+    }
   };
 
   const settle = () => {
@@ -102,7 +104,9 @@ export function createScrollEdgeBackdrop(): ScrollEdgeBackdrop {
       top = inFlightFromRest ? gestureTopOffset : Math.max(topOffset, gestureTopOffset);
     }
     const next = offset !== null && offset > top + SCROLL_EDGE_SLACK;
-    if (next === scrolledUnder) return;
+    if (next === scrolledUnder) {
+      return;
+    }
     scrolledUnder = next;
     notify();
   };
@@ -152,16 +156,22 @@ export function createScrollEdgeBackdrop(): ScrollEdgeBackdrop {
       settle();
     },
     setTopOffset: (next) => {
-      if (next === topOffset) return;
+      if (next === topOffset) {
+        return;
+      }
       topOffset = next;
       settle();
     },
     attachBackdrop: () => {
       backdrops += 1;
-      if (backdrops === 1) notify();
+      if (backdrops === 1) {
+        notify();
+      }
       return () => {
         backdrops -= 1;
-        if (backdrops === 0) notify();
+        if (backdrops === 0) {
+          notify();
+        }
       };
     },
     subscribe: (listener) => {
@@ -214,7 +224,9 @@ export function useScrolledUnder(backdrop: ScrollEdgeBackdrop | undefined): bool
  */
 export function ScrollEdgeListReset({ edge }: { edge: ScrollEdgeBackdrop | undefined }) {
   useLayoutEffect(() => {
-    if (!edge) return undefined;
+    if (!edge) {
+      return undefined;
+    }
     edge.resetList();
     return edge.resetList;
   }, [edge]);

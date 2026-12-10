@@ -94,7 +94,9 @@ export function usePlayerButtonControls() {
   );
   const onPositionChange = useCallback(
     (key: string) => {
-      if (key !== 'below' && key !== 'above') return;
+      if (key !== 'below' && key !== 'above') {
+        return;
+      }
       hapticSelection();
       setPosition(key);
     },
@@ -109,7 +111,9 @@ export function usePlayerButtonControls() {
   );
   const onBoardControlChange = useCallback(
     (key: string) => {
-      if (key !== 'wallButton' && key !== 'lightbulb') return;
+      if (key !== 'wallButton' && key !== 'lightbulb') {
+        return;
+      }
       hapticSelection();
       setBoardControl(key);
     },
@@ -125,7 +129,9 @@ export function usePlayerButtonControls() {
   );
   const canRestoreDefaults = !isDefaultPlayerButtons({ buttons, previousNext, position, boardControl });
   const handleRestoreDefaults = useCallback(() => {
-    if (!canRestoreDefaults) return;
+    if (!canRestoreDefaults) {
+      return;
+    }
     hapticSelection();
     restoreDefaults();
   }, [canRestoreDefaults, restoreDefaults]);

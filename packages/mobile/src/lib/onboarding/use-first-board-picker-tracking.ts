@@ -40,7 +40,9 @@ export function useFirstBoardPickerTracking(
   });
 
   useEffect(() => {
-    if (!entry) return;
+    if (!entry) {
+      return;
+    }
     const openedAtMs = Date.now();
     // Drop a note a previous picker's X left behind, if its unmount never ran.
     consumeFirstBoardCloseTapped();
@@ -51,7 +53,9 @@ export function useFirstBoardPickerTracking(
       const nearbyResultCountAtClose = nearbyResultCountRef.current;
       void getStoredActiveBoard()
         .then((board) => {
-          if (board) return;
+          if (board) {
+            return;
+          }
           trackFirstBoardPickerSkipped({
             method,
             secondsOpen,
@@ -69,7 +73,9 @@ export function useFirstBoardPickerTracking(
       lastPathRef.current = path;
       // The choices only render while an entry is set; the guard keeps a stray
       // call from the ordinary picker from reporting a showing that never was.
-      if (entry) trackFirstBoardPathChosen(path, entry);
+      if (entry) {
+        trackFirstBoardPathChosen(path, entry);
+      }
     },
     [entry],
   );

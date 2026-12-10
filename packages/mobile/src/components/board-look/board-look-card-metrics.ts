@@ -188,7 +188,9 @@ export const paletteCardHeight = boardLookCardHeight;
 
 /** Width of a rail thumb for a board of this aspect. */
 export function railThumbWidth(aspect: number): number {
-  if (!Number.isFinite(aspect) || aspect <= 0) return RAIL_MAX_WIDTH;
+  if (!Number.isFinite(aspect) || aspect <= 0) {
+    return RAIL_MAX_WIDTH;
+  }
   return Math.round(Math.min(Math.max(RAIL_THUMB_HEIGHT * aspect, RAIL_MIN_WIDTH), RAIL_MAX_WIDTH));
 }
 
@@ -219,12 +221,18 @@ export function resolveHeroThumb({
   heightBudget: number;
   minWidth?: number;
 }): HeroThumb | null {
-  if (!Number.isFinite(aspect) || aspect <= 0) return null;
-  if (!Number.isFinite(heightBudget) || heightBudget <= 0) return null;
+  if (!Number.isFinite(aspect) || aspect <= 0) {
+    return null;
+  }
+  if (!Number.isFinite(heightBudget) || heightBudget <= 0) {
+    return null;
+  }
 
   const widthBudget = Math.min(windowWidth * HERO_WIDTH_FRACTION, HERO_MAX_WIDTH);
   const width = Math.floor(Math.min(widthBudget, heightBudget * aspect));
-  if (width < minWidth) return null;
+  if (width < minWidth) {
+    return null;
+  }
 
   // A card wide enough to leave no peek would hide that the rail continues. The
   // centred card sits behind an inset of half the leftover width, so the slice of
@@ -233,7 +241,9 @@ export function resolveHeroThumb({
   const minLeftover = 2 * (MIN_PEEK + RAIL_CARD_GAP);
   if (windowWidth - width < minLeftover) {
     const capped = Math.floor(windowWidth - minLeftover);
-    if (capped < minWidth) return null;
+    if (capped < minWidth) {
+      return null;
+    }
     return { width: capped, height: Math.floor(capped / aspect) };
   }
 

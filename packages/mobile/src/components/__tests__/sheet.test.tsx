@@ -40,8 +40,12 @@ const columnMeasure = vi.hoisted(() =>
 // Faithful recursive flatten (nested arrays merge left-to-right) so the tests read
 // the effective style the way React Native would, not just a one-level Object.assign.
 function flattenStyle(style: unknown): Record<string, unknown> {
-  if (Array.isArray(style)) return Object.assign({}, ...style.map(flattenStyle));
-  if (style && typeof style === 'object') return style as Record<string, unknown>;
+  if (Array.isArray(style)) {
+    return Object.assign({}, ...style.map(flattenStyle));
+  }
+  if (style && typeof style === 'object') {
+    return style as Record<string, unknown>;
+  }
   return {};
 }
 
@@ -100,11 +104,15 @@ vi.mock('react-native', () => ({
   }) => {
     captures.viewStyle = style;
     captures.viewStyles.push(style);
-    if (testID === 'sheet-keyboard-host') captures.onHostLayout = onLayout;
+    if (testID === 'sheet-keyboard-host') {
+      captures.onHostLayout = onLayout;
+    }
     if (testID === 'sheet-chrome-column') {
       captures.columnStyle = style;
       // React 19 hands a function component its ref as a prop.
-      if (ref) ref.current = { measureInWindow: columnMeasure };
+      if (ref) {
+        ref.current = { measureInWindow: columnMeasure };
+      }
     }
     return createElement('div', null, children);
   },
@@ -127,12 +135,16 @@ vi.mock('react-native', () => ({
     // Faithful flatten (arrays merge left-to-right, falsy entries skipped) — the
     // footerless body composes its bottom inset through withSheetBottomInset.
     flatten: function flatten(style: unknown): Record<string, unknown> | undefined {
-      if (style == null || style === false) return undefined;
+      if (style == null || style === false) {
+        return undefined;
+      }
       if (Array.isArray(style)) {
         const out: Record<string, unknown> = {};
         for (const entry of style) {
           const flat = flatten(entry);
-          if (flat) Object.assign(out, flat);
+          if (flat) {
+            Object.assign(out, flat);
+          }
         }
         return out;
       }

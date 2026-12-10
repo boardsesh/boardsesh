@@ -108,7 +108,9 @@ export function useHomeSectionControls() {
   // False when the section cannot go that way, so the list neither buzzes nor
   // announces a move that did not happen.
   const onMove = useCallback((sectionId: HomeSectionId, direction: SectionMoveDirection): boolean => {
-    if (!canMoveSection(HOME_SECTIONS, homeSectionsStore.getLayout(), sectionId, direction)) return false;
+    if (!canMoveSection(HOME_SECTIONS, homeSectionsStore.getLayout(), sectionId, direction)) {
+      return false;
+    }
     trackSettingChanged(ANALYTICS_PAGE, direction === -1 ? 'moveUp' : 'moveDown', sectionId);
     homeSectionsStore.move(sectionId, direction);
     return true;
@@ -118,19 +120,25 @@ export function useHomeSectionControls() {
   const canApplyFocused = !isFocusedHomeLayout(layout);
   const canRestoreDefaults = !isDefaultHomeLayout(layout);
   const showAll = useCallback(() => {
-    if (!canShowAll) return;
+    if (!canShowAll) {
+      return;
+    }
     hapticSelection();
     trackSettingChanged(ANALYTICS_PAGE, 'preset', 'showAll');
     homeSectionsStore.setAllVisible(true);
   }, [canShowAll]);
   const applyFocused = useCallback(() => {
-    if (!canApplyFocused) return;
+    if (!canApplyFocused) {
+      return;
+    }
     hapticSelection();
     trackSettingChanged(ANALYTICS_PAGE, 'preset', 'focused');
     homeSectionsStore.apply(focusedHomeLayout(homeSectionsStore.getLayout()));
   }, [canApplyFocused]);
   const restoreDefaults = useCallback(() => {
-    if (!canRestoreDefaults) return;
+    if (!canRestoreDefaults) {
+      return;
+    }
     hapticSelection();
     trackSettingChanged(ANALYTICS_PAGE, 'preset', 'default');
     homeSectionsStore.restoreDefaults();

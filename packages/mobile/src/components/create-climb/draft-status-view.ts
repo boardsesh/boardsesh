@@ -77,7 +77,9 @@ export function deriveDraftStatusView(state: DraftStatusState, t: TranslateDraft
     if (state.signedOut) {
       return { text: t('mobile.create.save.login'), tone: 'muted', announce: false, yieldsToHeatmap: true };
     }
-    if (state.noHolds) return { text: t('mobile.create.save.needsHold'), tone: 'muted', announce: false };
+    if (state.noHolds) {
+      return { text: t('mobile.create.save.needsHold'), tone: 'muted', announce: false };
+    }
     return null;
   }
 
@@ -121,8 +123,9 @@ export function deriveDraftStatusView(state: DraftStatusState, t: TranslateDraft
   const savingAsDraft = state.isDraft ?? true;
 
   if (state.hasSavedClimb) {
-    if (state.waitingToSync)
+    if (state.waitingToSync) {
       return { text: t('mobile.create.autosave.waitingToSync'), tone: 'muted', savedReassurance: true, announce: true };
+    }
     if (state.hasUnsavedEdits) {
       return {
         text: t('mobile.create.autosave.unsyncedEdits'),

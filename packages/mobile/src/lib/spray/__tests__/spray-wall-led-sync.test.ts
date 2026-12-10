@@ -37,7 +37,11 @@ vi.mock('../../preference-store', () => ({
     storage.records.delete(key);
   },
   removePreferencesMatching: async (matchesKey: (key: string) => boolean) => {
-    for (const key of storage.records.keys()) if (matchesKey(key)) storage.records.delete(key);
+    for (const key of storage.records.keys()) {
+      if (matchesKey(key)) {
+        storage.records.delete(key);
+      }
+    }
   },
 }));
 
@@ -127,7 +131,9 @@ function deferred<T>() {
 const settle = async () => {
   for (let round = 0; round < 4; round += 1) {
     await vi.dynamicImportSettled();
-    for (let turn = 0; turn < 40; turn += 1) await Promise.resolve();
+    for (let turn = 0; turn < 40; turn += 1) {
+      await Promise.resolve();
+    }
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 };
@@ -412,8 +418,11 @@ describe('taking the editor\u2019s initial layout snapshot', () => {
       backend.request.mockReturnValueOnce(answer.promise);
       const editing = expect(prepareSprayWallLedEdit(WALL)).rejects.toThrow('access changed');
       await settle();
-      if (scope === 'account') await eraseAllSprayWallLedCaches();
-      else await eraseSprayWallLedCache(WALL);
+      if (scope === 'account') {
+        await eraseAllSprayWallLedCaches();
+      } else {
+        await eraseSprayWallLedCache(WALL);
+      }
       answer.resolve(answering(true, rowFor({ layout: layout('old-account-answer') })));
       await editing;
       expect(storage.records.size).toBe(0);
@@ -434,7 +443,9 @@ describe('one-time adoption of a phone-only setup', () => {
     storage.records.set(SETTINGS_KEY, { ...local, brightness: 128 });
     storage.records.set(UNSENT_BRIGHTNESS, true);
     backend.request.mockImplementation(async (document: unknown) => {
-      if (String(document).includes('mutation')) throw new Error('offline');
+      if (String(document).includes('mutation')) {
+        throw new Error('offline');
+      }
       return answering(true, null);
     });
     await prepareSprayWallLedRead(WALL, 'settings');
@@ -514,7 +525,9 @@ describe('saving', () => {
     storage.records.set(LAYOUT_KEY, layout('old-local'));
     const settingsWrite = deferred<void>();
     storage.beforeWrite.mockImplementation(async (key: string) => {
-      if (key === SETTINGS_KEY) await settingsWrite.promise;
+      if (key === SETTINGS_KEY) {
+        await settingsWrite.promise;
+      }
     });
     backend.request.mockImplementation(async (document: unknown) =>
       String(document).includes('mutation')
@@ -602,7 +615,9 @@ describe('saving', () => {
     storage.records.set(SETTINGS_KEY, { ...local, brightness: 128 });
     await markSprayWallLedSaveStarted(WALL, 'brightness');
     backend.request.mockImplementation(async (document: unknown) => {
-      if (String(document).includes('mutation')) throw new Error('offline');
+      if (String(document).includes('mutation')) {
+        throw new Error('offline');
+      }
       return answering(true, rowFor({ brightness: 64, autoOffMinutes: 30 }));
     });
     await prepareSprayWallLedRead(WALL, 'settings');
@@ -633,7 +648,9 @@ describe('saving', () => {
   it('sends the stripe capability for both a complete stripe setup and an explicit switch away', async () => {
     backend.request.mockResolvedValue({ saveSprayWallLedSetup: { boardUuid: WALL, updatedAt: 'now' } });
     const stripes = createLedStripes(layout(), 'vertical', 3);
-    if (stripes === 'capacity') throw new Error('Unexpected fixture capacity');
+    if (stripes === 'capacity') {
+      throw new Error('Unexpected fixture capacity');
+    }
     await saveLocally('layout', stripes);
     await settle();
     expect(saves()[0].layout).toHaveProperty('ledStripes', stripes.ledStripes);
@@ -750,7 +767,9 @@ describe('replaying layouts saved before modern LED assignments', () => {
 
   function stripes() {
     const configured = createLedStripes(layout(), 'vertical', 3);
-    if (configured === 'capacity') throw new Error('Unexpected fixture capacity');
+    if (configured === 'capacity') {
+      throw new Error('Unexpected fixture capacity');
+    }
     return configured;
   }
 
@@ -794,7 +813,9 @@ describe('replaying layouts saved before modern LED assignments', () => {
       // Phone B has since replaced the physical LEDs with strips and links.
       const configured = stripes();
       const [lower, upper] = configured.ledPositions ?? [];
-      if (!lower || !upper) throw new Error('Missing fixture LEDs');
+      if (!lower || !upper) {
+        throw new Error('Missing fixture LEDs');
+      }
       const phoneBLayout = uploaded({
         ...configured,
         tnutLeds: [{ hole: configured.holes[0], ledIds: [lower.id], aboveLedIds: [upper.id] }],
@@ -804,9 +825,13 @@ describe('replaying layouts saved before modern LED assignments', () => {
       let serverLayout = structuredClone(phoneBLayout);
       let serverAvailable = false;
       backend.request.mockImplementation(async (document: unknown, variables: { input?: { layout?: TnutLayout } }) => {
-        if (!serverAvailable) throw new Error('offline');
+        if (!serverAvailable) {
+          throw new Error('offline');
+        }
         if (String(document).includes('mutation')) {
-          if (variables.input?.layout) serverLayout = uploaded(variables.input.layout);
+          if (variables.input?.layout) {
+            serverLayout = uploaded(variables.input.layout);
+          }
           return { saveSprayWallLedSetup: rowFor({ layout: serverLayout }) };
         }
         return answering(true, rowFor({ layout: serverLayout }));
@@ -817,7 +842,9 @@ describe('replaying layouts saved before modern LED assignments', () => {
       // admission never gives the editor a snapshot it can modernize on save.
       const opening = await loadSprayWallTnutLayout(WALL, { forEditing: true })
         .then(async (snapshot) => {
-          if (!snapshot) throw new Error('Missing cached layout');
+          if (!snapshot) {
+            throw new Error('Missing cached layout');
+          }
           await saveSprayWallTnutLayout(WALL, { ...snapshot, photoKey: 'phone-a-edited-photo' });
           return null;
         })
@@ -842,7 +869,9 @@ describe('replaying layouts saved before modern LED assignments', () => {
         expect(savedBeforeReconnect).not.toHaveProperty(capability);
       }
       expect(writesBeforeReconnect).toEqual([]);
-      if (offline) expect(requestsBeforeReconnect).toBe(0);
+      if (offline) {
+        expect(requestsBeforeReconnect).toBe(0);
+      }
       expect(saves()).toEqual([]);
       expect(storage.records.has(UNSENT_LAYOUT)).toBe(false);
       expect(serverLayout).toEqual(phoneBLayout);
@@ -860,7 +889,9 @@ describe('replaying layouts saved before modern LED assignments', () => {
     );
     const snapshot = await loadSprayWallTnutLayout(WALL, { forEditing: true });
     expect(snapshot).toEqual(cleanLegacy);
-    if (!snapshot) throw new Error('Missing refreshed layout');
+    if (!snapshot) {
+      throw new Error('Missing refreshed layout');
+    }
     await saveSprayWallTnutLayout(WALL, { ...snapshot, photoKey: 'authorized-edit' });
     await settle();
     expect(saves()).toEqual([{ boardUuid: WALL, layout: uploaded(layout('authorized-edit')) }]);
@@ -883,7 +914,9 @@ describe('replaying layouts saved before modern LED assignments', () => {
       backend.request.mockRejectedValue(new Error('offline'));
       const snapshot = await loadSprayWallTnutLayout(WALL, { forEditing: true });
       expect(snapshot).toEqual(readTnutLayout(modern));
-      if (!snapshot) throw new Error('Missing modern layout');
+      if (!snapshot) {
+        throw new Error('Missing modern layout');
+      }
       await saveSprayWallTnutLayout(WALL, { ...snapshot, photoKey: 'offline-modern-edit' });
       await settle();
       expect(storage.records.get(LAYOUT_KEY)).toEqual(uploaded(layout('offline-modern-edit')));
@@ -922,7 +955,9 @@ describe('replaying layouts saved before modern LED assignments', () => {
       storage.records.set(LAYOUT_KEY, legacy);
       storage.records.set(UNSENT_LAYOUT, true);
       backend.request.mockImplementation(async (document: unknown) => {
-        if (String(document).includes('mutation')) throw new Error('offline');
+        if (String(document).includes('mutation')) {
+          throw new Error('offline');
+        }
         return answering(true, rowFor({ layout: legacy }));
       });
       queueSprayWallLedUpload(WALL, 'layout');
@@ -962,7 +997,9 @@ describe('replaying layouts saved before modern LED assignments', () => {
       await expect(loadSprayWallTnutLayout(WALL, { forEditing: true })).rejects.toThrow('before editing');
       expect(storage.records.get(LAYOUT_KEY)).not.toHaveProperty('ledStripes');
       expect(storage.records.get(UNSENT_LAYOUT)).toBe(true);
-      if (offline) expect(backend.request).not.toHaveBeenCalled();
+      if (offline) {
+        expect(backend.request).not.toHaveBeenCalled();
+      }
       await settle();
     },
   );
@@ -971,7 +1008,9 @@ describe('replaying layouts saved before modern LED assignments', () => {
     queueLegacyLayout();
     connectivity.effectiveOffline = true;
     storage.beforeRead.mockImplementation(async (key) => {
-      if (key === UNSENT_LAYOUT) throw new SyntaxError('Corrupt dirty flag');
+      if (key === UNSENT_LAYOUT) {
+        throw new SyntaxError('Corrupt dirty flag');
+      }
     });
     await expect(loadSprayWallTnutLayout(WALL, { forEditing: true })).rejects.toThrow('Corrupt dirty flag');
     expect(storage.beforeRead).toHaveBeenCalledWith(UNSENT_LAYOUT, { strictParsing: true });
@@ -997,7 +1036,9 @@ describe('replaying layouts saved before modern LED assignments', () => {
     storage.records.set(LAYOUT_KEY, legacy);
     storage.records.set(UNSENT_LAYOUT, true);
     backend.request.mockImplementation(async (document: unknown) => {
-      if (String(document).includes('mutation')) throw new Error('offline');
+      if (String(document).includes('mutation')) {
+        throw new Error('offline');
+      }
       return answering(true, rowFor({ layout: modern }));
     });
     await expect(loadSprayWallTnutLayout(WALL, { forEditing: true })).resolves.toMatchObject(modern);
@@ -1049,8 +1090,12 @@ describe('replaying layouts saved before modern LED assignments', () => {
   it('keeps a refused layout fenced after a failed refresh and restart while lighting settings still upload', async () => {
     queueLegacyLayout();
     backend.request.mockImplementation(async (document: unknown, variables: { input?: Record<string, unknown> }) => {
-      if (!String(document).includes('mutation')) throw new Error('offline');
-      if (variables.input?.layout) throw stripeRefusal;
+      if (!String(document).includes('mutation')) {
+        throw new Error('offline');
+      }
+      if (variables.input?.layout) {
+        throw stripeRefusal;
+      }
       return { saveSprayWallLedSetup: rowFor() };
     });
     queueSprayWallLedUpload(WALL, ['layout', 'brightness', 'autoOff']);
@@ -1071,8 +1116,9 @@ describe('replaying layouts saved before modern LED assignments', () => {
     const second = deferred<unknown>();
     let uploadCount = 0;
     backend.request.mockImplementation((document: unknown) => {
-      if (!String(document).includes('mutation'))
+      if (!String(document).includes('mutation')) {
         return Promise.resolve(answering(true, rowFor({ layout: stripes() })));
+      }
       uploadCount += 1;
       return uploadCount === 1 ? first.promise : second.promise;
     });

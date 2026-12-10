@@ -54,7 +54,9 @@ export function FeatureFlagsScreen() {
     let mounted = true;
     const refreshBaseFlags = () => {
       const nextFlags = readPosthogFeatureFlags(FEATURE_FLAG_DEFINITIONS);
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setBaseFlags((previousFlags) => (baseFlagsEqual(previousFlags, nextFlags) ? previousFlags : nextFlags));
     };
     refreshBaseFlags();
@@ -153,7 +155,9 @@ function baseFlagsEqual(
 ): boolean {
   const leftKeys = Object.keys(leftFlags);
   const rightKeys = Object.keys(rightFlags);
-  if (leftKeys.length !== rightKeys.length) return false;
+  if (leftKeys.length !== rightKeys.length) {
+    return false;
+  }
   return leftKeys.every((key) => leftFlags[key] === rightFlags[key]);
 }
 

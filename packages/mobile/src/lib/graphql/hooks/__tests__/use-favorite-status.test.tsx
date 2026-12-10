@@ -246,8 +246,11 @@ describe('useToggleFavorite', () => {
       currentlyFavorited: false,
     });
 
-    if (viaLocalQueue) expect(localQueue.addFavoriteLocal).toHaveBeenCalled();
-    else expect(localQueue.addFavoriteLocal).not.toHaveBeenCalled();
+    if (viaLocalQueue) {
+      expect(localQueue.addFavoriteLocal).toHaveBeenCalled();
+    } else {
+      expect(localQueue.addFavoriteLocal).not.toHaveBeenCalled();
+    }
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['searchClimbs'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['infiniteSearchClimbs'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['searchClimbsCount'] });

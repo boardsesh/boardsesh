@@ -11,14 +11,20 @@ import type { BoardDownloadState } from './board-offline-state';
 
 /** The download glyph at the head of the subtitle line, or none. */
 export function offlineGlyphFor(state: BoardDownloadState | undefined): IconName | null {
-  if (state === 'downloaded') return 'offline.downloaded';
-  if (state === 'downloading' || state === 'finalizing' || state === 'pending') return 'offline.pending';
+  if (state === 'downloaded') {
+    return 'offline.downloaded';
+  }
+  if (state === 'downloading' || state === 'finalizing' || state === 'pending') {
+    return 'offline.pending';
+  }
   return null;
 }
 
 /** Distance copy: whole metres under 1 km, one-decimal kilometres above. */
 export function formatDistance(meters: number): string {
-  if (meters < 1000) return `${Math.round(meters)} m`;
+  if (meters < 1000) {
+    return `${Math.round(meters)} m`;
+  }
   return `${(meters / 1000).toFixed(1)} km`;
 }
 

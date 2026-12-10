@@ -319,12 +319,16 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
       'worklet';
       const placing = placeHoldSV.value;
       placingSV.value = false;
-      if (placing.length >= 3) runOnJS(handlePlace)(placing[0], placing[1]);
+      if (placing.length >= 3) {
+        runOnJS(handlePlace)(placing[0], placing[1]);
+      }
     };
     /** Points the loupe at the finger, for a finger only. The 120 ms gate runs from touch-down. */
     const followWithLoupe = (x: number, y: number) => {
       'worklet';
-      if (!loupeFingerSV.value) return;
+      if (!loupeFingerSV.value) {
+        return;
+      }
       trackLoupe(
         loupe,
         touchStartMsSV.value,
@@ -340,7 +344,9 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
     /** A second finger or a pinch took the touch: the circle goes, nothing is placed. */
     const abandonPlacement = () => {
       'worklet';
-      if (!placingSV.value) return;
+      if (!placingSV.value) {
+        return;
+      }
       placingSV.value = false;
       placeHoldSV.value = [];
     };
@@ -356,7 +362,9 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
         // swallowed by a flag another handler failed to clear.
         tapSawDrawingSV.value = (drawingIdSV?.value ?? 0) !== 0;
         tapStrokeSequenceSV.value = strokeSequenceSV?.value ?? 0;
-        if (event.numberOfTouches > 1 || tapSawDrawingSV.value) manager.fail();
+        if (event.numberOfTouches > 1 || tapSawDrawingSV.value) {
+          manager.fail();
+        }
       })
       .onStart((event) => {
         'worklet';
@@ -365,8 +373,9 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
           tapSawDrawingSV.value ||
           drawingIdSV?.value ||
           (strokeSequenceSV && tapStrokeSequenceSV.value !== strokeSequenceSV.value)
-        )
+        ) {
           return;
+        }
         const point = screenToBoard(
           event.x,
           event.y,
@@ -444,7 +453,9 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
       .onStart((event) => {
         'worklet';
         if (placeArmedSV.value) {
-          if (isPinchingSV.value || dragActiveSV.value) return;
+          if (isPinchingSV.value || dragActiveSV.value) {
+            return;
+          }
           placeHoldSV.value = [placeStartXSV.value, placeStartYSV.value, medianRadiusSV.value];
           placingSV.value = true;
           // Lets the drag below take over once the finger slides, exactly as a pick-up does.
@@ -454,14 +465,20 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
           return;
         }
         const holdId = pickUpIdSV.value;
-        if (holdId === 0 || isPinchingSV.value) return;
+        if (holdId === 0 || isPinchingSV.value) {
+          return;
+        }
         // The drag already claimed this touch for the selected hold: picking up
         // a different ring now would select one hold while the drag moves the
         // other. The touch stays the drag's.
-        if (dragActiveSV.value && dragHoldIdSV.value !== holdId) return;
+        if (dragActiveSV.value && dragHoldIdSV.value !== holdId) {
+          return;
+        }
         const flat = hitHoldsSV.value;
         for (let index = 0; index + 3 < flat.length; index += 4) {
-          if (flat[index] !== holdId) continue;
+          if (flat[index] !== holdId) {
+            continue;
+          }
           // Written here as well as by the screen, so a move that starts before
           // JS has re-rendered the selection still drags from the right place.
           selectedHoldSV.value = [holdId, flat[index + 1], flat[index + 2], flat[index + 3]];
@@ -541,12 +558,20 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
       .onTouchesMove((event, manager) => {
         'worklet';
         const touch = event.allTouches[0];
-        if (!touch) return;
-        if (loupeIsTracking(loupe)) followWithLoupe(touch.x, touch.y);
-        if (dragActiveSV.value) return;
+        if (!touch) {
+          return;
+        }
+        if (loupeIsTracking(loupe)) {
+          followWithLoupe(touch.x, touch.y);
+        }
+        if (dragActiveSV.value) {
+          return;
+        }
         const moved = Math.hypot(touch.x - touchStartXSV.value, touch.y - touchStartYSV.value);
         if (pickedUpSV.value && (pickUpIdSV.value !== 0 || placingSV.value)) {
-          if (moved < PICK_UP_DRAG_SLOP_PX) return;
+          if (moved < PICK_UP_DRAG_SLOP_PX) {
+            return;
+          }
           dragHoldIdSV.value = pickUpIdSV.value;
           dragActiveSV.value = true;
           manager.activate();
@@ -554,20 +579,28 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
         }
         // Wandering with nothing picked up is a pan (zoomed) or nothing (at
         // rest). Either way it is not this gesture's.
-        if (moved > PICK_UP_MAX_DISTANCE_PX) manager.fail();
+        if (moved > PICK_UP_MAX_DISTANCE_PX) {
+          manager.fail();
+        }
       })
       .onTouchesUp((_event, manager) => {
         'worklet';
-        if (dragActiveSV.value) return;
+        if (dragActiveSV.value) {
+          return;
+        }
         // A placement that never slid lands where it was placed.
-        if (placingSV.value) commitPlacement();
+        if (placingSV.value) {
+          commitPlacement();
+        }
         // A touch that never became a drag ends here, rather than leaving the pan
         // sitting in BEGAN.
         manager.fail();
       })
       .onUpdate((event) => {
         'worklet';
-        if (dragAbandonedSV.value || isPinchingSV.value) return;
+        if (dragAbandonedSV.value || isPinchingSV.value) {
+          return;
+        }
         const scale = scaleSV.value;
         if (placingSV.value) {
           const placing = placeHoldSV.value;
@@ -584,8 +617,11 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
       .onEnd((event, success) => {
         'worklet';
         if (placingSV.value) {
-          if (dragAbandonedSV.value || isPinchingSV.value) abandonPlacement();
-          else commitPlacement();
+          if (dragAbandonedSV.value || isPinchingSV.value) {
+            abandonPlacement();
+          } else {
+            commitPlacement();
+          }
           return;
         }
         const holdId = dragHoldIdSV.value;
@@ -663,7 +699,9 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
       const hover = Gesture.Hover()
         .onBegin((event) => {
           'worklet';
-          if (event.pointerType !== STYLUS_POINTER_TYPE || stylusReportedSV.value) return;
+          if (event.pointerType !== STYLUS_POINTER_TYPE || stylusReportedSV.value) {
+            return;
+          }
           stylusReportedSV.value = true;
           runOnJS(handleStylusSeen)();
         })
@@ -671,7 +709,9 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
           'worklet';
           // Stylus only: a trackpad pointer over the wall is not about to tap it.
           if (event.pointerType !== STYLUS_POINTER_TYPE) {
-            if (hoverSV.value.length > 0) hoverSV.value = NO_HOVER;
+            if (hoverSV.value.length > 0) {
+              hoverSV.value = NO_HOVER;
+            }
             return;
           }
           const point = screenToBoard(
@@ -688,7 +728,9 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
           const holdId = holdIdAtPoint(flat, point.x, point.y, fallbackRadiusAt(boardScaleSV.value, scaleSV.value));
           if (holdId !== 0) {
             for (let index = 0; index + 3 < flat.length; index += 4) {
-              if (flat[index] !== holdId) continue;
+              if (flat[index] !== holdId) {
+                continue;
+              }
               hoverSV.value = [holdId, flat[index + 1], flat[index + 2], flat[index + 3]];
               return;
             }
@@ -701,7 +743,9 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
             containerHeightSV.value * boardScaleSV.value,
           );
           if (!onPhoto) {
-            if (hoverSV.value.length > 0) hoverSV.value = NO_HOVER;
+            if (hoverSV.value.length > 0) {
+              hoverSV.value = NO_HOVER;
+            }
             return;
           }
           hoverSV.value = [0, point.x, point.y, hoverRadiusSV?.value ?? 0];
@@ -716,12 +760,18 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
       const twoFingerTap = Gesture.Tap()
         .onBegin(() => {
           'worklet';
-          if (drawingIdSV?.value) twoFingerSawDrawingSV.value = true;
+          if (drawingIdSV?.value) {
+            twoFingerSawDrawingSV.value = true;
+          }
         })
         .onTouchesDown((event) => {
           'worklet';
-          if (twoFingerStrokeSequenceSV.value === -1) twoFingerStrokeSequenceSV.value = strokeSequenceSV?.value ?? 0;
-          if (drawingIdSV?.value || event.pointerType === STYLUS_POINTER_TYPE) twoFingerSawDrawingSV.value = true;
+          if (twoFingerStrokeSequenceSV.value === -1) {
+            twoFingerStrokeSequenceSV.value = strokeSequenceSV?.value ?? 0;
+          }
+          if (drawingIdSV?.value || event.pointerType === STYLUS_POINTER_TYPE) {
+            twoFingerSawDrawingSV.value = true;
+          }
         })
         .minPointers(2)
         .maxDuration(TWO_FINGER_TAP_MAX_DURATION_MS)
@@ -734,8 +784,9 @@ export const SprayEditGestureOverlay = React.memo(function SprayEditGestureOverl
             !drawingIdSV?.value &&
             _event.pointerType !== STYLUS_POINTER_TYPE &&
             (!strokeSequenceSV || twoFingerStrokeSequenceSV.value === strokeSequenceSV.value)
-          )
+          ) {
             runOnJS(handleTwoFingerTap)();
+          }
         })
         .onFinalize(() => {
           'worklet';

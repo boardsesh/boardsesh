@@ -98,7 +98,9 @@ function renderCard(permission: LocationPermission, surface: 'board_picker' | 'g
 }
 
 function bringAppTo(next: string) {
-  for (const listener of appState.listeners) listener(next);
+  for (const listener of appState.listeners) {
+    listener(next);
+  }
 }
 
 beforeEach(() => {

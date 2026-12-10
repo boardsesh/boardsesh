@@ -18,7 +18,9 @@ export type BoardBox = { width: number; height: number };
  * `aspectRatio` is width / height.
  */
 export function computeContainedBoardSize(boxWidth: number, boxHeight: number, aspectRatio: number): BoardBox | null {
-  if (boxWidth <= 0 || boxHeight <= 0 || aspectRatio <= 0) return null;
+  if (boxWidth <= 0 || boxHeight <= 0 || aspectRatio <= 0) {
+    return null;
+  }
   const widthAtFullHeight = boxHeight * aspectRatio;
   return widthAtFullHeight <= boxWidth
     ? { width: widthAtFullHeight, height: boxHeight }
@@ -52,7 +54,9 @@ export function computeDrawerFirstScreenHeight({
   sectionTopPadding: number;
   sectionMargin: number;
 }): number {
-  if (firstSectionHeaderHeight === null) return Math.max(0, viewport - bottomInset);
+  if (firstSectionHeaderHeight === null) {
+    return Math.max(0, viewport - bottomInset);
+  }
   return computeFirstScreenHeight(viewport, bottomInset + sectionTopPadding + firstSectionHeaderHeight + sectionMargin);
 }
 
@@ -86,7 +90,9 @@ export function resolvePlayerArrangement({
   height: number;
   isTablet: boolean;
 }): PlayerArrangement {
-  if (!isTablet || width <= height) return 'stacked';
+  if (!isTablet || width <= height) {
+    return 'stacked';
+  }
   return width - PLAYER_SIDE_PANEL_WIDTH >= MIN_SIDE_BY_SIDE_BOARD_COLUMN ? 'sideBySide' : 'stacked';
 }
 
@@ -148,7 +154,9 @@ function isPlainSecondaryRowItem(item: ActionBarSecondaryItem): boolean {
  * (the string rows) and any row with the wall button stay on screen.
  */
 export function secondaryRowCanFold(secondaryRow: ActionBarSecondaryRow): boolean {
-  if (typeof secondaryRow === 'string' || secondaryRow.length === 0) return false;
+  if (typeof secondaryRow === 'string' || secondaryRow.length === 0) {
+    return false;
+  }
   return secondaryRow.every(isPlainSecondaryRowItem);
 }
 
@@ -174,7 +182,9 @@ export function shouldFitBoardToHeight({
   controlsAbove: boolean;
   secondaryRow: ActionBarSecondaryRow;
 }): boolean {
-  if (!fitBoardToHeight) return false;
+  if (!fitBoardToHeight) {
+    return false;
+  }
   return isPane || (hasVisibleSections && !controlsAbove && secondaryRowCanFold(secondaryRow));
 }
 

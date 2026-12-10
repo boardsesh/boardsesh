@@ -20,13 +20,19 @@ function useBoardGeometryConfig(request: BoardRenderInput | null): ResolvedBoard
   const geometryVersion = useSyncExternalStore(subscribe, snapshot, snapshot);
 
   useEffect(() => {
-    if (boardName) ensureBoardGeometryLoaded({ boardName, layoutId, sizeId });
+    if (boardName) {
+      ensureBoardGeometryLoaded({ boardName, layoutId, sizeId });
+    }
   }, [boardName, layoutId, sizeId, geometryVersion]);
 
   return useMemo(() => {
-    if (!boardName) return null;
+    if (!boardName) {
+      return null;
+    }
     const setIds = parseSetIds(setIdsWire);
-    if (setIds.length === 0) return null;
+    if (setIds.length === 0) {
+      return null;
+    }
     // The version is observable input, not only an extra memo dependency: Expo's
     // React Compiler may drop a dependency the computed object never reads.
     return { boardName, layoutId, sizeId, setIds, geometryVersion };

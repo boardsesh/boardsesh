@@ -43,16 +43,24 @@ export function subscribeTnutCalibrationSession(listener: () => void): () => voi
 
 export function updateTnutCalibrationSession(id: string, quad: Quad): void {
   const entry = sessions.get(id);
-  if (!entry) return;
+  if (!entry) {
+    return;
+  }
   entry.snapshot = { ...entry.snapshot, quad: copyQuad(quad) };
   entry.onChange(copyQuad(quad));
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 export function closeTnutCalibrationSession(id: string): void {
   const entry = sessions.get(id);
-  if (!entry) return;
+  if (!entry) {
+    return;
+  }
   sessions.delete(id);
   entry.onClose();
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }

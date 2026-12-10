@@ -98,9 +98,13 @@ function isServerSideFailure(error: unknown): boolean {
   // Our own deadline counts; any other abort does not, because a cancelled
   // request says nothing about the server. `isNetworkError` lets a returned
   // status outrank English transport prose, so a 400 never reads as an outage.
-  if (isGraphqlRequestTimeoutError(error)) return true;
+  if (isGraphqlRequestTimeoutError(error)) {
+    return true;
+  }
   // Thrown before sending while the store said offline; its reason says whose fault.
-  if (isBackendUnavailableError(error)) return error.reason === 'backend_unreachable';
+  if (isBackendUnavailableError(error)) {
+    return error.reason === 'backend_unreachable';
+  }
   const isCancellation = error instanceof Error && error.name === 'AbortError';
   return (!isCancellation && isNetworkError(error)) || isServerFailureSignal(error) || isServerUnavailableError(error);
 }
@@ -136,7 +140,9 @@ export function deriveOfflineQueryState(
   const anyErrored = queries.some((query) => query.status === 'error');
 
   const isBlocked = !hasAnyData && (anyPaused || anyErrored);
-  if (!isBlocked) return { isOffline: effectiveOffline, isBlocked: false, reason: null };
+  if (!isBlocked) {
+    return { isOffline: effectiveOffline, isBlocked: false, reason: null };
+  }
 
   // A paused query is React Query's own "the network is down" verdict, which is
   // more reliable than a stale store read, so it outranks `effectiveOffline`.

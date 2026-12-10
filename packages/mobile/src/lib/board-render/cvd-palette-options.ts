@@ -53,7 +53,9 @@ const NO_OVERRIDES: HoldColorOverrides = Object.freeze({});
 
 function presetFor(id: CvdPaletteId) {
   const preset = CVD_PALETTE_PRESETS.find((entry) => entry.id === id);
-  if (!preset) throw new Error(`Unknown colour-vision palette: ${id}`);
+  if (!preset) {
+    throw new Error(`Unknown colour-vision palette: ${id}`);
+  }
   return preset;
 }
 
@@ -61,7 +63,9 @@ function presetFor(id: CvdPaletteId) {
 function previewRolesFor(id: CvdPaletteId): HoldColorOverrides {
   const preset = presetFor(id);
   const previewRoles: HoldColorOverrides = {};
-  for (const role of HOLD_COLOR_OVERRIDE_ROLES) previewRoles[role] = preset.roles[role];
+  for (const role of HOLD_COLOR_OVERRIDE_ROLES) {
+    previewRoles[role] = preset.roles[role];
+  }
   return Object.freeze(previewRoles);
 }
 
@@ -127,7 +131,9 @@ export function selectedCvdPaletteCardId(
   matchedPaletteId: CvdPaletteId | 'custom',
   overrides: HoldColorOverrides,
 ): CvdPaletteOptionId {
-  if (matchedPaletteId !== 'custom') return matchedPaletteId;
+  if (matchedPaletteId !== 'custom') {
+    return matchedPaletteId;
+  }
   const hasAnyRoleColor = HOLD_COLOR_OVERRIDE_ROLES.some((role) => overrides[role] !== undefined);
   return hasAnyRoleColor ? 'custom' : 'default';
 }
@@ -154,13 +160,19 @@ export type CvdPaletteCardActions = CvdPaletteActions & {
  */
 export async function applyCvdPaletteCard(id: CvdPaletteOptionId, actions: CvdPaletteCardActions): Promise<void> {
   if (id === 'default') {
-    for (const role of HOLD_COLOR_OVERRIDE_ROLES) actions.setRoleOverride(role, null);
+    for (const role of HOLD_COLOR_OVERRIDE_ROLES) {
+      actions.setRoleOverride(role, null);
+    }
     return;
   }
   if (id === 'custom') {
     const customColors = await actions.loadCustomColors();
-    if (!customColors) return;
-    for (const role of HOLD_COLOR_OVERRIDE_ROLES) actions.setRoleOverride(role, customColors[role] ?? null);
+    if (!customColors) {
+      return;
+    }
+    for (const role of HOLD_COLOR_OVERRIDE_ROLES) {
+      actions.setRoleOverride(role, customColors[role] ?? null);
+    }
     return;
   }
   applyCvdPalette(id, actions);

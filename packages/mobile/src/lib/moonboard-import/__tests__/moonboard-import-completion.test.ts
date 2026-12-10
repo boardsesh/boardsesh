@@ -143,7 +143,9 @@ describe('watchMoonBoardImportCompletion', () => {
       queryKey: MOONBOARD_IMPORT_STATUS_QUERY_KEY,
       queryFn: async () => {
         const next = reads.shift() as MoonBoardImportStatus | Error;
-        if (next instanceof Error) throw next;
+        if (next instanceof Error) {
+          throw next;
+        }
         return next;
       },
       retry: false,

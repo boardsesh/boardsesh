@@ -115,7 +115,9 @@ function setup() {
 
 function materialButton(container: HTMLElement, label: string): HTMLButtonElement {
   const button = [...container.querySelectorAll('button')].find((b) => b.textContent === label);
-  if (!button) throw new Error(`no dialog button labelled "${label}"`);
+  if (!button) {
+    throw new Error(`no dialog button labelled "${label}"`);
+  }
   return button as HTMLButtonElement;
 }
 

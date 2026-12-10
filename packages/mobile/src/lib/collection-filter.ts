@@ -19,8 +19,12 @@ export function visibleCollectionValues(options: {
 }): CollectionFilter[] {
   const { canFilterPersonalCollections, isSprayWall } = options;
   return COLLECTION_VALUES.filter((value) => {
-    if (value === 'drafts' && isSprayWall) return true;
-    if (isPersonalCollection(value)) return canFilterPersonalCollections;
+    if (value === 'drafts' && isSprayWall) {
+      return true;
+    }
+    if (isPersonalCollection(value)) {
+      return canFilterPersonalCollections;
+    }
     return true;
   });
 }
@@ -46,8 +50,12 @@ export function isCollectionFilter(value: string): value is CollectionFilter {
 
 /** Reads the current Collection choice out of its two underlying flags. */
 export function getCollectionFilter(filters: Pick<ClimbFilterState, 'status' | 'onlyFavorited'>): CollectionFilter {
-  if (filters.status === 'drafts') return 'drafts';
-  if (filters.onlyFavorited) return 'liked';
+  if (filters.status === 'drafts') {
+    return 'drafts';
+  }
+  if (filters.onlyFavorited) {
+    return 'liked';
+  }
   return 'any';
 }
 
@@ -62,8 +70,11 @@ export function collectionPatch(
   filters: ClimbFilterState,
 ): { filters: Partial<ClimbFilterState> } {
   let statusPatch: Partial<ClimbFilterState> = {};
-  if (value === 'drafts') statusPatch = applyStatusChange(filters, 'drafts');
-  else if (filters.status === 'drafts') statusPatch = applyStatusChange(filters, 'any');
+  if (value === 'drafts') {
+    statusPatch = applyStatusChange(filters, 'drafts');
+  } else if (filters.status === 'drafts') {
+    statusPatch = applyStatusChange(filters, 'any');
+  }
   return { filters: { ...statusPatch, onlyFavorited: value === 'liked' || undefined } };
 }
 

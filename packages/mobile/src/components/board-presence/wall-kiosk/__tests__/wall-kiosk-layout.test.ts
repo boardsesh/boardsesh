@@ -235,7 +235,9 @@ describe('resolveWallKioskLayout — free vs steal + board-area floor', () => {
         // The floor may only be breached when the chrome min forced it (documented);
         // the dominance cap otherwise keeps the board well above the floor.
         expect(layout.boardAreaFraction).toBeGreaterThanOrEqual(0.34); // inherent wide-in-portrait letterbox
-        if (layout.isFreeAxis) expect(layout.boardAreaFraction).toBeCloseTo(1, 2);
+        if (layout.isFreeAxis) {
+          expect(layout.boardAreaFraction).toBeCloseTo(1, 2);
+        }
       }
     }
   });

@@ -53,7 +53,9 @@ export function isStaleCurrentClimb(
   queueItemUuid: string,
   now: number,
 ): boolean {
-  if (!clock || clock.queueItemUuid !== queueItemUuid) return false;
+  if (!clock || clock.queueItemUuid !== queueItemUuid) {
+    return false;
+  }
   return now - clock.changedAt >= STALE_CURRENT_HOLD_MS;
 }
 
@@ -62,7 +64,9 @@ export function isStaleCurrentClimb(
  * unparseable value (an older server, a corrupt snapshot).
  */
 export function parseClockInstant(value: string | null | undefined): number | null {
-  if (!value) return null;
+  if (!value) {
+    return null;
+  }
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : null;
 }

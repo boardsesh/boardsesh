@@ -27,7 +27,9 @@ export const RogueTimerContext = createContext<RogueTimerContextValue | undefine
 
 export function useRogueTimer(): RogueTimerContextValue {
   const ctx = useContext(RogueTimerContext);
-  if (!ctx) throw new Error('useRogueTimer must be used within a RogueTimerProvider');
+  if (!ctx) {
+    throw new Error('useRogueTimer must be used within a RogueTimerProvider');
+  }
   return ctx;
 }
 

@@ -76,7 +76,9 @@ vi.mock('../../Text', () => ({
     importantForAccessibility?: string;
   }) => {
     const flat: MockTextStyle = Object.assign({}, ...[style].flat().filter(Boolean));
-    if (testID && onTextLayout) roomProbes.set(testID, onTextLayout);
+    if (testID && onTextLayout) {
+      roomProbes.set(testID, onTextLayout);
+    }
     return createElement(
       'span',
       {

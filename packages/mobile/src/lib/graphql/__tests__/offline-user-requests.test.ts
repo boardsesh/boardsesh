@@ -231,7 +231,9 @@ beforeEach(() => {
   transport.assertLocalUserDataOwner.mockResolvedValue('ok');
   transport.readLocalUserId.mockResolvedValue('user-a');
   transport.request.mockResolvedValue(serverTickResponse);
-  for (const read of registeredReads) read.reader.mockResolvedValue(read.response);
+  for (const read of registeredReads) {
+    read.reader.mockResolvedValue(read.response);
+  }
 });
 
 afterEach(() => {
@@ -324,11 +326,21 @@ describe('unavailable local data does not become a sticky empty answer', () => {
       setOnline(false);
       const networkError = new BackendUnavailableError('device_offline');
       transport.request.mockRejectedValue(networkError);
-      if (missingSource === 'no database') transport.getDatabaseHandle.mockReturnValue(null);
-      if (missingSource === 'incomplete data') transport.canServeLocalUserData.mockResolvedValue(false);
-      if (missingSource === 'wrong owner') transport.assertLocalUserDataOwner.mockResolvedValue('mismatch');
-      if (missingSource === 'signed out') transport.readLocalUserId.mockResolvedValue(null);
-      if (missingSource === 'declined reader') readers.ticks.mockResolvedValue(null);
+      if (missingSource === 'no database') {
+        transport.getDatabaseHandle.mockReturnValue(null);
+      }
+      if (missingSource === 'incomplete data') {
+        transport.canServeLocalUserData.mockResolvedValue(false);
+      }
+      if (missingSource === 'wrong owner') {
+        transport.assertLocalUserDataOwner.mockResolvedValue('mismatch');
+      }
+      if (missingSource === 'signed out') {
+        transport.readLocalUserId.mockResolvedValue(null);
+      }
+      if (missingSource === 'declined reader') {
+        readers.ticks.mockResolvedValue(null);
+      }
 
       await expect(offlineAwareRequest(GET_TICKS, tickVariables)).rejects.toBe(networkError);
       expect(transport.request).toHaveBeenCalledWith(GET_TICKS, tickVariables);

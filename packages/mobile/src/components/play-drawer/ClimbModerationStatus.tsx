@@ -123,7 +123,9 @@ export const ClimbModerationStatus = memo(function ClimbModerationStatus({
 
   const reasons = useMemo(() => {
     const comments = reasonThread?.comments ?? [];
-    if (!hidden) return [];
+    if (!hidden) {
+      return [];
+    }
     // The proposer's reason is already quoted above the list; the report flow
     // writes it as their comment too, so drop that one copy rather than saying
     // the same sentence twice under the same name.
@@ -143,7 +145,9 @@ export const ClimbModerationStatus = memo(function ClimbModerationStatus({
   const showHiddenBanner = isHidden || !!hidden;
   const hasAnything = showHiddenBanner || !!openHide || openGradeAtAngle.length > 0;
 
-  if (!moderationEnabled || !hasAnything) return null;
+  if (!moderationEnabled || !hasAnything) {
+    return null;
+  }
 
   return (
     <View style={[styles.container, { borderColor: systemColors.separator }]} testID="climb-moderation-status">

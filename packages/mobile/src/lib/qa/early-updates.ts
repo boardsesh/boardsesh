@@ -119,24 +119,36 @@ function isTesterPreview(kind: OtaBranchKind): boolean {
 
 /** What to do about the branch pin. Pure, so every combination is a unit test. */
 export function decideEarlyUpdatesSync(input: EarlyUpdatesSyncInput): EarlyUpdatesSyncAction {
-  if (!input.surfingBuild) return 'none';
+  if (!input.surfingBuild) {
+    return 'none';
+  }
   // The migration clears the override and reloads.
-  if (!input.surfingReady) return 'wait';
+  if (!input.surfingReady) {
+    return 'wait';
+  }
   // Before anything else, flags included: whichever pin is in place, nothing on
   // disk matched it, and leaving it there repeats the emergency launch.
-  if (input.emergencyLaunch) return 'repair';
+  if (input.emergencyLaunch) {
+    return 'repair';
+  }
   // A switch started while flags are unresolved could outrun one about to land.
-  if (!input.flagsResolved) return 'wait';
+  if (!input.flagsResolved) {
+    return 'wait';
+  }
 
   // Refused on the update still running: trying again would write, check and
   // restore for the same answer.
   const leave = input.leaveBlocked ? 'none' : 'leave';
   // The server asked every pinned device to unpin. Whoever owns the pin.
-  if (input.leaveOwed) return leave;
+  if (input.leaveOwed) {
+    return leave;
+  }
 
   if (input.pinnedBranch === EARLY_UPDATES_OTA_BRANCH) {
     // Ours, so the flag going off is acted on whichever bundle is running.
-    if (!input.choice || (input.flag === 'off' && input.flagOffConfirmed)) return leave;
+    if (!input.choice || (input.flag === 'off' && input.flagOffConfirmed)) {
+      return leave;
+    }
     return 'none';
   }
 
@@ -145,15 +157,21 @@ export function decideEarlyUpdatesSync(input: EarlyUpdatesSyncInput): EarlyUpdat
     // it is not, the pin is either waiting for its first update or its branch
     // is gone (the PR merged) and the server is serving the channel's own
     // update under it, for good. Only the server can say which.
-    if (input.runningBranch === input.pinnedBranch) return 'none';
-    if (!input.leaveBlocked) return 'check-preview';
+    if (input.runningBranch === input.pinnedBranch) {
+      return 'none';
+    }
+    if (!input.leaveBlocked) {
+      return 'check-preview';
+    }
     // Already found dead, and it could not be dropped: the phone runs the
     // regular track's update under it. Joining needs no leave, so a phone that
     // wants early updates still gets them.
     return input.choice && input.flag === 'on' ? 'join' : 'none';
   }
   // A preview running that the record does not know yet.
-  if (isTesterPreview(otaBranchKind(input.runningBranch))) return 'none';
+  if (isTesterPreview(otaBranchKind(input.runningBranch))) {
+    return 'none';
+  }
 
   // Only on a flag that SAYS on. No value at all is not a reason to move anyone.
   return input.choice && input.flag === 'on' ? 'join' : 'none';
@@ -189,7 +207,9 @@ export function resetEarlyUpdatesLaunchForTests(): void {
 }
 
 function leaveOutcome(outcome: TrackSwitchOutcome): EarlyUpdatesSyncOutcome {
-  if (outcome === 'switched') return 'left';
+  if (outcome === 'switched') {
+    return 'left';
+  }
   return outcome === 'blocked' ? 'blocked' : 'deferred';
 }
 
@@ -202,7 +222,9 @@ async function joinWhenOffered(lease: OtaOperationLease): Promise<EarlyUpdatesSy
   // pinned request with the channel's own update, which is usually already on
   // disk under another stamp and so could not launch.
   const answer = await lease.waitFor(fetchQaBranches(lease.signal));
-  if (answer.kind !== 'listed' || !offersEarlyUpdates(answer.list)) return 'waiting';
+  if (answer.kind !== 'listed' || !offersEarlyUpdates(answer.list)) {
+    return 'waiting';
+  }
   return (await joinEarlyUpdatesTrack(lease)) === 'switched' ? 'joined' : 'waiting';
 }
 
@@ -222,13 +244,19 @@ async function leaveVanishedPreview(
   const answer = await lease.waitFor(fetchQaBranches(lease.signal));
   // Surfing off is handled where it is noticed; an answer that proves nothing
   // changes nothing.
-  if (answer.kind !== 'listed') return 'none';
+  if (answer.kind !== 'listed') {
+    return 'none';
+  }
   const stillOffered =
     pinnedBranch === STAGING_OTA_BRANCH
       ? answer.list.staging !== null
       : answer.list.previews.some((preview) => preview.branch === pinnedBranch);
-  if (stillOffered) return 'none';
-  if (member && offersEarlyUpdates(answer.list) && (await joinEarlyUpdatesTrack(lease)) === 'switched') return 'joined';
+  if (stillOffered) {
+    return 'none';
+  }
+  if (member && offersEarlyUpdates(answer.list) && (await joinEarlyUpdatesTrack(lease)) === 'switched') {
+    return 'joined';
+  }
   return leaveOutcome(await leaveForProductionTrack(lease));
 }
 
@@ -254,7 +282,9 @@ export function syncEarlyUpdates(environment: EarlyUpdatesSyncEnvironment): Prom
       leaveOwed: getSetting('otaLeaveOwed'),
       leaveBlocked: blockedUpdateId !== null && blockedUpdateId === readRunningUpdateId(),
     });
-    if (action === 'wait' || action === 'none') return 'none';
+    if (action === 'wait' || action === 'none') {
+      return 'none';
+    }
     try {
       if (action === 'repair') {
         // Marked first: the pin is dropped before anything that can fail, and
@@ -265,16 +295,22 @@ export function syncEarlyUpdates(environment: EarlyUpdatesSyncEnvironment): Prom
         // An emergency launch happens to any climber, mostly for reasons that
         // have nothing to do with branches. With no sign of a pin this stops
         // here: no request, and the queue is free again at once.
-        if (!dropPinAfterEmergencyLaunch()) return 'none';
+        if (!dropPinAfterEmergencyLaunch()) {
+          return 'none';
+        }
         await fetchRegularUpdateAfterEmergencyLaunch(lease);
         return 'left';
       }
-      if (action === 'join') return await joinWhenOffered(lease);
+      if (action === 'join') {
+        return await joinWhenOffered(lease);
+      }
       if (action === 'check-preview' && pinnedBranch !== null) {
         return await leaveVanishedPreview(pinnedBranch, choice && environment.flag !== 'off', lease);
       }
       // A leave the flag asked for, as opposed to the climber or the server.
-      if (choice && !getSetting('otaLeaveOwed')) flagLeaveTriedThisLaunch = true;
+      if (choice && !getSetting('otaLeaveOwed')) {
+        flagLeaveTriedThisLaunch = true;
+      }
       return leaveOutcome(await leaveForProductionTrack(lease));
     } catch {
       // Offline is the ordinary reason, at every launch of a phone with no
@@ -318,9 +354,13 @@ export function noteBranchSurfingOff(): Promise<void> {
     } catch {
       completed = false;
     }
-    if (!completed && !getSetting('otaLeaveOwed')) setSetting('otaLeaveOwed', true);
+    if (!completed && !getSetting('otaLeaveOwed')) {
+      setSetting('otaLeaveOwed', true);
+    }
   }).catch(() => {
-    if (!getSetting('otaLeaveOwed')) setSetting('otaLeaveOwed', true);
+    if (!getSetting('otaLeaveOwed')) {
+      setSetting('otaLeaveOwed', true);
+    }
   });
 }
 
@@ -339,6 +379,8 @@ export type OwnTrackOutcome = SurfOutcome | 'early-updates-next-launch';
  * still in place and the caller says so.
  */
 export async function returnToOwnTrack(member: boolean): Promise<OwnTrackOutcome> {
-  if (member && (await runPinChangeExclusively(joinWhenOffered)) === 'joined') return 'early-updates-next-launch';
+  if (member && (await runPinChangeExclusively(joinWhenOffered)) === 'joined') {
+    return 'early-updates-next-launch';
+  }
   return surfToProduction();
 }

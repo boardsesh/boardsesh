@@ -3,7 +3,9 @@ export function orderBoardsForPartnerWorkout<Board extends { boardType: string; 
   boards: readonly Board[],
   preferred: { type: string; angle?: number } | undefined,
 ): Board[] {
-  if (!preferred) return [...boards];
+  if (!preferred) {
+    return [...boards];
+  }
   const rank = (board: Board) =>
     board.boardType !== preferred.type ? 2 : preferred.angle === undefined || board.angle === preferred.angle ? 0 : 1;
   return boards

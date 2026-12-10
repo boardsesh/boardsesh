@@ -29,14 +29,18 @@ export type AuthProvider = 'google' | 'apple';
  * (an Apple-only build omits it). Android needs no URL scheme.
  */
 export function isGoogleSignInConfigured(): boolean {
-  if (!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID) return false;
+  if (!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID) {
+    return false;
+  }
   // iOS additionally needs the iOS client ID: GoogleSignin.configure reads it
   // for the native flow, and app.config.ts derives the required URL scheme from
   // it. The scheme-only override isn't enough — configure would have no client
   // ID and signIn() would throw. (EXPO_PUBLIC_* are inlined at JS-bundle build
   // time, so an OTA update must be built with the same Google config as the
   // binary it lands on.)
-  if (Platform.OS === 'ios') return Boolean(process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID);
+  if (Platform.OS === 'ios') {
+    return Boolean(process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID);
+  }
   return true;
 }
 
@@ -135,7 +139,9 @@ export async function signInWithApple(): Promise<OAuthSignInResult> {
     // with the message only. Without the message arm the cancel escapes to the
     // caller's outer catch, where iOS unconditionally runs the browser OAuth
     // fallback — backing out of the Apple sheet then opened a web sign-in (#3088).
-    if (isAppleSignInCancellation(error)) return { success: false, cancelled: true };
+    if (isAppleSignInCancellation(error)) {
+      return { success: false, cancelled: true };
+    }
     throw error;
   }
 
@@ -156,7 +162,9 @@ export async function signInWithApple(): Promise<OAuthSignInResult> {
 
 let googleConfigured = false;
 function configureGoogleSignin(): void {
-  if (googleConfigured) return;
+  if (googleConfigured) {
+    return;
+  }
   // webClientId is required to receive an idToken; iosClientId scopes the
   // native flow on iOS. Both are inlined at build time (EXPO_PUBLIC_*).
   //
@@ -194,7 +202,9 @@ export async function signInWithGoogle(): Promise<OAuthSignInResult> {
     }
     return oauthNativeSignIn('google', idToken);
   } catch (error) {
-    if (isGoogleCancellation(error)) return { success: false, cancelled: true };
+    if (isGoogleCancellation(error)) {
+      return { success: false, cancelled: true };
+    }
     // An error that isn't one of the library's known status codes is, on Android,
     // almost always a config problem: the running build's signing-cert SHA-1 isn't
     // registered as an Android OAuth client for the package (the classic Play
@@ -205,13 +215,14 @@ export async function signInWithGoogle(): Promise<OAuthSignInResult> {
     if (__DEV__) {
       const errorCode = nativeSignInErrorCode(error);
       const isKnownStatus = errorCode !== undefined && Object.values(statusCodes).includes(errorCode);
-      if (!isKnownStatus)
+      if (!isKnownStatus) {
         console.warn(
           `[auth] Google sign-in failed with an unmapped error (code: ${errorCode ?? 'none'}). On Android ` +
             "this is typically a config issue — the build's signing-certificate SHA-1 isn't registered as an " +
             "Android OAuth client for com.boardsesh.app in the webClientId's Google Cloud project. Get the " +
             'SHA-1 via `apksigner verify --print-certs <apk>` (see docs/operations/android-sideload-build.md).',
         );
+      }
     }
     throw error;
   }
@@ -334,21 +345,31 @@ async function signInWithProviderWeb(provider: AuthProvider): Promise<OAuthSignI
   // The in-app browser failed to present. This is the iOS 26 dead-end we're
   // fixing — a real "couldn't open the browser", not a user cancel and not a
   // network-class server failure. Its own analytics reason so it's visible.
-  if (race.type === 'error') return { success: false, status: null, error: 'browser_unavailable' };
+  if (race.type === 'error') {
+    return { success: false, status: null, error: 'browser_unavailable' };
+  }
 
   // The Android Custom Tab opened but neither a callback nor a terminal close
   // signal arrived within the bounded race. Keep this distinct from both a
   // browser presentation error and an intentional user cancellation.
-  if (race.type === 'timeout') return { success: false, status: null, error: 'browser_timeout' };
+  if (race.type === 'timeout') {
+    return { success: false, status: null, error: 'browser_timeout' };
+  }
 
   // The user closed the browser before the callback deep link arrived.
-  if (race.type === 'cancel') return { success: false, cancelled: true };
+  if (race.type === 'cancel') {
+    return { success: false, cancelled: true };
+  }
 
   const params = parseDeepLinkQueryParams(race.url);
   const error = params.get('error');
-  if (error) return { success: false, status: null, error };
+  if (error) {
+    return { success: false, status: null, error };
+  }
   const transferToken = params.get('transferToken');
-  if (!transferToken) return { success: false, status: null, error: 'no_transfer_token' };
+  if (!transferToken) {
+    return { success: false, status: null, error: 'no_transfer_token' };
+  }
 
   return exchangeTransferToken(transferToken);
 }
@@ -536,7 +557,9 @@ export async function signOutForGeneration(signOutGeneration: number): Promise<b
     // Revocation is best-effort. A keychain read failure must not prevent the
     // deletion/tombstone path below from removing locally usable credentials.
   }
-  if (!isAuthCredentialGenerationCurrent(signOutGeneration)) return false;
+  if (!isAuthCredentialGenerationCurrent(signOutGeneration)) {
+    return false;
+  }
   const clearedGeneration = signOutGeneration + 1;
   const clearPromise = clearTokensForGeneration(signOutGeneration);
   if (refreshToken) {
@@ -551,7 +574,9 @@ export async function signOutForGeneration(signOutGeneration: number): Promise<b
     const cleared = await clearPromise;
     return cleared && isAuthCredentialGenerationCurrent(clearedGeneration);
   } catch (error) {
-    if (!isAuthCredentialGenerationCurrent(clearedGeneration)) return false;
+    if (!isAuthCredentialGenerationCurrent(clearedGeneration)) {
+      return false;
+    }
     throw error;
   }
 }

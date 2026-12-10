@@ -24,7 +24,9 @@ function useClaimSheet() {
   const [claimGym, setClaimGym] = useState<Gym | null>(null);
   const sheetRef = useRef<ManagedSheetHandle>(null);
   useEffect(() => {
-    if (claimGym) sheetRef.current?.present();
+    if (claimGym) {
+      sheetRef.current?.present();
+    }
   }, [claimGym]);
   const onClosed = useCallback(() => setClaimGym(null), []);
   const sheet = claimGym ? (

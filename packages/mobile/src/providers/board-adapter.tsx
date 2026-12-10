@@ -83,7 +83,9 @@ async function readLocalTickRevisions(
   climbUuids: string[],
 ): Promise<ReadonlyMap<string, number | null>> {
   const db = getDatabaseHandle();
-  if (!db) return NO_TICK_REVISIONS;
+  if (!db) {
+    return NO_TICK_REVISIONS;
+  }
   return readTickRevisionsLocal(db, boardType, climbUuids, await getLocalUserId(db));
 }
 
@@ -129,7 +131,9 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
         ? undefined
         : async (input, { queryClient }) => {
             const db = getDatabaseHandle();
-            if (!db) return null;
+            if (!db) {
+              return null;
+            }
             const saved = await saveClimbLocal(db, input);
             if (saved) {
               const graphqlFetch: GraphQLFetch = offlineWriteFetch;
@@ -148,7 +152,9 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
         ? undefined
         : async (input, { queryClient }) => {
             const db = getDatabaseHandle();
-            if (!db) return null;
+            if (!db) {
+              return null;
+            }
             const saved = await updateClimbLocal(db, input);
             if (saved) {
               const graphqlFetch: GraphQLFetch = offlineWriteFetch;
@@ -187,7 +193,9 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
         ? undefined
         : async (variables, { queryClient }) => {
             const db = getDatabaseHandle();
-            if (!db) return null;
+            if (!db) {
+              return null;
+            }
 
             // Drain, then pull — not a bare drain: the server grades the
             // board_climb_stats row for the tick's angle as the mutation lands,
@@ -287,7 +295,9 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
 
               // Nothing queued: fall through to the direct network save, which
               // now carries the stamped uuid so it cannot double-deliver.
-              if (!queued) return null;
+              if (!queued) {
+                return null;
+              }
 
               // Deliberately NO invalidateQueries(['localTicks', …]) here: with no
               // local tick row the badge query's JOIN returns 0 either way, so it

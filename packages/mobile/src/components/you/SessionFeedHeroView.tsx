@@ -10,9 +10,15 @@ import { Text } from '../Text';
 import { gradeBadgeColor } from './profile-chart-colors';
 const HERO_MEDIA = { width: 84, height: 104 } as const;
 function tickStatusLabel(status: string, t: (key: string) => string): string {
-  if (status === 'flash') return t('sessionFeedCard.status.flash');
-  if (status === 'send') return t('sessionFeedCard.status.send');
-  if (status === 'attempt') return t('sessionFeedCard.status.attempt');
+  if (status === 'flash') {
+    return t('sessionFeedCard.status.flash');
+  }
+  if (status === 'send') {
+    return t('sessionFeedCard.status.send');
+  }
+  if (status === 'attempt') {
+    return t('sessionFeedCard.status.attempt');
+  }
   return status;
 }
 /** Hero for sessions with no beta: enlarged board art + the hardest send. */

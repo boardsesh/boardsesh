@@ -119,7 +119,9 @@ const SERVER: PrivacySettings = {
 
 function row<TKind extends MoreRow['kind']>(key: string, kind: TKind): Extract<MoreRow, { kind: TKind }> {
   const found = state.model?.sections.flatMap((section) => section.rows).find((candidate) => candidate.key === key);
-  if (!found || found.kind !== kind) throw new Error(`no ${kind} row ${key}`);
+  if (!found || found.kind !== kind) {
+    throw new Error(`no ${kind} row ${key}`);
+  }
   return found as Extract<MoreRow, { kind: TKind }>;
 }
 const hasRow = (key: string) =>

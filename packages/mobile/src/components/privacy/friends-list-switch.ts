@@ -23,10 +23,18 @@ export function showsFriendsListSwitch(
   gym: FriendsListGym | null | undefined,
   boardOwnerId: string | null,
 ): boolean {
-  if (isSprayWall) return false;
-  if (audience !== 'unlisted' && audience !== 'invite_only') return false;
-  if (gym === undefined) return false;
-  if (gym === null) return true;
+  if (isSprayWall) {
+    return false;
+  }
+  if (audience !== 'unlisted' && audience !== 'invite_only') {
+    return false;
+  }
+  if (gym === undefined) {
+    return false;
+  }
+  if (gym === null) {
+    return true;
+  }
   // `isListed` is always selected; read a missing one as listed, the safe side.
   return gym.ownerId === boardOwnerId && !(gym.isPublic && gym.isListed !== false);
 }

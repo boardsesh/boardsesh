@@ -70,7 +70,9 @@ export function HorizontalScrollSection({
               ? ({ nativeEvent }) => {
                   const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
                   const distanceFromEnd = contentSize.width - (contentOffset.x + layoutMeasurement.width);
-                  if (distanceFromEnd < END_REACHED_THRESHOLD) onEndReached();
+                  if (distanceFromEnd < END_REACHED_THRESHOLD) {
+                    onEndReached();
+                  }
                 }
               : undefined
           }

@@ -20,7 +20,9 @@ import { POPULARITY_BUCKETS, RATING_BUCKETS } from '../../../lib/filter-chip-men
 const text = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
 
 const mockT = ((key: string, opts?: Record<string, unknown>) => {
-  if (key === 'mobile.search.rating') return `${text(opts?.count)}+ ⭐`;
+  if (key === 'mobile.search.rating') {
+    return `${text(opts?.count)}+ ⭐`;
+  }
   return key;
 }) as unknown as TFunction<'climbs'>;
 
@@ -117,7 +119,9 @@ describe('progressToFlags (chip commit)', () => {
 
 describe('isSortOption', () => {
   it('accepts real sort keys and rejects a stray tag', () => {
-    for (const option of SORT_OPTIONS) expect(isSortOption(option)).toBe(true);
+    for (const option of SORT_OPTIONS) {
+      expect(isSortOption(option)).toBe(true);
+    }
     expect(isSortOption('sideways')).toBe(false);
     expect(isSortOption('')).toBe(false);
   });
@@ -139,7 +143,9 @@ describe('accuracyChipLabel / isAccuracyTag', () => {
     expect(isAccuracyTag('off')).toBe(true);
     for (const value of GRADE_ACCURACY_VALUES) {
       // '0' is never a chip tag — it maps to 'off'.
-      if (value !== '0') expect(isAccuracyTag(value)).toBe(true);
+      if (value !== '0') {
+        expect(isAccuracyTag(value)).toBe(true);
+      }
     }
     expect(isAccuracyTag('0')).toBe(false);
     expect(isAccuracyTag('0.99')).toBe(false);
@@ -162,7 +168,9 @@ describe('climbTypeChipLabel / isClimbType', () => {
   });
 
   it('accepts the three values and rejects others', () => {
-    for (const value of ['boulders', 'routes', 'both'] as const) expect(isClimbType(value)).toBe(true);
+    for (const value of ['boulders', 'routes', 'both'] as const) {
+      expect(isClimbType(value)).toBe(true);
+    }
     expect(isClimbType('slab')).toBe(false);
     expect(isClimbType('')).toBe(false);
   });

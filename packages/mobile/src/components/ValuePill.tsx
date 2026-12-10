@@ -61,11 +61,15 @@ export function ValuePill({
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const handlePressIn = useCallback(() => {
-    if (reduceMotion) return;
+    if (reduceMotion) {
+      return;
+    }
     scale.value = withSpring(0.92, springs.snappy);
   }, [reduceMotion, scale]);
   const handlePressOut = useCallback(() => {
-    if (reduceMotion) return;
+    if (reduceMotion) {
+      return;
+    }
     scale.value = withSpring(1, springs.snappy);
   }, [reduceMotion, scale]);
 

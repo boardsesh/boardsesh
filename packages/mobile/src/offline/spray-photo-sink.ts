@@ -39,7 +39,9 @@ import { clearSprayPhotoPending, recordSprayPhotoFailure } from './spray-photo-r
  * disk costs a single `stat`. A reset is the only event that fetches bytes.
  */
 export const sprayWallPhotoSink: DocumentsPulledSink = async ({ tableName, documents, db }) => {
-  if (tableName !== 'spray_walls') return;
+  if (tableName !== 'spray_walls') {
+    return;
+  }
   const generation = sprayPrivacyGeneration();
 
   for (const document of documents) {
@@ -47,11 +49,15 @@ export const sprayWallPhotoSink: DocumentsPulledSink = async ({ tableName, docum
     const photoUrl = document.photo_url;
     const layoutId = typeof document.layout_id === 'number' ? document.layout_id : Number(document.layout_id);
     // A photograph without a valid wall identity cannot be fenced per wall.
-    if (!Number.isFinite(layoutId)) continue;
+    if (!Number.isFinite(layoutId)) {
+      continue;
+    }
     // A wall with no published version has neither; a backend with no private
     // bucket configured sends the key and no URL. Both are "nothing to fetch",
     // not an error — the wall still syncs its holds.
-    if (typeof photoKey !== 'string' || !photoKey) continue;
+    if (typeof photoKey !== 'string' || !photoKey) {
+      continue;
+    }
 
     // NO RETRY MARKER HERE, deliberately, and it is not the same case as a
     // failed download. A missing `photo_url` means the SERVER could not produce
@@ -65,7 +71,9 @@ export const sprayWallPhotoSink: DocumentsPulledSink = async ({ tableName, docum
     // producing URLs again. A download that fails with a URL in hand is the
     // opposite case — the signature was real and a fresh one is worth asking
     // for — and that one goes through `recordSprayPhotoFailure` below.
-    if (typeof photoUrl !== 'string' || !photoUrl) continue;
+    if (typeof photoUrl !== 'string' || !photoUrl) {
+      continue;
+    }
 
     const wallGeneration = sprayPrivacyGeneration(layoutId);
     // A wall is usually opened before it is downloaded, so the renderer has
@@ -77,8 +85,12 @@ export const sprayWallPhotoSink: DocumentsPulledSink = async ({ tableName, docum
       layoutId,
       findCachedSprayPhotoForObjectKey(layoutId, photoKey),
     );
-    if (generation !== sprayPrivacyGeneration()) return;
-    if (wallGeneration !== sprayPrivacyGeneration(layoutId)) continue;
+    if (generation !== sprayPrivacyGeneration()) {
+      return;
+    }
+    if (wallGeneration !== sprayPrivacyGeneration(layoutId)) {
+      continue;
+    }
     if (stored) {
       // The renderer reads the stored copy from now on, so its own copy is
       // dead weight unless a board on screen is still drawing it.
@@ -130,11 +142,15 @@ export const sprayWallPhotoSink: DocumentsPulledSink = async ({ tableName, docum
   // the device may hold ten, and deleting the other nine's photographs is the
   // failure this read exists to avoid. An empty result deletes nothing
   // (`pruneStoredSprayPhotos` refuses an empty live set).
-  if (documents.length === 0) return;
+  if (documents.length === 0) {
+    return;
+  }
   const rows = await db.getAllAsync<{ photo_key: string | null }>(
     'SELECT photo_key FROM spray_walls WHERE photo_key IS NOT NULL',
   );
-  if (generation !== sprayPrivacyGeneration()) return;
+  if (generation !== sprayPrivacyGeneration()) {
+    return;
+  }
   pruneStoredSprayPhotos(rows.map((row) => row.photo_key).filter((key): key is string => !!key));
 };
 
@@ -152,7 +168,9 @@ export function createSprayWallDeletedSink(
   queryClient?: Pick<QueryClient, 'cancelQueries' | 'removeQueries'>,
 ): RowsDeletedSink {
   return async ({ tableName, rows, db }) => {
-    if (tableName !== 'spray_walls') return;
+    if (tableName !== 'spray_walls') {
+      return;
+    }
     const filters: QueryFilters[] = [];
     // Withdraw every renderer before awaiting query cancellation or SQLite.
     for (const row of rows) {
@@ -165,7 +183,9 @@ export function createSprayWallDeletedSink(
         filters.push({ queryKey: ['sprayWallByLayout', layoutId] });
       }
       const photoKey = row.photo_key;
-      if (typeof photoKey === 'string' && photoKey) deleteStoredSprayPhoto(photoKey);
+      if (typeof photoKey === 'string' && photoKey) {
+        deleteStoredSprayPhoto(photoKey);
+      }
       const wallUuid = row.board_uuid;
       if (typeof wallUuid === 'string' && wallUuid) {
         filters.push(
@@ -178,7 +198,9 @@ export function createSprayWallDeletedSink(
     // remove the cached payload so its late response cannot seed a fresh load.
     if (queryClient) {
       await Promise.all(filters.map((filter) => queryClient.cancelQueries(filter)));
-      for (const filter of filters) queryClient.removeQueries(filter);
+      for (const filter of filters) {
+        queryClient.removeQueries(filter);
+      }
     }
     for (const row of rows) {
       const layoutId = typeof row.layout_id === 'number' ? row.layout_id : Number(row.layout_id);

@@ -193,8 +193,9 @@ describe('query observer recovery and cancellation', () => {
       { response: { errors: [{ extensions: { code: 'GRAPHQL_VALIDATION_FAILED' } }] } },
       { name: 'BackendUnavailableError' },
       { code: 'GRAPHQL_REQUEST_TIMEOUT' },
-    ])
+    ]) {
       expect(shouldRetryBoardSearch(0, error)).toBe(false);
+    }
     expect(shouldRetryBoardSearch(0, new Error('ordinary'))).toBe(true);
     expect(shouldRetryBoardSearch(2, new Error('ordinary'))).toBe(false);
   });

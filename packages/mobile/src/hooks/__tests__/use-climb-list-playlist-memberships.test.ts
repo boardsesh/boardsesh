@@ -145,7 +145,9 @@ describe('useClimbListPlaylistMemberships', () => {
       rerender({ climbUuids });
       expect(membershipsFor('a')).toEqual(['new-a']);
       expect(membershipsFor('b')).toEqual(['old-b']);
-      if (settlesBeforeRead) device.protectedClimbs.delete('a');
+      if (settlesBeforeRead) {
+        device.protectedClimbs.delete('a');
+      }
       lookup.resolve({ playlistsForClimbs: [{ climbUuid: 'b', playlistUuids: ['new-b'] }] });
       await flush();
       expect(membershipsFor('a')).toEqual(['new-a']);
@@ -288,9 +290,15 @@ describe('useClimbListPlaylistMemberships', () => {
   });
 
   it.each(['signed-out', 'disabled', 'missing-account'])('does not request memberships when %s', async (gate) => {
-    if (gate === 'signed-out') device.isAuthenticated = false;
-    if (gate === 'disabled') device.enabled = false;
-    if (gate === 'missing-account') device.userId = undefined;
+    if (gate === 'signed-out') {
+      device.isAuthenticated = false;
+    }
+    if (gate === 'disabled') {
+      device.enabled = false;
+    }
+    if (gate === 'missing-account') {
+      device.userId = undefined;
+    }
     mountList(['a']);
     await flush();
     expect(request).not.toHaveBeenCalled();

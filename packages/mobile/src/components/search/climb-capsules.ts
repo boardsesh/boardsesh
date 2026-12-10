@@ -123,7 +123,9 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
       // Recent ▾: shown while pinned and there are saved searches. Each one is
       // something to apply, so a tap re-applies even the checked (current) one.
       case 'recent': {
-        if (!recentFilters || recentFilters.length === 0 || !onApplyRecent || !currentFilters) return null;
+        if (!recentFilters || recentFilters.length === 0 || !onApplyRecent || !currentFilters) {
+          return null;
+        }
         const current = findCurrentRecentFilter(recentFilters, currentFilters, currentSearchText ?? '');
         return {
           kind: 'menu',
@@ -174,13 +176,17 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
           })),
           selected: accuracyValue,
           onSelect: (value) => {
-            if (isAccuracyTag(value)) onChangeAccuracy(value);
+            if (isAccuracyTag(value)) {
+              onChangeAccuracy(value);
+            }
           },
         };
 
       // Your progress ▾: auth-gated. Resting label is the dimension name.
       case 'progress':
-        if (!canFilterProgress) return null;
+        if (!canFilterProgress) {
+          return null;
+        }
         return {
           kind: 'menu',
           key: 'progress',
@@ -189,7 +195,9 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
           options: PROGRESS_FILTER_VALUES.map((value) => ({ value, label: progressFilterLabel(value, t) })),
           selected: progress,
           onSelect: (value) => {
-            if (isProgressFilter(value)) onChangeProgress(value);
+            if (isProgressFilter(value)) {
+              onChangeProgress(value);
+            }
           },
         };
 
@@ -209,7 +217,9 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
           })),
           selected: collection,
           onSelect: (value) => {
-            if (isCollectionFilter(value)) onChangeCollection(value);
+            if (isCollectionFilter(value)) {
+              onChangeCollection(value);
+            }
           },
         };
 
@@ -224,7 +234,9 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
           options: CLIMB_TYPE_VALUES.map((value) => ({ value, label: climbTypeChipLabel(value, t) })),
           selected: climbType,
           onSelect: (value) => {
-            if (isClimbType(value)) onChangeClimbType(value);
+            if (isClimbType(value)) {
+              onChangeClimbType(value);
+            }
           },
         };
 
@@ -234,7 +246,9 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
       case 'tall':
       case 'wide': {
         const dimension = dimensionChips.find((candidate) => candidate.key === kind);
-        if (!dimension) return null;
+        if (!dimension) {
+          return null;
+        }
         return {
           kind: 'toggleMenu',
           key: dimension.key,
@@ -256,7 +270,9 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
       // Benchmarks only, named Verified on Kilter: a plain on/off toggle. A spray
       // wall has none, so the chip shows there only while it is on.
       case 'benchmarks':
-        if (!offersBenchmarksFilter(isSprayWall, benchmarksActive)) return null;
+        if (!offersBenchmarksFilter(isSprayWall, benchmarksActive)) {
+          return null;
+        }
         return {
           kind: 'toggle',
           key: 'benchmarks',
@@ -307,7 +323,9 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
 
       // Fits my board: a plain toggle, playlist-only and only with an active board.
       case 'boardFit':
-        if (!boardFit) return null;
+        if (!boardFit) {
+          return null;
+        }
         return {
           kind: 'toggle',
           key: 'boardFit',
@@ -331,7 +349,9 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
             onSelect: sortControl.onSelect,
           };
         }
-        if (sortBy === undefined || !onChangeSort) return null;
+        if (sortBy === undefined || !onChangeSort) {
+          return null;
+        }
         const sortLabelFor = buildSortLabel(t);
         const sortIsActive = sortActive ?? false;
         return {
@@ -342,7 +362,9 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
           options: SORT_OPTIONS.map((value) => ({ value, label: sortLabelFor(value) ?? value })),
           selected: sortBy,
           onSelect: (value) => {
-            if (isSortOption(value)) onChangeSort(value);
+            if (isSortOption(value)) {
+              onChangeSort(value);
+            }
           },
         };
       }
@@ -352,7 +374,9 @@ export function buildClimbCapsules(props: FilterChipRowProps, t: TFunction<'clim
   // Each pinned kind once, in the saved order: a capsule key appears once in a row.
   for (const kind of new Set(pinnedChips)) {
     const capsule = pinnedCapsule(kind);
-    if (capsule) capsules.push(capsule);
+    if (capsule) {
+      capsules.push(capsule);
+    }
   }
 
   return capsules;

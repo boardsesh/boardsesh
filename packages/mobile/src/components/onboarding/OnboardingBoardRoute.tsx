@@ -75,14 +75,21 @@ export function OnboardingBoardRoute({ bodyColor, backgroundColor }: { bodyColor
    */
   const offerDownload = useCallback(
     async (board: UserBoard) => {
-      if (!offlineDownloadsEnabled || isOffline) return;
-      if (boardOfflineState(board) !== 'off') return;
+      if (!offlineDownloadsEnabled || isOffline) {
+        return;
+      }
+      if (boardOfflineState(board) !== 'off') {
+        return;
+      }
 
       const context = nudgeContextFor(board, 'onboarding');
       trackNudgeShown(context);
       const confirmed = await confirmAndDownload(board, { trigger: 'onboarding', source: 'onboarding' });
-      if (confirmed) trackNudgeAccepted(context, 'download');
-      else trackNudgeDismissed(context, 'once');
+      if (confirmed) {
+        trackNudgeAccepted(context, 'download');
+      } else {
+        trackNudgeDismissed(context, 'once');
+      }
     },
     [offlineDownloadsEnabled, isOffline, boardOfflineState, nudgeContextFor, confirmAndDownload],
   );
@@ -110,7 +117,9 @@ export function OnboardingBoardRoute({ bodyColor, backgroundColor }: { bodyColor
   // Keep the selected board stable until its bind and download offer finish.
   const onSelect = useCallback(
     (board: UserBoard) => {
-      if (bindingRef.current) return;
+      if (bindingRef.current) {
+        return;
+      }
       bindingRef.current = true;
       void activateBoard(board)
         .catch(reportError)

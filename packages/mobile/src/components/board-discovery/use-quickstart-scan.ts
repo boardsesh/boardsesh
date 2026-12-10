@@ -86,8 +86,11 @@ export function useQuickstartScan({
   // scan starts over with no serials.
   const drawnAnswerRef = useRef<QuickstartSerialAnswer | null>(null);
   useEffect(() => {
-    if (serials.length === 0) drawnAnswerRef.current = null;
-    else if (answerForSerialsHeard) drawnAnswerRef.current = answerForSerialsHeard;
+    if (serials.length === 0) {
+      drawnAnswerRef.current = null;
+    } else if (answerForSerialsHeard) {
+      drawnAnswerRef.current = answerForSerialsHeard;
+    }
   }, [serials, answerForSerialsHeard]);
   const { lookup, answer } = carryDrawnAnswer({
     lookup: lookupForSerialsHeard,

@@ -33,13 +33,17 @@ export function ClimbProgressProvider({
   );
   const store = useMemo(() => createClimbProgressStore(generation, getCredentialGeneration), [generation]);
   useLayoutEffect(() => {
-    if (!active) store.clear();
+    if (!active) {
+      store.clear();
+    }
   }, [active, store]);
   useEffect(
     () =>
       active
         ? subscribeToCredentialChanges(() => {
-            if (generation !== getCredentialGeneration()) store.clear();
+            if (generation !== getCredentialGeneration()) {
+              store.clear();
+            }
           })
         : undefined,
     [active, generation, store],
@@ -76,7 +80,9 @@ function ProgressScopeLoaders({
     return [...byBoard].map(([boardName, uuids]) => ({ boardName, climbUuids: [...uuids] }));
   }, [targets]);
   useLayoutEffect(() => {
-    if (!isAuthenticated || isLoading) store.clear();
+    if (!isAuthenticated || isLoading) {
+      store.clear();
+    }
   }, [isAuthenticated, isLoading, store]);
   return isAuthenticated && !isLoading ? (
     <>
@@ -103,7 +109,9 @@ const BoardProgressBatch = memo(function BoardProgressBatch({
   const subscribe = useCallback(
     (listener: () => void) =>
       queryClient.getQueryCache().subscribe((event) => {
-        if (event.type === 'removed') listener();
+        if (event.type === 'removed') {
+          listener();
+        }
       }),
     [queryClient],
   );
@@ -113,7 +121,9 @@ const BoardProgressBatch = memo(function BoardProgressBatch({
   // A cache removal changes useLogbook's accumulated observer, so an old query
   // identity becomes a fresh board query without a separate volatile context.
   useLayoutEffect(() => {
-    if (generation !== getCredentialGeneration() || !scope.belongsToCurrentScope(boardName)) return;
+    if (generation !== getCredentialGeneration() || !scope.belongsToCurrentScope(boardName)) {
+      return;
+    }
     store.publish(boardName, logbook);
   }, [boardName, logbook, generation, scope, store]);
   return null;

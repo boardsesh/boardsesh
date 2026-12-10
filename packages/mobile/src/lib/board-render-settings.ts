@@ -132,7 +132,9 @@ function pickFlag(value: unknown, fallback: boolean): boolean {
  * render that is pixel-identical to the first.
  */
 function clampSetting(value: unknown, bounds: { min: number; max: number }, fallback: number): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback;
+  }
   return Math.round(Math.min(bounds.max, Math.max(bounds.min, value)) * 100) / 100;
 }
 
@@ -197,10 +199,16 @@ export type BoardRenderDefault = {
  * one, because it reaches the same Rust renderer.
  */
 export function sanitizeBoardRenderDefault(rawDefault: unknown): BoardRenderDefault | null {
-  if (!isRecord(rawDefault)) return null;
+  if (!isRecord(rawDefault)) {
+    return null;
+  }
   const { mode, boardsesh } = rawDefault;
-  if (mode !== 'classic' && mode !== 'aura') return null;
-  if (!isRecord(boardsesh)) return null;
+  if (mode !== 'classic' && mode !== 'aura') {
+    return null;
+  }
+  if (!isRecord(boardsesh)) {
+    return null;
+  }
   return { mode, boardsesh: sanitizeBoardseshRenderSettings(boardsesh) };
 }
 
@@ -217,7 +225,9 @@ export function boardLookForRender(input: {
   hasSettingsOverride: boolean;
   hasMarkStyleOverride: boolean;
 }): BoardRenderSettings | null {
-  if (input.useOwnLook || input.hasSettingsOverride || input.hasMarkStyleOverride) return null;
+  if (input.useOwnLook || input.hasSettingsOverride || input.hasMarkStyleOverride) {
+    return null;
+  }
   return input.storedLook;
 }
 
@@ -229,10 +239,16 @@ export function boardLookForRender(input: {
  * to the app default rather than hand `undefined` knobs to the signature.
  */
 function usableBoardDefault(boardDefault: BoardRenderSettings | null | undefined): BoardRenderDefault | null {
-  if (!isRecord(boardDefault)) return null;
+  if (!isRecord(boardDefault)) {
+    return null;
+  }
   const { mode, boardsesh } = boardDefault as { mode: unknown; boardsesh: unknown };
-  if (mode !== 'classic' && mode !== 'aura') return null;
-  if (!isRecord(boardsesh)) return null;
+  if (mode !== 'classic' && mode !== 'aura') {
+    return null;
+  }
+  if (!isRecord(boardsesh)) {
+    return null;
+  }
   return { mode, boardsesh: boardDefault.boardsesh };
 }
 
@@ -259,7 +275,9 @@ export function requestedBoardRenderMode(
   boardDefault?: BoardRenderSettings | null,
 ): 'classic' | 'aura' {
   const usable = usableBoardDefault(boardDefault);
-  if (usable) return usable.mode;
+  if (usable) {
+    return usable.mode;
+  }
   return settings.mode === 'default' ? 'aura' : settings.mode;
 }
 
@@ -313,7 +331,9 @@ export function resolveEffectiveRenderSettings(
  * field lists together.
  */
 function withViewerAccessibility(boardDefault: BoardRenderSettings, viewer: BoardRenderSettings): BoardRenderSettings {
-  if (!viewer.boardsesh.roleGlyphs || boardDefault.boardsesh.roleGlyphs) return boardDefault;
+  if (!viewer.boardsesh.roleGlyphs || boardDefault.boardsesh.roleGlyphs) {
+    return boardDefault;
+  }
   return { mode: boardDefault.mode, boardsesh: { ...boardDefault.boardsesh, roleGlyphs: true } };
 }
 
@@ -351,7 +371,9 @@ export function buildBoardRenderSignature(
   fieldColor: string,
   veilOpacity: number,
 ): string {
-  if (effective.mode !== 'aura') return '';
+  if (effective.mode !== 'aura') {
+    return '';
+  }
 
   const { boardsesh } = effective;
   const defaults = DEFAULT_BOARDSESH_RENDER_SETTINGS;
@@ -360,23 +382,43 @@ export function buildBoardRenderSignature(
   // and buy a string nobody sees.
   const tokens: string[] = ['mode-boardsesh'];
 
-  if (effective.glowFalloff !== 'soft') tokens.push(`glow-${effective.glowFalloff}`);
-  if (boardsesh.glowReach !== defaults.glowReach) tokens.push(`reach-${formatSettingNumber(boardsesh.glowReach)}`);
+  if (effective.glowFalloff !== 'soft') {
+    tokens.push(`glow-${effective.glowFalloff}`);
+  }
+  if (boardsesh.glowReach !== defaults.glowReach) {
+    tokens.push(`reach-${formatSettingNumber(boardsesh.glowReach)}`);
+  }
   if (boardsesh.plateauShare !== defaults.plateauShare) {
     tokens.push(`plateau-${formatSettingNumber(boardsesh.plateauShare)}`);
   }
   tokens.push(veilOpacity > 0 ? `veil-${formatFieldColor(fieldColor)}-${formatVeilPercent(veilOpacity)}` : 'veil-off');
-  if (boardsesh.markStyle !== defaults.markStyle) tokens.push(`marks-${boardsesh.markStyle}`);
-  if (boardsesh.fillOpacity !== defaults.fillOpacity) tokens.push(`fill-${formatSettingNumber(boardsesh.fillOpacity)}`);
-  if (boardsesh.softDisc) tokens.push('disc');
-  if (!boardsesh.smallHoldBoost) tokens.push('noboost');
-  if (!boardsesh.ledDots) tokens.push('noleds');
-  if (boardsesh.roleGlyphs) tokens.push('glyphs');
-  if (boardsesh.thumbnailStyle !== defaults.thumbnailStyle) tokens.push(`thumb-${boardsesh.thumbnailStyle}`);
+  if (boardsesh.markStyle !== defaults.markStyle) {
+    tokens.push(`marks-${boardsesh.markStyle}`);
+  }
+  if (boardsesh.fillOpacity !== defaults.fillOpacity) {
+    tokens.push(`fill-${formatSettingNumber(boardsesh.fillOpacity)}`);
+  }
+  if (boardsesh.softDisc) {
+    tokens.push('disc');
+  }
+  if (!boardsesh.smallHoldBoost) {
+    tokens.push('noboost');
+  }
+  if (!boardsesh.ledDots) {
+    tokens.push('noleds');
+  }
+  if (boardsesh.roleGlyphs) {
+    tokens.push('glyphs');
+  }
+  if (boardsesh.thumbnailStyle !== defaults.thumbnailStyle) {
+    tokens.push(`thumb-${boardsesh.thumbnailStyle}`);
+  }
   // Load-bearing: Modern Classic is Aura's every other knob, so without this
   // token the two looks share a cache entry and whichever rendered first is
   // what both draw.
-  if (boardsesh.holdShape !== defaults.holdShape) tokens.push(`shape-${boardsesh.holdShape}`);
+  if (boardsesh.holdShape !== defaults.holdShape) {
+    tokens.push(`shape-${boardsesh.holdShape}`);
+  }
 
   return tokens.join('.');
 }
@@ -394,30 +436,42 @@ const SERVER_SNAPSHOT: BoardRenderSettingsSnapshot = { settings: DEFAULT_BOARD_R
 
 function notify(): void {
   snapshot = { settings: currentSettings, loaded: hasLoaded };
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 /** Drop every non-default field, so an untouched install stores nothing at all. */
 function compactBoardRenderSettings(settings: BoardRenderSettings): Record<string, unknown> {
   const stored: Record<string, unknown> = {};
-  if (settings.mode !== DEFAULT_BOARD_RENDER_SETTINGS.mode) stored.mode = settings.mode;
+  if (settings.mode !== DEFAULT_BOARD_RENDER_SETTINGS.mode) {
+    stored.mode = settings.mode;
+  }
 
   const boardseshDefaults: Record<string, unknown> = DEFAULT_BOARDSESH_RENDER_SETTINGS;
   const boardseshValues: Record<string, unknown> = settings.boardsesh;
   const boardsesh: Record<string, unknown> = {};
   for (const field of Object.keys(boardseshDefaults)) {
-    if (boardseshValues[field] !== boardseshDefaults[field]) boardsesh[field] = boardseshValues[field];
+    if (boardseshValues[field] !== boardseshDefaults[field]) {
+      boardsesh[field] = boardseshValues[field];
+    }
   }
-  if (Object.keys(boardsesh).length > 0) stored.boardsesh = boardsesh;
+  if (Object.keys(boardsesh).length > 0) {
+    stored.boardsesh = boardsesh;
+  }
   return stored;
 }
 
 export async function loadBoardRenderSettings(): Promise<BoardRenderSettings> {
-  if (hasLoaded) return currentSettings;
+  if (hasLoaded) {
+    return currentSettings;
+  }
   const stored = await getPreference<unknown>(STORAGE_KEY);
   // A concurrent write landed while the read was in flight — it is newer than
   // whatever the disk held, so keep it.
-  if (hasLoaded) return currentSettings;
+  if (hasLoaded) {
+    return currentSettings;
+  }
   currentSettings = sanitizeBoardRenderSettings(stored);
   hasLoaded = true;
   notify();
@@ -438,7 +492,9 @@ export async function setBoardRenderSettingsPreference(nextSettings: BoardRender
 }
 
 export async function setBoardRenderModePreference(mode: BoardRenderModeSetting): Promise<void> {
-  if (!hasLoaded) await loadBoardRenderSettings();
+  if (!hasLoaded) {
+    await loadBoardRenderSettings();
+  }
   await setBoardRenderSettingsPreference({ ...currentSettings, mode });
 }
 
@@ -446,7 +502,9 @@ export async function setBoardseshRenderFieldPreference<Field extends keyof Boar
   field: Field,
   value: BoardseshRenderSettings[Field],
 ): Promise<void> {
-  if (!hasLoaded) await loadBoardRenderSettings();
+  if (!hasLoaded) {
+    await loadBoardRenderSettings();
+  }
   await setBoardRenderSettingsPreference({
     ...currentSettings,
     boardsesh: { ...currentSettings.boardsesh, [field]: value },

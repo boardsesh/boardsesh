@@ -227,7 +227,9 @@ async function mountProvider() {
   return {
     latest: () => {
       const snapshot = snapshots.at(-1);
-      if (!snapshot) throw new Error('provider never rendered');
+      if (!snapshot) {
+        throw new Error('provider never rendered');
+      }
       return snapshot;
     },
   };

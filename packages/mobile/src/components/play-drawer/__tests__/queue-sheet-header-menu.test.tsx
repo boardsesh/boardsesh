@@ -80,7 +80,9 @@ vi.mock('../../AppMenu', () => ({
           'data-destructive': String(Boolean(action.destructive)),
           'data-disabled': String(Boolean(action.disabled)),
           onClick: () => {
-            if (!action.disabled) onSelectIndex(index);
+            if (!action.disabled) {
+              onSelectIndex(index);
+            }
           },
         }),
       ),

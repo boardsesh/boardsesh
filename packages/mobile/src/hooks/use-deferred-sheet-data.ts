@@ -29,7 +29,9 @@ export function useDeferredSheetData<T>(): {
   );
   const close = useCallback(() => setVisible(false), []);
   const clearIfClosed = useCallback(() => {
-    if (!visibleRef.current) setData(null);
+    if (!visibleRef.current) {
+      setData(null);
+    }
   }, [setData]);
   return { data, visible: visible && data !== null, open, close, clearIfClosed };
 }

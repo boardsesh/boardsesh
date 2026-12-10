@@ -64,7 +64,9 @@ export function SendRecoveryGate() {
 
   useEffect(() => {
     // Killed: stand down without spending the session guard.
-    if (!enabled || announcedThisSession) return;
+    if (!enabled || announcedThisSession) {
+      return;
+    }
 
     const sharedInput = {
       ready,
@@ -82,9 +84,13 @@ export function SendRecoveryGate() {
       onboardingSeen: true,
       recoveredCount: 1,
     });
-    if (preflight === 'wait') return;
+    if (preflight === 'wait') {
+      return;
+    }
     announcedThisSession = true;
-    if (preflight === 'none') return;
+    if (preflight === 'none') {
+      return;
+    }
 
     let cancelled = false;
     const interaction = scheduleIdleTask(() => {
@@ -92,7 +98,9 @@ export function SendRecoveryGate() {
         const db = getDatabaseHandle();
         // No handle means the schema-ready flag and the connection disagree, which
         // resolves itself on a later launch. The note is durable; nothing is lost.
-        if (db === null) return;
+        if (db === null) {
+          return;
+        }
 
         let recoveredCount: number | null = null;
         try {
@@ -101,7 +109,9 @@ export function SendRecoveryGate() {
           reportHandledError(error, { tags: { source: 'offline-sync', op: 'read-recovery-notice' } });
           return;
         }
-        if (cancelled || recoveredCount === null) return;
+        if (cancelled || recoveredCount === null) {
+          return;
+        }
 
         // A custom-scheme deep link that resolves INTO a tab lands with
         // segments[0] === '(tabs)', so the segment guard alone misses it. The
@@ -113,10 +123,14 @@ export function SendRecoveryGate() {
         } catch {
           launchUrl = null;
         }
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
 
         const onboardingSeen = await hasSeenOnboarding();
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
 
         // Re-decide against the CURRENT route: a deep link may have arrived
         // while the reads were in flight, or QaTesterGate may have finished first
@@ -129,7 +143,9 @@ export function SendRecoveryGate() {
           onboardingSeen,
           recoveredCount,
         });
-        if (decision !== 'show') return;
+        if (decision !== 'show') {
+          return;
+        }
 
         // Cleared before navigating, for the same reason the QA brief marks
         // itself seen before it pushes: a climber who dismisses the notice and
@@ -142,7 +158,9 @@ export function SendRecoveryGate() {
           reportHandledError(error, { tags: { source: 'offline-sync', op: 'clear-recovery-notice' } });
           return;
         }
-        if (cancelled || !getConsentSnapshot().settled) return;
+        if (cancelled || !getConsentSnapshot().settled) {
+          return;
+        }
 
         track(SHARED_EVENTS.OfflineSendRecoveryShown, { recoveredCount });
         router.push({ pathname: '/send-recovery', params: { count: String(recoveredCount) } });

@@ -64,9 +64,15 @@ export function resolveThenPlacement({
   hasCaption: boolean;
   room: ThenRoom;
 }): 'inline' | 'ownLine' | 'spoken' | null {
-  if (!hasThen) return null;
-  if (room.withName !== false) return 'inline';
-  if (!hasCaption) return 'ownLine';
+  if (!hasThen) {
+    return null;
+  }
+  if (room.withName !== false) {
+    return 'inline';
+  }
+  if (!hasCaption) {
+    return 'ownLine';
+  }
   return room.bare === false ? 'spoken' : 'inline';
 }
 
@@ -130,7 +136,9 @@ export const PlayListContext = memo(function PlayListContext({
     const bare = fitsOneLine(event);
     setThenRoom((room) => (room.bare === bare ? room : { ...room, bare }));
   }, []);
-  if (!parts && !caption) return null;
+  if (!parts && !caption) {
+    return null;
+  }
   const thenTail = parts?.thenTail ?? null;
   const thenPlacement = resolveThenPlacement({ hasThen: thenTail !== null, hasCaption: !!caption, room: thenRoom });
   const roomLines = parts && thenTail ? thenRoomLines(parts, thenTail) : null;

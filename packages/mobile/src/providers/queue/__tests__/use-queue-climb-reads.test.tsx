@@ -744,8 +744,9 @@ describe('queue climb read lifetimes (#6325)', () => {
       expect(result.current.displayedSource?.playlistUuid).toBe('board-feed');
       await act(async () => {
         answers.get('next')!.resolve({ climb: { ...next, angle: 25, difficulty: 'V6' } });
-        if (answerTiming === 'same-batch')
+        if (answerTiming === 'same-batch') {
           answers.get('previous')!.resolve({ climb: { ...previous, angle: 25, difficulty: 'V4' } });
+        }
       });
       expect(result.current.source?.climbs.find(({ uuid }) => uuid === 'next')?.difficulty).toBe('V6');
       expect(result.current.source).not.toBe(backing);

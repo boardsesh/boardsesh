@@ -72,7 +72,9 @@ export function useKeepBoardsOffline(): void {
   const { enableBoardsOffline } = useBoardDownloads();
 
   useEffect(() => {
-    if (!offlineEnabled || !autoOfflineBoards || myBoards.length === 0) return;
+    if (!offlineEnabled || !autoOfflineBoards || myBoards.length === 0) {
+      return;
+    }
     const missing = missingOfflineBoards();
     if (missing.length === 0) {
       // A tap with nothing left to enable is fully handled here. Leaving the

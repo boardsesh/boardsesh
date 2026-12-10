@@ -50,15 +50,27 @@ export function decideTabBarVisibility({
   enabled,
 }: TabBarScrollInput): TabBarScrollDecision {
   const resting: TabBarScrollSource = { lastOffset: offset, travel: 0 };
-  if (!focused || !enabled) return { hidden, source: resting };
-  if (offset <= 0) return { hidden: false, source: resting };
-  if (source === null) return { hidden, source: resting };
+  if (!focused || !enabled) {
+    return { hidden, source: resting };
+  }
+  if (offset <= 0) {
+    return { hidden: false, source: resting };
+  }
+  if (source === null) {
+    return { hidden, source: resting };
+  }
   const delta = offset - source.lastOffset;
-  if (delta === 0) return { hidden, source };
+  if (delta === 0) {
+    return { hidden, source };
+  }
   const sameDirection = source.travel !== 0 && Math.sign(delta) === Math.sign(source.travel);
   const travel = sameDirection ? source.travel + delta : delta;
-  if (!hidden && travel >= TAB_BAR_HIDE_SCROLL_THRESHOLD) return { hidden: true, source: resting };
-  if (hidden && travel <= -TAB_BAR_HIDE_SCROLL_THRESHOLD) return { hidden: false, source: resting };
+  if (!hidden && travel >= TAB_BAR_HIDE_SCROLL_THRESHOLD) {
+    return { hidden: true, source: resting };
+  }
+  if (hidden && travel <= -TAB_BAR_HIDE_SCROLL_THRESHOLD) {
+    return { hidden: false, source: resting };
+  }
   return { hidden, source: { lastOffset: offset, travel } };
 }
 

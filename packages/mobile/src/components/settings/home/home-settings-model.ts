@@ -67,7 +67,9 @@ export function buildHomeSettingsModel(input: HomeSettingsModelInput): MoreFormM
             selectedKey: input.startupScreen,
             onSelect: (key) => {
               const next = startupOptions.find((option) => option.key === key);
-              if (next) input.onStartupScreenChange(next.key);
+              if (next) {
+                input.onStartupScreenChange(next.key);
+              }
             },
           },
         ],
