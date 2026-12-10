@@ -99,7 +99,9 @@ function output(fields: Record<string, string | boolean>): void {
     .map(([name, contents]) => `${name}=${contents}`)
     .join('\n');
   console.log(rendered);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${rendered}\n`);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `${rendered}\n`);
+  }
 }
 
 type ValidationContext = { stamps: Map<string, NativeStamp>; pending: Set<string> };
@@ -122,55 +124,72 @@ function validateStamp(
   const configAt = (commit: string) => git(['show', `${commit}:${APP_CONFIG_PATH}`], { cwd: directory, trim: false });
   requireFullSha(sourceSha);
   requireFullSha(latestMain);
-  if (!ancestor(sourceSha, latestMain, directory))
+  if (!ancestor(sourceSha, latestMain, directory)) {
     throw new Error('Native build source is not an ancestor of current main.');
+  }
   const cached = context.stamps.get(sourceSha);
-  if (cached) return cached;
-  if (context.pending.has(sourceSha)) throw new Error('Cyclic native stamp provenance.');
+  if (cached) {
+    return cached;
+  }
+  if (context.pending.has(sourceSha)) {
+    throw new Error('Cyclic native stamp provenance.');
+  }
   context.pending.add(sourceSha);
   try {
     const message = read(['show', '-s', '--format=%B', sourceSha]);
     const kind = nativeStampKind(message);
-    if (!kind) throw new Error('Native source is not a release stamp.');
+    if (!kind) {
+      throw new Error('Native source is not a release stamp.');
+    }
     const metadata = parseNativeReleaseMetadata(message, kind);
     const parents = read(['show', '-s', '--format=%P', sourceSha]).split(' ');
-    if (parents.length !== 1 || parents[0] !== metadata.sourceSha)
+    if (parents.length !== 1 || parents[0] !== metadata.sourceSha) {
       throw new Error('Native stamp must name its only parent.');
+    }
     if (
       read(['show', '-s', '--format=%an', sourceSha]) !== BOT_NAME ||
       read(['show', '-s', '--format=%ae', sourceSha]) !== BOT_EMAIL
-    )
+    ) {
       throw new Error('Native stamp has an unexpected author.');
+    }
     const paths = read(['diff-tree', '--no-commit-id', '--name-only', '-r', sourceSha]).split('\n').filter(Boolean);
     const before = configAt(metadata.sourceSha);
     const after = configAt(sourceSha);
     const version = readMarketingVersion(after);
-    if (version !== metadata.version) throw new Error('Native stamp marketing version does not match its provenance.');
+    if (version !== metadata.version) {
+      throw new Error('Native stamp marketing version does not match its provenance.');
+    }
     if (kind === 'version-adoption') {
       if (
         paths.length ||
         read(['rev-parse', `${sourceSha}^{tree}`]) !== read(['rev-parse', `${metadata.sourceSha}^{tree}`])
-      )
+      ) {
         throw new Error('Native adoption must preserve its parent tree exactly.');
+      }
       const previous = latestStamp(metadata.sourceSha, directory, context) ?? baseline(metadata.sourceSha, directory);
       // Only planning reads release tags, so a later store approval never invalidates this proof.
-      if (compareNativeVersions(version, previous.version) < 0 || sameNativeFingerprints(metadata, previous))
+      if (compareNativeVersions(version, previous.version) < 0 || sameNativeFingerprints(metadata, previous)) {
         throw new Error('Native adoption requires the open or a raised version and a changed native pair.');
+      }
     } else {
-      if (paths.length !== 1 || paths[0] !== APP_CONFIG_PATH)
+      if (paths.length !== 1 || paths[0] !== APP_CONFIG_PATH) {
         throw new Error('Native stamp must change only the app version.');
+      }
       const entryMode = (commit: string) =>
         read(['ls-tree', commit, '--', APP_CONFIG_PATH]).split(/\s+/).slice(0, 2).join(' ');
       if (
         entryMode(sourceSha) !== entryMode(metadata.sourceSha) ||
         !['100644 blob', '100755 blob'].includes(entryMode(sourceSha))
-      )
+      ) {
         throw new Error('Native version stamps must preserve the app config file mode.');
-      if (replaceNativeVersion(before, version) !== after)
+      }
+      if (replaceNativeVersion(before, version) !== after) {
         throw new Error('Native stamp contains changes beyond its marketing version.');
+      }
       if (kind === 'version-bump') {
-        if (compareNativeVersions(version, readMarketingVersion(before)) <= 0)
+        if (compareNativeVersions(version, readMarketingVersion(before)) <= 0) {
           throw new Error('Native stamp must contain an increasing marketing version.');
+        }
       } else {
         const superseded = validateStamp(metadata.supersedes!, metadata.sourceSha, directory, context);
         const previous = latestStamp(metadata.sourceSha, directory, context);
@@ -185,10 +204,11 @@ function validateStamp(
           compareNativeVersions(version, superseded.version) >= 0 ||
           compareNativeVersions(version, originalAnchor.version) < 0 ||
           !sameNativeFingerprints(metadata, superseded)
-        )
+        ) {
           throw new Error(
             'Native restoration must undo the exact latest bump of an open version without changing its native pair.',
           );
+        }
       }
     }
     const stamp = { ...metadata, version, sha: sourceSha, kind };
@@ -210,15 +230,17 @@ function latestStamp(mainSha: string, directory = ROOT, context = validationCont
 function baseline(mainSha: string, directory = ROOT): NativeBaseline {
   const read = (argumentsList: string[]) => git(argumentsList, { cwd: directory });
   try {
-    if (read(['cat-file', '-t', `refs/tags/${NATIVE_BASELINE_TAG}`]) !== 'tag')
+    if (read(['cat-file', '-t', `refs/tags/${NATIVE_BASELINE_TAG}`]) !== 'tag') {
       throw new Error('Baseline is not annotated.');
+    }
     const sourceSha = read(['rev-parse', `refs/tags/${NATIVE_BASELINE_TAG}^{commit}`]);
     const metadata = parseNativeReleaseMetadata(
       read(['for-each-ref', '--format=%(contents)', `refs/tags/${NATIVE_BASELINE_TAG}`]),
       'baseline',
     );
-    if (metadata.sourceSha !== sourceSha || !ancestor(sourceSha, mainSha, directory))
+    if (metadata.sourceSha !== sourceSha || !ancestor(sourceSha, mainSha, directory)) {
       throw new Error('Baseline does not identify main history.');
+    }
     return { ...metadata, sourceSha, version: readMarketingVersion(read(['show', `${sourceSha}:${APP_CONFIG_PATH}`])) };
   } catch {
     throw new Error(
@@ -268,11 +290,17 @@ export function nativePlatformHistory(platform: NativePlatform, stamp: NativeSta
     const previous = latestStamp(current.sourceSha, directory, context);
     if (!previous) {
       const initial = baseline(current.sourceSha, directory);
-      if (initial[platform] === current[platform]) history.push({ ...initial, sha: initial.sourceSha });
+      if (initial[platform] === current[platform]) {
+        history.push({ ...initial, sha: initial.sourceSha });
+      }
       return history;
     }
-    if (previous[platform] !== current[platform]) return history;
-    if (!retired.has(previous.sha)) history.push(previous);
+    if (previous[platform] !== current[platform]) {
+      return history;
+    }
+    if (!retired.has(previous.sha)) {
+      history.push(previous);
+    }
     current = previous;
   }
 }
@@ -286,7 +314,9 @@ export function findUploadedNativePlatform(
 ): TaggedNativeBuild | null {
   for (const previous of nativePlatformHistory(platform, stamp, directory)) {
     const uploaded = exactNativeBuilds(references, platform, previous)[0];
-    if (uploaded) return uploaded;
+    if (uploaded) {
+      return uploaded;
+    }
   }
   return null;
 }
@@ -306,8 +336,9 @@ function nativeVersionReferences(
       release.version !== version ||
       previous[release.platform] !== fingerprints[release.platform] ||
       release.shortFp !== fingerprints[release.platform].slice(0, 12)
-    )
+    ) {
       return true;
+    }
     const history =
       'sha' in previous
         ? nativePlatformHistory(release.platform, previous, directory)
@@ -331,8 +362,9 @@ function cleanEnvironment(): NodeJS.ProcessEnv {
     'NATIVE_ANDROID_MAPS_KEY',
     'GOOGLE_MAPS_API_KEY',
     'EXPO_UPDATES_FINGERPRINT_OVERRIDE',
-  ])
+  ]) {
     delete environment[name];
+  }
   return environment;
 }
 
@@ -361,7 +393,9 @@ function resolveFingerprints(directory: string): NativeFingerprints {
     const platformEnvironment = { ...environment };
     if (platform === 'android') {
       const mapsKey = process.env.NATIVE_ANDROID_MAPS_KEY ?? process.env.GOOGLE_MAPS_API_KEY;
-      if (!mapsKey) throw new Error('Missing Android Maps key for canonical native fingerprint resolution.');
+      if (!mapsKey) {
+        throw new Error('Missing Android Maps key for canonical native fingerprint resolution.');
+      }
       platformEnvironment.GOOGLE_MAPS_API_KEY = mapsKey;
     }
     const resolved: unknown = JSON.parse(
@@ -375,8 +409,9 @@ function resolveFingerprints(directory: string): NativeFingerprints {
       typeof resolved !== 'object' ||
       !('runtimeVersion' in resolved) ||
       typeof resolved.runtimeVersion !== 'string'
-    )
+    ) {
       throw new Error(`Could not resolve the canonical ${platform} fingerprint.`);
+    }
     return requireFullSha(resolved.runtimeVersion, `${platform} fingerprint`);
   };
   return requireFingerprints({ ios: resolvePlatform('ios'), android: resolvePlatform('android') });
@@ -384,7 +419,9 @@ function resolveFingerprints(directory: string): NativeFingerprints {
 
 function authenticatedPush(refspec: string): void {
   const pushToken = process.env.PUSH_TOKEN;
-  if (!pushToken) throw new Error('Missing repository App push token.');
+  if (!pushToken) {
+    throw new Error('Missing repository App push token.');
+  }
   const environment = {
     ...process.env,
     GIT_CONFIG_COUNT: '1',
@@ -396,8 +433,9 @@ function authenticatedPush(refspec: string): void {
 
 function repository(): string {
   const name = process.env.GITHUB_REPOSITORY;
-  if (!name || !/^[\w.-]+\/[\w.-]+$/.test(name))
+  if (!name || !/^[\w.-]+\/[\w.-]+$/.test(name)) {
     throw new Error('GITHUB_REPOSITORY must identify the trusted repository.');
+  }
   return name;
 }
 
@@ -405,25 +443,31 @@ function ghPages(endpoint: string): unknown[] {
   const pages: unknown = JSON.parse(
     execute('gh', ['api', '--paginate', '--slurp', `repos/${repository()}/${endpoint}`]),
   );
-  if (!Array.isArray(pages)) throw new Error('GitHub returned unreadable native release evidence.');
+  if (!Array.isArray(pages)) {
+    throw new Error('GitHub returned unreadable native release evidence.');
+  }
   return pages;
 }
 
 function object(input: unknown): Record<string, unknown> {
-  if (!input || typeof input !== 'object' || Array.isArray(input))
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('Unreadable GitHub native release record.');
+  }
   return input as Record<string, unknown>;
 }
 
 function buildRuns(workflowFile: string): NativeBuildRun[] {
   return ghPages(`actions/workflows/${workflowFile}/runs?branch=main&per_page=100`).flatMap((page) => {
     const runs = object(page).workflow_runs;
-    if (!Array.isArray(runs)) throw new Error('Missing native workflow runs.');
+    if (!Array.isArray(runs)) {
+      throw new Error('Missing native workflow runs.');
+    }
     return runs.map((input) => {
       const run = object(input);
       const headRepository = object(run.head_repository);
-      if (headRepository.full_name !== repository() || run.head_branch !== 'main')
+      if (headRepository.full_name !== repository() || run.head_branch !== 'main') {
         throw new Error('Untrusted native workflow run.');
+      }
       if (
         typeof run.id !== 'number' ||
         !Number.isSafeInteger(run.id) ||
@@ -433,8 +477,9 @@ function buildRuns(workflowFile: string): NativeBuildRun[] {
         (run.conclusion !== null && typeof run.conclusion !== 'string') ||
         typeof run.created_at !== 'string' ||
         !Number.isFinite(Date.parse(run.created_at))
-      )
+      ) {
         throw new Error('Incomplete native workflow run.');
+      }
       return {
         id: run.id,
         title: run.display_title,
@@ -449,10 +494,14 @@ function buildRuns(workflowFile: string): NativeBuildRun[] {
 function uploadAttempted(runId: number, uploadStep: string): boolean {
   return ghPages(`actions/runs/${runId}/jobs?filter=all&per_page=100`).some((page) => {
     const jobs = object(page).jobs;
-    if (!Array.isArray(jobs)) throw new Error('Missing native build jobs.');
+    if (!Array.isArray(jobs)) {
+      throw new Error('Missing native build jobs.');
+    }
     return jobs.some((input) => {
       const steps = object(input).steps;
-      if (!Array.isArray(steps)) return false;
+      if (!Array.isArray(steps)) {
+        return false;
+      }
       return steps.some((inputStep) => {
         const step = object(inputStep);
         return (
@@ -509,9 +558,10 @@ function recoverLatest(stamp: NativeStamp, dryRun: boolean): void {
             uploadAttemptedRunId: uncertain?.id,
           });
     console.log(`${workflow.platform}: ${decision.action}. ${decision.reason}`);
-    if (decision.action === 'inspect')
+    if (decision.action === 'inspect') {
       throw new Error(`${workflow.platform} run ${decision.runId}: ${decision.reason}`);
-    if (decision.action === 'dispatch' && !dryRun)
+    }
+    if (decision.action === 'dispatch' && !dryRun) {
       execute('gh', [
         'workflow',
         'run',
@@ -525,6 +575,7 @@ function recoverLatest(stamp: NativeStamp, dryRun: boolean): void {
         '-f',
         'force_native=false',
       ]);
+    }
   }
 }
 
@@ -598,10 +649,12 @@ export function prepareNativeVersionRestoration(
     latest.version === targetVersion &&
     currentVersion === targetVersion &&
     sameNativeFingerprints(latest, fingerprints)
-  )
+  ) {
     return { stamp: latest, alreadyApplied: true };
-  if (latest?.sha !== expectedStampSha || latest.kind !== 'version-bump')
+  }
+  if (latest?.sha !== expectedStampSha || latest.kind !== 'version-bump') {
     throw new Error('The expected latest native version-bump stamp changed. Plan restoration again.');
+  }
   const originalVersion = readMarketingVersion(
     git(['show', `${latest.sourceSha}:${APP_CONFIG_PATH}`], { cwd: directory }),
   );
@@ -610,10 +663,12 @@ export function prepareNativeVersionRestoration(
     currentVersion !== latest.version ||
     targetVersion !== originalVersion ||
     compareNativeVersions(targetVersion, latest.version) >= 0
-  )
+  ) {
     throw new Error('Restoration must undo only the latest bump, back to the version its source had.');
-  if (!sameNativeFingerprints(latest, fingerprints))
+  }
+  if (!sameNativeFingerprints(latest, fingerprints)) {
     throw new Error('Native fingerprints changed after the expected stamp; refusing version restoration.');
+  }
   const references = nativeVersionReferences(
     directory,
     targetVersion,
@@ -629,8 +684,9 @@ export function prepareNativeVersionRestoration(
   // anchor, no higher reservation once this bump's own tester builds are retired).
   const retired = [...getSupersededNativeStampShas(directory, mainSha), expectedStampSha];
   const plan = planNativeVersion(targetVersion, previous.version, references, retired);
-  if (plan.kind !== 'version-adoption' || plan.version !== targetVersion)
+  if (plan.kind !== 'version-adoption' || plan.version !== targetVersion) {
     throw new Error(`Native ${targetVersion} is not an open version the coordinator would keep; refusing restoration.`);
+  }
   return {
     stamp: writeNativeStamp(directory, mainSha, fingerprints, targetVersion, 'version-restoration', expectedStampSha),
     alreadyApplied: false,
@@ -646,7 +702,9 @@ function coordinate(dryRun: boolean): void {
         const previous = stamp ?? baseline(mainSha);
         const prepared = withSourceTree(mainSha, (directory) => {
           const fingerprints = resolveFingerprints(directory);
-          if (sameNativeFingerprints(previous, fingerprints)) return null;
+          if (sameNativeFingerprints(previous, fingerprints)) {
+            return null;
+          }
           const prepared = prepareNativeVersionStamp(
             directory,
             mainSha,
@@ -722,7 +780,9 @@ function restoreVersion(targetVersion: string, expectedStampSha: string, apply: 
 function createBaseline(sourceSha: string, apply: boolean): void {
   const mainSha = refresh();
   requireFullSha(sourceSha);
-  if (!ancestor(sourceSha, mainSha)) throw new Error('Native baseline must be in main history.');
+  if (!ancestor(sourceSha, mainSha)) {
+    throw new Error('Native baseline must be in main history.');
+  }
   const fingerprints = withSourceTree(sourceSha, resolveFingerprints);
   const message = nativeReleaseMessage({ ...fingerprints, sourceSha }, 'baseline');
   const remoteObject = (): string | null => {
@@ -738,17 +798,21 @@ function createBaseline(sourceSha: string, apply: boolean): void {
       .map((line) => line.split(/\s+/));
     const direct = references.filter(([, reference]) => reference === `refs/tags/${NATIVE_BASELINE_TAG}`);
     const peeled = references.filter(([, reference]) => reference === `refs/tags/${NATIVE_BASELINE_TAG}^{}`);
-    if (direct.length === 0 && peeled.length === 0) return null;
-    if (direct.length !== 1 || peeled.length !== 1)
+    if (direct.length === 0 && peeled.length === 0) {
+      return null;
+    }
+    if (direct.length !== 1 || peeled.length !== 1) {
       throw new Error('Origin native baseline must be one annotated tag.');
+    }
     return requireFullSha(direct[0]![0]!, 'Remote annotated baseline object');
   };
   if (remoteObject()) {
     refresh();
     const existing = git(['rev-parse', '--verify', `refs/tags/${NATIVE_BASELINE_TAG}^{commit}`]);
     const recorded = baseline(mainSha);
-    if (existing !== sourceSha || !sameNativeFingerprints(recorded, fingerprints))
+    if (existing !== sourceSha || !sameNativeFingerprints(recorded, fingerprints)) {
       throw new Error('Native baseline already exists with a different source or fingerprint pair.');
+    }
     console.log(`${NATIVE_BASELINE_TAG} is already correct.`);
     return;
   }
@@ -774,12 +838,17 @@ function createBaseline(sourceSha: string, apply: boolean): void {
 }
 
 function resolveSource(): void {
-  if (process.env.GITHUB_REF !== 'refs/heads/main') throw new Error('Native builds run from main only.');
+  if (process.env.GITHUB_REF !== 'refs/heads/main') {
+    throw new Error('Native builds run from main only.');
+  }
   const mainSha = refresh();
   const sourceSha = requireFullSha(process.env.REQUESTED_SOURCE_SHA || process.env.GITHUB_SHA || '');
-  if (!ancestor(sourceSha, mainSha)) throw new Error('Native source is not in current main history.');
-  if (getSupersededNativeStampShas(ROOT, mainSha).includes(sourceSha))
+  if (!ancestor(sourceSha, mainSha)) {
+    throw new Error('Native source is not in current main history.');
+  }
+  if (getSupersededNativeStampShas(ROOT, mainSha).includes(sourceSha)) {
     throw new Error('Native source was explicitly superseded by a version restoration.');
+  }
   const forced = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' && process.env.FORCE_NATIVE === 'true';
   const message = git(['show', '-s', '--format=%B', sourceSha]);
   if (!nativeStampKind(message)) {
@@ -787,8 +856,9 @@ function resolveSource(): void {
       output({ source_sha: sourceSha, eligible: true });
       return;
     }
-    if (process.env.REQUESTED_SOURCE_SHA)
+    if (process.env.REQUESTED_SOURCE_SHA) {
       throw new Error('Pinned native recovery needs a validated native release stamp.');
+    }
     output({
       source_sha: sourceSha,
       eligible: false,
@@ -816,11 +886,13 @@ export function nativePlatformBuildDecision(
 ): { shouldBuild: boolean; reason: string } {
   const { platform, sourceSha, fingerprint, version, forced } = input;
   const message = git(['show', '-s', '--format=%B', sourceSha], { cwd: directory });
-  if (getSupersededNativeStampShas(directory).includes(sourceSha))
+  if (getSupersededNativeStampShas(directory).includes(sourceSha)) {
     throw new Error('Native source was explicitly superseded by a version restoration.');
+  }
   const stamp = nativeStampKind(message) ? validateNativeStampSource(sourceSha, undefined, directory) : null;
-  if (stamp && (stamp.version !== version || stamp[platform] !== fingerprint))
+  if (stamp && (stamp.version !== version || stamp[platform] !== fingerprint)) {
     throw new Error('Resolved native state differs from the release stamp.');
+  }
   const references = tagReferences(directory);
   const uploaded = stamp
     ? findUploadedNativePlatform(platform, stamp, directory, references)
@@ -830,10 +902,11 @@ export function nativePlatformBuildDecision(
     shouldBuild &&
     platform === 'ios' &&
     references.some((reference) => reference.tag.startsWith(`release/ios-v${version}-`))
-  )
+  ) {
     throw new Error(
       `Apple already approved iOS ${version}; merge a native change or bump the marketing version before rebuilding.`,
     );
+  }
   return {
     shouldBuild,
     reason: shouldBuild
@@ -844,7 +917,9 @@ export function nativePlatformBuildDecision(
 
 function gate(): void {
   const platform = process.env.NATIVE_PLATFORM;
-  if (platform !== 'ios' && platform !== 'android') throw new Error('NATIVE_PLATFORM must be ios or android.');
+  if (platform !== 'ios' && platform !== 'android') {
+    throw new Error('NATIVE_PLATFORM must be ios or android.');
+  }
   const sourceSha = requireFullSha(process.env.NATIVE_SOURCE_SHA ?? '');
   const fingerprint = requireFullSha(process.env.RESOLVED_FINGERPRINT ?? '', `${platform} fingerprint`);
   const version = readMarketingVersion(readFileSync(join(ROOT, APP_CONFIG_PATH), 'utf8'));
@@ -871,10 +946,11 @@ function gate(): void {
       });
       return;
     }
-    if (admission.inspectRuns.some((run) => uploadAttempted(run.id, workflow.uploadStep)))
+    if (admission.inspectRuns.some((run) => uploadAttempted(run.id, workflow.uploadStep))) {
       throw new Error(
         'An upload of this unchanged native runtime already started without a build tag. Reconcile its store receipt before rebuilding.',
       );
+    }
   }
   output({
     source_sha: sourceSha,

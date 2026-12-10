@@ -84,7 +84,7 @@ describe('local tutorial snapshot isolation and cache', () => {
       { contentEncoding: undefined },
       { contentType: 'text/html' },
       { bytes: artifact.length + 1 },
-    ])
+    ]) {
       expect(
         validTutorialSnapshotCache(
           { ...cache, objects: [{ ...cache.objects[0], ...overrides }, cache.objects[1]] },
@@ -92,6 +92,7 @@ describe('local tutorial snapshot isolation and cache', () => {
           readObject,
         ),
       ).toBe(false);
+    }
     expect(
       validTutorialSnapshotCache(
         { ...cache, objects: [cache.objects[0], cache.objects[0], cache.objects[1]] },

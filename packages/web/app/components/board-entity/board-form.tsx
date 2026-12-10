@@ -207,7 +207,9 @@ export default function BoardForm({
   }, [isDirty, onDirtyChange]);
 
   useEffect(() => {
-    if (!requireChanges || (!isDirty && !isBusy)) return;
+    if (!requireChanges || (!isDirty && !isBusy)) {
+      return;
+    }
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
@@ -217,21 +219,30 @@ export default function BoardForm({
   }, [requireChanges, isDirty, isBusy]);
 
   const handleCancel = () => {
-    if (submittingRef.current || saving) return;
-    if (requireChanges && isDirty) setDiscardDialogOpen(true);
-    else onCancel?.();
+    if (submittingRef.current || saving) {
+      return;
+    }
+    if (requireChanges && isDirty) {
+      setDiscardDialogOpen(true);
+    } else {
+      onCancel?.();
+    }
   };
 
   // Report the submit affordance to a header-hosted action bar. Fires only when
   // the label / saving / enabled state actually changes.
   useEffect(() => {
-    if (!onSubmitStateChange) return;
+    if (!onSubmitStateChange) {
+      return;
+    }
     onSubmitStateChange({ submitLabel, submitting: isBusy, canSubmit });
   }, [onSubmitStateChange, submitLabel, isBusy, canSubmit]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (submittingRef.current || saving || !canSubmit) return;
+    if (submittingRef.current || saving || !canSubmit) {
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
 

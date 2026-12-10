@@ -21,7 +21,9 @@ export type CheckAdminOptions = {
 export async function checkAdmin(options: CheckAdminOptions = {}): Promise<AdminCheck> {
   const session = await getAdmittedServerSession();
   const userId = session?.user?.id;
-  if (!userId) return { authenticated: false };
+  if (!userId) {
+    return { authenticated: false };
+  }
 
   // Every admin row, not just the first: a board-scoped row and a global row
   // are both `role = 'admin'`, and only the scope tells them apart.

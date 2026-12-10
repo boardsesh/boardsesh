@@ -45,7 +45,9 @@ export default function DuplicateBoardConfigDialog({
     <Dialog
       open={open}
       onClose={() => {
-        if (!saving) onClose();
+        if (!saving) {
+          onClose();
+        }
       }}
       TransitionProps={{ onExited }}
       maxWidth="xs"

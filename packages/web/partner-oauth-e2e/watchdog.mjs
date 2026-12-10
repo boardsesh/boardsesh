@@ -28,7 +28,9 @@ function signalGroup(signal) {
 
 let ending = false;
 function endGroup() {
-  if (ending) return;
+  if (ending) {
+    return;
+  }
   ending = true;
   clearInterval(parentWatch);
   signalGroup('SIGTERM');

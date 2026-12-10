@@ -21,7 +21,9 @@ export function readNextStaticAssetEnvironment(
 ) {
   function required(name: string): string {
     const contents = environment[name]?.trim();
-    if (!contents) throw new Error(`Missing required environment variable: ${name}`);
+    if (!contents) {
+      throw new Error(`Missing required environment variable: ${name}`);
+    }
     return contents;
   }
   const endpoint = required('STATIC_ASSETS_AWS_ENDPOINT_URL');
@@ -32,8 +34,9 @@ export function readNextStaticAssetEnvironment(
     endpointUrl.password ||
     endpointUrl.search ||
     endpointUrl.hash
-  )
+  ) {
     throw new Error('STATIC_ASSETS_AWS_ENDPOINT_URL must be an HTTPS endpoint without credentials, query, or fragment');
+  }
   return {
     bucket: required('STATIC_ASSETS_S3_BUCKET_NAME'),
     endpoint,

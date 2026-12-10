@@ -25,7 +25,9 @@ const install = steps.find((step) => step.name === 'Install trusted screenshot u
 
 function git(directory: string, ...args: string[]): string {
   const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8' });
-  if (result.status !== 0) throw new Error(result.stderr);
+  if (result.status !== 0) {
+    throw new Error(result.stderr);
+  }
   return result.stdout.trim();
 }
 
@@ -96,7 +98,9 @@ describe('trusted iOS screenshot uploader', () => {
           'fastlane/metadata/en-US/description.txt': 'captured listing text\n',
           'fastlane/Appfile': 'captured app identifier\n',
         };
-        for (const [path, contents] of Object.entries(protectedFiles)) write(directory, path, contents);
+        for (const [path, contents] of Object.entries(protectedFiles)) {
+          write(directory, path, contents);
+        }
         const appSha = commit(directory);
         // main advances, but this captured worktree remains on its receipt SHA.
         git(directory, 'commit', '--allow-empty', '-m', 'new main');

@@ -30,7 +30,9 @@ function makeClimb(overrides: Partial<BoardPresenceClimb> = {}): BoardPresenceCl
 /** Direct <span> children of the identity strip — one per identity line. */
 function identityLines(container: HTMLElement): HTMLElement[] {
   const identity = container.firstElementChild;
-  if (identity === null) throw new Error('identity strip did not render');
+  if (identity === null) {
+    throw new Error('identity strip did not render');
+  }
   return Array.from(identity.children).filter((el): el is HTMLElement => el.tagName === 'SPAN');
 }
 

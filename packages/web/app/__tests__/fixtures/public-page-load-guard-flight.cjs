@@ -36,7 +36,9 @@ async function scenario(streamHeaders) {
   });
   const server = http.createServer(
     guard.wrap(async (_request, response) => {
-      if (streamHeaders) response.write('stream-started');
+      if (streamHeaders) {
+        response.write('stream-started');
+      }
       const stream = renderToNodeFlightStream(
         {
           renderToPipeableStream(...arguments_) {
@@ -62,7 +64,9 @@ async function scenario(streamHeaders) {
       try {
         await pipeNodeReadableToNodeResponse(stream, response);
       } catch (error) {
-        if (error.name !== 'ResponseAborted' && error.cause?.name !== 'ResponseAborted') throw error;
+        if (error.name !== 'ResponseAborted' && error.cause?.name !== 'ResponseAborted') {
+          throw error;
+        }
       }
     }),
   );
@@ -81,7 +85,9 @@ async function scenario(streamHeaders) {
         });
         response.once('end', resolve);
         response.once('error', (error) => {
-          if (!aborted) reject(error);
+          if (!aborted) {
+            reject(error);
+          }
         });
       })
       .once('error', reject);

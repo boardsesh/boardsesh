@@ -38,7 +38,9 @@ export const CssBarChart = React.memo(function CssBarChart({
 }: CssBarChartProps) {
   // Pivot data: bars have segments, MUI wants series (one per unique segment label/color)
   const { series, categories } = useMemo(() => {
-    if (bars.length === 0) return { series: [], categories: [] };
+    if (bars.length === 0) {
+      return { series: [], categories: [] };
+    }
 
     const cats = bars.map((b) => b.label);
 
@@ -54,7 +56,9 @@ export const CssBarChart = React.memo(function CssBarChart({
     for (let i = 0; i < maxSegments; i++) {
       // Use the first bar's segment at this index for color/label
       const refSegment = bars.find((b) => b.segments[i])?.segments[i];
-      if (!refSegment) continue;
+      if (!refSegment) {
+        continue;
+      }
 
       seriesArr.push({
         data: bars.map((b) => b.segments[i]?.value ?? null),
@@ -69,9 +73,13 @@ export const CssBarChart = React.memo(function CssBarChart({
 
   // Compute which tick indices to show when maxLabels is set
   const tickInterval = useMemo(() => {
-    if (!maxLabels || categories.length <= maxLabels) return undefined;
+    if (!maxLabels || categories.length <= maxLabels) {
+      return undefined;
+    }
     const count = Math.min(maxLabels, categories.length);
-    if (count <= 1) return (_value: unknown, index: number) => index === 0;
+    if (count <= 1) {
+      return (_value: unknown, index: number) => index === 0;
+    }
     const step = (categories.length - 1) / (count - 1);
     const indices = new Set<number>();
     for (let k = 0; k < count; k++) {
@@ -146,7 +154,9 @@ export const GroupedBarChart = React.memo(function GroupedBarChart({
   ariaLabel = 'Grouped bar chart',
 }: GroupedBarChartProps) {
   const { series, categories, legendEntries } = useMemo(() => {
-    if (bars.length === 0) return { series: [], categories: [], legendEntries: [] };
+    if (bars.length === 0) {
+      return { series: [], categories: [], legendEntries: [] };
+    }
 
     const cats = bars.map((b) => b.label);
 
@@ -154,7 +164,9 @@ export const GroupedBarChart = React.memo(function GroupedBarChart({
     const seen = new Map<string, string>();
     for (const bar of bars) {
       for (const v of bar.values) {
-        if (!seen.has(v.label)) seen.set(v.label, v.color);
+        if (!seen.has(v.label)) {
+          seen.set(v.label, v.color);
+        }
       }
     }
 

@@ -43,7 +43,9 @@ export function readCppCaptureSource(
   sourceSha: string,
   source: (path: string) => Buffer,
 ): CppCaptureSourceContext {
-  if (!isCppTarget(target) || !/^[a-f\d]{40}$/.test(sourceSha)) throw new Error('Invalid CPP capture source');
+  if (!isCppTarget(target) || !/^[a-f\d]{40}$/.test(sourceSha)) {
+    throw new Error('Invalid CPP capture source');
+  }
   return {
     version: 1,
     target,
@@ -73,8 +75,9 @@ export function verifyCppCaptureCompatibility(
     typeof context.manifest !== 'string' ||
     !object(context.captions) ||
     Object.keys(context.captions).sort().join() !== [...CPP_CAPTION_LOCALES].sort().join()
-  )
+  ) {
     return reject();
+  }
   const original: unknown = JSON.parse(context.manifest);
   const currentBytes = currentSource(CPP_SOURCE_MANIFEST);
   const current: unknown = JSON.parse(currentBytes.toString('utf8'));
@@ -87,8 +90,9 @@ export function verifyCppCaptureCompatibility(
     !object(current.targets) ||
     !object(original.targets[target]) ||
     !object(current.targets[target])
-  )
+  ) {
     return reject();
+  }
   const globals = (manifest: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(manifest).filter(([key]) => key !== 'targets'));
   const currentGlobals = globals(current);
@@ -97,23 +101,32 @@ export function verifyCppCaptureCompatibility(
     canonicalJson(globals(original)) !== canonicalJson(currentGlobals) ||
     canonicalJson(original.targets[target]) !== canonicalJson(page) ||
     !object(page.recipes)
-  )
+  ) {
     return reject();
+  }
   const captions = new Set<string>();
   for (const device of ['phone', 'ipad']) {
     const recipes = page.recipes[device];
-    if (!Array.isArray(recipes) || recipes.length !== 9) return reject();
+    if (!Array.isArray(recipes) || recipes.length !== 9) {
+      return reject();
+    }
     for (const recipe of recipes) {
-      if (!object(recipe) || typeof recipe.caption !== 'string') return reject();
+      if (!object(recipe) || typeof recipe.caption !== 'string') {
+        return reject();
+      }
       captions.add(recipe.caption);
     }
   }
   const usedCaptions: Record<string, unknown> = {};
   for (const locale of CPP_CAPTION_LOCALES) {
-    if (typeof context.captions[locale] !== 'string') return reject();
+    if (typeof context.captions[locale] !== 'string') {
+      return reject();
+    }
     const prior: unknown = JSON.parse(context.captions[locale]);
     const catalog: unknown = JSON.parse(currentSource(`app-stores/presentation/${locale}.json`).toString('utf8'));
-    if (!object(prior) || !object(catalog)) return reject();
+    if (!object(prior) || !object(catalog)) {
+      return reject();
+    }
     usedCaptions[locale] = Object.fromEntries(
       [...captions].sort().map((caption) => {
         const copy = catalog[caption];
@@ -124,8 +137,9 @@ export function verifyCppCaptureCompatibility(
           typeof copy.description !== 'string' ||
           !copy.description.trim() ||
           canonicalJson(prior[caption]) !== canonicalJson(copy)
-        )
+        ) {
           return reject();
+        }
         return [caption, copy];
       }),
     );
@@ -148,19 +162,24 @@ export function assertCppScreenshots(
   repoRoot = REPO_ROOT,
   options: { captureSource?: CppCaptureSourceContext; inputRoot?: string } = {},
 ): number {
-  if (options.captureSource && selection === 'all') throw new Error('Retained CPP source must select one target');
+  if (options.captureSource && selection === 'all') {
+    throw new Error('Retained CPP source must select one target');
+  }
   const manifestHash = options.captureSource
     ? verifyCppCaptureCompatibility(options.captureSource.target, options.captureSource).sourceManifestSha256
     : digest(readFileSync(CPP_MANIFEST_PATH));
-  if (options.captureSource && options.captureSource.target !== selection)
+  if (options.captureSource && options.captureSource.target !== selection) {
     throw new Error('Retained CPP source target mismatch');
+  }
   const inputRoot = options.inputRoot ?? repoRoot;
   const targets = selection === 'all' ? CPP_TARGETS : [selection];
   let screenshots = 0;
   let storySourceSha256: string | undefined;
   for (const target of targets) {
     const page = readCppPage(target);
-    if (!page.fixtureReference) throw new Error(`CPP ${target} has no verified fixture reference`);
+    if (!page.fixtureReference) {
+      throw new Error(`CPP ${target} has no verified fixture reference`);
+    }
 
     for (const storeLocale of STORE_LOCALES) {
       for (const device of DEVICES) {
@@ -172,8 +191,9 @@ export function assertCppScreenshots(
           .filter((filename) => filename.endsWith('.png'))
           .sort();
         const expected = recipes.map(({ output }) => output).sort();
-        if (actual.join('\n') !== expected.join('\n'))
+        if (actual.join('\n') !== expected.join('\n')) {
           throw new Error(`CPP ${target}/${storeLocale}/${device} is incomplete`);
+        }
         const presentation: unknown = JSON.parse(readFileSync(join(folder, 'presentation.json'), 'utf8'));
         if (
           !object(presentation) ||
@@ -183,11 +203,13 @@ export function assertCppScreenshots(
           presentation.cpp.target !== target ||
           presentation.cpp.manifestSha256 !== manifestHash ||
           !object(presentation.files)
-        )
+        ) {
           throw new Error(`CPP ${target}/${storeLocale}/${device} has stale or unverified provenance`);
+        }
         if (presentation.cpp.storyCapture !== undefined) {
-          if (presentation.cpp.fixtureSha256 !== undefined)
+          if (presentation.cpp.fixtureSha256 !== undefined) {
             throw new Error('Story captures cannot claim recorded fixture provenance');
+          }
           storySourceSha256 ??= cppStorySourceSha256();
           const expectedStory = {
             target,
@@ -198,18 +220,21 @@ export function assertCppScreenshots(
           assertCppStoryCapture(presentation.cpp.storyCapture, expectedStory, rawFolder);
           const rawCapture: unknown = JSON.parse(readFileSync(join(rawFolder, 'cpp-capture.json'), 'utf8'));
           assertCppStoryCapture(rawCapture, expectedStory, rawFolder);
-          if (canonicalJson(rawCapture) !== canonicalJson(presentation.cpp.storyCapture))
+          if (canonicalJson(rawCapture) !== canonicalJson(presentation.cpp.storyCapture)) {
             throw new Error('CPP story sidecar differs from presentation');
+          }
         } else {
           const fixture = readFixtureSnapshotReference(resolve(inputRoot, page.fixtureReference));
-          if (presentation.cpp.fixtureSha256 !== fixture.sha256)
+          if (presentation.cpp.fixtureSha256 !== fixture.sha256) {
             throw new Error(`CPP ${target}/${storeLocale}/${device} has stale or unverified provenance`);
+          }
         }
         const pngs = recipes.map((recipe) => {
           const buffer = readFileSync(join(folder, recipe.output));
           const metadata = (presentation.files as Record<string, unknown>)[recipe.output];
-          if (!object(metadata) || metadata.framedSha256 !== digest(buffer))
+          if (!object(metadata) || metadata.framedSha256 !== digest(buffer)) {
             throw new Error(`CPP ${target}/${storeLocale}/${device}/${recipe.output} differs from its manifest`);
+          }
           if (recipe.liveActivity) {
             const locale = captionLocaleForStore('ios', storeLocale);
             const native = loadLiveActivityFixture(
@@ -228,20 +253,23 @@ export function assertCppScreenshots(
               metadata.rawSha256 !== native.provenance.sha256 ||
               metadata.rawBytes !== native.pixels.length ||
               metadata.sources !== undefined
-            )
+            ) {
               throw new Error(`CPP ${target}/${recipe.output} has altered or missing native Live Activity provenance`);
+            }
             const presentedFixture = validateLiveActivityFixture(
               activity.fixture,
               recipe.liveActivity.boardFamily,
               locale,
             );
-            if (JSON.stringify(presentedFixture) !== JSON.stringify(native.provenance))
+            if (JSON.stringify(presentedFixture) !== JSON.stringify(native.provenance)) {
               throw new Error(`CPP ${target}/${recipe.output} has altered native Live Activity identity`);
+            }
             return { name: recipe.output, buffer };
           }
           const sources = recipe.sources.length > 1 ? metadata.sources : { [recipe.sources[0]]: metadata };
-          if (!object(sources) || Object.keys(sources).sort().join('\n') !== [...recipe.sources].sort().join('\n'))
+          if (!object(sources) || Object.keys(sources).sort().join('\n') !== [...recipe.sources].sort().join('\n')) {
             throw new Error(`CPP ${target}/${recipe.output} is missing composite source provenance`);
+          }
           for (const filename of recipe.sources) {
             const raw = readFileSync(join(rawFolder, filename));
             const source = sources[filename];
@@ -250,18 +278,22 @@ export function assertCppScreenshots(
               source.rawSha256 !== digest(raw) ||
               source.rawBytes !== raw.length ||
               raw.length < DEFAULT_MIN_BYTES
-            )
+            ) {
               throw new Error(
                 `CPP ${target}/${storeLocale}/${device}/${filename} has missing, altered, or blank native pixels`,
               );
+            }
             const rawOffenders = findOffenders(device, [{ name: filename, buffer: raw }]);
-            if (rawOffenders.length)
+            if (rawOffenders.length) {
               throw new Error(rawOffenders.map(({ file, reason }) => `${file}: ${reason}`).join('\n'));
+            }
           }
           return { name: recipe.output, buffer };
         });
         const offenders = findOffenders(device, pngs);
-        if (offenders.length) throw new Error(offenders.map(({ file, reason }) => `${file}: ${reason}`).join('\n'));
+        if (offenders.length) {
+          throw new Error(offenders.map(({ file, reason }) => `${file}: ${reason}`).join('\n'));
+        }
         screenshots += pngs.length;
       }
     }
@@ -273,10 +305,11 @@ export function main(argv = process.argv.slice(2)): number {
   try {
     const args = argv.filter((argument) => argument !== '--');
     const target = args[1];
-    if (args.length !== 2 || args[0] !== '--target' || (target !== 'all' && !isCppTarget(target)))
+    if (args.length !== 2 || args[0] !== '--target' || (target !== 'all' && !isCppTarget(target))) {
       throw new Error(
         'Usage: vp exec tsx scripts/assert-cpp-screenshots.ts --target kilter|tension|moonboard|spray|all',
       );
+    }
     console.log(`Verified ${assertCppScreenshots(target)} CPP screenshots and their native sources`);
     return 0;
   } catch (error) {
@@ -285,4 +318,6 @@ export function main(argv = process.argv.slice(2)): number {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = main();
+}

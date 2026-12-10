@@ -41,7 +41,9 @@ function whenLoadedAndIdle(start: () => void): () => void {
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
 
   const run = () => {
-    if (cancelled) return;
+    if (cancelled) {
+      return;
+    }
     if (typeof window.requestIdleCallback === 'function') {
       idleHandle = window.requestIdleCallback(() => start(), { timeout: IDLE_TIMEOUT_MS });
     } else {
@@ -49,8 +51,11 @@ function whenLoadedAndIdle(start: () => void): () => void {
     }
   };
 
-  if (document.readyState === 'complete') run();
-  else window.addEventListener('load', run, { once: true });
+  if (document.readyState === 'complete') {
+    run();
+  } else {
+    window.addEventListener('load', run, { once: true });
+  }
 
   return () => {
     cancelled = true;
@@ -58,7 +63,9 @@ function whenLoadedAndIdle(start: () => void): () => void {
     if (idleHandle !== undefined && typeof window.cancelIdleCallback === 'function') {
       window.cancelIdleCallback(idleHandle);
     }
-    if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+    if (timeoutHandle !== undefined) {
+      clearTimeout(timeoutHandle);
+    }
   };
 }
 
@@ -116,13 +123,17 @@ export default function HomeShowcaseVideo({ copy }: { copy: HomeShowcaseVideoCop
   }, [dataSaver, prefersReducedMotion]);
 
   React.useEffect(() => {
-    if (!autoplayAllowed || !inView) return;
+    if (!autoplayAllowed || !inView) {
+      return;
+    }
     return whenLoadedAndIdle(() => setSourceReady(true));
   }, [autoplayAllowed, inView]);
 
   const ensureSource = React.useCallback(
     (video: HTMLVideoElement) => {
-      if (video.getAttribute('src')) return;
+      if (video.getAttribute('src')) {
+        return;
+      }
       video.src = video.canPlayType('video/webm') ? sources.webm : sources.mp4;
       video.preload = 'auto';
     },
@@ -132,19 +143,27 @@ export default function HomeShowcaseVideo({ copy }: { copy: HomeShowcaseVideoCop
   // Layout effect so the source is in place before the hook's effect calls play().
   React.useLayoutEffect(() => {
     const video = videoRef.current;
-    if (sourceReady && video) ensureSource(video);
+    if (sourceReady && video) {
+      ensureSource(video);
+    }
   }, [sourceReady, videoRef, ensureSource]);
 
   React.useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video) {
+      return;
+    }
     const markPlaying = () => setVideoPaused(false);
     const markPaused = () => setVideoPaused(true);
     const reportProgress = () => {
-      if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+      if (!Number.isFinite(video.duration) || video.duration <= 0) {
+        return;
+      }
       const progress = video.currentTime / video.duration;
       for (const { quartile, progress: threshold } of SHOWCASE_QUARTILE_THRESHOLDS) {
-        if (progress < threshold || reportedQuartiles.current.has(quartile)) continue;
+        if (progress < threshold || reportedQuartiles.current.has(quartile)) {
+          continue;
+        }
         reportedQuartiles.current.add(quartile);
         const properties: ShowcaseVideoProgressProperties = {
           quartile,
@@ -172,7 +191,9 @@ export default function HomeShowcaseVideo({ copy }: { copy: HomeShowcaseVideoCop
   // and the press starts the video itself, inside the click gesture iOS needs.
   const handleToggle = React.useCallback(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video) {
+      return;
+    }
     if (video.paused) {
       startedByReader.current = true;
       if (autoplayAllowed && !sourceReady) {

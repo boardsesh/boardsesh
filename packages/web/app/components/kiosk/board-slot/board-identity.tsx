@@ -11,7 +11,9 @@ import type { BoardPresenceClimb } from '@boardsesh/shared-schema';
 import styles from './board-identity.module.css';
 
 function formatAngle(angle: number | null | undefined): string | null {
-  if (angle === null || angle === undefined) return null;
+  if (angle === null || angle === undefined) {
+    return null;
+  }
   return `${angle}°`;
 }
 

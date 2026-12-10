@@ -10,16 +10,22 @@ export const MARKETING_WARM_PATHS = MARKETING_CACHE_PATHS;
 const MAX_DOCUMENT_BYTES = 2_000_000;
 
 async function readDocument(response: Response): Promise<string> {
-  if (!response.body) throw new Error('Missing document body');
+  if (!response.body) {
+    throw new Error('Missing document body');
+  }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
   try {
     while (true) {
       const chunk = await reader.read();
-      if (chunk.done) break;
+      if (chunk.done) {
+        break;
+      }
       totalBytes += chunk.value.byteLength;
-      if (totalBytes > MAX_DOCUMENT_BYTES) throw new Error('Document exceeds warm-up size limit');
+      if (totalBytes > MAX_DOCUMENT_BYTES) {
+        throw new Error('Document exceeds warm-up size limit');
+      }
       chunks.push(chunk.value);
     }
     return Buffer.concat(chunks).toString('utf8');
@@ -30,13 +36,17 @@ async function readDocument(response: Response): Promise<string> {
 
 /** Warming reaches this runner's edge; it does not prepopulate every Cloudflare location. */
 export async function warmMarketingPages(expectedRelease: string, fetchImpl: typeof fetch = fetch): Promise<void> {
-  if (!/^[a-f0-9]{40}$/.test(expectedRelease)) throw new Error('Expected a full release SHA');
+  if (!/^[a-f0-9]{40}$/.test(expectedRelease)) {
+    throw new Error('Expected a full release SHA');
+  }
   const origin = 'https://www.boardsesh.com';
   const health = await fetchImpl(`${origin}/api/health`, {
     redirect: 'error',
     signal: AbortSignal.timeout(15_000),
   });
-  if (!health.ok) throw new Error(`Release check returned ${health.status}`);
+  if (!health.ok) {
+    throw new Error(`Release check returned ${health.status}`);
+  }
   const identity: unknown = JSON.parse(await readDocument(health));
   if (!identity || typeof identity !== 'object' || !('release' in identity) || identity.release !== expectedRelease) {
     throw new Error('Public origin is not serving the deployed release; skipping warm-up');

@@ -62,7 +62,9 @@ type RgbColor = { red: number; green: number; blue: number };
 function parseHexColor(value: string): RgbColor | null {
   const raw = value.trim().replace('#', '');
   const expanded = /^[0-9a-fA-F]{3}$/.test(raw) ? raw.replace(/(.)/g, '$1$1') : raw;
-  if (!/^[0-9a-fA-F]{6}$/.test(expanded)) return null;
+  if (!/^[0-9a-fA-F]{6}$/.test(expanded)) {
+    return null;
+  }
   return {
     red: parseInt(expanded.slice(0, 2), 16),
     green: parseInt(expanded.slice(2, 4), 16),
@@ -89,7 +91,9 @@ function mixTowardEndpoint(color: RgbColor, endpoint: number, amount: number): R
 
 function ensureReadableOnSurfaces(color: string, surfaces: string[], minRatio: number): string | null {
   const parsedColor = parseHexColor(color);
-  if (parsedColor === null) return null;
+  if (parsedColor === null) {
+    return null;
+  }
 
   const minimumContrast = (candidate: string) =>
     Math.min(...surfaces.map((surface) => contrastRatio(candidate, surface) ?? 0));
@@ -122,7 +126,9 @@ export function resolveKioskBrand(
   const surfaces = [palette.surface, palette.raised];
   const candidates = [gym.brandAccentColor, gym.brandPrimaryColor, palette.text];
   for (const candidate of candidates) {
-    if (!candidate) continue;
+    if (!candidate) {
+      continue;
+    }
     const accent = ensureReadableOnSurfaces(candidate, surfaces, KIOSK_MIN_ACCENT_CONTRAST);
     const accentText = ensureReadableOnSurfaces(candidate, surfaces, KIOSK_MIN_TEXT_CONTRAST);
     if (accent !== null && accentText !== null) {

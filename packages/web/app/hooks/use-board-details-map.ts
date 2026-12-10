@@ -89,12 +89,16 @@ export function useBoardDetailsMap(
       // Without a selected board there is no containment question: draw the catalog default directly.
       if (!effectiveSession) {
         const details = getBoardImageDetailsForPlaylist(climb.boardType ?? '', climb.layoutId ?? null);
-        if (details) byClimb[climb.uuid] = details;
+        if (details) {
+          byClimb[climb.uuid] = details;
+        }
         continue;
       }
 
       const resolved = resolveBoardDetailsForClimb(climb, effectiveSession);
-      if (!resolved) continue;
+      if (!resolved) {
+        continue;
+      }
       byClimb[climb.uuid] = toBoardImageDetails(resolved.details);
       if (resolved.status === 'upsized') {
         upsized.add(climb.uuid);

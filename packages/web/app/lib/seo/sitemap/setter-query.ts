@@ -19,7 +19,9 @@ export type SetterSitemapSummary = { itemCount: number; lastModified: Date | nul
 /** The index reads a small persisted row; it never runs the catalogue scan. */
 export async function fetchSetterSitemapSummary(): Promise<SetterSitemapSummary> {
   const summary = await getStoredSetterSitemapSummary(dbz);
-  if (!summary) throw new Error('[sitemap] setters summary is not populated; waiting for backend refresh');
+  if (!summary) {
+    throw new Error('[sitemap] setters summary is not populated; waiting for backend refresh');
+  }
   return { itemCount: summary.itemCount, lastModified: summary.lastModified };
 }
 

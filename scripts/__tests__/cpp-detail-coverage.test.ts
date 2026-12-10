@@ -87,7 +87,7 @@ function moonLogbookResponse(attempts = true) {
       items: [item],
     },
   ];
-  if (!attempts)
+  if (!attempts) {
     groups.push({
       ...groups[0],
       key: 'another-climb-2026-08-25',
@@ -106,6 +106,7 @@ function moonLogbookResponse(attempts = true) {
         },
       ],
     });
+  }
   return { userGroupedAscentsFeed: { groups, totalCount: groups.length, hasMore: false } };
 }
 
@@ -326,7 +327,9 @@ function withSeparateStatusScene(useAccessory = false) {
       fixture.operationName === 'SearchClimbs' &&
       (fixture.variables as { input: { layoutId: number } }).input.layoutId === board.layoutId
     ) {
-      if (!useAccessory) (body.searchClimbs as { climbs: Record<string, unknown>[] }).climbs.push({ ...status });
+      if (!useAccessory) {
+        (body.searchClimbs as { climbs: Record<string, unknown>[] }).climbs.push({ ...status });
+      }
     }
     if (fixture.operationName === 'JoinSession' || fixture.operationName === 'QueueUpdates') {
       const state = (
@@ -348,7 +351,9 @@ function withSeparateStatusScene(useAccessory = false) {
 function save(source: ReturnType<typeof sample>, upstream?: string) {
   if (upstream) {
     source.manifest.upstream = upstream;
-    for (const fixture of source.fixtures) fixture.upstream = upstream;
+    for (const fixture of source.fixtures) {
+      fixture.upstream = upstream;
+    }
   }
   const parent = mkdtempSync(join(tmpdir(), 'cpp-detail-test-'));
   directories.push(parent);
@@ -363,9 +368,13 @@ function save(source: ReturnType<typeof sample>, upstream?: string) {
 }
 
 function reply(operationName: string, variables: Record<string, unknown>): Record<string, unknown> {
-  if (operationName === 'SearchClimbs') return { searchClimbs: { climbs: [], hasMore: false } };
-  if (operationName === 'GetUserGroupedAscentsFeed') return moonLogbookResponse();
-  if (operationName === 'GetBetaLinks')
+  if (operationName === 'SearchClimbs') {
+    return { searchClimbs: { climbs: [], hasMore: false } };
+  }
+  if (operationName === 'GetUserGroupedAscentsFeed') {
+    return moonLogbookResponse();
+  }
+  if (operationName === 'GetBetaLinks') {
     return {
       betaLinks: [
         {
@@ -381,9 +390,13 @@ function reply(operationName: string, variables: Record<string, unknown>): Recor
         },
       ],
     };
-  if (operationName === 'GetClimbProposals')
+  }
+  if (operationName === 'GetClimbProposals') {
     return { climbProposals: { proposals: [], totalCount: 0, hasMore: false } };
-  if (operationName === 'ClimbStatsHistory') return { climbStatsHistory: [] };
+  }
+  if (operationName === 'ClimbStatsHistory') {
+    return { climbStatsHistory: [] };
+  }
   return { profile: { id: owner, displayName: 'Liz', avatarUrl: null } };
 }
 
@@ -433,7 +446,9 @@ async function upstream(
         return;
       }
       let raw = '';
-      for await (const chunk of request) raw += String(chunk);
+      for await (const chunk of request) {
+        raw += String(chunk);
+      }
       response.setHeader('content-type', 'application/json');
       if (request.url === '/auth/native/credentials') {
         authRequests += 1;
@@ -443,7 +458,9 @@ async function upstream(
       const body = JSON.parse(raw) as { query: string; variables: Record<string, unknown> };
       const operationName = getOperationAST(parse(body.query))!.name!.value;
       requests.push({ ...body, operationName });
-      if (options.hangOperation === operationName) return;
+      if (options.hangOperation === operationName) {
+        return;
+      }
       const custom = options.response?.(operationName, body.variables);
       response.statusCode = custom?.status ?? 200;
       response.end(
@@ -574,16 +591,24 @@ describe('CPP selected detail source evidence', () => {
           fixture.operationName === 'SearchClimbs' &&
           (fixture.variables as { input: { layoutId: number } }).input.layoutId === board.layoutId,
       )!;
-      if (fault === 'public') board.isPublic = true;
-      if (fault === 'uneditable') board.canEdit = false;
+      if (fault === 'public') {
+        board.isPublic = true;
+      }
+      if (fault === 'uneditable') {
+        board.canEdit = false;
+      }
       if (fault === 'missing-seed') {
         const index = source.fixtures.indexOf(seed);
         source.fixtures.splice(index, 1);
         source.manifest.graphql.splice(index, 1);
       }
       const response = seed.response as { data: { searchClimbs: { climbs: unknown[]; hasMore: boolean } } };
-      if (fault === 'nonempty-seed') response.data.searchClimbs.climbs.push({ uuid: 'unexpected' });
-      if (fault === 'more-pages') response.data.searchClimbs.hasMore = true;
+      if (fault === 'nonempty-seed') {
+        response.data.searchClimbs.climbs.push({ uuid: 'unexpected' });
+      }
+      if (fault === 'more-pages') {
+        response.data.searchClimbs.hasMore = true;
+      }
       expect(() => resolveCppDetailReads(source.manifest, source.fixtures)).toThrow();
     },
   );
@@ -615,7 +640,9 @@ describe('CPP selected detail source evidence', () => {
         expect(searches.every((request) => (request.variables.input as { pageSize: number }).pageSize === 30)).toBe(
           true,
         );
-        for (const [file, bytes] of originals) expect(readFileSync(join(recording, file))).toEqual(bytes);
+        for (const [file, bytes] of originals) {
+          expect(readFileSync(join(recording, file))).toEqual(bytes);
+        }
         expect(completed.graphql.filter((entry) => entry.operationName === 'SearchClimbs')).toHaveLength(9);
       },
     );
@@ -627,7 +654,9 @@ describe('CPP selected detail source evidence', () => {
       const source = sample('spray', true);
       const service = await upstream({
         response: (operation, variables) => {
-          if (operation !== 'SearchClimbs') return { body: { data: reply(operation, variables) } };
+          if (operation !== 'SearchClimbs') {
+            return { body: { data: reply(operation, variables) } };
+          }
           return {
             status: fault === 'http-failure' ? 503 : 200,
             body:
@@ -752,7 +781,9 @@ describe('CPP genuine beta thumbnail completion', () => {
   const secondThumbnail = '/static/beta-link-thumbnails/tiktok/native_beta.jpg';
   const withThumbnails = (operationName: string, variables: Record<string, unknown>, thumbnails = [thumbnail]) => {
     const contents = reply(operationName, variables);
-    if (operationName !== 'GetBetaLinks') return contents;
+    if (operationName !== 'GetBetaLinks') {
+      return contents;
+    }
     const rows = (contents as { betaLinks: Record<string, unknown>[] }).betaLinks;
     return { betaLinks: thumbnails.map((source) => ({ ...rows[0], thumbnail: source })) };
   };
@@ -803,8 +834,9 @@ describe('CPP genuine beta thumbnail completion', () => {
       };
       expect(proof.sha256).toBe(sha256(image));
       expect(Date.parse(completed.frozenNow)).toBeGreaterThanOrEqual(Date.parse(proof.recordedAt));
-      for (const fixture of proof.sourceFixtures)
+      for (const fixture of proof.sourceFixtures) {
         expect(sha256(readFileSync(join(output, fixture.file)))).toBe(fixture.sha256);
+      }
     }
     expect(logs.join('\n')).not.toContain(password);
     expect(logs.join('\n')).not.toContain(api.token);
@@ -814,13 +846,14 @@ describe('CPP genuine beta thumbnail completion', () => {
     const image = await imageBytes();
     const api = await upstream({ staticResponse: () => ({ body: image, contentType: 'image/png' }) });
     const source = sample();
-    for (const request of resolveCppDetailReads(source.manifest, source.fixtures))
+    for (const request of resolveCppDetailReads(source.manifest, source.fixtures)) {
       source.append(
         request.query,
         request.variables,
         pseudonymiseResponse({ data: withThumbnails(request.operationName, request.variables) }, { ownUserId: owner })
           .response,
       );
+    }
     expect(resolveCppBetaThumbnailRequests(source.manifest, source.fixtures).size).toBe(1);
     const { input, output } = save(source, api.origin);
     await prepareCppCampaignFixtures(input, output, { upstream: api.origin, email, password });
@@ -832,8 +865,9 @@ describe('CPP genuine beta thumbnail completion', () => {
     await prepareCppCampaignFixtures(output, resumed, { upstream: api.origin, email, password });
     expect(api.staticRequests).toHaveLength(1);
     expect(readFileSync(join(resumed, 'manifest.json'))).toEqual(preparedBytes);
-    for (const entry of [...prepared.graphql, ...prepared.static])
+    for (const entry of [...prepared.graphql, ...prepared.static]) {
       expect(readFileSync(join(resumed, entry.file))).toEqual(readFileSync(join(output, entry.file)));
+    }
   });
 
   it.each(['404', 'html', 'truncated', 'mime mismatch'])(
@@ -867,7 +901,7 @@ describe('CPP genuine beta thumbnail completion', () => {
   it('rejects unsupported thumbnail scope before credentials on a complete source', async () => {
     const api = await upstream();
     const source = sample();
-    for (const request of resolveCppDetailReads(source.manifest, source.fixtures))
+    for (const request of resolveCppDetailReads(source.manifest, source.fixtures)) {
       source.append(
         request.query,
         request.variables,
@@ -876,6 +910,7 @@ describe('CPP genuine beta thumbnail completion', () => {
           { ownUserId: owner },
         ).response,
       );
+    }
     const { input, output } = save(source, api.origin);
     await expect(prepareCppCampaignFixtures(input, output, { upstream: api.origin, email, password })).rejects.toThrow(
       'cached native source',
@@ -911,14 +946,30 @@ describe('CPP genuine detail recording and candidate preparation', () => {
         data: { queueUpdates: { state: { currentClimbQueueItem: { climb: { frames: string; angle: number } } } } };
       }
     ).data.queueUpdates.state.currentClimbQueueItem.climb;
-    if (change === 'status board') coverage.scenes.status.boardId = '70000000-0000-4000-8000-000000000001';
-    if (change === 'status UUID') coverage.scenes.status.climbId = '70000000-0000-4000-8000-000000000001';
-    if (change === 'status title') coverage.scenes.status.readyText = 'Unknown title';
-    if (change === 'island title') coverage.scenes.island.readyText = 'Unknown title';
-    if (change === 'current frames') current.frames = 'p9r42';
-    if (change === 'current angle') current.angle = 35;
-    if (change === 'join leader') joined.isLeader = false;
-    if (change === 'participant leader') joined.users[0].isLeader = false;
+    if (change === 'status board') {
+      coverage.scenes.status.boardId = '70000000-0000-4000-8000-000000000001';
+    }
+    if (change === 'status UUID') {
+      coverage.scenes.status.climbId = '70000000-0000-4000-8000-000000000001';
+    }
+    if (change === 'status title') {
+      coverage.scenes.status.readyText = 'Unknown title';
+    }
+    if (change === 'island title') {
+      coverage.scenes.island.readyText = 'Unknown title';
+    }
+    if (change === 'current frames') {
+      current.frames = 'p9r42';
+    }
+    if (change === 'current angle') {
+      current.angle = 35;
+    }
+    if (change === 'join leader') {
+      joined.isLeader = false;
+    }
+    if (change === 'participant leader') {
+      joined.users[0].isLeader = false;
+    }
     const { input, output } = save(source, api.origin);
     if (change === 'source upstream') {
       joinedFixture.upstream = 'https://foreign.example';
@@ -1039,24 +1090,29 @@ describe('CPP genuine detail recording and candidate preparation', () => {
     async (reason) => {
       const api = await upstream();
       const source = sample('moonboard');
-      if (reason === 'complete resume false')
-        for (const request of resolveCppDetailReads(source.manifest, source.fixtures))
+      if (reason === 'complete resume false') {
+        for (const request of resolveCppDetailReads(source.manifest, source.fixtures)) {
           source.append(
             request.query,
             request.variables,
             pseudonymiseResponse({ data: reply(request.operationName, request.variables) }, { ownUserId: owner })
               .response,
           );
+        }
+      }
       const joinedFixture = source.fixtures.find((fixture) => fixture.operationName === 'JoinSession')!;
       const joined = (
         joinedFixture.response as { data: { joinSession: { isLeader: boolean; users: { isLeader: boolean }[] } } }
       ).data.joinSession;
-      if (reason === 'participant false') joined.users[0].isLeader = false;
-      else if (reason.startsWith('missing ')) {
+      if (reason === 'participant false') {
+        joined.users[0].isLeader = false;
+      } else if (reason.startsWith('missing ')) {
         const operation = reason.slice('missing '.length);
         source.fixtures = source.fixtures.filter((fixture) => fixture.operationName !== operation);
         source.manifest.graphql = source.manifest.graphql.filter((entry) => entry.operationName !== operation);
-      } else joined.isLeader = false;
+      } else {
+        joined.isLeader = false;
+      }
       const { input, output } = save(source, api.origin);
       const before = readFileSync(join(input, 'manifest.json'));
       await expect(
@@ -1075,12 +1131,14 @@ describe('CPP genuine detail recording and candidate preparation', () => {
       const source = sample();
       const { input, output } = save(source, api.origin);
       const invalidContents = 'historical-sensitive-parse-secret';
-      if (kind === 'ambient scenario') vi.stubEnv('BOARDSESH_SCREENSHOT_CAPTURE_SCENARIO', invalidContents);
-      else
+      if (kind === 'ambient scenario') {
+        vi.stubEnv('BOARDSESH_SCREENSHOT_CAPTURE_SCENARIO', invalidContents);
+      } else {
         writeFileSync(
           join(input, kind === 'manifest' ? 'manifest.json' : source.manifest.graphql[0].file),
           invalidContents,
         );
+      }
       const failure: unknown = await prepareCppCampaignFixtures(input, output, {
         upstream: api.origin,
         email,
@@ -1180,8 +1238,9 @@ describe('CPP genuine detail recording and candidate preparation', () => {
     expect(result.static).toEqual(source.manifest.static);
     expect(sha256(readFileSync(join(input, 'manifest.json')))).toBe(before);
     expect(readFileSync(join(output, 'static/photo.bin'), 'utf8')).toBe('actual-static-bytes');
-    for (const entry of source.manifest.graphql)
+    for (const entry of source.manifest.graphql) {
       expect(readFileSync(join(output, entry.file))).toEqual(readFileSync(join(input, entry.file)));
+    }
     expect(api.requests.filter((request) => request.operationName !== 'CppBootstrapProfile')).toHaveLength(21);
     expect(api.requests.every((request) => getOperationAST(parse(request.query))!.operation === 'query')).toBe(true);
     const created = result.graphql
@@ -1205,12 +1264,13 @@ describe('CPP genuine detail recording and candidate preparation', () => {
   it('authenticates a complete resumed recording while skipping all existing detail reads and preserving its clock', async () => {
     const api = await upstream();
     const source = sample();
-    for (const request of resolveCppDetailReads(source.manifest, source.fixtures))
+    for (const request of resolveCppDetailReads(source.manifest, source.fixtures)) {
       source.append(
         request.query,
         request.variables,
         pseudonymiseResponse({ data: reply(request.operationName, request.variables) }, { ownUserId: owner }).response,
       );
+    }
     const { input, output } = save(source, api.origin);
     await prepareCppCampaignFixtures(input, output, { upstream: api.origin, email, password });
     expect(api.requests.map((request) => request.operationName)).toEqual(['CppBootstrapProfile']);
@@ -1243,25 +1303,36 @@ describe('CPP genuine detail recording and candidate preparation', () => {
   ])('blocks %s and keeps output absent', async (reason) => {
     const api = await upstream({
       response: (operationName, variables) => {
-        if (operationName === 'CppBootstrapProfile') return { body: { data: reply(operationName, variables) } };
-        if (reason === 'HTTP error') return { status: 503, body: { data: {} } };
-        if (reason === 'GraphQL error')
+        if (operationName === 'CppBootstrapProfile') {
+          return { body: { data: reply(operationName, variables) } };
+        }
+        if (reason === 'HTTP error') {
+          return { status: 503, body: { data: {} } };
+        }
+        if (reason === 'GraphQL error') {
           return {
             body: {
               data: reply(operationName, variables),
               errors: [{ message: 'sensitive upstream text do not log' }],
             },
           };
-        if (reason === 'missing data') return { body: {} };
-        if (reason === 'untracked credential field')
+        }
+        if (reason === 'missing data') {
+          return { body: {} };
+        }
+        if (reason === 'untracked credential field') {
           return { body: { data: { ...reply(operationName, variables), jwt: 'historical-source-secret' } } };
-        if (reason === 'malformed beta' && operationName === 'GetBetaLinks')
+        }
+        if (reason === 'malformed beta' && operationName === 'GetBetaLinks') {
           return { body: { data: { betaLinks: null } } };
-        if (reason === 'malformed proposals' && operationName === 'GetClimbProposals')
+        }
+        if (reason === 'malformed proposals' && operationName === 'GetClimbProposals') {
           return { body: { data: { climbProposals: { proposals: [], totalCount: -1, hasMore: 'yes' } } } };
-        if (reason === 'malformed history' && operationName === 'ClimbStatsHistory')
+        }
+        if (reason === 'malformed history' && operationName === 'ClimbStatsHistory') {
           return { body: { data: { climbStatsHistory: {} } } };
-        if (reason === 'live credential')
+        }
+        if (reason === 'live credential') {
           return {
             body: {
               data: {
@@ -1273,6 +1344,7 @@ describe('CPP genuine detail recording and candidate preparation', () => {
               },
             },
           };
+        }
         return { body: { data: reply(operationName, variables) } };
       },
     });
@@ -1406,8 +1478,9 @@ describe('CPP genuine detail recording and candidate preparation', () => {
         address.endsWith('/graphql') &&
         typeof init?.body === 'string' &&
         init.body.includes('query GetBetaLinks')
-      )
+      ) {
         return networkFetch(request, { ...init, signal: AbortSignal.timeout(30) });
+      }
       return networkFetch(request, init);
     });
     await expect(prepareCppCampaignFixtures(input, output, { upstream: api.origin, email, password })).rejects.toThrow(
@@ -1420,7 +1493,9 @@ describe('CPP genuine detail recording and candidate preparation', () => {
     const stranger = '55555555-6666-4777-8888-999999999999';
     const api = await upstream({
       response: (operationName, variables) => {
-        if (operationName !== 'GetClimbProposals') return { body: { data: reply(operationName, variables) } };
+        if (operationName !== 'GetClimbProposals') {
+          return { body: { data: reply(operationName, variables) } };
+        }
         const input = variables.input as { boardType: string; climbUuid: string };
         return {
           body: {
@@ -1460,7 +1535,9 @@ describe('CPP genuine detail recording and candidate preparation', () => {
   it('records an unavailable proposer as null while still masking an identified foreign proposer', async () => {
     const api = await upstream({
       response: (operationName, variables) => {
-        if (operationName !== 'GetClimbProposals') return { body: { data: reply(operationName, variables) } };
+        if (operationName !== 'GetClimbProposals') {
+          return { body: { data: reply(operationName, variables) } };
+        }
         const response = unavailableProposerReply(variables);
         response.climbProposals.proposals.push({
           ...response.climbProposals.proposals[0],
@@ -1507,13 +1584,14 @@ describe('CPP genuine detail recording and candidate preparation', () => {
   it('preserves every existing null-proposer response byte on a complete authenticated resume', async () => {
     const api = await upstream();
     const source = sample();
-    for (const request of resolveCppDetailReads(source.manifest, source.fixtures))
+    for (const request of resolveCppDetailReads(source.manifest, source.fixtures)) {
       source.append(request.query, request.variables, {
         data:
           request.operationName === 'GetClimbProposals'
             ? unavailableProposerReply(request.variables)
             : pseudonymiseResponse(reply(request.operationName, request.variables), { ownUserId: owner }).response,
       });
+    }
     const { input, output } = save(source, api.origin);
     const before = source.manifest.graphql.map((entry) => readFileSync(join(input, entry.file)));
     await prepareCppCampaignFixtures(input, output, { upstream: api.origin, email, password });
@@ -1554,9 +1632,12 @@ describe('CPP genuine detail recording and candidate preparation', () => {
       const api = await upstream();
       const source = sample();
       const { input, output } = save(source, api.origin);
-      if (reason === 'ambient scenario')
+      if (reason === 'ambient scenario') {
         vi.stubEnv('BOARDSESH_SCREENSHOT_CAPTURE_SCENARIO', JSON.stringify({ different: true }));
-      if (reason === 'source symlink') symlinkSync(join(input, 'manifest.json'), join(input, 'linked.json'));
+      }
+      if (reason === 'source symlink') {
+        symlinkSync(join(input, 'manifest.json'), join(input, 'linked.json'));
+      }
       if (reason === 'static size') {
         mkdirSync(join(input, 'static'));
         writeFileSync(join(input, 'static/asset.bin'), 'a');
@@ -1636,7 +1717,9 @@ describe('MoonBoard exact native Attempts preparation', () => {
     expect(manifest.capture).toEqual(source.manifest.capture);
     for (const [file, bytes] of before) {
       expect(readFileSync(join(input, file))).toEqual(bytes);
-      if (file !== 'manifest.json') expect(readFileSync(join(output, file))).toEqual(bytes);
+      if (file !== 'manifest.json') {
+        expect(readFileSync(join(output, file))).toEqual(bytes);
+      }
     }
     const reads = api.requests.filter((entry) => entry.operationName === 'GetUserGroupedAscentsFeed');
     expect(reads).toHaveLength(1);
@@ -1673,15 +1756,27 @@ describe('MoonBoard exact native Attempts preparation', () => {
   ])('rejects %s from the real recording proxy without changing source or producing a candidate', async (reason) => {
     const api = await upstream({
       response: (operationName, variables) => {
-        if (operationName !== 'GetUserGroupedAscentsFeed') return { body: { data: reply(operationName, variables) } };
+        if (operationName !== 'GetUserGroupedAscentsFeed') {
+          return { body: { data: reply(operationName, variables) } };
+        }
         const response = moonLogbookResponse();
         const feed = response.userGroupedAscentsFeed;
         const item = feed.groups[0].items[0];
-        if (reason === 'missing primary') item.uuid = 'ffffffff-1111-4444-8888-111111111111';
-        if (reason === 'changed primary') item.comment = 'Edited live note';
-        if (reason === 'send primary') item.status = 'send';
-        if (reason === 'foreign board') item.boardType = 'kilter';
-        if (reason === 'duplicate primary') feed.groups[0].items.push({ ...item });
+        if (reason === 'missing primary') {
+          item.uuid = 'ffffffff-1111-4444-8888-111111111111';
+        }
+        if (reason === 'changed primary') {
+          item.comment = 'Edited live note';
+        }
+        if (reason === 'send primary') {
+          item.status = 'send';
+        }
+        if (reason === 'foreign board') {
+          item.boardType = 'kilter';
+        }
+        if (reason === 'duplicate primary') {
+          feed.groups[0].items.push({ ...item });
+        }
         if (reason === 'changed group winner') {
           feed.groups[0].items.push({
             ...item,
@@ -1698,8 +1793,12 @@ describe('MoonBoard exact native Attempts preparation', () => {
           });
           feed.totalCount = 2;
         }
-        if (reason === 'credential') Object.assign(item, { accessToken: 'must-never-be-logged' });
-        if (reason === 'wrong page shape') feed.totalCount = -1;
+        if (reason === 'credential') {
+          Object.assign(item, { accessToken: 'must-never-be-logged' });
+        }
+        if (reason === 'wrong page shape') {
+          feed.totalCount = -1;
+        }
         return { body: { data: response } };
       },
     });
@@ -1726,17 +1825,19 @@ describe('MoonBoard exact native Attempts preparation', () => {
     for (const request of [
       ...resolveCppDetailReads(source.manifest, source.fixtures),
       resolveCppLogbookRead(source.manifest, source.fixtures)!,
-    ])
+    ]) {
       source.append(
         request.query,
         request.variables,
         pseudonymiseResponse({ data: reply(request.operationName, request.variables) }, { ownUserId: owner }).response,
       );
+    }
     const { input, output } = save(source, api.origin);
     await prepareCppCampaignFixtures(input, output, { upstream: api.origin, email, password });
     expect(api.requests.map((entry) => entry.operationName)).toEqual(['CppBootstrapProfile']);
-    for (const file of ['manifest.json', ...source.manifest.graphql.map((entry) => entry.file)])
+    for (const file of ['manifest.json', ...source.manifest.graphql.map((entry) => entry.file)]) {
       expect(readFileSync(join(output, file))).toEqual(readFileSync(join(input, file)));
+    }
   });
 
   it.each([
@@ -1756,19 +1857,35 @@ describe('MoonBoard exact native Attempts preparation', () => {
       reason === 'missing filtered'
         ? undefined
         : source.append(request.query, request.variables, { data: moonLogbookResponse() });
-    if (filtered)
+    if (filtered) {
       expect(assertCppLogbookAttemptsReady(source.manifest, source.fixtures)).toMatchObject({ ascentId: moonAscentId });
+    }
     const original = source.fixtures.find((entry) => entry.operationName === 'GetUserGroupedAscentsFeed')!;
     const body = original.response as { data: ReturnType<typeof moonLogbookResponse> };
-    if (reason === 'wrong owner') (original.variables as { userId: string }).userId = 'different-owner';
-    if (reason === 'wrong board') body.data.userGroupedAscentsFeed.groups[0].items[0].boardType = 'tension';
-    if (reason === 'send source') body.data.userGroupedAscentsFeed.groups[0].items[0].status = 'send';
-    if (reason === 'missing ascent')
+    if (reason === 'wrong owner') {
+      (original.variables as { userId: string }).userId = 'different-owner';
+    }
+    if (reason === 'wrong board') {
+      body.data.userGroupedAscentsFeed.groups[0].items[0].boardType = 'tension';
+    }
+    if (reason === 'send source') {
+      body.data.userGroupedAscentsFeed.groups[0].items[0].status = 'send';
+    }
+    if (reason === 'missing ascent') {
       body.data.userGroupedAscentsFeed.groups[0].items[0].uuid = 'ffffffff-1111-4444-8888-111111111111';
-    if (reason === 'query collision') original.query = original.query.replace('totalCount', 'aliased: totalCount');
-    if (reason === 'wrong upstream') filtered!.upstream = 'https://different.example.test';
-    if (reason === 'duplicate manifest entry') source.manifest.graphql.push({ ...source.manifest.graphql.at(-1)! });
-    if (reason === 'filtered credential') Object.assign(filtered!.response as object, { jwt: 'never-log-this' });
+    }
+    if (reason === 'query collision') {
+      original.query = original.query.replace('totalCount', 'aliased: totalCount');
+    }
+    if (reason === 'wrong upstream') {
+      filtered!.upstream = 'https://different.example.test';
+    }
+    if (reason === 'duplicate manifest entry') {
+      source.manifest.graphql.push({ ...source.manifest.graphql.at(-1)! });
+    }
+    if (reason === 'filtered credential') {
+      Object.assign(filtered!.response as object, { jwt: 'never-log-this' });
+    }
     expect(() => assertCppLogbookAttemptsReady(source.manifest, source.fixtures)).toThrow('MoonBoard logbook');
   });
 
@@ -1792,7 +1909,7 @@ describe('MoonBoard exact native Attempts preparation', () => {
     source.append(expected.query, expected.variables, { data: response });
     const { input } = save(source);
     const code = `const fs = require('node:fs'); const { assertCppLogbookAttemptsReady } = require('./scripts/lib/cpp-logbook-coverage.ts'); const root = ${JSON.stringify(input)}; const manifest = JSON.parse(fs.readFileSync(root + '/manifest.json')); const fixtures = manifest.graphql.map(entry => JSON.parse(fs.readFileSync(root + '/' + entry.file))); try { assertCppLogbookAttemptsReady(manifest, fixtures); process.stdout.write('accepted'); } catch { process.stdout.write('rejected'); }`;
-    for (const timezone of ['Australia/Sydney', 'UTC'])
+    for (const timezone of ['Australia/Sydney', 'UTC']) {
       expect(
         execFileSync(process.execPath, ['--import', 'tsx', '-e', code], {
           cwd: process.cwd(),
@@ -1800,6 +1917,7 @@ describe('MoonBoard exact native Attempts preparation', () => {
           encoding: 'utf8',
         }),
       ).toBe('rejected');
+    }
   });
 
   it.each(['angle', 'mirror', 'day'])('keeps a genuine separate %s bucket from replacing the primary', (difference) => {
@@ -1812,9 +1930,15 @@ describe('MoonBoard exact native Attempts preparation', () => {
       uuid: 'ffffffff-1111-4444-8888-111111111111',
       climbedAt: '2026-10-11 10:00:00.00',
     };
-    if (difference === 'angle') other.angle = 50;
-    if (difference === 'mirror') other.isMirror = true;
-    if (difference === 'day') other.climbedAt = '2026-10-09 10:00:00.00';
+    if (difference === 'angle') {
+      other.angle = 50;
+    }
+    if (difference === 'mirror') {
+      other.isMirror = true;
+    }
+    if (difference === 'day') {
+      other.climbedAt = '2026-10-09 10:00:00.00';
+    }
     feed.groups.push({ ...feed.groups[0], key: 'another-native-bucket', items: [other] });
     feed.totalCount = 2;
     source.append(expected.query, expected.variables, { data: response });

@@ -62,7 +62,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -286,7 +288,9 @@ describe('set-password under better-auth', () => {
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const reply = await realFetch(input, init);
       const url = new URL(input instanceof Request ? input.url : String(input));
-      if (url.pathname === SET_PASSWORD_COMMAND) throw new TypeError('reply lost');
+      if (url.pathname === SET_PASSWORD_COMMAND) {
+        throw new TypeError('reply lost');
+      }
       return reply;
     });
     const lost = await setPassword(jar.header(), { userId: climber.id, authSessionId });

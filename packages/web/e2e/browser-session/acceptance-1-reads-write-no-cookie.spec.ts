@@ -79,7 +79,9 @@ test('@smoke session reads, csrf, ws-auth, private pages and set-password write 
   );
   const viewer = await readViewer(page);
   expect(viewer.userId).toBe(account.userId);
-  if (!viewer.authSessionId) throw new Error('No session id after sign-in.');
+  if (!viewer.authSessionId) {
+    throw new Error('No session id after sign-in.');
+  }
   // The login writes the marker for its own session, readable by page scripts.
   const marker = expectedMarker(viewer.authSessionId);
   const markerWrites = markerSetCookies(signIn.records).filter((cookie) => !cookie.clears);
@@ -164,8 +166,9 @@ test('@smoke session reads, csrf, ws-auth, private pages and set-password write 
     ['GET', '/api/auth/provider-security/methods'],
     ['POST', '/api/auth/provider-security/start'],
     ['POST', '/api/auth/first-password/request'],
-  ] as const)
+  ] as const) {
     expectRequested(reads.records, method, path);
+  }
   expect(sessionSetCookies(reads.records)).toEqual([]);
   expect(markerSetCookies(reads.records)).toEqual([]);
   // Still the same login after all of it.
@@ -210,15 +213,17 @@ test('@smoke only the session read that bridges a pre-cutover cookie writes, and
       expect.arrayContaining([`Domain=${COOKIE_DOMAIN}`, 'Path=/', 'Secure', 'HttpOnly', 'SameSite=Lax']),
     );
   }
-  for (const record of bridging.records.filter((entry) => sessionSetCookies([entry]).length > 0))
+  for (const record of bridging.records.filter((entry) => sessionSetCookies([entry]).length > 0)) {
     expect(`${record.method} ${record.path}`).toBe('GET /api/auth/session');
+  }
   // Each bridging write carries the marker for the bridged login (the legacy cookie's session id).
   const marker = expectedMarker(minted.authSessionId);
   const markerWrites = markerSetCookies(bridging.records).filter((cookie) => !cookie.clears);
   expect(markerWrites.length).toBe(writes.length);
   // Beside each write, only a clear of a host-only marker copy (the other scope), never of the Domain one.
-  for (const clear of markerSetCookies(bridging.records).filter((cookie) => cookie.clears))
+  for (const clear of markerSetCookies(bridging.records).filter((cookie) => cookie.clears)) {
     expect(clear.attributes.some((attribute) => attribute.startsWith('Domain='))).toBe(false);
+  }
   for (const cookie of markerWrites) {
     expect(cookie).toMatchObject({
       host: WWW_HOST,
@@ -285,10 +290,14 @@ test('a session with under 29 days left rolls on the server and writes no cookie
   await signInOnWww(page, account);
   await expectSessionReadNames(page, account);
   const { authSessionId } = await readViewer(page);
-  if (!authSessionId) throw new Error('No session id after sign-in.');
+  if (!authSessionId) {
+    throw new Error('No session id after sign-in.');
+  }
   accountDatabase.ageSession(account, authSessionId, 28);
   const aged = accountDatabase.sessionExpiry(account, authSessionId);
-  if (!aged) throw new Error('The aged session row is gone.');
+  if (!aged) {
+    throw new Error('The aged session row is gone.');
+  }
 
   // ws-auth's access command is the one place a session rolls (B3a).
   const rolled = await edgeCookies.during(() => fetchWsAuth(page));
@@ -297,7 +306,9 @@ test('a session with under 29 days left rolls on the server and writes no cookie
   expect(markerSetCookies(rolled.records)).toEqual([]);
 
   const renewed = accountDatabase.sessionExpiry(account, authSessionId);
-  if (!renewed) throw new Error('The rolled session row is gone.');
+  if (!renewed) {
+    throw new Error('The rolled session row is gone.');
+  }
   // Rolled to the last roll plus 30 days: about two days later than the aged expiry.
   expect(renewed.getTime() - aged.getTime()).toBeGreaterThan(36 * 3_600_000);
   expect(await readViewer(page)).toMatchObject({ authenticated: true, userId: account.userId, authSessionId });

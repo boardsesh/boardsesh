@@ -36,9 +36,13 @@ function GymFollowFlow({ gymUuid, ownerId, isFollowedByMe, initialToggle }: GymF
   const container = useRef<HTMLDivElement>(null);
   const toggled = useRef(false);
   useEffect(() => {
-    if (!initialToggle || !token || toggled.current) return;
+    if (!initialToggle || !token || toggled.current) {
+      return;
+    }
     const button = container.current?.querySelector('button');
-    if (!button) return;
+    if (!button) {
+      return;
+    }
     toggled.current = true;
     button.focus();
     button.click();

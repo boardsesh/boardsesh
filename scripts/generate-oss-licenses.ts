@@ -57,20 +57,28 @@ const MAX_LICENSE_TEXT = 100_000;
 
 export function splitNameVersion(key: string): { name: string; version: string } {
   const at = key.lastIndexOf('@');
-  if (at <= 0) return { name: key, version: '' };
+  if (at <= 0) {
+    return { name: key, version: '' };
+  }
   return { name: key.slice(0, at), version: key.slice(at + 1) };
 }
 
 export function normalizeLicense(licenses: string | string[] | undefined): string {
-  if (!licenses) return 'UNKNOWN';
+  if (!licenses) {
+    return 'UNKNOWN';
+  }
   return Array.isArray(licenses) ? licenses.join(', ') : licenses;
 }
 
 function readLicenseText(licenseFile: string | undefined): string | null {
-  if (!licenseFile) return null;
+  if (!licenseFile) {
+    return null;
+  }
   try {
     const text = readFileSync(licenseFile, 'utf8').trim();
-    if (!text) return null;
+    if (!text) {
+      return null;
+    }
     return text.length > MAX_LICENSE_TEXT ? `${text.slice(0, MAX_LICENSE_TEXT)}\n…` : text;
   } catch {
     return null;
@@ -104,8 +112,11 @@ export function transformLicenses(packages: Record<string, RawLicenseInfo>): Oss
 function collectLicenses(): Promise<Record<string, RawLicenseInfo>> {
   return new Promise((resolvePromise, rejectPromise) => {
     licenseChecker.init({ start: MOBILE_DIR, production: true, excludePrivatePackages: true }, (error, packages) => {
-      if (error) rejectPromise(error);
-      else resolvePromise(packages);
+      if (error) {
+        rejectPromise(error);
+      } else {
+        resolvePromise(packages);
+      }
     });
   });
 }

@@ -48,7 +48,9 @@ export function checkMobileDeps(
   for (const [name, declared] of Object.entries(declaredDeps)) {
     const isExpoItself = name === expoPackageName;
     const bundledRange = isExpoItself ? undefined : bundledModules[name];
-    if (!isExpoItself && bundledRange === undefined) continue; // not tracked by the SDK
+    if (!isExpoItself && bundledRange === undefined) {
+      continue;
+    } // not tracked by the SDK
 
     if (bundledRange !== undefined && !excludeSet.has(name)) {
       // (1) Declared-range alignment.
@@ -119,7 +121,9 @@ export function readExcludeList(mobilePackageJsonPath: string): string[] {
   }
   const pkg = parsed as { expo?: { install?: { exclude?: unknown } } };
   const exclude = pkg.expo?.install?.exclude;
-  if (exclude === undefined) return [];
+  if (exclude === undefined) {
+    return [];
+  }
   if (!Array.isArray(exclude)) {
     throw new Error(
       `expo.install.exclude in ${mobilePackageJsonPath} must be an array of package names, got ${typeof exclude}`,
@@ -176,10 +180,14 @@ export function readBundledNativeModules(bundledNativeModulesPath: string): Reco
 export function readInstalledVersion(searchDirs: readonly string[], name: string): string | undefined {
   for (const dir of searchDirs) {
     const packageJsonPath = resolve(dir, ...name.split('/'), 'package.json');
-    if (!existsSync(packageJsonPath)) continue;
+    if (!existsSync(packageJsonPath)) {
+      continue;
+    }
     try {
       const { version } = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as { version?: string };
-      if (version) return version;
+      if (version) {
+        return version;
+      }
     } catch {
       // Malformed manifest here — try the next search dir.
     }

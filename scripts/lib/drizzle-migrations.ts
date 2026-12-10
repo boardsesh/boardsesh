@@ -124,7 +124,9 @@ export function serializeJournal(journal: Journal): string {
 /** PURE: parse `NNNN_suffix.sql`; null when the name is not a migration file. */
 export function parseMigrationFilename(filename: string): MigrationFile | null {
   const match = MIGRATION_FILE_RE.exec(filename);
-  if (!match) return null;
+  if (!match) {
+    return null;
+  }
   const [, prefix, suffix] = match;
   return { index: Number(prefix), suffix, tag: `${prefix}_${suffix}`, filename };
 }

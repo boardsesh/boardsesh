@@ -10,7 +10,9 @@ export function isGymSetupUuid(gymUuid: unknown): gymUuid is string {
 
 /** Never return a gym's private fields before checking the viewer's access. */
 export async function loadSetupGym(gymUuid: string, token: string): Promise<Gym | null> {
-  if (!isGymSetupUuid(gymUuid)) return null;
+  if (!isGymSetupUuid(gymUuid)) {
+    return null;
+  }
   const response = await executeAuthenticatedGraphQL<GetGymQueryResponse>(GET_GYM, { gymUuid }, token);
   return response.gym?.canEdit ? response.gym : null;
 }

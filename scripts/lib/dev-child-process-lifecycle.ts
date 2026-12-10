@@ -83,7 +83,9 @@ export class CriticalChildProcessGroup {
   }
 
   beginShutdown(exitCode = 0): boolean {
-    if (this.isShuttingDown) return false;
+    if (this.isShuttingDown) {
+      return false;
+    }
 
     this.#shutdownExitCode = exitCode;
     return true;
@@ -103,7 +105,9 @@ export class CriticalChildProcessGroup {
       this.#tryKill(childProcess, 'SIGTERM');
     }
 
-    if (managedChildren.length === 0) return;
+    if (managedChildren.length === 0) {
+      return;
+    }
 
     await this.#sleep(this.#gracePeriodMs);
 
@@ -118,7 +122,9 @@ export class CriticalChildProcessGroup {
   }
 
   #reportUnexpectedTermination(termination: CriticalChildTermination): void {
-    if (!this.beginShutdown(1)) return;
+    if (!this.beginShutdown(1)) {
+      return;
+    }
 
     this.#onUnexpectedTermination(termination);
   }

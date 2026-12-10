@@ -30,9 +30,13 @@ vi.mock('../gym-claim-param-cleanup', () => ({ default: () => null }));
 const GymPage = (await import('@/app/(public-entity)/gym/[gym_slug]/page')).default;
 
 function discussionCopy(catalog: unknown): string | undefined {
-  if (!catalog || typeof catalog !== 'object') return;
+  if (!catalog || typeof catalog !== 'object') {
+    return;
+  }
   const gymPage = (catalog as { gymPage?: unknown }).gymPage;
-  if (!gymPage || typeof gymPage !== 'object') return;
+  if (!gymPage || typeof gymPage !== 'object') {
+    return;
+  }
   const copy = (gymPage as { startDiscussion?: unknown }).startDiscussion;
   return typeof copy === 'string' ? copy : undefined;
 }
@@ -60,9 +64,15 @@ describe.each(SUPPORTED_LOCALES)('fresh gym SSR discussion in %s', (locale) => {
     } as Gym;
     executeAuthenticatedGraphQL.mockImplementation(async (document: unknown) => {
       const operation = String(document);
-      if (operation.includes('gymBySlug')) return { gymBySlug: gym };
-      if (operation.includes('gymSprayWalls')) return { gymSprayWalls: [] };
-      if (operation.includes('gymBoards')) return { gymBoards: [] };
+      if (operation.includes('gymBySlug')) {
+        return { gymBySlug: gym };
+      }
+      if (operation.includes('gymSprayWalls')) {
+        return { gymSprayWalls: [] };
+      }
+      if (operation.includes('gymBoards')) {
+        return { gymBoards: [] };
+      }
       return {};
     });
     const kioskCatalog = await loadCatalog(locale, 'kiosk');
@@ -71,16 +81,24 @@ describe.each(SUPPORTED_LOCALES)('fresh gym SSR discussion in %s', (locale) => {
     expect(expected).toBeTruthy();
     // Use the real server translators/catalog loader and a fresh server-rendered provider.
     const route = await GymPage({ params: Promise.resolve({ gym_slug: slug }), searchParams: Promise.resolve({}) });
-    if (!React.isValidElement<Parameters<typeof ServerI18nProvider>[0]>(route)) throw new Error('Missing gym provider');
+    if (!React.isValidElement<Parameters<typeof ServerI18nProvider>[0]>(route)) {
+      throw new Error('Missing gym provider');
+    }
     const provider = route.props.children;
-    if (!React.isValidElement<Parameters<typeof ServerI18nProvider>[0]>(provider))
+    if (!React.isValidElement<Parameters<typeof ServerI18nProvider>[0]>(provider)) {
       throw new Error('Missing i18n provider');
+    }
     const serialized = await ServerI18nProvider(provider.props);
     const html = renderToStaticMarkup(serialized);
     expect(html).not.toContain('data-comment-section="true"');
-    if (commentCount > 0) expect(html).toMatch(/<h2[^>]*>/);
+    if (commentCount > 0) {
+      expect(html).toMatch(/<h2[^>]*>/);
+    }
     expect(html).not.toContain('gymPage.startDiscussion');
-    if (commentCount === 0) expect(html).toContain(expected);
-    else expect(html).not.toContain(expected);
+    if (commentCount === 0) {
+      expect(html).toContain(expected);
+    } else {
+      expect(html).not.toContain(expected);
+    }
   });
 });

@@ -32,9 +32,15 @@ async function main() {
   } catch (error) {
     cleanupFailures.push(error);
   }
-  if (cleanupFailures.length) throw new RehearsalSafetyError('ISOLATED_ENTRY_CLEANUP_FAILED');
-  if (failure) throw failure;
-  if (!report) throw new RehearsalSafetyError('ISOLATED_ENTRY_REPORT_REQUIRED');
+  if (cleanupFailures.length) {
+    throw new RehearsalSafetyError('ISOLATED_ENTRY_CLEANUP_FAILED');
+  }
+  if (failure) {
+    throw failure;
+  }
+  if (!report) {
+    throw new RehearsalSafetyError('ISOLATED_ENTRY_REPORT_REQUIRED');
+  }
   console.log(JSON.stringify(report));
 }
 void main().catch((error: unknown) => {

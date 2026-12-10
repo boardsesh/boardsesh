@@ -43,7 +43,9 @@ vi.mock('@/app/lib/auth/auth-options', async () => {
       ],
       callbacks: {
         jwt: async ({ token, user }: { token: JWT; user?: { id: string } }) => {
-          if (user) token.authSessionId = `login-${user.id}`;
+          if (user) {
+            token.authSessionId = `login-${user.id}`;
+          }
           return token;
         },
         session: async ({ session, token }: { session: Session; token: JWT }) => ({
@@ -111,8 +113,11 @@ function remember(response: Response): void {
     const pair = header.split(';')[0];
     const separator = pair.indexOf('=');
     const content = pair.slice(separator + 1);
-    if (content) cookieJar.set(pair.slice(0, separator), content);
-    else cookieJar.delete(pair.slice(0, separator));
+    if (content) {
+      cookieJar.set(pair.slice(0, separator), content);
+    } else {
+      cookieJar.delete(pair.slice(0, separator));
+    }
   }
 }
 function cookieHeader(): string {
@@ -175,7 +180,9 @@ describe.each([
 ])('stale browser-binding cookies with CURRENT_STORE_BROWSER_BINDING_MODE %s', (_label, mode) => {
   beforeEach(() => {
     vi.stubEnv('CURRENT_STORE_BROWSER_BINDING_MODE', mode);
-    for (const [name, content] of STALE_BINDING_COOKIES) cookieJar.set(name, content);
+    for (const [name, content] of STALE_BINDING_COOKIES) {
+      cookieJar.set(name, content);
+    }
   });
 
   it('signs in through the credentials callback', async () => {

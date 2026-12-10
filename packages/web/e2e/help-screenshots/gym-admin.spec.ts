@@ -44,12 +44,15 @@ async function signIn(browser: Browser): Promise<Page> {
           .getByLabel('Email')
           .isVisible({ timeout: 5_000 })
           .catch(() => false))
-      )
+      ) {
         return page;
+      }
       await loginAs(page, '/');
       return page;
     } catch (error) {
-      if (attempt === 3) throw error;
+      if (attempt === 3) {
+        throw error;
+      }
     }
   }
 }
@@ -58,10 +61,14 @@ async function signIn(browser: Browser): Promise<Page> {
 async function pinKioskLiveness(page: Page, lastSeenAt: string): Promise<void> {
   await page.route('**/graphql', async (route) => {
     const body = route.request().postData() ?? '';
-    if (route.request().method() !== 'POST' || !body.includes('GetGymKiosks')) return route.continue();
+    if (route.request().method() !== 'POST' || !body.includes('GetGymKiosks')) {
+      return route.continue();
+    }
     const response = await route.fetch();
     const answer = (await response.json()) as { data?: { gymKiosks?: Array<{ lastSeenAt: string | null }> } };
-    for (const kiosk of answer.data?.gymKiosks ?? []) kiosk.lastSeenAt = lastSeenAt;
+    for (const kiosk of answer.data?.gymKiosks ?? []) {
+      kiosk.lastSeenAt = lastSeenAt;
+    }
     await route.fulfill({ response, json: answer });
   });
 }

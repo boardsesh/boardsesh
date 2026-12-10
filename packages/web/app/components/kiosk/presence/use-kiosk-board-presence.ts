@@ -74,7 +74,9 @@ export function createKioskPresenceStore(): KioskPresenceStore {
       listeners.add(listener);
       return () => {
         const currentListeners = boardListeners.get(boardId);
-        if (currentListeners === undefined) return;
+        if (currentListeners === undefined) {
+          return;
+        }
         currentListeners.delete(listener);
         if (currentListeners.size === 0) {
           boardListeners.delete(boardId);
@@ -95,9 +97,13 @@ export function createKioskPresenceStore(): KioskPresenceStore {
       snapshotsView = new Map(snapshots);
       const listeners = boardListeners.get(boardId);
       if (listeners !== undefined) {
-        for (const listener of listeners) listener();
+        for (const listener of listeners) {
+          listener();
+        }
       }
-      for (const listener of allListeners) listener();
+      for (const listener of allListeners) {
+        listener();
+      }
     },
   };
 }

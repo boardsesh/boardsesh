@@ -14,7 +14,9 @@ function hexToRgb(hex: string): string {
 function chipStyle(label: string) {
   const { container } = render(<GradeChip label={label} />);
   const chip = container.querySelector('span');
-  if (!chip) throw new Error('no chip rendered');
+  if (!chip) {
+    throw new Error('no chip rendered');
+  }
   return { text: chip.textContent, style: getComputedStyle(chip) };
 }
 
@@ -42,7 +44,9 @@ describe('GradeChip', () => {
 
   it('colours a Font label by its Font grade', () => {
     const fontColour = getFontGradeColor('6c+');
-    if (!fontColour) throw new Error('6c+ has no Font colour');
+    if (!fontColour) {
+      throw new Error('6c+ has no Font colour');
+    }
 
     expect(chipStyle('6C+').style.backgroundColor).toBe(hexToRgb(fontColour));
   });

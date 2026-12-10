@@ -15,7 +15,9 @@ export default function MarketingDisclosure({ label, children }: { label: string
       ref={detailsRef}
       className={`${headerStyles.navMenuSlot} ${styles.menu}`}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !detailsRef.current?.open) return;
+        if (event.key !== 'Escape' || !detailsRef.current?.open) {
+          return;
+        }
         detailsRef.current.open = false;
         detailsRef.current.querySelector('summary')?.focus();
       }}

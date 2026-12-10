@@ -164,7 +164,9 @@ describe('generated native board art', () => {
     async ({ boardName, layoutId }) => {
       const image = manifest.layouts.find((layout) => layout.boardName === boardName && layout.layoutId === layoutId);
       expect(image).toBeDefined();
-      if (!image) throw new Error(`Missing gallery image: ${boardName}/${layoutId}`);
+      if (!image) {
+        throw new Error(`Missing gallery image: ${boardName}/${layoutId}`);
+      }
       const imageBytes = await readFile(join(PUBLIC_ROOT, image.src.slice(1)));
       expect(imageBytes.byteLength).toBe(image.bytes);
       expect(sha256(imageBytes)).toBe(image.sha256);

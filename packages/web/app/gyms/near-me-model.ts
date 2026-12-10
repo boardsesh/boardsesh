@@ -75,8 +75,12 @@ export type MapPin = {
 export function toMapPins(gyms: readonly GymDirectoryCard[]): MapPin[] {
   const pins: MapPin[] = [];
   for (const gym of gyms) {
-    if (typeof gym.latitude !== 'number' || typeof gym.longitude !== 'number') continue;
-    if (!gym.slug) continue;
+    if (typeof gym.latitude !== 'number' || typeof gym.longitude !== 'number') {
+      continue;
+    }
+    if (!gym.slug) {
+      continue;
+    }
     pins.push({
       uuid: gym.uuid,
       slug: gym.slug,

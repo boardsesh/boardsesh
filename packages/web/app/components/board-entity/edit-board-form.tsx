@@ -109,20 +109,30 @@ export default function EditBoardForm(props: EditBoardFormProps) {
   });
 
   const configEditable = useMemo(() => {
-    if (!board.canEdit || board.boardType === 'spray') return undefined;
+    if (!board.canEdit || board.boardType === 'spray') {
+      return undefined;
+    }
     const options = getBoardSelectorOptions();
     const boardType = board.boardType as BoardName;
     const layouts = options.layouts[boardType] ?? [];
-    if (layouts.length === 0) return undefined;
+    if (layouts.length === 0) {
+      return undefined;
+    }
     return { boardType, layouts, sizes: options.sizes, sets: options.sets };
   }, [board.canEdit, board.boardType]);
 
   const runUpdate = useCallback(
     async (fields: BoardFormFieldValues, allowDuplicateConfig?: boolean) => {
-      if (inFlightRef.current) return;
+      if (inFlightRef.current) {
+        return;
+      }
       const input = buildBoardUpdateInput(board, fields, permissions);
-      if (Object.keys(input).length === 1) return;
-      if (allowDuplicateConfig) input.allowDuplicateConfig = true;
+      if (Object.keys(input).length === 1) {
+        return;
+      }
+      if (allowDuplicateConfig) {
+        input.allowDuplicateConfig = true;
+      }
       inFlightRef.current = true;
       setIsSaving(true);
       onSavingChange?.(true);
@@ -160,7 +170,9 @@ export default function EditBoardForm(props: EditBoardFormProps) {
   const handleSaveAnyway = useCallback(async () => {
     const values = lastValuesRef.current;
     setDuplicateDialogOpen(false);
-    if (!values) return;
+    if (!values) {
+      return;
+    }
     await runUpdate(values, true);
   }, [runUpdate]);
 

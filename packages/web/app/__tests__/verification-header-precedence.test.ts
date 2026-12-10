@@ -73,7 +73,9 @@ describe('pinned Next production render response cache policy', () => {
     class GuardedResponse extends ServerResponse {}
     installErrorResponseCdnCacheGuard(GuardedResponse);
     const response = new GuardedResponse(request);
-    for (const [name, content] of configured ?? []) response.setHeader(name, content);
+    for (const [name, content] of configured ?? []) {
+      response.setHeader(name, content);
+    }
     try {
       // Exercise the installed response sender used by production rendering,
       // without a build or a second application server. This is not full SSR.
@@ -122,7 +124,9 @@ describe('pinned Next production render response cache policy', () => {
       headers: flight ? { rsc: '1', 'user-agent': 'Mozilla/5.0' } : { 'user-agent': 'Mozilla/5.0' },
     });
     const policy = middleware(request);
-    for (const [name, content] of policy.headers) configured.headers.set(name, content);
+    for (const [name, content] of policy.headers) {
+      configured.headers.set(name, content);
+    }
     // Even a cacheable renderer setting cannot replace middleware's explicit
     // private policy. This exercises the installed sender, without a build.
     const headers = await renderResponse(configured.headers, flight ? 'text/x-component' : undefined, 3600, pathname);

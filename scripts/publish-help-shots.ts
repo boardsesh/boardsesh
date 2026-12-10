@@ -30,10 +30,14 @@ function capturesIn(inputDir: string): string[] {
     .filter((entry) => entry.isFile() && entry.name.endsWith('.png'))
     .map((entry) => resolve(inputDir, entry.name))
     .sort();
-  if (!captures.length) throw new Error(`No PNGs in ${inputDir}; run the help Maestro flow first`);
+  if (!captures.length) {
+    throw new Error(`No PNGs in ${inputDir}; run the help Maestro flow first`);
+  }
   // Reject an unpublishable name before the first upload, so a rejected file can
   // never leave the bucket holding half a batch the index does not describe.
-  for (const capture of captures) helpCaptureName(capture);
+  for (const capture of captures) {
+    helpCaptureName(capture);
+  }
   return captures;
 }
 
@@ -50,19 +54,25 @@ async function main(): Promise<void> {
   // only it writes the assets the help page loads.
   const unmapped = captures.filter((capture) => !helpShotAsset(helpCaptureName(capture)));
   const absent = HELP_SHOTS.filter((shot) => !captures.some((capture) => helpCaptureName(capture) === shot.capture));
-  for (const capture of unmapped) console.log(`[help:publish-shots] not in the shipped set: ${capture}`);
+  for (const capture of unmapped) {
+    console.log(`[help:publish-shots] not in the shipped set: ${capture}`);
+  }
   if (absent.length) {
     console.log(`[help:publish-shots] absent from this batch: ${absent.map((shot) => shot.capture).join(', ')}`);
   }
 
   if (dryRun) {
-    for (const capture of captures) console.log(`[help:publish-shots] would publish ${capture}`);
+    for (const capture of captures) {
+      console.log(`[help:publish-shots] would publish ${capture}`);
+    }
     console.log(`[help:publish-shots] dry run: ${captures.length} capture(s), nothing uploaded, index untouched`);
     return;
   }
 
   const { publish, finish } = createHelpShotPublisher();
-  for (const capture of captures) console.log(`[help:publish-shots] ${await publish(capture)}`);
+  for (const capture of captures) {
+    console.log(`[help:publish-shots] ${await publish(capture)}`);
+  }
   // Prunes links whose source PNG has gone; written only now that every upload and
   // its public checksum re-check has succeeded.
   finish(captures);

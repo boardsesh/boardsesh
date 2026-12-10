@@ -161,8 +161,9 @@ describe('external TestFlight distribution workflow', () => {
       IOS_BUILD_NUMBER: '${{ steps.build.outputs.build_number }}',
     });
     expect(steps[distribution].if).toBe("steps.build.outputs.should_distribute == 'true'");
-    for (const step of steps.slice(validate + 1, distribution + 1))
+    for (const step of steps.slice(validate + 1, distribution + 1)) {
       expect(step.if).toContain("steps.build.outputs.should_distribute == 'true'");
+    }
     expect(steps.at(-1)).toMatchObject({ if: 'always()', run: 'rm -f "$RUNNER_TEMP/testflight-auth.p8"' });
   });
 });

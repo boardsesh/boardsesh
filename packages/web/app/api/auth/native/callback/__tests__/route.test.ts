@@ -45,7 +45,9 @@ async function extractDeepLink(response: Response): Promise<string> {
   const html = await response.text();
   // Match the JSON.stringify'd URL in: window.location.href="..."
   const match = html.match(/window\.location\.href=(".*?")/);
-  if (!match) throw new Error('No deep link found in response body');
+  if (!match) {
+    throw new Error('No deep link found in response body');
+  }
   return JSON.parse(match[1]) as string;
 }
 

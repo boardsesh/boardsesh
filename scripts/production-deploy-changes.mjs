@@ -29,7 +29,9 @@ function fullDeploy(reason) {
 }
 
 function asWorkflowRuns(payload) {
-  if (!payload || !Array.isArray(payload.workflow_runs)) return null;
+  if (!payload || !Array.isArray(payload.workflow_runs)) {
+    return null;
+  }
   return payload.workflow_runs;
 }
 
@@ -41,7 +43,9 @@ function asWorkflowRuns(payload) {
 // months until it tripped on a duplicate run.
 function selectLatestSuccessfulPriorRun(payload, { currentRunId = '' } = {}) {
   const workflowRuns = asWorkflowRuns(payload);
-  if (!workflowRuns) return null;
+  if (!workflowRuns) {
+    return null;
+  }
 
   let latest = null;
   for (const run of workflowRuns) {
@@ -57,8 +61,9 @@ function selectLatestSuccessfulPriorRun(payload, { currentRunId = '' } = {}) {
       headSha !== ZERO_SHA &&
       (currentRunId === '' || String(runId) !== String(currentRunId)) &&
       (latest === null || runId > latest.id)
-    )
+    ) {
       latest = run;
+    }
   }
   return latest;
 }
@@ -219,15 +224,33 @@ function classifyChangedFiles(changedFiles) {
   };
 
   for (const filePath of changedFiles) {
-    if (isProductionDeployTestFile(filePath) || isProductionDeployWatchdogFile(filePath)) continue;
-    if (isProductionDeployControlFile(filePath)) return { ...ALL_TARGETS };
-    if (isBackendAffecting(filePath)) targets.backend = true;
-    if (isWebAffecting(filePath)) targets.web = true;
-    if (isAppAffecting(filePath)) targets.app = true;
-    if (isOtaAffecting(filePath)) targets.ota = true;
-    if (isCloudflareAffecting(filePath)) targets.cloudflare = true;
-    if (isStaticAssetsAffecting(filePath)) targets.staticAssets = true;
-    if (isDocsAffecting(filePath)) targets.docs = true;
+    if (isProductionDeployTestFile(filePath) || isProductionDeployWatchdogFile(filePath)) {
+      continue;
+    }
+    if (isProductionDeployControlFile(filePath)) {
+      return { ...ALL_TARGETS };
+    }
+    if (isBackendAffecting(filePath)) {
+      targets.backend = true;
+    }
+    if (isWebAffecting(filePath)) {
+      targets.web = true;
+    }
+    if (isAppAffecting(filePath)) {
+      targets.app = true;
+    }
+    if (isOtaAffecting(filePath)) {
+      targets.ota = true;
+    }
+    if (isCloudflareAffecting(filePath)) {
+      targets.cloudflare = true;
+    }
+    if (isStaticAssetsAffecting(filePath)) {
+      targets.staticAssets = true;
+    }
+    if (isDocsAffecting(filePath)) {
+      targets.docs = true;
+    }
   }
 
   return targets;
@@ -269,8 +292,9 @@ function createCliGit({ cwd = process.cwd() } = {}) {
 
 function determineProductionDeployChanges({ eventName, headSha, currentRunId = '', runsPayload, git }) {
   const priorRun = selectLatestSuccessfulPriorRun(runsPayload, { currentRunId });
-  if (!priorRun)
+  if (!priorRun) {
     return fullDeploy(eventName === 'workflow_dispatch' ? 'workflow_dispatch' : 'missing-successful-baseline');
+  }
 
   const deploymentBaseSha = priorRun.head_sha.trim();
   const normalizedHeadSha = typeof headSha === 'string' ? headSha.trim() : '';
@@ -288,7 +312,9 @@ function determineProductionDeployChanges({ eventName, headSha, currentRunId = '
 
     // Manual recovery still builds everything, but critical OTA detection needs
     // the same validated merge range so a superseded urgent PR is not lost.
-    if (eventName === 'workflow_dispatch') return { ...fullDeploy('workflow_dispatch'), deploymentBaseSha };
+    if (eventName === 'workflow_dispatch') {
+      return { ...fullDeploy('workflow_dispatch'), deploymentBaseSha };
+    }
 
     const changedFiles = git.changedFiles(deploymentBaseSha, normalizedHeadSha);
     const targets = classifyChangedFiles(changedFiles);
@@ -346,7 +372,9 @@ function parseCliArguments(argv) {
 }
 
 function readRunsPayload(filePath) {
-  if (!filePath) return null;
+  if (!filePath) {
+    return null;
+  }
   try {
     return JSON.parse(readFileSync(filePath, 'utf8'));
   } catch {
@@ -386,8 +414,11 @@ function runCli(argv) {
   });
   const outputs = `${formatGitHubOutputs(result)}\n`;
 
-  if (options.outputPath) appendFileSync(options.outputPath, outputs, 'utf8');
-  else process.stdout.write(outputs);
+  if (options.outputPath) {
+    appendFileSync(options.outputPath, outputs, 'utf8');
+  } else {
+    process.stdout.write(outputs);
+  }
 
   console.error(
     `production-deploy-changes: ${result.reason}; base=${result.deploymentBaseSha || 'none'}; ` +

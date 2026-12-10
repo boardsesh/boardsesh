@@ -23,7 +23,9 @@ async function errorEventFromRequest(): Promise<Sentry.Event> {
     },
   };
   const processed = await Sentry.requestDataIntegration().processEvent?.(event, {}, client);
-  if (!processed) throw new Error('RequestData dropped the event');
+  if (!processed) {
+    throw new Error('RequestData dropped the event');
+  }
   return processed;
 }
 

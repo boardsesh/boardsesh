@@ -15,7 +15,9 @@ export function sealStaticRollbackCredentials(environment: NodeJS.ProcessEnv, pu
   const credentials: Record<string, string> = {};
   for (const name of LEGACY_FIELDS) {
     const credential = environment[name];
-    if (!credential?.trim()) throw new Error(`Missing legacy credential: ${name}`);
+    if (!credential?.trim()) {
+      throw new Error(`Missing legacy credential: ${name}`);
+    }
     credentials[name] = credential;
   }
   const endpoint = new URL(credentials.STATIC_ASSETS_LEGACY_AWS_ENDPOINT_URL);
@@ -67,7 +69,9 @@ export function sealStaticRollbackCredentials(environment: NodeJS.ProcessEnv, pu
 export async function main(environment: NodeJS.ProcessEnv = process.env): Promise<void> {
   const publicKey = environment.STATIC_ROLLBACK_BACKUP_PUBLIC_KEY;
   const outputPath = environment.STATIC_ROLLBACK_BACKUP_OUTPUT;
-  if (!publicKey || !outputPath) throw new Error('Backup public key and encrypted output path are required.');
+  if (!publicKey || !outputPath) {
+    throw new Error('Backup public key and encrypted output path are required.');
+  }
   const sealed = sealStaticRollbackCredentials(environment, publicKey);
   await writeFile(outputPath, JSON.stringify(sealed) + '\n', { flag: 'wx', mode: 0o600 });
   console.log('Legacy static-assets rollback credentials sealed; only the encrypted artifact may be uploaded.');

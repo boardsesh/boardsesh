@@ -159,12 +159,13 @@ for (const [name, mutate] of [
       record.samples[39].swap = [0.25, 0.3];
     },
   ],
-])
+]) {
   await test('rejects ' + String(name) + ' before execution', () => {
     const record = controls();
     mutate(record);
     assert.throws(() => validateControls(record));
   });
+}
 await test('byte comparison retains errors over one and never changes the threshold', () => {
   const reference = Buffer.from([1, 2, 3, 4, 10, 20, 30, 40]);
   const actual = Buffer.from([2, 2, 3, 4, 10, 22, 30, 40]);
@@ -219,7 +220,9 @@ await test('swap class checks fail a shader that swaps the lower and upper weigh
   const width = 4000;
   const strip = (lit) => {
     const bytes = Buffer.alloc(width * 4, 10);
-    for (const [from, to, value] of lit) bytes.fill(value, from * 4, to * 4);
+    for (const [from, to, value] of lit) {
+      bytes.fill(value, from * 4, to * 4);
+    }
     return bytes;
   };
   const stills = {
@@ -265,7 +268,9 @@ await test('swap class checks measure dimmed shared holds from the veil and fail
   const width = 4000;
   const strip = (lit) => {
     const bytes = Buffer.alloc(width * 4, 10);
-    for (const [from, to, value] of lit) bytes.fill(value, from * 4, to * 4);
+    for (const [from, to, value] of lit) {
+      bytes.fill(value, from * 4, to * 4);
+    }
     return bytes;
   };
   const stills = {

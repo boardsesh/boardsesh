@@ -32,7 +32,9 @@ import WorkoutLaunchPage, { generateMetadata } from '@/app/(site)/w/[workoutId]/
 
 async function renderLanding(sourceName?: string) {
   const client = new QueryClient();
-  if (sourceName) client.setQueryData(['publicAppWorkoutLaunch', 'wk_example'], sourceName);
+  if (sourceName) {
+    client.setQueryData(['publicAppWorkoutLaunch', 'wk_example'], sourceName);
+  }
   const page = await WorkoutLaunchPage({ params: Promise.resolve({ workoutId: 'wk_example' }) });
   const tree = await resolveServerTree(<ServerI18nProvider locale={request.locale}>{page}</ServerI18nProvider>);
   return renderToStaticMarkup(<QueryClientProvider client={client}>{tree}</QueryClientProvider>);

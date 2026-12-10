@@ -87,12 +87,13 @@ function harness() {
   const source: Record<Role, number> = { ios: 0, android: 0 };
   const deliver = (role: Role) => {
     const index = selected[role];
-    for (const [otherIndex, other] of status.boards.entries())
+    for (const [otherIndex, other] of status.boards.entries()) {
       if (otherIndex !== index) {
         other.connections = 0;
         other.handles = [];
         snapshots[otherIndex].holder = null;
       }
+    }
     const actual = status.boards[index];
     actual.connections = 1;
     actual.connectionGeneration++;
@@ -120,11 +121,18 @@ function harness() {
       phone: EXAMPLE_CONFIG.phones[role],
       flow: vi.fn<Driver['flow']>().mockImplementation(async (name, variables) => {
         timeline.push(`${role}:${basename(name)}`);
-        if (name === 'open-climb')
+        if (name === 'open-climb') {
           selected[role] = boards.findIndex((board) => variables?.CLIMB_URL.includes(`/b/${board.slug}/`));
-        if (name === 'connect') source[role] = selected[role];
-        if (name === 'previous') selected[role] = source[role];
-        if (name === 'connect' || name === 'put') deliver(role);
+        }
+        if (name === 'connect') {
+          source[role] = selected[role];
+        }
+        if (name === 'previous') {
+          selected[role] = source[role];
+        }
+        if (name === 'connect' || name === 'put') {
+          deliver(role);
+        }
         if (name === 'disconnect') {
           status.boards[selected[role]].connections = 0;
           status.boards[selected[role]].handles = [];
@@ -168,15 +176,18 @@ describe('independent physical case boundaries', () => {
     expect(current.evidence.results.every((result) => result.verdict === 'passed')).toBe(true);
     expect(current.phones.ios.restart).toHaveBeenCalledTimes(6);
     expect(current.phones.android.restart).toHaveBeenCalledTimes(6);
-    for (const role of ['ios', 'android'] as const)
+    for (const role of ['ios', 'android'] as const) {
       expect(current.phones[role].flow.mock.calls.filter(([name]) => name === 'inspect-account')).toEqual(
         Array.from({ length: 6 }, () => [
           'inspect-account',
           { ACCOUNT_URL: `${EXAMPLE_CONFIG.phones[role].scheme}://account`, USER_ID: `user-${role}` },
         ]),
       );
+    }
     const boundaries = current.timeline.reduce<number[]>((indices, step, index) => {
-      if (step === 'ios:inspect-inactive-record.yaml') indices.push(index);
+      if (step === 'ios:inspect-inactive-record.yaml') {
+        indices.push(index);
+      }
       return indices;
     }, []);
     for (const [caseIndex, boundary] of boundaries.entries()) {
@@ -277,9 +288,12 @@ describe('independent physical case boundaries', () => {
       'fetch',
       vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-        if (new URL(url).pathname !== '/session/readiness-test/elements' || init?.method !== 'POST')
+        if (new URL(url).pathname !== '/session/readiness-test/elements' || init?.method !== 'POST') {
           throw new Error('Unexpected readiness request');
-        if (typeof init.body !== 'string') throw new Error('Expected a literal JSON readiness request');
+        }
+        if (typeof init.body !== 'string') {
+          throw new Error('Expected a literal JSON readiness request');
+        }
         const body = JSON.parse(init.body) as { using: string; value: string };
         expect(body.using).toBe('predicate string');
         queried.push(body.value);

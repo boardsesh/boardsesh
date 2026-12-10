@@ -328,7 +328,9 @@ describe('resolving the runtimeVersion a publish targeted', () => {
         .fn()
         .mockReturnValueOnce(fingerprint)
         .mockImplementationOnce(() => {
-          if (confirmation === 'failed') throw new Error('resolver timed out');
+          if (confirmation === 'failed') {
+            throw new Error('resolver timed out');
+          }
           return confirmation === 'missing' ? 'no result' : 'fbc79fa47dc82e393350702a3a3b0d7fe869b164';
         });
       const runtimeVersion = resolvePublishedRuntimeVersion('ios', env, runner as unknown as typeof execFileSync);

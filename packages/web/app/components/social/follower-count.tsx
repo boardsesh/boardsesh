@@ -79,7 +79,9 @@ export default function FollowerCount({ userId, followerCount, followingCount }:
             variables: { input: { userId, limit: 20, offset } },
             signal: controller.signal,
           });
-          if (requestGeneration !== privacyGeneration.current) return;
+          if (requestGeneration !== privacyGeneration.current) {
+            return;
+          }
           if (offset === 0) {
             setUsers(response.followers.users);
           } else {
@@ -93,7 +95,9 @@ export default function FollowerCount({ userId, followerCount, followingCount }:
             variables: { input: { userId, limit: 20, offset } },
             signal: controller.signal,
           });
-          if (requestGeneration !== privacyGeneration.current) return;
+          if (requestGeneration !== privacyGeneration.current) {
+            return;
+          }
           if (offset === 0) {
             setUsers(response.following.users);
           } else {
@@ -103,9 +107,13 @@ export default function FollowerCount({ userId, followerCount, followingCount }:
           setTotalCount(response.following.totalCount);
         }
       } catch (error) {
-        if (!controller.signal.aborted) console.error('Failed to fetch users:', error);
+        if (!controller.signal.aborted) {
+          console.error('Failed to fetch users:', error);
+        }
       } finally {
-        if (activeRequest.current === controller) setLoading(false);
+        if (activeRequest.current === controller) {
+          setLoading(false);
+        }
       }
     },
     [userId, token],

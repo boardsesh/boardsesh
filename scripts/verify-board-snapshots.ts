@@ -64,7 +64,9 @@ export type ArtifactToVerify = {
 };
 
 function requireCondition(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(message);
+  if (!condition) {
+    throw new Error(message);
+  }
 }
 
 /** Compare timestamp cursors without rounding their Postgres microseconds. */
@@ -210,7 +212,9 @@ async function* timedBody(body: AsyncIterable<Uint8Array>, timeoutMs = REQUEST_T
   const input = body instanceof Readable ? body : Readable.from(body);
   const timeout = setTimeout(() => input.destroy(new Error('Snapshot body download timed out')), timeoutMs);
   try {
-    for await (const chunk of input) yield chunk as Uint8Array;
+    for await (const chunk of input) {
+      yield chunk as Uint8Array;
+    }
   } finally {
     clearTimeout(timeout);
     input.destroy();
@@ -245,7 +249,9 @@ export async function downloadDecoded(
     let prefixBytes = 0;
     while (prefixBytes < 2) {
       const next = await iterator.next();
-      if (next.done) break;
+      if (next.done) {
+        break;
+      }
       prefixChunks.push(next.value);
       prefixBytes += next.value.byteLength;
     }
@@ -258,7 +264,9 @@ export async function downloadDecoded(
         yield prefix;
         for (;;) {
           const next = await iterator.next();
-          if (next.done) return;
+          if (next.done) {
+            return;
+          }
           transferredBytes += next.value.byteLength;
           requireCondition(transferredBytes <= limits.transferredBytes, 'Snapshot exceeds transferred byte limit');
           yield next.value;
@@ -281,8 +289,11 @@ export async function downloadDecoded(
       },
     });
     const source = Readable.from(chunks());
-    if (gzip) await pipeline(source, createGunzip(), hashStream, createWriteStream(filePath));
-    else await pipeline(source, hashStream, createWriteStream(filePath));
+    if (gzip) {
+      await pipeline(source, createGunzip(), hashStream, createWriteStream(filePath));
+    } else {
+      await pipeline(source, hashStream, createWriteStream(filePath));
+    }
     return { sha256: digest.digest('hex'), transferredBytes, decodedBytes: (await stat(filePath)).size, gzip };
   } finally {
     await iterator.return(undefined);
@@ -464,7 +475,9 @@ export async function verifySnapshots(
         assertHeaders(cached.headers, true, key);
         const cachedBody = await readLimitedBody(responseBody(cached));
         requireCondition(signedBody.equals(cachedBody), `${key}: cached manifest differs from signed S3 manifest`);
-        if (cached.headers.get('cf-cache-status')?.toUpperCase() === 'HIT') break;
+        if (cached.headers.get('cf-cache-status')?.toUpperCase() === 'HIT') {
+          break;
+        }
         requireCondition(attempt < 12, `${key}: manifest did not reach an edge cache HIT after 60 seconds`);
         await dependencies.sleep(5000);
       }
@@ -489,20 +502,24 @@ export async function verifySnapshots(
               `${key}: missing expected grades for ${layoutKey(expectedEntry)}`,
             );
           }
-        } else identityManifest = manifest;
+        } else {
+          identityManifest = manifest;
+        }
         generatedAt = manifest.generatedAt;
         artifacts = manifest.entries.flatMap((entry) => {
           requireCondition(
             entry.contentEncoding === (prefix.endsWith('v1-gzip') ? 'gzip' : 'identity'),
             `${entry.key}: wrong prefix encoding`,
           );
-          if (!prefix.endsWith('v1-gzip'))
+          if (!prefix.endsWith('v1-gzip')) {
             requireCondition(!entry.grades, `${entry.key}: grades belong only in v1-gzip`);
-          if (entry.grades)
+          }
+          if (entry.grades) {
             requireCondition(
               entry.grades.contentEncoding === 'gzip' && entry.grades.key.endsWith('-grades.db'),
               `${entry.grades.key}: wrong grades encoding/key`,
             );
+          }
           return [
             entry,
             ...(entry.grades
@@ -552,11 +569,12 @@ export async function verifySnapshots(
         for (const origin of [undefined, 'https://app.boardsesh.com']) {
           const response = await dependencies.publicGet(artifact.url, origin);
           assertHeaders(response.headers, false, artifact.key);
-          if (artifact.contentEncoding === 'gzip')
+          if (artifact.contentEncoding === 'gzip') {
             requireCondition(
               response.headers.get('content-encoding') === 'gzip',
               `${artifact.key}: missing public gzip encoding`,
             );
+          }
           const publicResult = await downloadDecoded(responseBody(response), join(workDirectory, 'public.db'), {
             transferredBytes: Math.max(artifact.bytes, signed.decodedBytes),
             decodedBytes: signed.decodedBytes,
@@ -576,8 +594,11 @@ export async function verifySnapshots(
         });
         // Only the main file paired with a grades file survives until that grades check.
         const needsGrades = artifacts.some((candidate) => candidate.mainArtifactKey === artifact.key);
-        if (needsGrades) mainArtifactPaths.set(artifact.key, signedPath);
-        else await rm(signedPath);
+        if (needsGrades) {
+          mainArtifactPaths.set(artifact.key, signedPath);
+        } else {
+          await rm(signedPath);
+        }
         if (artifact.mainArtifactKey) {
           await rm(mainArtifactPaths.get(artifact.mainArtifactKey)!);
           mainArtifactPaths.delete(artifact.mainArtifactKey);
@@ -602,13 +623,19 @@ export function parseVerificationArgs(argv: string[]): { expectedManifestPath: s
   let builtAfter = '';
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
-    if (argument === '--') continue;
-    if (argument !== '--expected-manifest' && argument !== '--built-after')
+    if (argument === '--') {
+      continue;
+    }
+    if (argument !== '--expected-manifest' && argument !== '--built-after') {
       throw new Error(`Unknown argument: ${argument}`);
+    }
     const argumentValue = argv[++index];
     requireCondition(argumentValue && !argumentValue.startsWith('--'), `${argument} requires a value`);
-    if (argument === '--expected-manifest') expectedManifestPath = resolve(argumentValue);
-    else builtAfter = argumentValue;
+    if (argument === '--expected-manifest') {
+      expectedManifestPath = resolve(argumentValue);
+    } else {
+      builtAfter = argumentValue;
+    }
   }
   requireCondition(
     expectedManifestPath && builtAfter,

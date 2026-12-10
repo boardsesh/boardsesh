@@ -107,7 +107,9 @@ type OrderStatusProps = {
 export default function OrderStatus(props: OrderStatusProps) {
   const { data: session } = useSession();
   const ownerId = session?.user?.id ?? null;
-  if (!ownerId || ownerId !== props.initialOwnerId) return null;
+  if (!ownerId || ownerId !== props.initialOwnerId) {
+    return null;
+  }
   const authSessionId = session?.authSessionId ?? null;
   return (
     <OwnedOrderStatus
@@ -155,7 +157,9 @@ function OwnedOrderStatus({
   // outcome has been shown, the same "clean the param after rendering it"
   // pattern used for `?error=` on the login page.
   useEffect(() => {
-    if (!checkoutOutcome) return;
+    if (!checkoutOutcome) {
+      return;
+    }
     router.replace(pathnameWithoutLocale);
     // Runs once per mount with an outcome: `router` and `pathnameWithoutLocale`
     // are omitted on purpose, since re-running this on their identity would
@@ -166,7 +170,9 @@ function OwnedOrderStatus({
   const handleDownload = useCallback(
     async (kind: CncDownloadKind) => {
       const isCurrent = beginRequest();
-      if (!isCurrent()) return;
+      if (!isCurrent()) {
+        return;
+      }
       setDownloadErrorKey(null);
       setPendingKind(kind);
       try {
@@ -175,7 +181,9 @@ function OwnedOrderStatus({
           CreateCncDownloadGrantMutationResponse,
           CreateCncDownloadGrantMutationVariables
         >(CREATE_CNC_DOWNLOAD_GRANT, { licenceId, kind });
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         const grantUrl = response.createCncDownloadGrant.url;
         if (!isBackendDownloadUrl(grantUrl)) {
           setDownloadErrorKey('generic');
@@ -187,7 +195,9 @@ function OwnedOrderStatus({
         // pending flag is deliberately not cleared on the success path.
         window.location.assign(grantUrl);
       } catch (error) {
-        if (!isCurrent()) return;
+        if (!isCurrent()) {
+          return;
+        }
         setDownloadErrorKey(cncErrorKey(error));
         setPendingKind(null);
       }

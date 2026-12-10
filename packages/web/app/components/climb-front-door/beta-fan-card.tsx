@@ -25,7 +25,9 @@ export default function BetaFanCard({ thumbnail, handle }: BetaFanCardProps) {
   // A cached failure can finish before hydration attaches onError: look at the
   // image itself when React attaches it, as the beta grid's card does.
   const checkThumbnail = useCallback((image: HTMLImageElement | null) => {
-    if (image?.complete && image.naturalWidth === 0) setFailed(true);
+    if (image?.complete && image.naturalWidth === 0) {
+      setFailed(true);
+    }
   }, []);
 
   return (

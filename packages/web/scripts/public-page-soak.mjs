@@ -45,15 +45,23 @@ for (const variable of [
   'NEXT_PUBLIC_GRAPHQL_URL',
 ]) {
   const configured = process.env[variable];
-  if (!configured) continue;
+  if (!configured) {
+    continue;
+  }
   const hostname = new URL(configured).hostname;
-  if (!localHosts.includes(hostname)) throw new Error(`${variable} must point at an isolated loopback fixture`);
+  if (!localHosts.includes(hostname)) {
+    throw new Error(`${variable} must point at an isolated loopback fixture`);
+  }
 }
-if (!process.env.DATABASE_URL) throw new Error('Set DATABASE_URL to the isolated seeded development database');
-if (!process.env.BACKEND_INTERNAL_URL)
+if (!process.env.DATABASE_URL) {
+  throw new Error('Set DATABASE_URL to the isolated seeded development database');
+}
+if (!process.env.BACKEND_INTERNAL_URL) {
   throw new Error('Set BACKEND_INTERNAL_URL to the isolated development backend or a loopback fixture');
-if (new URL(process.env.BACKEND_INTERNAL_URL).pathname !== '/graphql')
+}
+if (new URL(process.env.BACKEND_INTERNAL_URL).pathname !== '/graphql') {
   throw new Error('BACKEND_INTERNAL_URL must include the /graphql endpoint path');
+}
 
 const reservation = createServer();
 await new Promise((resolveListen, reject) => {
@@ -61,7 +69,9 @@ await new Promise((resolveListen, reject) => {
   reservation.listen(0, '127.0.0.1', resolveListen);
 });
 const address = reservation.address();
-if (!address || typeof address === 'string') throw new Error('Could not reserve the standalone port');
+if (!address || typeof address === 'string') {
+  throw new Error('Could not reserve the standalone port');
+}
 const port = address.port;
 await new Promise((resolveClose) => reservation.close(resolveClose));
 const origin = `http://127.0.0.1:${port}`;
@@ -134,14 +144,19 @@ server.on('error', (error) => {
   fatal ??= error.message;
 });
 let logsTail = '';
-for (const stream of [server.stdout, server.stderr])
+for (const stream of [server.stdout, server.stderr]) {
   stream.on('data', (chunk) => {
     const text = chunk.toString();
     logsTail = (logsTail + text).slice(-8_192);
-    if (/FATAL ERROR|heap out of memory/i.test(text)) fatal = 'JavaScript heap exhausted';
+    if (/FATAL ERROR|heap out of memory/i.test(text)) {
+      fatal = 'JavaScript heap exhausted';
+    }
   });
+}
 server.on('message', (message) => {
-  if (message?.type === 'public-page-soak-sample') samples.push(message);
+  if (message?.type === 'public-page-soak-sample') {
+    samples.push(message);
+  }
 });
 let sampleSequence = 0;
 function takeSample(forceGc) {
@@ -156,14 +171,18 @@ function takeSample(forceGc) {
       reject(new Error('Standalone did not return a heap sample within five seconds'));
     }, 5_000);
     function onSample(message) {
-      if (message?.type !== 'public-page-soak-sample' || message.requestId !== requestId) return;
+      if (message?.type !== 'public-page-soak-sample' || message.requestId !== requestId) {
+        return;
+      }
       clearTimeout(timeout);
       server.removeListener('message', onSample);
       resolveSample(message);
     }
     server.on('message', onSample);
     server.send({ type: 'public-page-soak-sample', forceGc, requestId }, (error) => {
-      if (!error) return;
+      if (!error) {
+        return;
+      }
       clearTimeout(timeout);
       server.removeListener('message', onSample);
       reject(error);
@@ -194,19 +213,27 @@ async function takeQuiescentSample() {
     await new Promise((resolveWait) => setTimeout(resolveWait, 100));
     sample = await takeSample(false);
   }
-  if (sample.guard?.active !== 0) throw new Error('Standalone render work did not settle before the retention sample');
+  if (sample.guard?.active !== 0) {
+    throw new Error('Standalone render work did not settle before the retention sample');
+  }
   return takeSample(true);
 }
 try {
   const bootDeadline = Date.now() + 30_000;
   while (true) {
-    if (fatal) throw new Error(fatal);
+    if (fatal) {
+      throw new Error(fatal);
+    }
     try {
       const health = await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(1_000) });
       await health.body?.cancel();
-      if (health.ok) break;
+      if (health.ok) {
+        break;
+      }
     } catch {}
-    if (Date.now() > bootDeadline) throw new Error('Standalone did not become healthy');
+    if (Date.now() > bootDeadline) {
+      throw new Error('Standalone did not become healthy');
+    }
     await new Promise((resolveWait) => setTimeout(resolveWait, 250));
   }
   await takeSample(false);
@@ -215,7 +242,9 @@ try {
   );
   let collectedRetentionBaseline = false;
   sampler = setInterval(async () => {
-    if (sampling) return;
+    if (sampling) {
+      return;
+    }
     sampling = true;
     try {
       const forceGc = !collectedRetentionBaseline && performance.now() - startedAt >= 29.5 * 60_000;
@@ -250,7 +279,9 @@ try {
   const startedAt = performance.now();
   const endAt = startedAt + minutes * 60_000;
   producer = setInterval(() => {
-    if (fatal || producerPaused || performance.now() >= endAt) return;
+    if (fatal || producerPaused || performance.now() >= endAt) {
+      return;
+    }
     if (outstanding.size >= maximumOutstanding) {
       skipped += 1;
       return;
@@ -270,15 +301,19 @@ try {
         if (
           response.status === 200 &&
           (!body.includes('climb-similar-heading') || (!body.includes('<h1') && !body.includes('"h1"')))
-        )
+        ) {
           invalidClimbBodies += 1;
+        }
         if (response.status === 200) {
-          if (renderedText(body, catalogue.frontDoor.beta.unavailable)) unavailableClimbBodies.beta += 1;
+          if (renderedText(body, catalogue.frontDoor.beta.unavailable)) {
+            unavailableClimbBodies.beta += 1;
+          }
           if (
             renderedText(body, catalogue.frontDoor.similar.unavailable) ||
             renderedText(body, catalogue.frontDoor.similar.nearbyUnavailable)
-          )
+          ) {
             unavailableClimbBodies.related += 1;
+          }
         }
       })
       .catch(() => {
@@ -288,12 +323,18 @@ try {
     outstanding.add(pending);
     peakOutstanding = Math.max(peakOutstanding, outstanding.size);
   }, 60_000 / requestsPerMinute);
-  while (performance.now() < endAt && !fatal) await new Promise((resolveWait) => setTimeout(resolveWait, 500));
+  while (performance.now() < endAt && !fatal) {
+    await new Promise((resolveWait) => setTimeout(resolveWait, 500));
+  }
   clearInterval(producer);
   clearInterval(sampler);
   await Promise.allSettled(outstanding);
-  while (sampling) await new Promise((resolveWait) => setTimeout(resolveWait, 10));
-  if (!fatal) await takeQuiescentSample();
+  while (sampling) {
+    await new Promise((resolveWait) => setTimeout(resolveWait, 10));
+  }
+  if (!fatal) {
+    await takeQuiescentSample();
+  }
   const finalWindow = samples.filter((sample) => sample.forcedGc && sample.timestamp >= Date.now() - 31 * 60_000);
   const retainedGrowthBytes =
     finalWindow.length > 1 ? finalWindow.at(-1).heapUsedBytes - finalWindow[0].heapUsedBytes : null;
@@ -333,16 +374,20 @@ try {
     samples,
     logsTail,
   };
-  if (!passed) process.exitCode = 1;
+  if (!passed) {
+    process.exitCode = 1;
+  }
 } finally {
   clearInterval(producer);
   clearInterval(sampler);
   const shutdownStartedAt = Date.now();
   let forcedKill = false;
   const shutdown = new Promise((resolveExit) => {
-    if (server.exitCode !== null || server.signalCode !== null)
+    if (server.exitCode !== null || server.signalCode !== null) {
       resolveExit({ code: server.exitCode, signal: server.signalCode });
-    else server.once('exit', (code, signal) => resolveExit({ code, signal }));
+    } else {
+      server.once('exit', (code, signal) => resolveExit({ code, signal }));
+    }
   });
   server.kill('SIGTERM');
   const force = setTimeout(() => {
@@ -367,6 +412,8 @@ try {
         shutdown: report.shutdown,
       }) + '\n',
     );
-    if (!report.passed) process.exitCode = 1;
+    if (!report.passed) {
+      process.exitCode = 1;
+    }
   }
 }

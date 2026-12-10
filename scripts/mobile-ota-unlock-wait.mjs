@@ -19,8 +19,9 @@ const FINGERPRINT = /^[0-9a-f]{40}$/;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function unlockRunTitle(requestId) {
-  if (typeof requestId !== 'string' || requestId.length !== 36 || !REQUEST_ID.test(requestId))
+  if (typeof requestId !== 'string' || requestId.length !== 36 || !REQUEST_ID.test(requestId)) {
     throw new Error('Invalid unlock request id.');
+  }
   return `OTA unlock ${requestId}`;
 }
 
@@ -36,15 +37,22 @@ export function validateUnlockInputs({
     repository !== repository.trim() ||
     !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) ||
     repository.split('/').some((segment) => segment === '.' || segment === '..')
-  )
+  ) {
     throw new Error('Invalid GITHUB_REPOSITORY.');
-  if (typeof token !== 'string' || token.trim() === '') throw new Error('GITHUB_TOKEN is required.');
-  if (typeof branch !== 'string' || branch !== branch.trim() || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(branch))
+  }
+  if (typeof token !== 'string' || token.trim() === '') {
+    throw new Error('GITHUB_TOKEN is required.');
+  }
+  if (typeof branch !== 'string' || branch !== branch.trim() || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(branch)) {
     throw new Error('Invalid OTA branch.');
-  if (!iosRuntime && !androidRuntime) throw new Error('At least one runtime version is required to unlock.');
+  }
+  if (!iosRuntime && !androidRuntime) {
+    throw new Error('At least one runtime version is required to unlock.');
+  }
   for (const runtime of [iosRuntime, androidRuntime]) {
-    if (runtime && (typeof runtime !== 'string' || runtime.length !== 40 || !FINGERPRINT.test(runtime)))
+    if (runtime && (typeof runtime !== 'string' || runtime.length !== 40 || !FINGERPRINT.test(runtime))) {
       throw new Error('Runtime versions must be full lowercase fingerprints.');
+    }
   }
 }
 
@@ -66,8 +74,9 @@ export function validateUnlockRun(run, { repository, workflowId, requestId, expe
     typeof run.status !== 'string' ||
     (expectedRunId !== undefined && run.id !== expectedRunId) ||
     (expectedHeadSha !== undefined && run.head_sha !== expectedHeadSha)
-  )
+  ) {
     throw new Error('Unlock run does not match this trusted main dispatch.');
+  }
   if (run.status === 'completed' && run.conclusion !== 'success') {
     throw new Error(`Unlock run ${run.id} did not succeed (${String(run.conclusion)}).`);
   }
@@ -75,9 +84,13 @@ export function validateUnlockRun(run, { repository, workflowId, requestId, expe
 }
 
 export function requireUnlockJobSuccess(jobs, runId) {
-  if (!Array.isArray(jobs)) throw new Error('GitHub returned no unlock jobs array.');
+  if (!Array.isArray(jobs)) {
+    throw new Error('GitHub returned no unlock jobs array.');
+  }
   const matchingJobs = jobs.filter((job) => job.name === 'revert');
-  if (matchingJobs.length !== 1) throw new Error('Unlock must have exactly one revert job.');
+  if (matchingJobs.length !== 1) {
+    throw new Error('Unlock must have exactly one revert job.');
+  }
   const job = matchingJobs[0];
   const revertSteps = job.steps?.filter((step) => step.name === 'Revert the live rollouts');
   if (
@@ -89,8 +102,9 @@ export function requireUnlockJobSuccess(jobs, runId) {
     revertSteps.length !== 1 ||
     revertSteps[0].status !== 'completed' ||
     revertSteps[0].conclusion !== 'success'
-  )
+  ) {
     throw new Error('Unlock revert job or revert step did not succeed; refusing to publish.');
+  }
 }
 
 /** One dispatch, then bounded reads of only its unique request/run. No publish here. */
@@ -104,7 +118,9 @@ export async function dispatchAndWaitForUnlock(options, dependencies = {}) {
     ? { appId: staged.appId, baselines: staged.baselines, runtimes: { ios: iosRuntime, android: androidRuntime } }
     : null;
   if (expected) {
-    if (branch !== 'production') throw new Error('Staged unlock receipts only authorize production.');
+    if (branch !== 'production') {
+      throw new Error('Staged unlock receipts only authorize production.');
+    }
     receiptTools.validateUnlockExpectations(expected);
   }
   const fetchImpl = dependencies.fetchImpl ?? fetch;
@@ -128,7 +144,9 @@ export async function dispatchAndWaitForUnlock(options, dependencies = {}) {
 
   async function api(path, method = 'GET', body) {
     const remaining = deadline - now();
-    if (remaining <= 0) throw new Error('Timed out waiting for the main-only OTA unlock.');
+    if (remaining <= 0) {
+      throw new Error('Timed out waiting for the main-only OTA unlock.');
+    }
     const controller = new AbortController();
     let timeout;
     try {
@@ -141,7 +159,9 @@ export async function dispatchAndWaitForUnlock(options, dependencies = {}) {
             signal: controller.signal,
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           });
-          if (!response.ok) throw new Error(`GitHub unlock API failed (${response.status}).`);
+          if (!response.ok) {
+            throw new Error(`GitHub unlock API failed (${response.status}).`);
+          }
           return response.status === 204 ? null : await response.json();
         })(),
         new Promise((_, reject) => {
@@ -165,8 +185,9 @@ export async function dispatchAndWaitForUnlock(options, dependencies = {}) {
     workflow.id < 1 ||
     workflow.path !== UNLOCK_WORKFLOW_PATH ||
     workflow.state !== 'active'
-  )
+  ) {
     throw new Error('The trusted OTA unlock workflow is unavailable.');
+  }
   const callerLease = await discoverUnlockCallerLease(
     {
       caller: options.caller,
@@ -203,8 +224,9 @@ export async function dispatchAndWaitForUnlock(options, dependencies = {}) {
   let selectedRun;
   let readFailures = 0;
   for (;;) {
-    if (now() >= deadline)
+    if (now() >= deadline) {
       throw new Error('Timed out waiting for the main-only OTA unlock; no publish was authorized.');
+    }
     let payload;
     try {
       payload = await api(
@@ -215,7 +237,9 @@ export async function dispatchAndWaitForUnlock(options, dependencies = {}) {
       readFailures = 0;
     } catch (error) {
       readFailures += 1;
-      if (readFailures >= MAX_READ_FAILURES || now() >= deadline) throw error;
+      if (readFailures >= MAX_READ_FAILURES || now() >= deadline) {
+        throw error;
+      }
       log('GitHub unlock status is temporarily unreadable; retrying without publishing.');
       await sleep(Math.min(POLL_INTERVAL_MS, Math.max(0, deadline - now())));
       continue;
@@ -224,9 +248,13 @@ export async function dispatchAndWaitForUnlock(options, dependencies = {}) {
     if (selectedRun) {
       run = payload;
     } else {
-      if (!Array.isArray(payload?.workflow_runs)) throw new Error('GitHub returned no unlock runs array.');
+      if (!Array.isArray(payload?.workflow_runs)) {
+        throw new Error('GitHub returned no unlock runs array.');
+      }
       const matches = payload.workflow_runs.filter((candidate) => candidate.display_title === title);
-      if (matches.length > 1) throw new Error('Multiple runs matched one unlock request; refusing to publish.');
+      if (matches.length > 1) {
+        throw new Error('Multiple runs matched one unlock request; refusing to publish.');
+      }
       run = matches[0];
     }
     if (run) {
@@ -242,7 +270,7 @@ export async function dispatchAndWaitForUnlock(options, dependencies = {}) {
         requireUnlockJobSuccess(unlockJobs?.jobs, run.id);
         log(`Main-only OTA unlock succeeded: ${run.html_url ?? `run ${run.id}`}.`);
         const result = { requestId, runId: run.id, headSha: run.head_sha };
-        if (receiptTools)
+        if (receiptTools) {
           result.receipt = await receiptTools.downloadUnlockReceipt({
             ...expected,
             token,
@@ -250,6 +278,7 @@ export async function dispatchAndWaitForUnlock(options, dependencies = {}) {
             nowMs: now,
             proof: { repository, ...result },
           });
+        }
         return result;
       }
     }
@@ -259,8 +288,9 @@ export async function dispatchAndWaitForUnlock(options, dependencies = {}) {
 
 export async function main(environment = process.env) {
   const appId = environment.STAGED_APP_ID;
-  if (Boolean(appId) !== Boolean(environment.OTA_UNLOCK_RECEIPT))
+  if (Boolean(appId) !== Boolean(environment.OTA_UNLOCK_RECEIPT)) {
     throw new Error('Staged app and unlock receipt output must be supplied together.');
+  }
   const result = await dispatchAndWaitForUnlock({
     repository: environment.GITHUB_REPOSITORY,
     token: environment.GITHUB_TOKEN ?? environment.GH_TOKEN,
@@ -281,13 +311,15 @@ export async function main(environment = process.env) {
         }
       : {}),
   });
-  if (result.receipt)
+  if (result.receipt) {
     writeFileSync(environment.OTA_UNLOCK_RECEIPT, `${JSON.stringify(result.receipt)}\n`, { flag: 'wx' });
-  if (environment.GITHUB_OUTPUT)
+  }
+  if (environment.GITHUB_OUTPUT) {
     appendFileSync(
       environment.GITHUB_OUTPUT,
       `run_id=${result.runId}\nrequest_id=${result.requestId}\nhead_sha=${result.headSha}\n`,
     );
+  }
   return result;
 }
 

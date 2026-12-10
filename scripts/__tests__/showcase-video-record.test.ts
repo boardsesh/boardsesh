@@ -319,7 +319,9 @@ describe('parseRecordArgs', () => {
       expect(documents.flatMap((document) => document.errors)).toEqual([]);
       const steps = documents[1].toJSON() as (Record<string, unknown> | string)[];
       const opens = steps.flatMap((step, index) => {
-        if (typeof step === 'string') return [];
+        if (typeof step === 'string') {
+          return [];
+        }
         const retry = step.retry as { maxRetries: number; commands: Record<string, unknown>[] } | undefined;
         return retry ? [{ index, retry }] : [];
       });
@@ -396,7 +398,9 @@ describe('native locale and board recordings', () => {
     for (const take of takes) {
       expect(take.board).toEqual({ kind, slot });
       expect(take.primeLinks.some((link) => link.includes(`screenshotBoardIndex=${slot}`))).toBe(true);
-      if (take.id !== 'wall') expect(take.primeLinks.at(-1)).toBe('record');
+      if (take.id !== 'wall') {
+        expect(take.primeLinks.at(-1)).toBe('record');
+      }
     }
   });
 
@@ -858,7 +862,9 @@ describe('take registry', () => {
   });
 
   it('takes its durations and callouts from the timeline', () => {
-    for (const take of SHOWCASE_TAKES) expect(take.minSeconds).toBe(requiredTakeSeconds(take.id));
+    for (const take of SHOWCASE_TAKES) {
+      expect(take.minSeconds).toBe(requiredTakeSeconds(take.id));
+    }
     expect(expectedAnchorsFor('spray')).toEqual(['board-surface']);
     expect(expectedAnchorsFor('crew')).toEqual(['invite-qr', 'queue-row-avatar', 'play-next']);
     // Recorder-authored island buttons are not app anchors.
@@ -886,7 +892,9 @@ describe('take registry', () => {
         ...take.teardownFlows,
         ...(take.secondary ? [take.secondary.joinFlow, take.secondary.flow] : []),
       ];
-      for (const flow of flows.filter(isShowcaseFlow)) expect(existsSync(showcaseFlowPath(flow)), flow).toBe(true);
+      for (const flow of flows.filter(isShowcaseFlow)) {
+        expect(existsSync(showcaseFlowPath(flow)), flow).toBe(true);
+      }
       expect(readFileSync(showcaseFlowPath(take.flow), 'utf8')).toContain("'/mark/flow-start'");
     }
   });
@@ -986,13 +994,17 @@ describe('take registry', () => {
     const localSlots = SHOWCASE_DEFAULT_BOARDS.local.split('|').length;
     for (const take of SHOWCASE_TAKES) {
       const slot = take.board?.slot;
-      if (typeof slot === 'number' && slot >= localSlots) expect(take.unavailable.local, take.id).toBeTruthy();
+      if (typeof slot === 'number' && slot >= localSlots) {
+        expect(take.unavailable.local, take.id).toBeTruthy();
+      }
     }
   });
 
   it('ends every session it starts, and reaches every board type', () => {
     for (const take of SHOWCASE_TAKES) {
-      if (take.privateSession) expect(take.teardownFlows).toEqual(['session-end.yaml']);
+      if (take.privateSession) {
+        expect(take.teardownFlows).toEqual(['session-end.yaml']);
+      }
     }
     const kinds = SHOWCASE_TAKES.filter((take) => take.id.startsWith('boards-')).map((take) => take.board?.kind);
     expect(new Set(kinds).size).toBe(9);
@@ -1361,12 +1373,16 @@ describe('native MoonBoard filter recovery', () => {
       catalog.mobile.gradeRail.setFilterAria.replace('{{grade}}', 'V8'),
     ]);
     let visible = initiallyComplete ? new Set(full) : new Set([catalog.mobile.filter.close]);
-    if (missingInitially) visible.delete(missingInitially);
+    if (missingInitially) {
+      visible.delete(missingInitially);
+    }
     let recovery = false;
     let ready = false;
     const actions: string[] = [];
     const exists = (selector: Selector): boolean => {
-      if (typeof selector !== 'string') return visible.has(`id:${selector.id}`);
+      if (typeof selector !== 'string') {
+        return visible.has(`id:${selector.id}`);
+      }
       const key = selector.match(/^\$\{([^}]+)\}$/)?.[1];
       const pattern = new RegExp(key ? patterns[key] : selector);
       return [...visible].some((label) => !label.startsWith('id:') && pattern.test(label));
@@ -1375,30 +1391,47 @@ describe('native MoonBoard filter recovery', () => {
       for (const step of steps) {
         if (step.runFlow) {
           const condition = step.runFlow.when;
-          if (condition.notVisible ? !exists(condition.notVisible) : recovery) execute(step.runFlow.commands);
+          if (condition.notVisible ? !exists(condition.notVisible) : recovery) {
+            execute(step.runFlow.commands);
+          }
         }
-        if (step.evalScript?.includes('moonboardFilterRecovery = false')) recovery = false;
-        if (step.evalScript?.includes('moonboardFilterRecovery = true')) recovery = true;
+        if (step.evalScript?.includes('moonboardFilterRecovery = false')) {
+          recovery = false;
+        }
+        if (step.evalScript?.includes('moonboardFilterRecovery = true')) {
+          recovery = true;
+        }
         if (step.tapOn) {
-          if (!exists(step.tapOn)) throw new Error('native tap target absent');
+          if (!exists(step.tapOn)) {
+            throw new Error('native tap target absent');
+          }
           if (step.tapOn === '${SHOWCASE_FILTER_CLOSE}') {
             actions.push('close');
             visible = new Set(['id:climbs-screen', catalog.mobile.filter.title]);
           } else if (step.tapOn === '${SHOWCASE_FILTER_BUTTON}') {
             actions.push('reopen');
             visible = new Set(full);
-            if (missingAfterReopen) visible.delete(missingAfterReopen);
-          } else throw new Error('unexpected native action');
+            if (missingAfterReopen) {
+              visible.delete(missingAfterReopen);
+            }
+          } else {
+            throw new Error('unexpected native action');
+          }
         }
         const wait = step.extendedWaitUntil;
         if (
           wait &&
           !wait.optional &&
           (wait.visible ? !exists(wait.visible) : wait.notVisible && exists(wait.notVisible))
-        )
+        ) {
           throw new Error('native readiness failed');
-        if (step.assertVisible && !exists(step.assertVisible)) throw new Error('native assertion failed');
-        if (step.evalScript?.includes('/mark/grade-filter-shown')) ready = true;
+        }
+        if (step.assertVisible && !exists(step.assertVisible)) {
+          throw new Error('native assertion failed');
+        }
+        if (step.evalScript?.includes('/mark/grade-filter-shown')) {
+          ready = true;
+        }
       }
     };
     const documents = parseAllDocuments(readFileSync(showcaseFlowPath('moonboard-filter.yaml'), 'utf8'));

@@ -103,7 +103,9 @@ const REQUIRED_INDEXES = [
 ] as const;
 
 export function requireLocalDatabaseUrl(databaseUrl: string | undefined): string {
-  if (!databaseUrl) throw new Error('DATABASE_URL is required for Aurora circuit integration preparation.');
+  if (!databaseUrl) {
+    throw new Error('DATABASE_URL is required for Aurora circuit integration preparation.');
+  }
 
   let parsedUrl: URL;
   try {
@@ -179,7 +181,9 @@ export function ledgerSnapshotsMatch(before: LedgerSnapshot, after: LedgerSnapsh
 
 function expectedColumnByName(columnName: string): PlaylistColumnDefinition {
   const expectedColumn = REQUIRED_COLUMNS.find((column) => column.columnName === columnName);
-  if (!expectedColumn) throw new Error(`No canonical definition exists for playlists.${columnName}.`);
+  if (!expectedColumn) {
+    throw new Error(`No canonical definition exists for playlists.${columnName}.`);
+  }
   return expectedColumn;
 }
 
@@ -222,7 +226,9 @@ async function snapshotLedger(transaction: TransactionSql): Promise<LedgerSnapsh
       )::text AS ordered_rows
     FROM drizzle."__drizzle_migrations" AS migration_row
   `;
-  if (!ledger) throw new Error('Could not snapshot drizzle.__drizzle_migrations.');
+  if (!ledger) {
+    throw new Error('Could not snapshot drizzle.__drizzle_migrations.');
+  }
   return ledger;
 }
 
@@ -323,7 +329,9 @@ async function readNamedIndex(transaction: TransactionSql, indexName: string): P
       index_data.indnkeyatts,
       index_data.indnatts
   `;
-  if (indexes.length > 1) throw new Error(`Found more than one public relation named ${indexName}.`);
+  if (indexes.length > 1) {
+    throw new Error(`Found more than one public relation named ${indexName}.`);
+  }
   return indexes[0] ?? null;
 }
 
@@ -417,16 +425,22 @@ export async function prepareAuroraCircuitIntegrationDatabase(databaseUrl: strin
 
       for (const requiredColumn of REQUIRED_COLUMNS) {
         const existingColumn = columnsBefore.get(requiredColumn.columnName);
-        if (existingColumn) assertCanonicalColumn(existingColumn);
+        if (existingColumn) {
+          assertCanonicalColumn(existingColumn);
+        }
       }
       for (const requiredColumn of REQUIRED_COLUMNS) {
-        if (!columnsBefore.has(requiredColumn.columnName)) await addMissingColumn(transaction, requiredColumn);
+        if (!columnsBefore.has(requiredColumn.columnName)) {
+          await addMissingColumn(transaction, requiredColumn);
+        }
       }
 
       const columnsAfter = await readPlaylistColumns(transaction);
       for (const requiredColumn of REQUIRED_COLUMNS) {
         const actualColumn = columnsAfter.get(requiredColumn.columnName);
-        if (!actualColumn) throw new Error(`playlists.${requiredColumn.columnName} was not created.`);
+        if (!actualColumn) {
+          throw new Error(`playlists.${requiredColumn.columnName} was not created.`);
+        }
         assertCanonicalColumn(actualColumn);
       }
 
@@ -440,7 +454,9 @@ export async function prepareAuroraCircuitIntegrationDatabase(databaseUrl: strin
       }
       for (const requiredIndex of REQUIRED_INDEXES) {
         const actualIndex = await readNamedIndex(transaction, requiredIndex.indexName);
-        if (!actualIndex) throw new Error(`${requiredIndex.indexName} was not created.`);
+        if (!actualIndex) {
+          throw new Error(`${requiredIndex.indexName} was not created.`);
+        }
         assertCanonicalIndex(actualIndex, requiredIndex);
       }
 

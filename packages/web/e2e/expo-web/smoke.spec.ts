@@ -90,7 +90,9 @@ const FATAL_CONSOLE_PATTERNS = [
 function collectFatalConsoleErrors(page: Page): string[] {
   const fatalErrors: string[] = [];
   page.on('console', (message) => {
-    if (message.type() !== 'error') return;
+    if (message.type() !== 'error') {
+      return;
+    }
     const text = message.text();
     if (FATAL_CONSOLE_PATTERNS.some((pattern) => pattern.test(text))) {
       fatalErrors.push(text);
@@ -132,7 +134,9 @@ async function ensureSignedIn(page: Page): Promise<void> {
   // where the seed could not land.
   const declineAnalytics = page.getByRole('button', { name: 'No thanks', exact: true });
   await expect(declineAnalytics.or(homeTab).first()).toBeVisible({ timeout: WARM_TIMEOUT_MS });
-  if (await declineAnalytics.isVisible()) await declineAnalytics.click();
+  if (await declineAnalytics.isVisible()) {
+    await declineAnalytics.click();
+  }
   await expect(homeTab).toBeVisible({ timeout: WARM_TIMEOUT_MS });
 }
 
@@ -160,7 +164,9 @@ async function seedAccountConsent(): Promise<void> {
       .from(userAnalyticsConsentEvents)
       .where(eq(userAnalyticsConsentEvents.userId, account.id))
       .limit(1);
-    if (existing) return;
+    if (existing) {
+      return;
+    }
     await db
       .insert(userAnalyticsConsentEvents)
       .values({ userId: account.id, analytics: 'denied', version: CONSENT_VERSION, source: 'web' });
@@ -278,7 +284,9 @@ test.describe('expo-web smoke', () => {
       // the body only, leaving five framing bytes to wait for.
       while (pendingBytes.length >= 2 && pendingBytes.length >= pendingBytes[1] + 5) {
         const packet = pendingBytes.splice(0, pendingBytes[1] + 5);
-        if (packet[1] > 1) packets.push(packet);
+        if (packet[1] > 1) {
+          packets.push(packet);
+        }
       }
     });
     await page.addInitScript(() => {
@@ -351,15 +359,22 @@ test.describe('expo-web smoke', () => {
         const response = await route.fetch();
         const { data } = (await response.json()) as { data: { searchClimbs: { climbs: Climb[] } } };
         for (const climb of data.searchClimbs.climbs.toSorted((left, right) => left.uuid.localeCompare(right.uuid))) {
-          if ((climb.framesCount ?? 1) !== 1 || !climb.frames) continue;
+          if ((climb.framesCount ?? 1) !== 1 || !climb.frames) {
+            continue;
+          }
           const { packet, ledsWritten } = getAuroraBluetoothPacket(climb.frames, positions, 'kilter', 3);
           // This test compares one complete, non-clear Aurora packet per climb.
-          if (!ledsWritten || packet.length !== packet[1] + 5) continue;
-          const bytes = Array.from(packet);
-          if (fixture.some((entry) => entry.climb.name === climb.name || entry.packet.join() === bytes.join()))
+          if (!ledsWritten || packet.length !== packet[1] + 5) {
             continue;
+          }
+          const bytes = Array.from(packet);
+          if (fixture.some((entry) => entry.climb.name === climb.name || entry.packet.join() === bytes.join())) {
+            continue;
+          }
           fixture.push({ climb, packet: bytes });
-          if (fixture.length === 3) break;
+          if (fixture.length === 3) {
+            break;
+          }
         }
       }
       await route.fulfill({
@@ -379,13 +394,19 @@ test.describe('expo-web smoke', () => {
     await expect(control).toHaveAccessibleName(/You are driving the wall/i, { timeout: WARM_TIMEOUT_MS });
     await expect.poll(() => packets.at(-1)).toEqual(first.packet);
     const firstLabel = await selectedHeader.getAttribute('aria-label');
-    if (!firstLabel) throw new Error('The selected climb has no header');
+    if (!firstLabel) {
+      throw new Error('The selected climb has no header');
+    }
     const board = page.getByTestId('play-drawer-board-container');
-    if (input === 'mouse') expect(new URL(page.url()).pathname).toBe('/app/climbs');
+    if (input === 'mouse') {
+      expect(new URL(page.url()).pathname).toBe('/app/climbs');
+    }
     const touch = input === 'touch' ? await page.context().newCDPSession(page) : null;
     async function swipe(direction: 1 | -1): Promise<void> {
       const box = await board.boundingBox();
-      if (!box) throw new Error('The player board has no hit area');
+      if (!box) {
+        throw new Error('The player board has no hit area');
+      }
       const y = box.y + box.height / 2;
       const start = box.x + box.width * (direction === 1 ? 0.8 : 0.2);
       if (!touch) {
@@ -533,7 +554,9 @@ test.describe('expo-web smoke', () => {
     const list = page.getByTestId('climb-list');
     await expect(list).toBeVisible({ timeout: WARM_TIMEOUT_MS });
     const box = await list.boundingBox();
-    if (!box) throw new Error('climb-list has no bounding box');
+    if (!box) {
+      throw new Error('climb-list has no bounding box');
+    }
 
     const scrollTopBefore = await list.evaluate((element) => element.scrollTop);
 
@@ -552,7 +575,9 @@ test.describe('expo-web smoke', () => {
             const policies: string[] = [];
             for (let element = document.elementFromPoint(x, y); element; element = element.parentElement) {
               policies.push(getComputedStyle(element).touchAction);
-              if (element.getAttribute('data-testid') === 'climb-list') break;
+              if (element.getAttribute('data-testid') === 'climb-list') {
+                break;
+              }
             }
             return policies.filter((policy) => policy === 'none' || policy === 'pan-x');
           },

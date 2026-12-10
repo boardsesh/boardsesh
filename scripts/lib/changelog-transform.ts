@@ -105,12 +105,16 @@ export type ReleaseNotes = { title: string; body?: string };
  * explanatory text remains in the section, matching the release-notes gate.
  */
 export function extractReleaseNotes(prBody: string | null | undefined): ReleaseNotes | null {
-  if (isNoReleaseNoteBoxChecked(prBody)) return null;
+  if (isNoReleaseNoteBoxChecked(prBody)) {
+    return null;
+  }
 
   // The section walker (fence-aware, comment-stripped, footer-bounded) is shared
   // with the PR test-plan gate and the backend via @boardsesh/pr-body.
   const sectionLines = extractSection(prBody, RELEASE_NOTES_HEADING);
-  if (sectionLines === null) return null;
+  if (sectionLines === null) {
+    return null;
+  }
 
   // Drop the "No release note needed" checkbox line (checked or not — it's a flag,
   // never content), then blank lines, bullet markers, any standalone `none`, git
@@ -122,7 +126,9 @@ export function extractReleaseNotes(prBody: string | null | undefined): ReleaseN
       (line) => line.length > 0 && !NONE_MARKER.test(line) && !GIT_TRAILER.test(line) && !BARE_URL_LINE.test(line),
     );
 
-  if (cleaned.length === 0) return null;
+  if (cleaned.length === 0) {
+    return null;
+  }
 
   const [title, ...rest] = cleaned;
   const body = rest.join('\n').trim();
@@ -137,7 +143,9 @@ export function extractReleaseNotes(prBody: string | null | undefined): ReleaseN
  * which is a forgotten note and still fails the gate.
  */
 export function isNoReleaseNoteBoxChecked(prBody: string | null | undefined): boolean {
-  if (!prBody) return false;
+  if (!prBody) {
+    return false;
+  }
   return NO_RELEASE_NOTE_BOX_CHECKED.test(prBody);
 }
 
@@ -171,12 +179,20 @@ export function buildEntries(pullRequests: RawPullRequest[]): ChangelogEntry[] {
   const byNumber = new Map<number, ChangelogEntry>();
 
   for (const pullRequest of pullRequests) {
-    if (byNumber.has(pullRequest.number)) continue;
-    if (pullRequest.labels.includes(SKIP_LABEL)) continue;
-    if (!pullRequest.mergedAt) continue;
+    if (byNumber.has(pullRequest.number)) {
+      continue;
+    }
+    if (pullRequest.labels.includes(SKIP_LABEL)) {
+      continue;
+    }
+    if (!pullRequest.mergedAt) {
+      continue;
+    }
 
     const notes = extractReleaseNotes(pullRequest.body);
-    if (!notes) continue;
+    if (!notes) {
+      continue;
+    }
 
     const entry: ChangelogEntry = {
       prNumber: pullRequest.number,
@@ -185,7 +201,9 @@ export function buildEntries(pullRequests: RawPullRequest[]): ChangelogEntry[] {
       mergedAt: pullRequest.mergedAt,
       prUrl: pullRequest.url,
     };
-    if (notes.body) entry.body = notes.body;
+    if (notes.body) {
+      entry.body = notes.body;
+    }
     byNumber.set(pullRequest.number, entry);
   }
 
@@ -211,14 +229,22 @@ export function buildNativeReleases(tags: RawFingerprintTag[]): NativeRelease[] 
       release = { kind: 'native-release', date: tag.date, sha: tag.sha, platforms: [], fingerprints: {} };
       bySha.set(tag.sha, release);
     }
-    if (!release.platforms.includes(tag.platform)) release.platforms.push(tag.platform);
-    if (release.fingerprints[tag.platform] === undefined) release.fingerprints[tag.platform] = tag.hash;
+    if (!release.platforms.includes(tag.platform)) {
+      release.platforms.push(tag.platform);
+    }
+    if (release.fingerprints[tag.platform] === undefined) {
+      release.fingerprints[tag.platform] = tag.hash;
+    }
   }
 
-  for (const release of bySha.values()) release.platforms.sort();
+  for (const release of bySha.values()) {
+    release.platforms.sort();
+  }
 
   return [...bySha.values()].sort((first, second) => {
-    if (first.date !== second.date) return first.date < second.date ? 1 : -1;
+    if (first.date !== second.date) {
+      return first.date < second.date ? 1 : -1;
+    }
     return first.sha < second.sha ? 1 : first.sha > second.sha ? -1 : 0;
   });
 }
@@ -255,8 +281,12 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 function storeLabel(platforms: NativePlatform[]): string {
   const ios = platforms.includes('ios');
   const android = platforms.includes('android');
-  if (ios && android) return 'the App Store and Play Store';
-  if (ios) return 'the App Store';
+  if (ios && android) {
+    return 'the App Store and Play Store';
+  }
+  if (ios) {
+    return 'the App Store';
+  }
   return 'the Play Store';
 }
 
@@ -269,7 +299,9 @@ function storeLabel(platforms: NativePlatform[]): string {
  * expected newest-first (as `buildEntries` returns).
  */
 export function renderChangelogMarkdown(entries: ChangelogEntry[], nativeReleases: NativeRelease[] = []): string {
-  if (entries.length === 0 && nativeReleases.length === 0) return CHANGELOG_PREAMBLE;
+  if (entries.length === 0 && nativeReleases.length === 0) {
+    return CHANGELOG_PREAMBLE;
+  }
 
   // Group entries by UTC date.
   const entriesByDate = new Map<string, ChangelogEntry[]>();
@@ -307,7 +339,9 @@ export function renderChangelogMarkdown(entries: ChangelogEntry[], nativeRelease
     const dayEntries = entriesByDate.get(date) ?? [];
     for (const [category, label] of CATEGORY_LABELS) {
       const inCategory = dayEntries.filter((entry) => entry.category === category);
-      if (inCategory.length === 0) continue;
+      if (inCategory.length === 0) {
+        continue;
+      }
       const bullets = inCategory.map((entry) => {
         const line = `- ${entry.title} ([#${entry.prNumber}](${entry.prUrl}))`;
         return entry.body ? `${line}\n  ${entry.body.replace(/\n/g, '\n  ')}` : line;

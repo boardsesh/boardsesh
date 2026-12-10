@@ -11,7 +11,9 @@ type TileElement = React.ReactElement<{
 /** The Font-grade line's `sx`, the tile's second child. */
 function fontGradeSx(tile: TileElement): Record<string, unknown> {
   const [, fontGrade] = React.Children.toArray(tile.props.children) as Array<React.ReactElement<{ sx: object }>>;
-  if (!fontGrade) throw new Error('the tile rendered no Font grade line');
+  if (!fontGrade) {
+    throw new Error('the tile rendered no Font grade line');
+  }
   return fontGrade.props.sx as Record<string, unknown>;
 }
 

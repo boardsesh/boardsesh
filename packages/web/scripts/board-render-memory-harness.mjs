@@ -70,7 +70,9 @@ function renderUrl(frames) {
     frames,
     include_background: '1',
   });
-  if (thumbnail) params.set('thumbnail', '1');
+  if (thumbnail) {
+    params.set('thumbnail', '1');
+  }
   return `${baseUrl}/render/board?${params}`;
 }
 
@@ -102,17 +104,27 @@ function findListeningPid(port) {
     }
     for (const line of lines) {
       const fields = line.trim().split(/\s+/);
-      if (fields.length < 10) continue;
+      if (fields.length < 10) {
+        continue;
+      }
       // 0A = TCP_LISTEN
-      if (fields[3] !== '0A') continue;
-      if (!fields[1].endsWith(`:${hexPort}`)) continue;
+      if (fields[3] !== '0A') {
+        continue;
+      }
+      if (!fields[1].endsWith(`:${hexPort}`)) {
+        continue;
+      }
       inodes.add(fields[9]);
     }
   }
-  if (inodes.size === 0) return null;
+  if (inodes.size === 0) {
+    return null;
+  }
 
   for (const entry of readdirSync('/proc')) {
-    if (!/^\d+$/.test(entry)) continue;
+    if (!/^\d+$/.test(entry)) {
+      continue;
+    }
     let fds;
     try {
       fds = readdirSync(`/proc/${entry}/fd`);
@@ -123,7 +135,9 @@ function findListeningPid(port) {
       try {
         const target = readlinkSync(`/proc/${entry}/fd/${fd}`);
         const match = target.match(/^socket:\[(\d+)\]$/);
-        if (match && inodes.has(match[1])) return Number(entry);
+        if (match && inodes.has(match[1])) {
+          return Number(entry);
+        }
       } catch {
         // fd vanished mid-scan
       }
@@ -133,7 +147,9 @@ function findListeningPid(port) {
 }
 
 function percentile(sorted, fraction) {
-  if (sorted.length === 0) return 0;
+  if (sorted.length === 0) {
+    return 0;
+  }
   const index = Math.min(sorted.length - 1, Math.floor(sorted.length * fraction));
   return sorted[index];
 }
@@ -149,7 +165,9 @@ async function runPhase(label, framesForIndex, total) {
   const worker = async () => {
     for (;;) {
       const index = next++;
-      if (index >= total) return;
+      if (index >= total) {
+        return;
+      }
       const requestStarted = performance.now();
       try {
         const response = await fetch(renderUrl(framesForIndex(index)));
@@ -159,11 +177,15 @@ async function runPhase(label, framesForIndex, total) {
         const timing = response.headers.get('server-timing') ?? '';
         const cache = timing.match(/cache;desc=([a-z-]+)/)?.[1] ?? 'unknown';
         cacheStates.set(cache, (cacheStates.get(cache) ?? 0) + 1);
-        if (body.byteLength === 0) console.warn(`empty body for request ${index}`);
+        if (body.byteLength === 0) {
+          console.warn(`empty body for request ${index}`);
+        }
       } catch (error) {
         latencies.push(performance.now() - requestStarted);
         statuses.set('error', (statuses.get('error') ?? 0) + 1);
-        if (statuses.get('error') === 1) console.error(`  first error: ${error.message}`);
+        if (statuses.get('error') === 1) {
+          console.error(`  first error: ${error.message}`);
+        }
       }
     }
   };
@@ -195,7 +217,9 @@ async function main() {
   const sampler = pid
     ? setInterval(() => {
         const rss = readRssMb(pid);
-        if (rss !== null) samples.push(rss);
+        if (rss !== null) {
+          samples.push(rss);
+        }
       }, SAMPLE_INTERVAL_MS)
     : null;
 
@@ -217,7 +241,9 @@ async function main() {
     requestsPerPhase,
   );
 
-  if (sampler) clearInterval(sampler);
+  if (sampler) {
+    clearInterval(sampler);
+  }
 
   if (samples.length > 0) {
     const peak = Math.max(...samples);

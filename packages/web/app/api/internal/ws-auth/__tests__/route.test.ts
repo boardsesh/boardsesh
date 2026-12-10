@@ -56,8 +56,11 @@ describe('GET /api/internal/ws-auth', () => {
   });
 
   afterEach(() => {
-    if (originalSecret === undefined) delete process.env.NEXTAUTH_SECRET;
-    else process.env.NEXTAUTH_SECRET = originalSecret;
+    if (originalSecret === undefined) {
+      delete process.env.NEXTAUTH_SECRET;
+    } else {
+      process.env.NEXTAUTH_SECRET = originalSecret;
+    }
   });
 
   it('reads the raw JWE once and decrypts it once, without allowing it to be cached', async () => {

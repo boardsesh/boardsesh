@@ -45,7 +45,9 @@ const boards = boardTypes.map((boardType, index) => ({
 })) satisfies IosCampaignPhoneBoard[];
 const directories: string[] = [];
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('default Duo command compilation', () => {
@@ -98,7 +100,9 @@ describe('default Duo command compilation', () => {
             const url = new URL(rawUrl);
             const scene = url.searchParams.get('scene');
             if (url.pathname === '/cpp/set') {
-              if (!scene || !registry[scene]) throw new Error('Unregistered capture command');
+              if (!scene || !registry[scene]) {
+                throw new Error('Unregistered capture command');
+              }
               sequence++;
               if (commit) {
                 routes.push(registry[scene].route);
@@ -110,13 +114,20 @@ describe('default Duo command compilation', () => {
         },
       };
       for (const command of commands) {
-        if (command.evalScript) runInNewContext(command.evalScript.slice(2, -1), scope);
-        if (command.retry) execute(command.retry.commands, commit);
-        if (command.assertTrue && !runInNewContext(command.assertTrue.slice(2, -1), scope))
+        if (command.evalScript) {
+          runInNewContext(command.evalScript.slice(2, -1), scope);
+        }
+        if (command.retry) {
+          execute(command.retry.commands, commit);
+        }
+        if (command.assertTrue && !runInNewContext(command.assertTrue.slice(2, -1), scope)) {
           throw new Error('Board navigation has not acknowledged');
+        }
       }
     };
-    for (const shot of shots) execute(parseAllDocuments(shot.flow)[1].toJS() as NavigationCommand[]);
+    for (const shot of shots) {
+      execute(parseAllDocuments(shot.flow)[1].toJS() as NavigationCommand[]);
+    }
     expect(routes).toEqual(scenes.map((scene) => registry[scene].route));
     const secondBoard = registry[scenes[2]];
     expect(secondBoard.identity.uuid).toBe(boards[1].board.uuid);
@@ -241,14 +252,25 @@ describe('seven recorded default phone campaign identities', () => {
       const { root, manifest } = recordedSeeds();
       const entry = manifest.graphql[2];
       const fixture = JSON.parse(readFileSync(join(root, entry.file), 'utf8')) as GraphqlFixtureFile;
-      if (failure === 'missing-seed') manifest.graphql.splice(2, 1);
-      if (failure === 'stale-query') fixture.query += ' # stale selection';
-      if (failure === 'invalid-hash') fixture.variablesHash = '0'.repeat(64);
-      if (failure === 'filtered-seed') (fixture.variables as { input: Record<string, unknown> }).input.minGrade = 20;
+      if (failure === 'missing-seed') {
+        manifest.graphql.splice(2, 1);
+      }
+      if (failure === 'stale-query') {
+        fixture.query += ' # stale selection';
+      }
+      if (failure === 'invalid-hash') {
+        fixture.variablesHash = '0'.repeat(64);
+      }
+      if (failure === 'filtered-seed') {
+        (fixture.variables as { input: Record<string, unknown> }).input.minGrade = 20;
+      }
       if (failure === 'wrong-climb-board' || failure === 'wrong-climb-size') {
         const response = fixture.response as { data: { searchClimbs: { climbs: Array<Record<string, unknown>> } } };
-        if (failure === 'wrong-climb-board') response.data.searchClimbs.climbs[0].boardType = 'kilter';
-        else response.data.searchClimbs.climbs[0].compatibleSizeIds = [999];
+        if (failure === 'wrong-climb-board') {
+          response.data.searchClimbs.climbs[0].boardType = 'kilter';
+        } else {
+          response.data.searchClimbs.climbs[0].compatibleSizeIds = [999];
+        }
       }
       writeFileSync(join(root, entry.file), JSON.stringify(fixture));
       writeFileSync(join(root, 'manifest.json'), JSON.stringify(manifest));
@@ -302,8 +324,9 @@ describe('default phone command compilation', () => {
       'campaign-phone-climbs-2',
       'campaign-phone-climbs-3',
     ]);
-    for (const [scene, command] of commands)
+    for (const [scene, command] of commands) {
       expect(new URL(command.route, 'http://localhost').searchParams.get('screenshotCppScene')).toBe(scene);
+    }
     for (const [, command] of commands.slice(0, 2)) {
       expect(command.identity.uuid).toBe(boards[2].board.uuid);
       expect(new URL(command.route, 'http://localhost').searchParams.get('screenshotClimbId')).toBe(
@@ -311,13 +334,16 @@ describe('default phone command compilation', () => {
       );
     }
     expect(commands[0][1].route).not.toBe(commands[1][1].route);
-    for (const [, command] of commands.slice(2))
+    for (const [, command] of commands.slice(2)) {
       expect(new URL(command.route, 'http://localhost').searchParams.has('screenshotClimbId')).toBe(false);
+    }
     expect(new URL(commands[2][1].route, 'http://localhost').searchParams.get('custom')).toBe('keep me');
     expect(result.source.match(/\/set\?scene=/g)).toHaveLength(4);
     expect(result.source.match(/\/status\?waitFor=/g)).toHaveLength(4);
     const parsed = parseAllDocuments(result.source);
-    for (const document of parsed) expect(document.errors).toEqual([]);
+    for (const document of parsed) {
+      expect(document.errors).toEqual([]);
+    }
   });
 
   it.each(['7', '-1', '2oops', '', '1&screenshotBoardIndex=2'])('rejects invalid board index %s', (index) =>

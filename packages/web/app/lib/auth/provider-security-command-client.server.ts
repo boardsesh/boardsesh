@@ -81,8 +81,9 @@ export function createProviderSecurityCommandClient(
           providerSecurityReplyStatus(reply) !== response.status ||
           // A 503 body says nothing about whether the command committed.
           reply.outcome === 'unavailable'
-        )
+        ) {
           throw new AuthBackendUnavailableError();
+        }
         return reply;
       } catch {
         throw new AuthBackendUnavailableError();

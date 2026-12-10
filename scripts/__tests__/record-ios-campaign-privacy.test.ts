@@ -59,8 +59,11 @@ function fixtureBytes(root: string): Record<string, Buffer> {
   function visit(path: string, prefix = ''): void {
     for (const entry of readdirSync(path, { withFileTypes: true })) {
       const relative = `${prefix}${entry.name}`;
-      if (entry.isDirectory()) visit(join(path, entry.name), `${relative}/`);
-      else entries[relative] = readFileSync(join(path, entry.name));
+      if (entry.isDirectory()) {
+        visit(join(path, entry.name), `${relative}/`);
+      } else {
+        entries[relative] = readFileSync(join(path, entry.name));
+      }
     }
   }
   visit(root);
@@ -198,7 +201,9 @@ beforeEach(async () => {
   });
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
   const address = upstream.address();
-  if (!address || typeof address === 'string') throw new Error('No upstream socket');
+  if (!address || typeof address === 'string') {
+    throw new Error('No upstream socket');
+  }
   upstreamOrigin = `http://127.0.0.1:${address.port}`;
   const originalFetch = globalThis.fetch;
   vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
@@ -219,7 +224,9 @@ async function refresh() {
 }
 
 async function assertSocketsClosed(): Promise<void> {
-  for (const port of openedPorts) await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow();
+  for (const port of openedPorts) {
+    await expect(fetch(`http://127.0.0.1:${port}/health`)).rejects.toThrow();
+  }
 }
 
 describe('genuine Apple campaign privacy extension', () => {
@@ -252,17 +259,22 @@ describe('genuine Apple campaign privacy extension', () => {
     expect(manifest.frozenNow).toBe(extensionManifest.frozenNow);
     expect(Date.parse(manifest.frozenNow)).toBeGreaterThan(Date.parse(recorded.recordedAt));
     expect(original.recordedAt).toBe('2026-09-19T14:00:00Z');
-    for (const [index, filename] of [IOS_CAMPAIGN_FIXTURE_REFERENCE, FIXTURE_SNAPSHOT_REFERENCE].entries())
+    for (const [index, filename] of [IOS_CAMPAIGN_FIXTURE_REFERENCE, FIXTURE_SNAPSHOT_REFERENCE].entries()) {
       expect(readFileSync(filename)).toEqual(originalPins[index]);
+    }
     for (const [file, bytes] of Object.entries(originalFiles)) {
       expect(readFileSync(join(baseDirectory, file))).toEqual(bytes);
-      if (file !== 'manifest.json' && file !== privacy.file) expect(readFileSync(join(merged, file))).toEqual(bytes);
+      if (file !== 'manifest.json' && file !== privacy.file) {
+        expect(readFileSync(join(merged, file))).toEqual(bytes);
+      }
     }
     const archive = readFileSync(join(result.exportDirectory, 'campaign.json.gz'));
     const decoded = decodeFixtureSnapshot(archive, result.digest);
     expect(decoded.get(privacy.file)).toEqual(readFileSync(join(outputDirectory, 'recorded-extension', privacy.file)));
     for (const secret of [PASSWORD, JWT, JWT_PAYLOAD, REFRESH_TOKEN]) {
-      for (const bytes of Object.values(fixtureBytes(outputDirectory))) expect(bytes.toString()).not.toContain(secret);
+      for (const bytes of Object.values(fixtureBytes(outputDirectory))) {
+        expect(bytes.toString()).not.toContain(secret);
+      }
       expect(JSON.stringify(result)).not.toContain(secret);
     }
     expect(result.proof).toMatchObject({
@@ -302,14 +314,19 @@ describe('genuine Apple campaign privacy extension', () => {
   it.each(['auth', 'upstream', 'partial-error', 'missing-field', 'network', 'proxy-network'])(
     'fails closed and keeps token-safe errors with proper shutdown for %s',
     async (failure) => {
-      if (failure === 'auth') authStatus = 401;
+      if (failure === 'auth') {
+        authStatus = 401;
+      }
       if (failure === 'upstream') {
         graphqlStatus = 503;
         graphqlResponse = { error: `${PASSWORD} ${JWT} ${REFRESH_TOKEN}` };
       }
-      if (failure === 'partial-error')
+      if (failure === 'partial-error') {
         graphqlResponse = { ...PRIVACY, errors: [{ message: `${PASSWORD} ${JWT} ${REFRESH_TOKEN}` }] };
-      if (failure === 'missing-field') graphqlResponse = { data: { privacySettings: { enabled: true } } };
+      }
+      if (failure === 'missing-field') {
+        graphqlResponse = { data: { privacySettings: { enabled: true } } };
+      }
       if (failure === 'network' || failure === 'proxy-network') {
         const previousFetch = globalThis.fetch;
         vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
@@ -317,8 +334,9 @@ describe('genuine Apple campaign privacy extension', () => {
           if (
             url.endsWith('/auth/native/credentials') &&
             url.startsWith(failure === 'network' ? 'http://127.0.0.1:' : UPSTREAM)
-          )
+          ) {
             throw new Error(`${PASSWORD} ${JWT} ${REFRESH_TOKEN}`);
+          }
           return previousFetch(input, init);
         });
       }
@@ -329,7 +347,9 @@ describe('genuine Apple campaign privacy extension', () => {
         error = caught;
       }
       expect(error).toBeInstanceOf(Error);
-      for (const secret of [PASSWORD, JWT, REFRESH_TOKEN]) expect(String(error)).not.toContain(secret);
+      for (const secret of [PASSWORD, JWT, REFRESH_TOKEN]) {
+        expect(String(error)).not.toContain(secret);
+      }
       expect(existsSync(join(outputDirectory, 'export'))).toBe(false);
       expect(closedModes).toEqual(['record']);
       await assertSocketsClosed();
@@ -387,7 +407,9 @@ describe('genuine Apple campaign privacy extension', () => {
     graphqlResponse = { ...PRIVACY, debug: JWT };
     await expect(refresh()).rejects.toThrow('Record the genuine current PrivacySettings');
     expect(existsSync(join(outputDirectory, 'export'))).toBe(false);
-    for (const bytes of Object.values(fixtureBytes(outputDirectory))) expect(bytes.toString()).not.toContain(JWT);
+    for (const bytes of Object.values(fixtureBytes(outputDirectory))) {
+      expect(bytes.toString()).not.toContain(JWT);
+    }
     expect(closedModes).toEqual(['record']);
     await assertSocketsClosed();
   });
@@ -538,7 +560,9 @@ describe('fixed manual campaign extension workflow', () => {
     expect(steps[checkoutGuard].run).toContain('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
     expect(steps[checkoutGuard].run).not.toContain('persist-credentials');
     const guardScript = steps[checkoutGuard].run;
-    if (!guardScript) throw new Error('Checkout guard is missing');
+    if (!guardScript) {
+      throw new Error('Checkout guard is missing');
+    }
     const checkedOutCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     const guardEnvironment = { ...process.env, GITHUB_REF: 'refs/heads/main', GITHUB_SHA: checkedOutCommit };
     expect(execFileSync('bash', ['-c', guardScript], { env: guardEnvironment, encoding: 'utf8' })).toBe('');

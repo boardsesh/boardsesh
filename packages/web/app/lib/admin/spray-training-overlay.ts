@@ -34,7 +34,9 @@ export function buildHoldShape({ cx, cy, r, outline }: ShapeInput): SprayOverlay
     outline.length >= MIN_OUTLINE_NUMBERS &&
     outline.length % 2 === 0 &&
     outline.every((entry) => Number.isFinite(entry));
-  if (!usable) return { geometry: 'circle', cx, cy, r };
+  if (!usable) {
+    return { geometry: 'circle', cx, cy, r };
+  }
 
   const points: string[] = [];
   for (let index = 0; index < outline.length; index += 2) {
@@ -50,7 +52,9 @@ function roundTo2(coordinate: number): number {
 }
 
 export function holdKind(hold: Pick<SprayTrainingHoldData, 'source' | 'autoReview'>): SprayOverlayKind {
-  if (hold.source === 'MANUAL') return 'manual';
+  if (hold.source === 'MANUAL') {
+    return 'manual';
+  }
   switch (hold.autoReview) {
     case 'ACCEPTED':
       return 'accepted';
@@ -71,8 +75,12 @@ export function holdKind(hold: Pick<SprayTrainingHoldData, 'source' | 'autoRevie
 export function candidateKind(
   candidate: Pick<SprayTrainingCandidateData, 'fate'>,
 ): Extract<SprayOverlayKind, 'deleted' | 'notShown'> | null {
-  if (candidate.fate === 'DELETED') return 'deleted';
-  if (candidate.fate === 'NOT_SHOWN') return 'notShown';
+  if (candidate.fate === 'DELETED') {
+    return 'deleted';
+  }
+  if (candidate.fate === 'NOT_SHOWN') {
+    return 'notShown';
+  }
   return null;
 }
 
@@ -90,7 +98,9 @@ export function buildOverlayMarks({ holds, candidates }: SprayOverlayInput): Spr
   }));
   for (const candidate of candidates) {
     const kind = candidateKind(candidate);
-    if (kind === null) continue;
+    if (kind === null) {
+      continue;
+    }
     marks.push({ key: `candidate-${candidate.index}`, kind, shape: buildHoldShape(candidate) });
   }
   return marks;
@@ -98,7 +108,9 @@ export function buildOverlayMarks({ holds, candidates }: SprayOverlayInput): Spr
 
 /** Whole-number percentage, 0 when there is nothing to divide by. */
 export function percentOf(part: number, whole: number): number {
-  if (whole <= 0) return 0;
+  if (whole <= 0) {
+    return 0;
+  }
   return Math.round((part / whole) * 100);
 }
 
@@ -121,8 +133,12 @@ export function summariseStats(stats: SprayTrainingStatsData): SprayTrainingCard
 
 /** Milliseconds until a presigned photo URL stops working, never negative. */
 export function msUntilExpiry(expiresAt: string | null | undefined, now: number): number | null {
-  if (!expiresAt) return null;
+  if (!expiresAt) {
+    return null;
+  }
   const expiry = Date.parse(expiresAt);
-  if (!Number.isFinite(expiry)) return null;
+  if (!Number.isFinite(expiry)) {
+    return null;
+  }
   return Math.max(0, expiry - now);
 }

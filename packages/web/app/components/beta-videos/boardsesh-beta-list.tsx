@@ -70,7 +70,9 @@ function BoardseshBetaGrid({ links, isLoading, source }: BoardseshBetaGridProps)
   // "Show all" removes itself, which would drop keyboard focus to <body>. Hand
   // it to the first card it revealed, where the reader's next Tab would go.
   useEffect(() => {
-    if (expanded) firstRevealedLinkRef.current?.focus();
+    if (expanded) {
+      firstRevealedLinkRef.current?.focus();
+    }
   }, [expanded]);
 
   if (isLoading) {
@@ -129,7 +131,9 @@ const BoardseshBetaList: React.FC<BoardseshBetaListProps> = ({
   const { t } = useTranslation('common');
   const uniqueLinks = dedupeBetaLinks(links);
   const visibleLinks = source === 'home' ? uniqueLinks.filter((link) => Boolean(link.thumbnail)) : uniqueLinks;
-  if (layout === 'grid') return <BoardseshBetaGrid links={visibleLinks} isLoading={isLoading} source={source} />;
+  if (layout === 'grid') {
+    return <BoardseshBetaGrid links={visibleLinks} isLoading={isLoading} source={source} />;
+  }
   // `data-source` is what the stylesheet reads to drop the inline inset on the
   // home rail, which already sits inside the page container's own padding.
   return (

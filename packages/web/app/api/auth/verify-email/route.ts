@@ -47,8 +47,9 @@ export async function GET(request: NextRequest) {
   }
 
   if (versioned) {
-    if (!emailVerificationTokenSchema.safeParse(token).success)
+    if (!emailVerificationTokenSchema.safeParse(token).success) {
       return emailVerificationRedirect(request, '/auth/verify-request?error=InvalidToken');
+    }
     // The token owns its immutable subject binding. Query email is ignored.
     return verifyEmailWithCommand(request, token);
   }
@@ -60,7 +61,9 @@ export async function GET(request: NextRequest) {
   if (mode === 'backend-staging') {
     // Historical storage had no token length bound. Unsupported syntax is
     // uncertainty, not proof that an otherwise live historical link is invalid.
-    if (token.length > 256) return emailVerificationUnavailableResponse(request);
+    if (token.length > 256) {
+      return emailVerificationUnavailableResponse(request);
+    }
     return verifyEmailWithCommand(request, token, email);
   }
 

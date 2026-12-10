@@ -115,7 +115,9 @@ export default function SocialLoginButtons({
   }, []);
 
   const handleSocialSignIn = async (provider: 'apple' | 'google') => {
-    if (activeAttempt.current || disabled) return;
+    if (activeAttempt.current || disabled) {
+      return;
+    }
     const attempt = Symbol(provider);
     activeAttempt.current = attempt;
     setPending(true);
@@ -135,7 +137,9 @@ export default function SocialLoginButtons({
 
       if (isCapacitorApp) {
         const browser = window.Capacitor?.Plugins?.Browser;
-        if (!browser) throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+        if (!browser) {
+          throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+        }
 
         const url = buildNativeOAuthSignInUrl({
           origin: window.location.origin,
@@ -148,13 +152,19 @@ export default function SocialLoginButtons({
       }
 
       const response = await signIn(provider, { callbackUrl });
-      if (response?.error) throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+      if (response?.error) {
+        throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+      }
     } catch {
-      if (mounted.current) setFailed(true);
+      if (mounted.current) {
+        setFailed(true);
+      }
     } finally {
       if (activeAttempt.current === attempt) {
         activeAttempt.current = null;
-        if (mounted.current) setPending(false);
+        if (mounted.current) {
+          setPending(false);
+        }
       }
     }
   };

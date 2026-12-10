@@ -34,7 +34,9 @@ export default function EmbedCodeDialog({ state, onClose }: EmbedCodeDialogProps
   const { showMessage } = useSnackbar();
 
   const handleCopy = async () => {
-    if (!state) return;
+    if (!state) {
+      return;
+    }
     try {
       // Shared helper: navigator.clipboard with an execCommand fallback for
       // non-secure contexts (LAN/dev gym setups are plain http).

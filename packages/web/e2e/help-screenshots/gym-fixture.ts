@@ -52,7 +52,9 @@ const SYSTEM_BOARD_OWNER_ID = '00000000-0000-0000-0000-000000000000';
 type GraphQLAnswer<T> = { data?: T; errors?: Array<{ message: string; extensions?: Record<string, unknown> }> };
 
 function graphqlUrl(): string {
-  if (process.env.HELP_SHOTS_GRAPHQL_URL) return process.env.HELP_SHOTS_GRAPHQL_URL;
+  if (process.env.HELP_SHOTS_GRAPHQL_URL) {
+    return process.env.HELP_SHOTS_GRAPHQL_URL;
+  }
   return `http://localhost:${process.env.BACKEND_PORT ?? '8080'}/graphql`;
 }
 
@@ -60,7 +62,9 @@ function graphqlUrl(): string {
 export async function graphqlClient(page: Page) {
   const tokenResponse = await page.request.get('/api/internal/ws-auth');
   const { token } = (await tokenResponse.json()) as { token: string | null };
-  if (!token) throw new Error('No backend token for the signed-in test user: is the dev stack running?');
+  if (!token) {
+    throw new Error('No backend token for the signed-in test user: is the dev stack running?');
+  }
 
   return async function request<T>(query: string, variables: Record<string, unknown>): Promise<GraphQLAnswer<T>> {
     const response = await page.request.post(graphqlUrl(), {
@@ -253,7 +257,9 @@ export async function lightFixtureClimbs(boardUuids: string[]): Promise<void> {
             WHERE board.uuid = ${boardUuid}
             RETURNING board_id, climb_uuid, name, grade, frames, angle, setter, seq, confirmed_at
           `;
-      if (!lit) continue; // No catalogue climb fits this board: its tile stays idle.
+      if (!lit) {
+        continue;
+      } // No catalogue climb fits this board: its tile stays idle.
       const entry = {
         source: 'boardsesh',
         climbUuid: lit.climb_uuid,
@@ -295,8 +301,11 @@ function redisCommand(parts: string[]): Promise<string> {
     socket.once('data', (reply) => {
       socket.end();
       const text = reply.toString();
-      if (text.startsWith('-')) reject(new Error(`Redis ${parts[0]}: ${text.trim()}`));
-      else resolve(text);
+      if (text.startsWith('-')) {
+        reject(new Error(`Redis ${parts[0]}: ${text.trim()}`));
+      } else {
+        resolve(text);
+      }
     });
     socket.once('error', reject);
   });

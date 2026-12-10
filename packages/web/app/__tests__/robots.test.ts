@@ -6,7 +6,9 @@ function getRules(result: ReturnType<typeof robots>) {
 }
 
 function toList(value: string | string[] | undefined): string[] {
-  if (value === undefined) return [];
+  if (value === undefined) {
+    return [];
+  }
   return Array.isArray(value) ? value : [value];
 }
 
@@ -45,7 +47,9 @@ describe('robots', () => {
     const allRules = Array.isArray(rules) ? rules : [rules];
     const claudeRules = allRules.find((rule) => toList(rule.userAgent).includes('claude-searchbot'));
     expect(claudeRules).toBeDefined();
-    if (!claudeRules) throw new Error('Missing Claude search robots group');
+    if (!claudeRules) {
+      throw new Error('Missing Claude search robots group');
+    }
 
     for (const path of [
       '/b/my-board/40/view/a-climb',

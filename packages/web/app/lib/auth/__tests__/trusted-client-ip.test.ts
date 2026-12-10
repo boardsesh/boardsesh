@@ -138,7 +138,9 @@ describe('cloudflareVouchedVisitorAddress', () => {
     ['empty', ''],
     ['shorter than 32 bytes', 'short-origin-proof-secret'],
   ])('never trusts anything while the proof secret is %s', (_case, secret) => {
-    if (secret !== undefined) configureProof(secret);
+    if (secret !== undefined) {
+      configureProof(secret);
+    }
     const presented = secret ? proof(secret) : proof();
     expect(cloudflareVouchedVisitorAddress(edgeVisitor(presented))).toBeNull();
   });
@@ -210,7 +212,9 @@ describe('with the origin proof secret unset or unusable, every helper behaves e
         ['without a proof header', {}],
         ['with a proof header', proof(secret?.trim() || PROOF_SECRET)],
       ])('%s', (_proofCase, proofHeaders) => {
-        if (secret !== undefined) configureProof(secret);
+        if (secret !== undefined) {
+          configureProof(secret);
+        }
         const request = () => requestWith({ ...headers, ...proofHeaders });
         expect(trustedClientRateLimitKey(request())).toBe(trustedKey);
         expect(cloudflareVisitorRateLimitKey(request())).toBe(visitorKey);
@@ -326,7 +330,9 @@ describe('with the origin proof secret set (#7766)', () => {
     it('logs a Cloudflare last hop without the proof, at most once a minute', () => {
       configureProof();
       const warn = warnings();
-      for (let call = 0; call < 5; call += 1) trustedClientRateLimitKey(forgedViaWorker());
+      for (let call = 0; call < 5; call += 1) {
+        trustedClientRateLimitKey(forgedViaWorker());
+      }
       // Earlier tests' unproven calls may be in the first count; the second count is exact.
       expect(eventsIn(warn)).toEqual([
         {

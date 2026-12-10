@@ -13,7 +13,9 @@ const getServerSnapshot = () => false;
 /** Keep the shared homepage HTML independent of a visitor's rollout assignment. */
 export function QuantumCompatibilityChip() {
   const visible = useSyncExternalStore(subscribePosthogFeatureFlags, getSnapshot, getServerSnapshot);
-  if (!visible) return null;
+  if (!visible) {
+    return null;
+  }
   return (
     <WebsiteJourneyChip
       href="/boards#quantum"

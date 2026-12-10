@@ -108,8 +108,9 @@ describe('withoutSessionSetCookies', () => {
       `__Secure-boardsesh.viewer=${marker}; Path=/; Max-Age=34560000; SameSite=Lax; Secure`,
       'boardsesh.viewer=; Path=/; Max-Age=0; SameSite=Lax',
       'next-auth.callback-url=x; Path=/',
-    ])
+    ]) {
       response.headers.append('Set-Cookie', header);
+    }
     expect(withoutSessionSetCookies(response).headers.getSetCookie()).toEqual([
       'next-auth.csrf-token=csrf; Path=/',
       'next-auth.callback-url=x; Path=/',

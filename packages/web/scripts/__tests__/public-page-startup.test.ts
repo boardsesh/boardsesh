@@ -124,8 +124,9 @@ describe('public startup measurement protocol', () => {
     expect(schedule).toHaveLength(20);
     expect(STARTUP_PROFILE.observationMs).toBe(15_000);
     for (const batch of [1, 2]) {
-      for (const revision of ['baseline', 'candidate'])
+      for (const revision of ['baseline', 'candidate']) {
         expect(schedule.filter((entry) => entry.batch === batch && entry.revision === revision)).toHaveLength(5);
+      }
     }
     expect(schedule.slice(0, 4).map((entry) => entry.revision)).toEqual([
       'baseline',

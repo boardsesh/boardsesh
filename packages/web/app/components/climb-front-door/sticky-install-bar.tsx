@@ -60,8 +60,12 @@ export function __resetStickyInstallBarForTests(): void {
 function stickyBarStoreForThisBrowser(): HeroInstallStore | null {
   const { userAgent, maxTouchPoints } = navigator;
   const browser = classifyMarketingBrowser(userAgent, maxTouchPoints);
-  if (browser.desktop) return null;
-  if (browser.platform === 'android') return 'android';
+  if (browser.desktop) {
+    return null;
+  }
+  if (browser.platform === 'android') {
+    return 'android';
+  }
   return smartAppBannerShows(userAgent, maxTouchPoints) ? null : 'ios';
 }
 
@@ -167,7 +171,9 @@ export default function StickyInstallBar({ labels, markUrl, qrLanding }: StickyI
   }, [platform]);
 
   useEffect(() => {
-    if (!store || dismissed || typeof IntersectionObserver === 'undefined') return;
+    if (!store || dismissed || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
 
     const buttonPositions = new Map<Element, { visible: boolean; above: boolean }>();
     const settle = () => {
@@ -186,7 +192,9 @@ export default function StickyInstallBar({ labels, markUrl, qrLanding }: StickyI
     });
     const hideSelector = `[${STICKY_INSTALL_HIDE_ATTRIBUTE}]`;
     const markersIn = (node: Node): Element[] => {
-      if (!(node instanceof Element)) return [];
+      if (!(node instanceof Element)) {
+        return [];
+      }
       return [...(node.matches(hideSelector) ? [node] : []), ...node.querySelectorAll(hideSelector)];
     };
     for (const button of document.querySelectorAll(hideSelector)) {
@@ -200,7 +208,9 @@ export default function StickyInstallBar({ labels, markUrl, qrLanding }: StickyI
       let forgot = false;
       for (const mutation of mutations) {
         for (const added of mutation.addedNodes) {
-          for (const marker of markersIn(added)) buttonObserver.observe(marker);
+          for (const marker of markersIn(added)) {
+            buttonObserver.observe(marker);
+          }
         }
         for (const removed of mutation.removedNodes) {
           for (const marker of markersIn(removed)) {
@@ -209,7 +219,9 @@ export default function StickyInstallBar({ labels, markUrl, qrLanding }: StickyI
           }
         }
       }
-      if (forgot) settle();
+      if (forgot) {
+        settle();
+      }
     });
     const watchedRoot = endMarkerRef.current?.closest('main') ?? document.body;
     markerWatcher.observe(watchedRoot, { childList: true, subtree: true });
@@ -218,11 +230,15 @@ export default function StickyInstallBar({ labels, markUrl, qrLanding }: StickyI
     const barHeight = barRef.current?.offsetHeight ?? 0;
     const endObserver = new IntersectionObserver(
       ([entry]) => {
-        if (entry) setReachedEnd(entry.isIntersecting || entry.boundingClientRect.top <= 0);
+        if (entry) {
+          setReachedEnd(entry.isIntersecting || entry.boundingClientRect.top <= 0);
+        }
       },
       { rootMargin: `0px 0px -${barHeight}px 0px` },
     );
-    if (endMarkerRef.current) endObserver.observe(endMarkerRef.current);
+    if (endMarkerRef.current) {
+      endObserver.observe(endMarkerRef.current);
+    }
 
     return () => {
       buttonObserver.disconnect();

@@ -5,7 +5,9 @@ export function formatCount(count: number): string {
     const fixed = millions.toFixed(1);
     return `${fixed.endsWith('.0') ? fixed.slice(0, -2) : fixed}m`;
   }
-  if (count < 1000) return `${count}`;
+  if (count < 1000) {
+    return `${count}`;
+  }
   const thousands = count / 1000;
   if (thousands < 10) {
     const fixed = thousands.toFixed(1);
@@ -28,6 +30,8 @@ export function formatSends(count: number, t: TranslateSends): string {
 /** Round quality_average to 1 decimal place */
 export function formatQuality(quality: string): string {
   const n = parseFloat(quality);
-  if (Number.isNaN(n)) return quality;
+  if (Number.isNaN(n)) {
+    return quality;
+  }
   return n.toFixed(1);
 }

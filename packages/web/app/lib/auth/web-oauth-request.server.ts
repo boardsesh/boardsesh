@@ -49,7 +49,9 @@ const OAUTH_STARTS_PER_CLIENT = 20;
 
 function boundedFlowCookies(base: NextAuthOptions, scope: string): NextAuthOptions['cookies'] {
   const cookies = scopedWebOAuthCookies(base, scope);
-  if (!cookies?.callbackUrl) return reject();
+  if (!cookies?.callbackUrl) {
+    return reject();
+  }
   cookies.callbackUrl = {
     ...cookies.callbackUrl,
     options: { ...cookies.callbackUrl.options, maxAge: 15 * 60 },
@@ -75,9 +77,13 @@ function clearObservedFlowCookies(
   const configurations = [...flowCookieKeys.map((key) => base.cookies?.[key]), nonce && hostOnlyNonceCookie(nonce)];
   const cleared = new Set<string>();
   for (const configured of configurations) {
-    if (!configured) continue;
+    if (!configured) {
+      continue;
+    }
     const name = `${configured.name}.${scope}`;
-    if (!observed.has(name) || cleared.has(name)) continue;
+    if (!observed.has(name) || cleared.has(name)) {
+      continue;
+    }
     cleared.add(name);
     response.headers.append(
       'Set-Cookie',
@@ -107,26 +113,42 @@ export function readWebOAuthActorCookie(request: NextRequest): string | null {
     const part = rawPart.trim();
     const separator = part.indexOf('=');
     const name = separator < 0 ? part : part.slice(0, separator).trim();
-    if (!names.some((reserved) => name.startsWith(reserved))) continue;
-    if (separator < 0) return reject();
+    if (!names.some((reserved) => name.startsWith(reserved))) {
+      continue;
+    }
+    if (separator < 0) {
+      return reject();
+    }
     entries.push({ name, content: part.slice(separator + 1).trim() });
   }
-  if (entries.length === 0) return null;
-  if (new Set(entries.map((entry) => entry.name)).size !== entries.length) return reject();
+  if (entries.length === 0) {
+    return null;
+  }
+  if (new Set(entries.map((entry) => entry.name)).size !== entries.length) {
+    return reject();
+  }
   const families = names.filter((name) => entries.some((entry) => entry.name.startsWith(name)));
-  if (families.length !== 1 || entries.some((entry) => !entry.content)) return reject();
+  if (families.length !== 1 || entries.some((entry) => !entry.content)) {
+    return reject();
+  }
   const base = families[0];
   if (entries.some((entry) => entry.name === base)) {
-    if (entries.length !== 1) return reject();
+    if (entries.length !== 1) {
+      return reject();
+    }
   } else {
     entries.sort(
       (first, second) => Number(first.name.slice(base.length + 1)) - Number(second.name.slice(base.length + 1)),
     );
-    if (entries.some((entry, index) => entry.name !== `${base}.${index}`)) return reject();
+    if (entries.some((entry, index) => entry.name !== `${base}.${index}`)) {
+      return reject();
+    }
   }
   try {
     const result = decodeURIComponent(entries.map((entry) => entry.content).join(''));
-    if (!result || new TextEncoder().encode(result).byteLength > AUTH_COMMAND_REQUEST_BYTES) return reject();
+    if (!result || new TextEncoder().encode(result).byteLength > AUTH_COMMAND_REQUEST_BYTES) {
+      return reject();
+    }
     return result;
   } catch {
     return reject();
@@ -134,7 +156,9 @@ export function readWebOAuthActorCookie(request: NextRequest): string | null {
 }
 
 async function boundedText(body: ReadableStream<Uint8Array> | null): Promise<string> {
-  if (!body) return '';
+  if (!body) {
+    return '';
+  }
   const reader = body.getReader();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_resolve, fail) => {
@@ -145,30 +169,44 @@ async function boundedText(body: ReadableStream<Uint8Array> | null): Promise<str
   try {
     while (true) {
       const chunk = await Promise.race([reader.read(), deadline]);
-      if (chunk.done) break;
+      if (chunk.done) {
+        break;
+      }
       bytes += chunk.value.byteLength;
-      if (bytes > AUTH_COMMAND_REQUEST_BYTES) return reject();
+      if (bytes > AUTH_COMMAND_REQUEST_BYTES) {
+        return reject();
+      }
       chunks.push(chunk.value);
     }
     return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
     void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
 
 async function requestFields(request: NextRequest): Promise<URLSearchParams> {
-  if (request.method === 'GET') return new URLSearchParams(request.nextUrl.search);
+  if (request.method === 'GET') {
+    return new URLSearchParams(request.nextUrl.search);
+  }
   const body = await boundedText(request.clone().body);
   const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
-  if (type === 'application/x-www-form-urlencoded') return new URLSearchParams(body);
+  if (type === 'application/x-www-form-urlencoded') {
+    return new URLSearchParams(body);
+  }
   if (type === 'application/json') {
     const parsed: unknown = JSON.parse(body);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return reject();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return reject();
+    }
     const fields = new URLSearchParams();
     for (const [name, content] of Object.entries(parsed)) {
-      if (typeof content === 'string' || typeof content === 'boolean') fields.append(name, String(content));
+      if (typeof content === 'string' || typeof content === 'boolean') {
+        fields.append(name, String(content));
+      }
     }
     return fields;
   }
@@ -176,12 +214,16 @@ async function requestFields(request: NextRequest): Promise<URLSearchParams> {
 }
 function singleState(fields: URLSearchParams): string {
   const states = fields.getAll('state');
-  if (states.length !== 1 || !states[0] || states[0].length > 1024) return reject();
+  if (states.length !== 1 || !states[0] || states[0].length > 1024) {
+    return reject();
+  }
   return states[0];
 }
 async function initiationState(response: Response): Promise<string | null> {
   const destination = await initiationDestination(response);
-  if (!destination) return null;
+  if (!destination) {
+    return null;
+  }
   const states = new URL(destination).searchParams.getAll('state');
   return states.length === 1 && states[0] ? states[0] : null;
 }
@@ -191,7 +233,9 @@ async function initiationDestination(response: Response): Promise<string | null>
     const parsed: unknown = JSON.parse(await boundedText(response.clone().body));
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       const candidate = (parsed as Record<string, unknown>).url;
-      if (typeof candidate === 'string') destination = candidate;
+      if (typeof candidate === 'string') {
+        destination = candidate;
+      }
     }
   }
   return destination ?? null;
@@ -206,11 +250,15 @@ function unavailableResponse(
   // Falls back only where nothing names the site, which the production boot guard refuses.
   const destination = new URL('/auth/error', resolvePublicAuthOrigin() ?? request.url);
   destination.searchParams.set('error', AUTH_BACKEND_UNAVAILABLE);
-  if (json) return privacy(Response.json({ url: destination.href }, { status: 503 }));
+  if (json) {
+    return privacy(Response.json({ url: destination.href }, { status: 503 }));
+  }
   let response = privacy(new Response(null, { status: 303, headers: { Location: destination.href } }));
   if (state && (provider === 'apple' || provider === 'google')) {
     const descriptor = readExpoReturnForState(request, state, provider);
-    if (descriptor) response = redirectExpoOAuthResponse(response, request, state, descriptor.returnUrl);
+    if (descriptor) {
+      response = redirectExpoOAuthResponse(response, request, state, descriptor.returnUrl);
+    }
   }
   return response;
 }
@@ -234,7 +282,9 @@ export async function withWebOAuthIdentity(
 ): Promise<Response> {
   const [action, rawProvider] = (await context.params).nextauth;
   const configured = base.providers.find((candidate) => (candidate.options?.id ?? candidate.id) === rawProvider);
-  if ((action !== 'signin' && action !== 'callback') || configured?.type !== 'oauth') return invoke(request, base);
+  if ((action !== 'signin' && action !== 'callback') || configured?.type !== 'oauth') {
+    return invoke(request, base);
+  }
   const provider = providers.has(rawProvider) ? (rawProvider as WebOAuthProvider) : undefined;
   let mode: ReturnType<typeof webOAuthMode>;
   try {
@@ -244,13 +294,21 @@ export async function withWebOAuthIdentity(
   }
   if (mode === 'legacy') {
     // A provider sign-in under `better-auth` issues a session only through the backend.
-    if (browserSession) return unavailableResponse(request, false, provider ?? 'google');
-    if (webCredentialProofMode(process.env) !== 'off') return unavailableResponse(request, false, provider ?? 'google');
+    if (browserSession) {
+      return unavailableResponse(request, false, provider ?? 'google');
+    }
+    if (webCredentialProofMode(process.env) !== 'off') {
+      return unavailableResponse(request, false, provider ?? 'google');
+    }
     // Only a callback can link an account; a sign-in start never reaches the adapter.
     return invoke(request, action === 'callback' ? await withSessionLinkGuard(base, request) : base);
   }
-  if (!provider) return unavailableResponse(request, false, 'google');
-  if (action === 'signin' && request.method !== 'POST') return invoke(request, base);
+  if (!provider) {
+    return unavailableResponse(request, false, 'google');
+  }
+  if (action === 'signin' && request.method !== 'POST') {
+    return invoke(request, base);
+  }
 
   let json = false;
   let state: string | undefined;
@@ -271,7 +329,9 @@ export async function withWebOAuthIdentity(
       const fields = await requestFields(request);
       json = fields.get('json') === 'true';
       const clientKey = trustedClientRateLimitKey(request);
-      if (checkRateLimit(`web-oauth-signin:${clientKey}`, OAUTH_STARTS_PER_CLIENT, 60_000).limited) return reject();
+      if (checkRateLimit(`web-oauth-signin:${clientKey}`, OAUTH_STARTS_PER_CLIENT, 60_000).limited) {
+        return reject();
+      }
       const retiredScopes = await findWebOAuthFlowsToRetire(request, base);
       const scope = createWebOAuthCookieScope();
       const options: NextAuthOptions = forSession({
@@ -284,26 +344,36 @@ export async function withWebOAuthIdentity(
       state = (await initiationState(response)) ?? undefined;
       // CSRF rejection/provider cancellation is the public handler's response;
       // only its actual successful state generation can create durable intent.
-      if (!state) return response;
+      if (!state) {
+        return response;
+      }
       let flow = webOAuthFlowHash(provider, state);
       if (browserSession && provider === 'google') {
         // The nonce NextAuth sent Google (and sealed in this flow's cookie) is the flow.
         const destination = await initiationDestination(response);
         const nonce = destination ? nonceOfAuthorizationUrl(destination) : undefined;
-        if (!nonce) return reject();
+        if (!nonce) {
+          return reject();
+        }
         flow = googleSessionFlow(nonce);
       }
       const reply = await createWebOAuthCommandClient().intent({ provider, flow, actorCookie });
-      if (reply.outcome !== 'recorded') return reject();
+      if (reply.outcome !== 'recorded') {
+        return reject();
+      }
       // Only a flow that really started displaces an older one, so a refused or
       // CSRF-rejected POST above has cleared nothing.
-      for (const retiredScope of retiredScopes) clearObservedFlowCookies(response, request, base, retiredScope);
+      for (const retiredScope of retiredScopes) {
+        clearObservedFlowCookies(response, request, base, retiredScope);
+      }
       return response;
     }
 
     let scope: string;
     if (provider === 'apple' && request.method === 'GET' && request.nextUrl.searchParams.has(CONTINUATION_PARAM)) {
-      if ([...request.nextUrl.searchParams.keys()].some((name) => name !== CONTINUATION_PARAM)) return reject();
+      if ([...request.nextUrl.searchParams.keys()].some((name) => name !== CONTINUATION_PARAM)) {
+        return reject();
+      }
       const resumed = await resumeAppleOAuthCallback(
         request,
         base,
@@ -319,10 +389,14 @@ export async function withWebOAuthIdentity(
           ? await readAppleOAuthCallbackState(request)
           : singleState(await requestFields(request));
       scope = await findWebOAuthCallbackScope(request, base, provider, state);
-      if (provider === 'apple' && request.method === 'POST') return holdAppleOAuthCallback(request, base, scope, state);
+      if (provider === 'apple' && request.method === 'POST') {
+        return holdAppleOAuthCallback(request, base, scope, state);
+      }
     }
     verifiedScope = scope;
-    if (current.headers.get('cookie') !== originalCookieHeader) return reject();
+    if (current.headers.get('cookie') !== originalCookieHeader) {
+      return reject();
+    }
     const callbackOptions = forSession({ ...base, cookies: boundedFlowCookies(base, scope) });
     let flow = webOAuthFlowHash(provider, state);
     let webSession: WebOAuthRequestBinding['webSession'];
@@ -331,7 +405,9 @@ export async function withWebOAuthIdentity(
       let googleNonce: string | undefined;
       if (provider === 'google') {
         googleNonce = await readGoogleSignInNonce(current, callbackOptions);
-        if (!googleNonce) return reject();
+        if (!googleNonce) {
+          return reject();
+        }
         flow = googleSessionFlow(googleNonce);
       }
       webSession = { ...(presented ? { presented } : {}), ...(googleNonce ? { googleNonce } : {}) };

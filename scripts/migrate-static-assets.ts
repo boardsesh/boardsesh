@@ -6,7 +6,9 @@ import { createRequestStartLimiter } from './lib/static-asset-upload';
 
 function requiredEnvironment(name: string): string {
   const configured = process.env[name]?.trim();
-  if (!configured) throw new Error(`Missing required environment variable: ${name}`);
+  if (!configured) {
+    throw new Error(`Missing required environment variable: ${name}`);
+  }
   return configured;
 }
 
@@ -17,15 +19,21 @@ export function boundedAssetBody(body: Readable, key: string, timeoutMillisecond
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       const remainingMilliseconds = deadlineAt - Date.now();
-      if (remainingMilliseconds <= 0) throw new Error(`Asset body read timed out: ${key}`);
+      if (remainingMilliseconds <= 0) {
+        throw new Error(`Asset body read timed out: ${key}`);
+      }
       const deadline = new Promise<never>((_resolve, reject) => {
         timeout = setTimeout(() => reject(new Error(`Asset body read timed out: ${key}`)), remainingMilliseconds);
       });
       const iterator = body[Symbol.asyncIterator]() as AsyncIterator<Uint8Array>;
       while (!body.destroyed) {
         const chunk = await Promise.race([iterator.next(), deadline]);
-        if (chunk.done) return;
-        if (!(chunk.value instanceof Uint8Array)) throw new Error(`Asset body is not binary: ${key}`);
+        if (chunk.done) {
+          return;
+        }
+        if (!(chunk.value instanceof Uint8Array)) {
+          throw new Error(`Asset body is not binary: ${key}`);
+        }
         yield chunk.value;
       }
     } finally {
@@ -51,7 +59,9 @@ export function createAssetStore(client: S3Client, bucket: string): AssetStore {
       );
       return {
         keys: (response.Contents ?? []).map((object) => {
-          if (!object.Key) throw new Error('Asset listing contains an object without a key');
+          if (!object.Key) {
+            throw new Error('Asset listing contains an object without a key');
+          }
           return object.Key;
         }),
         truncated: response.IsTruncated === true,
@@ -63,9 +73,13 @@ export function createAssetStore(client: S3Client, bucket: string): AssetStore {
       const startedAt = Date.now();
       try {
         const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }), requestOptions());
-        if (!response.Body || response.ContentLength === undefined) throw new Error(`Incomplete asset GET: ${key}`);
+        if (!response.Body || response.ContentLength === undefined) {
+          throw new Error(`Incomplete asset GET: ${key}`);
+        }
         const body = response.Body;
-        if (!(body instanceof Readable)) throw new Error(`Asset GET is not a readable stream: ${key}`);
+        if (!(body instanceof Readable)) {
+          throw new Error(`Asset GET is not a readable stream: ${key}`);
+        }
         return {
           bytes: response.ContentLength,
           body: boundedAssetBody(body, key, 60_000 - (Date.now() - startedAt)),
@@ -83,8 +97,9 @@ export function createAssetStore(client: S3Client, bucket: string): AssetStore {
           error !== null &&
           '$metadata' in error &&
           (error.$metadata as { httpStatusCode?: number } | undefined)?.httpStatusCode === 404
-        )
+        ) {
           return undefined;
+        }
         throw error;
       }
     },
@@ -118,8 +133,9 @@ export async function main(arguments_: readonly string[] = process.argv.slice(2)
   const r2Endpoint = requiredEnvironment('STATIC_ASSETS_R2_AWS_ENDPOINT_URL');
   assertMigrationEndpoints(legacyEndpoint, r2Endpoint);
   const legacyBucket = requiredEnvironment('STATIC_ASSETS_LEGACY_S3_BUCKET_NAME');
-  if (legacyBucket !== 'boardsesh-static-assets')
+  if (legacyBucket !== 'boardsesh-static-assets') {
     throw new Error('Historical migration requires boardsesh-static-assets source bucket');
+  }
   const legacyClient = new S3Client({
     endpoint: legacyEndpoint,
     region: requiredEnvironment('STATIC_ASSETS_LEGACY_AWS_REGION'),
@@ -161,8 +177,9 @@ export function assertMigrationEndpoints(legacyEndpoint: string, r2Endpoint: str
     destination.search ||
     destination.hash ||
     destination.pathname !== '/'
-  )
+  ) {
     throw new Error('Destination must be an R2 HTTPS account endpoint');
+  }
   if (
     source.protocol !== 'https:' ||
     !['t3.storage.dev', 'fly.storage.tigris.dev'].includes(source.hostname) ||

@@ -18,7 +18,9 @@ const listeners = new Set<Listener>();
 const pending = new Map<string, string>();
 const pendingFocus = new Map<string, HTMLElement>();
 function requestGymReport(gymUuid: string, key: string, trigger?: HTMLElement) {
-  if (trigger) pendingFocus.set(gymUuid, trigger);
+  if (trigger) {
+    pendingFocus.set(gymUuid, trigger);
+  }
   pending.set(gymUuid, key);
   listeners.forEach((listener) => listener(gymUuid, key, trigger));
 }
@@ -35,23 +37,33 @@ export function GymReportProblemHost(props: ReportProps) {
   useEffect(() => {
     mounted.current = true;
     const activate = (gymUuid: string, key: string, trigger?: HTMLElement) => {
-      if (gymUuid !== props.gym.uuid || importing.current) return;
-      if (trigger) triggerRef.current = trigger;
+      if (gymUuid !== props.gym.uuid || importing.current) {
+        return;
+      }
+      if (trigger) {
+        triggerRef.current = trigger;
+      }
       setActiveKey(key);
       setSequence((previous) => previous + 1);
       pending.delete(gymUuid);
-      if (importing.current) return;
+      if (importing.current) {
+        return;
+      }
       importing.current = true;
       setFailed(false);
       void loadGymReportRuntime()
         .then(({ default: Component }) => {
           if (mounted.current) {
-            if (triggerRef.current?.isConnected) triggerRef.current.focus();
+            if (triggerRef.current?.isConnected) {
+              triggerRef.current.focus();
+            }
             setRuntime(() => Component);
           }
         })
         .catch(() => {
-          if (mounted.current) setFailed(true);
+          if (mounted.current) {
+            setFailed(true);
+          }
         })
         .finally(() => {
           importing.current = false;
@@ -59,7 +71,9 @@ export function GymReportProblemHost(props: ReportProps) {
     };
     listeners.add(activate);
     const intent = pending.get(props.gym.uuid) ?? readReportReturnKey(window.location.search);
-    if (intent) activate(props.gym.uuid, intent, pendingFocus.get(props.gym.uuid));
+    if (intent) {
+      activate(props.gym.uuid, intent, pendingFocus.get(props.gym.uuid));
+    }
     return () => {
       mounted.current = false;
       listeners.delete(activate);
@@ -75,7 +89,9 @@ export function GymReportProblemHost(props: ReportProps) {
           {...props}
           initialKey={activeKey}
           restoreTrigger={() => {
-            if (triggerRef.current?.isConnected) triggerRef.current.focus();
+            if (triggerRef.current?.isConnected) {
+              triggerRef.current.focus();
+            }
           }}
         />
       )}

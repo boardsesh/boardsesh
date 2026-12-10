@@ -157,8 +157,12 @@ describe('getImageUrl', () => {
     const lightWebpPaths = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
         const entryPath = path.join(dir, entry.name);
-        if (entry.isDirectory()) return lightWebpPaths(entryPath);
-        if (!entry.name.endsWith('.webp') || entry.name.endsWith('.dark.webp')) return [];
+        if (entry.isDirectory()) {
+          return lightWebpPaths(entryPath);
+        }
+        if (!entry.name.endsWith('.webp') || entry.name.endsWith('.dark.webp')) {
+          return [];
+        }
         return [entryPath];
       });
 

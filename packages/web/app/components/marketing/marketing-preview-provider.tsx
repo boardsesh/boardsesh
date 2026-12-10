@@ -41,15 +41,23 @@ export function MarketingPreviewProvider({
     let mounted = true;
     // A blocked IndexedDB open must not leave public screenshots empty.
     const preferenceDeadline = setTimeout(() => {
-      if (mounted) setIsPlatformResolved(true);
+      if (mounted) {
+        setIsPlatformResolved(true);
+      }
     }, 100);
     const detectedBrowser = classifyMarketingBrowser(navigator.userAgent, navigator.maxTouchPoints);
     setBrowser(detectedBrowser);
-    if (!hasSelection.current) setPlatform(detectedBrowser.platform);
+    if (!hasSelection.current) {
+      setPlatform(detectedBrowser.platform);
+    }
     void getPreference('marketingPreviewPlatform').then((savedPlatform) => {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       clearTimeout(preferenceDeadline);
-      if (!hasSelection.current && (savedPlatform === 'ios' || savedPlatform === 'android')) setPlatform(savedPlatform);
+      if (!hasSelection.current && (savedPlatform === 'ios' || savedPlatform === 'android')) {
+        setPlatform(savedPlatform);
+      }
       setIsPlatformResolved(true);
     });
     return () => {

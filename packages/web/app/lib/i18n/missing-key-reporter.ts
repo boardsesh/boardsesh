@@ -17,10 +17,14 @@ export function reportMissingI18nKey(args: {
   // environments so dev/preview/test runs don't pay the dedupe + payload cost
   // and so a future SDK misconfiguration can't accidentally ship missing-key
   // events from local builds.
-  if (process.env.NODE_ENV !== 'production') return;
+  if (process.env.NODE_ENV !== 'production') {
+    return;
+  }
 
   const dedupeKey = `${args.lngs.join(',')}|${args.ns}|${args.key}`;
-  if (reported.has(dedupeKey)) return;
+  if (reported.has(dedupeKey)) {
+    return;
+  }
   reported.add(dedupeKey);
 
   Sentry.captureMessage(`Missing i18n key: ${args.ns}:${args.key}`, {

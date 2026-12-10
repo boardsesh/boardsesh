@@ -54,7 +54,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -259,8 +261,9 @@ describe('a browser signed in before the switch', () => {
   it('stops bridging one client over its limit and answers as the legacy path', async () => {
     const { climber, credential } = await legacyLogin();
     const clientAddress = randomClientAddress();
-    for (let count = 0; count < BRIDGES_PER_CLIENT; count += 1)
+    for (let count = 0; count < BRIDGES_PER_CLIENT; count += 1) {
       expect(bridgedCookieOf(await bridgingRead(`${LEGACY}=${credential}`, clientAddress))).toBeDefined();
+    }
     const limited = await readSession(`${LEGACY}=${credential}`, 'GET', '', { clientAddress });
     expect(await limited.json()).toMatchObject({ user: { id: climber.id } });
     expect(sessionCookieNamesIn(limited)).toEqual([]);

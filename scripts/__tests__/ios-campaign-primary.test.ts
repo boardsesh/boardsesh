@@ -25,7 +25,9 @@ vi.mock('../lib/screenshot-backend', async (importOriginal) => ({
 }));
 const directories: string[] = [];
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 const board = {
   name: "Marco's Board",
@@ -138,10 +140,11 @@ describe('regular primary capture identity', () => {
   });
   it('fails legacy iPad capture before building, retaining campaign, CPP and phone paths', () => {
     const ipads = resolveIosScreenshotDevices(parseArgs(['--devices', 'ipads']).devices);
-    for (const fixtures of ['off', 'replay'] as const)
+    for (const fixtures of ['off', 'replay'] as const) {
       expect(() =>
         assertIosRegularIpadCaptureFlow(parseArgs(['--flow', 'app-store', '--fixtures', fixtures]), ipads),
       ).toThrow(/app-store-campaign --fixtures replay/);
+    }
     expect(() => assertIosRegularIpadCaptureFlow(parseArgs(['--flow', 'app-store-campaign']), ipads)).not.toThrow();
     expect(() => assertIosRegularIpadCaptureFlow(parseArgs(['--cpp', 'kilter']), ipads)).not.toThrow();
     expect(() =>

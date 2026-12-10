@@ -56,11 +56,15 @@ function isUnder(pathname: string, prefixes: readonly string[]): boolean {
  *    reset token) must not be written into HTML the next visitor is handed.
  */
 export function smartAppBannerContent(pathname: string | null, locale: Locale): string | null {
-  if (pathname && isUnder(pathname, NO_BANNER_PATH_PREFIXES)) return null;
+  if (pathname && isUnder(pathname, NO_BANNER_PATH_PREFIXES)) {
+    return null;
+  }
 
   const campaign = new URLSearchParams();
   const providerId = appStoreProviderId();
-  if (providerId) campaign.set('pt', providerId);
+  if (providerId) {
+    campaign.set('pt', providerId);
+  }
   campaign.set('ct', appStoreCampaignToken({ placement: 'site-banner' }));
 
   const parts = [`app-id=${IOS_APP_STORE_ID}`, `affiliate-data=${campaign.toString()}`];
@@ -93,7 +97,9 @@ const NOT_SAFARI_TOKENS =
  */
 export function smartAppBannerShows(userAgent: string, maxTouchPoints = 0): boolean {
   const appleMobile = /iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1);
-  if (!appleMobile) return false;
+  if (!appleMobile) {
+    return false;
+  }
   const safari = /Version\/\d/.test(userAgent) && /Safari\//.test(userAgent);
   return safari && !NOT_SAFARI_TOKENS.test(userAgent);
 }

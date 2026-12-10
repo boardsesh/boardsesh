@@ -19,7 +19,9 @@ vi.mock('@/app/lib/db/db', () => ({
         where: () => ({
           limit: async () => {
             summaries.reads += 1;
-            if (summaries.shouldThrow) throw new Error('summary read failed');
+            if (summaries.shouldThrow) {
+              throw new Error('summary read failed');
+            }
             return summaries.stored ? [summaries.stored] : [];
           },
         }),
@@ -64,8 +66,12 @@ const reads = vi.hoisted(() => ({
 vi.mock('@boardsesh/db/queries', () => ({
   withSerialPlan: async () => {
     reads.count += 1;
-    if (reads.gate) await reads.gate;
-    if (reads.shouldThrow) throw new Error('setters scan failed');
+    if (reads.gate) {
+      await reads.gate;
+    }
+    if (reads.shouldThrow) {
+      throw new Error('setters scan failed');
+    }
     return reads.usernames.map((username) => ({
       setter_username: username,
       last_modified: '2026-05-04T11:22:33.000Z',

@@ -159,14 +159,18 @@ function stripYamlComment(line) {
   for (let index = 0; index < line.length; index += 1) {
     const character = line[index];
     if (openQuote !== null) {
-      if (character === openQuote) openQuote = null;
+      if (character === openQuote) {
+        openQuote = null;
+      }
       continue;
     }
     if (character === '"' || character === "'") {
       openQuote = character;
       continue;
     }
-    if (character === '#' && (index === 0 || /\s/.test(line[index - 1]))) return line.slice(0, index);
+    if (character === '#' && (index === 0 || /\s/.test(line[index - 1]))) {
+      return line.slice(0, index);
+    }
   }
   return line;
 }
@@ -188,7 +192,9 @@ function unquoteYamlScalar(rawValue, context) {
   }
   const isSingleQuoted = value.length >= 2 && value.startsWith("'") && value.endsWith("'");
   const isDoubleQuoted = value.length >= 2 && value.startsWith('"') && value.endsWith('"');
-  if (isSingleQuoted || isDoubleQuoted) return value.slice(1, -1);
+  if (isSingleQuoted || isDoubleQuoted) {
+    return value.slice(1, -1);
+  }
   if (value.includes("'") || value.includes('"')) {
     throw new Error(`${context}: cannot read partially quoted scalar ${JSON.stringify(value)}`);
   }
@@ -202,18 +208,26 @@ function readYamlTopLevelBlockLines(yamlText, topLevelKey, filePath) {
 
   for (const rawLine of yamlText.split('\n')) {
     const line = stripYamlComment(rawLine).replace(/\s+$/, '');
-    if (line === '') continue;
-    if (/^\s/.test(line)) {
-      if (insideBlock) blockLines.push(line);
+    if (line === '') {
       continue;
     }
-    if (insideBlock) break;
+    if (/^\s/.test(line)) {
+      if (insideBlock) {
+        blockLines.push(line);
+      }
+      continue;
+    }
+    if (insideBlock) {
+      break;
+    }
 
     const topLevelMatch = line.match(/^([^:\s][^:]*):(.*)$/);
     if (!topLevelMatch) {
       throw new Error(`${filePath}: cannot read top-level line ${JSON.stringify(rawLine)} as "key:"`);
     }
-    if (topLevelMatch[1] !== topLevelKey) continue;
+    if (topLevelMatch[1] !== topLevelKey) {
+      continue;
+    }
     if (topLevelMatch[2].trim() !== '') {
       throw new Error(
         `${filePath}: "${topLevelKey}" must use block style; got the inline value ` +
@@ -229,7 +243,9 @@ function readYamlTopLevelBlockLines(yamlText, topLevelKey, filePath) {
 
 function readYamlBlockSequence(yamlText, topLevelKey, filePath) {
   const blockLines = readYamlTopLevelBlockLines(yamlText, topLevelKey, filePath);
-  if (blockLines === null) return null;
+  if (blockLines === null) {
+    return null;
+  }
 
   let itemIndent = null;
   return blockLines.map((line) => {
@@ -237,8 +253,9 @@ function readYamlBlockSequence(yamlText, topLevelKey, filePath) {
     if (!itemMatch) {
       throw new Error(`${filePath}: "${topLevelKey}" must be a block sequence of scalars; got ${JSON.stringify(line)}`);
     }
-    if (itemIndent === null) itemIndent = itemMatch[1].length;
-    else if (itemMatch[1].length !== itemIndent) {
+    if (itemIndent === null) {
+      itemIndent = itemMatch[1].length;
+    } else if (itemMatch[1].length !== itemIndent) {
       throw new Error(
         `${filePath}: "${topLevelKey}" mixes indentation at ${JSON.stringify(line)}; nesting is not supported`,
       );
@@ -249,7 +266,9 @@ function readYamlBlockSequence(yamlText, topLevelKey, filePath) {
 
 function readYamlBlockMapping(yamlText, topLevelKey, filePath) {
   const blockLines = readYamlTopLevelBlockLines(yamlText, topLevelKey, filePath);
-  if (blockLines === null) return null;
+  if (blockLines === null) {
+    return null;
+  }
 
   const mapping = {};
   let entryIndent = null;
@@ -260,8 +279,9 @@ function readYamlBlockMapping(yamlText, topLevelKey, filePath) {
         `${filePath}: "${topLevelKey}" must be a block mapping of scalar to scalar; got ${JSON.stringify(line)}`,
       );
     }
-    if (entryIndent === null) entryIndent = entryMatch[1].length;
-    else if (entryMatch[1].length !== entryIndent) {
+    if (entryIndent === null) {
+      entryIndent = entryMatch[1].length;
+    } else if (entryMatch[1].length !== entryIndent) {
       throw new Error(
         `${filePath}: "${topLevelKey}" mixes indentation at ${JSON.stringify(line)}; nesting is not supported`,
       );
@@ -326,7 +346,9 @@ function expandWorkspacePattern(repoRoot, workspacePattern) {
   const normalizedRoot = workspaceRoot.endsWith('/') ? workspaceRoot.slice(0, -1) : workspaceRoot;
   const normalizedSuffix = workspaceSuffix.startsWith('/') ? workspaceSuffix.slice(1) : workspaceSuffix;
   const absoluteWorkspaceRoot = join(repoRoot, normalizedRoot);
-  if (!existsSync(absoluteWorkspaceRoot)) return [];
+  if (!existsSync(absoluteWorkspaceRoot)) {
+    return [];
+  }
 
   return readdirSync(absoluteWorkspaceRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -377,7 +399,9 @@ function getServiceSourcePackageDirs(serviceName, repoRoot = defaultRepoRoot) {
 
   while (stack.length > 0) {
     const packageName = stack.pop();
-    if (seenPackageNames.has(packageName)) continue;
+    if (seenPackageNames.has(packageName)) {
+      continue;
+    }
     seenPackageNames.add(packageName);
 
     const workspace = workspacesByName.get(packageName);
@@ -406,11 +430,21 @@ function copyFileCreatingParent(sourcePath, destinationPath) {
 }
 
 function shouldSkipSourceEntry(entryName, entryRelativePath, repoRelativePath, isDirectory, excludeExtensions = []) {
-  if (ignoredFileNames.has(entryName)) return true;
-  if (isDirectory && ignoredDirectoryNames.has(entryName)) return true;
-  if (ignoredRepoRelativePaths.has(repoRelativePath)) return true;
-  if (entryRelativePath.endsWith('.tsbuildinfo')) return true;
-  if (!isDirectory && excludeExtensions.some((extension) => entryName.endsWith(extension))) return true;
+  if (ignoredFileNames.has(entryName)) {
+    return true;
+  }
+  if (isDirectory && ignoredDirectoryNames.has(entryName)) {
+    return true;
+  }
+  if (ignoredRepoRelativePaths.has(repoRelativePath)) {
+    return true;
+  }
+  if (entryRelativePath.endsWith('.tsbuildinfo')) {
+    return true;
+  }
+  if (!isDirectory && excludeExtensions.some((extension) => entryName.endsWith(extension))) {
+    return true;
+  }
   return false;
 }
 
@@ -427,8 +461,11 @@ function copyDirectory(
     const sourcePath = join(sourceDirectory, entry.name);
     const relativeSourcePath = toPosix(relative(rootSourceDirectory, sourcePath));
     const repoRelativePath = toPosix(relative(repoRoot, sourcePath));
-    if (shouldSkipSourceEntry(entry.name, relativeSourcePath, repoRelativePath, entry.isDirectory(), excludeExtensions))
+    if (
+      shouldSkipSourceEntry(entry.name, relativeSourcePath, repoRelativePath, entry.isDirectory(), excludeExtensions)
+    ) {
       continue;
+    }
 
     const destinationPath = join(destinationDirectory, entry.name);
     if (entry.isDirectory()) {
@@ -440,18 +477,24 @@ function copyDirectory(
       copyFileCreatingParent(sourcePath, destinationPath);
     } else {
       const stat = lstatSync(sourcePath);
-      if (stat.isFile()) copyFileCreatingParent(sourcePath, destinationPath);
+      if (stat.isFile()) {
+        copyFileCreatingParent(sourcePath, destinationPath);
+      }
     }
   }
 }
 
 function resolveOutputDir(repoRoot, serviceName, outputDir) {
-  if (outputDir) return isAbsolute(outputDir) ? outputDir : resolve(repoRoot, outputDir);
+  if (outputDir) {
+    return isAbsolute(outputDir) ? outputDir : resolve(repoRoot, outputDir);
+  }
   return join(repoRoot, '.docker-context', serviceName);
 }
 
 function createServiceDockerContext({ serviceName, repoRoot = defaultRepoRoot, outputDir } = {}) {
-  if (!serviceName) throw new Error('serviceName is required');
+  if (!serviceName) {
+    throw new Error('serviceName is required');
+  }
   const service = requireKnownService(serviceName);
   const absoluteRepoRoot = resolve(repoRoot);
   const absoluteOutputDir = resolveOutputDir(absoluteRepoRoot, serviceName, outputDir);
@@ -471,7 +514,9 @@ function createServiceDockerContext({ serviceName, repoRoot = defaultRepoRoot, o
     copyFileCreatingParent(join(absoluteRepoRoot, rootFile), join(absoluteOutputDir, 'manifests', rootFile));
   }
   for (const rootFile of optionalRootManifestFiles) {
-    if (!existsSync(join(absoluteRepoRoot, rootFile))) continue;
+    if (!existsSync(join(absoluteRepoRoot, rootFile))) {
+      continue;
+    }
     copyFileCreatingParent(join(absoluteRepoRoot, rootFile), join(absoluteOutputDir, 'manifests', rootFile));
   }
 

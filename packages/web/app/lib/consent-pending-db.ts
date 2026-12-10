@@ -8,7 +8,12 @@ export async function loadPendingConsent(accountId: string): Promise<PendingCons
 }
 export async function persistPendingConsent(accountId: string, decision: PendingConsentDecision | null): Promise<void> {
   const database = await getDB();
-  if (!database) return;
-  if (decision) await database.put(STORE, decision, accountId);
-  else await database.delete(STORE, accountId);
+  if (!database) {
+    return;
+  }
+  if (decision) {
+    await database.put(STORE, decision, accountId);
+  } else {
+    await database.delete(STORE, accountId);
+  }
 }

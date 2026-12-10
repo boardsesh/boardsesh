@@ -164,7 +164,9 @@ export default function VerifyRequestContent() {
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
-                        if (errors.email) setErrors({});
+                        if (errors.email) {
+                          setErrors({});
+                        }
                       }}
                       error={Boolean(field.error)}
                       slotProps={{

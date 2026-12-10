@@ -110,16 +110,24 @@ const REASON_TO_ERROR_KEY: Record<string, CncArtUploadErrorKey> = {
  * or the browser and the order disagree about the same file.
  */
 export function artworkKindForMime(mime: string): CncArtworkKind | null {
-  if (mime === 'image/svg+xml') return 'svg';
-  if (mime === 'image/png') return 'png';
+  if (mime === 'image/svg+xml') {
+    return 'svg';
+  }
+  if (mime === 'image/png') {
+    return 'png';
+  }
   return null;
 }
 
 /** The `accept` attribute for the file picker, from what the catalogue allows. */
 export function uploadAcceptAttribute(allowedKinds: readonly CncArtworkKind[]): string {
   const accepted: string[] = [];
-  if (allowedKinds.includes('svg')) accepted.push('image/svg+xml', '.svg');
-  if (allowedKinds.includes('png')) accepted.push('image/png', '.png');
+  if (allowedKinds.includes('svg')) {
+    accepted.push('image/svg+xml', '.svg');
+  }
+  if (allowedKinds.includes('png')) {
+    accepted.push('image/png', '.png');
+  }
   return accepted.join(',');
 }
 

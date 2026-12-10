@@ -64,7 +64,9 @@ export function classifyKey(
   routes: readonly MigrationRoute[] = MIGRATION_ROUTES,
 ): MigrationDestination | null {
   for (const route of routes) {
-    if (key.startsWith(route.prefix)) return route.destination;
+    if (key.startsWith(route.prefix)) {
+      return route.destination;
+    }
   }
   return null;
 }
@@ -119,7 +121,9 @@ export type PlanOptions = Readonly<{
  * means "everything".
  */
 export function matchesPrefixFilter(key: string, filters: readonly string[]): boolean {
-  if (filters.length === 0) return true;
+  if (filters.length === 0) {
+    return true;
+  }
   return filters.some((filter) => key.startsWith(filter));
 }
 
@@ -165,10 +169,16 @@ export function planMigration(
     // Filters are applied AFTER routing so an unroutable key is still reported
     // even when the run is scoped to one prefix — a surprise key is a surprise
     // key regardless of what this particular invocation was asked to move.
-    if (!matchesPrefixFilter(object.key, prefixFilters)) continue;
-    if (options.onlyDestination && destination !== options.onlyDestination) continue;
+    if (!matchesPrefixFilter(object.key, prefixFilters)) {
+      continue;
+    }
+    if (options.onlyDestination && destination !== options.onlyDestination) {
+      continue;
+    }
 
-    if (object.size === 0) emptySourceKeys.push(object.key);
+    if (object.size === 0) {
+      emptySourceKeys.push(object.key);
+    }
 
     const route = routes.find((candidate) => object.key.startsWith(candidate.prefix))!;
     const totals = prefixTotals.get(route.prefix) ?? {
@@ -271,8 +281,12 @@ export function verifyMigration(
       unroutable.push(object.key);
       continue;
     }
-    if (!matchesPrefixFilter(object.key, prefixFilters)) continue;
-    if (options.onlyDestination && destination !== options.onlyDestination) continue;
+    if (!matchesPrefixFilter(object.key, prefixFilters)) {
+      continue;
+    }
+    if (options.onlyDestination && destination !== options.onlyDestination) {
+      continue;
+    }
 
     checked += 1;
     const destinationSize = destinationSizes[destination].get(object.key);
@@ -294,7 +308,9 @@ export function verifyMigration(
 
 /** Errors worth another attempt: throttling, transient 5xx, and transport faults. */
 export function isRetryableStorageError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
   const candidate = error as {
     name?: string;
     Code?: string;
@@ -302,17 +318,29 @@ export function isRetryableStorageError(error: unknown): boolean {
     $retryable?: { throttling?: boolean };
   };
 
-  if (candidate.$retryable) return true;
-  if (candidate.name === 'SlowDown' || candidate.Code === 'SlowDown') return true;
-  if (candidate.name === 'RequestTimeout' || candidate.name === 'TimeoutError') return true;
+  if (candidate.$retryable) {
+    return true;
+  }
+  if (candidate.name === 'SlowDown' || candidate.Code === 'SlowDown') {
+    return true;
+  }
+  if (candidate.name === 'RequestTimeout' || candidate.name === 'TimeoutError') {
+    return true;
+  }
 
   const status = candidate.$metadata?.httpStatusCode;
-  if (status === 429) return true;
+  if (status === 429) {
+    return true;
+  }
   // 501 Not Implemented is permanent, not transient: it is how R2 rejects a
   // header it does not support (notably `x-amz-acl`). Retrying it four times
   // with backoff only makes a code bug fail more slowly.
-  if (status === 501) return false;
-  if (status !== undefined && status >= 500) return true;
+  if (status === 501) {
+    return false;
+  }
+  if (status !== undefined && status >= 500) {
+    return true;
+  }
 
   // Undici / Node transport faults surface with no HTTP status at all.
   const transportCodes = ['ECONNRESET', 'ECONNREFUSED', 'EPIPE', 'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND'];
@@ -320,7 +348,9 @@ export function isRetryableStorageError(error: unknown): boolean {
 }
 
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
   const units = ['KB', 'MB', 'GB', 'TB'];
   let value = bytes / 1024;
   let unitIndex = 0;

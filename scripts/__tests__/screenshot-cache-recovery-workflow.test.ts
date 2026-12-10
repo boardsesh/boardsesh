@@ -22,7 +22,9 @@ const capture = parse(readFileSync('.github/workflows/mobile-screenshots-ios.yml
 const build = workflow.jobs['warm-cache'];
 function script(name: string, steps = build.steps): string {
   const command = steps.find((step) => step.name === name)?.run;
-  if (!command) throw new Error(`Missing command: ${name}`);
+  if (!command) {
+    throw new Error(`Missing command: ${name}`);
+  }
   return command;
 }
 
@@ -45,7 +47,9 @@ describe('screenshot cache recovery', () => {
     const directory = mkdtempSync(join(tmpdir(), 'cache-recovery-test-'));
     const git = (...args: string[]) => {
       const result = spawnSync('git', args, { cwd: directory, encoding: 'utf8' });
-      if (result.status !== 0) throw new Error(result.stderr);
+      if (result.status !== 0) {
+        throw new Error(result.stderr);
+      }
       return result.stdout.trim();
     };
     try {

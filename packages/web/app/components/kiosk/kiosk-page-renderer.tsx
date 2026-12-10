@@ -65,7 +65,9 @@ export const fetchGymKiosk = cache(async (gymSlug: string, kioskSlug: string | n
       signal: AbortSignal.timeout(SSR_BACKEND_FETCH_TIMEOUT_MS),
       next: { revalidate: KIOSK_REVALIDATE_SECONDS },
     });
-    if (!response.ok) return { status: 'error' };
+    if (!response.ok) {
+      return { status: 'error' };
+    }
     const payload = (await response.json()) as {
       data?: { gymKiosk?: GymKiosk | null } | null;
       errors?: unknown[];
@@ -148,7 +150,9 @@ export default async function KioskPageRenderer({ gymSlug, kioskSlug }: { gymSlu
     await Promise.all(
       kiosk.boards.map(async (board): Promise<RenderableSlot | null> => {
         const slotData = await buildBoardSlotData(board, kioskTheme);
-        if (slotData === null) return null;
+        if (slotData === null) {
+          return null;
+        }
         return { board, ...slotData };
       }),
     )

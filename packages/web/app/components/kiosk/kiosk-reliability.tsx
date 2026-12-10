@@ -146,7 +146,9 @@ export default function KioskReliability({
   // updatedAt moved → the owner re-configured it; reload to re-render
   // server-side with the new layout/branding.
   useEffect(() => {
-    if (kioskConfigData === undefined) return;
+    if (kioskConfigData === undefined) {
+      return;
+    }
     const polledUpdatedAt = kioskConfigData.gymKiosk === null ? null : kioskConfigData.gymKiosk.updatedAt;
 
     let recheckTimeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -176,7 +178,9 @@ export default function KioskReliability({
   // is inconsequential: the next poll re-reports, and the backend TTL is
   // generous, so a brief gap never reads as "dead".
   useEffect(() => {
-    if (dataUpdatedAt === 0) return;
+    if (dataUpdatedAt === 0) {
+      return;
+    }
     // Viewport is a best-effort coarse marker: only send it when the browser
     // reports real dimensions. A headless/hidden context can report 0 — the
     // backend's `min(1)` would reject the whole heartbeat, so omit the fields

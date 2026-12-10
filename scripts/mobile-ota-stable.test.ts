@@ -30,7 +30,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  for (const path of tempPaths.splice(0)) rmSync(path, { recursive: true, force: true });
+  for (const path of tempPaths.splice(0)) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 function writePromotionRecord(path: string, record: Record<string, unknown>): void {
   const previous = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
@@ -59,9 +61,14 @@ function fixture() {
   }));
   const setUpdateRolloutPercentage = vi.fn(async (_branch: string, runtime: string, percentage: number, id: string) => {
     const index = live.findIndex((entry) => entry.updateId === id);
-    if (index < 0) throw new Error('No live rollout');
-    if (state.active.candidate.receipt.platforms[live[index].platform as 'ios' | 'android'].runtimeVersion !== runtime)
+    if (index < 0) {
+      throw new Error('No live rollout');
+    }
+    if (
+      state.active.candidate.receipt.platforms[live[index].platform as 'ios' | 'android'].runtimeVersion !== runtime
+    ) {
       throw new Error('Wrong runtime');
+    }
     live[index].percentage = percentage;
     if (percentage === 100) {
       const platform = live[index].platform as 'ios' | 'android';
@@ -71,7 +78,9 @@ function fixture() {
   });
   const revertUpdateRollout = vi.fn(async (_branch: string, _runtime: string, id: string) => {
     const index = live.findIndex((entry) => entry.updateId === id);
-    if (index < 0) throw new Error('No live rollout');
+    if (index < 0) {
+      throw new Error('No live rollout');
+    }
     const platform = live[index].platform as 'ios' | 'android';
     baselineIds[platform] =
       platform === 'ios' ? '55555555-5555-5555-5555-555555555555' : '66666666-6666-6666-6666-666666666666';
@@ -175,8 +184,11 @@ describe('stable controller execution', () => {
         options.operation = operation;
         options.expectedSha = candidateFixture().receipt.commitHash;
         writeFileSync(join(root, 'candidate.json'), JSON.stringify(candidateFixture()));
-        if (evidence === 'missing') options.liveStoreRuntimes = null;
-        else options.liveStoreRuntimes!.android.runtimeVersion = 'f'.repeat(40);
+        if (evidence === 'missing') {
+          options.liveStoreRuntimes = null;
+        } else {
+          options.liveStoreRuntimes!.android.runtimeVersion = 'f'.repeat(40);
+        }
         await expect(tickStable(options)).rejects.toThrow('production soaking is paused');
         expect(mocks.promote).not.toHaveBeenCalled();
         expect(client.setUpdateRolloutPercentage).not.toHaveBeenCalled();
@@ -358,7 +370,7 @@ describe('stable controller execution', () => {
         const platform = (url.searchParams.get('platform') ?? new Headers(init.headers).get('expo-platform')) as
           | 'ios'
           | 'android';
-        if (url.pathname === '/manifest')
+        if (url.pathname === '/manifest') {
           return Response.json({
             id: candidate.receipt.baselineProductionUpdateIds[platform],
             runtimeVersion: candidate.receipt.platforms[platform].runtimeVersion,
@@ -368,7 +380,8 @@ describe('stable controller execution', () => {
             assets: [],
             extra: { branch: 'production', expoClient: expoConfig },
           });
-        if (url.pathname.includes('/requestUploadUrl/'))
+        }
+        if (url.pathname.includes('/requestUploadUrl/')) {
           return Response.json({
             updateId,
             rolloutPercentage: 5,
@@ -380,6 +393,7 @@ describe('stable controller execution', () => {
               },
             ],
           });
+        }
         throw new Error(`Unexpected request ${init.method ?? 'GET'} ${url.pathname}`);
       });
       vi.stubGlobal('fetch', fetchMock);
@@ -850,11 +864,15 @@ describe('stable controller execution', () => {
       options.save = () => saveState(path, options.state, '201');
       writeFileSync(join(root, 'candidate.json'), JSON.stringify(candidateFixture()));
       const write = client.setUpdateRolloutPercentage.getMockImplementation()!;
-      if (failureAt === 'second') client.setUpdateRolloutPercentage.mockImplementationOnce(write);
+      if (failureAt === 'second') {
+        client.setUpdateRolloutPercentage.mockImplementationOnce(write);
+      }
       client.setUpdateRolloutPercentage.mockRejectedValueOnce(new Error('Interrupted forced finish'));
       await expect(tickStable(options)).rejects.toThrow('Interrupted forced finish');
       expect(readState(path).active).toMatchObject({ phase: 'finishing', forceRelease: true, pendingPercentage: 10 });
-      if (failureAt === 'second') expect(readState(path).active?.completedPlatforms.ios).toBe(nativeUUIDs.ios);
+      if (failureAt === 'second') {
+        expect(readState(path).active?.completedPlatforms.ios).toBe(nativeUUIDs.ios);
+      }
       options.operation = 'tick';
       options.expectedSha = undefined;
       client.getUpdateHealth.mockRejectedValue(new Error('Health unavailable'));
@@ -888,13 +906,20 @@ describe('stable controller execution', () => {
       options.operation = 'force-release';
       options.expectedSha = candidateFixture().receipt.commitHash;
       const selected = options.state.active!.candidate;
-      if (failure === 'unqualified') selected.qaPassed = false;
-      if (failure === 'expired') options.now = new Date('2026-12-01T09:00:00Z');
-      if (failure === 'rejected') options.state.rejectedCommit = selected.receipt.commitHash;
-      if (failure === 'archive')
+      if (failure === 'unqualified') {
+        selected.qaPassed = false;
+      }
+      if (failure === 'expired') {
+        options.now = new Date('2026-12-01T09:00:00Z');
+      }
+      if (failure === 'rejected') {
+        options.state.rejectedCommit = selected.receipt.commitHash;
+      }
+      if (failure === 'archive') {
         mocks.validate.mockImplementationOnce(() => {
           throw new Error('Archive hash differs');
         });
+      }
       if (failure === 'control') {
         const getDetails = client.getUpdateDetails.getMockImplementation()!;
         client.getUpdateDetails.mockImplementation(async (branch, runtime, id) => {
@@ -902,9 +927,15 @@ describe('stable controller execution', () => {
           return id === '1' ? { ...details, updateUUID: nativeUUIDs.ios } : details;
         });
       }
-      if (failure === 'percentage') live[0].percentage = 25;
-      if (failure === 'foreign') live[0].updateId = '99';
-      if (failure === 'missing') live.splice(0, 1);
+      if (failure === 'percentage') {
+        live[0].percentage = 25;
+      }
+      if (failure === 'foreign') {
+        live[0].updateId = '99';
+      }
+      if (failure === 'missing') {
+        live.splice(0, 1);
+      }
       writeFileSync(join(root, 'candidate.json'), JSON.stringify(candidateFixture()));
       await expect(tickStable(options)).rejects.toThrow();
       expect(client.setUpdateRolloutPercentage).not.toHaveBeenCalled();

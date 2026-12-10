@@ -24,7 +24,9 @@ export default function BoardLayoutRail({ labelledBy, previousLabel, nextLabel, 
 
   useEffect(() => {
     const scroller = scrollerRef.current;
-    if (!scroller) return;
+    if (!scroller) {
+      return;
+    }
     const updateEdges = () => {
       const overflow = scroller.scrollWidth > scroller.clientWidth + 1;
       const start = scroller.scrollLeft <= 1;
@@ -47,7 +49,9 @@ export default function BoardLayoutRail({ labelledBy, previousLabel, nextLabel, 
 
   const move = (direction: -1 | 1) => {
     const scroller = scrollerRef.current;
-    if (!scroller) return;
+    if (!scroller) {
+      return;
+    }
     const card = scroller.firstElementChild;
     const gap = Number.parseFloat(getComputedStyle(scroller).columnGap) || 0;
     scroller.scrollBy({ left: direction * ((card?.getBoundingClientRect().width ?? 205) + gap) });
@@ -79,7 +83,9 @@ export default function BoardLayoutRail({ labelledBy, previousLabel, nextLabel, 
         ref={scrollerRef}
         className={styles.scroller}
         onKeyDown={(event) => {
-          if (!edges.overflow || event.target !== event.currentTarget) return;
+          if (!edges.overflow || event.target !== event.currentTarget) {
+            return;
+          }
           if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
             event.preventDefault();
             move(event.key === 'ArrowLeft' ? -1 : 1);

@@ -31,7 +31,9 @@ function createSuspenseGate() {
   });
 
   function Gate({ children }: { children: React.ReactNode }) {
-    if (!isOpen) throw pending;
+    if (!isOpen) {
+      throw pending;
+    }
     return <>{children}</>;
   }
 

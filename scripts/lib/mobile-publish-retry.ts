@@ -275,10 +275,18 @@ export class PublishFailureEvidenceScanner {
   classify(): PublishFailureKind {
     // Any permanent signal vetoes a retry, even when a retryable marker also
     // appeared earlier in the same command's mixed output.
-    if (this.evidence.hasPermanent) return 'permanent';
-    if (this.evidence.hasSlowDownCode && this.evidence.hasSlowDownMessage) return 's3-slowdown';
-    if (this.evidence.hasHttp429) return 'http-429';
-    if (this.evidence.hasHttp5xx) return 'http-5xx';
+    if (this.evidence.hasPermanent) {
+      return 'permanent';
+    }
+    if (this.evidence.hasSlowDownCode && this.evidence.hasSlowDownMessage) {
+      return 's3-slowdown';
+    }
+    if (this.evidence.hasHttp429) {
+      return 'http-429';
+    }
+    if (this.evidence.hasHttp5xx) {
+      return 'http-5xx';
+    }
     return 'unknown';
   }
 }
@@ -300,7 +308,9 @@ export const runStreamingPublishCommand: PublishCommandRunner = (request) =>
   new Promise((resolve) => {
     let settled = false;
     const settle = (exitCode: number) => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       resolve({ exitCode });
     };
@@ -332,10 +342,18 @@ function platformLabel(platform: OtaPublishPlatform): string {
 }
 
 function failureDescription(kind: PublishFailureKind): string {
-  if (kind === 's3-slowdown') return 'S3 SlowDown';
-  if (kind === 'http-429') return 'HTTP 429 Too Many Requests';
-  if (kind === 'http-5xx') return 'HTTP 5xx';
-  if (kind === 'permanent') return 'permanent error evidence';
+  if (kind === 's3-slowdown') {
+    return 'S3 SlowDown';
+  }
+  if (kind === 'http-429') {
+    return 'HTTP 429 Too Many Requests';
+  }
+  if (kind === 'http-5xx') {
+    return 'HTTP 5xx';
+  }
+  if (kind === 'permanent') {
+    return 'permanent error evidence';
+  }
   return 'no retryable error evidence';
 }
 

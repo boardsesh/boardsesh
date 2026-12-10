@@ -62,7 +62,9 @@ export const CNC_FALLBACK_KEEPOUT: CncLayoutKeepout = {
 function readPanelRects(panels: readonly CncLayoutPanel[]): PanelRectMm[] {
   const rects: PanelRectMm[] = [];
   for (const panel of panels) {
-    if (panel.xMm === null || panel.yMm === null || panel.widthMm === null || panel.heightMm === null) continue;
+    if (panel.xMm === null || panel.yMm === null || panel.widthMm === null || panel.heightMm === null) {
+      continue;
+    }
     rects.push({
       index: panel.index,
       xMm: panel.xMm,
@@ -83,7 +85,9 @@ function readPanelRects(panels: readonly CncLayoutPanel[]): PanelRectMm[] {
  * a label has landed on.
  */
 function readHoles(raw: unknown): { holes: HoleMm[]; holePanelIndex: number[] } {
-  if (!Array.isArray(raw)) return { holes: [], holePanelIndex: [] };
+  if (!Array.isArray(raw)) {
+    return { holes: [], holePanelIndex: [] };
+  }
   const holes: HoleMm[] = [];
   const holePanelIndex: number[] = [];
   raw.forEach((entry, position) => {
@@ -94,7 +98,9 @@ function readHoles(raw: unknown): { holes: HoleMm[]; holePanelIndex: number[] } 
     const panelIndex = readNumber(hole, 'panel_index');
     const diameterMm = readNumber(hole, 'diameter_mm');
     const kind = readString(hole, 'kind');
-    if (xMm === null || yMm === null || keepoutRadiusMm === null || panelIndex === null) return;
+    if (xMm === null || yMm === null || keepoutRadiusMm === null || panelIndex === null) {
+      return;
+    }
     holes.push({
       id: `${kind ?? 'hole'}-${String(position)}`,
       ...(diameterMm !== null && diameterMm > 0 ? { diameterMm } : {}),
@@ -110,17 +116,25 @@ function readHoles(raw: unknown): { holes: HoleMm[]; holePanelIndex: number[] } 
 
 /** Seams, dropped unless they carry both a position and an extent. */
 function readSeams(raw: unknown): SeamLineMm[] {
-  if (!Array.isArray(raw)) return [];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
   const seams: SeamLineMm[] = [];
   for (const entry of raw) {
     const seam = readRecord(entry);
     const kind = readString(seam, 'kind');
-    if (kind !== 'vertical' && kind !== 'horizontal') continue;
+    if (kind !== 'vertical' && kind !== 'horizontal') {
+      continue;
+    }
     const valueMm = readNumber(seam, kind === 'vertical' ? 'x_mm' : 'y_mm');
     const extent = seam?.extent;
-    if (valueMm === null || !Array.isArray(extent) || extent.length < 2) continue;
+    if (valueMm === null || !Array.isArray(extent) || extent.length < 2) {
+      continue;
+    }
     const [start, end] = extent;
-    if (typeof start !== 'number' || typeof end !== 'number') continue;
+    if (typeof start !== 'number' || typeof end !== 'number') {
+      continue;
+    }
     seams.push({ kind, valueMm, extent: [start, end] });
   }
   return seams;
@@ -138,7 +152,9 @@ function readWall(raw: unknown): CncLayoutWall | null {
   const wall = readRecord(raw);
   const widthMm = readNumber(wall, 'width_mm');
   const heightMm = readNumber(wall, 'height_mm');
-  if (widthMm === null || heightMm === null) return null;
+  if (widthMm === null || heightMm === null) {
+    return null;
+  }
   return { widthMm, heightMm, kickerHeightMm: readNumber(wall, 'kicker_height_mm') ?? 0 };
 }
 

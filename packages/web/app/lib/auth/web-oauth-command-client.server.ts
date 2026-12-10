@@ -60,8 +60,12 @@ export function createWebOAuthCommandClient(
   options: { environment?: AuthServiceEnvironment; fetch?: typeof fetch; timeoutMs?: number } = {},
 ): WebOAuthCommandClient {
   const environment = options.environment ?? process.env;
-  if (webCredentialProofMode(environment) === 'compatible') throw new AuthBackendUnavailableError();
-  if (webOAuthMode(environment) !== 'backend-staging') throw new AuthBackendUnavailableError();
+  if (webCredentialProofMode(environment) === 'compatible') {
+    throw new AuthBackendUnavailableError();
+  }
+  if (webOAuthMode(environment) !== 'backend-staging') {
+    throw new AuthBackendUnavailableError();
+  }
   const transport = createAuthCommandTransport({
     ...options,
     environment,
@@ -79,29 +83,34 @@ export function createWebOAuthCommandClient(
         reply.requestId !== request.requestId ||
         reply.operation !== request.operation ||
         webOAuthReplyStatus(reply) !== response.status
-      )
+      ) {
         throw new AuthBackendUnavailableError();
-      if (reply.outcome === 'recorded' && request.operation === 'intent' && reply.flow !== request.payload.flow)
+      }
+      if (reply.outcome === 'recorded' && request.operation === 'intent' && reply.flow !== request.payload.flow) {
         throw new AuthBackendUnavailableError();
+      }
       if (
         reply.outcome === 'resolved' &&
         request.operation === 'resolve' &&
         (reply.account.provider !== request.payload.provider ||
           reply.account.providerAccountId !== request.payload.subject)
-      )
+      ) {
         throw new AuthBackendUnavailableError();
+      }
       if (
         request.operation === 'resolve' &&
         request.credentialProofVersion &&
         reply.outcome === 'resolved' &&
         (!reply.credentialProof || reply.credentialProof.userId !== reply.user.id)
-      )
+      ) {
         throw new AuthBackendUnavailableError();
+      }
       // A session asked for must come back with a proof that names it: the
       // legacy twin written beside the login cookie carries the proof's id.
       if (request.operation === 'resolve' && reply.outcome === 'resolved') {
-        if (request.webSession === undefined ? reply.webSession !== undefined : !sessionMatchesProof(reply))
+        if (request.webSession === undefined ? reply.webSession !== undefined : !sessionMatchesProof(reply)) {
           throw new AuthBackendUnavailableError();
+        }
       }
       return reply;
     } catch {

@@ -4,7 +4,9 @@ import type { SessionGradeDistributionItem } from '@boardsesh/shared-schema';
 
 vi.mock('@/app/lib/grade-colors', () => ({
   formatVGrade: (grade: string | null | undefined) => {
-    if (!grade) return null;
+    if (!grade) {
+      return null;
+    }
     const map: Record<string, string> = {
       '4a/V0': 'V0',
       '6a/V3': 'V3',

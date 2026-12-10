@@ -171,7 +171,9 @@ describe('import-copy', () => {
     });
     // An "unlisted" row is not the honesty row: a page still needs a tie or an official win.
     const allOurs = boardPage((json) => {
-      for (const row of rows(json)) row.verdict = row.verdict === 'only-boardsesh' ? 'only-boardsesh' : 'unlisted';
+      for (const row of rows(json)) {
+        row.verdict = row.verdict === 'only-boardsesh' ? 'only-boardsesh' : 'unlisted';
+      }
     });
     expect(errors(importComparisonPage('kilter', allOurs, { allowPending: false }))).toContain(
       'comparison.rows needs at least one row the other app wins or ties',
@@ -180,7 +182,11 @@ describe('import-copy', () => {
 
   it('needs a row the official app wins or ties', () => {
     const allOurs = boardPage((page) => {
-      for (const row of rows(page)) if (row.verdict === 'tie' || row.verdict === 'official') row.verdict = 'boardsesh';
+      for (const row of rows(page)) {
+        if (row.verdict === 'tie' || row.verdict === 'official') {
+          row.verdict = 'boardsesh';
+        }
+      }
     });
     expect(errors(importComparisonPage('kilter', allOurs, { allowPending: false }))).toContain(
       'comparison.rows needs at least one row the other app wins or ties',
@@ -193,7 +199,9 @@ describe('import-copy', () => {
       for (const row of rows(page)) {
         delete row.official;
         row.competitors = { stokt: 'Stōkt cell.', retroFlash: 'Retro Flash cell.', crux: 'Crux cell.' };
-        if (row.verdict === 'official') row.verdict = 'competitor';
+        if (row.verdict === 'official') {
+          row.verdict = 'competitor';
+        }
       }
       rows(page)[6].id = 'community';
     });
@@ -218,7 +226,9 @@ describe('import-copy', () => {
       for (const row of rows(page)) {
         delete row.official;
         row.competitors = { stokt: 'Stōkt cell.', retroFlash: 'Retro Flash cell.', crux: 'Crux cell.' };
-        if (row.verdict === 'official') Object.assign(row, { verdict: 'competitor', winners: ['stokt'] });
+        if (row.verdict === 'official') {
+          Object.assign(row, { verdict: 'competitor', winners: ['stokt'] });
+        }
       }
       rows(page)[1].sharedWith = ['crux'];
     });

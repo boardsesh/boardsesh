@@ -250,12 +250,16 @@ function jsonObject(input: unknown, label: string): Record<string, unknown> {
 }
 
 function jsonArray(input: unknown, label: string): unknown[] {
-  if (!Array.isArray(input)) throw new Error(`xprem ${label} is not a list.`);
+  if (!Array.isArray(input)) {
+    throw new Error(`xprem ${label} is not a list.`);
+  }
   return input;
 }
 
 function nonEmptyString(input: unknown, label: string): string {
-  if (typeof input !== 'string' || input === '') throw new Error(`xprem ${label} is not a non-empty string.`);
+  if (typeof input !== 'string' || input === '') {
+    throw new Error(`xprem ${label} is not a non-empty string.`);
+  }
   return input;
 }
 
@@ -271,13 +275,19 @@ function nonNegativeNumber(input: unknown, label: string): number {
 }
 
 function xpremId(input: unknown, label: string): XpremId {
-  if (typeof input === 'number' && Number.isSafeInteger(input)) return input;
-  if (typeof input === 'string' && input !== '') return input;
+  if (typeof input === 'number' && Number.isSafeInteger(input)) {
+    return input;
+  }
+  if (typeof input === 'string' && input !== '') {
+    return input;
+  }
   throw new Error(`xprem ${label} is not an id.`);
 }
 
 function optionalXpremId(input: unknown): XpremId | null {
-  if (typeof input === 'number' && Number.isSafeInteger(input)) return input;
+  if (typeof input === 'number' && Number.isSafeInteger(input)) {
+    return input;
+  }
   return typeof input === 'string' && input !== '' ? input : null;
 }
 
@@ -313,7 +323,9 @@ function parseBranch(input: unknown): XpremBranch {
 
 function parseRollout(input: unknown): XpremRollout {
   const rolloutJson = jsonObject(input, 'rollout');
-  if (typeof rolloutJson.active !== 'boolean') throw new Error('xprem rollout has no boolean `active`.');
+  if (typeof rolloutJson.active !== 'boolean') {
+    throw new Error('xprem rollout has no boolean `active`.');
+  }
   // The dashboard reads `updates` only when `active` is true, so an inactive
   // answer is allowed to omit it.
   const updates = rolloutJson.active ? jsonArray(rolloutJson.updates, 'rollout updates') : [];
@@ -368,7 +380,9 @@ export async function adminLogin(options: AdminLoginOptions): Promise<string> {
     throw new Error(`Admin login failed (HTTP ${response.status}): ${detail}`);
   }
   const payload = (await response.json()) as { token?: unknown };
-  if (typeof payload.token !== 'string' || payload.token === '') throw new Error('Admin login returned no token.');
+  if (typeof payload.token !== 'string' || payload.token === '') {
+    throw new Error('Admin login returned no token.');
+  }
   return payload.token;
 }
 
@@ -406,7 +420,9 @@ export function createXpremAdminClient(options: XpremAdminClientOptions) {
     if (!response.ok) {
       throw new XpremApiError(action, response.status, (await response.text()).slice(0, 300));
     }
-    if (response.status === 204) return null;
+    if (response.status === 204) {
+      return null;
+    }
     const responseText = await response.text();
     return responseText === '' ? null : (JSON.parse(responseText) as unknown);
   }
@@ -566,7 +582,9 @@ export function createXpremAdminClient(options: XpremAdminClientOptions) {
         const newest = points
           .sort((left, right) => (left.timestamp < right.timestamp ? -1 : left.timestamp > right.timestamp ? 1 : 0))
           .at(-1);
-        if (newest) latest[updateUUID] = newest;
+        if (newest) {
+          latest[updateUUID] = newest;
+        }
       }
       return { source: optionalString(historyJson.source), latest };
     },
@@ -594,7 +612,9 @@ export async function adminClientFromEnvironment(options: {
   const { environment } = options;
   const email = environment.OTA_ADMIN_EMAIL;
   const password = environment.OTA_ADMIN_PASSWORD;
-  if (!email || !password) throw new Error('Set OTA_ADMIN_EMAIL and OTA_ADMIN_PASSWORD.');
+  if (!email || !password) {
+    throw new Error('Set OTA_ADMIN_EMAIL and OTA_ADMIN_PASSWORD.');
+  }
   const baseUrl = adminBaseUrl(environment.OTA_BASE_URL || environment.EXPO_UPDATES_URL || options.defaultBaseUrl);
   const token = await adminLogin({ baseUrl, email, password, fetchImpl: options.fetchImpl });
   return createXpremAdminClient({ baseUrl, appId: options.appId, token, fetchImpl: options.fetchImpl });

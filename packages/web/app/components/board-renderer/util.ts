@@ -79,10 +79,14 @@ function shouldUseCompatibilityPath(): boolean {
   // The dev orchestrator advertises its Tailscale hostname to the browser even
   // though SSR runs in the same worktree. Keep both sides on one relative URL
   // so local hostnames and ports cannot produce different hydrated markup.
-  if (process.env.NODE_ENV === 'development') return true;
+  if (process.env.NODE_ENV === 'development') {
+    return true;
+  }
 
   const configuredWsUrl = process.env.NEXT_PUBLIC_WS_URL;
-  if (!configuredWsUrl) return true;
+  if (!configuredWsUrl) {
+    return true;
+  }
 
   try {
     const hostname = new URL(configuredWsUrl).hostname;
@@ -129,7 +133,9 @@ export const boardArtColorScheme = (board: BoardName): 'dark' | undefined =>
  * SSR/hydration mismatch.
  */
 function getBoardRenderEndpoint(): string {
-  if (shouldUseCompatibilityPath()) return LEGACY_BOARD_RENDER_PATH;
+  if (shouldUseCompatibilityPath()) {
+    return LEGACY_BOARD_RENDER_PATH;
+  }
   const backendOrigin = getPublicBackendHttpUrl();
   return backendOrigin ? `${backendOrigin}${BACKEND_BOARD_RENDER_PATH}` : LEGACY_BOARD_RENDER_PATH;
 }
@@ -311,10 +317,14 @@ export const buildOverlayPreloadUrls = (
   thumbnail?: boolean,
   renderMode?: RenderMode,
 ): string[] => {
-  if (!frames) return [];
+  if (!frames) {
+    return [];
+  }
 
   const { backgroundUrls, overlayUrl } = buildBoardArtLayers(boardDetails, frames, thumbnail, renderMode);
-  if (!overlayUrl) return [];
+  if (!overlayUrl) {
+    return [];
+  }
 
   // On a themed board the visible LCP element is the board photo plus the overlay stacked, so
   // hint all of it. The photo layers are static files every card on the page shares, and both
@@ -388,7 +398,9 @@ export const buildOgBoardRenderUrl = (
       ['angle', identity.angle === null || identity.angle === undefined ? undefined : String(identity.angle)],
     ];
     for (const [key, value] of identityParams) {
-      if (value) backendParams.set(key, value);
+      if (value) {
+        backendParams.set(key, value);
+      }
     }
     backendParams.set('v', BOARD_RENDER_VERSION);
 
@@ -454,12 +466,16 @@ export const getBoardImageDimensions = (board: BoardName, firstImage: string) =>
  */
 export const buildSprayOgImageUrl = (layoutId: number, frames: string): string | null => {
   const backendOrigin = getPublicBackendHttpUrl();
-  if (!backendOrigin) return null;
+  if (!backendOrigin) {
+    return null;
+  }
 
   // `ogClimbQuerySchema` requires `frames`, so a climb with none would publish an
   // `og:image` that answers 400. No card at all is the better share sheet.
   const flatFrames = toFlatFrames(frames, 'spray');
-  if (!flatFrames) return null;
+  if (!flatFrames) {
+    return null;
+  }
 
   const backendParams = new URLSearchParams({
     board_name: 'spray',

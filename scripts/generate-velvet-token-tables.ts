@@ -108,7 +108,9 @@ export function stripComments(source: string): string {
         index += 2;
         continue;
       }
-      if (char === quote) quote = null;
+      if (char === quote) {
+        quote = null;
+      }
       index += 1;
       continue;
     }
@@ -119,7 +121,9 @@ export function stripComments(source: string): string {
       continue;
     }
     if (char === '/' && next === '/') {
-      while (index < source.length && source[index] !== '\n') index += 1;
+      while (index < source.length && source[index] !== '\n') {
+        index += 1;
+      }
       continue;
     }
     if (char === '/' && next === '*') {
@@ -137,22 +141,31 @@ export function stripComments(source: string): string {
 export function extractObjectLiteral(source: string, name: string): string {
   const stripped = stripComments(source);
   const declaration = new RegExp(`export const ${name}\\s*(?::[^=]+)?=\\s*\\{`).exec(stripped);
-  if (declaration === null) throw new Error(`export const ${name} = { ... } not found`);
+  if (declaration === null) {
+    throw new Error(`export const ${name} = { ... } not found`);
+  }
   const start = declaration.index + declaration[0].length - 1;
   let depth = 0;
   let quote: string | null = null;
   for (let index = start; index < stripped.length; index += 1) {
     const char = stripped[index];
     if (quote !== null) {
-      if (char === '\\') index += 1;
-      else if (char === quote) quote = null;
+      if (char === '\\') {
+        index += 1;
+      } else if (char === quote) {
+        quote = null;
+      }
       continue;
     }
-    if (char === "'" || char === '"' || char === '`') quote = char;
-    else if (char === '{') depth += 1;
-    else if (char === '}') {
+    if (char === "'" || char === '"' || char === '`') {
+      quote = char;
+    } else if (char === '{') {
+      depth += 1;
+    } else if (char === '}') {
       depth -= 1;
-      if (depth === 0) return stripped.slice(start, index + 1);
+      if (depth === 0) {
+        return stripped.slice(start, index + 1);
+      }
     }
   }
   throw new Error(`export const ${name}: unbalanced braces`);
@@ -179,13 +192,16 @@ function readIosSystemColors(source: string): Array<{ key: string; platformColor
   // `iosSystemColors` has a ternary initialiser, so scan from its declaration instead.
   const stripped = stripComments(source);
   const declaration = /export const iosSystemColors[^=]*=/.exec(stripped);
-  if (declaration === null) throw new Error('export const iosSystemColors not found');
+  if (declaration === null) {
+    throw new Error('export const iosSystemColors not found');
+  }
   const tail = stripped.slice(declaration.index);
   const open = tail.indexOf('{');
   let depth = 0;
   for (let index = open; index < tail.length; index += 1) {
-    if (tail[index] === '{') depth += 1;
-    else if (tail[index] === '}') {
+    if (tail[index] === '{') {
+      depth += 1;
+    } else if (tail[index] === '}') {
       depth -= 1;
       if (depth === 0) {
         const block = tail.slice(open, index + 1);
@@ -194,8 +210,12 @@ function readIosSystemColors(source: string): Array<{ key: string; platformColor
           rows.push({ key: match[1], platformColor: match[2] });
         }
         const hasDynamicAccent = /accent:\s*DynamicColorIOS\(/.test(block);
-        if (hasDynamicAccent) rows.push({ key: 'accent', platformColor: 'brand tint (DynamicColorIOS)' });
-        if (rows.length === 0) throw new Error('no PlatformColor entries found in iosSystemColors');
+        if (hasDynamicAccent) {
+          rows.push({ key: 'accent', platformColor: 'brand tint (DynamicColorIOS)' });
+        }
+        if (rows.length === 0) {
+          throw new Error('no PlatformColor entries found in iosSystemColors');
+        }
         return rows;
       }
     }
@@ -345,7 +365,9 @@ export function applyTokenTables(doc: string, tables: TokenTables): string {
   }
   const known = new Set(Object.keys(tables));
   for (const match of result.matchAll(/<!-- velvet-tokens:([\w-]+):start -->/g)) {
-    if (!known.has(match[1])) throw new Error(`${DOC_PATH} has a "${match[1]}" marker the generator does not produce`);
+    if (!known.has(match[1])) {
+      throw new Error(`${DOC_PATH} has a "${match[1]}" marker the generator does not produce`);
+    }
   }
   return result;
 }

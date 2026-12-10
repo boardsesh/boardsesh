@@ -41,8 +41,12 @@ export function main(args) {
     podfile: readFileSync(join(iosDirectory, 'Podfile'), 'utf8'),
     schedulerSource: readFileSync(join(nativeRoot, 'ReactCommon/react/renderer/scheduler/Scheduler.cpp'), 'utf8'),
   });
-  for (const problem of problems) console.error(`[scheduler-guard] ${problem}`);
-  if (problems.length === 0) console.log('[scheduler-guard] Patched Scheduler.cpp compiled from source.');
+  for (const problem of problems) {
+    console.error(`[scheduler-guard] ${problem}`);
+  }
+  if (problems.length === 0) {
+    console.log('[scheduler-guard] Patched Scheduler.cpp compiled from source.');
+  }
   return problems.length === 0 ? 0 : 1;
 }
 

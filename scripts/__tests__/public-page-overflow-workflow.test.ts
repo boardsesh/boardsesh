@@ -33,8 +33,9 @@ it('includes non-JS public appearance changes and the gate itself, while mobile-
     'scripts/ci/public-page-overflow.sh',
     'pnpm-lock.yaml',
     '.github/workflows/ci.yml',
-  ])
+  ]) {
     expect(triggers(file), file).toBe(true);
+  }
   expect(triggers('packages/mobile/src/screens/profile.tsx')).toBe(false);
   expect(changes.outputs.publicOverflow).toContain("github.event_name == 'pull_request'");
   expect(typecheck.if).toContain("needs.changes.outputs.publicOverflow == 'true'");

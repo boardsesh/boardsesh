@@ -66,8 +66,12 @@ function formatDate(isoString: string): string {
 }
 
 function getStatusColor(status: string): 'success' | 'primary' | 'default' {
-  if (status === 'flash') return 'success';
-  if (status === 'send') return 'primary';
+  if (status === 'flash') {
+    return 'success';
+  }
+  if (status === 'send') {
+    return 'primary';
+  }
   return 'default';
 }
 
@@ -75,7 +79,9 @@ type TFunc = (key: string, options?: Record<string, unknown>) => string;
 
 function ordinalSuffix(n: number, t: TFunc): string {
   const mod100 = n % 100;
-  if (mod100 >= 11 && mod100 <= 13) return t('detail.ordinalDefault', { n });
+  if (mod100 >= 11 && mod100 <= 13) {
+    return t('detail.ordinalDefault', { n });
+  }
   switch (n % 10) {
     case 1:
       return t('detail.ordinalFirst', { n });
@@ -89,7 +95,9 @@ function ordinalSuffix(n: number, t: TFunc): string {
 }
 
 function formatAttemptText(tick: SessionDetailTick, t: TFunc): string | null {
-  if (tick.status === 'flash') return null;
+  if (tick.status === 'flash') {
+    return null;
+  }
 
   const sessionAttempts = tick.attemptCount;
   const total = tick.totalAttempts;
@@ -131,10 +139,14 @@ function convertSessionTicksToClimbs(ticks: SessionDetailTick[], unknownClimbLab
   const unknownClimbUuids = new Set<string>();
 
   for (const tick of ticks) {
-    if (seen.has(tick.climbUuid)) continue;
+    if (seen.has(tick.climbUuid)) {
+      continue;
+    }
 
     order.push(tick.climbUuid);
-    if (!tick.climbName) unknownClimbUuids.add(tick.climbUuid);
+    if (!tick.climbName) {
+      unknownClimbUuids.add(tick.climbUuid);
+    }
 
     seen.set(tick.climbUuid, tickToClimb(tick, unknownClimbLabel));
   }
@@ -161,7 +173,9 @@ function buildLoggedBoardDetails(
 
   for (const tick of ticks) {
     const loggedBoard = tick.renderBoard;
-    if (!loggedBoard || !tick.boardType || byClimb[tick.climbUuid]) continue;
+    if (!loggedBoard || !tick.boardType || byClimb[tick.climbUuid]) {
+      continue;
+    }
 
     try {
       byClimb[tick.climbUuid] = getBoardImageDetailsForBoard({
@@ -384,21 +398,29 @@ export default function SessionDetailContent({
   );
   // Planned climbs nobody ticked still need a board to draw on.
   const listedClimbs = useMemo(() => {
-    if (!workoutGroups) return sessionClimbs;
+    if (!workoutGroups) {
+      return sessionClimbs;
+    }
     const byUuid = new Map(sessionClimbs.map((climb) => [climb.uuid, climb]));
     for (const group of workoutGroups) {
       for (const { climb } of group.entries) {
-        if (!byUuid.has(climb.uuid)) byUuid.set(climb.uuid, climb);
+        if (!byUuid.has(climb.uuid)) {
+          byUuid.set(climb.uuid, climb);
+        }
       }
     }
     return byUuid.size > sessionClimbs.length ? [...byUuid.values()] : sessionClimbs;
   }, [sessionClimbs, workoutGroups]);
   const workoutUnlinkedClimbUuids = useMemo(() => {
-    if (!workout) return unknownClimbUuids;
+    if (!workout) {
+      return unknownClimbUuids;
+    }
     const unlinked = new Set(unknownClimbUuids);
     for (const stage of workout.stages) {
       for (const climb of stage.climbs) {
-        if (!climb.name && !ticksByClimb.has(climb.climbUuid)) unlinked.add(climb.climbUuid);
+        if (!climb.name && !ticksByClimb.has(climb.climbUuid)) {
+          unlinked.add(climb.climbUuid);
+        }
       }
     }
     return unlinked;
@@ -453,7 +475,9 @@ export default function SessionDetailContent({
   // Render tick rows (per-user rows for multi-user, status/attempts for single-user)
   const renderTicks = useCallback(
     (climbTicks: SessionDetailTick[]) => {
-      if (climbTicks.length === 0) return null;
+      if (climbTicks.length === 0) {
+        return null;
+      }
 
       return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, px: 2, pb: 1 }}>

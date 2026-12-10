@@ -23,7 +23,9 @@ const INPUTS = [
 ];
 
 export function cacheName(directory: string, env: Readonly<Record<string, string | undefined>> = process.env): string {
-  if (!/^[1-9][0-9]*$/.test(env.PR_NUMBER ?? '')) throw new Error('Missing PR number');
+  if (!/^[1-9][0-9]*$/.test(env.PR_NUMBER ?? '')) {
+    throw new Error('Missing PR number');
+  }
   const digest = createHash('sha256');
   const field = (name: string, contents: string | Buffer) => {
     digest.update(name).update('\0').update(contents).update('\0');
@@ -34,7 +36,9 @@ export function cacheName(directory: string, env: Readonly<Record<string, string
     .split('\0')
     .filter(Boolean)
     .sort();
-  for (const path of paths) field(path, readFileSync(join(directory, path)));
+  for (const path of paths) {
+    field(path, readFileSync(join(directory, path)));
+  }
   // Written by the compatibility check from the exact environment used by exports.
   field('packages/mobile/.env', readFileSync(join(directory, 'packages/mobile/.env')));
   for (const name of Object.keys(env)
@@ -91,9 +95,13 @@ export async function selectStore(
   name: string,
 ): Promise<{ run_id: number; artifact_id: number } | null> {
   for (const run of runs.slice(0, MAX_RUNS)) {
-    if (!eligibleRun(run, prNumber, currentRun)) continue;
+    if (!eligibleRun(run, prNumber, currentRun)) {
+      continue;
+    }
     const found = (await artifacts(run.id)).find((artifact) => eligibleArtifact(artifact, run.id, name));
-    if (found) return { run_id: run.id, artifact_id: found.id };
+    if (found) {
+      return { run_id: run.id, artifact_id: found.id };
+    }
   }
   return null;
 }
@@ -192,7 +200,9 @@ function output(entries: Record<string, string | number>, env: Readonly<Record<s
 }
 function summary(message: string, env: Readonly<Record<string, string | undefined>>) {
   console.log(message);
-  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${message}\n`);
+  if (env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(env.GITHUB_STEP_SUMMARY, `${message}\n`);
+  }
 }
 
 export async function main(
@@ -202,7 +212,9 @@ export async function main(
   const [mode, first, second] = args;
   try {
     if (mode === 'key') {
-      if (!first) throw new Error('Missing candidate');
+      if (!first) {
+        throw new Error('Missing candidate');
+      }
       output({ store_artifact: cacheName(first, env) }, env);
     } else if (mode === 'select') {
       const { GITHUB_REPOSITORY: repository, GH_TOKEN: token, METRO_STORE_ARTIFACT: name } = env;
@@ -217,7 +229,9 @@ export async function main(
           headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
           signal: AbortSignal.any([lookupDeadline, AbortSignal.timeout(15_000)]),
         });
-        if (!response.ok) throw new Error('Lookup failed');
+        if (!response.ok) {
+          throw new Error('Lookup failed');
+        }
         return response.json();
       };
       const listing = (await get(
@@ -235,10 +249,15 @@ export async function main(
         Number(env.GITHUB_RUN_ID),
         name,
       );
-      if (found) output(found, env);
-      else summary('Preview Metro cache: miss; building cold.', env);
+      if (found) {
+        output(found, env);
+      } else {
+        summary('Preview Metro cache: miss; building cold.', env);
+      }
     } else if (mode === 'unpack' || mode === 'pack') {
-      if (!first || !second) throw new Error('Missing paths');
+      if (!first || !second) {
+        throw new Error('Missing paths');
+      }
       const archive = mode === 'unpack' ? first : second;
       const parent = mode === 'unpack' ? second : first;
       const entries = archiveStore(mode, archive, parent);
@@ -249,10 +268,14 @@ export async function main(
           : `Preview Metro cache: ${mode === 'unpack' ? 'restored' : 'packed'} ${entries} entries (${statSync(archive).size} archive bytes).`,
         env,
       );
-    } else throw new Error('Unknown cache command');
+    } else {
+      throw new Error('Unknown cache command');
+    }
   } catch {
     summary(`Preview Metro cache: ${mode ?? 'command'} unavailable; continuing without cache reuse.`, env);
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  await main();
+}

@@ -67,8 +67,9 @@ describe('isolated instructional demo environment', () => {
       'SMTP_PASSWORD',
       'SENTRY_DSN',
       'POSTHOG_API_KEY',
-    ])
+    ]) {
       expect(configured[removed]).toBeUndefined();
+    }
   });
 
   it('preserves explicit media tool paths without admitting similarly named credentials', () => {

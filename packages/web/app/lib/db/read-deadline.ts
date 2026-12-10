@@ -36,7 +36,9 @@ export const FRONT_DOOR_READ_DEADLINE_MS = parseReadDeadlineMs(process.env.DB_RE
  * the parse branches are unreachable from a test that only reads it.
  */
 export function parseReadDeadlineMs(raw: string | undefined): number {
-  if (!raw) return DEFAULT_READ_DEADLINE_MS;
+  if (!raw) {
+    return DEFAULT_READ_DEADLINE_MS;
+  }
   const parsed = Number.parseInt(raw, 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_READ_DEADLINE_MS;
 }
@@ -99,7 +101,9 @@ export async function withReadDeadline<T>(
     }
     return outcome.value;
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -121,7 +125,9 @@ export async function withReadDeadline<T>(
  *   statement to fire against a recovered pool is worse than one log line.
  */
 function cancelQuietly(pending: Cancellable): void {
-  if (typeof pending.cancel !== 'function') return;
+  if (typeof pending.cancel !== 'function') {
+    return;
+  }
   try {
     pending.cancel();
   } catch {

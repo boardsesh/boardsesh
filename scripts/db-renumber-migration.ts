@@ -137,7 +137,9 @@ export function classifyGenerate(
 ): { generated: string | null; detail: string } {
   const known = new Set(before);
   const fresh = after.filter((name) => !known.has(name) && name.endsWith('.sql'));
-  if (fresh.length === 1) return { generated: fresh[0] ?? null, detail: '' };
+  if (fresh.length === 1) {
+    return { generated: fresh[0] ?? null, detail: '' };
+  }
   if (fresh.length > 1) {
     return { generated: null, detail: `generate wrote ${fresh.length} migrations (${fresh.join(', ')})` };
   }
@@ -204,7 +206,9 @@ export function renderComment(result: RenumberResult): string {
     lines.push(`Also updated the old tag in ${result.rewritten.map((path) => `\`${path}\``).join(', ')}.`, '');
   }
 
-  for (const note of result.notes) lines.push(`> ℹ️ ${note}`, '');
+  for (const note of result.notes) {
+    lines.push(`> ℹ️ ${note}`, '');
+  }
 
   return lines.join('\n');
 }
@@ -273,7 +277,9 @@ function rebaseOntoBase(git: Git, repoRoot: string, base: string): void {
   tryGit(git, ['-c', 'rerere.enabled=false', '-c', 'core.editor=true', 'rebase', base]);
 
   for (let guard = 0; guard < 200; guard += 1) {
-    if (!rebaseInProgress(repoRoot, git)) return;
+    if (!rebaseInProgress(repoRoot, git)) {
+      return;
+    }
 
     const unmerged = (tryGit(git, ['diff', '--name-only', '--diff-filter=U']) ?? '').split('\n').filter(Boolean);
     if (!conflictsAreResolvable(unmerged)) {
@@ -329,7 +335,9 @@ function rebaseInProgress(repoRoot: string, git: Git): boolean {
 
 function mergeBaseRef(git: Git, base: string): void {
   const merged = tryGit(git, ['-c', 'core.editor=true', 'merge', '--no-edit', base]);
-  if (merged !== null) return;
+  if (merged !== null) {
+    return;
+  }
 
   const unmerged = (tryGit(git, ['diff', '--name-only', '--diff-filter=U']) ?? '').split('\n').filter(Boolean);
   if (!conflictsAreResolvable(unmerged)) {
@@ -447,14 +455,18 @@ export function parseArgs(argv: readonly string[]): Options {
         break;
       case '--base': {
         const value = argv[index + 1];
-        if (value === undefined) throw new Error('missing value for --base');
+        if (value === undefined) {
+          throw new Error('missing value for --base');
+        }
         options.base = value;
         index += 1;
         break;
       }
       case '--strategy': {
         const value = argv[index + 1];
-        if (value !== 'rebase' && value !== 'merge') throw new Error('--strategy must be rebase or merge');
+        if (value !== 'rebase' && value !== 'merge') {
+          throw new Error('--strategy must be rebase or merge');
+        }
         options.strategy = value;
         index += 1;
         break;
@@ -470,7 +482,9 @@ export function parseArgs(argv: readonly string[]): Options {
         break;
       case '--repo': {
         const value = argv[index + 1];
-        if (value === undefined) throw new Error('missing value for --repo');
+        if (value === undefined) {
+          throw new Error('missing value for --repo');
+        }
         options.repo = value;
         index += 1;
         break;
@@ -484,7 +498,9 @@ export function parseArgs(argv: readonly string[]): Options {
 
 function emitGithubOutputs(result: RenumberResult): void {
   const outputPath = process.env.GITHUB_OUTPUT;
-  if (!outputPath) return;
+  if (!outputPath) {
+    return;
+  }
   appendFileSync(
     outputPath,
     [
@@ -513,7 +529,9 @@ function run(repoRoot: string, options: Options): RenumberResult {
   if (tryGit(git, ['diff', '--quiet', 'HEAD']) === null) {
     block('The working tree has uncommitted changes. Commit or stash them first.');
   }
-  if (options.fetch && options.base === 'origin/main') git(['fetch', '--no-tags', 'origin', 'main']);
+  if (options.fetch && options.base === 'origin/main') {
+    git(['fetch', '--no-tags', 'origin', 'main']);
+  }
 
   const originalHead = git(['rev-parse', 'HEAD']);
   const mainFilenames = listRefDir(git, options.base, DRIZZLE_DIR);
@@ -557,13 +575,20 @@ function run(repoRoot: string, options: Options): RenumberResult {
   const branchOnly = [...branchTouched].filter((path) => !mainTouched.has(path));
   const blobsBefore = new Map(branchOnly.map((path) => [path, tryGit(git, ['rev-parse', `${originalHead}:${path}`])]));
 
-  if (options.strategy === 'merge') mergeBaseRef(git, options.base);
-  else rebaseOntoBase(git, repoRoot, options.base);
+  if (options.strategy === 'merge') {
+    mergeBaseRef(git, options.base);
+  } else {
+    rebaseOntoBase(git, repoRoot, options.base);
+  }
 
   resetMetaToBase(git, options.base);
-  for (const file of added) tryGit(git, ['rm', '-qf', '--', `${DRIZZLE_DIR}/${file.filename}`]);
+  for (const file of added) {
+    tryGit(git, ['rm', '-qf', '--', `${DRIZZLE_DIR}/${file.filename}`]);
+  }
   // A conflict resolution may have left the old file on disk but unstaged.
-  for (const file of added) rmSync(resolve(repoRoot, DRIZZLE_DIR, file.filename), { force: true });
+  for (const file of added) {
+    rmSync(resolve(repoRoot, DRIZZLE_DIR, file.filename), { force: true });
+  }
 
   // Does this branch change the schema at all? A data/backfill migration doesn't,
   // and then no build and no drizzle-kit run is needed.
@@ -573,7 +598,9 @@ function run(repoRoot: string, options: Options): RenumberResult {
   let when = nextWhen(maxWhen(mainJournal), Date.now());
 
   if (touchesSchema) {
-    if (options.install) execFileSync('vp', ['install', '--frozen-lockfile'], { cwd: repoRoot, stdio: 'inherit' });
+    if (options.install) {
+      execFileSync('vp', ['install', '--frozen-lockfile'], { cwd: repoRoot, stdio: 'inherit' });
+    }
     // drizzle.config.ts reads ./dist/schema/index.js — a stale build makes generate
     // see phantom column renames and stop on an interactive prompt.
     execFileSync('vp', ['run', 'build:db'], { cwd: repoRoot, stdio: 'inherit' });
@@ -586,7 +613,9 @@ function run(repoRoot: string, options: Options): RenumberResult {
       when += 1;
     }
     const tail = moves[moves.length - 1];
-    if (!tail) block('No migrations to renumber.');
+    if (!tail) {
+      block('No migrations to renumber.');
+    }
 
     const outcome = runGenerate(repoRoot, tail.from.suffix);
     if (outcome.generated === null) {
@@ -711,7 +740,9 @@ function run(repoRoot: string, options: Options): RenumberResult {
   // else's branch, so it must not be able to sweep in a stray build artifact, an
   // untracked scratch file, or the tooling checkout CI places in the workspace.
   git(['add', '--', DRIZZLE_DIR]);
-  for (const path of result.rewritten) git(['add', '--', path]);
+  for (const path of result.rewritten) {
+    git(['add', '--', path]);
+  }
 
   const subject =
     moves.length === 1 && moves[0]
@@ -729,7 +760,9 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
   try {
     result = run(repoRoot, options);
   } catch (error) {
-    if (!(error instanceof Blocked)) throw error;
+    if (!(error instanceof Blocked)) {
+      throw error;
+    }
     result = {
       status: 'blocked',
       reason: error.message,
@@ -744,8 +777,12 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
   for (const move of result.moves) {
     console.log(`[db-renumber] ${move.from.filename} → ${move.toFilename}`);
   }
-  for (const note of result.notes) console.warn(`::warning::${note}`);
-  if (result.status === 'blocked') console.error(`::error::${result.reason}`);
+  for (const note of result.notes) {
+    console.warn(`::warning::${note}`);
+  }
+  if (result.status === 'blocked') {
+    console.error(`::error::${result.reason}`);
+  }
   console.log(`[db-renumber] status: ${result.status}`);
 
   emitGithubOutputs(result);

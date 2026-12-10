@@ -70,13 +70,17 @@ it.each(['withdrawal', 'new grant', 'account switch', 'new login', 'return to pr
     await facade.started.promise;
     if (change === 'withdrawal' || change === 'new grant') {
       grant = null;
-      if (change === 'new grant') grant = {};
+      if (change === 'new grant') {
+        grant = {};
+      }
     } else if (change === 'account switch') {
       guard.expectLocalChange();
       guard.accept({ userId: 'other-climber', authSessionId: 'login-b' });
     } else {
       guard.accept({ userId: 'climber', authSessionId: 'login-b' });
-      if (change === 'return to prior login') guard.accept({ userId: 'climber', authSessionId: 'login-a' });
+      if (change === 'return to prior login') {
+        guard.accept({ userId: 'climber', authSessionId: 'login-a' });
+      }
     }
     facade.release.resolve();
     await vi.dynamicImportSettled();
@@ -87,7 +91,9 @@ it.each(['withdrawal', 'new grant', 'account switch', 'new login', 'return to pr
 it('bounds retained events while the chunk is unavailable', async () => {
   guard.accept(null);
   const facade = await coldCapture();
-  for (let index = 0; index < 40; index++) facade.track('cold event');
+  for (let index = 0; index < 40; index++) {
+    facade.track('cold event');
+  }
   await facade.started.promise;
   facade.release.resolve();
   await vi.dynamicImportSettled();

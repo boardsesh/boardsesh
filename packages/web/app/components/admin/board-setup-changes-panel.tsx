@@ -90,7 +90,9 @@ export default function BoardSetupChangesPanel() {
 
   const fetchPage = useCallback(async (after: string | null) => {
     const currentToken = tokenRef.current;
-    if (!currentToken) return;
+    if (!currentToken) {
+      return;
+    }
     const request = ++requestRef.current;
     setLoading(true);
     setLoadFailed(false);
@@ -99,20 +101,28 @@ export default function BoardSetupChangesPanel() {
         GetAdminBoardSetupChangesQueryResponse,
         GetAdminBoardSetupChangesQueryVariables
       >(GET_ADMIN_BOARD_SETUP_CHANGES, { first: SETUP_CHANGES_PAGE_SIZE, after: after ?? undefined });
-      if (request !== requestRef.current) return;
+      if (request !== requestRef.current) {
+        return;
+      }
       const page = response.adminBoardSetupChanges;
       setChanges((previous) => (after ? appendSetupChanges(previous, page.changes) : page.changes));
       setNextCursor(page.nextCursor ?? null);
     } catch (error) {
       console.error('[BoardSetupChangesPanel] Failed to load setup changes:', error);
-      if (request === requestRef.current) setLoadFailed(true);
+      if (request === requestRef.current) {
+        setLoadFailed(true);
+      }
     } finally {
-      if (request === requestRef.current) setLoading(false);
+      if (request === requestRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (!hasToken) return;
+    if (!hasToken) {
+      return;
+    }
     void fetchPage(null);
     return () => {
       requestRef.current += 1;
@@ -121,12 +131,17 @@ export default function BoardSetupChangesPanel() {
 
   const retryLoad = () => {
     // No token to read with: ask for one; the list loads once it arrives.
-    if (!tokenRef.current) void refreshAccessToken();
-    else void fetchPage(changes.length > 0 ? nextCursor : null);
+    if (!tokenRef.current) {
+      void refreshAccessToken();
+    } else {
+      void fetchPage(changes.length > 0 ? nextCursor : null);
+    }
   };
 
   const undo = async (change: BoardSetupChange) => {
-    if (undoingRef.current) return;
+    if (undoingRef.current) {
+      return;
+    }
     const currentToken = tokenRef.current;
     if (!currentToken) {
       showMessage(t('boardReports.snackbar.failed'), 'error');
@@ -145,7 +160,9 @@ export default function BoardSetupChangesPanel() {
         outcome = setupUndoOutcome({ ok: true });
       } catch (error) {
         outcome = setupUndoOutcome({ ok: false, error });
-        if (outcome === 'failed') console.error('[BoardSetupChangesPanel] Undo failed:', error);
+        if (outcome === 'failed') {
+          console.error('[BoardSetupChangesPanel] Undo failed:', error);
+        }
       }
       switch (outcome) {
         case 'undone':

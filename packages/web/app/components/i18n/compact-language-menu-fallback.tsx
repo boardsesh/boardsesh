@@ -44,13 +44,20 @@ export default function CompactLanguageMenuFallback({
   useEffect(() => {
     menuRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
     const closeOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !menuRef.current?.contains(event.target) && !anchorEl.contains(event.target))
+      if (
+        event.target instanceof Node &&
+        !menuRef.current?.contains(event.target) &&
+        !anchorEl.contains(event.target)
+      ) {
         onClose();
+      }
     };
     document.addEventListener('pointerdown', closeOutside);
     return () => {
       document.removeEventListener('pointerdown', closeOutside);
-      if (anchorEl.isConnected) anchorEl.focus();
+      if (anchorEl.isConnected) {
+        anchorEl.focus();
+      }
     };
   }, [anchorEl, onClose]);
   return (
@@ -71,11 +78,15 @@ export default function CompactLanguageMenuFallback({
       }}
       onKeyDown={(event) => {
         if (event.key === 'Escape' || event.key === 'Tab') {
-          if (event.key === 'Escape') event.preventDefault();
+          if (event.key === 'Escape') {
+            event.preventDefault();
+          }
           onClose();
           return;
         }
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+          return;
+        }
         event.preventDefault();
         const choices = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
         const activeIndex = choices.indexOf(document.activeElement as HTMLElement);

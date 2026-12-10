@@ -67,7 +67,9 @@ export default function SprayDirectoryExplorer({
     return () => window.removeEventListener('popstate', restoreMap);
   }, []);
   useEffect(() => {
-    if (!revealMap.current) return;
+    if (!revealMap.current) {
+      return;
+    }
     revealMap.current = false;
     mapContainer.current?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }, [mapOpen]);
@@ -88,8 +90,9 @@ export default function SprayDirectoryExplorer({
       try {
         return await requestSprayDirectory(nearbyInput, signal);
       } catch (error) {
-        if (!signal.aborted)
+        if (!signal.aborted) {
           Sentry.captureException(error, { tags: { surface: 'spray-wall-directory', operation: 'nearby' } });
+        }
         throw error;
       }
     },
@@ -121,8 +124,11 @@ export default function SprayDirectoryExplorer({
     revealMap.current = nextOpen;
     setMapOpen(nextOpen);
     const nextUrl = new URL(window.location.href);
-    if (nextOpen) nextUrl.searchParams.set('view', 'map');
-    else nextUrl.searchParams.delete('view');
+    if (nextOpen) {
+      nextUrl.searchParams.set('view', 'map');
+    } else {
+      nextUrl.searchParams.delete('view');
+    }
     window.history.replaceState(window.history.state, '', nextUrl);
   };
 
@@ -152,7 +158,9 @@ export default function SprayDirectoryExplorer({
               sx={{ minHeight: 44 }}
               onClick={() => {
                 setNearMe(!nearMe);
-                if (!nearMe) void location.requestPermission();
+                if (!nearMe) {
+                  void location.requestPermission();
+                }
               }}
             >
               {nearMe ? t('sprayDirectory.allWalls') : t('sprayDirectory.nearMe')}

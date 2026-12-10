@@ -34,7 +34,9 @@ const DEFAULT_IDS = [
 function option(name, fallback) {
   const index = process.argv.indexOf(name);
   const value = index >= 0 ? process.argv[index + 1] : fallback;
-  if (value === undefined) throw new Error(`Missing ${name}`);
+  if (value === undefined) {
+    throw new Error(`Missing ${name}`);
+  }
   return value;
 }
 const home = (path) => resolve(path.replace(/^~(?=\/)/, process.env.HOME ?? '~'));
@@ -60,11 +62,17 @@ const baselineRef = option('--baseline', run('git', ['-C', repository, 'merge-ba
 const keepRaw = process.argv.includes('--keep-raw');
 // The swap's two ends on GLES alone: no Metal, see writeEndpointFrames.
 const endpoints = process.argv.includes('--endpoints');
-if (endpoints && wordsOnly) throw new Error('--endpoints draws on the emulator; it cannot be --words-only');
+if (endpoints && wordsOnly) {
+  throw new Error('--endpoints draws on the emulator; it cannot be --words-only');
+}
 // Host evidence only: an emulator is this Mac's GPU stack (ANGLE on SwiftShader).
 // A phone goes through the golden's reviewed device registration instead.
-if (!/^emulator-\d+$/.test(serial)) throw new Error('--serial must name an emulator (emulator-NNNN)');
-if (existsSync(out)) throw new Error(`Output exists, pick a fresh directory: ${out}`);
+if (!/^emulator-\d+$/.test(serial)) {
+  throw new Error('--serial must name an emulator (emulator-NNNN)');
+}
+if (existsSync(out)) {
+  throw new Error(`Output exists, pick a fresh directory: ${out}`);
+}
 const build = join(out, 'build');
 const exported = join(out, 'export');
 const device = join(out, 'device');
@@ -87,12 +95,17 @@ function patchedUniforms(description, lower, upper, swap, transitioning) {
   const upperCount = description.scenes[upper].count;
   const ulp = 2 ** -23;
   let progress;
-  if (same) progress = 0;
-  else if (lowerCount > 0 && upperCount === 0) progress = float(1 - weightLower);
-  else if (lowerCount === 0 && upperCount > 0) progress = weightUpper;
-  else {
+  if (same) {
+    progress = 0;
+  } else if (lowerCount > 0 && upperCount === 0) {
+    progress = float(1 - weightLower);
+  } else if (lowerCount === 0 && upperCount > 0) {
+    progress = weightUpper;
+  } else {
     progress = float(float(float(1 - weightLower) + weightUpper) * 0.5);
-    if (shared < 1 || transitioning) progress = Math.min(Math.max(progress, ulp), float(1 - ulp));
+    if (shared < 1 || transitioning) {
+      progress = Math.min(Math.max(progress, ulp), float(1 - ulp));
+    }
   }
   const layers = description.scenes.map((scene) => scene.stampLayers);
   const inside = progress > 0 && progress < 1;
@@ -146,10 +159,16 @@ function writeEndpointFrames() {
   };
   for (const sheet of plan.sheets.filter((candidate) => candidate.id.startsWith('I-'))) {
     for (const frame of sheet.frames) {
-      if (frame.lower === frame.upper) continue;
-      if (!frame.look) throw new Error(`${sheet.id} has no look`);
+      if (frame.lower === frame.upper) {
+        continue;
+      }
+      if (!frame.look) {
+        throw new Error(`${sheet.id} has no look`);
+      }
       const key = `${frame.look.join(',')}|${frame.packet}|${frame.lower}|${frame.upper}`;
-      if (seen.has(key)) continue;
+      if (seen.has(key)) {
+        continue;
+      }
       seen.add(key);
       const description = plan.packets[frame.packet];
       const { width, height } = plan.boards[description.board];
@@ -179,7 +198,9 @@ function writeEndpointFrames() {
       }
     }
   }
-  if (checks.length === 0) throw new Error("No pairs on I's sheets");
+  if (checks.length === 0) {
+    throw new Error("No pairs on I's sheets");
+  }
   writeFileSync(join(exported, 'frames.tsv'), table);
   writeFileSync(join(exported, 'frames.json'), JSON.stringify({ packets, frames: rows }, null, 2));
   console.log(JSON.stringify({ status: 'ENDPOINT_FRAMES', checks: checks.length, frames: rows.length }));
@@ -216,8 +237,9 @@ if (!endpoints) {
 const testSources = join(build, 'kotlin-test');
 mkdirSync(testSources);
 const baselineKotlin = run('git', ['-C', repository, 'show', `${baselineRef}:${kotlin}/OverlayShader.kt`]);
-if (baselineKotlin.split('internal object OverlayShader {').length !== 2)
+if (baselineKotlin.split('internal object OverlayShader {').length !== 2) {
   throw new Error('Baseline shader envelope changed');
+}
 writeFileSync(
   join(testSources, 'BaselineOverlayShader.kt'),
   baselineKotlin.replace('internal object OverlayShader {', 'internal object BaselineOverlayShader {'),
@@ -305,7 +327,9 @@ const gradle = spawnSync(
   { cwd: androidProject, encoding: 'utf8', timeout: 900_000, maxBuffer: 64 * 1024 * 1024 },
 );
 writeFileSync(join(build, 'kotlin-export.log'), `${gradle.stdout}\n${gradle.stderr}`);
-if (gradle.status !== 0) throw new Error(`Kotlin export failed; see ${join(build, 'kotlin-export.log')}`);
+if (gradle.status !== 0) {
+  throw new Error(`Kotlin export failed; see ${join(build, 'kotlin-export.log')}`);
+}
 
 if (wordsOnly) {
   console.log(run(preview, ['compare', work, exported, '-', join(out, 'compare')], { timeout: 3_600_000 }).trim());
@@ -316,14 +340,16 @@ if (wordsOnly) {
 const manifest = JSON.parse(readFileSync(join(exported, 'frames.json'), 'utf8'));
 mkdirSync(join(device, 'frames'), { recursive: true });
 mkdirSync(join(device, 'shaders'));
-for (const file of ['after.vert', 'after.frag', 'base.vert', 'base.frag', 'baseline.vert', 'baseline.frag'])
+for (const file of ['after.vert', 'after.frag', 'base.vert', 'base.frag', 'baseline.vert', 'baseline.frag']) {
   copyFileSync(join(exported, 'shaders', file), join(device, 'shaders', file));
+}
 copyFileSync(join(exported, 'frames.tsv'), join(device, 'frames.tsv'));
 const directories = new Map(manifest.frames.map((frame) => [frame.directory, manifest.packets[frame.packet].source]));
 for (const [directory, source] of directories) {
   mkdirSync(join(device, directory), { recursive: true });
-  for (const file of ['pixels.bin', 'descriptors.bin', 'resources.bin'])
+  for (const file of ['pixels.bin', 'descriptors.bin', 'resources.bin']) {
     copyFileSync(join(source, file), join(device, directory, file));
+  }
 }
 for (const { name } of manifest.frames) {
   copyFileSync(join(exported, 'frames', `${name}.uniforms`), join(device, 'frames', `${name}.uniforms`));
@@ -335,11 +361,12 @@ if (golden) {
   mkdirSync(goldenDevice);
   copyFileSync(join(golden, 'inputs', inputs.pixelFiles.new), join(goldenDevice, 'pixels.bin'));
   copyFileSync(join(golden, 'inputs', inputs.resourceFiles.new), join(goldenDevice, 'resources.bin'));
-  for (const variant of ['transition', 'editor'])
+  for (const variant of ['transition', 'editor']) {
     copyFileSync(
       join(golden, 'inputs', inputs.descriptorFiles[variant].new),
       join(goldenDevice, `descriptors-${variant}.bin`),
     );
+  }
   let samples = '';
   for (const sample of inputs.samples) {
     copyFileSync(
@@ -385,7 +412,9 @@ try {
     });
     writeFileSync(join(out, 'gles-parity.json'), parity.stdout.trim());
     console.log(parity.stdout.trim().slice(0, 400));
-    if (parity.status !== 0) console.error(`GLES look-off parity failed: ${parity.stderr}`);
+    if (parity.status !== 0) {
+      console.error(`GLES look-off parity failed: ${parity.stderr}`);
+    }
   }
   run(adb, ['-s', serial, 'pull', `${remote}/out`, raw], { timeout: 1_200_000 });
 } finally {
@@ -398,14 +427,19 @@ if (endpoints) {
   const results = endpointChecks.map((check) => {
     const look = readFileSync(join(raw, `${check.name}-look.rgba`));
     const still = readFileSync(join(raw, `${check.name}-still.rgba`));
-    if (look.length !== still.length) throw new Error(`${check.name}: frame sizes differ`);
+    if (look.length !== still.length) {
+      throw new Error(`${check.name}: frame sizes differ`);
+    }
     let changedPixels = 0;
     let maxChannelDifference = 0;
     for (let pixel = 0; pixel < look.length; pixel += 4) {
       let largest = 0;
-      for (let channel = 0; channel < 4; channel++)
+      for (let channel = 0; channel < 4; channel++) {
         largest = Math.max(largest, Math.abs(look[pixel + channel] - still[pixel + channel]));
-      if (largest > 0) changedPixels++;
+      }
+      if (largest > 0) {
+        changedPixels++;
+      }
       maxChannelDifference = Math.max(maxChannelDifference, largest);
     }
     return { ...check, changedPixels, maxChannelDifference };
@@ -417,10 +451,20 @@ if (endpoints) {
     JSON.stringify({ status, checks: results.length, differing, rows: results }, null, 2),
   );
   console.log(JSON.stringify({ status, checks: results.length, differing }));
-  if (!keepRaw) for (const file of readdirSync(raw).filter((name) => name.endsWith('.rgba'))) rmSync(join(raw, file));
-  if (differing > 0) process.exit(4);
+  if (!keepRaw) {
+    for (const file of readdirSync(raw).filter((name) => name.endsWith('.rgba'))) {
+      rmSync(join(raw, file));
+    }
+  }
+  if (differing > 0) {
+    process.exit(4);
+  }
   process.exit(0);
 }
 const compared = run(preview, ['compare', work, exported, raw, join(out, 'compare')], { timeout: 3_600_000 }).trim();
 console.log(compared);
-if (!keepRaw) for (const file of readdirSync(raw).filter((name) => name.endsWith('.rgba'))) rmSync(join(raw, file));
+if (!keepRaw) {
+  for (const file of readdirSync(raw).filter((name) => name.endsWith('.rgba'))) {
+    rmSync(join(raw, file));
+  }
+}

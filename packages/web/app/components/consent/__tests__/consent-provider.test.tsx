@@ -112,7 +112,9 @@ describe('ConsentProvider shared-cookie response races', () => {
     const consent = await import('@/app/lib/consent');
     const listenerGrants: boolean[] = [];
     consent.subscribeWebConsent(() => {
-      if (consent.getWebConsentRecord()?.analytics === 'granted') listenerGrants.push(consent.hasAnalyticsConsent());
+      if (consent.getWebConsentRecord()?.analytics === 'granted') {
+        listenerGrants.push(consent.hasAnalyticsConsent());
+      }
     });
     function ConsentProbe() {
       const { granted, snapshot } = useConsent();
@@ -184,7 +186,9 @@ describe('ConsentProvider shared-cookie response races', () => {
       let accountAnswer: ConsentRecord | null = operation === 'read' ? grantedRecord : null;
       transport.request.mockImplementation((query: string, variables?: { input: { analytics: string } }) => {
         const reading = query === GET_MY_ANALYTICS_CONSENT;
-        if (!reading) accountAnswer = variables?.input.analytics === 'denied' ? deniedRecord : grantedRecord;
+        if (!reading) {
+          accountAnswer = variables?.input.analytics === 'denied' ? deniedRecord : grantedRecord;
+        }
         if (!delayed && reading === (operation === 'read')) {
           delayed = true;
           return delayedServer;

@@ -16,7 +16,9 @@ import { parseStableState } from './lib/ota-stable.ts';
 
 export async function notifyCommand(argv: string[], environment = process.env): Promise<void> {
   const [command, ...rest] = argv;
-  if (command !== 'record' && command !== 'deliver') throw new Error('Use record or deliver.');
+  if (command !== 'record' && command !== 'deliver') {
+    throw new Error('Use record or deliver.');
+  }
   const flags = new Map<string, string>();
   const allowed = [
     '--events',
@@ -33,13 +35,20 @@ export async function notifyCommand(argv: string[], environment = process.env): 
   ];
   for (let index = 0; index < rest.length; index += 2) {
     const argument = rest[index + 1];
-    if (!allowed.includes(rest[index]) || flags.has(rest[index]) || argument === undefined || argument.startsWith('--'))
+    if (
+      !allowed.includes(rest[index]) ||
+      flags.has(rest[index]) ||
+      argument === undefined ||
+      argument.startsWith('--')
+    ) {
       throw new Error(`Invalid notification argument: ${rest[index]}`);
+    }
     flags.set(rest[index], argument);
   }
   const path = flags.get('--state') ?? flags.get('--events');
-  if (!path || (flags.has('--state') && flags.has('--events')))
+  if (!path || (flags.has('--state') && flags.has('--events'))) {
     throw new Error('Provide exactly one --state or --events file.');
+  }
   const state = flags.has('--state') ? parseStableState(JSON.parse(readFileSync(path, 'utf8')) as unknown) : null;
   const outbox: DeploymentOutbox = state
     ? (state.notifications ??= emptyDeploymentOutbox())
@@ -69,7 +78,9 @@ export async function notifyCommand(argv: string[], environment = process.env): 
       flags.get('--key') ?? `${environment.GITHUB_RUN_ID ?? new Date().toISOString()}:${JSON.stringify(event)}`,
     );
     save();
-  } else await deliverDeploymentEvents({ outbox, webhook: environment.DISCORD_DEPLOY_WEBHOOK, save });
+  } else {
+    await deliverDeploymentEvents({ outbox, webhook: environment.DISCORD_DEPLOY_WEBHOOK, save });
+  }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   notifyCommand(process.argv.slice(2)).catch((error: unknown) => {

@@ -17,7 +17,9 @@ export default function PhysicalBoardPreview({ board, label }: { board: BoardDis
   const artwork = useMemo(() => {
     try {
       const boardName = SUPPORTED_BOARDS.find((supportedBoard) => supportedBoard === board.boardType);
-      if (!boardName || boardName === 'spray') return null;
+      if (!boardName || boardName === 'spray') {
+        return null;
+      }
       const boardDetails = getBoardImageDetailsForBoard({
         board_name: boardName,
         layout_id: board.layoutId,
@@ -37,7 +39,9 @@ export default function PhysicalBoardPreview({ board, label }: { board: BoardDis
   }, [board.boardType, board.layoutId, board.sizeId, board.setIds, board.currentClimb?.frames]);
 
   const handleImageError = useCallback(() => {
-    if (artwork) setFailedImageUrl(artwork.url);
+    if (artwork) {
+      setFailedImageUrl(artwork.url);
+    }
   }, [artwork]);
 
   return (

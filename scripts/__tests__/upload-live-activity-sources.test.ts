@@ -22,7 +22,9 @@ vi.mock('../import-live-activity-footage', () => ({ importLiveActivityFootage: v
 const directories: string[] = [];
 afterEach(() => {
   vi.resetAllMocks();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 function temporary() {
   const directory = mkdtempSync(join(tmpdir(), 'source-release-test-'));
@@ -122,10 +124,13 @@ function scenario() {
   };
   committed.footage = sources;
   writeFileSync(join(fixtureRoot, 'manifest.json'), `${JSON.stringify(committed, null, 2)}\n`);
-  for (const fixture of Object.values(committed.fixtures))
+  for (const fixture of Object.values(committed.fixtures)) {
     copyFileSync(join(LIVE_ACTIVITY_FIXTURE_ROOT, fixture.file), join(fixtureRoot, fixture.file));
+  }
   const transport = release(sources);
-  for (const asset of transport.assets) asset.size = archives[asset.id === 1 ? 'kilter' : 'tension'].length;
+  for (const asset of transport.assets) {
+    asset.size = archives[asset.id === 1 ? 'kilter' : 'tension'].length;
+  }
   const events: string[] = [];
   const github = {
     release: vi.fn(() => transport),
@@ -176,13 +181,27 @@ describe('reviewed physical source release transport', () => {
     'rejects an untrusted or incomplete transport: %s',
     (failure) => {
       const document = release();
-      if (failure === 'published') document.draft = false;
-      if (failure === 'foreign') document.url = 'https://api.github.com/repos/attacker/other/releases/123';
-      if (failure === 'wrong-name') document.assets[0].name = 'kilter.zip';
-      if (failure === 'duplicate-name') document.assets[1].name = document.assets[0].name;
-      if (failure === 'oversized') document.assets[0].size = 1024 ** 3 + 1;
-      if (failure === 'foreign-asset') document.assets[0].url = 'https://example.com/source.zip';
-      if (failure === 'uploading') document.assets[0].state = 'new';
+      if (failure === 'published') {
+        document.draft = false;
+      }
+      if (failure === 'foreign') {
+        document.url = 'https://api.github.com/repos/attacker/other/releases/123';
+      }
+      if (failure === 'wrong-name') {
+        document.assets[0].name = 'kilter.zip';
+      }
+      if (failure === 'duplicate-name') {
+        document.assets[1].name = document.assets[0].name;
+      }
+      if (failure === 'oversized') {
+        document.assets[0].size = 1024 ** 3 + 1;
+      }
+      if (failure === 'foreign-asset') {
+        document.assets[0].url = 'https://example.com/source.zip';
+      }
+      if (failure === 'uploading') {
+        document.assets[0].state = 'new';
+      }
       expect(() =>
         selectSourceReleaseAssets(document, 'boardsesh/boardsesh', '123', {
           kilter: source('kilter'),
@@ -208,13 +227,22 @@ describe('reviewed physical source release transport', () => {
           : failure === 'gap'
             ? entries(['00001.jpg', '00003.jpg'])
             : entries();
-      if (failure === 'path') contents.push({ name: '../escape.jpg', contents: 'no' });
-      if (failure === 'duplicate') contents.push(contents[1]);
-      if (failure === 'symlink') contents[1].mode = 0o120777;
-      if (failure === 'unlisted-frame') contents.push({ name: '00003.jpg', contents: 'not in provenance' });
+      if (failure === 'path') {
+        contents.push({ name: '../escape.jpg', contents: 'no' });
+      }
+      if (failure === 'duplicate') {
+        contents.push(contents[1]);
+      }
+      if (failure === 'symlink') {
+        contents[1].mode = 0o120777;
+      }
+      if (failure === 'unlisted-frame') {
+        contents.push({ name: '00003.jpg', contents: 'not in provenance' });
+      }
       const archive = zip(root, contents);
-      if (failure === 'bomb')
+      if (failure === 'bomb') {
         archive.writeUInt32LE(1024 ** 3 + 1, archive.indexOf(Buffer.from('PK\x01\x02', 'binary')) + 24);
+      }
       writeFileSync(join(root, 'archive.zip'), archive);
       await expect(
         extractSourceArchive(join(root, 'archive.zip'), nativeCaptureSha256(archive), join(root, 'output')),

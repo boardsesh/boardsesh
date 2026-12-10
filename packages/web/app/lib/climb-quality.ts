@@ -35,13 +35,19 @@ export type NormalizedQuality = { average: number; ratingCount: number };
 export function normalizedQuality(
   stats: Pick<ClimbStatsForAngle, 'quality_normalized' | 'quality_average' | 'rating_count'> | undefined,
 ): NormalizedQuality | null {
-  if (!stats || !stats.quality_normalized) return null;
+  if (!stats || !stats.quality_normalized) {
+    return null;
+  }
 
   const average = stats.quality_average === null ? Number.NaN : Number(stats.quality_average);
-  if (!Number.isFinite(average) || average < WORST_QUALITY || average > BEST_QUALITY) return null;
+  if (!Number.isFinite(average) || average < WORST_QUALITY || average > BEST_QUALITY) {
+    return null;
+  }
 
   const ratingCount = Number(stats.rating_count);
-  if (!Number.isFinite(ratingCount) || ratingCount < 1) return null;
+  if (!Number.isFinite(ratingCount) || ratingCount < 1) {
+    return null;
+  }
 
   return { average, ratingCount: Math.trunc(ratingCount) };
 }

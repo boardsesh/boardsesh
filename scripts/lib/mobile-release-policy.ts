@@ -24,7 +24,9 @@ export const LIVE_STORE_MAX_AGE_MS = 6 * 60 * 60 * 1_000;
 /** Read the literal Expo marketing version without executing branch configuration. */
 export function readMarketingVersion(source: string): string {
   const matches = [...source.matchAll(/^\s*version\s*:\s*(['"])(\d+\.\d+\.\d+)\1\s*,?\s*$/gm)];
-  if (matches.length !== 1) throw new Error('Expected one literal mobile marketing version');
+  if (matches.length !== 1) {
+    throw new Error('Expected one literal mobile marketing version');
+  }
   return matches[0]![2]!;
 }
 
@@ -46,11 +48,12 @@ export function parseLiveStoreRuntimes(
     throw new Error('Invalid live store runtime schema or timestamp');
   }
   const age = now - Date.parse(checkedAt);
-  if (age < -60_000 || age > maxAgeMs)
+  if (age < -60_000 || age > maxAgeMs) {
     throw new Error(
       `Live store runtime evidence is stale (age ${Math.floor(age / 1000)} seconds; maximum ${maxAgeMs / 1000} seconds). ` +
         'Resolve it again: re-run all jobs of this workflow run, or dispatch a new run.',
     );
+  }
   const platformRecord = (platform: MobilePlatform): LiveStoreRuntime => {
     const runtime = record(parsed[platform]);
     const { version, buildNumber, runtimeVersion, buildTag, commit, protectedRuntimeVersions } = runtime;
@@ -70,8 +73,9 @@ export function parseLiveStoreRuntimes(
         (fingerprint) => typeof fingerprint === 'string' && FULL_FINGERPRINT.test(fingerprint),
       ) ||
       !protectedRuntimeVersions.includes(runtimeVersion)
-    )
+    ) {
       throw new Error(`Invalid ${platform} live store runtime evidence`);
+    }
     const tag = parseBuildTag(buildTag);
     if (
       !tag ||
@@ -79,8 +83,9 @@ export function parseLiveStoreRuntimes(
       tag.version !== version ||
       tag.buildNumber !== buildNumber ||
       !runtimeVersion.startsWith(tag.shortFp)
-    )
+    ) {
       throw new Error(`Invalid ${platform} live build provenance`);
+    }
     return {
       version,
       buildNumber: buildNumber as number,

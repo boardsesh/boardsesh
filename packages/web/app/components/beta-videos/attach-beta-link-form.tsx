@@ -79,7 +79,9 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
   const { showMessage } = useSnackbar();
 
   const instagramCaption = useMemo(() => {
-    if (!climbName || angle == null) return '';
+    if (!climbName || angle == null) {
+      return '';
+    }
     return buildInstagramCaption({
       climbName,
       angle,
@@ -99,7 +101,9 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!token) throw new Error('Auth token not available');
+      if (!token) {
+        throw new Error('Auth token not available');
+      }
       const client = createGraphQLHttpClient(token);
       const variables: AttachBetaLinkMutationVariables = {
         input: {
@@ -139,7 +143,9 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
   const canSubmit = !!trimmed && !validationError && !mutation.isPending;
 
   const handleCopyAndOpenInstagram = async () => {
-    if (!instagramCaption || isLaunchingInstagram) return;
+    if (!instagramCaption || isLaunchingInstagram) {
+      return;
+    }
     setIsLaunchingInstagram(true);
     let result: { copied: boolean; opened: boolean };
     try {

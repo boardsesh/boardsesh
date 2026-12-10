@@ -96,6 +96,8 @@ export function readStack(browserName: string, scenario: PartnerScenario): Partn
   }
   const serialized = JSON.parse(raw) as SerializedPartnerOAuthStack;
   const seed = serialized.seeds[`${browserName}:${scenario}`];
-  if (!seed) throw new Error(`No owned partner fixture for ${browserName}:${scenario}`);
+  if (!seed) {
+    throw new Error(`No owned partner fixture for ${browserName}:${scenario}`);
+  }
   return { ...serialized, ...seed };
 }

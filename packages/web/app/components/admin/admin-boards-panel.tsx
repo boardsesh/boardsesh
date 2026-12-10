@@ -59,7 +59,9 @@ function AdminBoardEditor({
       mode="admin"
       board={initialBoard}
       onSuccess={async (updatedBoard) => {
-        if (mountedRef.current) await onSaved(updatedBoard);
+        if (mountedRef.current) {
+          await onSaved(updatedBoard);
+        }
       }}
       onCancel={onCancel}
     />
@@ -108,7 +110,9 @@ export default function AdminBoardsPanel({ viewerUserId }: { viewerUserId: strin
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     queryFn: async () => {
-      if (!editingUuid) return null;
+      if (!editingUuid) {
+        return null;
+      }
       const client = createGraphQLHttpClient(token);
       const response = await client.request<AdminBoardQueryResponse, AdminBoardQueryVariables>(ADMIN_BOARD, {
         boardUuid: editingUuid,
@@ -135,13 +139,19 @@ export default function AdminBoardsPanel({ viewerUserId }: { viewerUserId: strin
     const nextQuery = searchInput.trim();
     setPage(0);
     setQuery(nextQuery);
-    if (nextQuery === query && page === 0) void boardsQuery.refetch();
+    if (nextQuery === query && page === 0) {
+      void boardsQuery.refetch();
+    }
   };
 
-  if (!token || !isCurrentViewer) return <Alert severity="warning">{t('auth.signInRequired')}</Alert>;
+  if (!token || !isCurrentViewer) {
+    return <Alert severity="warning">{t('auth.signInRequired')}</Alert>;
+  }
 
   if (editingUuid) {
-    if (boardQuery.isPending) return <CircularProgress aria-label={t('boards.loading')} />;
+    if (boardQuery.isPending) {
+      return <CircularProgress aria-label={t('boards.loading')} />;
+    }
     if (boardQuery.isError || !boardQuery.data) {
       return (
         <Stack spacing={2}>

@@ -44,8 +44,12 @@ const CELL_SHAPES: Record<CellShape, { gridColumn: string; gridRow: string; slot
  * tall left half beside two squares, four make the 2×2.
  */
 function cellShape(index: number, count: number): CellShape {
-  if (count === 1) return 'full';
-  if (count === 2 || (count === 3 && index === 0)) return 'tall';
+  if (count === 1) {
+    return 'full';
+  }
+  if (count === 2 || (count === 3 && index === 0)) {
+    return 'tall';
+  }
   return 'square';
 }
 
@@ -87,14 +91,20 @@ export default function PlaylistCoverMosaic({
   const cells = useMemo<CoverCell[]>(() => {
     const drawable: Array<Pick<CoverCell, 'climb' | 'boardDetails'>> = [];
     for (const climb of climbs) {
-      if (drawable.length === PLAYLIST_COVER_MAX_CLIMBS) break;
+      if (drawable.length === PLAYLIST_COVER_MAX_CLIMBS) {
+        break;
+      }
       const boardDetails = getBoardImageDetailsForPlaylist(climb.boardType ?? fallbackBoardType, climb.layoutId);
-      if (boardDetails) drawable.push({ climb, boardDetails });
+      if (boardDetails) {
+        drawable.push({ climb, boardDetails });
+      }
     }
     return drawable.map((cell, index) => ({ ...cell, shape: cellShape(index, drawable.length) }));
   }, [climbs, fallbackBoardType]);
 
-  if (cells.length === 0) return <>{fallback}</>;
+  if (cells.length === 0) {
+    return <>{fallback}</>;
+  }
 
   // One climb is drawn across the whole tile, past what a 200px thumbnail can
   // hold sharply, so it gets the full render. Smaller cells share the rows' thumbnails.

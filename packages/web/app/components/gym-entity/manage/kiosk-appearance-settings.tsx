@@ -30,7 +30,9 @@ export default function KioskAppearanceSettings({
         aria-describedby={`${appearanceId}-description`}
         value={theme}
         onChange={(_, selectedTheme) => {
-          if (selectedTheme === 'dark' || selectedTheme === 'light') onChange(selectedTheme);
+          if (selectedTheme === 'dark' || selectedTheme === 'light') {
+            onChange(selectedTheme);
+          }
         }}
       >
         <FormControlLabel value="dark" control={<Radio />} label={t('manage.editor.appearance.dark')} />

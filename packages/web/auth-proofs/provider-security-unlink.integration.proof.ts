@@ -50,7 +50,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -80,7 +82,9 @@ beforeAll(async () => {
   google = await startGoogleOidcFixture(process.env.GOOGLE_CLIENT_ID ?? '');
   patchNextRequestIo();
   const provider = authOptions.providers.find((configured) => configured.id === 'google');
-  if (!provider || provider.type !== 'oauth' || !provider.options) throw new Error('No Google provider configured');
+  if (!provider || provider.type !== 'oauth' || !provider.options) {
+    throw new Error('No Google provider configured');
+  }
   Object.assign(provider.options, { wellKnown: google.discoveryUrl });
   steps = providerSecuritySteps(providerSecurityRoute, authRoute, google);
 });
@@ -91,7 +95,9 @@ beforeEach(() => {
   vi.stubEnv('CURRENT_STORE_PROVIDER_SECURITY_MODE', 'backend-staging');
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
-    if (url === GOOGLE_CERTS_URL) return Response.json(google.certificates());
+    if (url === GOOGLE_CERTS_URL) {
+      return Response.json(google.certificates());
+    }
     return realFetch(input, init);
   });
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -127,7 +133,9 @@ async function climberWithGoogle() {
 async function startUnlinkOfGoogle(jar: CookieJar) {
   const methods = await steps.methodsOf(jar);
   const google = methods.providers.find((method) => method.provider === 'google');
-  if (!google) throw new Error('No Google method to unlink');
+  if (!google) {
+    throw new Error('No Google method to unlink');
+  }
   const started = await steps.post('start', jar, { action: 'unlink', provider: 'google', methodId: google.methodId });
   expect(started.status).toBe(200);
 }

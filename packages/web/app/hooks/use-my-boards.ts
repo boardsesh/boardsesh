@@ -33,7 +33,9 @@ export function useMyBoards(enabled: boolean, limit = 50, initialBoards?: UserBo
   const hasDataRef = useRef(hasInitialData);
 
   useEffect(() => {
-    if (!enabled || !isAuthenticated || !token) return;
+    if (!enabled || !isAuthenticated || !token) {
+      return;
+    }
 
     let cancelled = false;
     // Only show loading if we don't already have data
@@ -56,10 +58,14 @@ export function useMyBoards(enabled: boolean, limit = 50, initialBoards?: UserBo
       })
       .catch((err) => {
         console.error('Failed to fetch boards:', err);
-        if (!cancelled) setError('Failed to load your boards');
+        if (!cancelled) {
+          setError('Failed to load your boards');
+        }
       })
       .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -69,7 +75,9 @@ export function useMyBoards(enabled: boolean, limit = 50, initialBoards?: UserBo
   }, [enabled, isAuthenticated, token, limit]);
 
   const loadMore = useCallback(() => {
-    if (!hasMore || isFetchingMoreRef.current || !token || !isAuthenticated) return;
+    if (!hasMore || isFetchingMoreRef.current || !token || !isAuthenticated) {
+      return;
+    }
 
     isFetchingMoreRef.current = true;
     setIsFetchingMore(true);

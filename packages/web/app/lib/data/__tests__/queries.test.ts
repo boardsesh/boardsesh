@@ -5,14 +5,18 @@ import type { Climb } from '@/app/lib/types';
 
 /** `getClimb` resolves `null` for a genuinely missing row; these cases all expect a hit. */
 function assertClimb(climb: Climb | null): Climb {
-  if (!climb) throw new Error('expected getClimb to resolve a climb row');
+  if (!climb) {
+    throw new Error('expected getClimb to resolve a climb row');
+  }
   return climb;
 }
 
 const { mockSqlTag, rowsFromResultMock } = vi.hoisted(() => {
   const mockSqlTag = Object.assign(vi.fn(), { unsafe: vi.fn() });
   const rowsFromResultMock = <T>(result: unknown): T[] => {
-    if (Array.isArray(result)) return result as T[];
+    if (Array.isArray(result)) {
+      return result as T[];
+    }
     throw new TypeError('Expected postgres-js query result to be a row array');
   };
   return { mockSqlTag, rowsFromResultMock };

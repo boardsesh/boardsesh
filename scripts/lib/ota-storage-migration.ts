@@ -57,15 +57,21 @@ export function classifyStorageEndpoint(rawEndpoint: string): StorageProvider {
     return 'unknown';
   }
   const hostname = endpoint.hostname.toLowerCase();
-  if (hostname.endsWith('.r2.cloudflarestorage.com')) return 'r2';
-  if (hostname === 't3.storage.dev' || hostname.endsWith('.tigris.dev')) return 'tigris';
+  if (hostname.endsWith('.r2.cloudflarestorage.com')) {
+    return 'r2';
+  }
+  if (hostname === 't3.storage.dev' || hostname.endsWith('.tigris.dev')) {
+    return 'tigris';
+  }
   return 'unknown';
 }
 
 function inventoryMap(entries: readonly ObjectInventoryEntry[]): Map<string, number> {
   const result = new Map<string, number>();
   for (const entry of entries) {
-    if (result.has(entry.key)) throw new Error(`Duplicate object key in inventory: ${entry.key}`);
+    if (result.has(entry.key)) {
+      throw new Error(`Duplicate object key in inventory: ${entry.key}`);
+    }
     result.set(entry.key, entry.size);
   }
   return result;
@@ -84,11 +90,16 @@ export function diffInventories(
 
   for (const [key, sourceSize] of sourceSizes) {
     const destinationSize = destinationSizes.get(key);
-    if (destinationSize === undefined) missing.push(key);
-    else if (destinationSize !== sourceSize) sizeMismatches.push({ key, sourceSize, destinationSize });
+    if (destinationSize === undefined) {
+      missing.push(key);
+    } else if (destinationSize !== sourceSize) {
+      sizeMismatches.push({ key, sourceSize, destinationSize });
+    }
   }
   for (const key of destinationSizes.keys()) {
-    if (!sourceSizes.has(key)) extra.push(key);
+    if (!sourceSizes.has(key)) {
+      extra.push(key);
+    }
   }
 
   missing.sort();
@@ -147,7 +158,9 @@ export async function verifyObjectStores(
   concurrency = 4,
   inventoryPolicy: InventoryPolicy = 'exact',
 ): Promise<readonly VerificationProblem[]> {
-  if (!Number.isInteger(concurrency) || concurrency <= 0) throw new Error('Verification concurrency must be positive.');
+  if (!Number.isInteger(concurrency) || concurrency <= 0) {
+    throw new Error('Verification concurrency must be positive.');
+  }
   const difference = diffInventories(sourceInventory, destinationInventory);
   const problems: VerificationProblem[] = [
     ...difference.missing.map((key) => ({ key, kind: 'missing' as const, detail: 'absent from destination' })),

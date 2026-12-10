@@ -20,22 +20,32 @@ export default function GymFollowButton(props: GymFollowButtonProps) {
     };
   }, []);
   const activate = () => {
-    if (importing.current) return;
+    if (importing.current) {
+      return;
+    }
     importing.current = true;
     setFailed(false);
     void import('./gym-follow-runtime')
       .then(({ default: Component }) => {
-        if (mounted.current) setRuntime(() => Component);
+        if (mounted.current) {
+          setRuntime(() => Component);
+        }
       })
       .catch(() => {
-        if (mounted.current) setFailed(true);
+        if (mounted.current) {
+          setFailed(true);
+        }
       })
       .finally(() => {
         importing.current = false;
       });
   };
-  if (session.status !== 'authenticated' || session.data.user.id === props.ownerId) return null;
-  if (Runtime) return <Runtime {...props} initialToggle />;
+  if (session.status !== 'authenticated' || session.data.user.id === props.ownerId) {
+    return null;
+  }
+  if (Runtime) {
+    return <Runtime {...props} initialToggle />;
+  }
   return (
     <Button
       variant={props.isFollowedByMe ? 'outlined' : 'contained'}

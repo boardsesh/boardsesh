@@ -32,7 +32,9 @@ export function cppStorySourceSha256(root = ROOT): string {
   })
     .split('\0')
     .filter((path) => isReplayCapturePath(path) && existsSync(join(root, path)));
-  if (!paths.length) throw new Error('No story capture sources found');
+  if (!paths.length) {
+    throw new Error('No story capture sources found');
+  }
   return digest(
     canonicalJson(
       Object.fromEntries([...new Set(paths)].sort().map((path) => [path, digest(readFileSync(join(root, path)))])),
@@ -62,7 +64,9 @@ export function assertCppStoryCapture(
   expected: { target: CppTarget; locale: string; device: string; sourceSha256: string },
   rawDirectory: string,
 ): asserts candidate is CppStoryCapture {
-  if (!candidate || typeof candidate !== 'object') throw new Error('Missing CPP story provenance');
+  if (!candidate || typeof candidate !== 'object') {
+    throw new Error('Missing CPP story provenance');
+  }
   const capture = candidate as CppStoryCapture;
   if (
     capture.kind !== 'view-stories' ||
@@ -75,12 +79,14 @@ export function assertCppStoryCapture(
     !['dark', 'light'].includes(capture.theme) ||
     !['liquidGlass', 'material'].includes(capture.variant) ||
     !['classic', 'aura'].includes(capture.renderMode)
-  )
+  ) {
     throw new Error('Stale or invalid CPP story provenance');
+  }
   const rebuilt = createCppStoryCapture(
     { ...expected, theme: capture.theme, variant: capture.variant, renderMode: capture.renderMode },
     rawDirectory,
   );
-  if (canonicalJson(candidate) !== canonicalJson(rebuilt))
+  if (canonicalJson(candidate) !== canonicalJson(rebuilt)) {
     throw new Error('CPP story scene or pixel provenance changed');
+  }
 }

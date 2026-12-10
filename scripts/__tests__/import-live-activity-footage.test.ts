@@ -45,7 +45,9 @@ function temporary(): string {
 }
 afterEach(() => {
   vi.mocked(renameSync).mockReset();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function provenance(): ReviewedFootage {
@@ -187,7 +189,9 @@ describe('retained physical Live Activity footage', () => {
       });
       expect(readdirSync(root).filter((name) => name.includes('.pending-') || name.endsWith('.lock'))).toEqual([]);
     } finally {
-      if (first.child.exitCode === null) first.child.kill();
+      if (first.child.exitCode === null) {
+        first.child.kill();
+      }
       await first.finished;
     }
   }, 30_000);
@@ -308,7 +312,9 @@ describe('retained physical Live Activity footage', () => {
     const original = await sharp({ create: { width: 1170, height: 2532, channels: 3, background: '#112233' } })
       .jpeg()
       .toBuffer();
-    for (const frame of source.frames) writeFileSync(join(input, frame.file), original);
+    for (const frame of source.frames) {
+      writeFileSync(join(input, frame.file), original);
+    }
     const provenancePath = join(input, 'reviewed.json');
     writeFileSync(
       provenancePath,
@@ -424,8 +430,11 @@ describe('retained physical Live Activity footage', () => {
           root,
           async () => {
             mkdirSync(dirname(concurrentPath), { recursive: true });
-            if (concurrentDestination === 'frames') mkdirSync(concurrentPath);
-            else writeFileSync(concurrentPath, 'preserve concurrent marks');
+            if (concurrentDestination === 'frames') {
+              mkdirSync(concurrentPath);
+            } else {
+              writeFileSync(concurrentPath, 'preserve concurrent marks');
+            }
             concurrentInode = statSync(concurrentPath).ino;
             return archive!;
           },
@@ -438,8 +447,9 @@ describe('retained physical Live Activity footage', () => {
       expect(readdirSync(join(concurrentWork, 'marks'))).toEqual(
         concurrentDestination === 'marks' ? ['lock-screen.json'] : [],
       );
-      if (concurrentDestination === 'marks')
+      if (concurrentDestination === 'marks') {
         expect(readFileSync(concurrentPath, 'utf8')).toBe('preserve concurrent marks');
+      }
     }
 
     const corruptedOutput = temporary();

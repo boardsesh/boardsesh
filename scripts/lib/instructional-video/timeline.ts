@@ -29,17 +29,24 @@ export function voicePath(workRoot: string, episodeId: string, beatId: string, d
   const matches = ['wav', 'm4a', 'mp3']
     .map((extension) => resolve(audioDirectory, `${beatId}.${extension}`))
     .filter(existsSync);
-  if (matches.length > 1) throw new Error(`More than one recording for ${beatId}; keep one WAV, M4A or MP3 file.`);
+  if (matches.length > 1) {
+    throw new Error(`More than one recording for ${beatId}; keep one WAV, M4A or MP3 file.`);
+  }
   return matches[0] ?? null;
 }
 
 export function selectedChapters(episode: TutorialEpisode, chapterIds?: readonly string[]): readonly TutorialChapter[] {
-  if (!chapterIds) return episode.chapters;
-  if (chapterIds.length === 0 || new Set(chapterIds).size !== chapterIds.length)
+  if (!chapterIds) {
+    return episode.chapters;
+  }
+  if (chapterIds.length === 0 || new Set(chapterIds).size !== chapterIds.length) {
     throw new Error('Select at least one chapter, without duplicates.');
+  }
   const chapters = chapterIds.map((id) => {
     const chapter = episode.chapters.find((candidate) => candidate.id === id);
-    if (!chapter) throw new Error(`Unknown chapter ${id} in ${episode.id}.`);
+    if (!chapter) {
+      throw new Error(`Unknown chapter ${id} in ${episode.id}.`);
+    }
     return chapter;
   });
   return chapters;
@@ -64,10 +71,13 @@ export function buildTutorialCuts(
     const beats: TutorialTimedBeat[] = [];
     for (const chapter of chosen) {
       for (const beat of chapter.beats) {
-        if (overview && !beat.overview) continue;
+        if (overview && !beat.overview) {
+          continue;
+        }
         const voice = voices.get(beat.id);
-        if (voice && (!Number.isFinite(voice.seconds) || voice.seconds <= 0 || voice.seconds > 30))
+        if (voice && (!Number.isFinite(voice.seconds) || voice.seconds <= 0 || voice.seconds > 30)) {
           throw new Error(`Recording ${beat.id} must contain between 0 and 30 seconds of speech.`);
+        }
         const frames = Math.ceil(Math.max(beat.seconds, (voice?.seconds ?? 0) + 0.25) * TUTORIAL_FPS);
         beats.push({
           ...beat,
@@ -80,7 +90,9 @@ export function buildTutorialCuts(
         cursor += frames;
       }
     }
-    if (beats.length === 0) throw new Error(`Cut ${id} has no teaching beats.`);
+    if (beats.length === 0) {
+      throw new Error(`Cut ${id} has no teaching beats.`);
+    }
     return { id, kind, title, beats, introFrames, outroFrames, totalFrames: cursor + outroFrames };
   };
   const cuts: TutorialCut[] = chapters.map((chapter) => timedCut(chapter.id, 'chapter', chapter.title, [chapter]));
@@ -91,10 +103,11 @@ export function buildTutorialCuts(
   for (const cut of cuts) {
     const seconds = cut.totalFrames / TUTORIAL_FPS;
     const limits = cut.kind === 'master' ? episode.master : cut.kind === 'overview' ? episode.overview : null;
-    if (limits && (seconds < limits.minSeconds || seconds > limits.maxSeconds))
+    if (limits && (seconds < limits.minSeconds || seconds > limits.maxSeconds)) {
       throw new Error(
         `${cut.id} is ${seconds.toFixed(1)} seconds; ${episode.id} requires ${limits.minSeconds}–${limits.maxSeconds}. Shorten the named recordings or revise the chapter selection.`,
       );
+    }
   }
   return cuts;
 }
@@ -102,11 +115,15 @@ export function buildTutorialCuts(
 export function readTutorialTake(workRoot: string, platform: TutorialPlatform, takeId: string): TutorialTakeManifest {
   const directory = tutorialTakeDir(workRoot, platform, takeId);
   const path = resolve(directory, 'manifest.json');
-  if (!existsSync(path)) throw new Error(`Missing recorded take ${takeId}. Capture it before rendering: ${path}`);
+  if (!existsSync(path)) {
+    throw new Error(`Missing recorded take ${takeId}. Capture it before rendering: ${path}`);
+  }
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
   const isRecord = (input: unknown): input is Readonly<Record<string, unknown>> =>
     !!input && typeof input === 'object' && !Array.isArray(input);
-  if (!isRecord(parsed)) throw new Error(`Invalid take manifest: ${path}`);
+  if (!isRecord(parsed)) {
+    throw new Error(`Invalid take manifest: ${path}`);
+  }
   const manifest = parsed as TutorialTakeManifest;
   if (
     manifest.formatVersion !== 1 ||
@@ -136,12 +153,15 @@ export function readTutorialTake(workRoot: string, platform: TutorialPlatform, t
     throw new Error(`Invalid capture metadata for ${takeId}: ${path}`);
   }
   for (const [markName, seconds] of Object.entries(manifest.marks)) {
-    if (!Number.isFinite(seconds) || seconds < 0 || seconds > manifest.seconds)
+    if (!Number.isFinite(seconds) || seconds < 0 || seconds > manifest.seconds) {
       throw new Error(`Invalid capture mark ${markName} for ${takeId}: ${path}`);
+    }
   }
   const roundingEpsilon = 0.0001;
   for (const [anchorName, samples] of Object.entries(manifest.anchors)) {
-    if (!Array.isArray(samples)) throw new Error(`Invalid capture anchor ${anchorName} for ${takeId}: ${path}`);
+    if (!Array.isArray(samples)) {
+      throw new Error(`Invalid capture anchor ${anchorName} for ${takeId}: ${path}`);
+    }
     for (const sample of samples) {
       if (
         !isRecord(sample) ||
@@ -170,13 +190,15 @@ export function readTutorialTake(workRoot: string, platform: TutorialPlatform, t
 /** Stop at the next demonstrated action rather than playing unrelated footage. */
 export function sourceFrameIndex(beat: TutorialBeat, manifest: TutorialTakeManifest, elapsedFrames: number): number {
   const start = manifest.marks[beat.fromMark];
-  if (!Number.isFinite(start) || start < 0 || start >= manifest.seconds)
+  if (!Number.isFinite(start) || start < 0 || start >= manifest.seconds) {
     throw new Error(`Take ${manifest.takeId} is missing a valid mark ${beat.fromMark}.`);
+  }
   const end = beat.toMark
     ? manifest.marks[beat.toMark]
     : Math.min(manifest.seconds, ...Object.values(manifest.marks).filter((seconds) => seconds > start + 0.05));
-  if (!Number.isFinite(end) || end <= start || end > manifest.seconds + 1 / TUTORIAL_FPS)
+  if (!Number.isFinite(end) || end <= start || end > manifest.seconds + 1 / TUTORIAL_FPS) {
     throw new Error(`Take ${manifest.takeId} has an invalid ending mark for ${beat.id}.`);
+  }
   return Math.min(
     manifest.frameCount - 1,
     Math.max(0, Math.floor(Math.min(start + elapsedFrames / TUTORIAL_FPS, end - 1 / TUTORIAL_FPS) * TUTORIAL_FPS)),
@@ -198,8 +220,11 @@ export function wrapTutorialCaption(sentence: string, columns = 52): string {
   const lines: string[] = [];
   for (const word of sentence.trim().split(/\s+/)) {
     const last = lines.length - 1;
-    if (last < 0 || lines[last].length + word.length + 1 > columns) lines.push(word);
-    else lines[last] += ` ${word}`;
+    if (last < 0 || lines[last].length + word.length + 1 > columns) {
+      lines.push(word);
+    } else {
+      lines[last] += ` ${word}`;
+    }
   }
   return lines.join('\n');
 }

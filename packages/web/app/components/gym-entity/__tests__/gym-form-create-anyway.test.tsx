@@ -47,7 +47,9 @@ describe('GymForm — create-anyway path', () => {
       />,
     );
     const form = container.querySelector('form');
-    if (!form) throw new Error('form missing');
+    if (!form) {
+      throw new Error('form missing');
+    }
     fireEvent.submit(form);
     fireEvent.submit(form);
     expect(onSubmit).toHaveBeenCalledTimes(1);

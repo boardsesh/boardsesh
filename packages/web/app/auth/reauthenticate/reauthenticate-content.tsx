@@ -40,12 +40,15 @@ async function readMethods(): Promise<Methods | undefined> {
   const body: unknown = await response.json().catch(() => undefined);
   const fields = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
   if (!response.ok) {
-    if (response.status === 403 && fields.outcome === 'canonical_session_required')
+    if (response.status === 403 && fields.outcome === 'canonical_session_required') {
       throw new CanonicalSessionRequired();
+    }
     return undefined;
   }
   const reauthentication = fields.reauthentication;
-  if (!reauthentication || typeof reauthentication !== 'object') return undefined;
+  if (!reauthentication || typeof reauthentication !== 'object') {
+    return undefined;
+  }
   const { password, google } = reauthentication as Record<string, unknown>;
   return { password: password === true, google: google === true };
 }
@@ -65,7 +68,9 @@ function useReauthenticationMethods() {
       try {
         read = await readMethods();
       } catch (error) {
-        if (!(error instanceof CanonicalSessionRequired)) throw error;
+        if (!(error instanceof CanonicalSessionRequired)) {
+          throw error;
+        }
         await bridgeLegacyBrowserSession();
         read = await readMethods();
       }
@@ -101,7 +106,9 @@ export default function ReauthenticateContent({ email, callbackUrl, outcome }: R
 
   async function confirmWithPassword(event: React.FormEvent) {
     event.preventDefault();
-    if (!password || pending) return;
+    if (!password || pending) {
+      return;
+    }
     setPending(true);
     setFailure(null);
     try {
@@ -115,10 +122,15 @@ export default function ReauthenticateContent({ email, callbackUrl, outcome }: R
         window.location.assign(REAUTHENTICATION_RETURN_PATH);
         return;
       }
-      if (result?.status === 429) setFailure('rateLimited');
-      else if (isAuthBackendUnavailable(result?.error)) setFailure('unavailable');
-      else if (result?.error === 'CredentialsSignin') setFailure('wrongPassword');
-      else setFailure('failed');
+      if (result?.status === 429) {
+        setFailure('rateLimited');
+      } else if (isAuthBackendUnavailable(result?.error)) {
+        setFailure('unavailable');
+      } else if (result?.error === 'CredentialsSignin') {
+        setFailure('wrongPassword');
+      } else {
+        setFailure('failed');
+      }
     } catch {
       setFailure('failed');
     } finally {
@@ -127,7 +139,9 @@ export default function ReauthenticateContent({ email, callbackUrl, outcome }: R
   }
 
   async function confirmWithGoogle() {
-    if (pending) return;
+    if (pending) {
+      return;
+    }
     setPending(true);
     setFailure(null);
     try {
@@ -141,7 +155,9 @@ export default function ReauthenticateContent({ email, callbackUrl, outcome }: R
         // The account's address as a hint: Google preselects it when it is the connected one.
         { ...GOOGLE_FORCED_REAUTHENTICATION, login_hint: email },
       );
-      if (result?.error) setFailure('failed');
+      if (result?.error) {
+        setFailure('failed');
+      }
     } catch {
       setFailure('failed');
     } finally {

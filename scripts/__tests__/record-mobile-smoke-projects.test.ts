@@ -158,7 +158,9 @@ beforeEach(async () => {
   });
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
   const address = upstream.address();
-  if (!address || typeof address === 'string') throw new Error('No upstream socket');
+  if (!address || typeof address === 'string') {
+    throw new Error('No upstream socket');
+  }
   const origin = `http://127.0.0.1:${address.port}`;
   const originalFetch = globalThis.fetch;
   vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
@@ -196,14 +198,18 @@ describe('genuine mobile smoke projects recording', () => {
     const exported = readFileSync(join(result.exportDirectory, `${result.overlay.sha256}.json.gz`));
     const next = applyFixtureOverlay(oldFiles, reference.sha256, exported, result.overlay);
     for (const [path, bytes] of oldFiles) {
-      if (path !== 'manifest.json') expect(next.get(path)).toEqual(bytes);
+      if (path !== 'manifest.json') {
+        expect(next.get(path)).toEqual(bytes);
+      }
     }
     expect(next.size).toBe(oldFiles.size + 1);
     expect(result.proof).toMatchObject({ addedGraphqlFiles: 1, replayHits: 1, replayMisses: 0 });
     expect(readFileSync(FIXTURE_SNAPSHOT_REFERENCE)).toEqual(pinBytes);
     const text = gunzipSync(exported).toString();
     const serializedFiles = [...next.values()].map((bytes) => bytes.toString()).join('\n');
-    for (const secret of [PASSWORD, JWT, REFRESH_TOKEN]) expect(`${text}${serializedFiles}`).not.toContain(secret);
+    for (const secret of [PASSWORD, JWT, REFRESH_TOKEN]) {
+      expect(`${text}${serializedFiles}`).not.toContain(secret);
+    }
     expect(closedModes).toEqual(['record', 'replay']);
   });
 
@@ -237,7 +243,11 @@ describe('genuine mobile smoke projects recording', () => {
       readFileSync(join(result.exportDirectory, `${result.overlay.sha256}.json.gz`)),
       result.overlay,
     );
-    for (const [path, bytes] of previousFiles) if (path !== 'manifest.json') expect(next.get(path)).toEqual(bytes);
+    for (const [path, bytes] of previousFiles) {
+      if (path !== 'manifest.json') {
+        expect(next.get(path)).toEqual(bytes);
+      }
+    }
     expect(result.proof.previousOverlaySha256).toBe(sha256);
   });
 
@@ -275,17 +285,25 @@ describe('genuine mobile smoke projects recording', () => {
   it.each(['extra-secret', 'live-token', 'missing-field', 'wrong-status', 'partial-error'])(
     'exports no candidate for unsafe or malformed %s data',
     async (failure) => {
-      if (failure === 'extra-secret') responseBody = { ...ATTEMPTS, password: PASSWORD };
-      if (failure === 'live-token')
+      if (failure === 'extra-secret') {
+        responseBody = { ...ATTEMPTS, password: PASSWORD };
+      }
+      if (failure === 'live-token') {
         responseBody = {
           data: { userAscentsFeed: { ...ATTEMPTS.data.userAscentsFeed, items: [{ ...ATTEMPT, comment: JWT }] } },
         };
-      if (failure === 'missing-field') responseBody = { data: { userAscentsFeed: { items: [], totalCount: 0 } } };
-      if (failure === 'wrong-status')
+      }
+      if (failure === 'missing-field') {
+        responseBody = { data: { userAscentsFeed: { items: [], totalCount: 0 } } };
+      }
+      if (failure === 'wrong-status') {
         responseBody = {
           data: { userAscentsFeed: { ...ATTEMPTS.data.userAscentsFeed, items: [{ ...ATTEMPT, status: 'send' }] } },
         };
-      if (failure === 'partial-error') responseBody = { ...ATTEMPTS, errors: [{ message: REFRESH_TOKEN }] };
+      }
+      if (failure === 'partial-error') {
+        responseBody = { ...ATTEMPTS, errors: [{ message: REFRESH_TOKEN }] };
+      }
       let caught: unknown;
       try {
         await record();
@@ -293,7 +311,9 @@ describe('genuine mobile smoke projects recording', () => {
         caught = error;
       }
       expect(caught).toBeInstanceOf(Error);
-      for (const secret of [PASSWORD, JWT, REFRESH_TOKEN]) expect(String(caught)).not.toContain(secret);
+      for (const secret of [PASSWORD, JWT, REFRESH_TOKEN]) {
+        expect(String(caught)).not.toContain(secret);
+      }
       expect(existsSync(join(outputDirectory, 'export'))).toBe(false);
       expect(closedModes).toEqual(['record']);
     },

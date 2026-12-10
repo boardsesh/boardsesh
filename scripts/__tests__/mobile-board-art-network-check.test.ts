@@ -33,8 +33,18 @@ describe('mobile board-art network check', () => {
     );
   });
 
-  it('lets the spray look mesh draw a local photo through react-native-svg', () => {
-    expect(check(`${SVG_IMAGE_IMPORT}\n${LOCAL_GUARD}\n<SvgImage href={photoUri} />`, SPRAY_MESH)).toEqual([]);
+  it.each([LOCAL_GUARD, '  if (!isLocalFileUri(photoUri)) {\n    return null;\n  }'])(
+    'lets the spray look mesh draw a local photo with guard %s',
+    (guard) => {
+      expect(check(`${SVG_IMAGE_IMPORT}\n${guard}\n<SvgImage href={photoUri} />`, SPRAY_MESH)).toEqual([]);
+    },
+  );
+
+  it('refuses a braced guard that does not return null', () => {
+    const guard = '  if (!isLocalFileUri(photoUri)) {\n    reportRemotePhoto();\n  }';
+    expect(check(`${SVG_IMAGE_IMPORT}\n${guard}\n<SvgImage href={photoUri} />`, SPRAY_MESH)).toContainEqual(
+      expect.stringContaining('svg-image-background'),
+    );
   });
 
   it('flags the spray look mesh without its local-file guard', () => {

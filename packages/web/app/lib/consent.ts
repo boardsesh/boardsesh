@@ -23,7 +23,9 @@ let accountResolved = false;
 let regionConfirmed = false;
 const listeners = new Set<() => void>();
 function consentCookieValue(): string | null {
-  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined') {
+    return null;
+  }
   const raw = document.cookie
     .split(';')
     .map((entry) => entry.trim())
@@ -58,17 +60,23 @@ export function isConsentRegionConfirmed(): boolean {
   return regionConfirmed;
 }
 export function setConsentRegionConfirmed(confirmed: boolean): void {
-  if (regionConfirmed === confirmed) return;
+  if (regionConfirmed === confirmed) {
+    return;
+  }
   regionConfirmed = confirmed;
   listeners.forEach((listener) => listener());
 }
 /** Global Privacy Control as the page's script sees it (Firefox, Brave, DuckDuckGo, some extensions). */
 export function isGlobalPrivacyControlEnabled(): boolean {
-  if (typeof navigator === 'undefined') return false;
+  if (typeof navigator === 'undefined') {
+    return false;
+  }
   return (navigator as Navigator & { globalPrivacyControl?: unknown }).globalPrivacyControl === true;
 }
 export function setConsentAccountResolved(resolved: boolean): void {
-  if (accountResolved === resolved) return;
+  if (accountResolved === resolved) {
+    return;
+  }
   accountResolved = resolved;
   listeners.forEach((listener) => listener());
 }
@@ -80,23 +88,32 @@ export function subscribeWebConsent(listener: () => void): () => void {
 }
 function publish(record: ConsentRecord | null, authorityChanged = false): void {
   initialized = true;
-  if (JSON.stringify(currentRecord) === JSON.stringify(record) && !authorityChanged) return;
+  if (JSON.stringify(currentRecord) === JSON.stringify(record) && !authorityChanged) {
+    return;
+  }
   currentRecord = record;
   if (typeof document !== 'undefined') {
-    if (isCurrentConsentRecord(record)) document.documentElement.dataset.consent = record.analytics;
-    else delete document.documentElement.dataset.consent;
+    if (isCurrentConsentRecord(record)) {
+      document.documentElement.dataset.consent = record.analytics;
+    } else {
+      delete document.documentElement.dataset.consent;
+    }
   }
   listeners.forEach((listener) => listener());
 }
 export function refreshWebConsent(): void {
   const cookieValue = consentCookieValue();
-  if (initialized && cookieValue === lastCookieValue) return;
+  if (initialized && cookieValue === lastCookieValue) {
+    return;
+  }
   lastCookieValue = cookieValue;
   const record = parseConsentCookieValue(cookieValue);
   // Block before notifying the SDK, flags subscribers, or React. A grant written
   // on another origin might belong to another signed-in account.
   const authorityChanged = accountResolved && isAnalyticsGranted(record);
-  if (isAnalyticsGranted(record)) accountResolved = false;
+  if (isAnalyticsGranted(record)) {
+    accountResolved = false;
+  }
   publish(record, authorityChanged);
 }
 export function writeWebConsent(record: ConsentRecord | null): void {

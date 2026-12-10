@@ -42,8 +42,12 @@ describe('where the banner can render', () => {
   function sourceFiles(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
-      if (name === 'node_modules' || name === '__tests__') return [];
-      if (statSync(path).isDirectory()) return sourceFiles(path);
+      if (name === 'node_modules' || name === '__tests__') {
+        return [];
+      }
+      if (statSync(path).isDirectory()) {
+        return sourceFiles(path);
+      }
       return /\.(ts|tsx)$/.test(name) ? [path] : [];
     });
   }

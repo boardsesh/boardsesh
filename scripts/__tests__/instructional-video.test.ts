@@ -41,7 +41,9 @@ const manifest: TutorialTakeManifest = {
 };
 
 afterEach(() => {
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('instructional video delivery timing', () => {
@@ -95,8 +97,9 @@ describe('instructional video delivery timing', () => {
       'spray',
       'crew',
     ]);
-    for (const chapterIds of [[], ['crew', 'crew'], ['missing']])
+    for (const chapterIds of [[], ['crew', 'crew'], ['missing']]) {
       expect(() => selectedChapters(EVERGREEN_EPISODE, chapterIds)).toThrow();
+    }
   });
 
   it('holds the last demonstrated frame instead of showing the next unrelated action', () => {

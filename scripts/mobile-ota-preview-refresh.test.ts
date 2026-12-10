@@ -96,7 +96,9 @@ describe('decidePreviewRefresh', () => {
       const { current, recorded } = heads();
       current.main = snap(MAIN_NEW, '2.8.2', { 'packages/mobile/package.json': 'new-native-dependencies' });
       const preview = found(status);
-      if (preview.kind !== 'found') throw new Error('Expected found preview');
+      if (preview.kind !== 'found') {
+        throw new Error('Expected found preview');
+      }
       preview.bases = {
         ...preview.bases,
         version: 3,
@@ -110,7 +112,9 @@ describe('decidePreviewRefresh', () => {
   it('refreshes historical dual-base records once before serving main-only previews', () => {
     const { recorded, current } = heads();
     const legacy = found();
-    if (legacy.kind !== 'found') throw new Error('Expected a preview record');
+    if (legacy.kind !== 'found') {
+      throw new Error('Expected a preview record');
+    }
     legacy.bases = { ...legacy.bases, version: 1, trainSha: TRAIN_OLD };
     expect(decidePreviewRefresh(legacy, current, recorded)).toEqual({
       dispatch: true,
@@ -363,7 +367,9 @@ describe('runtime inputs', () => {
       'packages/shared/queue/src/index.ts',
       'packages/web/package.json',
     ];
-    for (const path of samples) expect(covered(path), path).toBe(gate(path));
+    for (const path of samples) {
+      expect(covered(path), path).toBe(gate(path));
+    }
     // Extra inputs beyond the gate: react-native.config.js and the publisher env.
     const extras = RUNTIME_INPUTS.filter((input) => !gate(input.path) && !gate(`${input.path}/file`)).map(
       (input) => input.path,
@@ -408,23 +414,26 @@ describe('runtime inputs', () => {
         'packages/mobile/modules/install-referrer/android',
       ],
     };
-    for (const platform of ['ios', 'android'] as const)
-      for (const path of sources[platform])
+    for (const platform of ['ios', 'android'] as const) {
+      for (const path of sources[platform]) {
         expect(
           RUNTIME_INPUTS.some(
             (input) => (path === input.path || path.startsWith(`${input.path}/`)) && input.platforms.includes(platform),
           ),
           `${platform} ${path}`,
         ).toBe(true);
+      }
+    }
     // Any production icon or splash the app config names is a hashed file too.
     const appConfig = readFileSync(resolve(import.meta.dirname, '../packages/mobile/app.config.ts'), 'utf8');
     const assets = [...appConfig.matchAll(/'\.\/(assets\/[^']+\.png)'/g)].map((match) => `packages/mobile/${match[1]}`);
     expect(assets.length).toBeGreaterThan(0);
-    for (const asset of assets)
+    for (const asset of assets) {
       expect(
         RUNTIME_INPUTS.map((input) => input.path),
         asset,
       ).toContain(asset);
+    }
   });
 });
 
@@ -780,7 +789,9 @@ describe('createGitHubRefreshApi', () => {
 
 async function runDispatch(dispatch: string) {
   const script = refresh.jobs.dispatch.steps[0].with?.script;
-  if (!script) throw new Error('Dispatch script missing');
+  if (!script) {
+    throw new Error('Dispatch script missing');
+  }
   const actions = { createWorkflowDispatch: vi.fn(async (_request: unknown) => ({})) };
   const core = { info: vi.fn() };
   const previous = process.env.DISPATCH;
@@ -799,8 +810,11 @@ async function runDispatch(dispatch: string) {
       core,
     );
   } finally {
-    if (previous === undefined) delete process.env.DISPATCH;
-    else process.env.DISPATCH = previous;
+    if (previous === undefined) {
+      delete process.env.DISPATCH;
+    } else {
+      process.env.DISPATCH = previous;
+    }
   }
   return actions.createWorkflowDispatch;
 }
@@ -894,8 +908,9 @@ describe('refresh workflow shape', () => {
         allowed_mentions: unknown;
       };
       expect(body.content).toContain(expected);
-      if (conservativeCount)
+      if (conservativeCount) {
         expect(body.content).toContain('Check the associated preview runs for GitHub API or publish errors.');
+      }
       expect(body.allowed_mentions).toEqual({ parse: [] });
     } finally {
       rmSync(directory, { recursive: true, force: true });

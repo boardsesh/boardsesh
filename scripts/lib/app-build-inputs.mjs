@@ -99,7 +99,9 @@ function isBrowserOnly(filePath) {
 
 /** Whether a path can change the native app or the selected OTA pipeline. */
 export function isNativeAppAffecting(filePath, scope = 'preview') {
-  if (isDocumentationOrTest(filePath) || isBrowserOnly(filePath)) return false;
+  if (isDocumentationOrTest(filePath) || isBrowserOnly(filePath)) {
+    return false;
+  }
   return (
     isCommonAppInput(filePath) ||
     NATIVE_BUILD_INPUTS.has(filePath) ||
@@ -114,14 +116,18 @@ export function nativeAppAffectingPaths(filePaths, scope = 'preview') {
 
 export function hasNativeAppAffectingChanges(filePaths, scope = 'preview') {
   for (const filePath of filePaths) {
-    if (isNativeAppAffecting(filePath, scope)) return true;
+    if (isNativeAppAffecting(filePath, scope)) {
+      return true;
+    }
   }
   return false;
 }
 
 /** Whether a path can change the standalone Expo browser app or its hosting. */
 export function isBrowserAppAffecting(filePath) {
-  if (isDocumentationOrTest(filePath)) return false;
+  if (isDocumentationOrTest(filePath)) {
+    return false;
+  }
   return (
     isCommonAppInput(filePath) ||
     filePath.startsWith('deploy/app-subdomain/functions/') ||
@@ -135,7 +141,9 @@ export function browserAppAffectingPaths(filePaths) {
 
 export function hasBrowserAppAffectingChanges(filePaths) {
   for (const filePath of filePaths) {
-    if (isBrowserAppAffecting(filePath)) return true;
+    if (isBrowserAppAffecting(filePath)) {
+      return true;
+    }
   }
   return false;
 }

@@ -40,7 +40,9 @@ export default function BoardseshBetaGridCard({
   // A cached failure can finish before hydration attaches onError. Inspect the
   // actual image when React attaches it so SSR failures get the same fallback.
   const checkThumbnail = useCallback((image: HTMLImageElement | null) => {
-    if (image?.complete && image.naturalWidth === 0) setThumbnailFailed(true);
+    if (image?.complete && image.naturalWidth === 0) {
+      setThumbnailFailed(true);
+    }
   }, []);
   const thumbnailSrc = thumbnailFailed ? null : link.thumbnail;
   const { displayPlatform, analyticsPlatform } = betaLinkPlatform(link.link);

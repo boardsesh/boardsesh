@@ -54,20 +54,26 @@ vi.mock('ws', () => ({
       const message = JSON.parse(encoded) as Record<string, unknown>;
       socketState.sent.push(message);
       socketState.completions.push({ type: message.type, complete });
-      if (socketState.completeSends) complete(socketState.sendError);
-      if (socketState.sendError) return;
-      if (message.type === 'connection_init' && socketState.acknowledge)
+      if (socketState.completeSends) {
+        complete(socketState.sendError);
+      }
+      if (socketState.sendError) {
+        return;
+      }
+      if (message.type === 'connection_init' && socketState.acknowledge) {
         queueMicrotask(() =>
           socketState.listeners
             .get('message')
             ?.forEach((listener) => listener(Buffer.from('{"type":"connection_ack"}'))),
         );
-      if (message.type === 'ping' && socketState.protocolPongs)
+      }
+      if (message.type === 'ping' && socketState.protocolPongs) {
         queueMicrotask(() =>
           socketState.listeners
             .get('message')
             ?.forEach((listener) => listener(Buffer.from(JSON.stringify({ type: 'pong', payload: message.payload })))),
         );
+      }
     }
     removeAllListeners() {
       socketState.listeners.clear();
@@ -98,7 +104,9 @@ afterEach(() => {
   socketState.completeSends = true;
   socketState.sendError = undefined;
   socketState.completions.length = 0;
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 const board = {
@@ -163,8 +171,9 @@ describe('independent physical packet evidence', () => {
       [1, 1, 171, 2, 84, 3, 0],
       [1, 4, 0, 2, 84, 1, 0, 28, 3],
       [1, 1, 171, 2, 84],
-    ])
+    ]) {
       expect(() => decodePacket(wire(invalid), false)).toThrow();
+    }
   });
   it('pins MoonBoard roles and rejects unsupported config, malformed, and out-of-grid packets', () => {
     expect(decodePacket(new TextEncoder().encode('l#S0,P35,E197#'), true)).toEqual([
@@ -173,13 +182,15 @@ describe('independent physical packet evidence', () => {
       { position: 197, r: 255, g: 0, b: 0 },
     ]);
     expect(decodePacket(new TextEncoder().encode('l##'), true)).toEqual([]);
-    for (const invalid of ['~Dl#S1#', 'l#F1#', 'l#S198#', 'l#S1,#', 'l#S1#l#P2#', 'l#S99999999999999999999#'])
+    for (const invalid of ['~Dl#S1#', 'l#F1#', 'l#S198#', 'l#S1,#', 'l#S1#l#P2#', 'l#S99999999999999999999#']) {
       expect(() => decodePacket(new TextEncoder().encode(invalid), true)).toThrow();
+    }
   });
   it('rejects multi-frame and permissively parseable partial climb strings', () => {
     expect(() => requireStaticFrames('p1r42p35r43p198r44', 1)).not.toThrow();
-    for (const frames of ['p1r42,p2r43', 'p1r42 junk', 'p1r42p2r43p', 'p-1r42', ''])
+    for (const frames of ['p1r42,p2r43', 'p1r42 junk', 'p1r42p2r43p', 'p-1r42', '']) {
       expect(() => requireStaticFrames(frames, 1)).toThrow();
+    }
     expect(() => requireStaticFrames('p1r42', 2)).toThrow();
   });
 });
@@ -513,7 +524,7 @@ describe('production observer contracts without network access', () => {
     const config: QaConfig = { ...EXAMPLE_CONFIG, boards: [{ ...EXAMPLE_CONFIG.boards[2], climbs: fixtures }] };
     const backend = new Backend(config, evidence());
     const query = vi.spyOn(backend, 'query').mockImplementation(async (document, variables) => {
-      if (document === QA_QUERIES.board)
+      if (document === QA_QUERIES.board) {
         return {
           boardBySlug: {
             uuid: 'moon-wall',
@@ -526,7 +537,10 @@ describe('production observer contracts without network access', () => {
             angle: 40,
           },
         };
-      if (document !== QA_QUERIES.climb) throw new Error('Pinned catalog must not search by name');
+      }
+      if (document !== QA_QUERIES.climb) {
+        throw new Error('Pinned catalog must not search by name');
+      }
       const index = fixtures.findIndex((fixture) => fixture.uuid === variables?.climbUuid);
       return { climb: { ...fixtures[index], frames: `p${index + 1}r42`, framesCount: 1 } };
     });
@@ -659,16 +673,18 @@ describe('production observer contracts without network access', () => {
 
   it('validates every observer document against the repository schema', () => {
     const schema = buildSchema(typeDefs.join('\n'));
-    for (const query of [...Object.values(QA_QUERIES), QA_SUBSCRIPTION])
+    for (const query of [...Object.values(QA_QUERIES), QA_SUBSCRIPTION]) {
       expect(validate(schema, parse(query))).toEqual([]);
+    }
   });
   it('rejects mutations even when hidden after a leading query', () => {
     for (const query of [
       'mutation { endSession(sessionId: "x") }',
       'query Good { profile { id } } mutation Bad { endSession(sessionId: "x") }',
       'query A { profile { id } } query B { profile { id } }',
-    ])
+    ]) {
       expect(() => requireReadOnlyQuery(query)).toThrow();
+    }
     expect(() => requireReadOnlyQuery('# read only\n query { profile { id } }')).not.toThrow();
   });
   it('rejects invalid presence shapes and preserves anonymous/null states', () => {
@@ -680,8 +696,9 @@ describe('production observer contracts without network access', () => {
         durable: { entries: [] },
       }).holder,
     ).toEqual({ userId: null });
-    for (const seq of [NaN, -1, 0, 1.5, '12'])
+    for (const seq of [NaN, -1, 0, 1.5, '12']) {
       expect(() => parseSnapshot({ ...wall, recent: [{ ...presence, seq }] })).toThrow();
+    }
     expect(() => parseSnapshot({ ...wall, recent: null })).toThrow();
     expect(() => parseSnapshot({ ...wall, durable: {} })).toThrow();
   });
@@ -691,7 +708,9 @@ describe('production observer contracts without network access', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: URL | string, options: RequestInit) => {
-        if (typeof options.body !== 'string') throw new Error('Expected JSON body');
+        if (typeof options.body !== 'string') {
+          throw new Error('Expected JSON body');
+        }
         const body = JSON.parse(options.body) as Record<string, unknown>;
         requests.push({
           url: String(url),

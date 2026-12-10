@@ -15,15 +15,21 @@ export default function GymDiscussion({ gymUuid, title, summary, hasComments }: 
   const importing = useRef(false);
   const mounted = useRef(true);
   const activate = useCallback(() => {
-    if (importing.current) return;
+    if (importing.current) {
+      return;
+    }
     importing.current = true;
     setFailed(false);
     void import('./gym-discussion-runtime')
       .then(({ default: Component }) => {
-        if (mounted.current) setRuntime(() => Component);
+        if (mounted.current) {
+          setRuntime(() => Component);
+        }
       })
       .catch(() => {
-        if (mounted.current) setFailed(true);
+        if (mounted.current) {
+          setFailed(true);
+        }
       })
       .finally(() => {
         importing.current = false;
@@ -31,12 +37,15 @@ export default function GymDiscussion({ gymUuid, title, summary, hasComments }: 
   }, []);
   useEffect(() => {
     mounted.current = true;
-    if (!hasComments)
+    if (!hasComments) {
       return () => {
         mounted.current = false;
       };
+    }
     const element = container.current;
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     if (typeof IntersectionObserver === 'undefined') {
       activate();
       return () => {
@@ -78,7 +87,9 @@ export default function GymDiscussion({ gymUuid, title, summary, hasComments }: 
         <Box
           component="details"
           onToggle={(event) => {
-            if ((event.currentTarget as HTMLDetailsElement).open && !Runtime) activate();
+            if ((event.currentTarget as HTMLDetailsElement).open && !Runtime) {
+              activate();
+            }
           }}
         >
           <Box component="summary" sx={{ minHeight: 44, cursor: 'pointer' }}>

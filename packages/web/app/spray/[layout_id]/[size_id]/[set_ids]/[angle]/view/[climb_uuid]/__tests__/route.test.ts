@@ -29,7 +29,9 @@ function openLegacyClimb(query = '', params = PARAMS) {
 
 function requestedVariables(): unknown {
   const requestBody = fetchMock.mock.calls[0][1]?.body;
-  if (typeof requestBody !== 'string') throw new Error('Expected a JSON request body');
+  if (typeof requestBody !== 'string') {
+    throw new Error('Expected a JSON request body');
+  }
   return (JSON.parse(requestBody) as { variables: unknown }).variables;
 }
 

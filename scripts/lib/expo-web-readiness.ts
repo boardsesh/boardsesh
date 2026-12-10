@@ -59,7 +59,9 @@ export function extractExpoWebEntryBundleSource(html: string): string | null {
 }
 
 function describeError(error: unknown): string {
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) {
+    return error.message;
+  }
   return String(error);
 }
 
@@ -108,7 +110,9 @@ export async function prewarmExpoWeb({
   now = Date.now,
   sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
 }: PrewarmExpoWebOptions): Promise<ExpoWebPrewarmResult> {
-  if (timeoutMs <= 0) throw new Error('Expo web readiness timeout must be greater than zero');
+  if (timeoutMs <= 0) {
+    throw new Error('Expo web readiness timeout must be greater than zero');
+  }
 
   const normalizedOrigin = origin.replace(/\/$/u, '');
   const shellUrl = `${normalizedOrigin}${EXPO_WEB_SHELL_PATH}`;

@@ -128,7 +128,9 @@ export default function GymPhotoUploader({ gym, onGymChange }: GymPhotoUploaderP
     const file = event.target.files?.[0];
     // Allow re-picking the same file after a failure.
     event.target.value = '';
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
     setErrorText(null);
 
@@ -210,7 +212,9 @@ export default function GymPhotoUploader({ gym, onGymChange }: GymPhotoUploaderP
       // The mutation clears the pointer and removes that exact prior object
       // after commit, without touching a concurrent replacement.
       const clearedGymData = await updateGymMutation.execute({ input: { gymUuid: gym.uuid, imageUrl: null } });
-      if (!clearedGymData) return;
+      if (!clearedGymData) {
+        return;
+      }
       onGymChange(clearedGymData.updateGym);
     } finally {
       setIsRemoving(false);

@@ -41,7 +41,9 @@ export default function UserClimbList({ userId }: UserClimbListProps) {
     },
     initialPageParam: 0,
     getNextPageParam: (lastPage, _allPages, lastPageParam) => {
-      if (!lastPage.hasMore) return undefined;
+      if (!lastPage.hasMore) {
+        return undefined;
+      }
       return lastPageParam + lastPage.climbs.length;
     },
     staleTime: 60 * 1000,

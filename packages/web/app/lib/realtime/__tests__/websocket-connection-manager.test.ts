@@ -14,7 +14,9 @@ class FakeClient {
 
   emit(event: string, ...args: unknown[]) {
     const handler = this.listeners.get(event);
-    if (handler) handler(...args);
+    if (handler) {
+      handler(...args);
+    }
   }
 }
 

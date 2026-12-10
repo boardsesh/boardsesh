@@ -26,7 +26,9 @@ export async function generateMetadata() {
  * session choose the password.
  */
 export default async function FirstPasswordPage() {
-  if (browserSessionRouteMode().kind !== 'better-auth') notFound();
+  if (browserSessionRouteMode().kind !== 'better-auth') {
+    notFound();
+  }
   const locale = await getLocale();
   const session = await getAdmittedServerSession();
   if (!session?.user?.id) {

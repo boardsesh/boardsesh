@@ -113,36 +113,48 @@ function betterAuthPreconditions(
     return { failed: errors.backendChannel };
   }
   try {
-    if (parseWebAuthMode(environment[AUTH_COMMAND_ENV.mode]) !== 'backend-staging')
+    if (parseWebAuthMode(environment[AUTH_COMMAND_ENV.mode]) !== 'backend-staging') {
       return { failed: errors.webAuthMode };
+    }
   } catch {
     return { failed: errors.webAuthMode };
   }
   // Google and Apple issue a first-party session only through the backend's web OAuth commands (B5b).
   try {
-    if (parseWebAuthMode(environment.CURRENT_STORE_WEB_OAUTH_MODE) !== 'backend-staging')
+    if (parseWebAuthMode(environment.CURRENT_STORE_WEB_OAUTH_MODE) !== 'backend-staging') {
       return { failed: errors.webOAuthMode };
+    }
   } catch {
     return { failed: errors.webOAuthMode };
   }
   try {
-    if (webCredentialProofMode(environment) !== 'required') return { failed: errors.credentialProof };
+    if (webCredentialProofMode(environment) !== 'required') {
+      return { failed: errors.credentialProof };
+    }
   } catch {
     return { failed: errors.credentialProof };
   }
-  if (!isStrongSecret(environment.NEXTAUTH_SECRET)) return { failed: errors.nextAuthSecret };
+  if (!isStrongSecret(environment.NEXTAUTH_SECRET)) {
+    return { failed: errors.nextAuthSecret };
+  }
   const secret = environment[BROWSER_SESSION_COOKIE_SECRET_ENV];
-  if (!isStrongSecret(secret)) return { failed: errors.cookieSecret };
+  if (!isStrongSecret(secret)) {
+    return { failed: errors.cookieSecret };
+  }
   const otherSecrets = [
     environment.NEXTAUTH_SECRET,
     environment.CURRENT_STORE_AUTH_RPC_SECRET,
     environment.CRON_SECRET,
     environment.AUTH_DEVICE_TOKEN_SECRET,
   ];
-  if (otherSecrets.includes(secret)) return { failed: errors.secretReused };
+  if (otherSecrets.includes(secret)) {
+    return { failed: errors.secretReused };
+  }
   const secure = isSecureCookieContext();
   // A plain cookie name can be set from http or document.cookie on any subdomain.
-  if (environment.NODE_ENV === 'production' && !secure) return { failed: errors.insecure };
+  if (environment.NODE_ENV === 'production' && !secure) {
+    return { failed: errors.insecure };
+  }
   const domain = sessionCookieDomain();
   try {
     // The codec's own checks, once: the secret floor, and a Domain only with Secure.
@@ -190,8 +202,12 @@ export const HOSTED_DEPLOYMENT_VARIABLES = [
  */
 function cutoverBlockersInEffect(blockers: readonly string[], environment: NodeJS.ProcessEnv) {
   const requested = environment[E2E_BROWSER_SESSION_CUTOVER_ENV];
-  if (requested === undefined || requested === '') return blockers;
-  if (HOSTED_DEPLOYMENT_VARIABLES.some((name) => (environment[name] ?? '') !== '')) return undefined;
+  if (requested === undefined || requested === '') {
+    return blockers;
+  }
+  if (HOSTED_DEPLOYMENT_VARIABLES.some((name) => (environment[name] ?? '') !== '')) {
+    return undefined;
+  }
   let origin: URL | undefined;
   try {
     origin = new URL(environment.NEXTAUTH_URL ?? '');
@@ -204,7 +220,9 @@ function cutoverBlockersInEffect(blockers: readonly string[], environment: NodeJ
     origin.hostname.toLowerCase().endsWith('.boardsesh.test') &&
     cookieDomain !== undefined &&
     (cookieDomain === '.boardsesh.test' || cookieDomain.endsWith('.boardsesh.test'));
-  if (!onReservedTestDomain) return undefined;
+  if (!onReservedTestDomain) {
+    return undefined;
+  }
   return requested === 'allow' ? [] : blockers;
 }
 
@@ -239,19 +257,28 @@ export function browserSessionRouteModeResolver(cutoverBlockers: readonly string
       logUnavailable(code, digest(environment[BROWSER_SESSION_MODE_ENV]));
       return { kind: 'unavailable', code };
     }
-    if (mode === 'legacy') return { kind: 'legacy' };
+    if (mode === 'legacy') {
+      return { kind: 'legacy' };
+    }
     // The cache key is a digest of the checked values; the cached result does
     // hold the cookie secret itself, in memory, as the environment does.
     // The list in effect is part of the key: the e2e seam can change it with no checked variable changing.
     const key = digest(JSON.stringify([...CHECKED_VARIABLES.map((name) => environment[name] ?? null), blockers]));
-    if (checked?.key === key) return checked.mode;
+    if (checked?.key === key) {
+      return checked.mode;
+    }
     const result = betterAuthPreconditions(environment);
     let resolved: BrowserSessionRouteMode;
-    if ('failed' in result) resolved = { kind: 'unavailable', code: result.failed };
-    else if (blockers.length > 0)
+    if ('failed' in result) {
+      resolved = { kind: 'unavailable', code: result.failed };
+    } else if (blockers.length > 0) {
       resolved = { kind: 'unavailable', code: BROWSER_SESSION_WEB_PRECONDITION_ERRORS.cutoverIncomplete };
-    else resolved = { kind: 'better-auth', cookies: result.cookies };
-    if (resolved.kind === 'unavailable') logUnavailable(resolved.code, key, blockers);
+    } else {
+      resolved = { kind: 'better-auth', cookies: result.cookies };
+    }
+    if (resolved.kind === 'unavailable') {
+      logUnavailable(resolved.code, key, blockers);
+    }
     checked = { key, mode: resolved };
     return resolved;
   };
@@ -284,7 +311,9 @@ export function browserSessionBootRefusal(
 let lastLogged: string | undefined;
 function logUnavailable(code: PreconditionCode, configurationKey: string, blockers: readonly string[] = []): void {
   const marker = `${code}:${configurationKey}`;
-  if (lastLogged === marker) return;
+  if (lastLogged === marker) {
+    return;
+  }
   lastLogged = marker;
   // The code (and, for an incomplete cutover, the listed work); never a value.
   webLogger.error(

@@ -49,10 +49,14 @@ for (const browserProfile of platformBrowsers) {
       const imageRequests: string[] = [];
       const hydrationErrors: string[] = [];
       page.on('request', (request) => {
-        if (request.resourceType() === 'image') imageRequests.push(decodeURIComponent(request.url()));
+        if (request.resourceType() === 'image') {
+          imageRequests.push(decodeURIComponent(request.url()));
+        }
       });
       page.on('console', (message) => {
-        if (/hydration|did not match|server rendered HTML/i.test(message.text())) hydrationErrors.push(message.text());
+        if (/hydration|did not match|server rendered HTML/i.test(message.text())) {
+          hydrationErrors.push(message.text());
+        }
       });
       const response = await page.goto('/');
       const html = await response!.text();
@@ -240,7 +244,9 @@ test('the mobile directory does not request map tiles before Show map', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   const tileRequests: string[] = [];
   page.on('request', (request) => {
-    if (/tiles\.openfreemap\.org|tile\.openstreetmap\.org/.test(request.url())) tileRequests.push(request.url());
+    if (/tiles\.openfreemap\.org|tile\.openstreetmap\.org/.test(request.url())) {
+      tileRequests.push(request.url());
+    }
   });
   await page.goto('/gyms/kilter');
   await expect(page.getByRole('button', { name: 'Show map', exact: true })).toBeVisible();

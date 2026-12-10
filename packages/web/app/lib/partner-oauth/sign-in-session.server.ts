@@ -28,11 +28,15 @@ export async function readPartnerPageSession(nowMs: number = Date.now()): Promis
   if (rawMode !== undefined && rawMode !== '' && rawMode !== 'legacy') {
     const { serverBrowserSession, partnerSignInFacts } = await import('@/app/lib/auth/server-browser-session.server');
     const render = await serverBrowserSession();
-    if (render?.kind === 'signed-out') return null;
+    if (render?.kind === 'signed-out') {
+      return null;
+    }
     // A stale first-party cookie beside a newer legacy login that could not be
     // bridged now: the consent endpoint follows the newer login, so this page
     // shows no account rather than the older one (#7798 review, M2).
-    if (render?.kind === 'active' && render.newerLegacyLoginUnresolved) return null;
+    if (render?.kind === 'active' && render.newerLegacyLoginUnresolved) {
+      return null;
+    }
     if (render?.kind === 'active') {
       const { account, linkGuarded, authTimeSeconds } = partnerSignInFacts(render.session, nowMs);
       return {
@@ -62,7 +66,9 @@ async function readLegacyPartnerPageSession(nowMs: number): Promise<PartnerPageS
         secureCookie: isSecureCookieContext(),
         secret: process.env.NEXTAUTH_SECRET,
       });
-      if (!token) continue;
+      if (!token) {
+        continue;
+      }
       const authTimeSeconds = readAuthTimeClaim(token.auth_time, nowMs);
       const email = typeof token.email === 'string' && token.email ? token.email : null;
       const name = typeof token.name === 'string' && token.name ? token.name : null;

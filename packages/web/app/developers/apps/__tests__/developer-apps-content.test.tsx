@@ -64,7 +64,9 @@ function app(overrides: Partial<OAuthClient> = {}): OAuthClient {
 function serve(handlers: Record<string, (variables: Record<string, unknown>) => unknown>) {
   mocks.request.mockImplementation(async (document: string, variables: Record<string, unknown> = {}) => {
     const name = Object.keys(handlers).find((operation) => String(document).includes(operation));
-    if (!name) throw new Error(`Unexpected operation ${String(document).slice(0, 60)}`);
+    if (!name) {
+      throw new Error(`Unexpected operation ${String(document).slice(0, 60)}`);
+    }
     return handlers[name](variables);
   });
 }
@@ -297,7 +299,9 @@ describe('DeveloperAppsContent', () => {
       }),
       RequestPartnerDeveloperEmail: () => {
         requests += 1;
-        if (requests === 1) return { requestPartnerDeveloperEmail: true };
+        if (requests === 1) {
+          return { requestPartnerDeveloperEmail: true };
+        }
         throw graphQLRefusal({ code: 'SERVICE_UNAVAILABLE', reason: 'BUSY' });
       },
     });
@@ -313,7 +317,9 @@ describe('DeveloperAppsContent', () => {
     let confirmedElsewhere = false;
     serve({
       MyOAuthClients: () => {
-        if (!confirmedElsewhere) throw graphQLRefusal({ code: 'FORBIDDEN', reason: 'EMAIL_NOT_VERIFIED' });
+        if (!confirmedElsewhere) {
+          throw graphQLRefusal({ code: 'FORBIDDEN', reason: 'EMAIL_NOT_VERIFIED' });
+        }
         return { myOAuthClients: [app()] };
       },
       PartnerDeveloperEmailStatus: () => ({
@@ -501,7 +507,9 @@ describe('DeveloperAppsContent', () => {
       }),
       RequestPartnerDeveloperEmail: () => {
         requests += 1;
-        if (requests === 1) return { requestPartnerDeveloperEmail: true };
+        if (requests === 1) {
+          return { requestPartnerDeveloperEmail: true };
+        }
         throw graphQLRefusal({ code: 'SERVICE_UNAVAILABLE', reason: 'EMAIL_PROOF_PAUSED' });
       },
     });

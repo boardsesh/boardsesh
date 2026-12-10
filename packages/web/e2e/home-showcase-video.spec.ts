@@ -21,7 +21,9 @@ for (const width of [390, 1440]) {
       // Reduced-motion preference hydrates after SSR; wait for its larger manual control.
       await expect.poll(async () => (await play.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(48);
       const initial = (await play.boundingBox())!;
-      if (width === 390) expect(initial.y + initial.height).toBeLessThanOrEqual(664);
+      if (width === 390) {
+        expect(initial.y + initial.height).toBeLessThanOrEqual(664);
+      }
       await play.hover();
       const hovered = (await play.boundingBox())!;
       expect(Math.abs(hovered.x - initial.x)).toBeLessThan(1);

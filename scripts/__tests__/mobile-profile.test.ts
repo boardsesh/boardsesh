@@ -51,7 +51,9 @@ function temporaryDirectory() {
 }
 afterEach(() => {
   vi.useRealTimers();
-  for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of temporaryDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe('bounded optional capture lifecycle admission', () => {
@@ -68,7 +70,9 @@ describe('bounded optional capture lifecycle admission', () => {
         await new Promise<void>((resolve) => {
           finish = resolve;
         });
-        if (!signal.aborted) launch();
+        if (!signal.aborted) {
+          launch();
+        }
       },
       new AbortController().signal,
       () => failure,
@@ -187,7 +191,7 @@ describe('bounded optional capture lifecycle admission', () => {
       ),
     ).rejects.toThrow('Launch proof rejected');
     expect(signal?.aborted).toBe(true);
-    for (const timeout of [0, 30_001, 1.5, NaN])
+    for (const timeout of [0, 30_001, 1.5, NaN]) {
       await expect(
         awaitProfileLifecycleHook(
           async () => {},
@@ -196,6 +200,7 @@ describe('bounded optional capture lifecycle admission', () => {
           timeout,
         ),
       ).rejects.toThrow('bounded');
+    }
   });
 });
 
@@ -224,8 +229,9 @@ describe('conditioned native trace handoff', () => {
     expect(traceReadinessTimeoutMs(undefined, { ...context, handoffFile: undefined })).toBe(30_000);
     expect(traceReadinessTimeoutMs(undefined, { ...context, platform: 'android', uiDriver: 'maestro' })).toBe(30_000);
     expect(traceReadinessTimeoutMs('90000', context)).toBe(90_000);
-    for (const invalid of ['', '30000', '90000.0', '90000.5', '90001', 'Infinity', '90e3', '-90000'])
+    for (const invalid of ['', '30000', '90000.0', '90000.5', '90001', 'Infinity', '90e3', '-90000']) {
       expect(() => traceReadinessTimeoutMs(invalid, context)).toThrow('exactly');
+    }
     for (const invalidContext of [
       { ...context, handoffFile: undefined },
       { ...context, platform: 'android' as const },
@@ -233,8 +239,9 @@ describe('conditioned native trace handoff', () => {
       { ...context, warmups: 0 },
       { ...context, warmups: Number.NaN },
       { ...context, cycles: 2 },
-    ])
+    ]) {
       expect(() => traceReadinessTimeoutMs('90000', invalidContext)).toThrow('conditioned');
+    }
   });
   it('accepts validated active output after 30 seconds within the explicit 90-second absolute deadline', async () => {
     vi.useFakeTimers();
@@ -329,10 +336,11 @@ describe('conditioned native trace handoff', () => {
         deadlineMonotonicNs: (BigInt(request.deadlineMonotonicNs) + 1n).toString(),
       }),
     ).rejects.toThrow('deadline mismatch');
-    for (const timeout of [90_001, 1.5, Number.NaN])
+    for (const timeout of [90_001, 1.5, Number.NaN]) {
       await expect(waitForTraceHandoff(filename, directory, hello, 0, () => undefined, timeout)).rejects.toThrow(
         'bounded',
       );
+    }
   });
   it('accepts only recording-active facts for the validated process and source', () => {
     const { hello, record } = readyRecord();
@@ -344,8 +352,9 @@ describe('conditioned native trace handoff', () => {
       { scope: 'spawned-only' },
       { timeLimitSeconds: 180 },
       { template: 'unknown' },
-    ])
+    ]) {
       expect(() => validateTraceHandoff({ ...record, ...mismatch }, hello, Date.now() - 1000)).toThrow('mismatch');
+    }
   });
   it('rejects recordings started before final conditioning and invalid clocks', () => {
     const { hello, record } = readyRecord();
@@ -633,7 +642,7 @@ describe('native mobile profiling protocol', () => {
       readyState = 1;
       send(bytes: string, callback?: (error?: Error) => void) {
         const request = JSON.parse(bytes) as Record<string, unknown>;
-        if (request.type === 'mark')
+        if (request.type === 'mark') {
           this.emit(
             'message',
             Buffer.from(
@@ -644,6 +653,7 @@ describe('native mobile profiling protocol', () => {
               }),
             ),
           );
+        }
         callback?.();
       }
       close() {
@@ -796,8 +806,11 @@ describe('mobile profile preparation and workload eligibility', () => {
     const previousBackend = process.env.EXPO_PUBLIC_BACKEND_URL;
     process.env.EXPO_PUBLIC_BACKEND_URL = 'http://127.0.0.1:8198';
     const config = configLoader.getConfig(mobile).exp;
-    if (previousBackend === undefined) delete process.env.EXPO_PUBLIC_BACKEND_URL;
-    else process.env.EXPO_PUBLIC_BACKEND_URL = previousBackend;
+    if (previousBackend === undefined) {
+      delete process.env.EXPO_PUBLIC_BACKEND_URL;
+    } else {
+      process.env.EXPO_PUBLIC_BACKEND_URL = previousBackend;
+    }
     expect(config.ios.bundleIdentifier).toBe('com.boardsesh.app.perf');
     expect(config.android.package).toBe('com.boardsesh.app.perf');
     expect(config.scheme).toBe('boardsesh-perf');

@@ -20,7 +20,11 @@ export function getDeveloperDocsState(
   rawMode: string | undefined = process.env.PARTNER_OAUTH_MODE,
 ): DeveloperDocsState {
   const mode = parsePartnerOAuthMode(rawMode);
-  if (mode === 'allowlist') return 'invitation';
-  if (mode === 'open') return 'open';
+  if (mode === 'allowlist') {
+    return 'invitation';
+  }
+  if (mode === 'open') {
+    return 'open';
+  }
   return 'unavailable';
 }

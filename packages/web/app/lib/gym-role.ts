@@ -16,9 +16,17 @@ export type GymRoleKind = 'owner' | 'admin' | 'editor' | 'member';
  * their `myRole` populated and resolve to the matching standing here.
  */
 export function resolveGymRole(gym: Gym, currentUserId: string | null): GymRoleKind | null {
-  if (currentUserId && gym.ownerId === currentUserId) return 'owner';
-  if (gym.myRole === 'admin') return 'admin';
-  if (gym.myRole === 'editor') return 'editor';
-  if (gym.myRole === 'member') return 'member';
+  if (currentUserId && gym.ownerId === currentUserId) {
+    return 'owner';
+  }
+  if (gym.myRole === 'admin') {
+    return 'admin';
+  }
+  if (gym.myRole === 'editor') {
+    return 'editor';
+  }
+  if (gym.myRole === 'member') {
+    return 'member';
+  }
   return null;
 }

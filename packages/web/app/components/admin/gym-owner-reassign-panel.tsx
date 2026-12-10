@@ -45,12 +45,16 @@ type GraphqlErrorLike = { extensions?: { code?: unknown } | null };
  * and a generic "try again" tells the admin nothing about that.
  */
 function failureCode(error: unknown): string | null {
-  if (!error || typeof error !== 'object') return null;
+  if (!error || typeof error !== 'object') {
+    return null;
+  }
   const response = (error as { response?: { errors?: GraphqlErrorLike[] } }).response;
   const graphqlErrors = Array.isArray(response?.errors) ? response.errors : [];
   for (const graphqlError of graphqlErrors) {
     const code = graphqlError.extensions?.code;
-    if (typeof code === 'string') return code;
+    if (typeof code === 'string') {
+      return code;
+    }
   }
   return null;
 }
@@ -75,7 +79,9 @@ export default function GymOwnerReassignPanel() {
   const lookup = useCallback(
     async (event: React.FormEvent) => {
       event.preventDefault();
-      if (!token || gymQuery.trim().length === 0 || newOwnerQuery.trim().length === 0) return;
+      if (!token || gymQuery.trim().length === 0 || newOwnerQuery.trim().length === 0) {
+        return;
+      }
       setLooking(true);
       try {
         const client = createGraphQLHttpClient(token);
@@ -135,13 +141,17 @@ export default function GymOwnerReassignPanel() {
   }, []);
 
   const closeConfirm = useCallback(() => {
-    if (submitting) return;
+    if (submitting) {
+      return;
+    }
     setConfirmOpen(false);
     setReason('');
   }, [submitting]);
 
   const reassign = useCallback(async () => {
-    if (!token || !gym || !newOwner || reason.trim().length < MIN_REASON_LENGTH) return;
+    if (!token || !gym || !newOwner || reason.trim().length < MIN_REASON_LENGTH) {
+      return;
+    }
     setSubmitting(true);
     try {
       const client = createGraphQLHttpClient(token);

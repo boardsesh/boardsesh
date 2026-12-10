@@ -77,10 +77,18 @@ function fakeGit(
   return (args: string[]) => {
     calls.push({ args });
     const status = (() => {
-      if (args[0] === 'cat-file') return catFileAnswers.shift() ?? 1;
-      if (args[0] === 'fetch') return answers.fetch ?? 0;
-      if (args[0] === 'merge-base') return answers.isAncestor ?? 0;
-      if (args[0] === 'diff') return answers.diff ?? 0;
+      if (args[0] === 'cat-file') {
+        return catFileAnswers.shift() ?? 1;
+      }
+      if (args[0] === 'fetch') {
+        return answers.fetch ?? 0;
+      }
+      if (args[0] === 'merge-base') {
+        return answers.isAncestor ?? 0;
+      }
+      if (args[0] === 'diff') {
+        return answers.diff ?? 0;
+      }
       return 1;
     })();
     return { status, stdout: '' };
@@ -156,12 +164,16 @@ describe('devApkFreshness', () => {
   ): GitRunner {
     return (args: string[]) => {
       calls.push({ args });
-      if (args[0] === 'cat-file') return { status: 0, stdout: '' };
+      if (args[0] === 'cat-file') {
+        return { status: 0, stdout: '' };
+      }
       if (args[0] === 'merge-base') {
         const isTagFirst = args[2] === TAG_COMMIT && args[3] === HEAD;
         return { status: isTagFirst ? answers.tagAncestorOfHead : answers.headAncestorOfTag, stdout: '' };
       }
-      if (args[0] === 'diff') return { status: answers.diff ?? 0, stdout: '' };
+      if (args[0] === 'diff') {
+        return { status: answers.diff ?? 0, stdout: '' };
+      }
       return { status: 1, stdout: '' };
     };
   }

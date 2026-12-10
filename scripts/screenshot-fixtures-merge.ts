@@ -285,12 +285,16 @@ export function mergeFixtureSets(
   fixtureSets: readonly FixtureSetForMerge[],
   options: { onConflict?: MergeConflictPolicy } = {},
 ): MergedFixtureSet {
-  if (fixtureSets.length === 0) throw new Error('nothing to merge: pass at least one recorded fixture directory.');
+  if (fixtureSets.length === 0) {
+    throw new Error('nothing to merge: pass at least one recorded fixture directory.');
+  }
   assertProvenanceAgrees(fixtureSets);
   const onConflict = options.onConflict ?? 'fail';
   const capture = fixtureSets.find((fixtureSet) => fixtureSet.manifest.capture)?.manifest.capture;
   const captureIdentity = (scenario: ScreenshotFixtureManifest['capture']) => {
-    if (!scenario?.cpp?.scenes.search?.gradeFilter) return scenario;
+    if (!scenario?.cpp?.scenes.search?.gradeFilter) {
+      return scenario;
+    }
     const normalized = structuredClone(scenario);
     normalized.cpp!.scenes.search.gradeFilter = {
       ...normalized.cpp!.scenes.search.gradeFilter!,
@@ -302,8 +306,9 @@ export function mergeFixtureSets(
   const approvedTestUserIds = fixtureSets.find((fixtureSet) => fixtureSet.manifest.approvedTestUserIds?.length)
     ?.manifest.approvedTestUserIds;
   for (const fixtureSet of fixtureSets) {
-    if (fixtureSet.manifest.capture?.cpp?.scenes.search?.gradeFilter)
+    if (fixtureSet.manifest.capture?.cpp?.scenes.search?.gradeFilter) {
       assertCppGradeCountProof(fixtureSet.manifest, fixtureSet.cppCountFixtures ?? []);
+    }
     if (
       fixtureSet.manifest.capture &&
       canonicalJson(captureIdentity(fixtureSet.manifest.capture)) !== canonicalJson(captureIdentity(capture))
@@ -367,11 +372,15 @@ export function mergeFixtureSets(
     // …and past every fixture the set actually holds. An input recorded before
     // the backend started stamping `recordedAt` from its newest entry carries a
     // START instant, which reads as older than most of what it names.
-    for (const entryRecordedAt of recordedAtInThisSet) recordedAt = maxIsoInstant(recordedAt, entryRecordedAt);
+    for (const entryRecordedAt of recordedAtInThisSet) {
+      recordedAt = maxIsoInstant(recordedAt, entryRecordedAt);
+    }
   }
 
   const sources = new Map<string, string>();
-  for (const [file, { label }] of [...graphqlEntries, ...staticEntries]) sources.set(file, label);
+  for (const [file, { label }] of [...graphqlEntries, ...staticEntries]) {
+    sources.set(file, label);
+  }
   let mergedCapture = capture;
   if (capture?.cpp?.scenes.search?.gradeFilter) {
     const mergedCountFixtures = [...graphqlEntries.values()]
@@ -384,8 +393,9 @@ export function mergeFixtureSets(
             candidate.variablesHash === entry.variablesHash &&
             candidate.documentHash === entry.documentHash,
         );
-        if (!fixture || graphqlFixtureContentHash(fixture) !== source?.contentHashes.get(entry.file))
+        if (!fixture || graphqlFixtureContentHash(fixture) !== source?.contentHashes.get(entry.file)) {
           throw new Error('Merged CPP grade count fixture differs from its genuine source');
+        }
         return fixture;
       });
     mergedCapture = bindCppGradeCountProof(
@@ -476,7 +486,9 @@ export function parseMergeArguments(argv: readonly string[]): MergeCliOptions {
     const flag = args[index];
     if (flag === '--out') {
       const requested = args[index + 1];
-      if (requested === undefined || requested.startsWith('--')) throw new Error(`--out needs a value\n\n${USAGE}`);
+      if (requested === undefined || requested.startsWith('--')) {
+        throw new Error(`--out needs a value\n\n${USAGE}`);
+      }
       outDir = requested;
       index += 1;
       continue;
@@ -490,17 +502,25 @@ export function parseMergeArguments(argv: readonly string[]): MergeCliOptions {
       index += 1;
       continue;
     }
-    if (flag === '--help' || flag === '-h') throw new Error(USAGE);
-    if (flag.startsWith('--')) throw new Error(`unknown argument ${flag}\n\n${USAGE}`);
+    if (flag === '--help' || flag === '-h') {
+      throw new Error(USAGE);
+    }
+    if (flag.startsWith('--')) {
+      throw new Error(`unknown argument ${flag}\n\n${USAGE}`);
+    }
     inputDirs.push(flag);
   }
 
-  if (inputDirs.length === 0) throw new Error(`at least one input directory is required\n\n${USAGE}`);
+  if (inputDirs.length === 0) {
+    throw new Error(`at least one input directory is required\n\n${USAGE}`);
+  }
   const resolvedOut = toAbsolute(outDir ?? DEFAULT_SCREENSHOT_FIXTURES_DIR);
   const resolvedInputs = inputDirs.map(toAbsolute);
   // Reading a set while writing into it would leave the result depending on the
   // order files happened to be copied, so refuse it outright.
-  if (resolvedInputs.includes(resolvedOut)) throw new Error(`--out ${resolvedOut} is also one of the inputs.`);
+  if (resolvedInputs.includes(resolvedOut)) {
+    throw new Error(`--out ${resolvedOut} is also one of the inputs.`);
+  }
   return { outDir: resolvedOut, inputDirs: resolvedInputs, onConflict };
 }
 
@@ -530,19 +550,27 @@ export function graphqlFixtureContentHash(fixture: GraphqlFixtureFile): string {
 
 function readFixtureSet(dir: string): FixtureSetForMerge {
   const manifest = readScreenshotFixtureManifest(dir);
-  if (!manifest) throw new Error(`${dir} holds no ${MANIFEST_FILENAME} — it is not a recorded fixture set.`);
+  if (!manifest) {
+    throw new Error(`${dir} holds no ${MANIFEST_FILENAME} — it is not a recorded fixture set.`);
+  }
   const contentHashes = new Map<string, string>();
   const graphqlRecordedAt = new Map<string, string>();
   const cppCountFixtures: GraphqlFixtureFile[] = [];
   for (const file of listFixtureFiles(dir)) {
-    if (file === MANIFEST_FILENAME) continue;
+    if (file === MANIFEST_FILENAME) {
+      continue;
+    }
     if (file.startsWith('graphql/')) {
       const fixture = JSON.parse(readFileSync(join(dir, file), 'utf8')) as GraphqlFixtureFile;
-      if (['GetMyBoards', 'SearchClimbsCount'].includes(fixture.operationName)) cppCountFixtures.push(fixture);
+      if (['GetMyBoards', 'SearchClimbsCount'].includes(fixture.operationName)) {
+        cppCountFixtures.push(fixture);
+      }
       // Each graphql fixture's own recordedAt, for the belt-and-braces
       // frozenNow re-check in mergeFixtureSets AND for --on-conflict newest —
       // not in the manifest entry itself, only the file.
-      if (typeof fixture.recordedAt === 'string') graphqlRecordedAt.set(file, fixture.recordedAt);
+      if (typeof fixture.recordedAt === 'string') {
+        graphqlRecordedAt.set(file, fixture.recordedAt);
+      }
       // Identity is CONTENT, not bytes: two shards that recorded the same
       // response minutes apart always disagree on `recordedAt` alone, so it
       // is excluded before hashing.
@@ -591,7 +619,9 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
   mkdirSync(options.outDir, { recursive: true });
   for (const [file, label] of merged.sources) {
     const source = setsByLabel.get(label);
-    if (!source) fail(`internal: no input set labelled ${label}`);
+    if (!source) {
+      fail(`internal: no input set labelled ${label}`);
+    }
     const target = join(options.outDir, file);
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(join(source.label, file), target);

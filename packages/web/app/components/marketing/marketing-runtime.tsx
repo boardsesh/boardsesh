@@ -19,7 +19,9 @@ function useRuntimeCapabilities() {
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let attempts = 0;
     const refresh = async () => {
-      if (!mounted || suspended || activeRequest) return;
+      if (!mounted || suspended || activeRequest) {
+        return;
+      }
       if (retryTimer !== null) {
         clearTimeout(retryTimer);
         retryTimer = null;
@@ -38,7 +40,9 @@ function useRuntimeCapabilities() {
             redirect: 'error',
             signal: controller.signal,
           }).then((response) => {
-            if (!response.ok) throw new Error('Runtime capabilities unavailable');
+            if (!response.ok) {
+              throw new Error('Runtime capabilities unavailable');
+            }
             return response.json() as Promise<unknown>;
           }),
           new Promise<never>((_resolve, reject) => {
@@ -52,7 +56,9 @@ function useRuntimeCapabilities() {
         const nextCapabilities = parseMarketingRuntimeCapabilities(
           typeof payload === 'object' && payload !== null && 'marketing' in payload ? payload.marketing : null,
         );
-        if (!nextCapabilities) throw new Error('Invalid runtime capabilities');
+        if (!nextCapabilities) {
+          throw new Error('Invalid runtime capabilities');
+        }
         if (ownsResult() && !controller.signal.aborted) {
           setCapabilities(nextCapabilities);
         }
@@ -67,8 +73,12 @@ function useRuntimeCapabilities() {
           );
         }
       } finally {
-        if (deadline !== null) clearTimeout(deadline);
-        if (activeRequest === request) activeRequest = null;
+        if (deadline !== null) {
+          clearTimeout(deadline);
+        }
+        if (activeRequest === request) {
+          activeRequest = null;
+        }
       }
     };
     const refreshOnReturn = () => {
@@ -79,17 +89,22 @@ function useRuntimeCapabilities() {
       suspended = true;
       activeRequest?.cancel();
       activeRequest = null;
-      if (retryTimer !== null) clearTimeout(retryTimer);
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
       retryTimer = null;
     };
     const pageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
+      if (!event.persisted) {
+        return;
+      }
       suspended = false;
       refreshOnReturn();
     };
     const visibilityChange = () => {
-      if (document.visibilityState === 'hidden') pageHide();
-      else {
+      if (document.visibilityState === 'hidden') {
+        pageHide();
+      } else {
         suspended = false;
         refreshOnReturn();
       }
@@ -103,7 +118,9 @@ function useRuntimeCapabilities() {
     return () => {
       mounted = false;
       activeRequest?.cancel();
-      if (retryTimer !== null) clearTimeout(retryTimer);
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
       window.removeEventListener('online', refreshOnReturn);
       window.removeEventListener('focus', refreshOnReturn);
       window.removeEventListener('pagehide', pageHide);
@@ -125,7 +142,9 @@ export function MarketingRuntime({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let mounted = true;
     void import('./marketing-account-runtime').then(({ default: Runtime }) => {
-      if (mounted) setAccountRuntime(() => Runtime);
+      if (mounted) {
+        setAccountRuntime(() => Runtime);
+      }
     });
     return () => {
       mounted = false;

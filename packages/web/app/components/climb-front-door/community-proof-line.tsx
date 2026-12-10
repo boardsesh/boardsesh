@@ -44,7 +44,9 @@ export default async function CommunityProofLine({ locale: requestedLocale }: { 
     cachedCommunityStats(),
     requestedLocale ? getServerTranslationForLocale(requestedLocale, 'marketing') : getServerTranslation('marketing'),
   ]);
-  if (!communityStats) return null;
+  if (!communityStats) {
+    return null;
+  }
 
   return (
     <Typography component="p" sx={lineSx}>

@@ -48,11 +48,19 @@ export function outcomeForAdminAction(action: AdminReportAction): DirectoryRepor
 export function adminActionsFor(
   report: Pick<DirectoryReport, 'status' | 'viewerCanResolve' | 'targetKind' | 'reason' | 'boardUuid' | 'gymUuid'>,
 ): AdminReportAction[] {
-  if (!isOpenDirectoryReportStatus(report.status) || !report.viewerCanResolve) return [];
-  if (report.targetKind === 'gym') return report.gymUuid ? ['hide_gym', 'keep'] : ['keep'];
-  if (!report.boardUuid) return ['keep'];
+  if (!isOpenDirectoryReportStatus(report.status) || !report.viewerCanResolve) {
+    return [];
+  }
+  if (report.targetKind === 'gym') {
+    return report.gymUuid ? ['hide_gym', 'keep'] : ['keep'];
+  }
+  if (!report.boardUuid) {
+    return ['keep'];
+  }
   const actions: AdminReportAction[] = ['delete_board'];
-  if (report.gymUuid && report.reason !== 'relist_request') actions.push('remove_from_gym');
+  if (report.gymUuid && report.reason !== 'relist_request') {
+    actions.push('remove_from_gym');
+  }
   actions.push('keep');
   return actions;
 }
@@ -66,7 +74,9 @@ export function planAdminAction(
   action: AdminReportAction,
   note: string | null = null,
 ): AdminReportStep[] | null {
-  if (!adminActionsFor(report).includes(action)) return null;
+  if (!adminActionsFor(report).includes(action)) {
+    return null;
+  }
   const resolve: AdminReportStep = {
     kind: 'resolve',
     reportUuid: report.uuid,

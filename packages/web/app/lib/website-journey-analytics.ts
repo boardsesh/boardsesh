@@ -25,7 +25,9 @@ export function trackLinkClick(
   name: string,
   properties?: LinkClickProperties,
 ): void {
-  if (click.defaultPrevented) return;
+  if (click.defaultPrevented) {
+    return;
+  }
   const anchor = click.currentTarget;
   const isNewContext = anchor.target !== '' && anchor.target !== '_self';
   const isModified = click.metaKey || click.ctrlKey || click.shiftKey || click.altKey || click.button !== 0;

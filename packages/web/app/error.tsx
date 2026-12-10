@@ -42,12 +42,22 @@ const COPY = {
 type LocaleKey = keyof typeof COPY;
 
 function detectLocale(): LocaleKey {
-  if (typeof window === 'undefined') return 'en-US';
+  if (typeof window === 'undefined') {
+    return 'en-US';
+  }
   const { pathname } = window.location;
-  if (pathname === '/es' || pathname.startsWith('/es/')) return 'es';
-  if (pathname === '/fr' || pathname.startsWith('/fr/')) return 'fr';
-  if (pathname === '/de' || pathname.startsWith('/de/')) return 'de';
-  if (pathname === '/it' || pathname.startsWith('/it/')) return 'it';
+  if (pathname === '/es' || pathname.startsWith('/es/')) {
+    return 'es';
+  }
+  if (pathname === '/fr' || pathname.startsWith('/fr/')) {
+    return 'fr';
+  }
+  if (pathname === '/de' || pathname.startsWith('/de/')) {
+    return 'de';
+  }
+  if (pathname === '/it' || pathname.startsWith('/it/')) {
+    return 'it';
+  }
   return 'en-US';
 }
 
@@ -60,7 +70,9 @@ function detectLocale(): LocaleKey {
 function isTranslatorDomError(error: Error): boolean {
   const name = error.name ?? '';
   const message = error.message ?? '';
-  if (name !== 'NotFoundError') return false;
+  if (name !== 'NotFoundError') {
+    return false;
+  }
   if (
     message.includes('removeChild') ||
     message.includes('insertBefore') ||
@@ -95,7 +107,9 @@ let sessionAutoResetCount = 0;
 // and the minifier eliminates the assignment, so the production bundle ships
 // an empty function rather than the test reset path.
 export function __resetSessionAutoResetCountForTesting() {
-  if (process.env.NODE_ENV === 'production') return;
+  if (process.env.NODE_ENV === 'production') {
+    return;
+  }
   sessionAutoResetCount = 0;
 }
 
@@ -109,7 +123,9 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
   const handledErrorRef = useRef<Error | null>(null);
 
   useEffect(() => {
-    if (handledErrorRef.current === error) return;
+    if (handledErrorRef.current === error) {
+      return;
+    }
     handledErrorRef.current = error;
 
     if (isTranslatorDomError(error) && sessionAutoResetCount < MAX_AUTO_RESETS) {

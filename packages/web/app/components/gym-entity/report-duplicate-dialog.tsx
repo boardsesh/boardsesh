@@ -113,7 +113,9 @@ export default function ReportDuplicateDialog({
   const candidates = (data ?? []).filter((candidate) => candidate.uuid !== gymUuid);
 
   const formatDistance = (distanceMeters: number | null | undefined): string | null => {
-    if (distanceMeters == null) return null;
+    if (distanceMeters == null) {
+      return null;
+    }
     if (distanceMeters < 1000) {
       return t('similarGyms.distanceMeters', { meters: Math.round(distanceMeters) });
     }
@@ -121,7 +123,9 @@ export default function ReportDuplicateDialog({
   };
 
   const submit = async () => {
-    if (!token || !selected) return;
+    if (!token || !selected) {
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {

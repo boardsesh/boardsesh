@@ -38,7 +38,9 @@ async function eventAfterRequestData(sendDefaultPii: boolean): Promise<Sentry.Ev
     },
   };
   const processed = await integration.processEvent?.(event, {}, clientWith(sendDefaultPii));
-  if (!processed) throw new Error('RequestData dropped the event');
+  if (!processed) {
+    throw new Error('RequestData dropped the event');
+  }
   return processed;
 }
 

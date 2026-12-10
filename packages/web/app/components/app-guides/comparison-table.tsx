@@ -103,7 +103,9 @@ export function VerdictChip({
       {label}
     </Box>
   );
-  if (row.sourceIds.length === 0) return chip;
+  if (row.sourceIds.length === 0) {
+    return chip;
+  }
   return (
     <a
       href={`#sources-${row.id}`}

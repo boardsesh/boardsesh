@@ -67,16 +67,22 @@ type GraphQLErrorShape = {
 };
 
 function firstGraphQLError(error: unknown): GraphQLErrorShape | null {
-  if (!error || typeof error !== 'object' || !('response' in error)) return null;
+  if (!error || typeof error !== 'object' || !('response' in error)) {
+    return null;
+  }
   const errors = (error as { response?: { errors?: unknown } }).response?.errors;
-  if (!Array.isArray(errors) || errors.length === 0) return null;
+  if (!Array.isArray(errors) || errors.length === 0) {
+    return null;
+  }
   const [first] = errors as unknown[];
   return first && typeof first === 'object' ? (first as GraphQLErrorShape) : null;
 }
 
 export function classifyConsoleError(error: unknown): ConsoleProblem {
   const graphQLError = firstGraphQLError(error);
-  if (!graphQLError) return { kind: 'failed' };
+  if (!graphQLError) {
+    return { kind: 'failed' };
+  }
   const code = graphQLError.extensions?.code;
   const reason = graphQLError.extensions?.reason;
   const message = typeof graphQLError.message === 'string' ? graphQLError.message : '';
@@ -86,25 +92,51 @@ export function classifyConsoleError(error: unknown): ConsoleProblem {
       // The mode is off, or an app id that is not (or no longer) this developer's.
       return reason === 'NOT_FOUND' ? { kind: 'gone' } : { kind: 'not-available' };
     case 'SERVICE_UNAVAILABLE':
-      if (reason === 'BUSY') return { kind: 'busy' };
-      if (reason === PARTNER_CONSOLE_ALLOWLIST_UNAVAILABLE) return { kind: 'invite-check-failed' };
-      if (reason === PARTNER_CONSOLE_REGISTRATION_PAUSED) return { kind: 'registration-paused' };
-      if (reason === PARTNER_CONSOLE_EMAIL_PROOF_PAUSED) return { kind: 'email-proof-paused' };
-      if (reason === PARTNER_CONSOLE_EMAIL_PROOF_UNAVAILABLE) return { kind: 'email-proof-unavailable' };
+      if (reason === 'BUSY') {
+        return { kind: 'busy' };
+      }
+      if (reason === PARTNER_CONSOLE_ALLOWLIST_UNAVAILABLE) {
+        return { kind: 'invite-check-failed' };
+      }
+      if (reason === PARTNER_CONSOLE_REGISTRATION_PAUSED) {
+        return { kind: 'registration-paused' };
+      }
+      if (reason === PARTNER_CONSOLE_EMAIL_PROOF_PAUSED) {
+        return { kind: 'email-proof-paused' };
+      }
+      if (reason === PARTNER_CONSOLE_EMAIL_PROOF_UNAVAILABLE) {
+        return { kind: 'email-proof-unavailable' };
+      }
       return { kind: 'paused' };
     case 'FORBIDDEN':
-      if (reason === 'NOT_ALLOWLISTED') return { kind: 'not-allowlisted' };
-      if (reason === PARTNER_CONSOLE_DEVELOPER_BANNED) return { kind: 'banned' };
-      if (reason === 'EMAIL_NOT_VERIFIED') return { kind: 'email-not-verified' };
-      if (reason === 'SUSPENDED') return { kind: 'suspended' };
-      if (reason === PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED) return { kind: 'sign-in-again' };
-      if (reason === PARTNER_CONSOLE_APP_NOT_MANAGED) return { kind: 'app-not-managed' };
+      if (reason === 'NOT_ALLOWLISTED') {
+        return { kind: 'not-allowlisted' };
+      }
+      if (reason === PARTNER_CONSOLE_DEVELOPER_BANNED) {
+        return { kind: 'banned' };
+      }
+      if (reason === 'EMAIL_NOT_VERIFIED') {
+        return { kind: 'email-not-verified' };
+      }
+      if (reason === 'SUSPENDED') {
+        return { kind: 'suspended' };
+      }
+      if (reason === PARTNER_CONSOLE_RECENT_SIGN_IN_REQUIRED) {
+        return { kind: 'sign-in-again' };
+      }
+      if (reason === PARTNER_CONSOLE_APP_NOT_MANAGED) {
+        return { kind: 'app-not-managed' };
+      }
       return { kind: 'failed' };
     case 'RATE_LIMITED':
       return { kind: 'rate-limited' };
     case 'BAD_USER_INPUT':
-      if (reason === PARTNER_CONSOLE_REGISTRATION_LIMIT_REACHED) return { kind: 'registration-limit' };
-      if (reason === PARTNER_CONSOLE_EMAIL_INBOX_LIMIT) return { kind: 'email-inbox-limit' };
+      if (reason === PARTNER_CONSOLE_REGISTRATION_LIMIT_REACHED) {
+        return { kind: 'registration-limit' };
+      }
+      if (reason === PARTNER_CONSOLE_EMAIL_INBOX_LIMIT) {
+        return { kind: 'email-inbox-limit' };
+      }
       if (reason === PARTNER_CONSOLE_NAME_RESERVED) {
         return {
           kind: 'name-reserved',

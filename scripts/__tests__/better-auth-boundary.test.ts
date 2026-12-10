@@ -233,7 +233,9 @@ function filesImporting(paths: string[], matches: (specifier: string) => boolean
 }
 
 function resolvesIntoPartnerFolder(importerPath: string, specifier: string): boolean {
-  if (!specifier.startsWith('.')) return /(^|\/)auth\/partner(\/|$)/.test(specifier);
+  if (!specifier.startsWith('.')) {
+    return /(^|\/)auth\/partner(\/|$)/.test(specifier);
+  }
   return `${posix.join(posix.dirname(importerPath), specifier)}/`.startsWith(PARTNER_ROOT);
 }
 
@@ -296,7 +298,9 @@ describe('www browser session cutover list', () => {
     );
     for (const path of callers) {
       const lists = [...readRepoFile(path).matchAll(RESOLVER_CALL)].map(([, argument]) => argument.trim());
-      if (!isProductionSource(path) || path.startsWith('packages/web/auth-proofs/')) continue;
+      if (!isProductionSource(path) || path.startsWith('packages/web/auth-proofs/')) {
+        continue;
+      }
       expect(path).toBe(MODE_MODULE);
       expect(lists).toEqual(['cutoverBlockers: readonly string[]', 'BROWSER_SESSION_WEB_CUTOVER_BLOCKERS']);
     }
@@ -442,7 +446,9 @@ describe('Better Auth dependency boundary', () => {
     const pending = [CONNECTED_APPS_MODULE];
     while (pending.length > 0) {
       const path = pending.pop() as string;
-      if (loaded.has(path)) continue;
+      if (loaded.has(path)) {
+        continue;
+      }
       loaded.add(path);
       const specifiers = runtimeImportSpecifiers(readRepoFile(path));
       expect(specifiers.filter(isBetterAuthSpecifier), path).toEqual([]);
@@ -622,7 +628,9 @@ describe('identity writer catalog', () => {
     for (const [path, functions] of Object.entries(UNGATED_AUTHORITY_WRITES)) {
       expect(isInIdentityAuthorityRoot(path)).toBe(true);
       const source = readRepoFile(path);
-      for (const name of functions) expect(source).toContain(`function ${name}(`);
+      for (const name of functions) {
+        expect(source).toContain(`function ${name}(`);
+      }
     }
   });
 
@@ -705,6 +713,8 @@ describe('the browser-session e2e provider stand-ins (#7596 B7c)', () => {
         VARIABLES.some((variable) => readRepoFile(path).includes(variable)),
     );
     expect(readers).toEqual([MODULE]);
-    for (const variable of VARIABLES) expect(readRepoFile(MODULE).split(`'${variable}'`).length - 1).toBe(1);
+    for (const variable of VARIABLES) {
+      expect(readRepoFile(MODULE).split(`'${variable}'`).length - 1).toBe(1);
+    }
   });
 });

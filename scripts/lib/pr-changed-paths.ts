@@ -5,7 +5,9 @@
  * are dropped; CRLF is tolerated.
  */
 export function parseChangedPaths(raw: string | undefined): string[] {
-  if (!raw) return [];
+  if (!raw) {
+    return [];
+  }
   return raw
     .split(/\r?\n/)
     .map((line) => line.trim())

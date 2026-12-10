@@ -46,12 +46,16 @@ function ownProperty(error: object, key: string): unknown {
 
 function aggregateCauses(errors: unknown): unknown[] {
   try {
-    if (!Array.isArray(errors)) return [];
+    if (!Array.isArray(errors)) {
+      return [];
+    }
   } catch {
     return [];
   }
   const length = ownProperty(errors, 'length');
-  if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0) return [];
+  if (typeof length !== 'number' || !Number.isSafeInteger(length) || length < 0) {
+    return [];
+  }
   const causes: unknown[] = [];
   for (let index = 0; index < Math.min(length, 16); index += 1) {
     causes.push(ownProperty(errors, String(index)));
@@ -65,10 +69,14 @@ function networkCodes(error: unknown): string[] {
   const codes = new Set<string>();
   while (pending.length > 0 && visited.size < 16) {
     const currentError = pending.shift();
-    if (typeof currentError !== 'object' || currentError === null || visited.has(currentError)) continue;
+    if (typeof currentError !== 'object' || currentError === null || visited.has(currentError)) {
+      continue;
+    }
     visited.add(currentError);
     const code = ownProperty(currentError, 'code');
-    if (typeof code === 'string' && NETWORK_CODES.has(code)) codes.add(code);
+    if (typeof code === 'string' && NETWORK_CODES.has(code)) {
+      codes.add(code);
+    }
     pending.push(ownProperty(currentError, 'cause'));
     const errors = ownProperty(currentError, 'errors');
     pending.push(...aggregateCauses(errors));

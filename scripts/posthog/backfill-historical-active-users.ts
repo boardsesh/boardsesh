@@ -36,7 +36,9 @@ async function main(): Promise<void> {
     const { values } = parseArgs({ options: { apply: { type: 'boolean', default: false } }, allowPositionals: false });
     const snapshots = await computeHistoricalActiveUsersSnapshots();
     process.stdout.write(`${JSON.stringify({ mode: values.apply ? 'apply' : 'dry-run', snapshots }, null, 2)}\n`);
-    if (values.apply) await publishHistoricalActiveUsersSnapshots(snapshots);
+    if (values.apply) {
+      await publishHistoricalActiveUsersSnapshots(snapshots);
+    }
   } finally {
     await shutdownPosthog();
     await closeReadPool();

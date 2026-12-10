@@ -30,7 +30,9 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(SCRIPT_DIR, '../../../docs/design');
 
 async function collectHtmlFiles(target: string): Promise<string[]> {
-  if (statSync(target).isFile()) return [target];
+  if (statSync(target).isFile()) {
+    return [target];
+  }
   const entries = await readdir(target, { withFileTypes: true, recursive: true });
   return entries
     .filter((entry) => entry.isFile() && entry.name.endsWith('.html'))

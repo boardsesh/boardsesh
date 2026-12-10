@@ -87,7 +87,9 @@ export function getBackendWsUrl(): string | null {
 
   // 1. Host-derived URL for known domain patterns
   const derived = deriveWsUrlFromHost(window.location.hostname, window.location.protocol === 'https:');
-  if (derived) return derived;
+  if (derived) {
+    return derived;
+  }
 
   // 2. Local-network dev fallback:
   // If the baked client URL points at localhost but the page is being opened
@@ -98,7 +100,9 @@ export function getBackendWsUrl(): string | null {
     window.location.protocol === 'https:',
     fallbackWsUrl,
   );
-  if (localNetworkDerived) return localNetworkDerived;
+  if (localNetworkDerived) {
+    return localNetworkDerived;
+  }
 
   // 3. Build-time fallback
   return fallbackWsUrl;
@@ -121,7 +125,9 @@ export function getGraphQLHttpUrl(): string {
 }
 
 function wsUrlToHttpBase(wsUrl: string | null): string | null {
-  if (!wsUrl) return null;
+  if (!wsUrl) {
+    return null;
+  }
   try {
     const url = new URL(wsUrl);
     switch (url.protocol) {

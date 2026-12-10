@@ -113,8 +113,9 @@ describe('tutorial capture safety and evidence', () => {
       'http://127.0.0.1.example.com',
       'https://localhost:8181',
       'file:///tmp/backend',
-    ])
+    ]) {
       expect(() => assertLocalTutorialBackend(backend)).toThrow();
+    }
   });
   it('uses actual override dimensions and density rather than authored Pixel points', () => {
     expect(geometry.width).toBe(1080);

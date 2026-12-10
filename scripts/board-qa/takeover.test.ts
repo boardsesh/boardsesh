@@ -131,7 +131,9 @@ function harness(remembered = false, fault?: Fault) {
   const events: Backend['events'] = [];
   const deliver = (role: Role, index: number, report = true, connecting = false) => {
     if (connecting) {
-      if (!(fault === 'old-generation' && takeoverAttempted)) physical.connectionGeneration++;
+      if (!(fault === 'old-generation' && takeoverAttempted)) {
+        physical.connectionGeneration++;
+      }
       physical.connectionHandle = physical.connectionGeneration + 7;
       driving[role === 'ios' ? 'android' : 'ios'] = false;
     }
@@ -141,7 +143,9 @@ function harness(remembered = false, fault?: Fault) {
     physical.updates++;
     physical.writes++;
     physical.commands = board.catalog[index].commands;
-    if (takeoverAttempted && role === 'ios' && connecting) takenOver = true;
+    if (takeoverAttempted && role === 'ios' && connecting) {
+      takenOver = true;
+    }
     if (report) {
       const entry = {
         climbUuid: board.catalog[index].uuid,
@@ -153,7 +157,9 @@ function harness(remembered = false, fault?: Fault) {
       };
       presence.holder = { userId: identities[role] };
       presence.recent.unshift(entry);
-      if (!(takenOver && fault === 'missing-history')) presence.history.unshift(entry);
+      if (!(takenOver && fault === 'missing-history')) {
+        presence.history.unshift(entry);
+      }
       events.push({ boardUuid: board.uuid, event: { __typename: 'BoardClimbSet', climb: entry } });
     }
   };
@@ -183,54 +189,84 @@ function harness(remembered = false, fault?: Fault) {
         if (name === 'open-climb') {
           selected[role] = board.catalog.findIndex((climb) => variables?.CLIMB_URL.endsWith(`/play/${climb.uuid}`));
           if (role === 'ios' && presence.holder?.userId === 'peer') {
-            if (fault === 'missing-peer') presence.holder = null;
-            if (fault === 'wrong-writer') physical.connectionHandle = 65534;
+            if (fault === 'missing-peer') {
+              presence.holder = null;
+            }
+            if (fault === 'wrong-writer') {
+              physical.connectionHandle = 65534;
+            }
           }
         }
-        if (name === 'return-current') selected[role] = 0;
+        if (name === 'return-current') {
+          selected[role] = 0;
+        }
         if (name === 'connect') {
           if (role === 'ios' && physical.connections === 1 && presence.holder?.userId === 'peer') {
             takeoverAttempted = true;
-            if (!peerSetupDone || !driving.android) throw new Error('Peer was not driving before takeover');
-            if (fault === 'old-writer-reassert') deliver('android', 2, false);
-            if (fault === 'busy-question') busyQuestion = true;
-            else if (remembered) deliver(role, selected[role], true, true);
-            else pendingPicker = true;
+            if (!peerSetupDone || !driving.android) {
+              throw new Error('Peer was not driving before takeover');
+            }
+            if (fault === 'old-writer-reassert') {
+              deliver('android', 2, false);
+            }
+            if (fault === 'busy-question') {
+              busyQuestion = true;
+            } else if (remembered) {
+              deliver(role, selected[role], true, true);
+            } else {
+              pendingPicker = true;
+            }
           } else {
             deliver(role, selected[role], true, true);
             driving[role] = false;
           }
         }
         if (name === 'select-device') {
-          if (variables?.BOARD_UUID !== board.uuid || !pendingPicker)
+          if (variables?.BOARD_UUID !== board.uuid || !pendingPicker) {
             throw new Error('Wrong or unnecessary picker selection');
+          }
           pendingPicker = false;
           deliver(role, selected[role], true, true);
         }
         if (name === 'drive') {
           driving[role] = true;
           deliver(role, selected[role], false);
-          if (role === 'android') peerSetupDone = true;
+          if (role === 'android') {
+            peerSetupDone = true;
+          }
         }
         if (name === 'next') {
-          if (!driving[role]) throw new Error('Not driving');
+          if (!driving[role]) {
+            throw new Error('Not driving');
+          }
           selected[role] = 1;
           deliver(role, 1);
         }
-        if (name === 'stop-driving') driving[role] = false;
-        if (name === 'put') deliver(role, selected[role]);
+        if (name === 'stop-driving') {
+          driving[role] = false;
+        }
+        if (name === 'put') {
+          deliver(role, selected[role]);
+        }
         if (name === 'disconnect') {
           physical.connections = 0;
           physical.handles = [];
           presence.holder = null;
         }
-        if (name === 'assert-id' && takenOver && role === 'android' && fault === 'blank-old-ui')
+        if (name === 'assert-id' && takenOver && role === 'android' && fault === 'blank-old-ui') {
           throw new QaFailure('Old phone wall control is absent');
+        }
       }),
       hierarchy: vi.fn<Driver['hierarchy']>().mockImplementation(async () => {
-        if (role === 'ios' && busyQuestion) return 'busy-wall-question';
-        if (role === 'ios' && pendingPicker) return `ble-device-${board.uuid}`;
-        if (role === 'android' && takenOver && fault === 'blank-old-ui') return '';
+        if (role === 'ios' && busyQuestion) {
+          return 'busy-wall-question';
+        }
+        if (role === 'ios' && pendingPicker) {
+          return `ble-device-${board.uuid}`;
+        }
+        if (role === 'android' && takenOver && fault === 'blank-old-ui') {
+          return '';
+        }
         const owner = presence.holder?.userId === identities[role] ? 'self' : 'none';
         return `app-runtime-release-test wall-control-lit-${owner}-${driving[role] ? 'driving' : 'idle'}`;
       }),

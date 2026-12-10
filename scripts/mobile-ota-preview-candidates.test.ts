@@ -186,12 +186,15 @@ describe('main-only PR preview replay', { timeout: 30_000 }, () => {
       const publishPlatforms: string[] = [];
       const runCommand = vi.fn(
         (_directory: string, binary: string, arguments_: string[], environment: NodeJS.ProcessEnv = process.env) => {
-          if (binary === process.execPath)
+          if (binary === process.execPath) {
             writeFileSync(
               environment.GITHUB_OUTPUT!,
               `verdict_ios=ota-compatible\nfingerprint_ios=${fingerprint}\nverdict_android=ota-compatible\nfingerprint_android=${fingerprint}\n`,
             );
-          if (arguments_[1] !== 'mobile:publish') return;
+          }
+          if (arguments_[1] !== 'mobile:publish') {
+            return;
+          }
           publishPlatforms.push(arguments_.at(-1)!);
           const prepared = JSON.parse(readFileSync(join(scratch, 'candidates.json'), 'utf8')) as PreviewCandidate[];
           writeFileSync(
@@ -410,12 +413,15 @@ describe('main-only PR preview replay', { timeout: 30_000 }, () => {
     vi.stubEnv('BRANCH', 'pr-7');
     const fakeCommand = vi.fn(
       (directory: string, binary: string, _args: string[], env: NodeJS.ProcessEnv = process.env) => {
-        if (directory.endsWith('/candidates/main')) throw new Error('main install failed');
-        if (binary === process.execPath)
+        if (directory.endsWith('/candidates/main')) {
+          throw new Error('main install failed');
+        }
+        if (binary === process.execPath) {
           writeFileSync(
             env.GITHUB_OUTPUT!,
             `verdict_ios=ota-compatible\nfingerprint_ios=${fingerprint}\nverdict_android=ota-compatible\nfingerprint_android=${fingerprint}\n`,
           );
+        }
       },
     );
     await runPreviewCandidates(fixture.repository, source, scratch, out, 'prepare', fakeCommand);
@@ -431,8 +437,9 @@ describe('main-only PR preview replay', { timeout: 30_000 }, () => {
       join(fixture.directory, 'empty-out'),
       'prepare',
       (_directory, binary, _args, env = process.env) => {
-        if (binary === process.execPath)
+        if (binary === process.execPath) {
           writeFileSync(env.GITHUB_OUTPUT!, `verdict_ios=ota-compatible\nfingerprint_ios=${fingerprint}\n`);
+        }
       },
     );
     const empty = JSON.parse(
@@ -477,7 +484,9 @@ describe('main-only PR preview replay', { timeout: 30_000 }, () => {
         out,
         'publish',
         (_directory, _binary, arguments_, environment = process.env) => {
-          if (arguments_.at(-1) === 'android') throw new Error('Android upload failed');
+          if (arguments_.at(-1) === 'android') {
+            throw new Error('Android upload failed');
+          }
           writeFileSync(
             environment.OTA_PREVIEW_RECEIPT_PATH!,
             JSON.stringify({
@@ -514,7 +523,9 @@ describe('main-only PR preview replay', { timeout: 30_000 }, () => {
     const main = { ...candidate('main'), directory: 'main', baselineDirectory: 'baseline-main' };
     main.platforms.android = { status: 'ota-compatible' };
     const skipped = { ...candidate('main'), status: 'conflict' as const, directory: 'conflict' };
-    for (const prepared of [main]) delete prepared.platforms.ios!.runtimeVersion;
+    for (const prepared of [main]) {
+      delete prepared.platforms.ios!.runtimeVersion;
+    }
     writeFileSync(join(scratch, 'candidates.json'), JSON.stringify([main, skipped]));
     const runtimes: Record<string, string | null> = {
       'main:ios': fingerprint,
@@ -530,7 +541,9 @@ describe('main-only PR preview replay', { timeout: 30_000 }, () => {
     // runtime-unresolved status instead of a hung test.
     const resolver = async (tree: string, platform: 'ios' | 'android') => {
       called.push(`${tree}:${platform}`);
-      if (called.length === expected) release();
+      if (called.length === expected) {
+        release();
+      }
       let fallback: ReturnType<typeof setTimeout> | undefined;
       const ready = await Promise.race([
         everyoneCalled.then(() => true),
@@ -609,7 +622,9 @@ describe('main-only PR preview replay', { timeout: 30_000 }, () => {
       let inFlight = 0;
       let serialOverlap = false;
       const resolver = async (tree: string) => {
-        if (calls.length >= 2) serialOverlap ||= inFlight > 0;
+        if (calls.length >= 2) {
+          serialOverlap ||= inFlight > 0;
+        }
         calls.push(tree);
         inFlight += 1;
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -708,7 +723,7 @@ describe('main-only PR preview replay', { timeout: 30_000 }, () => {
   });
   it('attests original PR provenance separately from generated candidate identity', () => {
     const main = candidate('main');
-    for (const platform of ['ios', 'android'] as const)
+    for (const platform of ['ios', 'android'] as const) {
       main.platforms[platform] = {
         status: 'published',
         receipt: {
@@ -720,6 +735,7 @@ describe('main-only PR preview replay', { timeout: 30_000 }, () => {
           updateId: '12345678-1234-1234-1234-123456789abc',
         },
       };
+    }
     const originalHead = 'e'.repeat(40);
     const receipt = collectCandidateReceipt(
       [main],

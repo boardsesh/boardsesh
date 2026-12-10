@@ -84,13 +84,17 @@ export default function LocationSyncFreezesPanel() {
         >(FROZEN_LOCATION_SYNC_ENTITIES, {
           input: { entityType, query: query || undefined, limit: PAGE_SIZE, offset },
         });
-        if (requestGeneration !== requestGenerationRef.current) return;
+        if (requestGeneration !== requestGenerationRef.current) {
+          return;
+        }
         const connection = result.frozenLocationSyncEntities;
         setEntities((previous) => (offset === 0 ? connection.entities : [...previous, ...connection.entities]));
         setTotalCount(connection.totalCount);
         setHasMore(connection.hasMore);
       } catch (fetchError) {
-        if (requestGeneration !== requestGenerationRef.current) return;
+        if (requestGeneration !== requestGenerationRef.current) {
+          return;
+        }
         console.error('[LocationSyncFreezesPanel] Failed to fetch frozen entities:', fetchError);
         setError({ offset });
       } finally {
@@ -145,13 +149,17 @@ export default function LocationSyncFreezesPanel() {
   }, []);
 
   const closeConfirmation = useCallback(() => {
-    if (submitting) return;
+    if (submitting) {
+      return;
+    }
     setTarget(null);
     setReason('');
   }, [submitting]);
 
   const clearFreeze = useCallback(async () => {
-    if (!token || !target || reason.trim().length < MIN_REASON_LENGTH) return;
+    if (!token || !target || reason.trim().length < MIN_REASON_LENGTH) {
+      return;
+    }
     // A list refresh can still be in flight while its existing rows remain
     // actionable. Invalidate it before clearing so a late response cannot put
     // the released row back into the table.

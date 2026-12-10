@@ -70,7 +70,9 @@ const resolveManageGym = cache(async (slugOrUuid: string, token: string): Promis
  * never on a gym its staff run.
  */
 async function fetchMyPendingClaim(gym: Gym, token: string): Promise<MyGymClaim | null> {
-  if (!gymClaimOpenToViewer(gym) || !gym.slug) return null;
+  if (!gymClaimOpenToViewer(gym) || !gym.slug) {
+    return null;
+  }
   try {
     const response = await executeAuthenticatedGraphQL<GetGymPendingClaimQueryResponse>(
       GET_GYM_PENDING_CLAIM,

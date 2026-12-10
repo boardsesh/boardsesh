@@ -27,7 +27,9 @@ export type FakeRoute = FakeAnswer | ((request: RecordedRequest) => FakeAnswer);
  * form, stays a string.
  */
 function parsedBody(body: RequestInit['body']): unknown {
-  if (typeof body !== 'string') return body;
+  if (typeof body !== 'string') {
+    return body;
+  }
   try {
     return JSON.parse(body) as unknown;
   } catch {
@@ -62,11 +64,15 @@ export function fakeXprem(routes: Record<string, FakeRoute>): {
     };
     requests.push(request);
     const route = routes[`${request.method} ${request.path}`];
-    if (route === undefined) throw new Error(`Unexpected xprem request: ${request.method} ${request.path}`);
+    if (route === undefined) {
+      throw new Error(`Unexpected xprem request: ${request.method} ${request.path}`);
+    }
     const answer = typeof route === 'function' ? route(request) : route;
     if (isStatusAnswer(answer)) {
       // 204 must not carry a body, or Response's constructor throws.
-      if (answer.status === 204) return new Response(null, { status: 204 });
+      if (answer.status === 204) {
+        return new Response(null, { status: 204 });
+      }
       return new Response(answer.body === undefined ? '' : JSON.stringify(answer.body), { status: answer.status });
     }
     return Response.json(answer);

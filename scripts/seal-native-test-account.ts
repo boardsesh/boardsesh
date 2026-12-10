@@ -84,7 +84,9 @@ export function sealNativeTestAccount(credentials: NativeTestAccount, recipient:
 
 export async function main(environment: NodeJS.ProcessEnv = process.env): Promise<void> {
   const outputPath = environment.NATIVE_TEST_ACCOUNT_OUTPUT;
-  if (!outputPath) throw new Error('An encrypted output path is required.');
+  if (!outputPath) {
+    throw new Error('An encrypted output path is required.');
+  }
   const account = readNativeTestAccount(environment);
   const recipient = readPinnedNativeTestRecipient(await readFile(recipientPath, 'utf8'));
   const sealed = sealNativeTestAccount(account, recipient);

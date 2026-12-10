@@ -45,7 +45,9 @@ function answers(byStep: Record<string, Array<[number, Record<string, unknown>]>
   mocks.fetch.mockImplementation(async (input: string) => {
     const step = String(input).replace('/api/auth/first-password/', '');
     const queue = byStep[step];
-    if (!queue?.length) return new Response(null, { status: 404 });
+    if (!queue?.length) {
+      return new Response(null, { status: 404 });
+    }
     const [status, body] = queue.length > 1 ? queue.shift()! : queue[0];
     return Response.json(body, { status });
   });

@@ -162,7 +162,9 @@ describe('a socket', () => {
 
   it('keeps the handle and the latest 31 tokens through repeated refreshes', async () => {
     const tokens = Array.from({ length: 65 }, (_, index) => `token-${index}`);
-    for (const token of tokens) rememberBrowserAccessToken(token, viewerA, FIFTEEN_MINUTES);
+    for (const token of tokens) {
+      rememberBrowserAccessToken(token, viewerA, FIFTEEN_MINUTES);
+    }
 
     expect(tokens.filter(isBrowserAccessToken)).toEqual([tokens[0], ...tokens.slice(-31)]);
     await expect(socketConnectToken(tokens[0])).resolves.toBe(tokens.at(-1));

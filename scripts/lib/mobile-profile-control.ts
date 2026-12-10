@@ -38,33 +38,43 @@ export class ProfileCycle {
 
   expect(mark: ProfileMark): void {
     const expected = this.expectedMarks[this.step];
-    if (!expected || expected.segment !== mark.segment || expected.boundary !== mark.boundary)
+    if (!expected || expected.segment !== mark.segment || expected.boundary !== mark.boundary) {
       throw new Error('Unexpected, duplicate or out-of-order segment boundary');
+    }
   }
 
   accept(ack: ProfileAck): void {
     this.expect(ack);
-    if (ack.runId !== this.hello.runId || ack.snapshot.pid !== this.hello.native.pid)
+    if (ack.runId !== this.hello.runId || ack.snapshot.pid !== this.hello.native.pid) {
       throw new Error('Segment acknowledgement crossed a runtime/process identity');
+    }
     const previous = this.acknowledgements.at(-1);
     if (
       previous &&
       (ack.snapshot.monotonicMs < previous.snapshot.monotonicMs || ack.snapshot.cpuMs < previous.snapshot.cpuMs)
-    )
+    ) {
       throw new Error('Native cumulative clocks moved backwards');
-    if (previous)
+    }
+    if (previous) {
       for (const [counter, count] of Object.entries(previous.counters)) {
-        if ((ack.counters[counter] ?? -1) < count)
+        if ((ack.counters[counter] ?? -1) < count) {
           throw new Error('Cumulative profiling counter disappeared or moved backwards');
+        }
       }
+    }
     if (ack.boundary === 'start') {
-      if (this.active) throw new Error('Segments may not overlap');
+      if (this.active) {
+        throw new Error('Segments may not overlap');
+      }
       this.active = ack;
     } else if (ack.boundary === 'end') {
-      if (!this.active || this.active.segment !== ack.segment) throw new Error('Segment end has no matching start');
+      if (!this.active || this.active.segment !== ack.segment) {
+        throw new Error('Segment end has no matching start');
+      }
       const counterDeltas: Record<string, number> = {};
-      for (const [counter, count] of Object.entries(ack.counters))
+      for (const [counter, count] of Object.entries(ack.counters)) {
         counterDeltas[counter] = count - (this.active.counters[counter] ?? 0);
+      }
       this.segments.push({
         segment: ack.segment,
         before: this.active,
@@ -79,8 +89,9 @@ export class ProfileCycle {
   }
 
   complete(): void {
-    if (this.active || this.step !== this.expectedMarks.length || this.segments.length === 0)
+    if (this.active || this.step !== this.expectedMarks.length || this.segments.length === 0) {
       throw new Error('Incomplete segmented workload');
+    }
   }
 }
 
@@ -115,8 +126,9 @@ export class ProfileControl {
     readonly timeoutMs = 5000,
     readonly endSettleMs = 0,
   ) {
-    if (!Number.isInteger(endSettleMs) || endSettleMs < 0 || endSettleMs > 3000)
+    if (!Number.isInteger(endSettleMs) || endSettleMs < 0 || endSettleMs > 3000) {
       throw new Error('End settle timer must be bounded0..3000ms');
+    }
     this.server = createServer((request, response) => {
       if (request.method === 'GET' && request.url === '/health') {
         response.writeHead(this.failure ? 503 : 200, { 'content-type': 'application/json' });
@@ -131,29 +143,41 @@ export class ProfileControl {
       let body = '';
       request.on('data', (chunk: Buffer) => {
         body += chunk.toString();
-        if (body.length > 4096) request.destroy();
+        if (body.length > 4096) {
+          request.destroy();
+        }
       });
       request.on('end', () => {
         void (async () => {
           try {
             const candidate = objectRecord(JSON.parse(body) as unknown);
-            if (candidate.token !== this.sessionToken) throw new Error('Local mark token mismatch');
-            if (!this.cycle) throw new Error('No measured/warmup cycle is active');
+            if (candidate.token !== this.sessionToken) {
+              throw new Error('Local mark token mismatch');
+            }
+            if (!this.cycle) {
+              throw new Error('No measured/warmup cycle is active');
+            }
             if (
               typeof candidate.segment !== 'string' ||
               !/^[a-zA-Z][a-zA-Z0-9_.-]{0,79}$/.test(candidate.segment) ||
               !['start', 'end', 'sample'].includes(String(candidate.boundary))
-            )
+            ) {
               throw new Error('Invalid workload mark');
+            }
             const mark: ProfileMark = { segment: candidate.segment, boundary: candidate.boundary as ProfileBoundary };
-            if (this.httpMarkActive) throw new Error('Another HTTP mark/settle is pending');
+            if (this.httpMarkActive) {
+              throw new Error('Another HTTP mark/settle is pending');
+            }
             this.httpMarkActive = true;
             response.once('close', () => {
-              if (!response.writableEnded) this.retire(new Error('Host mark disconnected before acknowledgement'));
+              if (!response.writableEnded) {
+                this.retire(new Error('Host mark disconnected before acknowledgement'));
+              }
             });
             this.cycle.expect(mark);
-            if (mark.boundary === 'end' && this.endSettleMs)
+            if (mark.boundary === 'end' && this.endSettleMs) {
               await new Promise((settled) => setTimeout(settled, this.endSettleMs));
+            }
             const ack = await this.mark(mark);
             this.cycle.accept(ack);
             response.writeHead(200, { 'content-type': 'application/json' });
@@ -203,19 +227,23 @@ export class ProfileControl {
             ack.segment !== pending.mark.segment ||
             ack.boundary !== pending.mark.boundary ||
             ack.snapshot.pid !== this.hello.native.pid
-          )
+          ) {
             throw new Error('Stale or mismatched native acknowledgement');
+          }
           if (
             this.lastAck &&
             (ack.snapshot.cpuMs < this.lastAck.snapshot.cpuMs ||
               ack.snapshot.monotonicMs < this.lastAck.snapshot.monotonicMs)
-          )
+          ) {
             throw new Error('Native cumulative clock discontinuity');
-          if (this.lastAck)
+          }
+          if (this.lastAck) {
             for (const [counter, count] of Object.entries(this.lastAck.counters)) {
-              if ((ack.counters[counter] ?? -1) < count)
+              if ((ack.counters[counter] ?? -1) < count) {
                 throw new Error('Native cumulative counter disappeared or moved backwards across capture');
+              }
             }
+          }
           clearTimeout(pending.timer);
           this.pending = undefined;
           this.lastAck = ack;
@@ -226,7 +254,9 @@ export class ProfileControl {
         }
       });
       socket.on('close', () => {
-        if (!this.closing) this.retire(new Error('Profiling runtime disconnected; reconnect cannot salvage capture'));
+        if (!this.closing) {
+          this.retire(new Error('Profiling runtime disconnected; reconnect cannot salvage capture'));
+        }
       });
       socket.on('error', () => this.retire(new Error('Profiling control transport failed')));
     });
@@ -245,8 +275,12 @@ export class ProfileControl {
   async waitForHello(timeoutMs = 45_000): Promise<ProfileHello> {
     const deadline = performance.now() + timeoutMs;
     while (performance.now() < deadline) {
-      if (this.failure) throw this.failure;
-      if (this.hello) return this.hello;
+      if (this.failure) {
+        throw this.failure;
+      }
+      if (this.hello) {
+        return this.hello;
+      }
       await new Promise((resolvePoll) => setTimeout(resolvePoll, 50));
     }
     this.retire(new Error('No matching physical Release runtime identity within the readiness deadline'));
@@ -254,9 +288,12 @@ export class ProfileControl {
   }
 
   mark(mark: ProfileMark): Promise<ProfileAck> {
-    if (this.failure) return Promise.reject(this.failure);
-    if (!this.hello || !this.client || this.client.readyState !== WebSocket.OPEN || this.pending)
+    if (this.failure) {
+      return Promise.reject(this.failure);
+    }
+    if (!this.hello || !this.client || this.client.readyState !== WebSocket.OPEN || this.pending) {
       return Promise.reject(new Error('Runtime not ready or another mark is pending'));
+    }
     const requestId = randomUUID();
     return new Promise<ProfileAck>((resolveAck, reject) => {
       const timer = setTimeout(
@@ -265,21 +302,31 @@ export class ProfileControl {
       );
       this.pending = { requestId, mark, timer, startedAt: performance.now(), resolve: resolveAck, reject };
       this.client?.send(JSON.stringify({ type: 'mark', requestId, sessionId: this.sessionId, ...mark }), (error) => {
-        if (error) this.retire(new Error('Native boundary send failed'));
+        if (error) {
+          this.retire(new Error('Native boundary send failed'));
+        }
       });
     });
   }
 
   beginCycle(expectedMarks: readonly ProfileMark[]): ProfileCycle {
-    if (this.failure) throw this.failure;
-    if (!this.hello || this.cycle) throw new Error('Runtime not ready or cycle already active');
+    if (this.failure) {
+      throw this.failure;
+    }
+    if (!this.hello || this.cycle) {
+      throw new Error('Runtime not ready or cycle already active');
+    }
     this.cycle = new ProfileCycle(this.hello, expectedMarks);
     return this.cycle;
   }
 
   finishCycle(): ProfileCycle {
-    if (this.failure) throw this.failure;
-    if (!this.cycle) throw new Error('No active profiling cycle');
+    if (this.failure) {
+      throw this.failure;
+    }
+    if (!this.cycle) {
+      throw new Error('No active profiling cycle');
+    }
     this.cycle.complete();
     const completed = this.cycle;
     this.cycle = undefined;
@@ -298,9 +345,15 @@ export class ProfileControl {
 
   async close(): Promise<void> {
     this.closing = true;
-    if (this.pending) this.retire(new Error('Capture closed with an unfinished native mark'));
-    for (const client of this.sockets.clients) client.terminate();
+    if (this.pending) {
+      this.retire(new Error('Capture closed with an unfinished native mark'));
+    }
+    for (const client of this.sockets.clients) {
+      client.terminate();
+    }
     await new Promise<void>((resolveClose) => this.sockets.close(() => resolveClose()));
-    if (this.server.listening) await new Promise<void>((resolveClose) => this.server.close(() => resolveClose()));
+    if (this.server.listening) {
+      await new Promise<void>((resolveClose) => this.server.close(() => resolveClose()));
+    }
   }
 }

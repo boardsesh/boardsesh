@@ -25,7 +25,9 @@ export async function generateMetadata() {
  * browser and session, and the password is chosen with a POST from here.
  */
 export default async function ConfirmFirstPasswordPage() {
-  if (browserSessionRouteMode().kind !== 'better-auth') notFound();
+  if (browserSessionRouteMode().kind !== 'better-auth') {
+    notFound();
+  }
   const locale = await getLocale();
   return (
     <I18nProvider locale={locale} namespaces={['auth']}>

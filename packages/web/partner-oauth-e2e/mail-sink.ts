@@ -51,7 +51,9 @@ export async function startMailSink(directory: string): Promise<MailSink> {
         reply('250 OK');
       } else if (verb === 'RCPT') {
         const address = /<([^>]*)>/.exec(line)?.[1];
-        if (address) recipients.push(address.toLowerCase());
+        if (address) {
+          recipients.push(address.toLowerCase());
+        }
         reply('250 OK');
       } else if (verb === 'DATA') {
         dataLines = [];
@@ -99,7 +101,9 @@ export async function startMailSink(directory: string): Promise<MailSink> {
   return {
     port: (server.address() as AddressInfo).port,
     async close() {
-      for (const socket of sockets) socket.destroy();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       await new Promise<void>((resolve) => server.close(() => resolve()));
     },
   };
@@ -107,7 +111,9 @@ export async function startMailSink(directory: string): Promise<MailSink> {
 
 /** Every message the sink kept for this recipient, oldest first. */
 export function readMailFor(directory: string, recipient: string): CapturedMail[] {
-  if (!existsSync(directory)) return [];
+  if (!existsSync(directory)) {
+    return [];
+  }
   return readdirSync(directory)
     .filter((name) => name.endsWith('.json'))
     .sort()
@@ -123,14 +129,18 @@ function splitHeaders(entity: string): { headers: Map<string, string>; body: str
   // Folded header lines continue with whitespace.
   for (const line of head.replace(/\r\n[ \t]+/g, ' ').split('\r\n')) {
     const colon = line.indexOf(':');
-    if (colon > 0) headers.set(line.slice(0, colon).trim().toLowerCase(), line.slice(colon + 1).trim());
+    if (colon > 0) {
+      headers.set(line.slice(0, colon).trim().toLowerCase(), line.slice(colon + 1).trim());
+    }
   }
   return { headers, body };
 }
 
 function decodeBody(body: string, transferEncoding: string | undefined): string {
   const encoding = transferEncoding?.toLowerCase();
-  if (encoding === 'base64') return Buffer.from(body.replace(/\s+/g, ''), 'base64').toString('utf8');
+  if (encoding === 'base64') {
+    return Buffer.from(body.replace(/\s+/g, ''), 'base64').toString('utf8');
+  }
   if (encoding === 'quoted-printable') {
     const bytes = body
       .replace(/=\r\n/g, '')
@@ -143,14 +153,22 @@ function decodeBody(body: string, transferEncoding: string | undefined): string 
 function findPlainText(entity: string): string | null {
   const { headers, body } = splitHeaders(entity);
   const contentType = headers.get('content-type') ?? 'text/plain';
-  if (/^text\/plain/i.test(contentType)) return decodeBody(body, headers.get('content-transfer-encoding'));
+  if (/^text\/plain/i.test(contentType)) {
+    return decodeBody(body, headers.get('content-transfer-encoding'));
+  }
   const boundary = /boundary="?([^";]+)"?/i.exec(contentType)?.[1];
-  if (!/^multipart\//i.test(contentType) || !boundary) return null;
+  if (!/^multipart\//i.test(contentType) || !boundary) {
+    return null;
+  }
   for (const part of body.split(`--${boundary}`).slice(1)) {
     // `--boundary--` closes the multipart.
-    if (part.startsWith('--')) break;
+    if (part.startsWith('--')) {
+      break;
+    }
     const found = findPlainText(part.replace(/^\r\n/, ''));
-    if (found !== null) return found;
+    if (found !== null) {
+      return found;
+    }
   }
   return null;
 }
@@ -158,6 +176,8 @@ function findPlainText(entity: string): string | null {
 /** The decoded `text/plain` part of a message, as the developer's mail client would show it. */
 export function plainTextOf(raw: string): string {
   const text = findPlainText(raw);
-  if (text === null) throw new Error('The message has no text/plain part.');
+  if (text === null) {
+    throw new Error('The message has no text/plain part.');
+  }
   return text;
 }

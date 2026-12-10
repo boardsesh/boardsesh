@@ -24,7 +24,9 @@ export default function SignOutContent() {
   const startedRef = useRef(false);
 
   useEffect(() => {
-    if (status === 'loading' || startedRef.current) return;
+    if (status === 'loading' || startedRef.current) {
+      return;
+    }
     const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
 
     // Never render NextAuth's built-in confirmation form (its POST omits the

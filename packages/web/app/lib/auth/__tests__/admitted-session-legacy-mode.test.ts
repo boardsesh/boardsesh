@@ -17,7 +17,9 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('server renders with the mode unset, empty or legacy (#7596 B4a)', () => {
   it.each([undefined, '', 'legacy'])('read only the legacy cookie and load nothing new (mode %j)', async (mode) => {
-    if (mode !== undefined) vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    if (mode !== undefined) {
+      vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    }
     await expect(getAdmittedServerSession()).resolves.toBeNull();
     await expect(getAdmittedRawServerToken()).resolves.toBeUndefined();
     await expect(getAdmittedServerSession({ method: 'POST' })).resolves.toBeNull();

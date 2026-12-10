@@ -24,7 +24,9 @@ export async function prepareOwnedDatabase(target: RuntimeFixture): Promise<Owne
         await admin`SELECT 1`;
         break;
       } catch {
-        if (Date.now() >= deadline) throw new RehearsalSafetyError('OWNED_POSTGRES_NOT_READY');
+        if (Date.now() >= deadline) {
+          throw new RehearsalSafetyError('OWNED_POSTGRES_NOT_READY');
+        }
         await pause(100);
       }
     }
@@ -50,8 +52,9 @@ export async function prepareOwnedDatabase(target: RuntimeFixture): Promise<Owne
       await target.revalidate();
       const rows = await client<{ proof: string }[]>`SELECT proof FROM auth_rehearsal_marker WHERE singleton`;
       const actual = rows.length === 1 ? rows[0].proof : '';
-      if (!/^[a-f0-9]{64}$/.test(actual) || !timingSafeEqual(Buffer.from(actual), Buffer.from(marker)))
+      if (!/^[a-f0-9]{64}$/.test(actual) || !timingSafeEqual(Buffer.from(actual), Buffer.from(marker))) {
         throw new RehearsalSafetyError('OWNED_DATABASE_MARKER_REQUIRED');
+      }
     },
     async close() {
       await client.end({ timeout: 2 });

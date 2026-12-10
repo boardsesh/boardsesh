@@ -72,7 +72,9 @@ const SIGN_IN_SX = { textTransform: 'none', flexShrink: 0, color: 'var(--neutral
 
 function isNavigationActive(pathname: string, destination: string) {
   // A destination that moved to Docs is never the www page being viewed.
-  if (docsNavHref(destination, 'en-US') !== null) return false;
+  if (docsNavHref(destination, 'en-US') !== null) {
+    return false;
+  }
   return (
     pathname === destination ||
     pathname.startsWith(`${destination}/`) ||
@@ -173,7 +175,9 @@ function HeaderPhoneInstall({ headerRef }: { headerRef: RefObject<HTMLElement | 
   const headerInstall = resolveHeroInstall(platform, nativeStore);
   const headerStore = headerInstall.stores[0];
   let badgeOnScreenAttribute: 'yes' | 'no' | undefined;
-  if (badgeOnScreen !== null) badgeOnScreenAttribute = badgeOnScreen ? 'yes' : 'no';
+  if (badgeOnScreen !== null) {
+    badgeOnScreenAttribute = badgeOnScreen ? 'yes' : 'no';
+  }
 
   return (
     <Button
@@ -255,7 +259,9 @@ export default function MarketingHeader() {
   const profileHeaderConfig = getProfileHeaderConfig(pathname, t);
 
   const handleShareViewedProfile = useCallback(async () => {
-    if (!profileHeaderConfig?.isRoot || !profileHeaderShare.isActive) return;
+    if (!profileHeaderConfig?.isRoot || !profileHeaderShare.isActive) {
+      return;
+    }
 
     const displayName = profileHeaderShare.displayName || t('share.viewedFallbackName');
     const shareUrl = `${window.location.origin}/profile/${profileHeaderConfig.userId}`;

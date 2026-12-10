@@ -130,17 +130,31 @@ export default function PartnerModerationDialog({
         ? t('partnerApps.moderation.errors.verifyEmailBanned')
         : t('partnerApps.moderation.errors.developerBanned');
     }
-    if (reason === 'EMAIL_UNDELIVERABLE') return t('partnerApps.moderation.errors.emailUndeliverable');
-    if (reason === 'EMAIL_CHANGED') return t('partnerApps.moderation.errors.emailChanged');
-    if (reason === 'TARGET_IS_ADMIN') return t('partnerApps.moderation.errors.targetIsAdmin');
-    if (code === 'RATE_LIMITED') return t('partnerApps.moderation.errors.rateLimited');
-    if (code === 'NOT_FOUND') return t('partnerApps.moderation.errors.notFound');
-    if (code === 'BAD_USER_INPUT') return t('partnerApps.moderation.errors.invalid');
+    if (reason === 'EMAIL_UNDELIVERABLE') {
+      return t('partnerApps.moderation.errors.emailUndeliverable');
+    }
+    if (reason === 'EMAIL_CHANGED') {
+      return t('partnerApps.moderation.errors.emailChanged');
+    }
+    if (reason === 'TARGET_IS_ADMIN') {
+      return t('partnerApps.moderation.errors.targetIsAdmin');
+    }
+    if (code === 'RATE_LIMITED') {
+      return t('partnerApps.moderation.errors.rateLimited');
+    }
+    if (code === 'NOT_FOUND') {
+      return t('partnerApps.moderation.errors.notFound');
+    }
+    if (code === 'BAD_USER_INPUT') {
+      return t('partnerApps.moderation.errors.invalid');
+    }
     return t('partnerApps.moderation.errors.generic');
   };
 
   const confirm = async () => {
-    if (!ready || saving) return;
+    if (!ready || saving) {
+      return;
+    }
     setSaving(true);
     setError(null);
     try {

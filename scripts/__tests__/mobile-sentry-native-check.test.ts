@@ -8,7 +8,9 @@ import { checkInstalledSentryAndroidSdk, checkSentryAndroidSdkSource } from '../
 const fixtureDirectories: string[] = [];
 
 afterEach(() => {
-  for (const directory of fixtureDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of fixtureDirectories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function makeInstalledSdk(declaredVersion: string, installedVersion: string, androidVersion: string): string {

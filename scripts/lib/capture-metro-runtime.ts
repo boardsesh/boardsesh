@@ -21,7 +21,9 @@ export function captureMetroRuntimeEnv(
   resolveRuntime: RuntimeResolver = resolveIosRuntime,
 ): NodeJS.ProcessEnv {
   const captureEnv = metroProcessEnv(env);
-  if (captureEnv.EXPO_UPDATES_FINGERPRINT_OVERRIDE?.trim()) return captureEnv;
+  if (captureEnv.EXPO_UPDATES_FINGERPRINT_OVERRIDE?.trim()) {
+    return captureEnv;
+  }
   const startedAt = Date.now();
   let stdout: string;
   try {

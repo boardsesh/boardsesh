@@ -21,9 +21,13 @@ import { isSkippedSubject, validateCommitSubject } from './lib/commit-message-tr
 
 function reportSubject(subject: string, label: string): boolean {
   const result = validateCommitSubject(subject);
-  if (result.ok) return true;
+  if (result.ok) {
+    return true;
+  }
   console.error(`\n✖ ${label}: ${subject}`);
-  for (const error of result.errors) console.error(`  - ${error}`);
+  for (const error of result.errors) {
+    console.error(`  - ${error}`);
+  }
   return false;
 }
 
@@ -38,8 +42,12 @@ function checkRange(range: string): number {
   const subjects = output.split('\n').filter((line) => line.trim().length > 0);
   let allValid = true;
   for (const subject of subjects) {
-    if (isSkippedSubject(subject)) continue;
-    if (!reportSubject(subject, 'commit')) allValid = false;
+    if (isSkippedSubject(subject)) {
+      continue;
+    }
+    if (!reportSubject(subject, 'commit')) {
+      allValid = false;
+    }
   }
   if (allValid) {
     console.log(`[commit-lint] ${subjects.length} commit(s) OK in ${range}.`);

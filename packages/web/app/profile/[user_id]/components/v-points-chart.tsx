@@ -65,8 +65,12 @@ export default function VPointsChart({ data }: VPointsChartProps) {
             max: yMax,
             tickLabelStyle: { fontSize: 10 },
             valueFormatter: (value: number | null) => {
-              if (value == null) return '';
-              if (value >= 1000) return `${(value / 1000).toFixed(0)}k`;
+              if (value == null) {
+                return '';
+              }
+              if (value >= 1000) {
+                return `${(value / 1000).toFixed(0)}k`;
+              }
               return value.toString();
             },
           },

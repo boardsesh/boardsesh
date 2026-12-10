@@ -29,7 +29,9 @@ import { CLAIM_PARAM } from './gym-claim-cta-logic';
  */
 export function useClaimParamStrip(active: boolean): void {
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      return;
+    }
 
     const timer = setTimeout(() => {
       const currentUrl = new URL(window.location.href);

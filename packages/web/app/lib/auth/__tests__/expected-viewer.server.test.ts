@@ -18,7 +18,9 @@ function request(expected?: string): Request {
 
 async function verdict(expected: string | undefined, session: typeof accountA | null, missing: MissingExpectedViewer) {
   const response = requireExpectedViewer(request(expected), session, { route: ROUTE, missing });
-  if (!response) return 'proceed';
+  if (!response) {
+    return 'proceed';
+  }
   return { status: response.status, body: await response.json(), cache: response.headers.get('cache-control') };
 }
 
@@ -118,8 +120,9 @@ describe('the refusal log line', () => {
     await verdict('user-b:login-b', accountA, 'allow');
 
     const written = JSON.stringify(warn.mock.calls);
-    for (const secret of ['user-a', 'login-a', 'user-b', 'login-b', 'user-c', 'tab=sends'])
+    for (const secret of ['user-a', 'login-a', 'user-b', 'login-b', 'user-c', 'tab=sends']) {
       expect(written).not.toContain(secret);
+    }
   });
 });
 

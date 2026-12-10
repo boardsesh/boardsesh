@@ -18,7 +18,9 @@ const recordedJob = {
 };
 
 function readTimings(exitCode: number) {
-  if (!timingsStep?.run) throw new Error('Missing job timing step');
+  if (!timingsStep?.run) {
+    throw new Error('Missing job timing step');
+  }
   const directory = mkdtempSync(join(tmpdir(), 'gate-timings-'));
   try {
     // Emit a valid first page even on failure, like a paginated request whose

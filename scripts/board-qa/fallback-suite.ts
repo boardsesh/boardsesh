@@ -41,18 +41,23 @@ export class SimulatorPeerSuite {
   }
   private phone(role: Role): Driver {
     const phone = this.phones[role];
-    if (!phone || (role === 'android' && !this.peerEnabled))
+    if (!phone || (role === 'android' && !this.peerEnabled)) {
       throw new QaFailure('This profile has no enabled simulator peer', 'blocked');
+    }
     return phone;
   }
   private user(role: Role): string {
     const user = this.backend.users.get(this.config.phones[role].email);
-    if (!user) throw new QaFailure('Expected signed-in QA account is absent', 'blocked');
+    if (!user) {
+      throw new QaFailure('Expected signed-in QA account is absent', 'blocked');
+    }
     return user;
   }
   private device(snapshot: FixtureStatus, board: Board): FixtureBoard {
     const actual = snapshot.boards.find((candidate) => candidate.uuid === board.uuid);
-    if (!actual) throw new QaFailure('Configured saved wall is absent from the physical fixture', 'blocked');
+    if (!actual) {
+      throw new QaFailure('Configured saved wall is absent from the physical fixture', 'blocked');
+    }
     return actual;
   }
   private url(role: Role, path: string): string {
@@ -74,25 +79,32 @@ export class SimulatorPeerSuite {
         USER_ID: this.user(role),
       });
     } catch (error) {
-      if (error instanceof QaFailure && error.kind === 'failed')
+      if (error instanceof QaFailure && error.kind === 'failed') {
         throw new QaFailure(
           'Sign into the configured QA account normally and use a current app with account/runtime selectors',
           'blocked',
         );
+      }
       throw error;
     }
     const runtime = (await this.phone(role).hierarchy()).match(/app-runtime-[a-zA-Z0-9_.-]+/)?.[0];
-    if (!runtime || (this.runtimes.has(role) && this.runtimes.get(role) !== runtime))
+    if (!runtime || (this.runtimes.has(role) && this.runtimes.get(role) !== runtime)) {
       throw new QaFailure('Launched app runtime is missing or changed during this profile', 'blocked');
-    if (role === 'android' && !runtime.startsWith('app-runtime-metro-'))
+    }
+    if (role === 'android' && !runtime.startsWith('app-runtime-metro-')) {
       throw new QaFailure('Simulator peer must run the inspected normal Metro development client', 'blocked');
+    }
     this.runtimes.set(role, runtime);
     this.evidence.event('runtime', { participant: role === 'ios' ? 'physical-holder' : 'simulator-peer', runtime });
   }
   async prepare(): Promise<void> {
-    for (const role of this.activeRoles()) await this.identity(role);
+    for (const role of this.activeRoles()) {
+      await this.identity(role);
+    }
     for (const board of this.boards) {
-      for (const role of this.activeRoles()) await this.open(role, board, board.catalog[0]);
+      for (const role of this.activeRoles()) {
+        await this.open(role, board, board.catalog[0]);
+      }
       this.evidence.event('dwell-start', { boardUuid: board.uuid });
       const finish = Date.now() + 65_000;
       await until(
@@ -103,8 +115,9 @@ export class SimulatorPeerSuite {
       );
     }
     const before = await this.fixture.request('status', undefined, true);
-    if (before.runId || before.boards.some((board) => board.connections))
+    if (before.runId || before.boards.some((board) => board.connections)) {
       throw new QaFailure('Fixture is already connected or leased', 'blocked');
+    }
     await this.fixture.start();
     this.leased = true;
   }
@@ -125,10 +138,12 @@ export class SimulatorPeerSuite {
           latest.writes - initial.writes > 1 ||
           latest.updates - initial.updates > 1 ||
           (latest.writes > initial.writes && (latest.updates !== initial.updates + 1 || latest.commands.length !== 0))
-        )
+        ) {
           throw new QaFailure('Moving boards did not safely release the old physical link');
-      } else if (latest.writes !== initial.writes || latest.updates !== initial.updates)
+        }
+      } else if (latest.writes !== initial.writes || latest.updates !== initial.updates) {
         throw new QaFailure('A send reached an unrelated board');
+      }
     }
   }
   private async unchanged(board: Board, action: () => Promise<void>): Promise<void> {
@@ -141,8 +156,9 @@ export class SimulatorPeerSuite {
         const after = await this.fixture.request('status');
         for (const previous of before.boards) {
           const actual = after.boards.find((candidate) => candidate.uuid === previous.uuid);
-          if (!actual || actual.writes !== previous.writes || actual.updates !== previous.updates)
+          if (!actual || actual.writes !== previous.writes || actual.updates !== previous.updates) {
             throw new QaFailure('Private preview unexpectedly wrote to the physical fixture');
+          }
         }
         return Date.now();
       },
@@ -150,8 +166,9 @@ export class SimulatorPeerSuite {
       4000,
       'private preview isolation',
     );
-    if (JSON.stringify(presence) !== JSON.stringify(await this.backend.snapshot(board)))
+    if (JSON.stringify(presence) !== JSON.stringify(await this.backend.snapshot(board))) {
       throw new QaFailure('Private preview changed live presence or durable history');
+    }
   }
   private async send(
     role: Role,
@@ -160,20 +177,24 @@ export class SimulatorPeerSuite {
     flow: string,
     options: { connect?: boolean; movingFrom?: string } = {},
   ): Promise<void> {
-    if (role === 'android' && (flow !== 'put' || options.connect || options.movingFrom))
+    if (role === 'android' && (flow !== 'put' || options.connect || options.movingFrom)) {
       throw new QaFailure('Simulator peer cannot acquire or move a Bluetooth connection', 'blocked');
+    }
     const before = await this.fixture.request('status');
     const previous = this.device(before, board);
-    if (role === 'android' && previous.connections !== 1)
+    if (role === 'android' && previous.connections !== 1) {
       throw new QaFailure('Simulator relay requires the physical iPhone holder', 'blocked');
+    }
     const presence = await this.backend.snapshot(board);
     const baselineSeq = Math.max(0, ...presence.recent.map((entry) => entry.seq));
     await this.phone(role).flow(flow);
-    if (options.connect)
+    if (options.connect) {
       await until(
         async () => {
           const snapshot = await this.fixture.request('status');
-          if (this.device(snapshot, board).sequence > previous.sequence) return true;
+          if (this.device(snapshot, board).sequence > previous.sequence) {
+            return true;
+          }
           if ((await this.phones.ios.hierarchy()).includes(`ble-device-${board.uuid}`)) {
             await this.phones.ios.flow('select-device', { BOARD_UUID: board.uuid });
             return true;
@@ -184,6 +205,7 @@ export class SimulatorPeerSuite {
         30_000,
         'exact named-board picker or remembered connection',
       );
+    }
     const after = await until(
       () => this.fixture.request('status'),
       (snapshot) => {
@@ -287,8 +309,9 @@ export class SimulatorPeerSuite {
       this.sessionId ||
       this.sessionMayExist ||
       (await this.fixture.request('status')).boards.some((board) => board.connections !== 0)
-    )
+    ) {
       throw new QaFailure('Case boundary requires ended QA sessions and zero physical links', 'blocked');
+    }
     // A normal Record route must also show no retained session from another run.
     this.evidence.save(
       'inspect-record.yaml',
@@ -299,19 +322,21 @@ export class SimulatorPeerSuite {
         RECORD_URL: this.url('ios', '/record'),
       });
     } catch (error) {
-      if (error instanceof QaFailure && error.kind === 'failed')
+      if (error instanceof QaFailure && error.kind === 'failed') {
         throw new QaFailure('Record must show no retained session before the safe case restart', 'blocked');
+      }
       throw error;
     }
-    if ((await this.fixture.request('status')).boards.some((board) => board.connections !== 0))
+    if ((await this.fixture.request('status')).boards.some((board) => board.connections !== 0)) {
       throw new QaFailure('A physical connection appeared before the safe case restart', 'blocked');
+    }
     // Public previews push play routes. Bound the native tree only after the
     // real UI/session and physical-link prerequisites have both been checked.
     await this.phones.ios.restart();
     await this.identity('ios');
   }
   async solo(): Promise<void> {
-    for (const board of this.boards)
+    for (const board of this.boards) {
       await this.evidence.scenario(`fallback/solo/${board.family}/physical-ios`, [7023], async () => {
         await this.caseBoundary();
         await this.open('ios', board, board.catalog[0]);
@@ -341,6 +366,7 @@ export class SimulatorPeerSuite {
         }
         await this.disconnect(board);
       });
+    }
   }
   async isolation(): Promise<void> {
     for (let index = 0; index < this.boards.length; index++) {
@@ -358,11 +384,15 @@ export class SimulatorPeerSuite {
           const afterPreview = await this.fixture.request('status');
           const initialTarget = this.device(before, target),
             previewTarget = this.device(afterPreview, target);
-          if (initialTarget.writes !== previewTarget.writes || initialTarget.updates !== previewTarget.updates)
+          if (initialTarget.writes !== previewTarget.writes || initialTarget.updates !== previewTarget.updates) {
             throw new QaFailure('Foreign preview prematurely wrote to the destination board');
+          }
           this.unrelated(before, afterPreview, target, source.uuid, false);
-          if ((await this.backend.snapshot(source)).recent.some((entry) => entry.climbUuid === target.catalog[0].uuid))
+          if (
+            (await this.backend.snapshot(source)).recent.some((entry) => entry.climbUuid === target.catalog[0].uuid)
+          ) {
             throw new QaFailure('Foreign climb was reported on the old saved wall');
+          }
           await this.send('ios', target, target.catalog[0], 'put', { connect: true, movingFrom: source.uuid });
           await this.disconnect(target);
         },
@@ -379,7 +409,9 @@ export class SimulatorPeerSuite {
     const users = (session!.users as unknown[]).map(record);
     for (const role of count === 2 ? roles : (['ios'] as Role[])) {
       const profile = this.backend.profiles.get(this.config.phones[role].email);
-      if (!profile) throw new QaFailure('Authenticated profile is absent', 'blocked');
+      if (!profile) {
+        throw new QaFailure('Authenticated profile is absent', 'blocked');
+      }
       requireSessionIdentity(users, { userId: this.user(role), ...profile });
       await this.phone(role).flow('open-roster', {
         RECORD_URL: this.url(role, '/record'),
@@ -399,7 +431,9 @@ export class SimulatorPeerSuite {
     const entry = snapshot.history.find(
       (item) => item.climbUuid === climb.uuid && item.sentByUserId === this.user('ios'),
     );
-    if (!entry) throw new QaFailure('Confirmed climb absent from saved wall history');
+    if (!entry) {
+      throw new QaFailure('Confirmed climb absent from saved wall history');
+    }
     const names = {
       kilter: 'Boardsesh QA Kilter Homewall Full',
       tension: 'Boardsesh QA Tension 2 Mirror',
@@ -416,12 +450,15 @@ export class SimulatorPeerSuite {
         ? `board-current-${climb.uuid}-${this.user('ios')}`
         : `board-history-${climb.uuid}-${entry.seq}`,
     );
-    if (!options.keepOpen) await this.phone(role).flow('close-history', { BOARD_UUID: board.uuid });
+    if (!options.keepOpen) {
+      await this.phone(role).flow('close-history', { BOARD_UUID: board.uuid });
+    }
   }
   private async clear(board: Board): Promise<void> {
     const lit = (await this.backend.snapshot(board)).recent[0];
-    if (!lit || lit.climbUuid !== board.catalog[1].uuid || lit.sentByUserId !== this.user('ios'))
+    if (!lit || lit.climbUuid !== board.catalog[1].uuid || lit.sentByUserId !== this.user('ios')) {
       throw new QaFailure('Clear requires the freshly confirmed shared climb');
+    }
     // Keep the peer's history panel at its top: absence after scrolling could
     // merely mean the current hero moved offscreen.
     await this.assertId('android', `board-current-${lit.climbUuid}-${this.user('ios')}`);
@@ -458,8 +495,9 @@ export class SimulatorPeerSuite {
       30_000,
       'shared clear event',
     );
-    if ((await this.backend.snapshot(board)).holder?.userId !== this.user('ios'))
+    if ((await this.backend.snapshot(board)).holder?.userId !== this.user('ios')) {
       throw new QaFailure('Clear lost the physical iPhone holder');
+    }
     await this.assertId('ios', 'wall-control-dark-self-idle');
     await this.phone('android').flow('observe-clear-history', {
       BOARD_UUID: board.uuid,
@@ -472,8 +510,10 @@ export class SimulatorPeerSuite {
     await this.assertId('android', 'wall-control-crew-crew-idle');
   }
   async sessions(): Promise<void> {
-    if (!this.peerEnabled) throw new QaFailure('Crew scenarios are unrun in holder-only mode', 'blocked');
-    for (const board of this.boards)
+    if (!this.peerEnabled) {
+      throw new QaFailure('Crew scenarios are unrun in holder-only mode', 'blocked');
+    }
+    for (const board of this.boards) {
       await this.evidence.scenario(
         `fallback/session/${board.family}/simulator-peer`,
         [7013, 7018, 7114, 7019, 7015],
@@ -485,7 +525,9 @@ export class SimulatorPeerSuite {
           await this.phones.ios.flow('start-session', { RECORD_URL: this.url('ios', '/record') });
           this.sessionId =
             (await this.phones.ios.hierarchy()).match(/session-presence-([0-9a-f-]{36})-[0-9]+/i)?.[1] ?? '';
-          if (!this.sessionId) throw new QaFailure('Real session ID absent after creation');
+          if (!this.sessionId) {
+            throw new QaFailure('Real session ID absent after creation');
+          }
           const join = () =>
             this.phone('android').flow('join-session', {
               SESSION_URL: this.url('android', `/join/${this.sessionId}`),
@@ -494,8 +536,9 @@ export class SimulatorPeerSuite {
           await this.unchanged(board, join);
           await this.roster(2);
           const session = await this.backend.session(this.sessionId);
-          if (session?.boardPath !== `/b/${board.slug}/${board.angle}`)
+          if (session?.boardPath !== `/b/${board.slug}/${board.angle}`) {
             throw new QaFailure('Session lost the exact named saved-wall binding');
+          }
           await this.open('android', board, board.catalog[0]);
           await this.assertId('android', 'wall-control-.*-crew-idle');
           await this.history('android', board, board.catalog[0]);
@@ -532,20 +575,26 @@ export class SimulatorPeerSuite {
           await this.disconnect(board);
         },
       );
+    }
   }
   /** Failure cleanup never restarts a holder with a live link or releases ownership first. */
   async cleanup(): Promise<void> {
-    if (!this.leased) return;
+    if (!this.leased) {
+      return;
+    }
     for (const board of this.boards) {
-      if (!this.device(await this.fixture.request('status'), board).connections) continue;
+      if (!this.device(await this.fixture.request('status'), board).connections) {
+        continue;
+      }
       try {
         await this.open('ios', board, board.catalog[0]);
         await this.disconnect(board);
       } catch {
         if (this.device(await this.fixture.request('status'), board).connections) {
           this.evidence.event('cleanup-owned-drop', { boardUuid: board.uuid });
-          if (this.device(await this.fixture.request('drop', board.uuid), board).connections !== 0)
+          if (this.device(await this.fixture.request('drop', board.uuid), board).connections !== 0) {
             throw new QaFailure('Owned cleanup drop did not release the physical link', 'infrastructure');
+          }
         }
       }
     }
@@ -559,7 +608,7 @@ export class SimulatorPeerSuite {
     });
   }
   async failureArtifacts(): Promise<void> {
-    for (const role of this.activeRoles())
+    for (const role of this.activeRoles()) {
       try {
         this.evidence.save(
           `${role === 'ios' ? 'physical-holder' : 'simulator-peer'}-failure-tree.json`,
@@ -569,5 +618,6 @@ export class SimulatorPeerSuite {
       } catch {
         this.evidence.event('artifact-unavailable', { role });
       }
+    }
   }
 }

@@ -40,8 +40,12 @@ const NUMERIC_USER_SPECIFIC_PARAMS: ReadonlySet<string> = new Set(['minUserRatin
 function hasUserSpecificQueryParams(searchParams: URLSearchParams): boolean {
   return USER_SPECIFIC_SEARCH_PARAMS.some((param) => {
     const value = searchParams.get(param);
-    if (value == null) return false;
-    if (NUMERIC_USER_SPECIFIC_PARAMS.has(param)) return Number(value) > 0;
+    if (value == null) {
+      return false;
+    }
+    if (NUMERIC_USER_SPECIFIC_PARAMS.has(param)) {
+      return Number(value) > 0;
+    }
     return value === 'true' || value === '1';
   });
 }

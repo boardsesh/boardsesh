@@ -34,11 +34,15 @@ import { getSupersededNativeStampShas } from './mobile-native-release';
 
 function required(name: string): string {
   const contents = process.env[name];
-  if (!contents) throw new Error(`Missing ${name}.`);
+  if (!contents) {
+    throw new Error(`Missing ${name}.`);
+  }
   return contents;
 }
 function emit(outputs: Record<string, string>): void {
-  if (Object.values(outputs).some((contents) => /[\r\n]/.test(contents))) throw new Error('Invalid GitHub output.');
+  if (Object.values(outputs).some((contents) => /[\r\n]/.test(contents))) {
+    throw new Error('Invalid GitHub output.');
+  }
   appendFileSync(
     required('GITHUB_OUTPUT'),
     Object.entries(outputs)
@@ -49,7 +53,9 @@ function emit(outputs: Record<string, string>): void {
 function artifactFiles(directory: string, basename: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) return artifactFiles(path, basename);
+    if (entry.isDirectory()) {
+      return artifactFiles(path, basename);
+    }
     return entry.isFile() && entry.name === basename ? [path] : [];
   });
 }
@@ -68,10 +74,14 @@ function findUploadRun(
       `/repos/${repository}/actions/workflows/ios-testflight-rn.yml/runs?status=success&per_page=${NATIVE_RUN_SCAN}`,
     ),
   );
-  if (!Array.isArray(response.workflow_runs)) throw new Error('Unreadable native build runs.');
+  if (!Array.isArray(response.workflow_runs)) {
+    throw new Error('Unreadable native build runs.');
+  }
   for (const entry of response.workflow_runs) {
     // run-name is `ios:<native source sha>`; the receipt below is the proof.
-    if (objectFields(entry).display_title !== `ios:${latestBuild.sha}`) continue;
+    if (objectFields(entry).display_title !== `ios:${latestBuild.sha}`) {
+      continue;
+    }
     let run: ReturnType<typeof trustedTestflightRun>;
     try {
       run = trustedTestflightRun(entry, repository);
@@ -83,24 +93,33 @@ function findUploadRun(
     const listing = objectFields(
       json(`/repos/${repository}/actions/runs/${run.id}/artifacts?name=${artifactName}&per_page=100`),
     );
-    if (!Array.isArray(listing.artifacts)) throw new Error('Unreadable native build artifacts.');
+    if (!Array.isArray(listing.artifacts)) {
+      throw new Error('Unreadable native build artifacts.');
+    }
     const receipts = listing.artifacts
       .map(objectFields)
       .filter((artifact) => artifact.name === artifactName && artifact.expired === false);
-    if (receipts.length === 0) continue;
-    if (receipts.length !== 1) throw new Error('Ambiguous native build receipt artifact.');
+    if (receipts.length === 0) {
+      continue;
+    }
+    if (receipts.length !== 1) {
+      throw new Error('Ambiguous native build receipt artifact.');
+    }
     const directory = mkdtempSync(join(tmpdir(), 'testflight-upload-'));
     try {
       command('gh', ['run', 'download', run.id, '--repo', repository, '--name', artifactName, '--dir', directory]);
       const files = artifactFiles(directory, 'testflight-build.json');
-      if (files.length !== 1) throw new Error('Missing or ambiguous native build receipt.');
+      if (files.length !== 1) {
+        throw new Error('Missing or ambiguous native build receipt.');
+      }
       const receipt = parseTestflightBuildReceipt(JSON.parse(readFileSync(files[0], 'utf8')));
       if (
         receipt.buildTag === latestBuild.name &&
         receipt.sourceSha === latestBuild.sha &&
         receipt.sourceRunId === run.id
-      )
+      ) {
         return { id: run.id, attempt: run.attempt };
+      }
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -117,7 +136,9 @@ export function main(
   const json = (path: string): unknown => JSON.parse(command('gh', ['api', path]));
   const action = argumentsList[0];
   if (action === 'record') {
-    if (argumentsList.length !== 1) throw new Error('record accepts no arguments.');
+    if (argumentsList.length !== 1) {
+      throw new Error('record accepts no arguments.');
+    }
     const receipt = parseTestflightBuildReceipt(JSON.parse(readFileSync(required('TESTFLIGHT_BUILD_RECEIPT'), 'utf8')));
     const lanePath = process.env.TESTFLIGHT_DISTRIBUTION_OUTPUT;
     const laneReceipt: unknown =
@@ -135,16 +156,21 @@ export function main(
     const outputPath = required('TESTFLIGHT_RESULT_OUTPUT');
     mkdirSync(dirname(resolve(outputPath)), { recursive: true });
     writeFileSync(outputPath, `${JSON.stringify(result, null, 2)}\n`);
-    if (process.env.GITHUB_STEP_SUMMARY)
+    if (process.env.GITHUB_STEP_SUMMARY) {
       appendFileSync(
         process.env.GITHUB_STEP_SUMMARY,
         `- TestFlight ${result.version} (${result.buildNumber}): **${result.status}**. Source run ${result.sourceRunId}, attempt ${result.sourceRunAttempt}.\n`,
       );
+    }
     return;
   }
-  if (action !== 'select' || argumentsList.length !== 1) throw new Error('Expected select or record.');
+  if (action !== 'select' || argumentsList.length !== 1) {
+    throw new Error('Expected select or record.');
+  }
   const repository = required('GITHUB_REPOSITORY');
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error('Invalid repository.');
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
+    throw new Error('Invalid repository.');
+  }
   const supersededSources = readSupersededTestflightSources(execute, readLineage);
   const latestBuild = latestUploadedIosBuild(
     command('git', ['for-each-ref', '--format=%(refname:short) %(objectname) %(*objectname)', 'refs/tags/build-ios-*'])
@@ -171,7 +197,9 @@ export function main(
         `/repos/${repository}/actions/workflows/ios-testflight-distribute.yml/runs?status=completed&per_page=100&page=${page}`,
       ),
     );
-    if (!Array.isArray(response.workflow_runs)) throw new Error('Unreadable distribution workflow runs.');
+    if (!Array.isArray(response.workflow_runs)) {
+      throw new Error('Unreadable distribution workflow runs.');
+    }
     for (const entry of response.workflow_runs) {
       const run = objectFields(entry);
       if (
@@ -184,21 +212,30 @@ export function main(
         typeof run.run_attempt !== 'number' ||
         !Number.isSafeInteger(run.run_attempt) ||
         run.run_attempt <= 0
-      )
+      ) {
         throw new Error('Untrusted distribution workflow run.');
+      }
       const attemptKey = `${run.id}:${run.run_attempt}`;
-      if (seen.has(attemptKey)) continue;
+      if (seen.has(attemptKey)) {
+        continue;
+      }
       seen.add(attemptKey);
       const artifactName = `testflight-distribution-${run.run_attempt}`;
       const response = objectFields(
         json(`/repos/${repository}/actions/runs/${run.id}/artifacts?name=${artifactName}&per_page=100`),
       );
-      if (!Array.isArray(response.artifacts)) throw new Error('Unreadable distribution artifacts.');
+      if (!Array.isArray(response.artifacts)) {
+        throw new Error('Unreadable distribution artifacts.');
+      }
       const artifacts = response.artifacts
         .map(objectFields)
         .filter((artifact) => artifact.name === artifactName && artifact.expired === false);
-      if (artifacts.length === 0) continue;
-      if (artifacts.length !== 1) throw new Error('Ambiguous distribution result artifact.');
+      if (artifacts.length === 0) {
+        continue;
+      }
+      if (artifacts.length !== 1) {
+        throw new Error('Ambiguous distribution result artifact.');
+      }
       const directory = mkdtempSync(join(tmpdir(), 'testflight-result-'));
       try {
         command('gh', [
@@ -215,21 +252,27 @@ export function main(
         const files = artifactFiles(directory, 'distribution-result.json');
         let result: DistributionResult | null = null;
         try {
-          if (files.length !== 1) throw new Error('Missing or ambiguous distribution result.');
+          if (files.length !== 1) {
+            throw new Error('Missing or ambiguous distribution result.');
+          }
           result = parseDistributionResult(JSON.parse(readFileSync(files[0], 'utf8')));
-          if (result.distributionRunId !== String(run.id) || result.distributionRunAttempt !== run.run_attempt)
+          if (result.distributionRunId !== String(run.id) || result.distributionRunAttempt !== run.run_attempt) {
             throw new Error('Distribution result does not belong to its workflow attempt.');
+          }
         } catch {
           // Older artifacts still archive the exact native receipt. Use it to
           // ignore unrelated history, never to invent permission to retry.
           const receipts = artifactFiles(directory, 'testflight-build.json');
           if (receipts.length === 1) {
             const receipt = parseTestflightBuildReceipt(JSON.parse(readFileSync(receipts[0], 'utf8')));
-            if (receipt.buildTag !== latestBuild.name || receipt.sourceSha !== latestBuild.sha) continue;
+            if (receipt.buildTag !== latestBuild.name || receipt.sourceSha !== latestBuild.sha) {
+              continue;
+            }
           }
           const updatedAt = typeof run.updated_at === 'string' ? Date.parse(run.updated_at) : NaN;
-          if (!Number.isFinite(updatedAt))
+          if (!Number.isFinite(updatedAt)) {
             throw new Error('Unreadable completion time for an unclassified distribution attempt.');
+          }
           outcomes.push({ result: null, checkedAt: updatedAt });
           continue;
         }
@@ -245,14 +288,17 @@ export function main(
       break;
     }
   }
-  if (!complete) throw new Error('Incomplete TestFlight distribution history; explicit recovery is required.');
+  if (!complete) {
+    throw new Error('Incomplete TestFlight distribution history; explicit recovery is required.');
+  }
   const newest = outcomes.sort(
     (left, right) => right.checkedAt - left.checkedAt || Number(left.result !== null) - Number(right.result !== null),
   )[0];
-  if (newest && !newest.result)
+  if (newest && !newest.result) {
     throw new Error(
       'Newest matching distribution attempt has no valid result; explicit source_run_id recovery is required.',
     );
+  }
   if (outcomes.length === 0) {
     // No distribution ever saw this upload. Main Native Release dispatches
     // recovery builds with GITHUB_TOKEN, and GitHub sends no workflow_run for

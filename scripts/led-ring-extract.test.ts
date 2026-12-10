@@ -155,7 +155,9 @@ function boardWithOneHold(
   for (let y = 0; y < BOARD; y += 1) {
     for (let x = 0; x < BOARD; x += 1) {
       const distance = Math.hypot(x - cx, y - cy);
-      if (distance > silhouetteRadius) continue;
+      if (distance > silhouetteRadius) {
+        continue;
+      }
       const colour = distance > bodyRadius ? PLATE : BODY;
       const index = (y * BOARD + x) * 4;
       pixels[index] = colour[0];

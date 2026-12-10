@@ -139,14 +139,18 @@ async function lifecycle(makeHook, initialPhase, timing, alreadyClosed) {
   const store = createStore(makeHook(response), pending);
   const unit = { phase: initialPhase };
   const tasks = [];
-  if (timing === 'close-before-first-after' && !alreadyClosed) response.emit('close');
+  if (timing === 'close-before-first-after' && !alreadyClosed) {
+    response.emit('close');
+  }
   workAsyncStorage.run(store, () =>
     store.afterContext.after(() => {
       tasks.push({ phase: unit.phase, rootTaskSpawnPhase: afterTaskAsyncStorage.getStore().rootTaskSpawnPhase });
     }, unit),
   );
   const inlineTasks = tasks.length;
-  if (timing === 'normal') response.emit('close');
+  if (timing === 'normal') {
+    response.emit('close');
+  }
   await nextTurn();
   if (store.afterContext.isRequestClosed) {
     await Promise.all(pending);
@@ -200,8 +204,12 @@ async function measureProvider({ name, makeHook }) {
   }
   const pendingClose = ['destroyed', 'writableFinished', 'both'].map((state) => {
     const open = createResponse();
-    if (state !== 'writableFinished') open.destroyed = true;
-    if (state !== 'destroyed') Object.defineProperty(open, 'writableFinished', { value: true });
+    if (state !== 'writableFinished') {
+      open.destroyed = true;
+    }
+    if (state !== 'destroyed') {
+      Object.defineProperty(open, 'writableFinished', { value: true });
+    }
     let callsAfterClose = 0;
     makeHook(open)(() => {
       callsAfterClose += 1;
@@ -211,16 +219,19 @@ async function measureProvider({ name, makeHook }) {
     return { state, callsBeforeActualClose, callsAfterClose, remainingCloseListeners: open.listenerCount('close') };
   });
   const comparisons = {};
-  for (const phase of ['render', 'action'])
+  for (const phase of ['render', 'action']) {
     comparisons[phase] = {
       normal: await lifecycle(makeHook, phase, 'normal', false),
       ordinaryLate: await lifecycle(makeHook, phase, 'close-before-first-after', false),
       recovered: await lifecycle(makeHook, phase, 'close-before-first-after', true),
     };
+  }
   const graphResponse = await closedResponse();
   const graph = createClosedGraph(makeHook, graphResponse);
   await nextTurn();
-  if (graph.counters.tasks) await Promise.all(graph.pending);
+  if (graph.counters.tasks) {
+    await Promise.all(graph.pending);
+  }
   graph.pending.length = 0;
   for (let attempt = 0; attempt < 6; attempt += 1) {
     await nextTurn();
@@ -312,7 +323,9 @@ async function actualRoute(scenario) {
       const render = async () => {
         await route.handle(new NextRequest('http://fixture.invalid/fixture'), context);
         await nextTurn();
-        if (context.renderOpts.store.afterContext.isRequestClosed) await Promise.all(pending);
+        if (context.renderOpts.store.afterContext.isRequestClosed) {
+          await Promise.all(pending);
+        }
         resolveReport({
           scenario,
           responseClosed: response.closed,
@@ -323,8 +336,9 @@ async function actualRoute(scenario) {
         });
         return null;
       };
-      if (scenario === 'abort') await render();
-      else {
+      if (scenario === 'abort') {
+        await render();
+      } else {
         const cached = await cache.get('/fixture', render, {
           incrementalCache: { get: async () => stale, set: async () => {} },
           routeKind: 'APP_ROUTE',
@@ -351,7 +365,9 @@ async function actualRoute(scenario) {
       },
     );
     client.once('error', scenario === 'abort' ? resolve : reject);
-    if (scenario === 'abort') loading.then(() => client.destroy()).catch(reject);
+    if (scenario === 'abort') {
+      loading.then(() => client.destroy()).catch(reject);
+    }
   });
   const report = await ready;
   await clientDone;
@@ -363,7 +379,9 @@ async function actualRoute(scenario) {
 async function main() {
   assert.equal(typeof global.gc, 'function');
   const results = [];
-  for (const provider of providers) results.push(await measureProvider(provider));
+  for (const provider of providers) {
+    results.push(await measureProvider(provider));
+  }
   console.log(
     JSON.stringify({ providers: results, routes: [await actualRoute('abort'), await actualRoute('stale-isr')] }),
   );

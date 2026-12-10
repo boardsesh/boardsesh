@@ -49,14 +49,18 @@ function logbookProof(coverage: CppCaptureCoverage) {
   };
 }
 function renderCppMaestroFlow(...args: Parameters<typeof renderCppMaestroFlowWithoutProof>) {
-  if (args[0] === 'moonboard' && !args[4] && args[2]) args[5] ??= logbookProof(args[2]);
+  if (args[0] === 'moonboard' && !args[4] && args[2]) {
+    args[5] ??= logbookProof(args[2]);
+  }
   return renderCppMaestroFlowWithoutProof(...args);
 }
 
 const directories: string[] = [];
 const LOGBOOK_ASCENT_ID = '543c1c0c-3a22-4640-b30d-6cab80738bc3';
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function scenario(target: (typeof CPP_TARGETS)[number]) {
@@ -147,8 +151,12 @@ function selectedScenario(target: (typeof CPP_TARGETS)[number]) {
 }
 
 function requestedCppScenes(commands: unknown): string[] {
-  if (Array.isArray(commands)) return commands.flatMap(requestedCppScenes);
-  if (typeof commands !== 'object' || commands === null) return [];
+  if (Array.isArray(commands)) {
+    return commands.flatMap(requestedCppScenes);
+  }
+  if (typeof commands !== 'object' || commands === null) {
+    return [];
+  }
   return Object.entries(commands).flatMap(([key, command]) => {
     if (key === 'evalScript' && typeof command === 'string') {
       const requested = command.match(/\/set\?scene=([a-z0-9-]+)/);
@@ -168,21 +176,26 @@ function readinessCommandTransport() {
   runInNewContext(buildReadinessServerScript(), {
     URL,
     require: (name: string) => {
-      if (name === 'http')
+      if (name === 'http') {
         return {
           createServer: (handler: NonNullable<typeof handleRequest>) => {
             handleRequest = handler;
             return { listen: () => {} };
           },
         };
-      if (name === 'fs') return {};
+      }
+      if (name === 'fs') {
+        return {};
+      }
       throw new Error(`Unexpected readiness dependency ${name}`);
     },
   });
   return (url: string, remoteAddress = '127.0.0.1') => {
     let status = 0;
     let body = '';
-    if (!handleRequest) throw new Error('Readiness child did not register a request handler');
+    if (!handleRequest) {
+      throw new Error('Readiness child did not register a request handler');
+    }
     handleRequest(
       { url, socket: { remoteAddress } },
       {
@@ -299,7 +312,9 @@ describe('custom product page captures', () => {
               }
               return { body: JSON.stringify({ sequence }) };
             }
-            if (url.pathname.endsWith('/status')) return { body: JSON.stringify({ acknowledged: sequence }) };
+            if (url.pathname.endsWith('/status')) {
+              return { body: JSON.stringify({ acknowledged: sequence }) };
+            }
             return {
               body: JSON.stringify({
                 sequence: staleProof ? sequence - 1 : sequence,
@@ -313,14 +328,21 @@ describe('custom product page captures', () => {
       };
       const execute = (commands: Record<string, unknown>[]) => {
         for (const command of commands) {
-          if (typeof command.evalScript === 'string') runInNewContext(command.evalScript.slice(2, -1), context);
-          if (typeof command.assertTrue === 'string' && !runInNewContext(command.assertTrue.slice(2, -1), context))
+          if (typeof command.evalScript === 'string') {
+            runInNewContext(command.evalScript.slice(2, -1), context);
+          }
+          if (typeof command.assertTrue === 'string' && !runInNewContext(command.assertTrue.slice(2, -1), context)) {
             throw new Error('unverified proof');
-          if (command.tapOn) sheetVisible = false;
+          }
+          if (command.tapOn) {
+            sheetVisible = false;
+          }
           if (command.runFlow) {
             const flow = command.runFlow as { when: { notVisible: string }; commands: Record<string, unknown>[] };
             expect(flow.when.notVisible).toBe('${output.cppGradeCount.selector}');
-            if (!countVisible) execute(flow.commands);
+            if (!countVisible) {
+              execute(flow.commands);
+            }
           }
           if (command.retry) {
             const retry = command.retry as { maxRetries: number; commands: Record<string, unknown>[] };
@@ -329,16 +351,24 @@ describe('custom product page captures', () => {
                 execute(retry.commands);
                 break;
               } catch (error) {
-                if (attempt === retry.maxRetries) throw error;
+                if (attempt === retry.maxRetries) {
+                  throw error;
+                }
               }
             }
           }
           if (command.extendedWaitUntil) {
             const wait = command.extendedWaitUntil as { visible?: unknown; notVisible?: unknown };
-            if (wait.visible === '${output.cppGradeCount.selector}' && !countVisible) throw new Error('count absent');
-            if (wait.notVisible && sheetVisible) throw new Error('sheet still mounted');
+            if (wait.visible === '${output.cppGradeCount.selector}' && !countVisible) {
+              throw new Error('count absent');
+            }
+            if (wait.notVisible && sheetVisible) {
+              throw new Error('sheet still mounted');
+            }
           }
-          if (command.takeScreenshot === '02-search') captured = true;
+          if (command.takeScreenshot === '02-search') {
+            captured = true;
+          }
         }
       };
       const captureIndex = steps.findIndex((step) => step.takeScreenshot === '02-search');
@@ -437,11 +467,13 @@ describe('custom product page captures', () => {
           expect(steps[captureIndex + 3]).toEqual({ extendedWaitUntil: { visible: reset(false), timeout: 90000 } });
           expect(source).not.toContain('Any grade selected');
           const closing = steps[captureIndex + 5];
-          if (device.name.startsWith('iPad'))
+          if (device.name.startsWith('iPad')) {
             expect(closing).toMatchObject({
               runFlow: { commands: expect.arrayContaining([{ tapOn: { id: 'sheet-top-bar-leading' } }]) },
             });
-          else expect(closing).toEqual({ tapOn: { id: 'sheet-top-bar-leading' } });
+          } else {
+            expect(closing).toEqual({ tapOn: { id: 'sheet-top-bar-leading' } });
+          }
         }
       }
     }
@@ -519,8 +551,9 @@ describe('custom product page captures', () => {
       { minLabel: '' },
       { maxLabel: '' },
       { minGradeId: 16, maxGradeId: 15 },
-    ])
+    ]) {
       expect(() => cppGradeFilterSelectors({ ...grade, ...invalid }, 'en-US')).toThrow('genuine bounds');
+    }
     const { coverage } = scenario('kilter');
     coverage.scenes.search.gradeFilter = grade;
     const source = renderCppMaestroFlow('kilter', IOS_SCREENSHOT_DEVICES[0], coverage);
@@ -610,7 +643,9 @@ describe('custom product page captures', () => {
                 (step) => typeof step.evalScript === 'string' && step.evalScript.includes('/set?scene=queue-join'),
               ),
             ).toBeGreaterThan(captureIndex + 2);
-          } else expect(steps).not.toContainEqual({ tapOn: mirror.mirror });
+          } else {
+            expect(steps).not.toContainEqual({ tapOn: mirror.mirror });
+          }
         }
       }
       const primary = coverage.heroClimbs![page.primaryBoard.id];
@@ -618,7 +653,7 @@ describe('custom product page captures', () => {
         { boardId: 'another-board' },
         { climbId: '' },
         { benchmarkDifficulty: 15, statsAngle: 99 },
-      ])
+      ]) {
         expect(() =>
           assertCppCaptureReady(
             target,
@@ -628,6 +663,7 @@ describe('custom product page captures', () => {
             fixturesDir,
           ),
         ).toThrow('selected hero');
+      }
       expect(() =>
         assertCppCaptureReady(
           target,
@@ -652,8 +688,9 @@ describe('custom product page captures', () => {
     expect(oldSource).not.toContain('cpp-climb-painted');
     expect(oldSource).not.toContain('longPressOn: {');
     expect(oldSource).not.toContain('Mirror climb');
-    for (const command of Object.values(cppNavigationCommands(page, coverage, boards, true)))
+    for (const command of Object.values(cppNavigationCommands(page, coverage, boards, true))) {
       expect(new URL(command.route, 'https://capture.invalid').searchParams.has('screenshotClimbId')).toBe(false);
+    }
   });
   it('closes the real open-state UIKit sidebar before every tablet capture without toggling a hidden sidebar', () => {
     const selector = { id: '^ToggleSidebar$', text: '^${SCREENSHOT_SIDEBAR_HIDE_LABEL}$' };
@@ -738,9 +775,13 @@ describe('custom product page captures', () => {
           if (command.tapOn) {
             expect(matches(command.tapOn, opened)).toBe(true);
             taps += 1;
-            if (taps > missedTaps) opened = false;
+            if (taps > missedTaps) {
+              opened = false;
+            }
           }
-          if (command.waitForAnimationToEnd) settled += 1;
+          if (command.waitForAnimationToEnd) {
+            settled += 1;
+          }
         }
       }
       return { opened, taps, settled };
@@ -808,13 +849,14 @@ describe('custom product page captures', () => {
         expect(steps).toContainEqual({
           extendedWaitUntil: { visible: cppQueueReadinessSelectors(title, locale).row, timeout: 90000 },
         });
-        if (device.name.startsWith('iPad'))
+        if (device.name.startsWith('iPad')) {
           expect(steps).toContainEqual({
             extendedWaitUntil: {
               visible: { id: 'climb-row', text: cppClimbRowReadinessSelector(title, locale) },
               timeout: 90000,
             },
           });
+        }
       }
     }
   });
@@ -959,13 +1001,15 @@ describe('custom product page captures', () => {
       });
       for (const step of dismissal) {
         const gate = step.extendedWaitUntil as { notVisible?: unknown } | undefined;
-        if (typeof gate?.notVisible === 'string')
+        if (typeof gate?.notVisible === 'string') {
           expect(new RegExp(gate.notVisible).test(persistentButton)).toBe(false);
+        }
       }
-      if (!device.name.startsWith('iPad'))
+      if (!device.name.startsWith('iPad')) {
         expect(dismissal).toContainEqual({
           extendedWaitUntil: { notVisible: { id: 'play-drawer-board-overlay' }, timeout: 60000 },
         });
+      }
     }
   });
   it('matches genuine composite Logbook accessibility rows without weakening other scene gates', () => {
@@ -994,7 +1038,9 @@ describe('custom product page captures', () => {
           typeof step.extendedWaitUntil?.visible === 'object' &&
           step.extendedWaitUntil.visible.id === `logbook-entry-${LOGBOOK_ASCENT_ID}`,
       )?.extendedWaitUntil?.visible;
-      if (typeof rowGate !== 'object' || !rowGate?.id || !rowGate.text) throw new Error('Missing native row gate');
+      if (typeof rowGate !== 'object' || !rowGate?.id || !rowGate.text) {
+        throw new Error('Missing native row gate');
+      }
       expect(steps).toContainEqual({ extendedWaitUntil: { visible: { id: 'logbook-screen' }, timeout: 90000 } });
       const matches = (id: string, label: string) =>
         new RegExp(rowGate.id!).test(id) && new RegExp(rowGate.text!).test(label);
@@ -1114,7 +1160,9 @@ describe('custom product page captures', () => {
     for (const target of CPP_TARGETS) {
       const { page, coverage } = selectedScenario(target);
       const variants = [...page.heroBoards, ...page.otherBoards];
-      for (const variant of variants) coverage.heroClimbs![variant.id].readyText += " 'literal'";
+      for (const variant of variants) {
+        coverage.heroClimbs![variant.id].readyText += " 'literal'";
+      }
       for (const device of IOS_SCREENSHOT_DEVICES) {
         for (const locale of ['en-US', 'es', 'fr', 'de'] as const) {
           const documents = parseAllDocuments(renderCppMaestroFlow(target, device, coverage, locale));
@@ -1146,7 +1194,9 @@ describe('custom product page captures', () => {
             expect(gates).toContainEqual({
               extendedWaitUntil: { visible: `^${hero.gradeLabel}$`, timeout: 90000 },
             });
-            if (!shouldScroll) continue;
+            if (!shouldScroll) {
+              continue;
+            }
             const listSelector = { id: `^cpp-climb-list-${hero.boardId}$` };
             const rowSelector = { id: '^climb-row$', text: cppClimbRowReadinessSelector(hero.readyText, locale) };
             const scrollIndex = gates.findIndex((step) => {
@@ -1203,13 +1253,14 @@ describe('custom product page captures', () => {
         expect(steps).toContainEqual({
           extendedWaitUntil: { visible: cppReadinessSelector(hero.readyText), timeout: 90000 },
         });
-        if (device.name.startsWith('iPad'))
+        if (device.name.startsWith('iPad')) {
           expect(steps).toContainEqual({
             extendedWaitUntil: {
               visible: { id: '^climb-row$', text: cppClimbRowReadinessSelector(hero.readyText, locale) },
               timeout: 90000,
             },
           });
+        }
       }
     }
   });
@@ -1246,9 +1297,13 @@ describe('custom product page captures', () => {
         new RegExp(selector.id).test(rowId) &&
         (selector.text === undefined || new RegExp(selector.text).test(`${title}, rosette, V5`));
       const listMatches = (selector: { id: string }) => listId !== undefined && new RegExp(selector.id).test(listId);
-      if (!listMatches(listGate.visible)) return { swipes, captured: false };
+      if (!listMatches(listGate.visible)) {
+        return { swipes, captured: false };
+      }
       for (let attempt = 0; attempt < scroll.times && !visible(scroll.while.notVisible); attempt += 1) {
-        if (!listMatches(scroll.commands[0].swipe.from)) return { swipes, captured: false };
+        if (!listMatches(scroll.commands[0].swipe.from)) {
+          return { swipes, captured: false };
+        }
         swipes += 1;
       }
       return { swipes, captured: visible(rowGate.visible) };
@@ -1267,7 +1322,7 @@ describe('custom product page captures', () => {
   it('retries only real manufacturer hero list errors during tablet recording and keeps the final gates', () => {
     for (const target of CPP_TARGETS) {
       const { page, coverage } = selectedScenario(target);
-      for (const locale of ['en-US', 'es', 'fr', 'de'] as const)
+      for (const locale of ['en-US', 'es', 'fr', 'de'] as const) {
         for (const device of IOS_SCREENSHOT_DEVICES) {
           const nativeError = JSON.parse(
             readFileSync(join('packages/shared/i18n/locales', locale, 'common.json'), 'utf8'),
@@ -1293,7 +1348,9 @@ describe('custom product page captures', () => {
             const recovery = gates.find((step) => JSON.stringify(step).includes(JSON.stringify(errorSelectors.error)));
             const shouldRecover = device.name.startsWith('iPad') && board.boardType !== 'spray';
             expect(!!recovery).toBe(shouldRecover);
-            if (!shouldRecover) continue;
+            if (!shouldRecover) {
+              continue;
+            }
             const hero = coverage.heroClimbs![board.id];
             expect(recovery).toMatchObject({
               retry: {
@@ -1338,6 +1395,7 @@ describe('custom product page captures', () => {
             });
           }
         }
+      }
     }
   });
   it('bounds actual native Retry taps and rejects a stale board or paint after a list error', () => {
@@ -1378,7 +1436,9 @@ describe('custom product page captures', () => {
       const branch = recovery.commands[0].runFlow;
       for (let attempt = 0; attempt <= recovery.maxRetries; attempt += 1) {
         if (!painted && new RegExp(branch.when.visible.childOf.id).test(parent)) {
-          if (!new RegExp(branch.commands[1].assertVisible).test(`${currentBoard} • ${board.angle}°`)) continue;
+          if (!new RegExp(branch.commands[1].assertVisible).test(`${currentBoard} • ${board.angle}°`)) {
+            continue;
+          }
           taps += 1;
           painted = taps >= successfulTap;
         }
@@ -1387,8 +1447,9 @@ describe('custom product page captures', () => {
           new RegExp(branch.commands[3].extendedWaitUntil.visible.id).test(
             `cpp-climb-painted-${paintedBoard}-${hero.climbId}`,
           )
-        )
+        ) {
           return { taps, ready: true };
+        }
       }
       return { taps, ready: false };
     };
@@ -1403,7 +1464,7 @@ describe('custom product page captures', () => {
   it('resolves all 128 legacy/selected CPP flows through the real Metro registry and strict readiness handler', () => {
     let checkedDocuments = 0;
     const readinessRequest = readinessCommandTransport();
-    for (const target of CPP_TARGETS)
+    for (const target of CPP_TARGETS) {
       for (const makeScenario of [scenario, selectedScenario]) {
         const { coverage, page, boards } = makeScenario(target);
         coverage.boardIds = Object.fromEntries(
@@ -1472,7 +1533,9 @@ describe('custom product page captures', () => {
               expect(gradeRoute.searchParams.get('screenshotMaxGrade')).toBe(
                 String(coverage.scenes.search.gradeFilter.maxGradeId),
               );
-            } else expect(registry['search-grade']).toBeUndefined();
+            } else {
+              expect(registry['search-grade']).toBeUndefined();
+            }
             const resultsRoute = new URL(registry['search-results'].route, 'https://capture.invalid');
             expect(resultsRoute.pathname).toBe('/climbs');
             expect(resultsRoute.searchParams.has('screenshotOpenFilters')).toBe(false);
@@ -1491,20 +1554,26 @@ describe('custom product page captures', () => {
             expect(finalRoute.pathname).toBe(
               target === 'spray' ? '/boards/spray/holds' : ipad ? '/wall-display' : '/climbs',
             );
-            if (target === 'spray')
+            if (target === 'spray') {
               expect(finalRoute.searchParams.get('wallUuid')).toBe(coverage.scenes.island.boardId);
-            if (!ipad && target !== 'spray') expect(finalRoute.searchParams.get('screenshotOpenFirst')).toBe('1');
+            }
+            if (!ipad && target !== 'spray') {
+              expect(finalRoute.searchParams.get('screenshotOpenFirst')).toBe('1');
+            }
             const captures = steps.flatMap((step) =>
               typeof step.takeScreenshot === 'string' ? [`${step.takeScreenshot}.png`] : [],
             );
             expect(captures.sort()).toEqual(cppCaptureNames(page, deviceSlug(device.name)));
-            if ((target === 'kilter' || target === 'tension') && !ipad) expect(captures).not.toContain('08-island.png');
-            else
+            if ((target === 'kilter' || target === 'tension') && !ipad) {
+              expect(captures).not.toContain('08-island.png');
+            } else {
               expect(captures).toContain(target === 'spray' ? '08-holds.png' : ipad ? '08-kiosk.png' : '08-island.png');
+            }
             checkedDocuments += 1;
           }
         }
       }
+    }
     expect(checkedDocuments).toBe(128);
   });
   it('keeps the readiness command transport restricted to known scenes and loopback clients', () => {
@@ -1545,7 +1614,9 @@ describe('custom product page captures', () => {
         expect(documents[0].toJS()).toMatchObject({ appId: 'com.boardsesh.app' });
         const commands: unknown = documents[1].toJS();
         expect(Array.isArray(commands)).toBe(true);
-        if (!Array.isArray(commands)) throw new Error('Maestro commands must be a YAML sequence');
+        if (!Array.isArray(commands)) {
+          throw new Error('Maestro commands must be a YAML sequence');
+        }
         expect(commands[0]).toHaveProperty('setOrientation', device.orientation);
         const captures = commands
           .filter(
@@ -1694,8 +1765,9 @@ describe('custom product page captures', () => {
   it('requires a target-specific fixture pin and distinct complete compositions', () => {
     for (const target of CPP_TARGETS) {
       const { page } = scenario(target);
-      if (!page.fixtureReference)
+      if (!page.fixtureReference) {
         expect(() => screenshotFixtureReference(parseArgs(['--cpp', target]))).toThrow('verified fixtureReference');
+      }
       for (const device of ['iphone-16-pro', 'ipad-pro-11-inch-m5']) {
         const names = cppCaptureNames(page, device);
         const recipes = resolveCppRecipes(page, device, names);
@@ -1769,9 +1841,11 @@ describe('custom product page captures', () => {
           };
           writeFileSync(manifestPath, JSON.stringify(manifest));
           const readPage = () => readCppPage(target, manifestPath);
-          if (device === 'phone' && (target === 'kilter' || target === 'tension') && boardFamily === target)
+          if (device === 'phone' && (target === 'kilter' || target === 'tension') && boardFamily === target) {
             expect(readPage).not.toThrow();
-          else expect(readPage).toThrow('Invalid CPP recipe');
+          } else {
+            expect(readPage).toThrow('Invalid CPP recipe');
+          }
         }
       }
     }
@@ -2095,7 +2169,9 @@ describe('custom product page captures', () => {
         for (let attempt = 0; attempt < recovery.times && matches(recovery.while.visible); attempt += 1) {
           expect(matches(recovery.commands[0].tapOn)).toBe(true);
           taps += 1;
-          if (taps > missedTaps) selected = true;
+          if (taps > missedTaps) {
+            selected = true;
+          }
           settleBudget += recovery.commands[1].waitForAnimationToEnd.timeout;
         }
         return { taps, ready: matches(readiness.visible), settleBudget };
@@ -2128,7 +2204,9 @@ describe('custom product page captures', () => {
         >[];
         const queueTap = steps.findIndex((step) => step.tapOn === '${SCREENSHOT_QUEUE_LABEL}');
         expect(queueTap).toBeGreaterThan(0);
-        if (!device.name.startsWith('iPad')) continue;
+        if (!device.name.startsWith('iPad')) {
+          continue;
+        }
         expect(steps.slice(queueTap - 4, queueTap)).toEqual([
           {
             repeat: {
@@ -2180,7 +2258,7 @@ describe('custom product page captures', () => {
         { climbId: coverage.scenes.status.climbId! },
         { climbId: 'invalid-id' },
         { readyText: ' ' },
-      ])
+      ]) {
         expect(() =>
           assertCppCaptureReady(
             target,
@@ -2190,6 +2268,7 @@ describe('custom product page captures', () => {
             fixturesDir,
           ),
         ).toThrow('distinct primary accessory');
+      }
     }
   });
   it('requires the actual composite Spray Projects row before its status capture', () => {
@@ -2198,8 +2277,8 @@ describe('custom product page captures', () => {
     // Both failed native attempts exposed this grouped iOS label, not a
     // standalone title. Maestro matches the complete accessibility string.
     const nativeRow = { id: 'climb-row', text: 'Black Pearl, Test User, close, V4' };
-    for (const device of IOS_SCREENSHOT_DEVICES)
-      for (const locale of ['en-US', 'es', 'fr', 'de'] as const)
+    for (const device of IOS_SCREENSHOT_DEVICES) {
+      for (const locale of ['en-US', 'es', 'fr', 'de'] as const) {
         for (const recording of [false, true]) {
           const documents = parseAllDocuments(renderCppMaestroFlow('spray', device, coverage, locale, recording));
           expect(documents.flatMap((document) => document.errors)).toEqual([]);
@@ -2224,10 +2303,13 @@ describe('custom product page captures', () => {
           expect(matches(nativeRow)).toBe(true);
           expect(matches({ ...nativeRow, text: 'Black Pearl, Liz, close, V4' })).toBe(true);
           expect(matches({ ...nativeRow, id: 'different-climb-row' })).toBe(false);
-          for (const text of ['Black Pearl', 'Black Pearl Extended, Test User, close, V4', 'Other Black Pearl, V4'])
+          for (const text of ['Black Pearl', 'Black Pearl Extended, Test User, close, V4', 'Other Black Pearl, V4']) {
             expect(matches({ ...nativeRow, text })).toBe(false);
+          }
           expect(steps.filter((step) => step.takeScreenshot)).toHaveLength(13);
         }
+      }
+    }
   });
   it('shows genuine empty spray wall canvases only for explicitly verified zero-climb walls', () => {
     const { page, boards, coverage, fixturesDir } = scenario('spray');
@@ -2246,7 +2328,9 @@ describe('custom product page captures', () => {
       const cherryCapture = source.slice(source.indexOf('scene=hero-2'), source.indexOf('takeScreenshot: hero-2'));
       expect(cherryCapture).toContain('Bouldername');
       expect(cherryCapture).toContain('create-climb-editor');
-      if (!device.name.startsWith('iPad')) expect(cherryCapture).not.toContain('play-drawer-board-overlay');
+      if (!device.name.startsWith('iPad')) {
+        expect(cherryCapture).not.toContain('play-drawer-board-overlay');
+      }
       expect(cherryCapture).not.toContain('swipe:');
       expect(parseAllDocuments(source).flatMap((document) => document.errors)).toEqual([]);
     }
@@ -2295,7 +2379,7 @@ describe('custom product page captures', () => {
         expect(command.scene).toBe(alias);
         expect(JSON.parse(transport(`/cpp/ack?sequence=${command.sequence}`).body).acknowledged).toBe(command.sequence);
       }
-      for (const device of IOS_SCREENSHOT_DEVICES)
+      for (const device of IOS_SCREENSHOT_DEVICES) {
         for (const recording of [false, true]) {
           const documents = parseAllDocuments(renderCppMaestroFlow('spray', device, coverage, locale, recording));
           expect(documents.flatMap((document) => document.errors)).toEqual([]);
@@ -2357,9 +2441,11 @@ describe('custom product page captures', () => {
             expect(matchesCreate(`Other ${catalog.mobile.create.fab.ariaLabel}`, true)).toBe(false);
           }
         }
+      }
     }
-    for (const alias of ['hero-1-editor-list', 'hero-2-editor-list-other-board', 'other-1-editor-list'])
+    for (const alias of ['hero-1-editor-list', 'hero-2-editor-list-other-board', 'other-1-editor-list']) {
       expect(transport(`/cpp/set?scene=${alias}`).status).toBe(400);
+    }
     expect(transport('/cpp/set?scene=hero-2-editor-list', '192.0.2.1').status).toBe(403);
     for (const target of CPP_TARGETS) {
       const populated = scenario(target);
@@ -2464,7 +2550,7 @@ describe('prepared MoonBoard native Attempts scene', () => {
   });
   it('uses actual localized native menu labels on every device and keeps the exact ascent gate afterward', () => {
     const { coverage } = scenario('moonboard');
-    for (const locale of ['en-US', 'es', 'fr', 'de'] as const)
+    for (const locale of ['en-US', 'es', 'fr', 'de'] as const) {
       for (const device of IOS_SCREENSHOT_DEVICES) {
         const source = renderCppMaestroFlow('moonboard', device, coverage, locale);
         const commands = cppLogbookAttemptsCommands(locale);
@@ -2485,5 +2571,6 @@ describe('prepared MoonBoard native Attempts scene', () => {
         });
         expect(source.indexOf('takeScreenshot: 03-logbook', gate)).toBeGreaterThan(gate);
       }
+    }
   });
 });

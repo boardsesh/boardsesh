@@ -19,7 +19,9 @@ const workflowSource = readFileSync(WORKFLOW_PATH, 'utf8');
 
 function dispatchHomelabBlock(): string[] {
   const block = jobBlocks(workflowSource).get('dispatch-homelab');
-  if (!block) throw new Error('dispatch-homelab job not found in background-worker-image.yml');
+  if (!block) {
+    throw new Error('dispatch-homelab job not found in background-worker-image.yml');
+  }
   return block;
 }
 

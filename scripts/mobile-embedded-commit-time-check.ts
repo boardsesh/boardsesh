@@ -81,7 +81,9 @@ export function findEmbeddedManifests(searchRoot: string): EmbeddedManifest[] {
       found.push(...findEmbeddedManifests(entryPath));
       continue;
     }
-    if (entry.name !== 'app.manifest') continue;
+    if (entry.name !== 'app.manifest') {
+      continue;
+    }
     found.push({ path: entryPath, commitTime: readCommitTime(entryPath) });
   }
   return found;
@@ -90,7 +92,9 @@ export function findEmbeddedManifests(searchRoot: string): EmbeddedManifest[] {
 function readCommitTime(manifestPath: string): number | null {
   try {
     const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf-8'));
-    if (typeof parsed !== 'object' || parsed === null) return null;
+    if (typeof parsed !== 'object' || parsed === null) {
+      return null;
+    }
     const commitTime = (parsed as { commitTime?: unknown }).commitTime;
     return typeof commitTime === 'number' ? commitTime : null;
   } catch {
@@ -145,9 +149,13 @@ export function verifyEmbeddedCommitTime(
 function readFlags(argv: string[], flag: string): string[] {
   const values: string[] = [];
   for (const [index, argument] of argv.entries()) {
-    if (argument !== flag) continue;
+    if (argument !== flag) {
+      continue;
+    }
     const value = argv[index + 1];
-    if (value !== undefined) values.push(value);
+    if (value !== undefined) {
+      values.push(value);
+    }
   }
   return values;
 }

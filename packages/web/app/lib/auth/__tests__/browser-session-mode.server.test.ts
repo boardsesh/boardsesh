@@ -34,7 +34,9 @@ const READY = {
 let logged: ReturnType<typeof vi.spyOn>;
 
 function stub(overrides: Partial<Record<string, string>> = {}) {
-  for (const [name, value] of Object.entries({ ...READY, ...overrides })) vi.stubEnv(name, value);
+  for (const [name, value] of Object.entries({ ...READY, ...overrides })) {
+    vi.stubEnv(name, value);
+  }
 }
 
 beforeEach(() => {
@@ -50,8 +52,11 @@ describe('browserSessionRouteMode', () => {
   it.each([undefined, '', 'legacy'])('reads %j as legacy and checks nothing else', (mode) => {
     // Every precondition broken: legacy must not look at any of them.
     stub({ AUTH_BROWSER_SESSION_COOKIE_SECRET: 'short', CURRENT_STORE_AUTH_BACKEND_ORIGIN: '', NEXTAUTH_SECRET: '' });
-    if (mode === undefined) delete process.env.AUTH_BROWSER_SESSION_MODE;
-    else vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    if (mode === undefined) {
+      delete process.env.AUTH_BROWSER_SESSION_MODE;
+    } else {
+      vi.stubEnv('AUTH_BROWSER_SESSION_MODE', mode);
+    }
     expect(browserSessionRouteMode()).toEqual({ kind: 'legacy' });
     expect(logged).not.toHaveBeenCalled();
   });

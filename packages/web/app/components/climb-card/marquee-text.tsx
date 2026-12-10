@@ -25,7 +25,9 @@ const MarqueeText: React.FC<MarqueeTextProps> = ({ active, className, children }
     }
     const outer = outerRef.current;
     const inner = innerRef.current;
-    if (!outer || !inner || typeof ResizeObserver === 'undefined') return;
+    if (!outer || !inner || typeof ResizeObserver === 'undefined') {
+      return;
+    }
 
     const measure = () => {
       const overflow = inner.scrollWidth - outer.clientWidth;

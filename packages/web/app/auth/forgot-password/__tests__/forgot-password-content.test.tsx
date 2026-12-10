@@ -40,7 +40,9 @@ import ForgotPasswordContent from '../forgot-password-content';
 /** Submit the form via its native submit event (fireEvent.click on type=submit doesn't trigger onSubmit in jsdom). */
 function submitForm(container: HTMLElement) {
   const form = container.querySelector('form');
-  if (!form) throw new Error('No form found');
+  if (!form) {
+    throw new Error('No form found');
+  }
   fireEvent.submit(form);
 }
 

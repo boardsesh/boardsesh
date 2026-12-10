@@ -21,7 +21,9 @@ type SizeShape = Partial<Record<(typeof SIZE_KEYS)[number], unknown>>;
 function sizeShapeOf(recipe: Record<string, unknown>): SizeShape {
   const shape: SizeShape = {};
   for (const key of SIZE_KEYS) {
-    if (key in recipe) shape[key] = recipe[key];
+    if (key in recipe) {
+      shape[key] = recipe[key];
+    }
   }
   return shape;
 }

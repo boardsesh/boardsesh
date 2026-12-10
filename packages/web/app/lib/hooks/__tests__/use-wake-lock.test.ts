@@ -13,7 +13,9 @@ function createMockWakeLockSentinel(): WakeLockSentinel {
       listeners['release']?.forEach((fn) => fn());
     }),
     addEventListener: vi.fn((event: string, handler: () => void) => {
-      if (!listeners[event]) listeners[event] = [];
+      if (!listeners[event]) {
+        listeners[event] = [];
+      }
       listeners[event].push(handler);
     }),
     removeEventListener: vi.fn((event: string, handler: () => void) => {

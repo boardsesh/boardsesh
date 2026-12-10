@@ -11,21 +11,30 @@ export function getClimbThumbnailCrop(
   frames: string,
 ): ClimbThumbnailCrop | null {
   const { boardWidth, boardHeight } = board;
-  if (!Number.isFinite(boardWidth) || !Number.isFinite(boardHeight) || boardWidth <= 0 || boardHeight <= 0) return null;
+  if (!Number.isFinite(boardWidth) || !Number.isFinite(boardHeight) || boardWidth <= 0 || boardHeight <= 0) {
+    return null;
+  }
   const firstFrame = parseFramesSegments(frames)[0]?.body ?? '';
   const litIds = new Set<number>();
   for (const token of firstFrame.matchAll(/p(\d+)r(\d+)/g)) {
     const role = HOLD_STATE_MAP[board.board_name]?.[Number(token[2])];
-    if (!role) return null;
-    if (role.name !== 'OFF' && role.name !== 'NOT') litIds.add(Number(token[1]));
+    if (!role) {
+      return null;
+    }
+    if (role.name !== 'OFF' && role.name !== 'NOT') {
+      litIds.add(Number(token[1]));
+    }
   }
-  if (litIds.size === 0) return null;
+  if (litIds.size === 0) {
+    return null;
+  }
   const holds = board.holdsData.filter((hold) => litIds.has(hold.id));
   if (
     holds.length !== litIds.size ||
     holds.some((hold) => ![hold.cx, hold.cy, hold.r].every(Number.isFinite) || hold.r <= 0)
-  )
+  ) {
     return null;
+  }
   const left = Math.min(...holds.map((hold) => hold.cx - hold.r));
   const right = Math.max(...holds.map((hold) => hold.cx + hold.r));
   const top = Math.min(...holds.map((hold) => hold.cy - hold.r));
@@ -36,7 +45,9 @@ export function getClimbThumbnailCrop(
   const y = Math.max(0, top - paddingY);
   const width = Math.min(boardWidth, right + paddingX) - x;
   const height = Math.min(boardHeight, bottom + paddingY) - y;
-  if (width <= 0 || height <= 0) return null;
+  if (width <= 0 || height <= 0) {
+    return null;
+  }
   return { x: x / boardWidth, y: y / boardHeight, width: width / boardWidth, height: height / boardHeight };
 }
 
@@ -64,7 +75,9 @@ const WHOLE_BOARD: ClimbThumbnailCrop = { x: 0, y: 0, width: 1, height: 1 };
 
 /** Centre the art on its region, then slide it back over the slot wherever it is big enough to cover it. */
 function coverOffset(centredOffset: number, artSize: number, slotSize: number): number {
-  if (artSize <= slotSize) return (slotSize - artSize) / 2;
+  if (artSize <= slotSize) {
+    return (slotSize - artSize) / 2;
+  }
   return Math.min(0, Math.max(slotSize - artSize, centredOffset));
 }
 

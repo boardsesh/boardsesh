@@ -10,8 +10,12 @@ async function main(): Promise<void> {
     .sort();
   const completeSet = designPreviewFiles(htmlFiles);
   const previews = completeSet.filter((filename) => existsSync(filename));
-  if (completeSet.length && !previews.length) throw new Error('No local design PNGs; run vp run design:mockups first');
-  for (const preview of previews) console.log(`[design:publish] ${await publish(preview)}`);
+  if (completeSet.length && !previews.length) {
+    throw new Error('No local design PNGs; run vp run design:mockups first');
+  }
+  for (const preview of previews) {
+    console.log(`[design:publish] ${await publish(preview)}`);
+  }
   finish(completeSet);
 }
 

@@ -106,7 +106,9 @@ beforeEach(async () => {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('No local server');
+  if (!address || typeof address === 'string') {
+    throw new Error('No local server');
+  }
   const origin = `http://127.0.0.1:${address.port}`;
   const originalFetch = globalThis.fetch;
   vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
@@ -143,7 +145,9 @@ describe('fixed required smoke QA recorder', () => {
     const artifacts = source.graphql
       .map((entry) => readFileSync(join(options.outputDirectory, entry.file), 'utf8'))
       .join('\n');
-    for (const secret of [PASSWORD, JWT, REFRESH_TOKEN]) expect(artifacts).not.toContain(secret);
+    for (const secret of [PASSWORD, JWT, REFRESH_TOKEN]) {
+      expect(artifacts).not.toContain(secret);
+    }
   });
 
   it('makes no GraphQL read when authentication identifies a different account', async () => {
@@ -168,7 +172,9 @@ describe('fixed required smoke QA recorder', () => {
       failure = error;
     }
     expect(failure).toBeInstanceOf(Error);
-    for (const secret of [PASSWORD, JWT, REFRESH_TOKEN]) expect(String(failure)).not.toContain(secret);
+    for (const secret of [PASSWORD, JWT, REFRESH_TOKEN]) {
+      expect(String(failure)).not.toContain(secret);
+    }
     expect(requests).toHaveLength(2);
   });
 

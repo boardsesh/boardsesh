@@ -13,10 +13,16 @@ export function analyticsPathname(url: string, baseUrl = DEFAULT_ANALYTICS_BASE_
 
 export function stripAnalyticsLocalePrefix(pathname: string): string {
   for (const locale of SUPPORTED_LOCALES) {
-    if (locale === DEFAULT_LOCALE) continue;
+    if (locale === DEFAULT_LOCALE) {
+      continue;
+    }
     const prefix = `/${locale}`;
-    if (pathname === prefix) return '/';
-    if (pathname.startsWith(`${prefix}/`)) return pathname.slice(prefix.length);
+    if (pathname === prefix) {
+      return '/';
+    }
+    if (pathname.startsWith(`${prefix}/`)) {
+      return pathname.slice(prefix.length);
+    }
   }
 
   return pathname;

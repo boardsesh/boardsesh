@@ -133,7 +133,9 @@ export default function BoardReportReviewDialog({
   const load = useCallback(async () => {
     const request = ++requestRef.current;
     const currentToken = tokenRef.current;
-    if (!boardUuid || !currentToken) return;
+    if (!boardUuid || !currentToken) {
+      return;
+    }
     setLoadFailed(false);
     setReports(null);
     try {
@@ -141,15 +143,21 @@ export default function BoardReportReviewDialog({
         GetBoardReportsQueryResponse,
         GetBoardReportsQueryVariables
       >(GET_BOARD_REPORTS, { boardUuid });
-      if (request === requestRef.current) setReports(response.boardReports);
+      if (request === requestRef.current) {
+        setReports(response.boardReports);
+      }
     } catch (error) {
       console.error('Failed to load board reports:', error);
-      if (request === requestRef.current) setLoadFailed(true);
+      if (request === requestRef.current) {
+        setLoadFailed(true);
+      }
     }
   }, [boardUuid]);
 
   useEffect(() => {
-    if (!hasToken) return;
+    if (!hasToken) {
+      return;
+    }
     void load();
     return () => {
       requestRef.current += 1;
@@ -162,16 +170,22 @@ export default function BoardReportReviewDialog({
   // Every other answer waits for a Use this setup save. The ref, not the state,
   // so a click that lands before the buttons re-render disabled is refused too.
   const openKeepStep = () => {
-    if (applyingRef.current) return;
+    if (applyingRef.current) {
+      return;
+    }
     setStep('keep');
   };
   const handBoardTo = (action: (reportedBoard: UserBoard) => void) => {
-    if (!board || applyingRef.current) return;
+    if (!board || applyingRef.current) {
+      return;
+    }
     action(board);
   };
 
   const keep = async () => {
-    if (!token || keepable.length === 0 || keeping || applyingRef.current) return;
+    if (!token || keepable.length === 0 || keeping || applyingRef.current) {
+      return;
+    }
     setKeeping(true);
     const client = createGraphQLHttpClient(token);
     const resolutionNote = normalizeReportNote(note);
@@ -185,7 +199,9 @@ export default function BoardReportReviewDialog({
           );
         } catch (error) {
           // Someone else closed it meanwhile: that report is done either way.
-          if (!isDirectoryReportClosedError(error)) throw error;
+          if (!isDirectoryReportClosedError(error)) {
+            throw error;
+          }
         }
         closed += 1;
       }
@@ -207,7 +223,9 @@ export default function BoardReportReviewDialog({
   };
 
   const applySetup = async (setup: BoardSetup, allowDuplicateConfig = false) => {
-    if (!board || !token || applyingRef.current) return;
+    if (!board || !token || applyingRef.current) {
+      return;
+    }
     applyingRef.current = true;
     setApplyingKey(setupKey(setup));
     try {
@@ -246,7 +264,9 @@ export default function BoardReportReviewDialog({
   const saveAnyway = () => {
     const setup = pendingSetupRef.current;
     setDuplicateOpen(false);
-    if (setup) void applySetup(setup, true);
+    if (setup) {
+      void applySetup(setup, true);
+    }
   };
 
   const formatDate = (iso: string) =>

@@ -83,6 +83,8 @@ export function offersUseThisSetup(
   rows: readonly Pick<ReviewRow, 'suggestions'>[],
   board: (CurrentBoardSetupForComparison & { canEdit?: boolean | null }) | null,
 ): boolean {
-  if (!board?.canEdit) return false;
+  if (!board?.canEdit) {
+    return false;
+  }
   return rows.some((row) => row.suggestions.some((group) => !setupMatches(group.setup, board)));
 }

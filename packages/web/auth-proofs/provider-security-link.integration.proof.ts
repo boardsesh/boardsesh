@@ -61,7 +61,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -98,7 +100,9 @@ beforeAll(async () => {
   google = await startGoogleOidcFixture(process.env.GOOGLE_CLIENT_ID ?? '');
   patchNextRequestIo();
   const provider = authOptions.providers.find((configured) => configured.id === 'google');
-  if (!provider || provider.type !== 'oauth' || !provider.options) throw new Error('No Google provider configured');
+  if (!provider || provider.type !== 'oauth' || !provider.options) {
+    throw new Error('No Google provider configured');
+  }
   Object.assign(provider.options, { wellKnown: google.discoveryUrl });
   const { createYogaInstance } = await import('../../backend/src/graphql/yoga');
   const yoga = createYogaInstance();
@@ -110,8 +114,12 @@ beforeEach(() => {
   recoverCalls = 0;
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
-    if (url === GOOGLE_CERTS_URL) return Response.json(google.certificates());
-    if (url.endsWith(RECOVER_PATH)) recoverCalls += 1;
+    if (url === GOOGLE_CERTS_URL) {
+      return Response.json(google.certificates());
+    }
+    if (url.endsWith(RECOVER_PATH)) {
+      recoverCalls += 1;
+    }
     if (dropFinalizeReply && url.endsWith(FINALIZE_PATH)) {
       dropFinalizeReply = false;
       const delivered = await realFetch(input, init);
@@ -159,7 +167,9 @@ async function signedInClimber() {
 
 async function liveSession(jar: CookieJar) {
   const read = await readFirstPartySession(environment.database, { kind: 'canonical-token', token: loginToken(jar) });
-  if (read.status !== 'admitted') throw new Error('The login cookie does not read as live');
+  if (read.status !== 'admitted') {
+    throw new Error('The login cookie does not read as live');
+  }
   return read.session;
 }
 
@@ -170,7 +180,9 @@ async function accessToken(jar: CookieJar): Promise<string> {
     }),
   );
   const { token } = (await response.json()) as { token: string | null };
-  if (!token) throw new Error('No access token');
+  if (!token) {
+    throw new Error('No access token');
+  }
   return token;
 }
 
@@ -264,8 +276,9 @@ describe('provider link under better-auth', () => {
     const started = await steps.post('start', jar, { action: 'link', provider: 'google', returnTo: '/settings' });
     expect(await started.json()).toMatchObject({ status: 'reauthentication_required', action: 'link' });
     const flowCookie = flowCookieOf(started) ?? '';
-    for (const attribute of [/HttpOnly/i, /Secure/i, /SameSite=Lax/i, /Path=\//i])
+    for (const attribute of [/HttpOnly/i, /Secure/i, /SameSite=Lax/i, /Path=\//i]) {
       expect(flowCookie).toMatch(attribute);
+    }
     expect(flowCookie).not.toMatch(/Domain=/i);
 
     const proved = await steps.post('reauthenticate/password', jar, { password: PASSWORD });

@@ -53,7 +53,9 @@ export function PublicBetaThumbnail({ src, className }: { src: string; className
       referrerPolicy="no-referrer"
       className={className}
       ref={(image: HTMLImageElement | null) => {
-        if (image?.complete && image.naturalWidth === 0) image.hidden = true;
+        if (image?.complete && image.naturalWidth === 0) {
+          image.hidden = true;
+        }
       }}
       onError={(event) => {
         event.currentTarget.hidden = true;

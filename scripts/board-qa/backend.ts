@@ -47,26 +47,34 @@ export const QA_SUBSCRIPTION = `subscription QaWallEvents($boardId: Int!, $board
 
 export function requireReadOnlyQuery(query: string): void {
   const operations = parse(query).definitions.filter((definition) => definition.kind === Kind.OPERATION_DEFINITION);
-  if (operations.length !== 1 || operations[0].operation !== 'query')
+  if (operations.length !== 1 || operations[0].operation !== 'query') {
     throw new Error('QA observers require exactly one query, never a mutation');
+  }
 }
 
 // Independent wire decoder: golden tests pin manufacturer positions and RGB
 // quantization, rather than comparing the app encoder with its own output.
 export function decodePacket(packet: Uint8Array, moonboard: boolean): Led[] {
-  if (!packet.length) throw new Error('Empty transport payload is not a clear');
+  if (!packet.length) {
+    throw new Error('Empty transport payload is not a clear');
+  }
   if (moonboard) {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(packet);
-    if (!/^l#(?:[SPE]\d+(?:,[SPE]\d+)*)?#$/.test(text)) throw new Error('Expected plain static MoonBoard packet');
+    if (!/^l#(?:[SPE]\d+(?:,[SPE]\d+)*)?#$/.test(text)) {
+      throw new Error('Expected plain static MoonBoard packet');
+    }
     const colors = { S: [0, 255, 0], P: [0, 0, 255], E: [255, 0, 0] };
     const commands = [...text.matchAll(/([SPE])(\d+)/g)].map((match) => {
       const position = Number(match[2]);
-      if (!Number.isSafeInteger(position) || position >= 198)
+      if (!Number.isSafeInteger(position) || position >= 198) {
         throw new Error('MoonBoard position outside Standard geometry');
+      }
       const color = colors[match[1] as keyof typeof colors];
       return { position, r: color[0], g: color[1], b: color[2] };
     });
-    if (commands.length > 198) throw new Error('MoonBoard payload exceeds Standard geometry');
+    if (commands.length > 198) {
+      throw new Error('MoonBoard payload exceeds Standard geometry');
+    }
     return commands;
   }
   const commands: Led[] = [];
@@ -83,15 +91,24 @@ export function decodePacket(packet: Uint8Array, moonboard: boolean): Led[] {
       packet[offset + 3] !== 2 ||
       packet[offset + size + 4] !== 3 ||
       ![81, 82, 83, 84].includes(command)
-    )
+    ) {
       throw new Error('Expected one complete Aurora v3 update');
+    }
     let sum = 0;
-    for (let index = offset + 4; index < offset + 4 + size; index++) sum = (sum + packet[index]) & 255;
-    if ((sum ^ 255) !== packet[offset + 2] || (size - 1) % 3 !== 0) throw new Error('Invalid Aurora payload');
+    for (let index = offset + 4; index < offset + 4 + size; index++) {
+      sum = (sum + packet[index]) & 255;
+    }
+    if ((sum ^ 255) !== packet[offset + 2] || (size - 1) % 3 !== 0) {
+      throw new Error('Invalid Aurora payload');
+    }
     if (command === 82 || command === 84) {
-      if (offset !== 0) throw new Error('Aurora update restarted before completion');
+      if (offset !== 0) {
+        throw new Error('Aurora update restarted before completion');
+      }
       multipart = command === 82;
-    } else if (!multipart) throw new Error('Aurora continuation has no first frame');
+    } else if (!multipart) {
+      throw new Error('Aurora continuation has no first frame');
+    }
     completed = command === 83 || command === 84;
     for (let index = offset + 5; index < offset + size + 4; index += 3) {
       const color = packet[index + 2];
@@ -102,33 +119,43 @@ export function decodePacket(packet: Uint8Array, moonboard: boolean): Led[] {
         b: (color & 3) * 85,
       });
     }
-    if (commands.length > 1024) throw new Error('Aurora update exceeds fixture capacity');
+    if (commands.length > 1024) {
+      throw new Error('Aurora update exceeds fixture capacity');
+    }
     offset += size + 5;
   }
-  if (!completed) throw new Error('Aurora update is incomplete');
+  if (!completed) {
+    throw new Error('Aurora update is incomplete');
+  }
   return commands;
 }
 
 export function requireStaticFrames(frames: string, framesCount: unknown): void {
-  if ((framesCount != null && framesCount !== 1) || !/^(?:p[0-9]+r[0-9]+)+$/.test(frames))
+  if ((framesCount != null && framesCount !== 1) || !/^(?:p[0-9]+r[0-9]+)+$/.test(frames)) {
     throw new QaFailure('Fixture requires one complete static climb frame', 'blocked');
+  }
 }
 
 function finiteInteger(candidate: unknown, label: string, minimum = 0): number {
-  if (typeof candidate !== 'number' || !Number.isSafeInteger(candidate) || candidate < minimum)
+  if (typeof candidate !== 'number' || !Number.isSafeInteger(candidate) || candidate < minimum) {
     throw new QaFailure(`Invalid backend ${label}`, 'infrastructure');
+  }
   return candidate;
 }
 export function parseSnapshot(candidate: unknown): Snapshot {
   const result = record(candidate);
   const parsePresence = (entries: unknown): Presence[] => {
-    if (!Array.isArray(entries)) throw new QaFailure('Invalid backend presence list', 'infrastructure');
+    if (!Array.isArray(entries)) {
+      throw new QaFailure('Invalid backend presence list', 'infrastructure');
+    }
     return entries.map((entry) => {
       const presence = record(entry);
-      if (presence.mirrored !== null && typeof presence.mirrored !== 'boolean')
+      if (presence.mirrored !== null && typeof presence.mirrored !== 'boolean') {
         throw new QaFailure('Invalid mirrored state', 'infrastructure');
-      if (presence.sentByUserId !== null && typeof presence.sentByUserId !== 'string')
+      }
+      if (presence.sentByUserId !== null && typeof presence.sentByUserId !== 'string') {
         throw new QaFailure('Invalid sender identity', 'infrastructure');
+      }
       return {
         climbUuid: string(presence.climbUuid),
         angle: presence.angle === null ? null : finiteInteger(presence.angle, 'angle'),
@@ -140,8 +167,9 @@ export function parseSnapshot(candidate: unknown): Snapshot {
     });
   };
   const holder = result.holder === null ? null : record(result.holder);
-  if (holder && holder.userId !== null && typeof holder.userId !== 'string')
+  if (holder && holder.userId !== null && typeof holder.userId !== 'string') {
     throw new QaFailure('Invalid holder identity', 'infrastructure');
+  }
   return {
     holder: holder ? { userId: holder.userId as string | null } : null,
     recent: parsePresence(result.recent),
@@ -219,7 +247,9 @@ export class Backend {
     return this.socketError;
   }
   private notifyObserverFailure(): void {
-    if (!this.socketError || !this.observerFailureHandler || this.observerFailureNotified) return;
+    if (!this.socketError || !this.observerFailureHandler || this.observerFailureNotified) {
+      return;
+    }
     this.observerFailureNotified = true;
     const reportHandlerFailure = (error: unknown) => {
       this.evidence.event('board-observer-failure-handler-error', {
@@ -240,17 +270,22 @@ export class Backend {
       body: JSON.stringify({ email, password }),
       signal: AbortSignal.timeout(20_000),
     });
-    if (!response.ok) throw new QaFailure(`Test account authentication rejected (HTTP ${response.status})`, 'blocked');
+    if (!response.ok) {
+      throw new QaFailure(`Test account authentication rejected (HTTP ${response.status})`, 'blocked');
+    }
     const credentials = record(await response.json());
     // /auth/native/revoke signs out the WHOLE account and disables its push
     // devices. Never call it for an observer sharing the phones' accounts.
-    if (typeof credentials.refreshToken === 'string') this.evidence.secret(credentials.refreshToken);
+    if (typeof credentials.refreshToken === 'string') {
+      this.evidence.secret(credentials.refreshToken);
+    }
     const token = string(credentials.jwt);
     this.evidence.secret(token);
     this.tokens.set(email, token);
     const profile = record((await this.query(QA_QUERIES.profile, {}, email)).profile);
-    if (typeof profile.displayName !== 'string' || !profile.displayName.trim())
+    if (typeof profile.displayName !== 'string' || !profile.displayName.trim()) {
       throw new QaFailure('QA account requires a display name before running session identity checks', 'blocked');
+    }
     this.users.set(email, string(profile.id));
     this.profiles.set(email, {
       displayName: profile.displayName,
@@ -263,24 +298,31 @@ export class Backend {
     email = this.config.phones.ios.email,
   ): Promise<Record<string, unknown>> {
     requireReadOnlyQuery(query);
-    if (query === QA_QUERIES.wall) await this.budgetPresenceRead();
+    if (query === QA_QUERIES.wall) {
+      await this.budgetPresenceRead();
+    }
     const response = await fetch(this.config.backendUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/json', Authorization: `Bearer ${this.tokens.get(email) ?? ''}` },
       body: JSON.stringify({ query, variables }),
       signal: AbortSignal.timeout(20_000),
     });
-    if (!response.ok) throw new QaFailure(`Backend observer HTTP ${response.status}`, 'infrastructure');
+    if (!response.ok) {
+      throw new QaFailure(`Backend observer HTTP ${response.status}`, 'infrastructure');
+    }
     const payload = record(await response.json());
-    if (payload.errors) throw this.graphqlFailure(payload.errors);
+    if (payload.errors) {
+      throw this.graphqlFailure(payload.errors);
+    }
     return record(payload.data);
   }
   async catalog(): Promise<Board[]> {
     const boards: Board[] = [];
     for (const fixture of this.config.boards) {
       const selected = record((await this.query(QA_QUERIES.board, { slug: fixture.slug })).boardBySlug);
-      if (selected.gymUuid !== 'ef8b823e-8d2e-4840-8218-761369f9c059' || selected.boardType !== fixture.family)
+      if (selected.gymUuid !== 'ef8b823e-8d2e-4840-8218-761369f9c059' || selected.boardType !== fixture.family) {
         throw new QaFailure('Fixture slug does not belong to the approved QA gym', 'blocked');
+      }
       const board: Board = {
         ...fixture,
         uuid: string(selected.uuid),
@@ -291,8 +333,9 @@ export class Backend {
         angle: finiteInteger(selected.angle, 'angle'),
         catalog: [],
       };
-      if (fixture.family === 'moonboard' && (board.layoutId !== 3 || board.sizeId !== 1))
+      if (fixture.family === 'moonboard' && (board.layoutId !== 3 || board.sizeId !== 1)) {
         throw new QaFailure('MoonBoard QA oracle requires the approved 2024 Standard geometry', 'blocked');
+      }
       for (const configuredClimb of fixture.climbs) {
         const name = typeof configuredClimb === 'string' ? configuredClimb : configuredClimb.name;
         const expectedUuid = typeof configuredClimb === 'string' ? undefined : configuredClimb.uuid;
@@ -311,7 +354,9 @@ export class Backend {
           const search = record(
             (await this.query(QA_QUERIES.climbs, { input: { ...configuration, name, pageSize: 50 } })).searchClimbs,
           );
-          if (!Array.isArray(search.climbs)) throw new Error('Invalid climb search');
+          if (!Array.isArray(search.climbs)) {
+            throw new Error('Invalid climb search');
+          }
           candidates = search.climbs;
         }
         const matches = candidates
@@ -322,9 +367,13 @@ export class Backend {
               String(candidate.name).toLowerCase().replace(/\s/g, '') === name.toLowerCase().replace(/\s/g, '') &&
               Number(candidate.framesCount ?? 1) === 1,
           );
-        if (matches.length > 1) throw new QaFailure(`Ambiguous fixture climb name: ${name}`, 'blocked');
+        if (matches.length > 1) {
+          throw new QaFailure(`Ambiguous fixture climb name: ${name}`, 'blocked');
+        }
         const climb = matches[0];
-        if (!climb) throw new QaFailure(`Pinned static fixture climb missing: ${fixture.family}/${name}`, 'blocked');
+        if (!climb) {
+          throw new QaFailure(`Pinned static fixture climb missing: ${fixture.family}/${name}`, 'blocked');
+        }
         const frames = string(climb.frames);
         requireStaticFrames(frames, climb.framesCount);
         const result =
@@ -340,8 +389,9 @@ export class Backend {
           result.skippedPositionCount ||
           ('skippedRoleCount' in result && result.skippedRoleCount) ||
           !result.packet.length
-        )
+        ) {
           throw new QaFailure(`Fixture climb has incompatible holds: ${name}`, 'blocked');
+        }
         const catalog: CatalogClimb = {
           uuid: string(climb.uuid),
           name: string(climb.name),
@@ -349,11 +399,14 @@ export class Backend {
           commands: decodePacket(result.packet, fixture.family === 'moonboard'),
           packetBytes: result.packet.length,
         };
-        if (!catalog.commands.length) throw new QaFailure('Fixture climb encoded no LEDs', 'blocked');
+        if (!catalog.commands.length) {
+          throw new QaFailure('Fixture climb encoded no LEDs', 'blocked');
+        }
         board.catalog.push(catalog);
       }
-      if (new Set(board.catalog.map((climb) => canonical(climb.commands))).size !== board.catalog.length)
+      if (new Set(board.catalog.map((climb) => canonical(climb.commands))).size !== board.catalog.length) {
         throw new Error('Fixture climbs need distinct physical patterns');
+      }
       boards.push(board);
     }
     this.evidence.save('catalog.json', boards);
@@ -366,8 +419,9 @@ export class Backend {
     return parseSnapshot(result);
   }
   async observe(boards: Board[]): Promise<void> {
-    if (this.socket)
+    if (this.socket) {
       throw new QaFailure('Board observer already opened; reconnect would hide an evidence gap', 'infrastructure');
+    }
     const url = new URL(this.config.backendUrl);
     url.protocol = 'wss:';
     // Match the app client's read-only protocol keepalive. Native control-frame
@@ -463,15 +517,18 @@ export class Backend {
       lifecycle('native-pong-received', { payloadBytes: payload.length });
     });
     socket.on('message', (raw) => {
-      if (this.observerClosing) return;
+      if (this.observerClosing) {
+        return;
+      }
       try {
         const bytes = Array.isArray(raw)
           ? Buffer.concat(raw)
           : Buffer.from(raw instanceof ArrayBuffer ? new Uint8Array(raw) : raw);
         const message = record(JSON.parse(bytes.toString('utf8')));
         lastMessageAt = Date.now();
-        if (message.type === 'connection_ack') this.ack?.();
-        else if (message.type === 'ping') {
+        if (message.type === 'connection_ack') {
+          this.ack?.();
+        } else if (message.type === 'ping') {
           lifecycle('protocol-ping-received');
           sendMessage('pong', { type: 'pong', ...(message.payload === undefined ? {} : { payload: message.payload }) });
         } else if (message.type === 'pong') {
@@ -486,7 +543,9 @@ export class Backend {
           if (matched) {
             pendingHeartbeat = undefined;
             pendingHeartbeatSentAt = undefined;
-            if (this.observerPongDeadline) clearTimeout(this.observerPongDeadline);
+            if (this.observerPongDeadline) {
+              clearTimeout(this.observerPongDeadline);
+            }
             this.observerPongDeadline = undefined;
           }
           lifecycle('protocol-pong-received', {
@@ -501,9 +560,12 @@ export class Backend {
           });
         } else if (message.type === 'next') {
           const payload = record(message.payload);
-          if (payload.errors) throw this.graphqlFailure(payload.errors);
-          if (!boards.some((board) => board.uuid === message.id))
+          if (payload.errors) {
+            throw this.graphqlFailure(payload.errors);
+          }
+          if (!boards.some((board) => board.uuid === message.id)) {
             throw new Error('Unexpected board subscription identity');
+          }
           const event = record(record(payload.data).boardNowPlaying);
           if (
             ![
@@ -513,12 +575,16 @@ export class Backend {
               'BoardHistoryUpdated',
               'BoardStatsUpdated',
             ].includes(string(event.__typename))
-          )
+          ) {
             throw new Error('Unknown board event');
+          }
           this.events.push({ boardUuid: string(message.id), event });
           this.evidence.event('board-subscription', { boardUuid: message.id, event });
-        } else if (message.type === 'error') throw this.graphqlFailure(message.payload);
-        else if (message.type === 'complete') throw new Error('Board subscription ended unexpectedly');
+        } else if (message.type === 'error') {
+          throw this.graphqlFailure(message.payload);
+        } else if (message.type === 'complete') {
+          throw new Error('Board subscription ended unexpectedly');
+        }
       } catch (error) {
         lifecycle('protocol-failure');
         this.clearObserverTimers();
@@ -556,7 +622,9 @@ export class Backend {
         this.observerKeepalive = setInterval(() => {
           const lagMs = Math.max(0, Date.now() - nextHeartbeatAt);
           nextHeartbeatAt = Date.now() + KEEP_ALIVE_MS;
-          if (socket.readyState !== WebSocket.OPEN || pendingHeartbeat !== undefined) return;
+          if (socket.readyState !== WebSocket.OPEN || pendingHeartbeat !== undefined) {
+            return;
+          }
           pendingHeartbeat = ++heartbeatSequence;
           pendingHeartbeatSentAt = performance.now();
           const sequence = pendingHeartbeat;
@@ -584,8 +652,9 @@ export class Backend {
         this.cancelObserverAck = undefined;
         this.clearObserverTimers();
         lifecycle('error', { message: this.evidence.redact(error.message).slice(0, 512) });
-        if (!this.observerClosing)
+        if (!this.observerClosing) {
           reject(this.failObserver(new QaFailure('Board observer socket failed', 'infrastructure')));
+        }
       });
       socket.on('close', (code, reason) => {
         clearTimeout(timer);
@@ -608,7 +677,9 @@ export class Backend {
         }
       });
       socket.on('open', () => {
-        if (this.observerClosing) return;
+        if (this.observerClosing) {
+          return;
+        }
         lifecycle('opened');
         sendMessage('connection_init', {
           type: 'connection_init',
@@ -647,12 +718,18 @@ export class Backend {
     this.tokens.clear();
   }
   private clearObserverTimers(): void {
-    if (this.observerKeepalive) clearInterval(this.observerKeepalive);
-    if (this.observerPongDeadline) clearTimeout(this.observerPongDeadline);
+    if (this.observerKeepalive) {
+      clearInterval(this.observerKeepalive);
+    }
+    if (this.observerPongDeadline) {
+      clearTimeout(this.observerPongDeadline);
+    }
     this.observerKeepalive = undefined;
     this.observerPongDeadline = undefined;
   }
   private requireHealthyObserver(): void {
-    if (this.socketError) throw this.socketError;
+    if (this.socketError) {
+      throw this.socketError;
+    }
   }
 }

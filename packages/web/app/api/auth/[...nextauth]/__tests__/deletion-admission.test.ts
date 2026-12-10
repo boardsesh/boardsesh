@@ -38,7 +38,9 @@ vi.mock('@/app/lib/auth/auth-options', async () => {
             token.authSessionId = `login-${user.id}`;
             token.gen = controls.signInStamp;
           }
-          if (controls.deleteDuringJwt && token.sub) controls.deleted.add(token.sub);
+          if (controls.deleteDuringJwt && token.sub) {
+            controls.deleted.add(token.sub);
+          }
           return token;
         },
         session: async ({ session, token }: { session: Session; token: JWT }) => ({
@@ -49,7 +51,9 @@ vi.mock('@/app/lib/auth/auth-options', async () => {
       },
       events: {
         signOut: async () => {
-          if (controls.deleteDuringSignOut) controls.deleted.add('owner-a');
+          if (controls.deleteDuringSignOut) {
+            controls.deleted.add('owner-a');
+          }
         },
       },
       logger: { error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
@@ -63,9 +67,13 @@ vi.mock('@/app/lib/auth/credential-admission.server', async (importOriginal) => 
     ...actual,
     admitPresentedWebCredential: async (credential: string) => {
       controls.presented.push(credential);
-      if (controls.unavailable) throw new actual.CredentialAuthorityUnavailable();
+      if (controls.unavailable) {
+        throw new actual.CredentialAuthorityUnavailable();
+      }
       const token = await publicDecode({ token: credential, secret: 'owned-mounted-deletion-fixture-secret' });
-      if (!token?.sub || controls.deleted.has(token.sub)) return null;
+      if (!token?.sub || controls.deleted.has(token.sub)) {
+        return null;
+      }
       // The backend's generation rule (BA-04 PR 2): a missing stamp is 0.
       return (token.gen ?? 0) === (controls.generations.get(token.sub) ?? 0) ? token.sub : null;
     },
@@ -90,8 +98,11 @@ function remember(response: Response): void {
     const separator = pair.indexOf('=');
     const name = pair.slice(0, separator);
     const content = pair.slice(separator + 1);
-    if (content) cookies.set(name, content);
-    else cookies.delete(name);
+    if (content) {
+      cookies.set(name, content);
+    } else {
+      cookies.delete(name);
+    }
   }
 }
 async function invoke(path: string, form?: Record<string, string>): Promise<Response> {

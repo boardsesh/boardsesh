@@ -29,9 +29,14 @@ export function useLocaleRouter() {
       // At once, or after a running viewer check confirms this login; never for another account.
       runIfSessionGenerationCurrent(generation, () => {
         const target = applyLocale(href, activeLocale);
-        if (navigateAcrossMarketingDocument(target, false, sourcePath)) return;
-        if (options === undefined) router.push(target);
-        else router.push(target, options);
+        if (navigateAcrossMarketingDocument(target, false, sourcePath)) {
+          return;
+        }
+        if (options === undefined) {
+          router.push(target);
+        } else {
+          router.push(target, options);
+        }
       });
     },
     [router, activeLocale, generation, sourcePath],
@@ -42,9 +47,14 @@ export function useLocaleRouter() {
       // At once, or after a running viewer check confirms this login; never for another account.
       runIfSessionGenerationCurrent(generation, () => {
         const target = applyLocale(href, activeLocale);
-        if (navigateAcrossMarketingDocument(target, true, sourcePath)) return;
-        if (options === undefined) router.replace(target);
-        else router.replace(target, options);
+        if (navigateAcrossMarketingDocument(target, true, sourcePath)) {
+          return;
+        }
+        if (options === undefined) {
+          router.replace(target);
+        } else {
+          router.replace(target, options);
+        }
       });
     },
     [router, activeLocale, generation, sourcePath],
@@ -53,7 +63,9 @@ export function useLocaleRouter() {
   const prefetch = useCallback(
     (href: string, options?: RouterPrefetchOptions) => {
       const target = applyLocale(href, activeLocale);
-      if (needsMarketingDocumentNavigation(sourcePath, target)) return;
+      if (needsMarketingDocumentNavigation(sourcePath, target)) {
+        return;
+      }
       return options === undefined ? router.prefetch(target) : router.prefetch(target, options);
     },
     [router, activeLocale, sourcePath],

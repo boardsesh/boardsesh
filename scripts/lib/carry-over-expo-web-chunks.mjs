@@ -74,7 +74,9 @@ export function collectEagerScripts(shellHtml) {
         continue;
       }
     }
-    if (isChunkPath(scriptPath) && !scriptPaths.includes(scriptPath)) scriptPaths.push(scriptPath);
+    if (isChunkPath(scriptPath) && !scriptPaths.includes(scriptPath)) {
+      scriptPaths.push(scriptPath);
+    }
   }
   return scriptPaths;
 }
@@ -88,21 +90,27 @@ export function collectEagerScripts(shellHtml) {
  */
 export function parseCarryoverManifest(manifestText) {
   const empty = { current: [], carried: new Map() };
-  if (typeof manifestText !== 'string' || manifestText.trim() === '') return empty;
+  if (typeof manifestText !== 'string' || manifestText.trim() === '') {
+    return empty;
+  }
   let parsed;
   try {
     parsed = JSON.parse(manifestText);
   } catch {
     return empty;
   }
-  if (!parsed || typeof parsed !== 'object' || parsed.version !== MANIFEST_VERSION) return empty;
+  if (!parsed || typeof parsed !== 'object' || parsed.version !== MANIFEST_VERSION) {
+    return empty;
+  }
 
   const current = Array.isArray(parsed.current) ? parsed.current.filter(isChunkPath) : [];
   const carried = new Map();
   if (parsed.carried && typeof parsed.carried === 'object') {
     for (const [chunkPath, lastLiveAt] of Object.entries(parsed.carried)) {
       const lastLiveAtMs = typeof lastLiveAt === 'string' ? Date.parse(lastLiveAt) : Number.NaN;
-      if (isChunkPath(chunkPath) && Number.isFinite(lastLiveAtMs)) carried.set(chunkPath, lastLiveAtMs);
+      if (isChunkPath(chunkPath) && Number.isFinite(lastLiveAtMs)) {
+        carried.set(chunkPath, lastLiveAtMs);
+      }
     }
   }
   return { current, carried };
@@ -127,11 +135,17 @@ export function compareCarryRank(left, right) {
 export function selectCarryCandidates({ livePaths, manifest, nowMs, maxAgeMs }) {
   const lastLiveAtByPath = new Map();
   for (const livePath of [...livePaths, ...manifest.current]) {
-    if (isChunkPath(livePath)) lastLiveAtByPath.set(livePath, nowMs);
+    if (isChunkPath(livePath)) {
+      lastLiveAtByPath.set(livePath, nowMs);
+    }
   }
   for (const [carriedPath, lastLiveAtMs] of manifest.carried) {
-    if (lastLiveAtByPath.has(carriedPath)) continue;
-    if (nowMs - lastLiveAtMs > maxAgeMs) continue;
+    if (lastLiveAtByPath.has(carriedPath)) {
+      continue;
+    }
+    if (nowMs - lastLiveAtMs > maxAgeMs) {
+      continue;
+    }
     lastLiveAtByPath.set(carriedPath, Math.min(lastLiveAtMs, nowMs));
   }
   return [...lastLiveAtByPath]
@@ -145,8 +159,12 @@ export function selectCarryCandidates({ livePaths, manifest, nowMs, maxAgeMs }) 
  * shell with a 200. Carrying either would publish HTML under a .js name.
  */
 export function isJavaScriptResponse({ status, contentType, bodyStart }) {
-  if (status !== 200) return false;
-  if (!/javascript/i.test(contentType ?? '')) return false;
+  if (status !== 200) {
+    return false;
+  }
+  if (!/javascript/i.test(contentType ?? '')) {
+    return false;
+  }
   return !bodyStart.trimStart().startsWith('<');
 }
 
@@ -166,7 +184,9 @@ export function buildCarryoverManifest({ currentPaths, carried, nowMs }) {
 /** Every JS chunk the fresh build wrote, as root-relative paths. */
 export function listExportChunks(exportDir) {
   const chunkDirectory = join(exportDir, CHUNK_DIRECTORY);
-  if (!existsSync(chunkDirectory)) return [];
+  if (!existsSync(chunkDirectory)) {
+    return [];
+  }
   return readdirSync(chunkDirectory)
     .map((fileName) => `${CHUNK_DIRECTORY}${fileName}`)
     .filter(isChunkPath);
@@ -232,9 +252,13 @@ export async function carryOverChunks({
         cache: 'no-store',
         signal: requestSignal(),
       });
-      if (!shellResponse.ok) throw new Error(`live shell answered ${shellResponse.status}`);
+      if (!shellResponse.ok) {
+        throw new Error(`live shell answered ${shellResponse.status}`);
+      }
       livePaths = collectEagerScripts(await shellResponse.text());
-      if (livePaths.length === 0) recordWarning('the live shell names no /_expo chunk; nothing of it to carry');
+      if (livePaths.length === 0) {
+        recordWarning('the live shell names no /_expo chunk; nothing of it to carry');
+      }
     } catch (error) {
       recordWarning(`could not read the live shell at ${origin}/ (${errorMessage(error)})`);
     }
@@ -254,7 +278,9 @@ export async function carryOverChunks({
           manifest = parseCarryoverManifest(await manifestResponse.text());
           break;
         }
-        if (manifestResponse.status === 404) break;
+        if (manifestResponse.status === 404) {
+          break;
+        }
         if (isLastAttempt) {
           recordWarning(
             `${MANIFEST_PATH} answered ${manifestResponse.status} twice; older deploys' files drop out, carrying only the live deploy`,
@@ -283,20 +309,26 @@ export async function carryOverChunks({
       let lowest;
       for (const [carriedPath, carriedLastLiveAtMs] of carried) {
         const candidate = { path: carriedPath, lastLiveAtMs: carriedLastLiveAtMs };
-        if (!lowest || compareCarryRank(candidate, lowest) > 0) lowest = candidate;
+        if (!lowest || compareCarryRank(candidate, lowest) > 0) {
+          lowest = candidate;
+        }
       }
       return lowest;
     };
     /** True when the cap is full and `candidate` ranks below every carried file. */
     const losesToCap = (candidate) => {
-      if (carried.size < maxFiles) return false;
+      if (carried.size < maxFiles) {
+        return false;
+      }
       const lowest = lowestRankedCarried();
       return !lowest || compareCarryRank(candidate, lowest) > 0;
     };
 
     const carryOne = async ({ path: chunkPath, lastLiveAtMs }) => {
       // Same name means same hash means same bytes. The fresh build wins.
-      if (currentPathSet.has(chunkPath) || existsSync(join(exportDir, chunkPath))) return;
+      if (currentPathSet.has(chunkPath) || existsSync(join(exportDir, chunkPath))) {
+        return;
+      }
       if (losesToCap({ path: chunkPath, lastLiveAtMs })) {
         skippedForCap += 1;
         return;
@@ -345,7 +377,9 @@ export async function carryOverChunks({
       // listed (the first run has no manifest). They were live as long as it was.
       // Inserted in age order, so --max-files still keeps the newest.
       for (const referencedPath of collectChunkRefs(body.toString('utf8'))) {
-        if (seen.has(referencedPath)) continue;
+        if (seen.has(referencedPath)) {
+          continue;
+        }
         seen.add(referencedPath);
         const olderIndex = pending.findIndex((candidate) => candidate.lastLiveAtMs < lastLiveAtMs);
         pending.splice(olderIndex === -1 ? pending.length : olderIndex, 0, { path: referencedPath, lastLiveAtMs });
@@ -361,13 +395,17 @@ export async function carryOverChunks({
     const wakeIdleWorkers = () => {
       const waking = idleWorkers;
       idleWorkers = [];
-      for (const wake of waking) wake();
+      for (const wake of waking) {
+        wake();
+      }
     };
     const worker = async () => {
       while (!deadline.aborted) {
         const next = pending.shift();
         if (!next) {
-          if (inFlight === 0) break;
+          if (inFlight === 0) {
+            break;
+          }
           await new Promise((resolve) => idleWorkers.push(resolve));
           continue;
         }
@@ -398,7 +436,9 @@ export async function carryOverChunks({
     // The shell's first script is Metro's runtime; the entry is what a stale
     // tab actually booted from, so prefer it.
     const liveEntry = livePaths.find((livePath) => /\/entry-[^/]*\.js$/.test(livePath)) ?? livePaths[0];
-    if (liveEntry && (carried.has(liveEntry) || existsSync(join(exportDir, liveEntry)))) previousEntry = liveEntry;
+    if (liveEntry && (carried.has(liveEntry) || existsSync(join(exportDir, liveEntry)))) {
+      previousEntry = liveEntry;
+    }
   } catch (error) {
     recordWarning(`carry-over stopped early (${errorMessage(error)}); publishing what was carried`);
   }

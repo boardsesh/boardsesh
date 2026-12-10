@@ -59,7 +59,9 @@ vi.mock('../app/lib/auth/credential-admission.server', async (original) => ({
   ...(await original<typeof import('../app/lib/auth/credential-admission.server')>()),
   admitPresentedWebCredential: async (credential: string) => {
     const result = await readFirstPartySession(environment.database, { kind: 'legacy-jwe', credential, secret });
-    if (result.status === 'unavailable') throw new Error('Owned authority unavailable');
+    if (result.status === 'unavailable') {
+      throw new Error('Owned authority unavailable');
+    }
     return result.status === 'admitted' ? result.session.userId : null;
   },
 }));
@@ -286,12 +288,16 @@ describe('every response that sets the login cookie (review M3 invariant)', () =
     const loginValue = written
       .filter((header) => header.startsWith(`${LOGIN}=`) && !header.startsWith(`${LOGIN}=;`))
       .map((header) => header.split(';', 1)[0].slice(LOGIN.length + 1))[0];
-    if (loginValue === undefined) return;
+    if (loginValue === undefined) {
+      return;
+    }
     const admitted = await readFirstPartySession(environment.database, {
       kind: 'canonical-token',
       token: loginValue.slice(0, loginValue.indexOf('.')),
     });
-    if (admitted.status !== 'admitted') throw new Error('The login cookie names no live session');
+    if (admitted.status !== 'admitted') {
+      throw new Error('The login cookie names no live session');
+    }
     const legacyValue = written
       .filter((header) => header.startsWith(`${LEGACY}=`) && !header.startsWith(`${LEGACY}=;`))
       .map((header) => header.split(';', 1)[0].slice(LEGACY.length + 1))[0];

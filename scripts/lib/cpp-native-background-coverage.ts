@@ -33,8 +33,9 @@ const responseField = (fixture: GraphqlFixtureFile, field: string): Record<strin
     fixture.response.errors !== undefined ||
     !object(fixture.response.data) ||
     !object(fixture.response.data[field])
-  )
+  ) {
     return fail();
+  }
   return fixture.response.data[field];
 };
 export type NativeBackgroundSource = { file: string; sha256: string };
@@ -52,7 +53,9 @@ export function resolveCppNativeBackgroundPlan(
   manifest: ScreenshotFixtureManifest,
   fixtures: readonly GraphqlFixtureFile[],
 ): CppNativeBackgroundPlan | null {
-  if (manifest.capture?.cpp?.target !== 'spray') return null;
+  if (manifest.capture?.cpp?.target !== 'spray') {
+    return null;
+  }
   const coverage = manifest.capture.cpp;
   const primary = readCppPage('spray').primaryBoard;
   const boardId = coverage.boardIds?.[primary.id];
@@ -67,8 +70,9 @@ export function resolveCppNativeBackgroundPlan(
     coverage.scenes.queue.boardId !== boardId ||
     coverage.scenes.search?.boardId !== boardId ||
     fixtures.length !== manifest.graphql.length
-  )
+  ) {
     return fail();
+  }
   const sourceFiles = new Set<string>();
   function source(
     operation: string,
@@ -81,7 +85,9 @@ export function resolveCppNativeBackgroundPlan(
         canonicalCampaignDocument(fixture.query) === canonicalCampaignDocument(query) &&
         match(fixture),
     );
-    if (matches.length !== 1) return fail();
+    if (matches.length !== 1) {
+      return fail();
+    }
     const fixture = matches[0];
     const key = graphqlFixtureKey(fixture, digest);
     const entries = manifest.graphql.filter(
@@ -98,8 +104,9 @@ export function resolveCppNativeBackgroundPlan(
       entries.length !== 1 ||
       entries[0].documentHash !== key.documentHash ||
       entries[0].file !== `graphql/${operation}/${key.variablesHash.slice(0, 16)}.json`
-    )
+    ) {
       return fail();
+    }
     sourceFiles.add(entries[0].file);
     return fixture;
   }
@@ -111,19 +118,29 @@ export function resolveCppNativeBackgroundPlan(
         canonicalCampaignDocument(fixture.query) === canonicalCampaignDocument(GET_MY_BOARDS) &&
         canonicalJson(fixture.variables) === canonicalJson(variables),
     );
-    if (!rows.length) continue;
+    if (!rows.length) {
+      continue;
+    }
     const roster = source(
       'GetMyBoards',
       GET_MY_BOARDS,
       (fixture) => canonicalJson(fixture.variables) === canonicalJson(variables),
     );
     const boards = responseField(roster, 'myBoards').boards;
-    if (!Array.isArray(boards)) return fail();
+    if (!Array.isArray(boards)) {
+      return fail();
+    }
     const owned = boards.filter((board) => object(board) && board.uuid === boardId);
-    if (owned.length > 1) return fail();
-    if (owned.length === 1 && object(owned[0])) matching.push(owned[0]);
+    if (owned.length > 1) {
+      return fail();
+    }
+    if (owned.length === 1 && object(owned[0])) {
+      matching.push(owned[0]);
+    }
   }
-  if (!matching.length) return fail();
+  if (!matching.length) {
+    return fail();
+  }
   const identity = (board: Record<string, unknown>) =>
     canonicalJson(
       Object.fromEntries(
@@ -133,7 +150,9 @@ export function resolveCppNativeBackgroundPlan(
       ),
     );
   const board = matching[0];
-  if (matching.some((row) => identity(row) !== identity(board))) return fail();
+  if (matching.some((row) => identity(row) !== identity(board))) {
+    return fail();
+  }
   if (
     board.boardType !== 'spray' ||
     board.ownerId !== manifest.accountUserId ||
@@ -149,8 +168,9 @@ export function resolveCppNativeBackgroundPlan(
     !/^\d+(,\d+)*$/.test(board.setIds) ||
     typeof board.angle !== 'number' ||
     !Number.isFinite(board.angle)
-  )
+  ) {
     return fail();
+  }
   const originalJoin = source(
     'JoinSession',
     JOIN_SESSION,
@@ -167,15 +187,18 @@ export function resolveCppNativeBackgroundPlan(
     !Array.isArray(joined.users) ||
     !joined.users.some((user) => object(user) && user.userId === manifest.accountUserId && user.isLeader === true) ||
     !object(joined.queueState)
-  )
+  ) {
     return fail();
+  }
   const queueFixture = source(
     'QueueUpdates',
     QUEUE_UPDATES_SUBSCRIPTION,
     (fixture) => canonicalJson(fixture.variables) === canonicalJson({ sessionId }),
   );
   const update = responseField(queueFixture, 'queueUpdates');
-  if (update.__typename !== 'FullSync' || !object(update.state)) return fail();
+  if (update.__typename !== 'FullSync' || !object(update.state)) {
+    return fail();
+  }
   const state = update.state;
   if (
     !Array.isArray(state.queue) ||
@@ -184,15 +207,19 @@ export function resolveCppNativeBackgroundPlan(
     !object(state.currentClimbQueueItem) ||
     canonicalJson(state.queue) !== canonicalJson(joined.queueState.queue) ||
     canonicalJson(state.currentClimbQueueItem) !== canonicalJson(joined.queueState.currentClimbQueueItem)
-  )
+  ) {
     return fail();
+  }
   const current = state.currentClimbQueueItem;
   const currentIndex = state.queue.findIndex((item) => object(item) && item.uuid === current.uuid);
-  if (currentIndex < 0 || state.queue.filter((item) => object(item) && item.uuid === current.uuid).length !== 1)
+  if (currentIndex < 0 || state.queue.filter((item) => object(item) && item.uuid === current.uuid).length !== 1) {
     return fail();
+  }
   const requests = new Set<string>();
   for (const item of state.queue.slice(Math.max(0, currentIndex - 1), currentIndex + 2)) {
-    if (!object(item) || !object(item.climb)) return fail();
+    if (!object(item) || !object(item.climb)) {
+      return fail();
+    }
     const climb = item.climb;
     if (
       climb.boardType !== 'spray' ||
@@ -201,8 +228,9 @@ export function resolveCppNativeBackgroundPlan(
       typeof climb.frames !== 'string' ||
       !/^(?:p\d+r\d+)+$/.test(climb.frames) ||
       climb.frames.length > 16384
-    )
+    ) {
       return fail();
+    }
     const query = new URLSearchParams({
       board_name: 'spray',
       layout_id: String(board.layoutId),
@@ -237,30 +265,34 @@ export function assertCppNativeJoinResponse(response: unknown, sessionId: string
     !object(response.data) ||
     Object.keys(response.data).join(',') !== 'joinSession' ||
     !object(response.data.joinSession)
-  )
+  ) {
     return fail();
+  }
   const joined = response.data.joinSession;
   if (
     Object.keys(joined).sort().join(',') !== 'clientId,id' ||
     joined.id !== sessionId ||
     typeof joined.clientId !== 'string' ||
     !/^[\w-]{1,128}$/.test(joined.clientId)
-  )
+  ) {
     return fail();
+  }
 }
 
 /** A recorded application failure, never an image, a fallback, or an inferred response. */
 export function assertCppUnsupportedRenderBody(bytes: Buffer, contentType: string, status: number): void {
-  if (status !== 400 || contentType !== 'application/json' || !bytes.length || bytes.length > 1024)
+  if (status !== 400 || contentType !== 'application/json' || !bytes.length || bytes.length > 1024) {
     throw new Error('CPP native render response is not the genuine supported negative contract');
+  }
   let body: unknown;
   try {
     body = JSON.parse(bytes.toString('utf8'));
   } catch {
     throw new Error('CPP native render response is not JSON');
   }
-  if (!object(body) || canonicalJson(body) !== canonicalJson({ error: 'Invalid board configuration' }))
+  if (!object(body) || canonicalJson(body) !== canonicalJson({ error: 'Invalid board configuration' })) {
     throw new Error('CPP native render response is not the expected application error');
+  }
 }
 
 export function assertCppNegativeStaticEntry(
@@ -270,7 +302,9 @@ export function assertCppNegativeStaticEntry(
   sources: readonly NativeBackgroundSource[],
   frozenNow: string,
 ): void {
-  if (!entry.response) return;
+  if (!entry.response) {
+    return;
+  }
   const request = entry.query ? `${entry.path}?${entry.query}` : entry.path;
   if (
     !plan ||
@@ -282,8 +316,9 @@ export function assertCppNegativeStaticEntry(
     !Number.isFinite(Date.parse(entry.response.recordedAt)) ||
     Date.parse(entry.response.recordedAt) > Date.parse(frozenNow) ||
     canonicalJson(entry.response.sources) !== canonicalJson(sources)
-  )
+  ) {
     return fail();
+  }
   assertCppUnsupportedRenderBody(bytes, entry.contentType, entry.response.status);
 }
 
@@ -293,22 +328,31 @@ export function assertCppNegativeFixtureFiles(manifestValue: unknown, read: (fil
     !object(manifestValue) ||
     !Array.isArray(manifestValue.static) ||
     !manifestValue.static.some((entry) => object(entry) && entry.response !== undefined)
-  )
+  ) {
     return;
+  }
   const validated = validateScreenshotFixtureManifest(manifestValue);
-  if (!validated.ok) return fail();
+  if (!validated.ok) {
+    return fail();
+  }
   const manifest = validated.manifest;
   const fixtures = manifest.graphql.map((entry) => JSON.parse(read(entry.file).toString('utf8')) as GraphqlFixtureFile);
   const plan = resolveCppNativeBackgroundPlan(manifest, fixtures);
-  if (!plan) return fail();
+  if (!plan) {
+    return fail();
+  }
   const sources = plan.sourceFiles.map((file) => ({ file, sha256: digest(read(file)) }));
   const requests = new Set<string>();
   for (const entry of manifest.static) {
     const request = `${entry.path}?${entry.query}`;
-    if (requests.has(request)) return fail();
+    if (requests.has(request)) {
+      return fail();
+    }
     requests.add(request);
     if (entry.response) {
-      if (manifest.static.filter((candidate) => candidate.file === entry.file).length !== 1) return fail();
+      if (manifest.static.filter((candidate) => candidate.file === entry.file).length !== 1) {
+        return fail();
+      }
       assertCppNegativeStaticEntry(entry, read(entry.file), plan, sources, manifest.frozenNow);
     }
   }
@@ -318,15 +362,20 @@ export function readCppBackgroundFile(directory: string, file: string): Buffer {
   if (
     !/^(graphql|static)\/[\w./-]+$/.test(file) ||
     file.split('/').some((part) => !part || part === '.' || part === '..')
-  )
+  ) {
     return fail();
+  }
   let path = directory;
   for (const part of file.split('/')) {
     path = join(path, part);
-    if (lstatSync(path).isSymbolicLink()) return fail();
+    if (lstatSync(path).isSymbolicLink()) {
+      return fail();
+    }
   }
   const stat = lstatSync(path);
-  if (!stat.isFile() || stat.size > (file.startsWith('static/') ? 1024 : 8 * 1024 * 1024)) return fail();
+  if (!stat.isFile() || stat.size > (file.startsWith('static/') ? 1024 : 8 * 1024 * 1024)) {
+    return fail();
+  }
   return readFileSync(path);
 }
 
@@ -336,7 +385,9 @@ export async function fetchCppUnsupportedRender(
   plan: CppNativeBackgroundPlan,
   fetcher: typeof fetch = fetch,
 ) {
-  if (!plan.requests.includes(request)) return fail();
+  if (!plan.requests.includes(request)) {
+    return fail();
+  }
   try {
     const startedAt = new Date().toISOString();
     const response = await fetcher(`${upstream}${request}`, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
@@ -359,17 +410,22 @@ export async function fetchCppUnsupportedRender(
     try {
       for (;;) {
         const next = await reader.read();
-        if (next.done) break;
+        if (next.done) {
+          break;
+        }
         size += next.value.length;
-        if (size > 1024) throw new Error('CPP native render response exceeds its byte limit');
+        if (size > 1024) {
+          throw new Error('CPP native render response exceeds its byte limit');
+        }
         chunks.push(next.value);
       }
     } finally {
       await reader.cancel();
     }
     const bytes = Buffer.concat(chunks);
-    if (response.headers.has('content-length') && Number(response.headers.get('content-length')) !== bytes.length)
+    if (response.headers.has('content-length') && Number(response.headers.get('content-length')) !== bytes.length) {
       return fail();
+    }
     assertCppUnsupportedRenderBody(bytes, contentType, response.status);
     return { bytes, contentType, startedAt, completedAt: new Date().toISOString(), sourceUrl: `${upstream}${request}` };
   } catch {
@@ -382,9 +438,15 @@ function hashes(directory: string, prefix = ''): Map<string, string> {
   for (const name of readdirSync(join(directory, prefix))) {
     const file = join(prefix, name),
       details = lstatSync(join(directory, file));
-    if (details.isDirectory()) for (const [nested, hash] of hashes(directory, file)) entries.set(nested, hash);
-    else if (details.isFile()) entries.set(file, digest(readFileSync(join(directory, file))));
-    else throw new Error('CPP native recording has an unsupported file');
+    if (details.isDirectory()) {
+      for (const [nested, hash] of hashes(directory, file)) {
+        entries.set(nested, hash);
+      }
+    } else if (details.isFile()) {
+      entries.set(file, digest(readFileSync(join(directory, file))));
+    } else {
+      throw new Error('CPP native recording has an unsupported file');
+    }
   }
   return entries;
 }
@@ -402,9 +464,13 @@ async function authenticateNativeOwner(
       signal: AbortSignal.timeout(30_000),
       redirect: 'error',
     });
-    if (!auth.ok) throw new Error('CPP native background authentication failed');
+    if (!auth.ok) {
+      throw new Error('CPP native background authentication failed');
+    }
     const body: unknown = await auth.json();
-    if (!object(body) || typeof body.jwt !== 'string') return fail();
+    if (!object(body) || typeof body.jwt !== 'string') {
+      return fail();
+    }
     const jwt = body.jwt;
     const profile = await fetch(`${origin}/graphql`, {
       method: 'POST',
@@ -421,8 +487,9 @@ async function authenticateNativeOwner(
       !object(profileBody.data) ||
       !object(profileBody.data.profile) ||
       profileBody.data.profile.id !== plan.accountUserId
-    )
+    ) {
       return fail();
+    }
     return jwt;
   } catch {
     throw new Error('CPP native background authentication failed');
@@ -441,32 +508,43 @@ async function recordMinimalJoin(
     const socket = new WebSocket(websocketUrl, 'graphql-transport-ws', { maxPayload: 1024 * 1024 });
     let settled = false;
     const finish = (error?: Error) => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       clearTimeout(timer);
       socket.terminate();
-      if (error) reject(error);
-      else resolve();
+      if (error) {
+        reject(error);
+      } else {
+        resolve();
+      }
     };
     const timer = setTimeout(() => finish(new Error('CPP native minimal join timed out')), 45_000);
     socket.on('error', () => finish(new Error('CPP native minimal join failed')));
     socket.on('close', () => {
-      if (!settled) finish(new Error('CPP native minimal join closed early'));
+      if (!settled) {
+        finish(new Error('CPP native minimal join closed early'));
+      }
     });
     socket.on('open', () => socket.send(JSON.stringify({ type: 'connection_init', payload: { authToken: jwt } })));
     socket.on('message', (raw) => {
       try {
         const contents = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
         const message: unknown = JSON.parse(contents.toString('utf8'));
-        if (!object(message)) return fail();
-        if (message.type === 'connection_ack')
+        if (!object(message)) {
+          return fail();
+        }
+        if (message.type === 'connection_ack') {
           socket.send(JSON.stringify({ id: 'native-join', type: 'subscribe', payload: plan.nativeJoin }));
-        else if (message.type === 'ping') socket.send(JSON.stringify({ type: 'pong' }));
-        else if (message.type === 'next' && message.id === 'native-join') {
+        } else if (message.type === 'ping') {
+          socket.send(JSON.stringify({ type: 'pong' }));
+        } else if (message.type === 'next' && message.id === 'native-join') {
           assertCppNativeJoinResponse(message.payload, plan.sessionId);
           finish();
-        } else if (message.type === 'error' || message.type === 'complete')
+        } else if (message.type === 'error' || message.type === 'complete') {
           finish(new Error('CPP native minimal join returned no valid response'));
+        }
       } catch {
         finish(new Error('CPP native minimal join response was rejected'));
       }
@@ -483,14 +561,17 @@ function recordedNativeJoin(
   const entries = manifest.graphql.filter(
     (entry) => entry.operationName === 'JoinSession' && entry.variablesHash === key.variablesHash,
   );
-  if (!entries.length) return undefined;
+  if (!entries.length) {
+    return undefined;
+  }
   const entry = entries[0];
   if (
     entries.length !== 1 ||
     entry.documentHash !== key.documentHash ||
     entry.file !== `graphql/JoinSession/${key.variablesHash.slice(0, 16)}.json`
-  )
+  ) {
     return fail();
+  }
   const fixture = JSON.parse(read(entry.file).toString('utf8')) as GraphqlFixtureFile;
   const actualKey = graphqlFixtureKey(fixture, digest);
   if (
@@ -504,8 +585,9 @@ function recordedNativeJoin(
     fixture.variablesHash !== key.variablesHash ||
     !Number.isFinite(Date.parse(fixture.recordedAt)) ||
     Date.parse(fixture.recordedAt) > Date.parse(manifest.frozenNow)
-  )
+  ) {
     return fail();
+  }
   assertCppNativeJoinResponse(fixture.response, plan.sessionId);
   return { entry, fixture };
 }
@@ -518,15 +600,23 @@ export async function withCppNativeBackgroundCoverage<T>(
 ): Promise<T> {
   const { createScreenshotBackend, readScreenshotFixtureManifest } = await import('./screenshot-backend');
   const original = readScreenshotFixtureManifest(input);
-  if (!original) return fail();
-  if (original.capture?.cpp?.target !== 'spray') return await prepare(input);
+  if (!original) {
+    return fail();
+  }
+  if (original.capture?.cpp?.target !== 'spray') {
+    return await prepare(input);
+  }
   const fixtures = original.graphql.map(
     (entry) => JSON.parse(readCppBackgroundFile(input, entry.file).toString('utf8')) as GraphqlFixtureFile,
   );
   const plan = resolveCppNativeBackgroundPlan(original, fixtures);
-  if (!plan) return await prepare(input);
+  if (!plan) {
+    return await prepare(input);
+  }
   const upstream = resolveBootstrapUpstream(options.upstream);
-  if (upstream !== original.upstream || options.email !== original.accountEmail || !options.password) return fail();
+  if (upstream !== original.upstream || options.email !== original.accountEmail || !options.password) {
+    return fail();
+  }
   const originalHashes = hashes(input);
   const sources = plan.sourceFiles.map((file) => ({ file, sha256: originalHashes.get(file)! }));
   assertCppNegativeFixtureFiles(original, (file) => readCppBackgroundFile(input, file));
@@ -557,7 +647,9 @@ export async function withCppNativeBackgroundCoverage<T>(
         pseudonymise: true,
         nativeJoinRecording: plan.nativeJoin,
         log: (line) => {
-          if (/UPSTREAM-ERROR|REDACTED|MISS /.test(line)) rejected = true;
+          if (/UPSTREAM-ERROR|REDACTED|MISS /.test(line)) {
+            rejected = true;
+          }
           options.log?.(line);
         },
       });
@@ -566,23 +658,30 @@ export async function withCppNativeBackgroundCoverage<T>(
       const stats = recorder.stats();
       await recorder.close();
       recorder = undefined;
-      if (rejected || stats.misses || stats.redacted)
+      if (rejected || stats.misses || stats.redacted) {
         throw new Error('CPP native recorder rejected an upstream response');
+      }
       const recorded = readScreenshotFixtureManifest(recording);
-      if (!recorded) return fail();
+      if (!recorded) {
+        return fail();
+      }
       completed = recorded;
     } else {
       await authenticateNativeOwner(upstream, options, plan);
     }
     const key = graphqlFixtureKey(plan.nativeJoin, digest);
     const native = recordedNativeJoin(completed, (file) => readCppBackgroundFile(recording, file), plan);
-    if (!native) throw new Error('CPP native minimal join was not genuinely recorded');
+    if (!native) {
+      throw new Error('CPP native minimal join was not genuinely recorded');
+    }
     const { entry: nativeEntry, fixture: nativeFixture } = native;
     const instants: string[] = [];
     for (const request of plan.requests) {
       const existing = completed.static.find((entry) => `${entry.path}?${entry.query}` === request);
       if (existing) {
-        if (!existing.response) return fail();
+        if (!existing.response) {
+          return fail();
+        }
         assertCppNegativeStaticEntry(
           existing,
           readFileSync(join(recording, existing.file)),
@@ -613,22 +712,29 @@ export async function withCppNativeBackgroundCoverage<T>(
       );
     }
     completed.frozenNow = finalizeRecordingFrozenNow(completed.frozenNow, instants);
-    for (const instant of instants)
-      if (Date.parse(instant) > Date.parse(completed.recordedAt)) completed.recordedAt = instant;
+    for (const instant of instants) {
+      if (Date.parse(instant) > Date.parse(completed.recordedAt)) {
+        completed.recordedAt = instant;
+      }
+    }
     writeFileSync(join(recording, 'manifest.json'), JSON.stringify(completed, null, 2) + '\n');
-    for (const [file, hash] of originalHashes)
+    for (const [file, hash] of originalHashes) {
       if (
         digest(readFileSync(join(input, file))) !== hash ||
         (file !== 'manifest.json' && digest(readFileSync(join(recording, file))) !== hash)
-      )
+      ) {
         throw new Error('CPP native preparation changed an original file');
-    if (hashes(input).size !== originalHashes.size)
+      }
+    }
+    if (hashes(input).size !== originalHashes.size) {
       throw new Error('CPP native preparation changed original inventory');
+    }
     const incoming = completed.graphql.filter(
       (entry) => !original.graphql.some((previous) => canonicalJson(previous) === canonicalJson(entry)),
     );
-    if (incoming.some((entry) => entry.file !== nativeEntry.file && entry.operationName !== 'CppBootstrapProfile'))
+    if (incoming.some((entry) => entry.file !== nativeEntry.file && entry.operationName !== 'CppBootstrapProfile')) {
       return fail();
+    }
     for (const entry of incoming.filter((entry) => entry.operationName === 'CppBootstrapProfile')) {
       const fixture = JSON.parse(readCppBackgroundFile(recording, entry.file).toString('utf8')) as GraphqlFixtureFile;
       const expected = graphqlFixtureKey(
@@ -644,8 +750,9 @@ export async function withCppNativeBackgroundCoverage<T>(
         actual.documentHash !== expected.documentHash ||
         actual.variablesHash !== expected.variablesHash ||
         responseField(fixture, 'profile').id !== plan.accountUserId
-      )
+      ) {
         return fail();
+      }
     }
     const stableMetadata = (manifest: ScreenshotFixtureManifest) => {
       const {
@@ -665,8 +772,9 @@ export async function withCppNativeBackgroundCoverage<T>(
       original.static.some(
         (entry) => !completed.static.some((candidate) => canonicalJson(entry) === canonicalJson(candidate)),
       )
-    )
+    ) {
       return fail();
+    }
     const completedFixtures = completed.graphql.map(
       (entry) => JSON.parse(readFileSync(join(recording, entry.file), 'utf8')) as GraphqlFixtureFile,
     );

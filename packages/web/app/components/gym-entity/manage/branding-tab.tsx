@@ -82,7 +82,9 @@ export default function BrandingTab({ gym, onGymChange, onDirtyChange }: GymMana
   // without a hook to intercept; the inline "Unsaved changes" hint plus this
   // covers the destructive paths.
   useEffect(() => {
-    if (!colorsDirty) return;
+    if (!colorsDirty) {
+      return;
+    }
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       // Chromium < 119 ignores preventDefault() and needs returnValue set.
@@ -97,7 +99,9 @@ export default function BrandingTab({ gym, onGymChange, onDirtyChange }: GymMana
   // accent. Cheap enough to recompute per render — no memo.
   const lowContrastLabels = colorFields
     .filter((field) => {
-      if (!isValidHexColor(field.value)) return false;
+      if (!isValidHexColor(field.value)) {
+        return false;
+      }
       const ratio = contrastRatio(field.value, KIOSK_DARK_SURFACE);
       return ratio !== null && ratio < KIOSK_MIN_ACCENT_CONTRAST;
     })

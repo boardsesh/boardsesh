@@ -9,7 +9,9 @@ const LABEL = 'Northside board preview';
 
 function previewImage(): HTMLImageElement {
   const image = screen.getByRole('img', { name: LABEL }).querySelector('img');
-  if (!image) throw new Error('Expected a backend-rendered board image');
+  if (!image) {
+    throw new Error('Expected a backend-rendered board image');
+  }
   return image;
 }
 

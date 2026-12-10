@@ -96,7 +96,9 @@ describe('geometry-free board presentation metadata', () => {
         const full = getBoardDetailsForPlaylist(board, layout);
         const thin = getBoardImageDetailsForPlaylist(board, layout);
         expect(thin).toEqual(full ? toBoardImageDetails(full) : null);
-        if (full) expect(full.holdsData.length).toBeGreaterThan(0);
+        if (full) {
+          expect(full.holdsData.length).toBeGreaterThan(0);
+        }
       }
     }
   });

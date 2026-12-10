@@ -23,7 +23,9 @@ export const SSR_INITIAL_PAGE_SIZE = 10;
  * aggregated size at MAX_PAGE_SIZE to prevent excessive database queries.
  */
 export function resolveSsrInitialPageSize(requestedPage: number, requestedPageSize: number): number {
-  if (requestedPage === 0) return SSR_INITIAL_PAGE_SIZE;
+  if (requestedPage === 0) {
+    return SSR_INITIAL_PAGE_SIZE;
+  }
   return Math.min((requestedPage + 1) * requestedPageSize, MAX_PAGE_SIZE);
 }
 

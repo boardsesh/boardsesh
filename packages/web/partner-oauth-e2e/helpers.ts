@@ -50,7 +50,9 @@ export async function firstPartyToken(page: Page): Promise<string> {
     return (await response.json()) as { token: string | null; authenticated: boolean };
   });
   expect(body.authenticated).toBe(true);
-  if (!body.token) throw new Error('www returned no token for a signed-in session.');
+  if (!body.token) {
+    throw new Error('www returned no token for a signed-in session.');
+  }
   return body.token;
 }
 
@@ -81,7 +83,9 @@ export async function visitWithSignInReady(page: Page, url: string): Promise<voi
   const observeMount = (request: Request) => {
     // SocialLoginButtons is a child of both sign-in forms. Its effect runs
     // after hydration attaches their submit handlers; no fixed delay is needed.
-    if (request.url() === `${WWW_ORIGIN}/api/auth/providers-config`) formMounted = true;
+    if (request.url() === `${WWW_ORIGIN}/api/auth/providers-config`) {
+      formMounted = true;
+    }
   };
   page.on('request', observeMount);
   try {

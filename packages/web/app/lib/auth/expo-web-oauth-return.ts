@@ -54,16 +54,22 @@ function returnCookieName(state: string): string {
 
 function encodeDescriptor(descriptor: ReturnDescriptor): string {
   const secret = signingSecret();
-  if (!secret) throw new Error('NEXTAUTH_SECRET is required to bind Expo web OAuth returns');
+  if (!secret) {
+    throw new Error('NEXTAUTH_SECRET is required to bind Expo web OAuth returns');
+  }
   const payload = Buffer.from(JSON.stringify(descriptor)).toString('base64url');
   return `${payload}.${signature(payload, secret).toString('base64url')}`;
 }
 
 function decodeDescriptor(encoded: string): ReturnDescriptor | null {
   const secret = signingSecret();
-  if (!secret) return null;
+  if (!secret) {
+    return null;
+  }
   const separatorIndex = encoded.lastIndexOf('.');
-  if (separatorIndex <= 0) return null;
+  if (separatorIndex <= 0) {
+    return null;
+  }
   const payload = encoded.slice(0, separatorIndex);
   const suppliedSignature = Buffer.from(encoded.slice(separatorIndex + 1), 'base64url');
   const expectedSignature = signature(payload, secret);
@@ -73,7 +79,9 @@ function decodeDescriptor(encoded: string): ReturnDescriptor | null {
 
   try {
     const candidate = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as unknown;
-    if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) return null;
+    if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
+      return null;
+    }
     const descriptor = candidate as Record<string, unknown>;
     if (
       (descriptor.provider !== 'apple' && descriptor.provider !== 'google') ||
@@ -84,7 +92,9 @@ function decodeDescriptor(encoded: string): ReturnDescriptor | null {
       return null;
     }
     const age = Date.now() - descriptor.createdAt;
-    if (age < 0 || age > RETURN_MAX_AGE_MS) return null;
+    if (age < 0 || age > RETURN_MAX_AGE_MS) {
+      return null;
+    }
     return descriptor as ReturnDescriptor;
   } catch {
     return null;
@@ -96,7 +106,9 @@ export function validatedExpoReturnUrl(
   provider: ExpoWebOAuthProvider,
   authOrigin: string,
 ): string | null {
-  if (typeof candidate !== 'string') return null;
+  if (typeof candidate !== 'string') {
+    return null;
+  }
   let returnUrl: URL;
   try {
     returnUrl = new URL(candidate);
@@ -105,22 +117,36 @@ export function validatedExpoReturnUrl(
   }
 
   const isSameOriginExport = returnUrl.origin === authOrigin;
-  if (!isSameOriginExport && !isAllowedAppOrigin(returnUrl.origin)) return null;
+  if (!isSameOriginExport && !isAllowedAppOrigin(returnUrl.origin)) {
+    return null;
+  }
   if (
     (isSameOriginExport && !/^\/app\/auth\/(?:login|register)$/.test(returnUrl.pathname)) ||
     (!isSameOriginExport && !/^\/auth\/(?:login|register)$/.test(returnUrl.pathname))
   ) {
     return null;
   }
-  if (returnUrl.username || returnUrl.password || returnUrl.hash) return null;
-  if (returnUrl.searchParams.get(RETURN_PROVIDER_PARAM) !== provider) return null;
+  if (returnUrl.username || returnUrl.password || returnUrl.hash) {
+    return null;
+  }
+  if (returnUrl.searchParams.get(RETURN_PROVIDER_PARAM) !== provider) {
+    return null;
+  }
   const attemptId = returnUrl.searchParams.get(RETURN_ATTEMPT_PARAM);
-  if (!attemptId || !ATTEMPT_ID_PATTERN.test(attemptId)) return null;
-  if (returnUrl.searchParams.has(RETURN_ERROR_PARAM)) return null;
-  if (returnUrl.href.length > MAX_RETURN_URL_LENGTH) return null;
+  if (!attemptId || !ATTEMPT_ID_PATTERN.test(attemptId)) {
+    return null;
+  }
+  if (returnUrl.searchParams.has(RETURN_ERROR_PARAM)) {
+    return null;
+  }
+  if (returnUrl.href.length > MAX_RETURN_URL_LENGTH) {
+    return null;
+  }
   const allowedParams = new Set([RETURN_PROVIDER_PARAM, RETURN_ATTEMPT_PARAM, RETURN_NEXT_PARAM]);
   for (const key of returnUrl.searchParams.keys()) {
-    if (!allowedParams.has(key)) return null;
+    if (!allowedParams.has(key)) {
+      return null;
+    }
   }
   return returnUrl.toString();
 }
@@ -159,15 +185,21 @@ export function readExpoReturnForState(
   provider: ExpoWebOAuthProvider,
 ): ReturnDescriptor | null {
   const encoded = request.cookies.get(returnCookieName(state))?.value;
-  if (!encoded) return null;
+  if (!encoded) {
+    return null;
+  }
   const descriptor = decodeDescriptor(encoded);
-  if (!descriptor || descriptor.provider !== provider) return null;
+  if (!descriptor || descriptor.provider !== provider) {
+    return null;
+  }
   return validatedExpoReturnUrl(descriptor.returnUrl, provider, request.nextUrl.origin) ? descriptor : null;
 }
 
 function responseErrorCode(response: Response): string | null {
   const location = response.headers.get('Location');
-  if (!location) return response.status >= 300 && response.status < 400 ? null : 'OAuthCallback';
+  if (!location) {
+    return response.status >= 300 && response.status < 400 ? null : 'OAuthCallback';
+  }
   try {
     const candidate = new URL(location, 'https://auth.invalid');
     const error = candidate.searchParams.get('error');
@@ -185,7 +217,9 @@ export function redirectExpoOAuthResponse(
 ): Response {
   const destination = new URL(returnUrl);
   const errorCode = responseErrorCode(response);
-  if (errorCode) destination.searchParams.set(RETURN_ERROR_PARAM, errorCode);
+  if (errorCode) {
+    destination.searchParams.set(RETURN_ERROR_PARAM, errorCode);
+  }
   const headers = new Headers(response.headers);
   headers.set('Location', destination.toString());
   if (state) {

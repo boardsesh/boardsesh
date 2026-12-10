@@ -47,7 +47,9 @@ const signedInAs = (userId: string, authSessionId: string) => ({ user: { id: use
 const sendToRoute: typeof fetch = async (input, init) => {
   const target = input instanceof Request ? input.url : input instanceof URL ? input.href : input;
   const request = new NextRequest(new URL(target, PAGE_ORIGIN), init as ConstructorParameters<typeof NextRequest>[1]);
-  if (request.method === 'POST') return POST(request);
+  if (request.method === 'POST') {
+    return POST(request);
+  }
   return request.method === 'DELETE' ? DELETE(request) : GET(request);
 };
 

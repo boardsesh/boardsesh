@@ -36,7 +36,9 @@ const directory = () => {
   return pathname;
 };
 afterEach(() => {
-  for (const pathname of directories.splice(0)) rmSync(pathname, { recursive: true, force: true });
+  for (const pathname of directories.splice(0)) {
+    rmSync(pathname, { recursive: true, force: true });
+  }
 });
 
 async function capture(width = 1206, height = 2622): Promise<Buffer> {
@@ -77,8 +79,12 @@ describe('multiboard App Store campaign', () => {
     let top = height;
     let bottom = 0;
     for (let offset = 0; offset < pixels.length; offset += 3) {
-      if (pixels[offset] === 0 && pixels[offset + 1] === 255 && pixels[offset + 2] === 0) controlPixels++;
-      if (pixels[offset] === 255 && pixels[offset + 1] === 0 && pixels[offset + 2] === 0) wallpaperPixels++;
+      if (pixels[offset] === 0 && pixels[offset + 1] === 255 && pixels[offset + 2] === 0) {
+        controlPixels++;
+      }
+      if (pixels[offset] === 255 && pixels[offset + 1] === 0 && pixels[offset + 2] === 0) {
+        wallpaperPixels++;
+      }
       if (pixels[offset] === 0 && pixels[offset + 1] === 0 && pixels[offset + 2] === 0) {
         const column = (offset / 3) % width;
         const row = Math.floor(offset / 3 / width);
@@ -135,11 +141,14 @@ describe('multiboard App Store campaign', () => {
           pixels[offset + channel] === 255 &&
           pixels[offset + ((channel + 1) % 3)] === 0 &&
           pixels[offset + ((channel + 2) % 3)] === 0
-        )
+        ) {
           footerPixels[channel]++;
+        }
       }
     }
-    for (const count of footerPixels) expect(count).toBeGreaterThan(1000);
+    for (const count of footerPixels) {
+      expect(count).toBeGreaterThan(1000);
+    }
   });
 
   it('loads Instrument Serif rather than substituting the sans-serif italic face', async () => {
@@ -187,7 +196,7 @@ describe('multiboard App Store campaign', () => {
     expect(recipes[2].sources).toContain('12-decoy-board-view.png');
     expect(recipes[3].sources).toEqual(['15-crew-queue.png']);
     expect(recipes[7]).toMatchObject({ sources: [], liveActivity: { boardFamily: 'kilter' } });
-    for (const missing of ['14-spray-board-view.png', '12-decoy-board-view.png', '16-wall-status.png'])
+    for (const missing of ['14-spray-board-view.png', '12-decoy-board-view.png', '16-wall-status.png']) {
       expect(() =>
         resolveScreenshotRecipes(
           'ios',
@@ -195,6 +204,7 @@ describe('multiboard App Store campaign', () => {
           IOS_CAMPAIGN_CAPTURE_NAMES.filter((name) => name !== missing),
         ),
       ).toThrow('Incomplete or unknown');
+    }
     expect(() =>
       resolveScreenshotRecipes('ios', 'iphone-16-pro', [...IOS_CAMPAIGN_CAPTURE_NAMES, 'unknown.png']),
     ).toThrow();
@@ -237,8 +247,9 @@ describe('multiboard App Store campaign', () => {
     const raw = await capture();
     const names = ['00-board-view.png', '14-spray-board-view.png', '10-moonboard-board-view.png'];
     const fanOnly = DEFAULT_HEADER_SOURCES.filter((name) => !names.includes(name));
-    for (const name of [...names, ...fanOnly].filter((name) => name !== '14-spray-board-view.png'))
+    for (const name of [...names, ...fanOnly].filter((name) => name !== '14-spray-board-view.png')) {
       writeFileSync(join(input, name), raw);
+    }
     await expect(renderStoreCreatives({ input, output, locale: 'en-US', device: 'iphone-16-pro' })).rejects.toThrow(
       '14-spray-board-view.png',
     );
@@ -259,8 +270,9 @@ describe('multiboard App Store campaign', () => {
     expect(manifest.header.sourceOrder).toEqual([...DEFAULT_HEADER_SOURCES]);
     expect(manifest.header.slots).toHaveLength(7);
     expect(manifest.sources[names[0]].sha256).toBe(sha256Screenshot(raw));
-    for (const asset of manifest.assets)
+    for (const asset of manifest.assets) {
       expect(asset.sha256).toBe(sha256Screenshot(readFileSync(join(localizedOutput, asset.file))));
+    }
     await expect(
       renderStoreCreatives({
         input,
@@ -280,7 +292,9 @@ describe('multiboard App Store campaign', () => {
       const input = directory();
       const output = directory();
       const raw = await capture();
-      for (const name of ['hero-1.png', 'hero-2.png', 'hero-3.png']) writeFileSync(join(input, name), raw);
+      for (const name of ['hero-1.png', 'hero-2.png', 'hero-3.png']) {
+        writeFileSync(join(input, name), raw);
+      }
       const saved = await renderStoreCreatives({ input, output, locale, variant, device: 'iphone-16-pro' });
       expect(saved).toEqual(['header.png', 'search-results.png'].map((name) => join(output, variant, locale, name)));
       const manifest = JSON.parse(readFileSync(join(output, variant, locale, 'creative-assets.json'), 'utf8')) as {
@@ -306,8 +320,12 @@ describe('multiboard App Store campaign', () => {
         expect(manifest.photo).toMatchObject({ file: readCppPage('spray').primaryBoard.photo, dimOpacity: 0.3 });
         expect(manifest.photo?.consent).toContain('consent record');
         expect(manifest.photo?.sha256).toBe(sha256Screenshot(readFileSync(readCppPage('spray').primaryBoard.photo!)));
-      } else expect(manifest.photo).toBeUndefined();
-      for (const savedFile of saved) expect(await sharp(savedFile).metadata()).toMatchObject({ hasAlpha: false });
+      } else {
+        expect(manifest.photo).toBeUndefined();
+      }
+      for (const savedFile of saved) {
+        expect(await sharp(savedFile).metadata()).toMatchObject({ hasAlpha: false });
+      }
       await expect(
         renderStoreCreatives({
           input,
@@ -390,15 +408,18 @@ describe('multiboard App Store campaign', () => {
     const input = directory();
     const output = directory();
     const raw = await capture(800, 1738);
-    for (const name of ['00-board-view.png', '14-spray-board-view.png', '10-moonboard-board-view.png'])
+    for (const name of ['00-board-view.png', '14-spray-board-view.png', '10-moonboard-board-view.png']) {
       writeFileSync(join(input, name), raw);
+    }
     await expect(renderStoreCreatives({ input, output, locale: 'en-US', device: 'iphone-16-pro' })).rejects.toThrow();
     const blank = await sharp({
       create: { width: 1206, height: 2622, channels: 3, background: '#000000' },
     })
       .png()
       .toBuffer();
-    for (const name of DEFAULT_HEADER_SOURCES) writeFileSync(join(input, name), blank);
+    for (const name of DEFAULT_HEADER_SOURCES) {
+      writeFileSync(join(input, name), blank);
+    }
     await expect(renderStoreCreatives({ input, output, locale: 'en-US', device: 'iphone-16-pro' })).rejects.toThrow(
       'likely blank',
     );
@@ -444,10 +465,14 @@ describe('multiboard App Store campaign', () => {
       ];
       for (let offset = 0; offset < pixels.length; offset += 3) {
         for (const [index, color] of colors.entries()) {
-          if (color.every((channel, channelIndex) => pixels[offset + channelIndex] === channel)) counts[index]++;
+          if (color.every((channel, channelIndex) => pixels[offset + channelIndex] === channel)) {
+            counts[index]++;
+          }
         }
       }
-      for (const count of counts) expect(count).toBeGreaterThan(1000);
+      for (const count of counts) {
+        expect(count).toBeGreaterThan(1000);
+      }
       await expect(
         frameShowcaseComposition(sources.slice(0, 2), readCaptionCatalog('en-US').storeBoards, 'store-boards', {
           placement,
@@ -469,8 +494,9 @@ describe('multiboard App Store campaign', () => {
       'es',
     ];
     expect(parseCreativeArguments(args)).toMatchObject({ locale: 'es', device: 'iphone-16-pro' });
-    for (const variant of STORE_CREATIVE_VARIANTS)
+    for (const variant of STORE_CREATIVE_VARIANTS) {
       expect(parseCreativeArguments([...args, '--variant', variant])).toMatchObject({ variant });
+    }
     expect(() => parseCreativeArguments([...args, '--variant', 'woods'])).toThrow('Usage');
     expect(() => parseCreativeArguments(args.slice(0, -2))).toThrow('Usage');
     expect(() => parseCreativeArguments([...args, '--locale', 'en-US'])).toThrow('Invalid');

@@ -9,6 +9,8 @@ import type { Angle } from '@boardsesh/board-config';
 // (e.g. a board picker before a board is chosen) don't need a throwaway fallback.
 export function useBoardAngleOptions(boardName: BoardName | undefined): Angle[] {
   const wideAnglesEnabled = useFeatureFlag(MOONBOARD_WIDE_ANGLES_FLAG) === true;
-  if (!boardName) return [];
+  if (!boardName) {
+    return [];
+  }
   return getBoardAngleOptions(boardName, wideAnglesEnabled);
 }

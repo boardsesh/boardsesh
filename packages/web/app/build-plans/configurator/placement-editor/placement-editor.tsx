@@ -90,7 +90,9 @@ function panelLabel(panel: CncLayoutPanel, kickerLabel: string): string {
  * not asked for a width of zero.
  */
 function readNumberField(raw: string): number | null {
-  if (raw.trim().length === 0) return null;
+  if (raw.trim().length === 0) {
+    return null;
+  }
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -188,7 +190,9 @@ export default function PlacementEditor({
   const emittedRef = useRef('');
   useEffect(() => {
     const key = JSON.stringify(state.placement);
-    if (key === emittedRef.current) return;
+    if (key === emittedRef.current) {
+      return;
+    }
     emittedRef.current = key;
     onChange(state.placement);
   }, [state.placement, onChange]);
@@ -301,7 +305,9 @@ export default function PlacementEditor({
           value={String(Math.round(state.placement.widthMm))}
           onChange={(event) => {
             const value = readNumberField(event.target.value);
-            if (value !== null) dispatch({ type: 'setWidth', widthMm: value });
+            if (value !== null) {
+              dispatch({ type: 'setWidth', widthMm: value });
+            }
           }}
           slotProps={{ htmlInput: { min: rules.minWidthMm, max: rules.maxWidthMm, step: 10 } }}
         />
@@ -314,7 +320,9 @@ export default function PlacementEditor({
           value={String(Math.round(state.placement.rotationDeg))}
           onChange={(event) => {
             const value = readNumberField(event.target.value);
-            if (value !== null) dispatch({ type: 'setRotation', rotationDeg: value });
+            if (value !== null) {
+              dispatch({ type: 'setRotation', rotationDeg: value });
+            }
           }}
           slotProps={{ htmlInput: { min: -180, max: 180, step: 5 } }}
         />

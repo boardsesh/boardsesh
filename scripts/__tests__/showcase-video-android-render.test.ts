@@ -126,7 +126,9 @@ describe('the Android target registry', () => {
     }
     // Apple creatives remain in the iOS registry.
     expect(SHOWCASE_TARGET_NAMES).toEqual(['homepage', 'social', 'reel', 'app-store', 'play-promo', 'store-search']);
-    for (const name of SHOWCASE_TARGET_NAMES) expect(SHOWCASE_TARGETS[name].platform, name).toBeUndefined();
+    for (const name of SHOWCASE_TARGET_NAMES) {
+      expect(SHOWCASE_TARGETS[name].platform, name).toBeUndefined();
+    }
   });
 
   it('cuts the same scenes, stage, length, donation line and audio as the iOS target it follows', () => {
@@ -342,7 +344,9 @@ describe('Android copy', () => {
 
   it('shares every other scene with iOS', () => {
     for (const key of Object.keys(ios) as (keyof ShowcaseCopy)[]) {
-      if (key === 'lock-screen') continue;
+      if (key === 'lock-screen') {
+        continue;
+      }
       expect(android[key], key).toEqual(ios[key]);
     }
   });
@@ -376,7 +380,9 @@ describe('Android cuts', () => {
         const edit = SHOWCASE_TAKE_EDITS_BY_PLATFORM.android[takeId];
         const marks = ANDROID_MARKS[takeId];
         const frames = ANDROID_FRAMES[takeId];
-        if (!edit || !marks || !frames) continue;
+        if (!edit || !marks || !frames) {
+          continue;
+        }
         resolved[takeId] = resolveTakeEdit(takeId, edit, marks, scene.endFrame - scene.startFrame, frames);
       }
     }
@@ -432,7 +438,9 @@ describe('Android cuts', () => {
     const timeline = resolveTimeline(new Set(SHOWCASE_TAKE_IDS), reel.scenes);
     let checked = 0;
     for (const scene of timeline.scenes) {
-      if (scene.callouts.length === 0) continue;
+      if (scene.callouts.length === 0) {
+        continue;
+      }
       const file = placeholderAnchorsFile(scene.takes[0], SHOWCASE_PLACEHOLDER_TAKES[scene.takes[0]]!);
       expect(file.screen).toEqual(PLACEHOLDER_SCREEN);
       const callouts = layoutSceneCallouts(

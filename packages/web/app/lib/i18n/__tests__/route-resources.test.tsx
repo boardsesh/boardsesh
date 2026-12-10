@@ -63,8 +63,12 @@ function ClimbTranslations() {
 }
 
 function collectResources(node: React.ReactNode): unknown[] {
-  if (Array.isArray(node)) return node.flatMap(collectResources);
-  if (!React.isValidElement(node)) return [];
+  if (Array.isArray(node)) {
+    return node.flatMap(collectResources);
+  }
+  if (!React.isValidElement(node)) {
+    return [];
+  }
   const element = node as React.ReactElement<{
     children?: React.ReactNode;
     resources?: Record<string, Record<string, unknown>>;

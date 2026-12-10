@@ -38,7 +38,9 @@ function findTranslation(
   target: EventTarget | null,
   match: ReturnType<typeof createTranslationMatcher>,
 ): HoveredTranslation | null {
-  if (!(target instanceof Element) || target.closest(excludedSelector)) return null;
+  if (!(target instanceof Element) || target.closest(excludedSelector)) {
+    return null;
+  }
   let element: Element | null = target;
   for (
     let depth = 0;
@@ -47,9 +49,13 @@ function findTranslation(
   ) {
     // Restrict work to small pieces of visible copy, including nested <Trans> tags.
     const text = element.textContent ?? '';
-    if (text.length > 2000) break;
+    if (text.length > 2000) {
+      break;
+    }
     const entries = match(text);
-    if (entries.length) return { entries, rectangle: element.getBoundingClientRect() };
+    if (entries.length) {
+      return { entries, rectangle: element.getBoundingClientRect() };
+    }
   }
   return null;
 }
@@ -87,32 +93,44 @@ export default function DevTranslationEditor({
   }, [entries, candidates, search]);
 
   useEffect(() => {
-    if (!enabled || !local) return;
+    if (!enabled || !local) {
+      return;
+    }
     const controller = new AbortController();
     setLoaded(false);
     setLoadError(false);
     void fetch(`/api/internal/dev-translations?locale=${locale}`, { cache: 'no-store', signal: controller.signal })
       .then(async (response) => {
-        if (!response.ok) throw new Error('Catalog request failed');
+        if (!response.ok) {
+          throw new Error('Catalog request failed');
+        }
         const result = (await response.json()) as { entries: TranslationEntry[] };
         setEntries(result.entries);
         setLoaded(true);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setLoadError(true);
+        if (!controller.signal.aborted) {
+          setLoadError(true);
+        }
       });
     return () => controller.abort();
   }, [enabled, locale, local]);
 
   useEffect(() => {
-    if (!enabled || !loaded || open) return;
+    if (!enabled || !loaded || open) {
+      return;
+    }
     const inspect = (event: PointerEvent) => {
       const found = findTranslation(event.target, match);
-      if (found) setHovered(found);
+      if (found) {
+        setHovered(found);
+      }
     };
     const select = (event: MouseEvent) => {
       const found = findTranslation(event.target, match);
-      if (!found) return;
+      if (!found) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       setCandidates(found.entries);
@@ -145,7 +163,9 @@ export default function DevTranslationEditor({
   }, [enabled, loaded, open, match]);
 
   // This component only mounts in development on explicitly allowed hosts.
-  if (!local) return null;
+  if (!local) {
+    return null;
+  }
   const valid = selected ? preservesTranslationFormat(selected.text, draft) : false;
   const close = () => {
     if (!saving) {
@@ -168,7 +188,9 @@ export default function DevTranslationEditor({
     setHovered(null);
   };
   const save = async () => {
-    if (!selected || !valid || saving) return;
+    if (!selected || !valid || saving) {
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
@@ -261,8 +283,11 @@ export default function DevTranslationEditor({
               setCandidates(hovered.entries);
               setSearch('');
               setSaveError(null);
-              if (hovered.entries.length === 1) choose(hovered.entries[0]);
-              else setSelected(null);
+              if (hovered.entries.length === 1) {
+                choose(hovered.entries[0]);
+              } else {
+                setSelected(null);
+              }
               setOpen(true);
               setHovered(null);
             }}

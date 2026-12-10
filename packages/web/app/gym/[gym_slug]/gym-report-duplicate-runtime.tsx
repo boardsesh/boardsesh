@@ -35,13 +35,17 @@ export default function GymReportDuplicateCta({
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!initialOpen) return;
+    if (!initialOpen) {
+      return;
+    }
     container.current?.querySelector('button')?.focus();
     setOpen(true);
     trackGymFunnelEvent(gymPageCtaClicked({ cta: 'report-duplicate', gymUuid }));
   }, [initialOpen, gymUuid]);
 
-  if (status !== 'authenticated') return null;
+  if (status !== 'authenticated') {
+    return null;
+  }
 
   return (
     <Box ref={container} sx={{ mb: 3 }}>

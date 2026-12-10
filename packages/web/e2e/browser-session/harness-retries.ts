@@ -33,7 +33,9 @@ export function harnessRetries(): readonly HarnessRetryKind[] {
 
 /** For teardown: an error when the run needed more retries than it may have. */
 export function harnessRetryBudgetError(): Error | undefined {
-  if (recorded.length <= MAX_HARNESS_RETRIES) return undefined;
+  if (recorded.length <= MAX_HARNESS_RETRIES) {
+    return undefined;
+  }
   return new Error(
     `The run needed ${recorded.length} harness retries (${recorded.join(', ')}); at most ${MAX_HARNESS_RETRIES} are allowed.`,
   );
@@ -46,7 +48,9 @@ const lostContexts = new WeakSet<object>();
  * context sees the loss at once, and it counts against the budget once.
  */
 export function firstLossOfContext(context: object): boolean {
-  if (lostContexts.has(context)) return false;
+  if (lostContexts.has(context)) {
+    return false;
+  }
   lostContexts.add(context);
   return true;
 }

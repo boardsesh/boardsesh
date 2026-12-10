@@ -61,7 +61,9 @@ const VIEW_BY_NAME: Record<string, string> = {
 export function storyForCaptureName(name: string): string {
   const key = name.replace(/\.png$/, '').replace(/^\d+-/, '');
   const story = VIEW_BY_NAME[key];
-  if (!story) throw new Error(`No view story registered for capture ${name}`);
+  if (!story) {
+    throw new Error(`No view story registered for capture ${name}`);
+  }
   return story;
 }
 
@@ -72,9 +74,12 @@ export function readVisualStoryCaptures(flowFile: string): VisualStoryCapture[] 
     name: match[1],
     storyId: storyForCaptureName(match[1]),
   }));
-  if (!captures.length) throw new Error(`Visual flow has no captures: ${flowFile}`);
-  if (new Set(captures.map(({ name }) => name)).size !== captures.length)
+  if (!captures.length) {
+    throw new Error(`Visual flow has no captures: ${flowFile}`);
+  }
+  if (new Set(captures.map(({ name }) => name)).size !== captures.length) {
     throw new Error(`Duplicate capture filename in ${flowFile}`);
+  }
   return captures;
 }
 
@@ -82,20 +87,24 @@ export function cppStoryCaptures(page: CppPage, device: 'phone' | 'ipad'): Visua
   const target = (Object.keys(CPP_STORY_TARGETS) as CppStoryTarget[]).find(
     (candidate) => CPP_STORY_TARGETS[candidate].boardId === page.primaryBoard.id,
   );
-  if (!target) throw new Error(`No CPP scene fixtures for ${page.primaryBoard.id}`);
+  if (!target) {
+    throw new Error(`No CPP scene fixtures for ${page.primaryBoard.id}`);
+  }
   const names = [...new Set(page.recipes[device].flatMap((recipe) => recipe.sources))];
   return names.map((filename) => {
     const name = filename.replace(/\.png$/, '');
-    if (name === '08-island')
+    if (name === '08-island') {
       return { name, storyId: 'native-live-activity', nativeActivityBoard: page.primaryBoard.id };
+    }
     const board = /^(hero|other)-([123])$/.exec(name);
     if (board) {
       const variants = board[1] === 'hero' ? page.heroBoards : page.otherBoards;
       return { name, storyId: `player--${variants[Number(board[2]) - 1].id}` };
     }
     const scene = name.replace(/^\d+-/, '');
-    if (!(CPP_STORY_SCENES[target] as readonly string[]).includes(scene))
+    if (!(CPP_STORY_SCENES[target] as readonly string[]).includes(scene)) {
       throw new Error(`No ${target} CPP story for ${name}`);
+    }
     return { name, storyId: `cpp-scenes--${target}-${scene}` };
   });
 }

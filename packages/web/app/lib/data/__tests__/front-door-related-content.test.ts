@@ -97,8 +97,9 @@ describe('public climb supplementary content', () => {
 
   it('bounds outage reports across many unique climb URLs and recovery flaps', async () => {
     execute.mockRejectedValue(new Error('Backend down'));
-    for (let index = 0; index < 40; index++)
+    for (let index = 0; index < 40; index++) {
       await getFrontDoorRelatedContent({ ...input, climbUuid: `climb-${index}` });
+    }
     expect(captureMessage).toHaveBeenCalledTimes(2);
     execute.mockResolvedValueOnce(empty);
     await getFrontDoorRelatedContent(input);

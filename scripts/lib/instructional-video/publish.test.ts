@@ -91,13 +91,16 @@ function memoryTransport(options: { failFilename?: string; brokenRange?: boolean
     fetch: async (url, init) => {
       const key = new URL(url).pathname.slice(1);
       const object = objects.get(key);
-      if (!object) return new Response(null, { status: 404 });
+      if (!object) {
+        return new Response(null, { status: 404 });
+      }
       const range = new Headers(init?.headers).get('Range');
-      if (range && !options.brokenRange)
+      if (range && !options.brokenRange) {
         return new Response(new Uint8Array(object.bytes.subarray(0, 2)), {
           status: 206,
           headers: { 'content-range': `bytes 0-1/${object.bytes.length}` },
         });
+      }
       const body = options.failFilename && key.endsWith(options.failFilename) ? Buffer.from('corrupt') : object.bytes;
       return new Response(new Uint8Array(body), {
         status: 200,

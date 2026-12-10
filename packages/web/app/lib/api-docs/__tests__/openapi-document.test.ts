@@ -26,7 +26,9 @@ function routeSource(path: string): string | null {
   const dir = toRouteDir(path);
   for (const candidate of ['route.ts', 'route.tsx']) {
     const file = join(WEB_ROOT, dir, candidate);
-    if (existsSync(file)) return readFileSync(file, 'utf8');
+    if (existsSync(file)) {
+      return readFileSync(file, 'utf8');
+    }
   }
   return null;
 }
@@ -104,10 +106,14 @@ describe('generated OpenAPI document', () => {
     for (const [path, item] of Object.entries(document.paths ?? {})) {
       const source = routeSource(path);
       // A missing route file is the next test's finding, not this one's.
-      if (source === null) continue;
+      if (source === null) {
+        continue;
+      }
 
       for (const method of Object.keys(item as Record<string, unknown>)) {
-        if (!routeExportsMethod(source, method)) wrong.push(`${method.toUpperCase()} ${path}`);
+        if (!routeExportsMethod(source, method)) {
+          wrong.push(`${method.toUpperCase()} ${path}`);
+        }
       }
     }
 

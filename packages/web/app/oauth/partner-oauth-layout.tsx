@@ -75,7 +75,9 @@ type PartnerOAuthTitleProps = {
 export function PartnerOAuthTitle({ children, focusOnMount = false }: PartnerOAuthTitleProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (focusOnMount) headingRef.current?.focus();
+    if (focusOnMount) {
+      headingRef.current?.focus();
+    }
   }, [focusOnMount]);
   return (
     <Typography

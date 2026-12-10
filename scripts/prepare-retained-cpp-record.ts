@@ -57,7 +57,9 @@ function json(bytes: string | Buffer): unknown {
   }
 }
 function list(candidateList: unknown): Record<string, unknown>[] {
-  if (!Array.isArray(candidateList) || candidateList.some((entry) => !object(entry))) return fail();
+  if (!Array.isArray(candidateList) || candidateList.some((entry) => !object(entry))) {
+    return fail();
+  }
   return candidateList as Record<string, unknown>[];
 }
 
@@ -104,7 +106,9 @@ const verifiedInputs = new WeakMap<Producer, { sha256: string; artifactSizes: Ma
 
 /** Read actual original job output, never shell source that merely mentions the expected inputs. */
 function verifyRecordInputs(log: Buffer, target: CppTarget, producerSha: string): void {
-  if (log.length > 2 * 1024 * 1024) return fail();
+  if (log.length > 2 * 1024 * 1024) {
+    return fail();
+  }
   const lines = stripVTControlCharacters(log.toString()).split(/\r?\n/);
   for (const [name, expected] of Object.entries({
     SOURCE_SHA: producerSha,
@@ -119,7 +123,9 @@ function verifyRecordInputs(log: Buffer, target: CppTarget, producerSha: string)
       const match = line.match(new RegExp(`^\\d{4}-\\d{2}-\\d{2}T\\S+Z   ${name}: (.*)$`));
       return match ? [match[1]] : [];
     });
-    if (!values.length || values.some((entry) => entry !== expected)) return fail();
+    if (!values.length || values.some((entry) => entry !== expected)) {
+      return fail();
+    }
   }
   const resolved = lines.filter((line) => /^\d{4}-\d{2}-\d{2}T\S+Z Resolved: /.test(line));
   if (
@@ -127,8 +133,9 @@ function verifyRecordInputs(log: Buffer, target: CppTarget, producerSha: string)
     !resolved[0].endsWith(
       `Resolved: gate=full ios_locales=["en-US"] upload=false flow=app-store source_sha=${producerSha}`,
     )
-  )
+  ) {
     return fail();
+  }
 }
 
 const LEGACY_CAPTURE_ACTION = './.github/actions/ios-screenshot-shard';
@@ -162,23 +169,32 @@ function retainedCaptureStep(
     (step) => typeof step.uses === 'string' && step.uses.startsWith('actions/checkout@'),
   );
   const identities = captureSteps.filter((step) => step.name === TOOLING_IDENTITY_STEP);
-  if (captures.length !== 1 || !unconditionalStep(captures[0])) return fail();
+  if (captures.length !== 1 || !unconditionalStep(captures[0])) {
+    return fail();
+  }
   const capture = captures[0];
   const roots = checkouts.filter((step) => object(step.with) && step.with.path === undefined);
-  if (roots.length !== 1) return fail();
+  if (roots.length !== 1) {
+    return fail();
+  }
   const checkout = roots[0];
   if (
     !officialCheckout(checkout) ||
     !object(checkout.with) ||
     checkout.with.ref !== '${{ needs.setup.outputs.source_sha }}' ||
     captureSteps.indexOf(checkout) >= captureSteps.indexOf(capture)
-  )
+  ) {
     return fail();
+  }
   if (capture.uses === LEGACY_CAPTURE_ACTION) {
-    if (checkouts.length !== 1 || identities.length !== 0) return fail();
+    if (checkouts.length !== 1 || identities.length !== 0) {
+      return fail();
+    }
     return capture;
   }
-  if (capture.uses !== TOOLING_CAPTURE_ACTION || checkouts.length !== 2 || identities.length !== 1) return fail();
+  if (capture.uses !== TOOLING_CAPTURE_ACTION || checkouts.length !== 2 || identities.length !== 1) {
+    return fail();
+  }
   const tooling = checkouts.find((step) => object(step.with) && step.with.path === TOOLING_PATH);
   const identity = identities[0];
   const currentIdentities = currentCaptureSteps.filter((step) => step.name === TOOLING_IDENTITY_STEP);
@@ -197,8 +213,9 @@ function retainedCaptureStep(
     captureSteps.indexOf(checkout) >= captureSteps.indexOf(tooling) ||
     captureSteps.indexOf(tooling) >= captureSteps.indexOf(identity) ||
     captureSteps.indexOf(identity) >= captureSteps.indexOf(capture)
-  )
+  ) {
     return fail();
+  }
   return capture;
 }
 
@@ -209,8 +226,9 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
     !id(options.runId) ||
     !isCppTarget(options.target) ||
     !sha(options.preparerSha)
-  )
+  ) {
     return fail();
+  }
   const prefix = `repos/${options.repository}/actions`;
   const run = client.json(`${prefix}/runs/${options.runId}`);
   const workflow = client.json(`${prefix}/workflows/mobile-screenshots-ios.yml`);
@@ -235,8 +253,9 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
     !client.isCommit(run.head_sha) ||
     !client.isCommit(options.preparerSha) ||
     !client.isAncestor(run.head_sha, options.preparerSha)
-  )
+  ) {
     return fail();
+  }
   const producerSha = run.head_sha;
   const attempt = run.run_attempt;
   const captureSource = readCppCaptureSource(options.target, producerSha, (path) => client.source(producerSha, path));
@@ -249,8 +268,9 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
     !object(source.jobs.setup.env) ||
     source.jobs.setup.env.SOURCE_SHA !== '${{ github.event.workflow_run.head_sha || github.sha }}' ||
     !object(source.jobs['cpp-capture'])
-  )
+  ) {
     return fail();
+  }
   const currentWorkflow: unknown = parse(readFileSync(WORKFLOW_PATH, 'utf8'));
   if (
     !object(source.jobs.setup.outputs) ||
@@ -259,12 +279,14 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
     !object(currentWorkflow.jobs) ||
     !object(currentWorkflow.jobs.setup) ||
     !object(currentWorkflow.jobs['cpp-capture'])
-  )
+  ) {
     return fail();
+  }
   const sourceCompute = list(source.jobs.setup.steps).find((step) => step.id === 'compute');
   const currentCompute = list(currentWorkflow.jobs.setup.steps).find((step) => step.id === 'compute');
-  if (!sourceCompute || !currentCompute || canonicalJson(sourceCompute) !== canonicalJson(currentCompute))
+  if (!sourceCompute || !currentCompute || canonicalJson(sourceCompute) !== canonicalJson(currentCompute)) {
     return fail();
+  }
   // The run above is a verified direct workflow_dispatch. Only here does the
   // immutable workflow_sha identify this producer commit, rather than a caller
   // or a workflow_run's separate application source.
@@ -276,8 +298,9 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
     !object(capture.with) ||
     capture.with.fixtures !== "${{ inputs.fixtures || 'replay' }}" ||
     capture.with.flow !== 'app-store'
-  )
+  ) {
     return fail();
+  }
   const jobs = client.pages(`${prefix}/runs/${options.runId}/attempts/${attempt}/jobs?per_page=100`, 'jobs');
   if (
     jobs.some(
@@ -289,8 +312,9 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
         job.status !== 'completed',
     ) ||
     new Set(jobs.map((job) => job.id)).size !== jobs.length
-  )
+  ) {
     return fail();
+  }
   const requiredNames = [
     'setup',
     'cpp-bootstrap',
@@ -298,41 +322,62 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
   ];
   const required = requiredNames.map((name) => {
     const matches = jobs.filter((job) => job.name === name);
-    if (matches.length !== 1 || matches[0].conclusion !== 'success') return fail();
+    if (matches.length !== 1 || matches[0].conclusion !== 'success') {
+      return fail();
+    }
     return matches[0];
   });
-  if (jobs.filter((job) => String(job.name).startsWith('cpp-capture')).length !== 4) return fail();
+  if (jobs.filter((job) => String(job.name).startsWith('cpp-capture')).length !== 4) {
+    return fail();
+  }
   const allowedNames = [...requiredNames, 'ios-build', 'cpp-prepare-record', ...SKIPPED_RECORD_JOBS];
-  if (jobs.some((job) => !allowedNames.includes(String(job.name)))) return fail();
+  if (jobs.some((job) => !allowedNames.includes(String(job.name)))) {
+    return fail();
+  }
   const build = jobs.filter((job) => job.name === 'ios-build');
-  if (build.length !== 1 || build[0].conclusion !== 'success') return fail();
-  for (const job of jobs)
-    if (SKIPPED_RECORD_JOBS.includes(String(job.name)) && job.conclusion !== 'skipped') return fail();
+  if (build.length !== 1 || build[0].conclusion !== 'success') {
+    return fail();
+  }
+  for (const job of jobs) {
+    if (SKIPPED_RECORD_JOBS.includes(String(job.name)) && job.conclusion !== 'skipped') {
+      return fail();
+    }
+  }
   const retry =
     attempt > 1
       ? retainedHistory(prefix, options.runId, attempt, producerSha, jobs, client, SKIPPED_RECORD_JOBS, fail)
       : undefined;
   function originalJob(job: Record<string, unknown>): RetainedExecution | undefined {
-    if (!retry) return undefined;
+    if (!retry) {
+      return undefined;
+    }
     const signature = retainedExecution(job, fail).signatureSha256;
     const original = retry.executions.find((entry) => entry.signatureSha256 === signature);
-    if (!original || original.conclusion !== 'success') return fail();
+    if (!original || original.conclusion !== 'success') {
+      return fail();
+    }
     retry.history.selectedExecutions.push({ ...original, latestJobId: Number(job.id) });
     return original;
   }
-  for (const job of [...required, build[0]]) retainedExecution(job, fail);
-  if (retry)
+  for (const job of [...required, build[0]]) {
+    retainedExecution(job, fail);
+  }
+  if (retry) {
     for (const prior of retry.executions) {
-      if (prior.conclusion !== 'failure' || prior.name.startsWith('cpp-capture')) continue;
+      if (prior.conclusion !== 'failure' || prior.name.startsWith('cpp-capture')) {
+        continue;
+      }
       if (
         prior.name !== 'cpp-prepare-record' ||
         !client
           .bytes(`${prefix}/jobs/${prior.jobId}/logs`)
           .toString()
           .includes('CPP detail source lacks the genuine owned leader primary queue')
-      )
+      ) {
         return fail();
+      }
     }
+  }
   const originals = new Map(required.map((job) => [job.name, originalJob(job)]));
   originalJob(build[0]);
   verifyRecordInputs(
@@ -350,16 +395,20 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
         .bytes(`${prefix}/jobs/${Number(failures[0].id)}/logs`)
         .toString()
         .includes('CPP detail source lacks the genuine owned leader primary queue')
-    )
+    ) {
       return fail();
-  } else if (failures.length) return fail();
+    }
+  } else if (failures.length) {
+    return fail();
+  }
   const artifacts = client.pages(`${prefix}/runs/${options.runId}/artifacts?per_page=100`, 'artifacts');
   const selected: SelectedArtifact[] = [];
   function select(name: string, kind: SelectedArtifact['kind'], job: Record<string, unknown>, device?: string) {
     const original = originals.get(job.name);
     const candidates = artifacts.filter((artifact) => artifact.name === name);
-    if (candidates.some((artifact) => !id(artifact.size_in_bytes) || artifact.size_in_bytes > 128 * 1024 * 1024))
+    if (candidates.some((artifact) => !id(artifact.size_in_bytes) || artifact.size_in_bytes > 128 * 1024 * 1024)) {
       return fail();
+    }
     const matches = retry
       ? candidates.filter((artifact) => {
           const bound = retainedArtifactExecution(
@@ -371,8 +420,12 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
             fail,
           );
           const matched = bound.execution;
-          if (matched.signatureSha256 === original?.signatureSha256) return true;
-          if (matched.conclusion !== 'failure') return fail();
+          if (matched.signatureSha256 === original?.signatureSha256) {
+            return true;
+          }
+          if (matched.conclusion !== 'failure') {
+            return fail();
+          }
           retry.history.excludedArtifacts.push({
             id: bound.id,
             name,
@@ -399,8 +452,9 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
       !object(artifact.workflow_run) ||
       artifact.workflow_run.id !== options.runId ||
       artifact.workflow_run.head_sha !== producerSha
-    )
+    ) {
       return fail();
+    }
     selected.push({
       id: artifact.id,
       name,
@@ -420,7 +474,9 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
     );
     select(`ios-cpp-${options.target}-cpp-capture-en-US-${device}`, 'native', required[index + 2], device);
   });
-  if (new Set(selected.map((artifact) => artifact.id)).size !== selected.length) return fail();
+  if (new Set(selected.map((artifact) => artifact.id)).size !== selected.length) {
+    return fail();
+  }
   {
     const relevant = artifacts.filter((artifact) =>
       /^(?:cpp-bootstrap-|ios-cpp-|screenshot-fixtures-cpp-capture-)/.test(String(artifact.name)),
@@ -430,8 +486,9 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
       known.length !== relevant.length ||
       new Set(known.map((artifact) => artifact.id)).size !== known.length ||
       relevant.some((artifact) => !known.some((entry) => entry.id === artifact.id))
-    )
+    ) {
       return fail();
+    }
     retry?.history.excludedArtifacts.sort((left, right) => left.id - right.id);
   }
   const producer: Producer = {
@@ -461,7 +518,9 @@ export function verifyRetainedCppProducer(options: RetainedCppOptions, client: R
 }
 
 function scenarioHash(capture: unknown): string {
-  if (!object(capture) || !object(capture.cpp) || !object(capture.cpp.scenes)) return fail();
+  if (!object(capture) || !object(capture.cpp) || !object(capture.cpp.scenes)) {
+    return fail();
+  }
   const copy = structuredClone(capture);
   const cpp = copy.cpp as Record<string, unknown>;
   delete cpp.boardPhotoAssets;
@@ -487,20 +546,27 @@ function identityHash(manifest: ScreenshotFixtureManifest): string {
 export function verifyRetainedCppSource(directory: string, target: CppTarget): ScreenshotFixtureManifest {
   try {
     const manifest = readScreenshotFixtureManifest(directory);
-    if (!manifest || manifest.flow !== 'app-store-cpp' || manifest.capture?.cpp?.target !== target) return fail();
+    if (!manifest || manifest.flow !== 'app-store-cpp' || manifest.capture?.cpp?.target !== target) {
+      return fail();
+    }
     const expected = [
       'manifest.json',
       ...manifest.graphql.map((entry) => entry.file),
       ...manifest.static.map((entry) => entry.file),
     ].sort();
-    if (canonicalJson(listFixtureFiles(directory)) !== canonicalJson(expected)) return fail();
+    if (canonicalJson(listFixtureFiles(directory)) !== canonicalJson(expected)) {
+      return fail();
+    }
     const fixtures = manifest.graphql.map(
       (entry) => json(readFileSync(join(directory, entry.file))) as GraphqlFixtureFile,
     );
     resolveCppDetailReads(manifest, fixtures);
     assertCppNegativeFixtureFiles(manifest, (file) => readCppBackgroundFile(directory, file));
-    for (const entry of manifest.static)
-      if (readFileSync(join(directory, entry.file)).length !== entry.bytes) return fail();
+    for (const entry of manifest.static) {
+      if (readFileSync(join(directory, entry.file)).length !== entry.bytes) {
+        return fail();
+      }
+    }
     return manifest;
   } catch {
     return fail();
@@ -527,8 +593,9 @@ export function verifyRetainedCppNative(
     const recipes = resolveCppRecipes(page, device, rawNames);
     for (const filename of rawNames) {
       const native = readFileSync(join(rawFolder, filename));
-      if (native.length < DEFAULT_MIN_BYTES || findOffenders(device, [{ name: filename, buffer: native }]).length)
+      if (native.length < DEFAULT_MIN_BYTES || findOffenders(device, [{ name: filename, buffer: native }]).length) {
         return fail();
+      }
     }
     const expected = [
       `raw-screenshots/en-US/${device}/cpp-capture.json`,
@@ -537,7 +604,9 @@ export function verifyRetainedCppNative(
       ...rawNames.map((name) => `raw-screenshots/en-US/${device}/${name}`),
       ...recipes.map(({ output }) => `screenshots/en-US/${device}/${output}`),
     ].sort();
-    if (canonicalJson(filenames) !== canonicalJson(expected)) return fail();
+    if (canonicalJson(filenames) !== canonicalJson(expected)) {
+      return fail();
+    }
     const captured = json(readFileSync(join(rawFolder, 'cpp-capture.json')));
     const presentation = json(readFileSync(join(framedFolder, 'presentation.json')));
     if (
@@ -555,8 +624,9 @@ export function verifyRetainedCppNative(
       !object(presentation.files) ||
       canonicalJson(Object.keys(presentation.files).sort()) !==
         canonicalJson(recipes.map(({ output }) => output).sort())
-    )
+    ) {
       return fail();
+    }
     for (const recipe of recipes) {
       const metadata = presentation.files[recipe.output];
       const framed = readFileSync(join(framedFolder, recipe.output));
@@ -564,8 +634,9 @@ export function verifyRetainedCppNative(
         !object(metadata) ||
         metadata.framedSha256 !== hash(framed) ||
         findOffenders(device, [{ name: recipe.output, buffer: framed }]).length
-      )
+      ) {
         return fail();
+      }
       if (recipe.liveActivity) {
         const native = loadLiveActivityFixture(recipe.liveActivity.boardFamily, 'en-US');
         const activity = metadata.liveActivity;
@@ -579,19 +650,26 @@ export function verifyRetainedCppNative(
           metadata.rawSha256 !== native.provenance.sha256 ||
           metadata.rawBytes !== native.pixels.length ||
           metadata.sources !== undefined
-        )
+        ) {
           return fail();
+        }
         const presentedFixture = validateLiveActivityFixture(
           activity.fixture,
           recipe.liveActivity.boardFamily,
           'en-US',
         );
-        if (canonicalJson(presentedFixture) !== canonicalJson(native.provenance)) return fail();
+        if (canonicalJson(presentedFixture) !== canonicalJson(native.provenance)) {
+          return fail();
+        }
         continue;
       }
       const sources = recipe.sources.length > 1 ? metadata.sources : { [recipe.sources[0]]: metadata };
-      if (!object(sources) || canonicalJson(Object.keys(sources).sort()) !== canonicalJson([...recipe.sources].sort()))
+      if (
+        !object(sources) ||
+        canonicalJson(Object.keys(sources).sort()) !== canonicalJson([...recipe.sources].sort())
+      ) {
         return fail();
+      }
       for (const filename of recipe.sources) {
         const native = readFileSync(join(rawFolder, filename));
         const source = sources[filename];
@@ -601,8 +679,9 @@ export function verifyRetainedCppNative(
           source.rawBytes !== native.length ||
           native.length < DEFAULT_MIN_BYTES ||
           findOffenders(device, [{ name: filename, buffer: native }]).length
-        )
+        ) {
           return fail();
+        }
       }
     }
   } catch {
@@ -611,7 +690,9 @@ export function verifyRetainedCppNative(
 }
 
 export async function downloadRetainedCppRecord(options: RetainedCppOptions, client: RetainedCppClient): Promise<void> {
-  if (existsSync(options.out) || existsSync(options.receipt)) return fail();
+  if (existsSync(options.out) || existsSync(options.receipt)) {
+    return fail();
+  }
   const producer = verifyRetainedCppProducer(options, client);
   const scratch = mkdtempSync(join(tmpdir(), 'cpp-retained-'));
   try {
@@ -622,8 +703,9 @@ export async function downloadRetainedCppRecord(options: RetainedCppOptions, cli
         bytes.length > 128 * 1024 * 1024 ||
         bytes.length !== verifiedInputs.get(producer)?.artifactSizes.get(artifact.id) ||
         `sha256:${hash(bytes)}` !== artifact.digest
-      )
+      ) {
         return fail();
+      }
       const zip = join(scratch, `${artifact.id}.zip`);
       writeFileSync(zip, bytes);
       const directory = join(scratch, String(artifact.id));
@@ -635,7 +717,9 @@ export async function downloadRetainedCppRecord(options: RetainedCppOptions, cli
     const scenarios = listFixtureFiles(bootstrapDirectory).filter(
       (name) => name.split('/').at(-1) === 'cpp-scenario.json',
     );
-    if (scenarios.length !== 1) return fail();
+    if (scenarios.length !== 1) {
+      return fail();
+    }
     const originalScenarioHash = scenarioHash(json(readFileSync(join(bootstrapDirectory, scenarios[0]))));
     const recordings = join(scratch, 'recordings');
     mkdirSync(recordings);
@@ -648,8 +732,9 @@ export async function downloadRetainedCppRecord(options: RetainedCppOptions, cli
       if (
         scenarioHash(manifest.capture) !== originalScenarioHash ||
         (originalIdentityHash && identityHash(manifest) !== originalIdentityHash)
-      )
+      ) {
         return fail();
+      }
       originalIdentityHash = identityHash(manifest);
       const native = producer.artifacts.find((entry) => entry.kind === 'native' && entry.device === artifact.device)!;
       const nativeDirectory = artifactDirectories.get(native.id)!;
@@ -669,8 +754,9 @@ export async function downloadRetainedCppRecord(options: RetainedCppOptions, cli
       !verifiedInputs.has(producer) ||
       verifiedInputs.get(readback)?.sha256 !== verifiedInputs.get(producer)?.sha256 ||
       canonicalJson(readback) !== canonicalJson(producer)
-    )
+    ) {
       return fail();
+    }
     mkdirSync(resolve(options.out, '..'), { recursive: true });
     renameSync(recordings, options.out);
     mkdirSync(resolve(options.receipt, '..'), { recursive: true });
@@ -700,23 +786,29 @@ export async function downloadRetainedCppRecord(options: RetainedCppOptions, cli
 
 export function verifyRetainedCppMerged(directory: string, receiptPath: string): void {
   const receipt = json(readFileSync(receiptPath));
-  if (!object(receipt) || !isCppTarget(receipt.target)) return fail();
+  if (!object(receipt) || !isCppTarget(receipt.target)) {
+    return fail();
+  }
   if (receipt.captureSource !== undefined || receipt.compatibility !== undefined) {
     if (
       !object(receipt.captureSource) ||
       receipt.captureSource.sourceSha !== receipt.producerSha ||
       !object(receipt.compatibility)
-    )
+    ) {
       return fail();
+    }
     const compatibility = verifyCppCaptureCompatibility(
       receipt.target,
       receipt.captureSource as unknown as CppCaptureSourceContext,
     );
-    if (canonicalJson(compatibility) !== canonicalJson(receipt.compatibility)) return fail();
+    if (canonicalJson(compatibility) !== canonicalJson(receipt.compatibility)) {
+      return fail();
+    }
   }
   const manifest = verifyRetainedCppSource(directory, receipt.target);
-  if (scenarioHash(manifest.capture) !== receipt.scenarioSha256 || identityHash(manifest) !== receipt.identitySha256)
+  if (scenarioHash(manifest.capture) !== receipt.scenarioSha256 || identityHash(manifest) !== receipt.identitySha256) {
     return fail();
+  }
 }
 
 function createClient(): RetainedCppClient {
@@ -764,12 +856,14 @@ export async function main(argv: string[]): Promise<void> {
       argv[2] !== '--receipt' ||
       !isCppTarget(process.env.CPP_TARGET) ||
       !/^[1-9]\d*$/.test(process.env.CPP_RECORD_RUN_ID ?? '')
-    )
+    ) {
       return fail();
+    }
     if (
       execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: 'pipe' }).trim() !== process.env.SOURCE_SHA
-    )
+    ) {
       return fail();
+    }
     await downloadRetainedCppRecord(
       {
         repository: process.env.GITHUB_REPOSITORY ?? '',
@@ -785,8 +879,9 @@ export async function main(argv: string[]): Promise<void> {
     return fail();
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href)
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main(process.argv.slice(2)).catch(() => {
     console.error('Retained CPP recording failed source or artifact verification');
     process.exitCode = 1;
   });
+}

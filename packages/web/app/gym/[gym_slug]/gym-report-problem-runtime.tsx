@@ -79,17 +79,25 @@ function GymReportProblemFlow({
   useEffect(() => {
     if (!delivered && initialKey && isKnownKey(initialKey)) {
       setDelivered(true);
-      if (countAsGymPageCta) trackGymFunnelEvent(gymPageCtaClicked({ cta: 'report-problem', gymUuid: gym.uuid }));
+      if (countAsGymPageCta) {
+        trackGymFunnelEvent(gymPageCtaClicked({ cta: 'report-problem', gymUuid: gym.uuid }));
+      }
       restoreTrigger?.();
       requestReport(initialKey);
     }
   }, [delivered, initialKey, isKnownKey, countAsGymPageCta, gym.uuid, requestReport, restoreTrigger]);
 
   const target = useMemo((): ReportProblemTarget | null => {
-    if (activeKey === null) return null;
-    if (activeKey === GYM_REPORT_KEY) return { kind: 'gym', gym };
+    if (activeKey === null) {
+      return null;
+    }
+    if (activeKey === GYM_REPORT_KEY) {
+      return { kind: 'gym', gym };
+    }
     const board = boardsByUuid.get(activeKey);
-    if (!board) return null;
+    if (!board) {
+      return null;
+    }
     return {
       kind: 'board',
       // The public listing carries no creator name (the anonymous leaderboard

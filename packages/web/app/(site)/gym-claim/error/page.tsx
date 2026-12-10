@@ -24,10 +24,14 @@ const GYM_REF_PATTERN = /^[a-z0-9-]{1,120}$/;
  * error page must never fail itself.
  */
 async function claimedGym(gymParam: string | undefined): Promise<{ name: string; href: string } | null> {
-  if (!gymParam || !GYM_REF_PATTERN.test(gymParam)) return null;
+  if (!gymParam || !GYM_REF_PATTERN.test(gymParam)) {
+    return null;
+  }
   try {
     const gym = await fetchGymBySlug(gymParam, undefined);
-    if (!isGymViewable(gym)) return null;
+    if (!isGymViewable(gym)) {
+      return null;
+    }
     return { name: gym.name, href: `/gym/${gym.slug ?? gym.uuid}` };
   } catch {
     return null;

@@ -22,7 +22,9 @@ class FakeIntersectionObserver {
 
   unobserve(target: Element): void {
     const index = this.targets.indexOf(target);
-    if (index >= 0) this.targets.splice(index, 1);
+    if (index >= 0) {
+      this.targets.splice(index, 1);
+    }
   }
 
   disconnect(): void {
@@ -89,7 +91,9 @@ class TrackedMutationObserver extends RealMutationObserver {
 
 function badgeObserver(): FakeIntersectionObserver {
   const observer = FakeIntersectionObserver.instances.at(-1);
-  if (!observer) throw new Error('no IntersectionObserver was created');
+  if (!observer) {
+    throw new Error('no IntersectionObserver was created');
+  }
   return observer;
 }
 

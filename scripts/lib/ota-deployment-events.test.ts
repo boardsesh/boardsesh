@@ -34,17 +34,20 @@ describe('durable deployment notifications', () => {
     expect(fetcher).toHaveBeenCalledOnce();
     expect(outbox.pending.map((event) => event.platform)).toEqual(['android']);
     const postedBody = fetcher.mock.calls[0][1]?.body;
-    if (typeof postedBody !== 'string') throw new Error('Expected a JSON webhook request.');
+    if (typeof postedBody !== 'string') {
+      throw new Error('Expected a JSON webhook request.');
+    }
     expect(JSON.parse(postedBody)).toMatchObject({ allowed_mentions: { parse: [] } });
   });
   it('persists each successful sibling and retries only the pending event after webhook failure', async () => {
     const outbox = emptyDeploymentOutbox();
-    for (const platform of ['ios', 'android'] as const)
+    for (const platform of ['ios', 'android'] as const) {
       queueDeploymentEvent(
         outbox,
         { kind: 'rollout-finished', branch: 'production', platform, percentage: 100 },
         platform,
       );
+    }
     let persisted = '';
     const save = () => {
       persisted = JSON.stringify(outbox);

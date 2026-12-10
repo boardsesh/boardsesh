@@ -24,8 +24,12 @@ const PRIVATE_NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store' } as con
  */
 export async function GET(request: NextRequest) {
   const mode = browserSessionRouteMode();
-  if (mode.kind === 'unavailable') return unavailableCredentialResponse();
-  if (mode.kind === 'better-auth') return browserAccessTokenAnswer(request, mode.cookies);
+  if (mode.kind === 'unavailable') {
+    return unavailableCredentialResponse();
+  }
+  if (mode.kind === 'better-auth') {
+    return browserAccessTokenAnswer(request, mode.cookies);
+  }
   return legacyWsAuthToken(request);
 }
 
@@ -109,7 +113,9 @@ async function legacyWsAuthToken(request: NextRequest) {
       { headers: PRIVATE_NO_STORE_HEADERS },
     );
   } catch (error) {
-    if (error instanceof CredentialAuthorityUnavailable) return unavailableCredentialResponse();
+    if (error instanceof CredentialAuthorityUnavailable) {
+      return unavailableCredentialResponse();
+    }
     reportHandledError(error, { logger: log, message: 'Failed to read the WebSocket auth token' });
     return NextResponse.json(
       { token: null, authenticated: false, error: 'Failed to get token' },

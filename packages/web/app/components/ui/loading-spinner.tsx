@@ -17,7 +17,9 @@ type LoadingSpinnerProps = {
 export function LoadingSpinner({ spinning = true, size = 40, children, sx, tip }: LoadingSpinnerProps) {
   const sxArray = toSxArray(sx);
   if (!children) {
-    if (!spinning) return null;
+    if (!spinning) {
+      return null;
+    }
     return (
       <Box
         sx={[

@@ -188,7 +188,9 @@ async function expectReadableFilledHover(page: Page, testInfo: TestInfo, target:
 async function expectKeyboardTarget(page: Page, link: Locator) {
   await link.scrollIntoViewIfNeeded();
   const rectangle = await link.boundingBox();
-  if (!rectangle) throw new Error('The actual anchor has no hit box');
+  if (!rectangle) {
+    throw new Error('The actual anchor has no hit box');
+  }
   expect(rectangle.width, 'anchor width').toBeGreaterThanOrEqual(44);
   expect(rectangle.height, 'anchor height').toBeGreaterThanOrEqual(44);
   // Enter from the preceding focus stop so :focus-visible is keyboard driven.

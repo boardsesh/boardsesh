@@ -88,7 +88,9 @@ function routedJobs(): RoutedJob[] {
     const source = readFileSync(path, 'utf8');
     // .github also holds composite actions and dependabot config, which have no
     // top-level `jobs:` key.
-    if (!isWorkflow(source)) continue;
+    if (!isWorkflow(source)) {
+      continue;
+    }
     for (const [jobName, block] of jobBlocks(source)) {
       if (block.some(isRoutedRunsOn)) {
         jobs.push({ path, jobName, block, source });
@@ -124,12 +126,20 @@ describe('self-hosted secret boundary', () => {
     for (const path of new Set(jobs.map((job) => job.path))) {
       const lines = withoutCommentLines(readFileSync(path, 'utf8'));
       const envIndex = lines.findIndex((line) => line === 'env:');
-      if (envIndex < 0) continue;
+      if (envIndex < 0) {
+        continue;
+      }
       for (const line of lines.slice(envIndex + 1)) {
-        if (!line.trim()) continue;
-        if (!line.startsWith('  ')) break;
+        if (!line.trim()) {
+          continue;
+        }
+        if (!line.startsWith('  ')) {
+          break;
+        }
         for (const name of secretNames(line)) {
-          if (name !== ALLOWED_SECRET) offenders.push(`${path} → workflow env secrets.${name}`);
+          if (name !== ALLOWED_SECRET) {
+            offenders.push(`${path} → workflow env secrets.${name}`);
+          }
         }
       }
     }
@@ -167,7 +177,9 @@ function deployRoutedJobs(): RoutedJob[] {
   const jobs: RoutedJob[] = [];
   for (const path of githubYamlPaths()) {
     const source = readFileSync(path, 'utf8');
-    if (!isWorkflow(source)) continue;
+    if (!isWorkflow(source)) {
+      continue;
+    }
     for (const [jobName, block] of jobBlocks(source)) {
       if (block.some(isDeployRoutedRunsOn)) {
         jobs.push({ path, jobName, block, source });
@@ -219,7 +231,9 @@ describe('deploy fleet routing (the one deliberate exception)', () => {
     const workflow = readFileSync('.github/workflows/production-deploy.yml', 'utf8');
     expect(workflow).toContain('docker-container://boardsesh-buildkitd-deploy');
     for (const path of githubYamlPaths()) {
-      if (path === '.github/workflows/production-deploy.yml') continue;
+      if (path === '.github/workflows/production-deploy.yml') {
+        continue;
+      }
       expect(readFileSync(path, 'utf8'), path).not.toContain('boardsesh-buildkitd-deploy');
     }
   });

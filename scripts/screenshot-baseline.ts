@@ -125,7 +125,9 @@ export function parseAssetName(
 ): { locale: string; deviceSlug: string } | null {
   for (const locale of EXPECTED_APP_STORE_LOCALES) {
     for (const deviceSlug of EXPECTED_APP_STORE_DEVICE_SLUGS) {
-      if (assetNameFor(platform, locale, deviceSlug) === assetName) return { locale, deviceSlug };
+      if (assetNameFor(platform, locale, deviceSlug) === assetName) {
+        return { locale, deviceSlug };
+      }
     }
   }
   return null;
@@ -164,7 +166,9 @@ export function assertCompleteTree(tree: ScreenshotShardTree): void {
         problems.push(`missing device directory ${locale}/${deviceSlug}`);
         continue;
       }
-      if (files.length === 0) problems.push(`no PNGs in ${locale}/${deviceSlug}`);
+      if (files.length === 0) {
+        problems.push(`no PNGs in ${locale}/${deviceSlug}`);
+      }
     }
   }
   if (problems.length > 0) {
@@ -200,13 +204,19 @@ export function buildManifest(options: BuildManifestOptions): BaselineManifest {
 /** Read `<tree>/<locale>/<slug>/*.png` into the shape assertCompleteTree checks. */
 export function readShardTree(treeDir: string): ScreenshotShardTree {
   const tree: ScreenshotShardTree = {};
-  if (!existsSync(treeDir) || !statSync(treeDir).isDirectory()) return tree;
+  if (!existsSync(treeDir) || !statSync(treeDir).isDirectory()) {
+    return tree;
+  }
   for (const localeEntry of readdirSync(treeDir, { withFileTypes: true })) {
-    if (!localeEntry.isDirectory()) continue;
+    if (!localeEntry.isDirectory()) {
+      continue;
+    }
     const devices: Record<string, string[]> = {};
     const localeDir = join(treeDir, localeEntry.name);
     for (const deviceEntry of readdirSync(localeDir, { withFileTypes: true })) {
-      if (!deviceEntry.isDirectory()) continue;
+      if (!deviceEntry.isDirectory()) {
+        continue;
+      }
       devices[deviceEntry.name] = readdirSync(join(localeDir, deviceEntry.name))
         .filter((name) => name.toLowerCase().endsWith('.png'))
         .sort();
@@ -236,7 +246,9 @@ function runOrThrow(runner: CommandRunner, command: string, args: readonly strin
  */
 function runUnzip(runner: CommandRunner, args: readonly string[]): CommandResult {
   const result = runner.run('unzip', args);
-  if (result.status === 0) return result;
+  if (result.status === 0) {
+    return result;
+  }
   if (result.status === 1) {
     console.warn(`${LOG} unzip warned (exit 1) for ${args.join(' ')}: ${result.stderr.trim()}`);
     return result;
@@ -529,7 +541,9 @@ function fetchBaselineInner(
       const parsed: unknown = JSON.parse(readFileSync(manifestFile, 'utf8'));
       if (parsed && typeof parsed === 'object' && 'commit' in parsed) {
         const parsedCommit = (parsed as { commit: unknown }).commit;
-        if (typeof parsedCommit === 'string') commit = parsedCommit;
+        if (typeof parsedCommit === 'string') {
+          commit = parsedCommit;
+        }
       }
       if (parsed && typeof parsed === 'object' && 'files' in parsed) {
         manifest = parsed as BaselineManifest;
@@ -556,9 +570,13 @@ function fetchBaselineInner(
     const missingAssets = new Set<string>();
     for (const relativePath of Object.keys(manifest.files)) {
       const [locale, deviceSlug] = relativePath.split('/');
-      if (!locale || !deviceSlug) continue;
+      if (!locale || !deviceSlug) {
+        continue;
+      }
       const assetName = assetNameFor(options.platform, locale, deviceSlug);
-      if (!downloaded.includes(assetName)) missingAssets.add(assetName);
+      if (!downloaded.includes(assetName)) {
+        missingAssets.add(assetName);
+      }
     }
     if (missingAssets.size > 0) {
       console.warn(
@@ -612,8 +630,9 @@ function fetchBaselineInner(
         const files: Record<string, PresentedScreenshot> = {};
         for (const name of Object.keys(sha256ByFile)) {
           const entry = manifest.captures[`${shard.locale}/${shard.deviceSlug}/${name}`];
-          if (!entry || entry.framedSha256 !== sha256ByFile[name])
+          if (!entry || entry.framedSha256 !== sha256ByFile[name]) {
             throw new Error(`Missing or stale raw-capture metadata: ${name}`);
+          }
           files[name] = entry;
         }
         // Reconstruct the checked sidecar from the authoritative release manifest.
@@ -688,25 +707,41 @@ export function parseBaselineArguments(argv: readonly string[]): CliOptions {
       continue;
     }
     const value = args[index + 1];
-    if (!flag.startsWith('--')) throw new Error(`Unknown argument: ${flag}`);
-    if (value === undefined || value.startsWith('--')) throw new Error(`${flag} requires a value`);
+    if (!flag.startsWith('--')) {
+      throw new Error(`Unknown argument: ${flag}`);
+    }
+    if (value === undefined || value.startsWith('--')) {
+      throw new Error(`${flag} requires a value`);
+    }
     values.set(flag, value);
     index++;
   }
 
   const known = ['--platform', '--tree', '--out', '--commit', '--run-id', '--asset'];
   for (const flag of values.keys()) {
-    if (!known.includes(flag)) throw new Error(`Unknown argument: ${flag}`);
+    if (!known.includes(flag)) {
+      throw new Error(`Unknown argument: ${flag}`);
+    }
   }
 
   const platform = values.get('--platform') ?? 'ios';
-  if (platform !== 'ios') throw new Error(`--platform must be ios (got "${platform}")`);
+  if (platform !== 'ios') {
+    throw new Error(`--platform must be ios (got "${platform}")`);
+  }
 
-  if (subcommand !== 'fetch' && !values.get('--tree')) throw new Error('--tree is required');
-  if (subcommand === 'pack' && !values.get('--out')) throw new Error('--out is required');
+  if (subcommand !== 'fetch' && !values.get('--tree')) {
+    throw new Error('--tree is required');
+  }
+  if (subcommand === 'pack' && !values.get('--out')) {
+    throw new Error('--out is required');
+  }
   if (subcommand === 'fetch') {
-    if (!values.get('--out')) throw new Error('--out is required');
-    if (!all && !values.get('--asset')) throw new Error('fetch needs --asset <name> or --all');
+    if (!values.get('--out')) {
+      throw new Error('--out is required');
+    }
+    if (!all && !values.get('--asset')) {
+      throw new Error('fetch needs --asset <name> or --all');
+    }
   }
 
   return {

@@ -136,18 +136,26 @@ async function writeEach(
       sameId(candidate.updateId, rollout.updateId),
     );
     if (!current) {
-      if (written.length > 0) continue;
+      if (written.length > 0) {
+        continue;
+      }
       throw new Error(
         `Update ${rollout.updateId} stopped rolling out on "${target.branch}" before anything was written. Nothing was changed.`,
       );
     }
-    if (alreadyDone(current)) continue;
+    if (alreadyDone(current)) {
+      continue;
+    }
     try {
       await write(current);
     } catch (error) {
-      if (written.length === 0) throw error;
+      if (written.length === 0) {
+        throw error;
+      }
       // 404 after this run's own write: the earlier call ended this rollout too.
-      if (error instanceof XpremApiError && error.status === 404) continue;
+      if (error instanceof XpremApiError && error.status === 404) {
+        continue;
+      }
       const doneNames = written.map((entry) => `${entry.platform} (update ${entry.updateId})`).join(', ');
       throw new Error(
         `Split state on "${target.branch}" runtime ${target.runtimeVersion}: ${doneNames} was ${action.done}, ` +
@@ -174,7 +182,9 @@ export async function setRolloutPercentage(
     throw new Error('A rollout percentage is a whole number from 1 to 100.');
   }
   const targeted = matchingTarget(await readRollout(client, target.branch, target.runtimeVersion), target);
-  if (targeted.length === 0) throw noLiveRollout(target);
+  if (targeted.length === 0) {
+    throw noLiveRollout(target);
+  }
   const lowered = targeted.filter((rollout) => rollout.percentage > percentage);
   if (lowered.length > 0) {
     throw new Error(
@@ -209,7 +219,9 @@ export async function revertRollout(
 ): Promise<ActiveRollout[]> {
   const targeted = matchingTarget(await readRollout(client, target.branch, target.runtimeVersion), target);
   if (targeted.length === 0) {
-    if (options.allowNone) return [];
+    if (options.allowNone) {
+      return [];
+    }
     throw noLiveRollout(target);
   }
   try {
@@ -225,9 +237,13 @@ export async function revertRollout(
   } catch (error) {
     // It ended between the read above and the write: with allowNone that is the
     // state the caller asked for. Confirm it with a fresh read before saying so.
-    if (!options.allowNone || (error instanceof Error && error.message.startsWith('Split state'))) throw error;
+    if (!options.allowNone || (error instanceof Error && error.message.startsWith('Split state'))) {
+      throw error;
+    }
     const stillLive = matchingTarget(await readRollout(client, target.branch, target.runtimeVersion), target);
-    if (stillLive.length > 0) throw error;
+    if (stillLive.length > 0) {
+      throw error;
+    }
     return [];
   }
 }
@@ -251,8 +267,12 @@ const isCount = (value: unknown): value is number => typeof value === 'number' &
 
 /** A cohort's numbers, or null when a count is not a finite non-negative number. */
 function judgedCohort(health: XpremUpdateHealth | null): JudgedCohort | null {
-  if (!health) return null;
-  if (![health.devicesOnUpdate, health.successfulDevices, health.faultyDevices].every(isCount)) return null;
+  if (!health) {
+    return null;
+  }
+  if (![health.devicesOnUpdate, health.successfulDevices, health.faultyDevices].every(isCount)) {
+    return null;
+  }
   const judged = health.successfulDevices + health.faultyDevices;
   return {
     devicesOnUpdate: health.devicesOnUpdate,
@@ -405,16 +425,24 @@ export function fleetlessReason(
   entry: Pick<RolloutHealth, 'rollout' | 'canary' | 'control' | 'canaryIssues' | 'judgement'>,
   policy: OtaHealthPolicy,
 ): string | null {
-  if (entry.judgement.verdict !== 'insufficient-evidence') return null;
+  if (entry.judgement.verdict !== 'insufficient-evidence') {
+    return null;
+  }
   const cap = policy.noFleetBelowDevicesPerPlatform;
   const canary = judgedCohort(entry.canary);
   const control = judgedCohort(entry.control);
-  if (!isCount(cap) || !canary || !control || canary.faulty !== 0) return null;
+  if (!isCount(cap) || !canary || !control || canary.faulty !== 0) {
+    return null;
+  }
   const issues = entry.canaryIssues;
   // Only the snapshot history counts: the degraded `state` answer is not evidence of zero issues.
-  if (!issues || issues.source !== 'snapshots' || issues.updateIssues !== 0 || issues.runtimeIssues !== 0) return null;
+  if (!issues || issues.source !== 'snapshots' || issues.updateIssues !== 0 || issues.runtimeIssues !== 0) {
+    return null;
+  }
   const devices = Math.max(canary.devicesOnUpdate, canary.judged) + Math.max(control.devicesOnUpdate, control.judged);
-  if (devices >= cap) return null;
+  if (devices >= cap) {
+    return null;
+  }
   return (
     `${entry.rollout.platform} has no fleet to judge: ${devices} device(s) on its canary and control together, ` +
     `under the ${cap}-device no-fleet cap, with no faulty canary device and no canary issues`

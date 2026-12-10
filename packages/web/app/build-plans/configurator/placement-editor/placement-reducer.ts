@@ -147,7 +147,9 @@ function settle(placement: PlacementValue, context: PlacementContext, snap: bool
     yMm: snap ? snapToGrid(placement.yMm) : placement.yMm,
   };
   const panel = findPanel(context, bounded.panelIndex);
-  if (!panel) return bounded;
+  if (!panel) {
+    return bounded;
+  }
   const centre = clampCentreToPanel(placementRect(bounded, context.aspect), panel, context.panelEdgeMarginMm);
   return { ...bounded, xMm: centre.xMm, yMm: centre.yMm };
 }
@@ -182,7 +184,9 @@ export function placementReducer(state: PlacementState, action: PlacementAction)
       const { drag, context } = state;
       // A second finger, or a move that arrived after the gesture ended, must
       // not steer the placement the first one is still holding.
-      if (!drag || drag.pointerId !== action.pointerId) return state;
+      if (!drag || drag.pointerId !== action.pointerId) {
+        return state;
+      }
 
       if (drag.kind === 'move') {
         return commit(
@@ -211,7 +215,9 @@ export function placementReducer(state: PlacementState, action: PlacementAction)
         );
       }
 
-      if (!drag.handle) return state;
+      if (!drag.handle) {
+        return state;
+      }
       const resized = resizeKeepingAspect(
         drag.handle,
         action.pointerMm,
@@ -224,7 +230,9 @@ export function placementReducer(state: PlacementState, action: PlacementAction)
     }
 
     case 'pointerUp':
-      if (!state.drag || state.drag.pointerId !== action.pointerId) return state;
+      if (!state.drag || state.drag.pointerId !== action.pointerId) {
+        return state;
+      }
       return { ...state, drag: null };
 
     case 'setPanel': {
@@ -255,11 +263,15 @@ export function placementReducer(state: PlacementState, action: PlacementAction)
       );
 
     case 'setWidth':
-      if (!Number.isFinite(action.widthMm)) return state;
+      if (!Number.isFinite(action.widthMm)) {
+        return state;
+      }
       return commit(state, { ...state.placement, widthMm: action.widthMm }, false);
 
     case 'setRotation':
-      if (!Number.isFinite(action.rotationDeg)) return state;
+      if (!Number.isFinite(action.rotationDeg)) {
+        return state;
+      }
       return commit(state, { ...state.placement, rotationDeg: action.rotationDeg }, false);
 
     case 'reset':

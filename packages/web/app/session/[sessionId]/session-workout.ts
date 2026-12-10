@@ -124,8 +124,9 @@ function entriesFromTicks(ticks: readonly SessionDetailTick[], unknownClimbLabel
   const byClimb = new Map<string, WorkoutClimbEntry>();
   for (const tick of ticks) {
     const existing = byClimb.get(tick.climbUuid);
-    if (existing) existing.ticks.push(tick);
-    else {
+    if (existing) {
+      existing.ticks.push(tick);
+    } else {
       byClimb.set(tick.climbUuid, {
         key: tick.climbUuid,
         climb: tickToClimb(tick, unknownClimbLabel),

@@ -60,8 +60,9 @@ export function selectSourceReleaseAssets(
     !/^[\w.-]+\/[\w.-]+$/.test(repository) ||
     !/^[1-9]\d*$/.test(releaseId) ||
     !Number.isSafeInteger(Number(releaseId))
-  )
+  ) {
     throw new Error('Need a same-repository numeric draft release ID');
+  }
   if (
     !record(release) ||
     release.id !== Number(releaseId) ||
@@ -69,8 +70,9 @@ export function selectSourceReleaseAssets(
     release.url !== `https://api.github.com/repos/${repository}/releases/${releaseId}` ||
     !Array.isArray(release.assets) ||
     release.assets.length !== 2
-  )
+  ) {
     throw new Error('Transport must be a same-repository draft release containing exactly two source ZIPs');
+  }
   const releaseAssets: unknown[] = release.assets;
   return TARGETS.map((target) => {
     const expected = sources[target];
@@ -87,15 +89,18 @@ export function selectSourceReleaseAssets(
       !Number.isSafeInteger(asset.size) ||
       Number(asset.size) < 1 ||
       Number(asset.size) > MAX_BYTES
-    )
+    ) {
       throw new Error(`Draft release needs one uploaded ${target} ZIP matching the committed SHA and size limit`);
+    }
     return { target, id: Number(asset.id), name, size: Number(asset.size), sha256: expected.sha256 };
   });
 }
 
 async function fileSha256(file: string): Promise<string> {
   const digest = createHash('sha256');
-  for await (const chunk of createReadStream(file)) digest.update(chunk);
+  for await (const chunk of createReadStream(file)) {
+    digest.update(chunk);
+  }
   return digest.digest('hex');
 }
 
@@ -133,8 +138,9 @@ export async function extractSourceArchive(archivePath: string, expectedSha256: 
     !/^[a-f0-9]{64}$/.test(expectedSha256) ||
     statSync(archivePath).size > MAX_BYTES ||
     (await fileSha256(archivePath)) !== expectedSha256
-  )
+  ) {
     throw new Error('Transport ZIP SHA-256 or size differs from the committed source');
+  }
   execFileSync('python3', ['-c', extractPython, archivePath, output], {
     timeout: 60_000,
     stdio: ['ignore', 'ignore', 'pipe'],
@@ -163,12 +169,16 @@ const github: SourceGitHub = {
 
 async function publicSha256(url: string): Promise<string> {
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(120_000) });
-  if (!response.ok || !response.body) throw new Error(`Public source verification failed (HTTP ${response.status})`);
+  if (!response.ok || !response.body) {
+    throw new Error(`Public source verification failed (HTTP ${response.status})`);
+  }
   const digest = createHash('sha256');
   let bytes = 0;
   for await (const chunk of response.body) {
     bytes += chunk.length;
-    if (bytes > MAX_BYTES) throw new Error('Public source exceeds 1 GiB');
+    if (bytes > MAX_BYTES) {
+      throw new Error('Public source exceeds 1 GiB');
+    }
     digest.update(chunk);
   }
   return digest.digest('hex');
@@ -187,13 +197,15 @@ export async function uploadLiveActivitySources(options: {
     !/^[\w.-]+\/[\w.-]+$/.test(options.repository) ||
     !/^[1-9]\d*$/.test(options.releaseId) ||
     !Number.isSafeInteger(Number(options.releaseId))
-  )
+  ) {
     throw new Error('Need a same-repository numeric draft release ID');
+  }
   const fixtureRoot = options.fixtureRoot ?? LIVE_ACTIVITY_FIXTURE_ROOT;
   const manifestBytes = readFileSync(join(fixtureRoot, LIVE_ACTIVITY_MANIFEST));
   const committed = readLiveActivityManifest(fixtureRoot);
-  if (!committed.footage?.kilter || !committed.footage.tension)
+  if (!committed.footage?.kilter || !committed.footage.tension) {
     throw new Error('Both reviewed source identities must be committed before uploading');
+  }
   const sources = { kilter: committed.footage.kilter, tension: committed.footage.tension };
   const storage = parseCreativeManifest(
     JSON.parse(readFileSync(options.creativeManifest ?? 'app-stores/apple/creative-assets.json', 'utf8')),
@@ -210,14 +222,16 @@ export async function uploadLiveActivitySources(options: {
     const root = join(temporary, 'fixtures');
     mkdirSync(root);
     writeFileSync(join(root, LIVE_ACTIVITY_MANIFEST), manifestBytes);
-    for (const fixture of Object.values(committed.fixtures))
+    for (const fixture of Object.values(committed.fixtures)) {
       copyFileSync(join(fixtureRoot, fixture.file), join(root, fixture.file));
+    }
     // Validate both transport hashes before extracting or accessing R2 credentials.
     for (const asset of assets) {
       const archive = join(temporary, asset.name);
       transport.download(options.repository, asset, archive);
-      if (statSync(archive).size !== asset.size || (await fileSha256(archive)) !== asset.sha256)
+      if (statSync(archive).size !== asset.size || (await fileSha256(archive)) !== asset.sha256) {
         throw new Error(`Transport ZIP SHA-256 or size differs for ${asset.target}`);
+      }
     }
     const validated: { source: LiveActivityFootageSource; archive: string }[] = [];
     for (const asset of assets) {
@@ -229,30 +243,37 @@ export async function uploadLiveActivitySources(options: {
         join(extracted, 'source.json'),
         root,
         async (key, bytes) => {
-          if (key !== sources[asset.target].key || nativeCaptureSha256(bytes) !== asset.sha256)
+          if (key !== sources[asset.target].key || nativeCaptureSha256(bytes) !== asset.sha256) {
             throw new Error(`Revalidated source differs from committed ${asset.target} identity`);
+          }
           writeFileSync(canonical, bytes);
         },
       );
       if (
         !isDeepStrictEqual(retained, sources[asset.target]) ||
         !isDeepStrictEqual(readLiveActivityManifest(root), committed)
-      )
+      ) {
         throw new Error(`Import changed the reviewed ${asset.target} manifest`);
+      }
       validated.push({ source: retained, archive: canonical });
     }
-    if (!readFileSync(join(fixtureRoot, LIVE_ACTIVITY_MANIFEST)).equals(manifestBytes))
+    if (!readFileSync(join(fixtureRoot, LIVE_ACTIVITY_MANIFEST)).equals(manifestBytes)) {
       throw new Error('Committed fixture manifest changed during validation');
+    }
     const store = options.store ?? createCreativeStore(createStoreCreativesClient());
     for (const { source, archive } of validated) {
-      if (!(await store.head(source.key))) await store.put(source.key, readFileSync(archive), 'application/zip');
+      if (!(await store.head(source.key))) {
+        await store.put(source.key, readFileSync(archive), 'application/zip');
+      }
       const url = new URL(`${storage.baseUrl}/${source.key}`);
-      if ((await (options.publicSha256 ?? publicSha256)(url.href)) !== source.sha256)
+      if ((await (options.publicSha256 ?? publicSha256)(url.href)) !== source.sha256) {
         throw new Error(`Public R2 SHA-256 verification failed for ${source.boardFamily}`);
+      }
       console.log(`Verified reviewed ${source.boardFamily} source ${source.sha256}`);
     }
-    if (!readFileSync(join(fixtureRoot, LIVE_ACTIVITY_MANIFEST)).equals(manifestBytes))
+    if (!readFileSync(join(fixtureRoot, LIVE_ACTIVITY_MANIFEST)).equals(manifestBytes)) {
       throw new Error('Committed fixture manifest changed during upload');
+    }
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }

@@ -49,7 +49,9 @@ function woodsSizeRedirectTarget(
     return null;
   }
   const target = resolveRenderBoard({ boardType: 'woods', climbLayoutId: climb.layoutId, compatibleSizeIds });
-  if (!target || !compatibleSizeIds.includes(target.sizeId)) return 'none';
+  if (!target || !compatibleSizeIds.includes(target.sizeId)) {
+    return 'none';
+  }
   return target;
 }
 
@@ -165,14 +167,18 @@ export default async function ClimbViewPage(props: { params: Promise<BoardRouteP
     // slug URL; on the normal path we pass it through to the SEO fragment and
     // the drawer.
     const currentClimb = await getClimb(parsedParams);
-    if (!currentClimb) notFound();
+    if (!currentClimb) {
+      notFound();
+    }
     const needsSlugRedirect =
       isNumericFormat || isUuidOnly(params.climb_uuid) || currentClimb.uuid !== parsedParams.climb_uuid;
 
     // Send a Woods climb on a size it does not fit to one it does. 307, not
     // 308: the target comes from climb data, which a re-measure can change.
     const woodsTarget = woodsSizeRedirectTarget(parsedParams, currentClimb);
-    if (woodsTarget === 'none') notFound();
+    if (woodsTarget === 'none') {
+      notFound();
+    }
     if (woodsTarget) {
       const target = woodsTarget;
       const targetUrl = tryConstructSlugViewUrl(
@@ -184,7 +190,9 @@ export default async function ClimbViewPage(props: { params: Promise<BoardRouteP
         currentClimb.uuid,
         currentClimb.name,
       );
-      if (!targetUrl) notFound();
+      if (!targetUrl) {
+        notFound();
+      }
       redirect(localeHref(targetUrl, await getLocale()));
     }
 

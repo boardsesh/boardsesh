@@ -119,16 +119,22 @@ export default function UserSmartCard({ userId, refreshKey = 0 }: UserSmartCardP
   }, [fetchData, refreshKey]);
 
   const gradeBars = useMemo(() => {
-    if (!rawStats) return [];
+    if (!rawStats) {
+      return [];
+    }
     const gradeAgg: Record<string, number> = {};
     for (const layout of rawStats.layoutStats) {
       // Per layout's board: MoonBoard's 6A buckets under V2.
       const mapping = getDifficultyMapping(gradeFormat, layout.boardType);
       for (const gc of layout.gradeCounts) {
         const num = parseInt(gc.grade, 10);
-        if (isNaN(num)) continue;
+        if (isNaN(num)) {
+          continue;
+        }
         const grade = mapping[num];
-        if (!grade) continue;
+        if (!grade) {
+          continue;
+        }
         gradeAgg[grade] = (gradeAgg[grade] || 0) + gc.count;
       }
     }
@@ -143,7 +149,9 @@ export default function UserSmartCard({ userId, refreshKey = 0 }: UserSmartCardP
 
   const donut = useMemo(() => {
     const total = gradeBars.reduce((sum: number, bar: GradeBar) => sum + bar.count, 0);
-    if (total <= 0) return { total: 0, segments: [] as DonutSegment[] };
+    if (total <= 0) {
+      return { total: 0, segments: [] as DonutSegment[] };
+    }
     const multipleGrades = gradeBars.length > 1;
     const gap = multipleGrades ? DONUT_SEGMENT_GAP : 0;
     let cursor = 0;
@@ -184,7 +192,9 @@ export default function UserSmartCard({ userId, refreshKey = 0 }: UserSmartCardP
     );
   }
 
-  if (!profile) return null;
+  if (!profile) {
+    return null;
+  }
 
   return (
     <MuiCard variant="outlined" className={styles.card}>

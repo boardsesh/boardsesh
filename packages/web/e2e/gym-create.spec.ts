@@ -25,7 +25,9 @@ test.describe('Create a gym from the directory', () => {
     let addressLookups = 0;
     await page.route('**/graphql', async (route) => {
       const request = route.request();
-      if (request.method() !== 'POST') return route.continue();
+      if (request.method() !== 'POST') {
+        return route.continue();
+      }
       const operation = request.postDataJSON() as { query?: unknown; variables?: { address?: unknown } };
       if (typeof operation.query !== 'string' || !/\blookupGymAddressCoordinates\b/.test(operation.query)) {
         return route.continue();
@@ -69,7 +71,9 @@ test.describe('Create a gym from the directory', () => {
     const savedUrl = /\/gyms\/new\?gym=/;
     for (let round = 0; round < 5 && !savedUrl.test(page.url()); round++) {
       await expect.poll(async () => savedUrl.test(page.url()) || (await addNewGym.isVisible())).toBe(true);
-      if (savedUrl.test(page.url())) break;
+      if (savedUrl.test(page.url())) {
+        break;
+      }
       answered = createGymAnswered();
       await addNewGym.click();
       await answered;

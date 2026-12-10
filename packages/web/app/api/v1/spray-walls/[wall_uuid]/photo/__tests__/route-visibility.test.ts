@@ -44,7 +44,9 @@ const backendCalls: BackendCall[] = [];
 
 /** `sprayWall(uuid)` as the backend answers a signed-out reader. */
 async function fakeBackend(_input: unknown, init?: RequestInit): Promise<Response> {
-  if (typeof init?.body !== 'string') throw new Error('expected a JSON string body');
+  if (typeof init?.body !== 'string') {
+    throw new Error('expected a JSON string body');
+  }
   const body = JSON.parse(init.body) as { variables: { uuid: unknown } };
   const headers = new Headers(init?.headers);
   backendCalls.push({ uuid: body.variables.uuid, headers });

@@ -42,7 +42,9 @@ export function getDefaultClimbViewPath(
   climbName?: string,
 ): string | null {
   const config = getDefaultBoardConfig(boardName, layoutId);
-  if (!config) return null;
+  if (!config) {
+    return null;
+  }
 
   return (
     tryConstructSlugViewUrl(boardName, layoutId, config.sizeId, config.setIds, angle, climbUuid, climbName) ??

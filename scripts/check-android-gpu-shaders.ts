@@ -16,7 +16,9 @@ const { values } = parseArgs({
     },
   },
 });
-if (!values.compiler) throw new Error('Pass --compiler with the Android NDK glslc path.');
+if (!values.compiler) {
+  throw new Error('Pass --compiler with the Android NDK glslc path.');
+}
 
 const kotlinSource = readFileSync(resolve(values.source), 'utf8');
 const layoutSource = readFileSync(join(dirname(resolve(values.source)), 'OverlayPacketLayout.kt'), 'utf8');
@@ -46,7 +48,9 @@ if (shaderMatches.length !== 3 || new Set(shaderMatches.map((match) => match[1])
 const directStructReturn = /\breturn\b[^;]*\b(lower|upper)\s*\[(?:[^[\]]|\[[^\]]*\])*\][\s)]*;/;
 for (const [, stage, literal] of shaderMatches) {
   const match = directStructReturn.exec(literal);
-  if (match) throw new Error(`${stage}: returns ${match[1]}[...] directly; copy the Hold into a local first (#7749).`);
+  if (match) {
+    throw new Error(`${stage}: returns ${match[1]}[...] directly; copy the Hold into a local first (#7749).`);
+  }
 }
 
 const outputDirectory = mkdtempSync(join(tmpdir(), 'boardsesh-gpu-shaders-'));
@@ -54,19 +58,29 @@ try {
   for (const [, stage, literal] of shaderMatches) {
     const expandedLiteral = literal.replace(/\$\{OverlayPacketLayout\.([A-Z_]+)\}/g, (_expression, name: string) => {
       const constant = layoutConstants.get(name);
-      if (constant === undefined) throw new Error(`${stage}: unknown generated constant ${name}.`);
+      if (constant === undefined) {
+        throw new Error(`${stage}: unknown generated constant ${name}.`);
+      }
       return constant;
     });
-    if (expandedLiteral.includes('$')) throw new Error(`${stage}: unsupported shader interpolation.`);
+    if (expandedLiteral.includes('$')) {
+      throw new Error(`${stage}: unsupported shader interpolation.`);
+    }
     // Match Kotlin trimIndent: drop blank boundary lines, then remove the
     // smallest indentation from nonblank lines. Validate the shipped strings,
     // not a second shader fixture that could drift from the native renderer.
     const lines = expandedLiteral.split(/\r?\n/);
-    if (lines[0].trim() === '') lines.shift();
-    if (lines.at(-1)?.trim() === '') lines.pop();
+    if (lines[0].trim() === '') {
+      lines.shift();
+    }
+    if (lines.at(-1)?.trim() === '') {
+      lines.pop();
+    }
     const indentation = Math.min(...lines.filter((line) => line.trim()).map((line) => line.search(/\S/)));
     const shader = lines.map((line) => (line.trim() ? line.slice(indentation) : '')).join('\n');
-    if (!shader.startsWith('#version 310 es\n')) throw new Error(`${stage}: expected GLSL ES 3.1.`);
+    if (!shader.startsWith('#version 310 es\n')) {
+      throw new Error(`${stage}: expected GLSL ES 3.1.`);
+    }
     const shaderPath = join(outputDirectory, shaderStages[stage]);
     writeFileSync(shaderPath, shader);
     const result = spawnSync(

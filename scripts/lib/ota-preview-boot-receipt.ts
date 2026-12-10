@@ -38,8 +38,9 @@ export function parsePreviewPlatform(input: unknown, platform: OtaPlatform): Pre
     !/^[0-9a-f]{64}$/.test(receipt.bundleSha256) ||
     typeof receipt.updateId !== 'string' ||
     !UPDATE_ID.test(receipt.updateId)
-  )
+  ) {
     throw new Error('Invalid preview platform receipt.');
+  }
   return receipt as unknown as PreviewPlatformReceipt;
 }
 
@@ -56,11 +57,13 @@ export function collectPreviewReceipt(
   const ios = parsePreviewPlatform(iosInput, 'ios');
   const android = parsePreviewPlatform(androidInput, 'android');
   for (const receipt of [ios, android]) {
-    if (receipt.commitHash !== metadata.headSha || receipt.branch !== metadata.branch)
+    if (receipt.commitHash !== metadata.headSha || receipt.branch !== metadata.branch) {
       throw new Error('Preview receipts disagree with the pinned commit/branch.');
+    }
   }
-  if (![metadata.runId, metadata.deploymentId].every((id) => Number.isSafeInteger(id) && id > 0))
+  if (![metadata.runId, metadata.deploymentId].every((id) => Number.isSafeInteger(id) && id > 0)) {
     throw new Error('Invalid preview provenance IDs.');
+  }
   const fields = (receipt: PreviewPlatformReceipt) => ({
     runtimeVersion: receipt.runtimeVersion,
     bundleSha256: receipt.bundleSha256,
@@ -101,12 +104,15 @@ export async function recordPreviewPlatformReceipt(
     bundlePath.includes('\\') ||
     bundlePath.includes('\0') ||
     /^[a-z]:/i.test(bundlePath)
-  )
+  ) {
     throw new Error('Unsafe preview bundle path.');
+  }
   let absolutePath = resolve(options.exportDir);
   for (const segment of segments) {
     absolutePath = resolve(absolutePath, segment);
-    if (lstatSync(absolutePath).isSymbolicLink()) throw new Error('Symbolic preview bundle path.');
+    if (lstatSync(absolutePath).isSymbolicLink()) {
+      throw new Error('Symbolic preview bundle path.');
+    }
   }
   const bundleSha256 = createHash('sha256').update(readFileSync(absolutePath)).digest('hex');
   const exportFiles = validateExport(options.exportDir, options.platform, bundleSha256);
@@ -122,16 +128,21 @@ export async function recordPreviewPlatformReceipt(
       signal: cancellation.signal,
       fetchImpl,
     });
-    if (!response.ok) throw new Error(`Preview manifest returned HTTP ${response.status}.`);
+    if (!response.ok) {
+      throw new Error(`Preview manifest returned HTTP ${response.status}.`);
+    }
     const served = classifyServedManifest(await response.text());
-    if (served.kind !== 'update') throw new Error('Preview did not serve an update.');
+    if (served.kind !== 'update') {
+      throw new Error('Preview did not serve an update.');
+    }
     const head = readServedHead(served.manifest);
     if (
       head.branch !== options.branch ||
       head.runtimeVersion !== options.runtimeVersion ||
       head.launchAssetHash !== sha256HexToBase64Url(bundleSha256)
-    )
+    ) {
       throw new Error('Preview head moved or differs from the uploaded export.');
+    }
     const receipt = parsePreviewPlatform({ ...options, bundleSha256, updateId: head.id }, options.platform);
     const { commitHash, branch, platform, runtimeVersion, updateId } = receipt;
     const saved = { commitHash, branch, platform, runtimeVersion, bundleSha256, updateId };
@@ -147,8 +158,9 @@ export async function recordPreviewPlatformReceipt(
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [iosPath, androidPath, headSha, branch, runId, deploymentId, outPath] = process.argv.slice(2);
-  if (!iosPath || !androidPath || !outPath)
+  if (!iosPath || !androidPath || !outPath) {
     throw new Error('Expected ios/android receipts, SHA, branch, run/deployment IDs and output path.');
+  }
   writeFileSync(
     outPath,
     `${JSON.stringify(

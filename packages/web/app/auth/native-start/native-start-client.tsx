@@ -22,15 +22,21 @@ function NativeStartInner() {
   const callbackUrl = params.get('callbackUrl') ?? '/';
 
   useEffect(() => {
-    if (submitted.current || currentAttempt.current) return;
-    if (!provider || !ALLOWED_PROVIDERS.has(provider)) return;
+    if (submitted.current || currentAttempt.current) {
+      return;
+    }
+    if (!provider || !ALLOWED_PROVIDERS.has(provider)) {
+      return;
+    }
     const controller = new AbortController();
     currentAttempt.current = controller;
     let active = true;
     const timeout = setTimeout(() => controller.abort(), 15_000);
 
     const prepareAttribution = async () => {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        return;
+      }
       try {
         const callback = new URL(callbackUrl, window.location.origin);
         const attemptId = callback.searchParams.get('attemptId');
@@ -65,30 +71,48 @@ function NativeStartInner() {
     };
     void (async () => {
       await prepareAttribution();
-      if (!active) return;
-      if (controller.signal.aborted) throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+      if (!active) {
+        return;
+      }
+      if (controller.signal.aborted) {
+        throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+      }
       const csrfToken = await getCsrfToken();
-      if (!active || submitted.current) return;
-      if (controller.signal.aborted) throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
-      if (!csrfToken || !formRef.current) throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+      if (!active || submitted.current) {
+        return;
+      }
+      if (controller.signal.aborted) {
+        throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+      }
+      if (!csrfToken || !formRef.current) {
+        throw new Error('PROVIDER_SIGNIN_UNAVAILABLE');
+      }
       submitted.current = true;
 
       const input = formRef.current.querySelector<HTMLInputElement>('input[name="csrfToken"]');
-      if (input) input.value = csrfToken;
+      if (input) {
+        input.value = csrfToken;
+      }
       formRef.current.submit();
     })()
       .catch(() => {
-        if (active) setFailed(true);
+        if (active) {
+          setFailed(true);
+        }
       })
       .finally(() => {
         clearTimeout(timeout);
-        if (currentAttempt.current === controller) currentAttempt.current = null;
+        if (currentAttempt.current === controller) {
+          currentAttempt.current = null;
+        }
       });
     return () => {
       active = false;
       clearTimeout(timeout);
       controller.abort();
-      if (currentAttempt.current === controller) currentAttempt.current = null;
+      if (currentAttempt.current === controller) {
+        currentAttempt.current = null;
+      }
     };
   }, [provider, callbackUrl]);
 

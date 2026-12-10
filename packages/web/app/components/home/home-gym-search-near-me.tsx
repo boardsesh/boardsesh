@@ -77,13 +77,17 @@ export default function HomeGymSearchNearMe({ locale }: HomeGymSearchNearMeProps
         1,
       );
       const target = localeHref(href, locale);
-      if (!navigateAcrossMarketingDocument(target)) router.push(target);
+      if (!navigateAcrossMarketingDocument(target)) {
+        router.push(target);
+      }
     },
     [locale, router],
   );
 
   useEffect(() => {
-    if (!awaitingFixRef.current || !coordinates) return;
+    if (!awaitingFixRef.current || !coordinates) {
+      return;
+    }
     awaitingFixRef.current = false;
     goToDirectory(coordinates.latitude, coordinates.longitude);
   }, [coordinates, goToDirectory]);

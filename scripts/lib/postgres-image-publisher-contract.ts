@@ -286,14 +286,22 @@ function stepByName(job: UnknownRecord, name: string): UnknownRecord | undefined
 }
 
 function normalizedStringArray(value: unknown): string[] {
-  if (typeof value === 'string') return [value];
-  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) return [];
+  if (typeof value === 'string') {
+    return [value];
+  }
+  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
+    return [];
+  }
   return [...value].sort();
 }
 
 function canonicalValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonicalValue);
-  if (!isRecord(value)) return value;
+  if (Array.isArray(value)) {
+    return value.map(canonicalValue);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
   return Object.fromEntries(
     Object.entries(value)
       .sort(([left], [right]) => left.localeCompare(right))
@@ -342,7 +350,9 @@ function requireRunPattern(
   message: string,
 ): void {
   const run = stringAt(stepByName(job, stepName) ?? {}, 'run');
-  if (run === undefined || !pattern.test(run)) failures.push(message);
+  if (run === undefined || !pattern.test(run)) {
+    failures.push(message);
+  }
 }
 
 function validateStepAllowlist(
@@ -386,7 +396,9 @@ function validatePrivilegedRunBodies(failures: string[], jobs: UnknownRecord): v
     }
 
     const job = recordAt(jobs, jobName);
-    if (!job) continue;
+    if (!job) {
+      continue;
+    }
     for (const [stepName, expectedHash] of Object.entries(reviewedHashes)) {
       const run = stringAt(stepByName(job, stepName) ?? {}, 'run');
       const actualHash = run === undefined ? undefined : createHash('sha256').update(run).digest('hex');
@@ -416,7 +428,9 @@ function validateCheckout(
   step: UnknownRecord | undefined,
   expectedPath?: string,
 ): void {
-  if (!step) return;
+  if (!step) {
+    return;
+  }
   const withInputs = recordAt(step, 'with');
   if (!withInputs) {
     failures.push(`${jobName} checkout must define exact inputs`);
@@ -438,7 +452,9 @@ function validateCheckout(
 
 function validateOrasSetup(failures: string[], jobName: string, job: UnknownRecord): void {
   const step = stepByName(job, 'Set up pinned ORAS client');
-  if (!step) return;
+  if (!step) {
+    return;
+  }
   const withInputs = recordAt(step, 'with');
   if (
     !withInputs ||
@@ -450,7 +466,9 @@ function validateOrasSetup(failures: string[], jobName: string, job: UnknownReco
 }
 
 function validateBuildStep(failures: string[], step: UnknownRecord | undefined, kind: 'portable' | 'seeded'): void {
-  if (!step) return;
+  if (!step) {
+    return;
+  }
   const withInputs = recordAt(step, 'with');
   if (!withInputs) {
     failures.push(`${kind} build must define exact inputs`);
@@ -1067,7 +1085,11 @@ export function createPostgresImagePublisherFailures({
   const failures: string[] = [];
   const publisher = parseWorkflow(publisherWorkflow, 'publisher workflow', failures);
   const contract = parseWorkflow(contractWorkflow, 'publisher contract workflow', failures);
-  if (publisher) validatePublisherDocument(failures, publisher, publisherWorkflow);
-  if (contract) validateContractDocument(failures, contract, contractWorkflow);
+  if (publisher) {
+    validatePublisherDocument(failures, publisher, publisherWorkflow);
+  }
+  if (contract) {
+    validateContractDocument(failures, contract, contractWorkflow);
+  }
   return failures;
 }

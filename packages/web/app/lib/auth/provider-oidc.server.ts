@@ -45,19 +45,27 @@ export function providerClient(
   provider: ProviderSecurityProvider,
 ): ProviderClient | undefined {
   const configured = options.providers.find((candidate) => (candidate.options?.id ?? candidate.id) === provider);
-  if (!configured || configured.type !== 'oauth') return undefined;
+  if (!configured || configured.type !== 'oauth') {
+    return undefined;
+  }
   const settings = (configured.options ?? {}) as { clientId?: unknown; clientSecret?: unknown; wellKnown?: unknown };
   const clientId = settings.clientId;
   const clientSecret = settings.clientSecret;
   const wellKnown = settings.wellKnown ?? configured.wellKnown ?? DEFAULT_DISCOVERY[provider];
-  if (typeof clientId !== 'string' || !clientId || typeof clientSecret !== 'string' || !clientSecret) return undefined;
-  if (typeof wellKnown !== 'string') return undefined;
+  if (typeof clientId !== 'string' || !clientId || typeof clientSecret !== 'string' || !clientSecret) {
+    return undefined;
+  }
+  if (typeof wellKnown !== 'string') {
+    return undefined;
+  }
   return { provider, clientId, clientSecret, discoveryUrl: wellKnown };
 }
 
 async function boundedJson(response: Response): Promise<unknown> {
   const text = await response.text();
-  if (Buffer.byteLength(text, 'utf8') > MAX_DOCUMENT_BYTES) throw new AuthBackendUnavailableError();
+  if (Buffer.byteLength(text, 'utf8') > MAX_DOCUMENT_BYTES) {
+    throw new AuthBackendUnavailableError();
+  }
   return JSON.parse(text) as unknown;
 }
 
@@ -72,7 +80,9 @@ async function fetchJson(url: string, init?: RequestInit): Promise<{ status: num
 }
 
 function stringField(body: unknown, name: string): string | undefined {
-  if (!body || typeof body !== 'object') return undefined;
+  if (!body || typeof body !== 'object') {
+    return undefined;
+  }
   const field = (body as Record<string, unknown>)[name];
   return typeof field === 'string' && field ? field : undefined;
 }
@@ -82,14 +92,20 @@ const DISCOVERY_TTL_MS = 60 * 60_000;
 
 async function discover(client: ProviderClient): Promise<Discovery> {
   const cached = discoveries.get(client.discoveryUrl);
-  if (cached && Date.now() - cached.fetchedAt < DISCOVERY_TTL_MS) return cached.discovery;
+  if (cached && Date.now() - cached.fetchedAt < DISCOVERY_TTL_MS) {
+    return cached.discovery;
+  }
   const { status, body } = await fetchJson(client.discoveryUrl);
   const issuer = stringField(body, 'issuer');
   const authorizationEndpoint = stringField(body, 'authorization_endpoint');
   const tokenEndpoint = stringField(body, 'token_endpoint');
   const jwksUri = stringField(body, 'jwks_uri');
-  if (status !== 200 || !issuer || !ISSUERS[client.provider].includes(issuer)) throw new AuthBackendUnavailableError();
-  if (!authorizationEndpoint || !tokenEndpoint || !jwksUri) throw new AuthBackendUnavailableError();
+  if (status !== 200 || !issuer || !ISSUERS[client.provider].includes(issuer)) {
+    throw new AuthBackendUnavailableError();
+  }
+  if (!authorizationEndpoint || !tokenEndpoint || !jwksUri) {
+    throw new AuthBackendUnavailableError();
+  }
   const discovery = { issuer, authorizationEndpoint, tokenEndpoint, jwksUri };
   discoveries.set(client.discoveryUrl, { discovery, fetchedAt: Date.now() });
   return discovery;
@@ -130,7 +146,9 @@ export async function authorizationUrl(
         : { prompt: 'select_account' }
       : {}),
   };
-  for (const [name, content] of Object.entries(parameters)) url.searchParams.set(name, content);
+  for (const [name, content] of Object.entries(parameters)) {
+    url.searchParams.set(name, content);
+  }
   return url.href;
 }
 
@@ -145,7 +163,9 @@ export type VerifiedProviderIdentity = {
 
 function decodeSegment(segment: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'));
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new AuthBackendUnavailableError();
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new AuthBackendUnavailableError();
+  }
   return parsed as Record<string, unknown>;
 }
 
@@ -155,7 +175,9 @@ const KEY_SET_TTL_MS = 60 * 60_000;
 async function fetchKeySet(jwksUri: string): Promise<readonly Record<string, unknown>[]> {
   const { status, body } = await fetchJson(jwksUri);
   const keys = body && typeof body === 'object' ? (body as { keys?: unknown }).keys : undefined;
-  if (status !== 200 || !Array.isArray(keys)) throw new AuthBackendUnavailableError();
+  if (status !== 200 || !Array.isArray(keys)) {
+    throw new AuthBackendUnavailableError();
+  }
   const usable = keys.filter(
     (candidate): candidate is Record<string, unknown> => !!candidate && typeof candidate === 'object',
   );
@@ -173,11 +195,16 @@ async function signingKey(jwksUri: string, keyId: string) {
   const fresh = cached && Date.now() - cached.fetchedAt < KEY_SET_TTL_MS ? cached.keys : undefined;
   const find = (keys: readonly Record<string, unknown>[]) => keys.filter((candidate) => candidate.kid === keyId);
   let matching = fresh ? find(fresh) : [];
-  if (matching.length === 0) matching = find(await fetchKeySet(jwksUri));
-  if (matching.length !== 1) throw new AuthBackendUnavailableError();
-  const { kty, n: modulus, e: exponent } = matching[0];
-  if (kty !== 'RSA' || typeof modulus !== 'string' || typeof exponent !== 'string')
+  if (matching.length === 0) {
+    matching = find(await fetchKeySet(jwksUri));
+  }
+  if (matching.length !== 1) {
     throw new AuthBackendUnavailableError();
+  }
+  const { kty, n: modulus, e: exponent } = matching[0];
+  if (kty !== 'RSA' || typeof modulus !== 'string' || typeof exponent !== 'string') {
+    throw new AuthBackendUnavailableError();
+  }
   return createPublicKey({ key: { kty, n: modulus, e: exponent }, format: 'jwk' });
 }
 
@@ -188,13 +215,18 @@ async function verifyIdToken(
   expectedNonce: string,
 ): Promise<VerifiedProviderIdentity> {
   const segments = idToken.split('.');
-  if (segments.length !== 3 || idToken.length > 16_384) throw new AuthBackendUnavailableError();
+  if (segments.length !== 3 || idToken.length > 16_384) {
+    throw new AuthBackendUnavailableError();
+  }
   const header = decodeSegment(segments[0]);
-  if (header.alg !== 'RS256' || typeof header.kid !== 'string') throw new AuthBackendUnavailableError();
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string') {
+    throw new AuthBackendUnavailableError();
+  }
   const key = await signingKey(discovery.jwksUri, header.kid);
   const signed = Buffer.from(`${segments[0]}.${segments[1]}`, 'utf8');
-  if (!verify('RSA-SHA256', signed, key, Buffer.from(segments[2], 'base64url')))
+  if (!verify('RSA-SHA256', signed, key, Buffer.from(segments[2], 'base64url'))) {
     throw new AuthBackendUnavailableError();
+  }
   const claims = decodeSegment(segments[1]);
   const now = Math.floor(Date.now() / 1000);
   const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
@@ -212,8 +244,9 @@ async function verifyIdToken(
     typeof claims.sub !== 'string' ||
     !claims.sub ||
     claims.sub.length > 1024
-  )
+  ) {
     throw new AuthBackendUnavailableError();
+  }
   const email = typeof claims.email === 'string' && claims.email ? claims.email : null;
   // Apple sends `email_verified` as the string "true".
   const emailVerified = claims.email_verified === true || claims.email_verified === 'true';
@@ -246,7 +279,9 @@ export async function redeemAuthorizationCode(
       }).toString(),
     });
     const idToken = stringField(body, 'id_token');
-    if (status !== 200 || !idToken) throw new AuthBackendUnavailableError();
+    if (status !== 200 || !idToken) {
+      throw new AuthBackendUnavailableError();
+    }
     return await verifyIdToken(client, discovery, idToken, roundTrip.nonce);
   } catch {
     throw new AuthBackendUnavailableError();

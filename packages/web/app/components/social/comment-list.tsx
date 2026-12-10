@@ -110,7 +110,9 @@ export default function CommentList({ entityType, entityId, refreshKey = 0, curr
 
   useEffect(() => {
     const element = sentinelRef.current;
-    if (!element) return;
+    if (!element) {
+      return;
+    }
 
     const observer = new IntersectionObserver(handleObserver, {
       root: null,

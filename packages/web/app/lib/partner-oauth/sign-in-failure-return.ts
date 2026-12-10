@@ -71,22 +71,30 @@ const PARSING_ORIGIN = 'https://partner-sign-in-return.invalid';
 
 /** The sign-in page path and query a candidate names, or null when it names anything else. */
 export function partnerSignInReturnPath(candidate: string | null | undefined): URL | null {
-  if (!candidate || candidate.length > MAX_PARTNER_QUERY_LENGTH + 256) return null;
+  if (!candidate || candidate.length > MAX_PARTNER_QUERY_LENGTH + 256) {
+    return null;
+  }
   let url: URL;
   try {
     url = new URL(candidate, PARSING_ORIGIN);
   } catch {
     return null;
   }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-  if (url.username || url.password || url.hash) return null;
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    return null;
+  }
+  if (url.username || url.password || url.hash) {
+    return null;
+  }
   return PARTNER_SIGN_IN_PATHNAME.test(url.pathname) ? url : null;
 }
 
 /** `<base>` or `<base>.<scope>` for a callback-url cookie, else null. */
 function callbackUrlCookie(name: string): { base: string; scope: string | null } | null {
   for (const base of CALLBACK_URL_COOKIE_NAMES) {
-    if (name === base) return { base, scope: null };
+    if (name === base) {
+      return { base, scope: null };
+    }
     if (name.startsWith(`${base}.`) && FLOW_SCOPE.test(name.slice(base.length + 1))) {
       return { base, scope: name.slice(base.length + 1) };
     }
@@ -121,26 +129,38 @@ function flowCallbackUrl(
     .filter((cookie) => callbackUrlCookie(cookie.name) !== null);
 
   const set = written.find((cookie) => !isRetired(cookie, nowMs));
-  if (set?.value) return set.value;
+  if (set?.value) {
+    return set.value;
+  }
   // A staged start also retires OLDER flows' cookies, so neither the retired
   // cookies nor the base cookie say anything about this one.
-  if (leg === 'start') return startCallbackUrl;
+  if (leg === 'start') {
+    return startCallbackUrl;
+  }
 
   const retiredScoped = written.find((cookie) => callbackUrlCookie(cookie.name)?.scope && isRetired(cookie, nowMs));
-  if (retiredScoped) return request.cookies.get(retiredScoped.name)?.value ?? null;
+  if (retiredScoped) {
+    return request.cookies.get(retiredScoped.name)?.value ?? null;
+  }
 
   const requestCookies = request.cookies.getAll();
-  if (requestCookies.some((cookie) => callbackUrlCookie(cookie.name)?.scope)) return null;
+  if (requestCookies.some((cookie) => callbackUrlCookie(cookie.name)?.scope)) {
+    return null;
+  }
   for (const base of CALLBACK_URL_COOKIE_NAMES) {
     const legacy = request.cookies.get(base)?.value;
-    if (legacy) return legacy;
+    if (legacy) {
+      return legacy;
+    }
   }
   return null;
 }
 
 function flowLeg(request: NextRequest): FlowLeg | null {
   const { pathname } = request.nextUrl;
-  if (request.method === 'POST' && FLOW_START.test(pathname)) return 'start';
+  if (request.method === 'POST' && FLOW_START.test(pathname)) {
+    return 'start';
+  }
   return FLOW_END.test(pathname) ? 'end' : null;
 }
 
@@ -154,9 +174,13 @@ const TIMED_OUT = Symbol('timed out');
 /** The body as text, or null when it is over the cap, stalls past the deadline or cannot be read. */
 async function boundedStartBody(request: NextRequest): Promise<string | null> {
   const declaredLength = Number(request.headers.get('Content-Length'));
-  if (Number.isFinite(declaredLength) && declaredLength > MAX_START_BODY_BYTES) return null;
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_START_BODY_BYTES) {
+    return null;
+  }
   const reader = request.clone().body?.getReader();
-  if (!reader) return null;
+  if (!reader) {
+    return null;
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<typeof TIMED_OUT>((resolve) => {
     timer = setTimeout(() => resolve(TIMED_OUT), START_BODY_DEADLINE_MS);
@@ -171,10 +195,16 @@ async function boundedStartBody(request: NextRequest): Promise<string | null> {
     let bytes = 0;
     for (;;) {
       const chunk = await Promise.race([reader.read(), deadline]);
-      if (chunk === TIMED_OUT) return abandon();
-      if (chunk.done) break;
+      if (chunk === TIMED_OUT) {
+        return abandon();
+      }
+      if (chunk.done) {
+        break;
+      }
       bytes += chunk.value.byteLength;
-      if (bytes > MAX_START_BODY_BYTES) return abandon();
+      if (bytes > MAX_START_BODY_BYTES) {
+        return abandon();
+      }
       chunks.push(chunk.value);
     }
     return new TextDecoder().decode(Buffer.concat(chunks));
@@ -200,7 +230,9 @@ function lastValue(search: URLSearchParams, name: string): string | undefined {
  * other request, or a body that is too big, stalls or does not parse.
  */
 export async function readSignInStartCallbackUrl(request: NextRequest): Promise<string | null> {
-  if (flowLeg(request) !== 'start') return null;
+  if (flowLeg(request) !== 'start') {
+    return null;
+  }
   const fromQuery = lastValue(request.nextUrl.searchParams, 'callbackUrl');
   const contentType = request.headers.get('content-type');
   const kind = contentType?.includes('application/json')
@@ -212,7 +244,9 @@ export async function readSignInStartCallbackUrl(request: NextRequest): Promise<
   let fromBody: unknown;
   if (request.body && kind) {
     const text = await boundedStartBody(request);
-    if (text === null) return null;
+    if (text === null) {
+      return null;
+    }
     if (kind === 'form') {
       fromBody = lastValue(new URLSearchParams(text), 'callbackUrl');
     } else {
@@ -223,7 +257,9 @@ export async function readSignInStartCallbackUrl(request: NextRequest): Promise<
         // NextAuth's own `req.json()` throws here too: the start fails before any redirect.
         return null;
       }
-      if (typeof parsed === 'object' && parsed !== null) fromBody = (parsed as Record<string, unknown>).callbackUrl;
+      if (typeof parsed === 'object' && parsed !== null) {
+        fromBody = (parsed as Record<string, unknown>).callbackUrl;
+      }
     }
   }
   const callbackUrl = fromBody ?? fromQuery;
@@ -232,10 +268,14 @@ export async function readSignInStartCallbackUrl(request: NextRequest): Promise<
 
 /** An error destination NextAuth names, or null. */
 function errorDestination(target: string | null): URL | null {
-  if (!target) return null;
+  if (!target) {
+    return null;
+  }
   try {
     const destination = new URL(target, PARSING_ORIGIN);
-    if (!ERROR_DESTINATIONS.has(destination.pathname)) return null;
+    if (!ERROR_DESTINATIONS.has(destination.pathname)) {
+      return null;
+    }
     return destination.searchParams.has(SIGN_IN_ERROR_PARAMETER) ? destination : null;
   } catch {
     return null;
@@ -245,7 +285,9 @@ function errorDestination(target: string | null): URL | null {
 /** The partner page path to send the browser to instead, with the error code. */
 function partnerReturnFor(destination: URL, callbackUrl: string | null): string | null {
   const partnerReturn = partnerSignInReturnPath(callbackUrl);
-  if (!partnerReturn) return null;
+  if (!partnerReturn) {
+    return null;
+  }
   const errorCode = destination.searchParams.get(SIGN_IN_ERROR_PARAMETER) ?? '';
   partnerReturn.searchParams.delete(SIGNED_IN_PARAMETER);
   partnerReturn.searchParams.set(SIGN_IN_ERROR_PARAMETER, ERROR_CODE.test(errorCode) ? errorCode : GENERIC_ERROR_CODE);
@@ -253,7 +295,9 @@ function partnerReturnFor(destination: URL, callbackUrl: string | null): string 
 }
 
 async function jsonBody(response: Response): Promise<Record<string, unknown> | null> {
-  if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')) return null;
+  if (!/^application\/json(?:\s*;|$)/i.test(response.headers.get('Content-Type') ?? '')) {
+    return null;
+  }
   try {
     const body: unknown = await response.clone().json();
     return typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
@@ -272,13 +316,19 @@ export async function withPartnerSignInFailureReturn(
   startCallbackUrl: string | null = null,
 ): Promise<Response> {
   const leg = flowLeg(request);
-  if (!leg) return response;
+  if (!leg) {
+    return response;
+  }
 
   if (response.status >= 300 && response.status < 400) {
     const destination = errorDestination(response.headers.get('Location'));
-    if (!destination) return response;
+    if (!destination) {
+      return response;
+    }
     const partnerPath = partnerReturnFor(destination, flowCallbackUrl(request, response, leg, startCallbackUrl));
-    if (!partnerPath) return response;
+    if (!partnerPath) {
+      return response;
+    }
     const headers = new Headers(response.headers);
     headers.set('Location', partnerPath);
     return new Response(null, { status: response.status, headers });
@@ -288,9 +338,13 @@ export async function withPartnerSignInFailureReturn(
   const body = await jsonBody(response);
   const url = typeof body?.url === 'string' ? body.url : null;
   const destination = errorDestination(url);
-  if (!body || !url || !destination) return response;
+  if (!body || !url || !destination) {
+    return response;
+  }
   const partnerPath = partnerReturnFor(destination, flowCallbackUrl(request, response, leg, startCallbackUrl));
-  if (!partnerPath) return response;
+  if (!partnerPath) {
+    return response;
+  }
   const headers = new Headers(response.headers);
   headers.delete('Content-Length');
   // Absolute, on the origin NextAuth itself named: next-auth/react parses it with `new URL`.

@@ -15,7 +15,9 @@ describe('decideMigrationTarget', () => {
       pending,
     );
     expect(decision.action).toBe('skip-remote');
-    if (decision.action !== 'skip-remote') return;
+    if (decision.action !== 'skip-remote') {
+      return;
+    }
     expect(decision.message).toContain('vibetunnel-dev-1');
     expect(decision.message).toContain('100.64.0.7');
     expect(decision.message).toContain('0272_sync_deletions_cutoff_guard');
@@ -47,9 +49,15 @@ function createStubClient(tracker: TrackerState) {
     if (sqlText.includes('has_drizzle')) {
       return [{ has_drizzle: tracker.hasDrizzle, has_public: tracker.hasPublic }];
     }
-    if (sqlText.includes('FROM drizzle."__drizzle_migrations" ORDER BY')) return [{ created_at: tracker.drizzleLast }];
-    if (sqlText.includes('FROM public."__drizzle_migrations" ORDER BY')) return [{ created_at: tracker.publicLast }];
-    if (sqlText.includes('public_tracker_exists')) return [{ public_tracker_exists: tracker.hasPublic }];
+    if (sqlText.includes('FROM drizzle."__drizzle_migrations" ORDER BY')) {
+      return [{ created_at: tracker.drizzleLast }];
+    }
+    if (sqlText.includes('FROM public."__drizzle_migrations" ORDER BY')) {
+      return [{ created_at: tracker.publicLast }];
+    }
+    if (sqlText.includes('public_tracker_exists')) {
+      return [{ public_tracker_exists: tracker.hasPublic }];
+    }
     return [];
   };
   const client = Object.assign(
@@ -95,7 +103,9 @@ describe('prepareMigrations', () => {
     // Start just below the cutoff migration so only the last few .sql files are read.
     const journal = loadMigrationJournal();
     const cutoffEntry = journal.entries.find((entry) => entry.tag.includes('sync_deletions_cutoff'));
-    if (!cutoffEntry) throw new Error('cutoff migration missing from journal');
+    if (!cutoffEntry) {
+      throw new Error('cutoff migration missing from journal');
+    }
     const { client, statements } = createStubClient({ ...behind, drizzleLast: cutoffEntry.when - 1 });
     const order: string[] = [];
     const installCutoffHelper = vi.fn(() => {

@@ -220,7 +220,9 @@ async function main(): Promise<void> {
   for (const asset of [mp4, webm]) {
     const bytes = statSync(asset).size;
     console.log(`${asset}: ${bytes} bytes`);
-    if (bytes > maxBytes) throw new Error(`${asset} exceeds the ${maxBytes} byte asset guard`);
+    if (bytes > maxBytes) {
+      throw new Error(`${asset} exceeds the ${maxBytes} byte asset guard`);
+    }
   }
   console.log(`${poster}: ${statSync(poster).size} bytes`);
 }

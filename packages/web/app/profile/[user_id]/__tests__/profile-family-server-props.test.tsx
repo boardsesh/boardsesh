@@ -64,7 +64,9 @@ describe('profile-family server props', () => {
     const profile = await ProfilePage({ params: params() });
     const statistics = await ProfileStatisticsPage({ params: params() });
     const sessions = await ProfileSessionsPage({ params: params() });
-    for (const marker of ownerSeedMarkers) expect(JSON.stringify(profile)).toContain(marker);
+    for (const marker of ownerSeedMarkers) {
+      expect(JSON.stringify(profile)).toContain(marker);
+    }
     expect(JSON.stringify(statistics)).toContain('OWNER_LOGBOOK');
     expect(JSON.stringify(statistics)).toContain('"initialIsOwnProfile":true');
     expect(JSON.stringify(sessions)).toContain('"isAuthenticatedSSR":true');
@@ -76,8 +78,9 @@ describe('profile-family server props', () => {
   it('propagates credential uncertainty before any profile-family data fetch', async () => {
     controls.token.mockRejectedValue(new Error('primary authority unavailable'));
     controls.session.mockRejectedValue(new Error('primary authority unavailable'));
-    for (const page of [ProfilePage, ProfileStatisticsPage, ProfileSessionsPage])
+    for (const page of [ProfilePage, ProfileStatisticsPage, ProfileSessionsPage]) {
       await expect(page({ params: params() })).rejects.toThrow('primary authority unavailable');
+    }
     expect(controls.profile).not.toHaveBeenCalled();
     expect(controls.stats).not.toHaveBeenCalled();
     expect(controls.beta).not.toHaveBeenCalled();

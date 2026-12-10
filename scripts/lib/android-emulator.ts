@@ -26,7 +26,9 @@ export const EMULATOR_SERIAL = `emulator-${EMULATOR_PORT}`;
 
 export function avdExists(name: string, env: NodeJS.ProcessEnv): boolean {
   const result = runCapture(avdmanagerPath(resolveAndroidHome()), ['list', 'avd', '-c'], { env });
-  if (result.status !== 0) return false;
+  if (result.status !== 0) {
+    return false;
+  }
   return result.stdout
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -34,7 +36,9 @@ export function avdExists(name: string, env: NodeJS.ProcessEnv): boolean {
 }
 
 export function ensureAvd(env: NodeJS.ProcessEnv, name = AVD_NAME): void {
-  if (avdExists(name, env)) return;
+  if (avdExists(name, env)) {
+    return;
+  }
   const home = resolveAndroidHome();
   console.log(`${LOG} Creating AVD ${name} (${SYSTEM_IMAGE}, ${AVD_DEVICE_PROFILE})...`);
   // `echo no` declines the "create a custom hardware profile?" prompt.
@@ -46,13 +50,17 @@ export function ensureAvd(env: NodeJS.ProcessEnv, name = AVD_NAME): void {
     ],
     { env },
   );
-  if (status !== 0) throw new Error(`Failed to create AVD ${name}`);
+  if (status !== 0) {
+    throw new Error(`Failed to create AVD ${name}`);
+  }
 }
 
 /** Serial of the first ready `emulator-*` device, or null. */
 export function resolveRunningEmulator(env: NodeJS.ProcessEnv): string | null {
   const result = runCapture(adbPath(resolveAndroidHome()), ['devices'], { env });
-  if (result.status !== 0) return null;
+  if (result.status !== 0) {
+    return null;
+  }
   const serial = result.stdout
     .split(/\r?\n/)
     .slice(1)
@@ -107,8 +115,9 @@ export function bootEmulator(env: NodeJS.ProcessEnv, options: BootOptions = {}):
     const running = resolveRunningEmulator(env);
     if (running) {
       console.log(`${LOG} Reusing running emulator ${running}.`);
-      if (!waitForBoot(running, env, bootTimeoutSeconds()))
+      if (!waitForBoot(running, env, bootTimeoutSeconds())) {
         throw new Error(`Emulator ${running} did not finish booting`);
+      }
       return running;
     }
   }
@@ -137,9 +146,13 @@ export function bootEmulator(env: NodeJS.ProcessEnv, options: BootOptions = {}):
     'UTC',
   ];
   args.push('-gpu', gpu, '-accel', 'auto');
-  if (headless) args.push('-no-window');
+  if (headless) {
+    args.push('-no-window');
+  }
   const extra = (process.env.BOARDSESH_EMULATOR_EXTRA_ARGS ?? '').trim();
-  if (extra) args.push(...extra.split(/\s+/));
+  if (extra) {
+    args.push(...extra.split(/\s+/));
+  }
 
   // Headless swiftshader's GL context is steadier under a virtual X server; wrap
   // with xvfb-run when there's no display and it's available.

@@ -30,7 +30,9 @@ function flushVitalsBuffer(buffer: VitalsBuffer): void {
     clearTimeout(buffer.timerId);
     buffer.timerId = null;
   }
-  if (buffer.metrics.size === 0) return;
+  if (buffer.metrics.size === 0) {
+    return;
+  }
 
   const pageUrl = buffer.pageUrl;
   const metrics = buffer.metrics;
@@ -40,7 +42,9 @@ function flushVitalsBuffer(buffer: VitalsBuffer): void {
   // No web-vitals off /admin, and none off /embed/** — embeds run inside
   // third-party sites with no consent surface (see isEmbedAnalyticsUrl) — or
   // off the kiosk and partner OAuth pages (isProductAnalyticsFreeUrl).
-  if (!hasAnalyticsConsent() || !pageUrl || isAdminAnalyticsUrl(pageUrl) || isProductAnalyticsFreeUrl(pageUrl)) return;
+  if (!hasAnalyticsConsent() || !pageUrl || isAdminAnalyticsUrl(pageUrl) || isProductAnalyticsFreeUrl(pageUrl)) {
+    return;
+  }
 
   const props: Record<string, string | number | boolean | null> = {
     $current_url: analyticsPathname(pageUrl),
@@ -74,29 +78,39 @@ export default function AnalyticsClient() {
     // each metric.
     if (!granted) {
       const buffer = bufferRef.current;
-      if (buffer.timerId !== null) clearTimeout(buffer.timerId);
+      if (buffer.timerId !== null) {
+        clearTimeout(buffer.timerId);
+      }
       buffer.metrics.clear();
       buffer.pageUrl = null;
       buffer.timerId = null;
       return;
     }
-    if (vitalsRegistered.current) return;
+    if (vitalsRegistered.current) {
+      return;
+    }
     // /embed/** widgets are full-document loads with no in-app navigation
     // away, so skipping registration at mount disables web-vitals capture
     // there entirely (GDPR: no consent surface inside a third-party iframe —
     // see isEmbedAnalyticsUrl). The flush-time check above is the backstop.
-    if (isProductAnalyticsFreeUrl(window.location.href)) return;
+    if (isProductAnalyticsFreeUrl(window.location.href)) {
+      return;
+    }
     vitalsRegistered.current = true;
 
     const reportVital = (metric: Metric): void => {
-      if (!hasAnalyticsConsent()) return;
+      if (!hasAnalyticsConsent()) {
+        return;
+      }
       const buffer = bufferRef.current;
       if (buffer.metrics.size === 0) {
         buffer.pageUrl = typeof window === 'undefined' ? null : window.location.href;
         buffer.timerId = setTimeout(() => flushVitalsBuffer(buffer), FLUSH_DELAY_MS);
       }
       buffer.metrics.set(metric.name, metric);
-      if (buffer.metrics.size >= ALLOWED_METRICS.length) flushVitalsBuffer(buffer);
+      if (buffer.metrics.size >= ALLOWED_METRICS.length) {
+        flushVitalsBuffer(buffer);
+      }
     };
 
     onCLS(reportVital);
@@ -116,12 +130,18 @@ export default function AnalyticsClient() {
   }, []);
 
   useEffect(() => {
-    if (!pathname || !granted || !hasAnalyticsConsent()) return;
-    if (isAdminAnalyticsUrl(pathname)) return;
+    if (!pathname || !granted || !hasAnalyticsConsent()) {
+      return;
+    }
+    if (isAdminAnalyticsUrl(pathname)) {
+      return;
+    }
     // No PostHog pageviews off /embed/** (third-party iframe, no consent
     // surface — see isEmbedAnalyticsUrl) or the partner OAuth pages. Kiosk
     // keeps first-party telemetry on its own transport.
-    if (isProductAnalyticsFreeUrl(pathname)) return;
+    if (isProductAnalyticsFreeUrl(pathname)) {
+      return;
+    }
 
     // Flush metrics buffered against the previous URL before recording the new
     // pageview, so each `$web_vitals` event stays bound to the page it

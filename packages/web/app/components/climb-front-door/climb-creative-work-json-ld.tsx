@@ -26,7 +26,9 @@ type ClimbCreativeWorkJsonLdProps = {
 
 /** ISO-ish timestamp or nothing — an unparseable string is worse than no field. */
 function validDate(value: string | null | undefined): string | null {
-  if (!value) return null;
+  if (!value) {
+    return null;
+  }
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }

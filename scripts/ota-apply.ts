@@ -93,8 +93,12 @@ export async function withReadRetries<Result>(
     } catch (error) {
       // A refused login is not a server that might answer next time. It is
       // rethrown as it is, so it ends the run as a tool failure with its own words.
-      if (error instanceof AdminLoginRefusedError) throw error;
-      if (attempt >= attempts) throw new ServerUnreadableError(error);
+      if (error instanceof AdminLoginRefusedError) {
+        throw error;
+      }
+      if (attempt >= attempts) {
+        throw new ServerUnreadableError(error);
+      }
       await sleep(delayMs);
     }
   }
@@ -134,7 +138,9 @@ export async function readLiveState(client: XpremAdminClient, desired: OtaDesire
 export async function describeLicense(client: XpremAdminClient): Promise<{ valid: boolean | null; line: string }> {
   try {
     const license = await client.getLicense();
-    if (license.valid) return { valid: true, line: `${LOG} licence: valid. Branch protection is available.` };
+    if (license.valid) {
+      return { valid: true, line: `${LOG} licence: valid. Branch protection is available.` };
+    }
     const why = license.validationErrorCode ? ` (${license.validationErrorCode})` : '';
     return {
       valid: false,
@@ -157,7 +163,9 @@ export async function describeLicense(client: XpremAdminClient): Promise<{ valid
  * signals are accepted.
  */
 function isLicenseRefusal(error: unknown, licenseValid: boolean | null): boolean {
-  if (!(error instanceof XpremApiError) || (error.status !== 402 && error.status !== 403)) return false;
+  if (!(error instanceof XpremApiError) || (error.status !== 402 && error.status !== 403)) {
+    return false;
+  }
   return licenseValid === false || /licen[cs]e|enterprise/i.test(error.message);
 }
 
@@ -181,8 +189,12 @@ async function applyChange(client: XpremAdminClient, change: OtaPlannedChange): 
       const [channels, branches] = await Promise.all([client.getChannels(), client.getBranches()]);
       const channel = channels.find((candidate) => candidate.releaseChannelName === change.channel);
       const branch = branches.find((candidate) => candidate.branchName === change.branch);
-      if (!channel) throw new Error(`Channel "${change.channel}" disappeared before it could be mapped.`);
-      if (!branch) throw new Error(`Branch "${change.branch}" disappeared before "${change.channel}" could be mapped.`);
+      if (!channel) {
+        throw new Error(`Channel "${change.channel}" disappeared before it could be mapped.`);
+      }
+      if (!branch) {
+        throw new Error(`Branch "${change.branch}" disappeared before "${change.channel}" could be mapped.`);
+      }
       if (branch.branchId === null) {
         // A "Legacy" branch: listed without an id, and the mapping endpoint has
         // nothing else to address it by.
@@ -190,7 +202,9 @@ async function applyChange(client: XpremAdminClient, change: OtaPlannedChange): 
           `Branch "${change.branch}" has no id on the server, so "${change.channel}" cannot be mapped to it.`,
         );
       }
-      if (channel.branchId !== null && sameId(channel.branchId, branch.branchId)) return;
+      if (channel.branchId !== null && sameId(channel.branchId, branch.branchId)) {
+        return;
+      }
       await client.mapChannelToBranch(channel, branch.branchId);
     }
   }
@@ -213,7 +227,9 @@ export async function applyChanges(
     try {
       await applyChange(client, change);
     } catch (error) {
-      if (change.kind !== 'protect-branch' || !isLicenseRefusal(error, options.licenseValid)) throw error;
+      if (change.kind !== 'protect-branch' || !isLicenseRefusal(error, options.licenseValid)) {
+        throw error;
+      }
       refusedForLicense.push(change.branch);
     }
   }
@@ -233,8 +249,12 @@ export function formatPlan(plan: OtaPlan, only: readonly OtaChangeKind[] | null 
     const label = only === null || only.includes(change.kind) ? 'drift' : 'pending manual apply';
     lines.push(`${LOG} ${label}: ${change.summary}`);
   }
-  for (const blocked of plan.blocked) lines.push(`${LOG} blocked: ${blocked}`);
-  for (const report of plan.reports) lines.push(`${LOG} note: ${report}`);
+  for (const blocked of plan.blocked) {
+    lines.push(`${LOG} blocked: ${blocked}`);
+  }
+  for (const report of plan.reports) {
+    lines.push(`${LOG} note: ${report}`);
+  }
   return lines;
 }
 
@@ -254,17 +274,23 @@ export function parseApplyArgs(argv: string[]): ApplyArgs {
       apply = true;
     } else if (flag === '--only') {
       const list = args[++index];
-      if (!list || list.startsWith('--')) throw new Error('--only needs a comma-separated list of change kinds.');
+      if (!list || list.startsWith('--')) {
+        throw new Error('--only needs a comma-separated list of change kinds.');
+      }
       only = list.split(',').map((entry) => {
         const kind = OTA_CHANGE_KINDS.find((candidate) => candidate === entry.trim());
-        if (!kind) throw new Error(`Unknown change kind "${entry}". Expected: ${OTA_CHANGE_KINDS.join(', ')}.`);
+        if (!kind) {
+          throw new Error(`Unknown change kind "${entry}". Expected: ${OTA_CHANGE_KINDS.join(', ')}.`);
+        }
         return kind;
       });
     } else {
       throw new Error(`Unknown argument: ${flag}. Expected --apply and, with it, --only <kinds>.`);
     }
   }
-  if (only !== null && !apply) throw new Error('--only narrows --apply and means nothing without it.');
+  if (only !== null && !apply) {
+    throw new Error('--only narrows --apply and means nothing without it.');
+  }
   return { apply, only };
 }
 
@@ -286,9 +312,13 @@ export async function runOtaApply(
   assertDeclarable(desired);
   const plan = buildOtaPlan(desired, await withReadRetries(() => readLiveState(client, desired), retry));
   const license = await describeLicense(client);
-  for (const line of formatPlan(plan, options.only)) log(line);
+  for (const line of formatPlan(plan, options.only)) {
+    log(line);
+  }
   log(license.line);
-  if (!hasDrift(plan)) return EXIT_IN_SYNC;
+  if (!hasDrift(plan)) {
+    return EXIT_IN_SYNC;
+  }
   if (!options.apply) {
     log(`${LOG} ${plan.changes.length} change(s) pending. Re-run with --apply to make them.`);
     return EXIT_DRIFT;
@@ -314,11 +344,15 @@ export async function runOtaApply(
   const unconverged = after.changes.filter(allowed);
   if (unconverged.length > 0 || options.only === null) {
     log(`${LOG} Drift remains after applying:`);
-    for (const line of formatPlan(after, options.only)) log(line);
+    for (const line of formatPlan(after, options.only)) {
+      log(line);
+    }
     return EXIT_DRIFT;
   }
   log(`${LOG} Applied what an unattended run may. Left for a manual apply:`);
-  for (const line of formatPlan(after, options.only)) log(line);
+  for (const line of formatPlan(after, options.only)) {
+    log(line);
+  }
   return EXIT_IN_SYNC;
 }
 

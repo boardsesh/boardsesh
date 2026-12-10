@@ -60,11 +60,17 @@ function findAll(node: React.ReactNode, type: unknown): React.ReactElement[] {
   const found: React.ReactElement[] = [];
   const visit = (current: React.ReactNode): void => {
     if (Array.isArray(current)) {
-      for (const child of current) visit(child);
+      for (const child of current) {
+        visit(child);
+      }
       return;
     }
-    if (!React.isValidElement(current)) return;
-    if (current.type === type) found.push(current);
+    if (!React.isValidElement(current)) {
+      return;
+    }
+    if (current.type === type) {
+      found.push(current);
+    }
     visit((current.props as { children?: React.ReactNode }).children);
   };
   visit(node);

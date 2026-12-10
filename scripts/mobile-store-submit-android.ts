@@ -119,7 +119,9 @@ async function readDecision(accessToken: string, versionCodes: readonly number[]
 
 /** GET-only: the decision for every build of the version. */
 export async function androidSubmissionStatus(options: { accessToken: string; versionCodes: readonly number[] }) {
-  for (const versionCode of options.versionCodes) parseExpectedVersionCode(String(versionCode));
+  for (const versionCode of options.versionCodes) {
+    parseExpectedVersionCode(String(versionCode));
+  }
   return readDecision(options.accessToken, options.versionCodes);
 }
 
@@ -133,7 +135,9 @@ export async function androidSubmissionStatus(options: { accessToken: string; ve
 export function isInReviewRefusal(message: string): boolean {
   const commit = message.indexOf(':commit?');
   const detailStart = message.indexOf('): ', commit);
-  if (commit === -1 || detailStart === -1) return false;
+  if (commit === -1 || detailStart === -1) {
+    return false;
+  }
   const detail = message.slice(detailStart + 3);
   return /\b(in review|under review|being reviewed)\b/i.test(detail) && !/changesNotSentForReview/i.test(detail);
 }
@@ -148,7 +152,9 @@ export async function submitAndroidProduction(options: { accessToken: string; ve
   const { accessToken, versionCode, apply } = options;
   parseExpectedVersionCode(String(versionCode));
   const before = await readDecision(accessToken, [versionCode]);
-  if (before.status !== 'pending') return { action: 'none', versionCode, ...before };
+  if (before.status !== 'pending') {
+    return { action: 'none', versionCode, ...before };
+  }
   if (!apply) {
     const plan = await promoteAndroidProduction({ accessToken, versionCode, rolloutPercent: 100, apply: false });
     return { action: 'plan', versionCode, ...before, plan };
@@ -208,7 +214,9 @@ async function main() {
       throw new Error('Usage: [--status | --apply]');
     }
     const secret = process.env['GOOGLE_PLAY_SERVICE_ACCOUNT_JSON'];
-    if (!secret) throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    if (!secret) {
+      throw new Error('Missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON');
+    }
     const report = args.includes('--status')
       ? {
           action: 'status',
@@ -223,13 +231,17 @@ async function main() {
           apply: args.includes('--apply'),
         });
     const output = `${JSON.stringify(report, null, 2)}\n`;
-    if (process.env['STORE_SUBMIT_ANDROID_OUTPUT']) writeFileSync(process.env['STORE_SUBMIT_ANDROID_OUTPUT'], output);
+    if (process.env['STORE_SUBMIT_ANDROID_OUTPUT']) {
+      writeFileSync(process.env['STORE_SUBMIT_ANDROID_OUTPUT'], output);
+    }
     if (process.env['GITHUB_OUTPUT']) {
       appendFileSync(process.env['GITHUB_OUTPUT'], `status=${report.status}\naction=${report.action}\n`);
     }
     console.log(output);
     const annotation = report.status === 'blocked' || report.status === 'superseded' ? 'warning' : 'notice';
-    if (process.env['GITHUB_ACTIONS']) console.log(`::${annotation}::Android: ${report.status}. ${report.reason}`);
+    if (process.env['GITHUB_ACTIONS']) {
+      console.log(`::${annotation}::Android: ${report.status}. ${report.reason}`);
+    }
     return 0;
   } catch (error) {
     console.error(`[mobile-store-submit-android] ${error instanceof Error ? error.message : 'Operation failed'}`);

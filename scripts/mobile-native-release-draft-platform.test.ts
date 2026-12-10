@@ -48,7 +48,9 @@ describe('independent automatic store drafts', () => {
   it('keeps every workflow shell block syntactically valid', () => {
     for (const job of Object.values(workflow.jobs)) {
       for (const step of job.steps ?? []) {
-        if (step.run) expect(() => execFileSync('bash', ['-n'], { input: step.run })).not.toThrow();
+        if (step.run) {
+          expect(() => execFileSync('bash', ['-n'], { input: step.run })).not.toThrow();
+        }
       }
     }
   });

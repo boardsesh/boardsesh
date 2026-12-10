@@ -77,14 +77,14 @@ describe('native browser provider start', () => {
       selection.provider = 'google';
       const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
       let settle!: () => void;
-      if (pending === 'csrf')
+      if (pending === 'csrf') {
         getCsrfToken.mockImplementation(
           () =>
             new Promise<string>((resolve) => {
               settle = () => resolve('held-csrf');
             }),
         );
-      else {
+      } else {
         selection.callbackUrl = `${window.location.origin}/api/auth/native/callback?attemptId=${'a'.repeat(32)}`;
         vi.stubGlobal(
           'fetch',
@@ -111,7 +111,9 @@ describe('native browser provider start', () => {
       });
       expect(screen.queryByRole('button', { name: tFromCatalog('auth', 'nativeStart.retryProviders') })).toBeTruthy();
       expect(submit).not.toHaveBeenCalled();
-      if (pending === 'attribution') expect(getCsrfToken).not.toHaveBeenCalled();
+      if (pending === 'attribution') {
+        expect(getCsrfToken).not.toHaveBeenCalled();
+      }
     },
   );
 });

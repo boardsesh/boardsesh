@@ -26,7 +26,9 @@ function captureGates(screenshot: string): NativeSelector[] {
     .reduce((lastIndex, command, index) => (command.takeScreenshot ? index : lastIndex), -1);
   return commands.slice(precedingCapture + 1, captureIndex).flatMap((command) => {
     const wait = command.extendedWaitUntil;
-    if (!wait || wait.optional || !wait.visible) return [];
+    if (!wait || wait.optional || !wait.visible) {
+      return [];
+    }
     return typeof wait.visible === 'string' ? [{ text: wait.visible }] : [wait.visible];
   });
 }
@@ -62,7 +64,9 @@ function matchesGate(selector: NativeSelector, visibleNodes: NativeSelector[]): 
 describe('regular iPad primary board readiness', () => {
   it('keeps valid Maestro documents and all six mandatory captures', () => {
     expect(documents).toHaveLength(2);
-    for (const document of documents) expect(document.errors).toEqual([]);
+    for (const document of documents) {
+      expect(document.errors).toEqual([]);
+    }
     expect(commands.flatMap((command) => (command.takeScreenshot ? [command.takeScreenshot] : []))).toEqual([
       '02-climbs',
       '01-home',
@@ -200,7 +204,9 @@ describe('regular iPad primary board readiness', () => {
   it('makes every primary content wait mandatory and bounded', () => {
     const readiness = commands.flatMap((command) => {
       const wait = command.extendedWaitUntil;
-      if (!wait?.visible) return [];
+      if (!wait?.visible) {
+        return [];
+      }
       const selector = typeof wait.visible === 'string' ? { text: wait.visible } : wait.visible;
       return [selector.id, selector.text].some((pattern) => pattern?.includes('SCREENSHOT_PRIMARY_')) ? [wait] : [];
     });

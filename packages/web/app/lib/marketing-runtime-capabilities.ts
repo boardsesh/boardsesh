@@ -8,14 +8,17 @@ export type MarketingRuntimeCapabilities = {
 };
 
 export function parseMarketingRuntimeCapabilities(candidate: unknown): MarketingRuntimeCapabilities | null {
-  if (typeof candidate !== 'object' || candidate === null) return null;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return null;
+  }
   const capabilities = candidate as Record<string, unknown>;
   if (
     typeof capabilities.enableExpoAuthBridge !== 'boolean' ||
     typeof capabilities.hasMonthlySupport !== 'boolean' ||
     !isDeveloperDocsUrl(capabilities.developerHref)
-  )
+  ) {
     return null;
+  }
   return {
     enableExpoAuthBridge: capabilities.enableExpoAuthBridge,
     developerHref: capabilities.developerHref,
