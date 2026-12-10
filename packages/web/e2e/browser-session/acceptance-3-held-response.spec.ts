@@ -1,4 +1,4 @@
-import type { APIResponse, BrowserContext, Page, Request, Route, WebSocketRoute } from '@playwright/test';
+import type { BrowserContext, Page, Route, WebSocketRoute } from '@playwright/test';
 import {
   expectSessionReadNames,
   isSameDocument,
@@ -12,6 +12,7 @@ import {
 import { APP_ORIGIN, WS_HOST, WWW_ORIGIN, type SeededAccount } from './stack';
 import { expect, test } from './fixtures';
 import { disposeOwnedControllerReplies } from './owned-controller-reply';
+import { observeHeldProfileReplies } from './held-profile-observations';
 
 /**
  * #7596 acceptance 3, held replies, under AUTH_BROWSER_SESSION_MODE=better-auth,
@@ -39,170 +40,55 @@ test.skip(process.env.AUTH_BROWSER_SESSION_MODE !== 'better-auth', 'Runs under A
 
 const DELETED = 'Controller deleted successfully';
 
-type HeldReplyEvent =
-  | 'request-observed'
-  | 'route-matched'
-  | 'fetch-entered'
-  | 'fetch-succeeded'
-  | 'fetch-failed'
-  | 'reply-queued'
-  | 'fulfillment-entered'
-  | 'fulfillment-succeeded'
-  | 'fulfillment-failed'
-  | 'request-failed';
-
-type HeldReplyErrorCode =
-  | 'timeout'
-  | 'aborted'
-  | 'connection-reset'
-  | 'connection-refused'
-  | 'webkit-internal-error'
-  | 'other';
-
-function heldReplyErrorCode(error: unknown): HeldReplyErrorCode {
-  if (error instanceof Error && error.name === 'TimeoutError') {
-    return 'timeout';
-  }
-  if (error instanceof Error && error.name === 'AbortError') {
-    return 'aborted';
-  }
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    switch (error.code) {
-      case 'ECONNRESET':
-        return 'connection-reset';
-      case 'ECONNREFUSED':
-        return 'connection-refused';
-      case 'ETIMEDOUT':
-        return 'timeout';
-    }
-  }
-  // Playwright's requestfailed event supplies text, not an Error. Never print it.
-  if (typeof error === 'string') {
-    if (/cancelled|canceled|ERR_ABORTED/i.test(error)) {
-      return 'aborted';
-    }
-    if (/WebKit encountered an internal error/.test(error)) {
-      return 'webkit-internal-error';
-    }
-  }
-  return 'other';
-}
-
 /** Holds every matching reply after the server answered it, until `release()`; `delivered()` once all landed. */
 async function holdReplies(page: Page, url: string | RegExp, method?: string) {
-  const requestIds = new WeakMap<Request, number>();
-  let nextRequestId = 0;
-  let diagnosticCount = 0;
-  const observe = (
-    event: HeldReplyEvent,
-    request: Request,
-    detail: { response?: APIResponse; error?: unknown } = {},
-  ) => {
-    try {
-      if (diagnosticCount >= 64 || (typeof url === 'string' && request.url() !== url)) {
-        return;
-      }
-      const requestMethod = request.method();
-      const pathname = new URL(request.url()).pathname;
-      // Only these two fixed targets are safe to include, regardless of future callers.
-      let target: { method: 'DELETE' | 'POST'; path: '/api/internal/controllers' | '/graphql' };
-      if (pathname === '/api/internal/controllers' && requestMethod === 'DELETE') {
-        target = { method: 'DELETE', path: '/api/internal/controllers' };
-      } else if (pathname === '/graphql' && requestMethod === 'POST') {
-        target = { method: 'POST', path: '/graphql' };
-      } else {
-        return;
-      }
-      let requestId = requestIds.get(request);
-      if (requestId === undefined) {
-        requestId = ++nextRequestId;
-        requestIds.set(request, requestId);
-      }
-      const fields: { status?: number; errorCode?: HeldReplyErrorCode } = {};
-      if (detail.response) {
-        fields.status = detail.response.status();
-      }
-      if ('error' in detail) {
-        fields.errorCode = heldReplyErrorCode(detail.error);
-      }
-      if (event === 'request-failed') {
-        fields.errorCode = heldReplyErrorCode(request.failure()?.errorText);
-      }
-      diagnosticCount += 1;
-      // Remove listeners when the page closes or its 64-event budget runs out.
-      if (diagnosticCount === 64) {
-        stopObserving();
-      }
-      console.info('[held-reply]', {
-        event,
-        requestId,
-        ...target,
-        ...fields,
-        pageClosed: page.isClosed(),
-        browserConnected: page.context().browser()?.isConnected() ?? false,
-      });
-    } catch {
-      // Diagnostics must never change the intercepted request's result.
-    }
-  };
-  const observeRequest = (request: Request) => observe('request-observed', request);
-  const observeFailure = (request: Request) => observe('request-failed', request);
-  function stopObserving() {
-    try {
-      page.off('request', observeRequest);
-      page.off('requestfailed', observeFailure);
-      page.off('close', stopObserving);
-    } catch {
-      // Listener cleanup is diagnostic-only too.
-    }
-  }
-  try {
-    page.on('request', observeRequest);
-    page.on('requestfailed', observeFailure);
-    page.once('close', stopObserving);
-  } catch {
-    stopObserving();
-  }
-
+  const observations = observeHeldProfileReplies(page, `https://${WS_HOST}/graphql`);
   let release: () => void = () => undefined;
   const released = new Promise<void>((resolve) => {
     release = resolve;
   });
   const deliveries: Promise<unknown>[] = [];
-  await page.route(url, async (route: Route) => {
-    if (method && route.request().method() !== method) {
-      return route.fallback();
-    }
-    const request = route.request();
-    observe('route-matched', request);
-    // A page closed with a reply in flight disposes its request context; that reply goes nowhere.
-    observe('fetch-entered', request);
-    const response = await route.fetch().catch((error: unknown) => {
-      observe('fetch-failed', request, { error });
-      return undefined;
-    });
-    if (!response) {
-      return;
-    }
-    observe('fetch-succeeded', request, { response });
-    const delivery = released.then(() => {
-      observe('fulfillment-entered', request);
-      const fulfillment = route.fulfill({ response });
-      // Observe success separately so the existing awaited fulfillment/catch stays the same.
-      void fulfillment.then(
-        () => observe('fulfillment-succeeded', request),
+  try {
+    await page.route(url, async (route: Route) => {
+      if (method && route.request().method() !== method) {
+        return route.fallback();
+      }
+      observations.route('route-matched', route);
+      observations.route('fetch-entered', route);
+      // A page closed with a reply in flight disposes its request context; that reply goes nowhere.
+      const fetching = route.fetch();
+      void fetching.then(
+        (response) => observations.route('fetch-succeeded', route, response),
         () => undefined,
       );
-      return fulfillment.catch((error: unknown) => {
-        observe('fulfillment-failed', request, { error });
+      const response = await fetching.catch((error: unknown) => {
+        observations.route('fetch-failed', route, undefined, error);
         return undefined;
       });
+      if (!response) {
+        return;
+      }
+      const delivery = released.then(() => {
+        observations.route('fulfillment-entered', route);
+        const fulfilling = route.fulfill({ response });
+        void fulfilling.then(
+          () => observations.route('fulfillment-succeeded', route),
+          () => undefined,
+        );
+        return fulfilling.catch((error: unknown) => {
+          observations.route('fulfillment-failed', route, undefined, error);
+          return undefined;
+        });
+      });
+      deliveries.push(delivery);
+      observations.route('reply-queued', route);
+      await delivery;
     });
-    deliveries.push(delivery);
-    observe('reply-queued', request);
-    await delivery;
-  });
-  return { release, count: () => deliveries.length, delivered: () => Promise.all(deliveries) };
+  } catch (error) {
+    observations.dispose();
+    throw error;
+  }
+  return { release, count: () => deliveries.length, delivered: () => Promise.all(deliveries), observations };
 }
 
 /** For `seconds`, none of `texts` shows in the tab, whichever document it holds. */
@@ -333,36 +219,43 @@ async function appHoldingAsA(context: BrowserContext, accountA: SeededAccount) {
     }
   });
   const held = await holdReplies(appPage, `https://${WS_HOST}/graphql`);
-  // The reloaded document must have confirmed A (its session read, then ws-auth) before anything
-  // else happens, and at least one reply must be held that it sent as A after that. Otherwise its
-  // first read can already name B and nothing is held across a switch (run 44378153607, attempt 2).
-  const confirmedA = appPage.waitForResponse(
-    (response) => new URL(response.url()).pathname === '/api/internal/ws-auth' && response.status() === 200,
-    { timeout: 60_000 },
-  );
-  await appPage.reload({ waitUntil: 'commit' });
-  await markDocument(appPage);
-  await confirmedA;
-  const heldBeforeA = held.count();
-  await expect.poll(held.count, { timeout: 60_000 }).toBeGreaterThan(heldBeforeA);
-  expect(await readViewer(appPage)).toMatchObject({ authenticated: true, userId: accountA.userId });
-  await expect(appPage.getByText(accountA.name)).toHaveCount(0);
-  return {
-    wwwPage,
-    appPage,
-    held,
-    log: (line: string) => console.info(`[held-app] +${Date.now() - started} ms ${line}`),
-    releaseSockets: () => {
-      socketsReachServer = true;
-      for (const socket of waitingSockets.splice(0)) {
-        try {
-          socket.connectToServer();
-        } catch {
-          // Its document is gone.
+  try {
+    // The reloaded document must have confirmed A (its session read, then ws-auth) before anything
+    // else happens, and at least one reply must be held that it sent as A after that. Otherwise its
+    // first read can already name B and nothing is held across a switch (run 44378153607, attempt 2).
+    const confirmedA = appPage.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/api/internal/ws-auth' && response.status() === 200,
+      { timeout: 60_000 },
+    );
+    await appPage.reload({ waitUntil: 'commit' });
+    held.observations.snapshot('reload-committed');
+    await markDocument(appPage);
+    await confirmedA;
+    const heldBeforeA = held.count();
+    await expect.poll(held.count, { timeout: 60_000 }).toBeGreaterThan(heldBeforeA);
+    expect(await readViewer(appPage)).toMatchObject({ authenticated: true, userId: accountA.userId });
+    await expect(appPage.getByText(accountA.name)).toHaveCount(0);
+    held.observations.snapshot('held-ready');
+    return {
+      wwwPage,
+      appPage,
+      held,
+      log: (line: string) => console.info(`[held-app] +${Date.now() - started} ms ${line}`),
+      releaseSockets: () => {
+        socketsReachServer = true;
+        for (const socket of waitingSockets.splice(0)) {
+          try {
+            socket.connectToServer();
+          } catch {
+            // Its document is gone.
+          }
         }
-      }
-    },
-  };
+      },
+    };
+  } catch (error) {
+    held.observations.dispose();
+    throw error;
+  }
 }
 
 test("app control: with no switch, A's held GraphQL replies do land and show A's name", async ({
@@ -372,14 +265,26 @@ test("app control: with no switch, A's held GraphQL replies do land and show A's
   test.skip(testInfo.project.name === 'chromium-bfcache', 'Runs in chromium and webkit.');
   const accountA = freshAccount();
   const { appPage, held, releaseSockets } = await appHoldingAsA(context, accountA);
-  held.release();
-  await held.delivered();
-  releaseSockets();
-  // The same document, which the switched test below must never show.
-  await expect(appPage.getByText(accountA.name).first()).toBeVisible({ timeout: 30_000 });
-  expect(await isSameDocument(appPage)).toBe(true);
-  // The app keeps asking; nothing held may outlive this test (run 44425414071 lost the next one to it).
-  await appPage.unrouteAll({ behavior: 'ignoreErrors' });
+  try {
+    held.observations.snapshot('release');
+    held.release();
+    await held.delivered();
+    held.observations.snapshot('deliveries-settled');
+    releaseSockets();
+    // The same document, which the switched test below must never show.
+    await expect(appPage.getByText(accountA.name).first()).toBeVisible({ timeout: 30_000 });
+    const sameDocument = await isSameDocument(appPage);
+    held.observations.snapshot('document-check', sameDocument);
+    expect(sameDocument).toBe(true);
+    // The app keeps asking; nothing held may outlive this test (run 44425414071 lost the next one to it).
+    await appPage.unrouteAll({ behavior: 'ignoreErrors' });
+    held.observations.snapshot('control-passed');
+  } catch (error) {
+    held.observations.snapshot('control-failed');
+    throw error;
+  } finally {
+    held.observations.dispose();
+  }
 });
 
 test("app: GraphQL replies of A's, held across a switch to B on www, land nowhere; the marker reloads the app as B", async ({
@@ -390,25 +295,36 @@ test("app: GraphQL replies of A's, held across a switch to B on www, land nowher
   const accountA = freshAccount();
   const accountB = freshAccount();
   const { wwwPage, appPage, held, log, releaseSockets } = await appHoldingAsA(context, accountA);
+  try {
+    await signInOverExistingSession(wwwPage, accountB);
+    await expectSessionReadNames(wwwPage, accountB);
+    const sameDocument = await isSameDocument(appPage);
+    held.observations.snapshot('document-check', sameDocument);
+    expect(sameDocument, 'A’s document is still up when its replies are released').toBe(true);
+    log(
+      `releasing ${held.count()} replies; the app tab holds a marker: ${await appPage.evaluate(() => document.cookie.includes('boardsesh.viewer='))}`,
+    );
+    held.observations.snapshot('release');
+    held.release();
+    await held.delivered();
+    held.observations.snapshot('deliveries-settled');
+    // A's name never shows, in any document the tab holds for 3 s.
+    await expectNothingOfALands(appPage, [accountA.name]);
 
-  await signInOverExistingSession(wwwPage, accountB);
-  await expectSessionReadNames(wwwPage, accountB);
-  expect(await isSameDocument(appPage), 'A’s document is still up when its replies are released').toBe(true);
-  log(
-    `releasing ${held.count()} replies; the app tab holds a marker: ${await appPage.evaluate(() => document.cookie.includes('boardsesh.viewer='))}`,
-  );
-  held.release();
-  await held.delivered();
-  // A's name never shows, in any document the tab holds for 3 s.
-  await expectNothingOfALands(appPage, [accountA.name]);
-
-  // No socket of the tab has reached the server yet, so no 4401 can have reloaded it: the
-  // held replies landing under B's marker did.
-  await expectReloadWithoutFocus(appPage);
-  releaseSockets();
-  await appPage.unrouteAll({ behavior: 'ignoreErrors' });
-  await expect(appPage.getByRole('tab', { name: 'Home', exact: true })).toBeVisible({ timeout: 120_000 });
-  await expect(appPage.getByText(accountA.name)).toHaveCount(0);
-  expect(new URL(appPage.url()).origin).toBe(APP_ORIGIN);
-  expect(await readViewer(appPage)).toMatchObject({ authenticated: true, userId: accountB.userId });
+    // No socket of the tab has reached the server yet, so no 4401 can have reloaded it: the
+    // held replies landing under B's marker did.
+    await expectReloadWithoutFocus(appPage);
+    releaseSockets();
+    await appPage.unrouteAll({ behavior: 'ignoreErrors' });
+    await expect(appPage.getByRole('tab', { name: 'Home', exact: true })).toBeVisible({ timeout: 120_000 });
+    await expect(appPage.getByText(accountA.name)).toHaveCount(0);
+    expect(new URL(appPage.url()).origin).toBe(APP_ORIGIN);
+    expect(await readViewer(appPage)).toMatchObject({ authenticated: true, userId: accountB.userId });
+    held.observations.snapshot('switch-passed');
+  } catch (error) {
+    held.observations.snapshot('switch-failed');
+    throw error;
+  } finally {
+    held.observations.dispose();
+  }
 });
