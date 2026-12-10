@@ -10,6 +10,7 @@ import {
   profileRequestFingerprint,
   profileRequestSubject,
   type ProfileRequestMetadata,
+  type OwnedProfilePurpose,
 } from '../../packages/web/e2e/browser-session/owned-profile-identity';
 import {
   armOwnedProfileReplies,
@@ -20,6 +21,7 @@ import type { OwnedControllerControl } from '../../packages/web/e2e/browser-sess
 import { withOwnedProfileProofResources } from '../../packages/web/e2e/browser-session/owned-profile-proof-resources';
 
 const subject = { userId: 'owned-user', sessionId: 'owned-session' };
+const PURPOSES = ['no-switch-control', 'cross-account-switch'] as const;
 const encode = (payload: unknown) => Buffer.from(JSON.stringify(payload)).toString('base64url');
 const authorization = (issuedAt = 1, session = subject) =>
   `Bearer ${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ iss: 'boardsesh', aud: 'boardsesh-browser', sub: session.userId, sid: session.sessionId, gen: 0, iat: issuedAt, exp: issuedAt + 900 })}.signature`;
@@ -68,8 +70,8 @@ function upload(candidate: ProfileResponseLease, encoded = body()) {
   candidate.requestBytes(encoded);
   candidate.requestEnded();
 }
-function armed(holds = new OwnedProfileHolds()) {
-  return { holds, group: holds.arm(subject)! };
+function armed(holds = new OwnedProfileHolds(), purpose: OwnedProfilePurpose = 'cross-account-switch') {
+  return { holds, group: holds.arm(subject, purpose)! };
 }
 function register(
   holds: OwnedProfileHolds,
@@ -82,8 +84,8 @@ function register(
   expect(holds.register(group.id, fingerprint, originalId)).toBe(true);
   return fingerprint;
 }
-async function ready() {
-  const { holds, group } = armed();
+async function ready(purpose: OwnedProfilePurpose = 'cross-account-switch') {
+  const { holds, group } = armed(new OwnedProfileHolds(), purpose);
   register(holds, group);
   const original = lease(holds);
   upload(original);
@@ -120,6 +122,51 @@ describe('transparent Profile identity', () => {
 });
 
 describe('transparent Profile ownership', () => {
+  it.each([undefined, '', 'control', null])('refuses missing or invalid registry purpose: %s', (purpose) => {
+    const holds = new OwnedProfileHolds();
+    expect(holds.arm(subject, purpose as OwnedProfilePurpose)).toBeUndefined();
+    expect(holds.size).toBe(0);
+  });
+  it.each(PURPOSES)('keeps late outside traffic separate from pending original verification: %s', async (purpose) => {
+    const state = await ready(purpose);
+    state.holds.seal(state.group.id);
+    expect(await state.holds.release(state.group.id)).toBe(true);
+    await state.emission;
+    state.original.finished();
+    const outside = lease(state.holds);
+    upload(outside, body('other'));
+    expect(await outside.completed(503)).toBe(true);
+    outside.finished();
+    expect(state.holds.status(state.group.id)).toMatchObject({
+      registered: 1,
+      paired: 1,
+      wireFinished: 1,
+      verified: 0,
+    });
+    expect(await state.holds.delivered(state.group.id)).toBe(false);
+    const control = purpose === 'no-switch-control';
+    expect(state.holds.status(state.group.id)?.failure).toBe(control ? null : 'unregistered-late-request');
+    expect(
+      state.holds.verify(
+        state.group.id,
+        profileRequestFingerprint(state.group.key, metadata(), body(), 'provisional'),
+        profileRequestFingerprint(state.group.key, metadata(), body()),
+        1,
+      ),
+    ).toBe(control);
+    expect(await state.holds.delivered(state.group.id)).toBe(control);
+    await state.holds.cancelAll();
+  });
+  it.each(PURPOSES)('an admitted cancellation cannot become delivered: %s', async (purpose) => {
+    const state = await ready(purpose);
+    state.holds.seal(state.group.id);
+    await state.holds.release(state.group.id);
+    await state.emission;
+    state.original.failed('response-closed');
+    expect(state.holds.status(state.group.id)?.failure).toBe('response-closed');
+    expect(await state.holds.delivered(state.group.id)).toBe(false);
+    await state.holds.cancelAll();
+  });
   it.each(['release', 'delivery'] as const)('a closing group cannot resume an awaiting %s operation', async (phase) => {
     const state = await ready();
     if (phase === 'release') {
@@ -251,7 +298,7 @@ describe('transparent Profile ownership', () => {
   );
   it('keeps untagged/native/other sessions unrelated and rejects overlapping groups', () => {
     const { holds } = armed();
-    expect(holds.arm(subject)).toBeUndefined();
+    expect(holds.arm(subject, 'cross-account-switch')).toBeUndefined();
     for (const request of [
       { ...metadata(), origin: undefined },
       { ...metadata(), method: 'OPTIONS' },
@@ -274,8 +321,8 @@ describe('transparent Profile ownership', () => {
     expect(holds.status(group.id)?.failure).toMatch(/duplicate/);
     await holds.cancelAll();
   });
-  it('fails unmatched pre-seal traffic even if a different target is ready', async () => {
-    const state = await ready();
+  it.each(PURPOSES)('fails unmatched pre-seal traffic even if a different target is ready: %s', async (purpose) => {
+    const state = await ready(purpose);
     upload(lease(state.holds), body('other'));
     state.holds.seal(state.group.id);
     expect(await state.holds.release(state.group.id)).toBe(false);
@@ -382,16 +429,19 @@ describe('transparent Profile ownership', () => {
     expect(await delivery).toBe(false);
     expect(state.holds.status(state.group.id)?.failure).toBe('unregistered-late-request');
   });
-  it('does not accept a duplicate after wire finish but before browser completion', async () => {
-    const state = await ready();
-    state.holds.seal(state.group.id);
-    await state.holds.release(state.group.id);
-    await state.emission;
-    state.original.finished();
-    upload(lease(state.holds));
-    expect(state.holds.status(state.group.id)?.failure).toBe('duplicate-fingerprint');
-    expect(await state.holds.delivered(state.group.id)).toBe(false);
-  });
+  it.each(PURPOSES)(
+    'does not accept a duplicate after wire finish but before browser completion: %s',
+    async (purpose) => {
+      const state = await ready(purpose);
+      state.holds.seal(state.group.id);
+      await state.holds.release(state.group.id);
+      await state.emission;
+      state.original.finished();
+      upload(lease(state.holds));
+      expect(state.holds.status(state.group.id)?.failure).toBe('duplicate-fingerprint');
+      expect(await state.holds.delivered(state.group.id)).toBe(false);
+    },
+  );
   it('requires actual target200 while preserving sibling error status', async () => {
     const { holds, group } = armed();
     register(holds, group);
@@ -486,6 +536,22 @@ function originalRequest(
   };
 }
 describe('transparent browser ownership and cleanup', () => {
+  it.each([undefined, '', 'control', null])(
+    'refuses missing or invalid browser purpose before arming: %s',
+    async (purpose) => {
+      const page = new ProofPage();
+      const attempted = vi.fn();
+      const control: OwnedControllerControl = async () => {
+        attempted();
+        throw new Error('Invalid purpose must not arm.');
+      };
+      await expect(
+        armOwnedProfileReplies(page as unknown as Page, control, subject, purpose as OwnedProfilePurpose),
+      ).rejects.toThrow('Invalid Owned Profile purpose');
+      expect(attempted).not.toHaveBeenCalled();
+      expect(page.eventNames()).toEqual([]);
+    },
+  );
   it('caches, stops and joins the pending delivery poll during disposal', async () => {
     vi.useFakeTimers();
     try {
@@ -511,7 +577,7 @@ describe('transparent browser ownership and cleanup', () => {
         }
         return {} as Result;
       };
-      const held = await armOwnedProfileReplies(page as unknown as Page, control, subject);
+      const held = await armOwnedProfileReplies(page as unknown as Page, control, subject, 'cross-account-switch');
       held.commitReload(navigation(page));
       page.emit('request', originalRequest(page));
       await held.release();
@@ -549,7 +615,7 @@ describe('transparent browser ownership and cleanup', () => {
               responseEnded: 1,
               verified: 0,
             } as Result);
-      const held = await armOwnedProfileReplies(page as unknown as Page, control, subject);
+      const held = await armOwnedProfileReplies(page as unknown as Page, control, subject, 'cross-account-switch');
       held.commitReload(navigation(page));
       const finalHeaders: Record<string, string> = {
         authorization: authorization(),
@@ -576,16 +642,34 @@ describe('transparent browser ownership and cleanup', () => {
       expect(page.eventNames()).toEqual([]);
     },
   );
-  it('ignores history as a commit and rejects the response→history→old-request gap', async () => {
+  it.each(PURPOSES)(
+    'ignores history as a commit and rejects the response→history→old-request gap: %s',
+    async (purpose) => {
+      const page = new ProofPage();
+      const control: OwnedControllerControl = async <Result>() => ({ id: 'group', key: 'key' }) as Result;
+      const held = await armOwnedProfileReplies(page as unknown as Page, control, subject, purpose);
+      const response = navigation(page);
+      page.emit('framenavigated', page.frame);
+      page.emit('request', originalRequest(page));
+      await Promise.resolve();
+      expect(held.count()).toBe(0);
+      expect(() => held.commitReload(response)).toThrow('unowned-selected-browser-request');
+      await expect(held.dispose()).rejects.toThrow();
+      expect(page.eventNames()).toEqual([]);
+    },
+  );
+  it.each(PURPOSES)('does not permit a new document request after seal: %s', async (purpose) => {
     const page = new ProofPage();
-    const control: OwnedControllerControl = async <Result>() => ({ id: 'group', key: 'key' }) as Result;
-    const held = await armOwnedProfileReplies(page as unknown as Page, control, subject);
-    const response = navigation(page);
-    page.emit('framenavigated', page.frame);
+    const control: OwnedControllerControl = async <Result>(path: string) =>
+      (path === '/owned-profile-holds' ? { id: 'group', key: 'key' } : { registered: 1 }) as Result;
+    const held = await armOwnedProfileReplies(page as unknown as Page, control, subject, purpose);
+    held.commitReload(navigation(page));
     page.emit('request', originalRequest(page));
-    await Promise.resolve();
-    expect(held.count()).toBe(0);
-    expect(() => held.commitReload(response)).toThrow('unowned-selected-browser-request');
+    await held.release();
+    navigation(page);
+    page.emit('request', originalRequest(page));
+    await expect(held.delivered()).rejects.toThrow('unowned-selected-browser-request');
+    expect(held.count()).toBe(1);
     await expect(held.dispose()).rejects.toThrow();
     expect(page.eventNames()).toEqual([]);
   });
@@ -605,7 +689,7 @@ describe('transparent browser ownership and cleanup', () => {
       }
       return { id: 'group', key: 'key' } as Result;
     };
-    const held = await armOwnedProfileReplies(page as unknown as Page, control, subject);
+    const held = await armOwnedProfileReplies(page as unknown as Page, control, subject, 'cross-account-switch');
     held.commitReload(navigation(page));
     page.emit('request', originalRequest(page, headers));
     expect(held.count()).toBe(1);

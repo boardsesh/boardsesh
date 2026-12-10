@@ -3,10 +3,12 @@ import type { EdgeOwnedResponseFailure } from '../../partner-oauth-e2e/edge';
 import { heldProfileOperation } from './held-profile-observations';
 import {
   OWNED_PROFILE_REQUEST_BYTES,
+  isOwnedProfilePurpose,
   profileRequestFingerprint,
   profileRequestSubject,
   type ProfileRequestMetadata,
   type ProfileSubject,
+  type OwnedProfilePurpose,
 } from './owned-profile-identity';
 import { APP_ORIGIN, WS_HOST } from './stack';
 
@@ -83,6 +85,7 @@ interface Candidate {
 }
 interface Group {
   readonly subject: ProfileSubject;
+  readonly purpose: OwnedProfilePurpose;
   readonly key: string;
   readonly candidates: Candidate[];
   readonly fingerprints: Map<string, Candidate>;
@@ -105,7 +108,10 @@ export class OwnedProfileHolds {
   private readonly groups = new Map<string, Group>();
   constructor(private readonly limits = DEFAULT_LIMITS) {}
 
-  arm(subject: ProfileSubject): { id: string; key: string } | undefined {
+  arm(subject: ProfileSubject, purpose: OwnedProfilePurpose): { id: string; key: string } | undefined {
+    if (!isOwnedProfilePurpose(purpose)) {
+      return undefined;
+    }
     for (const group of this.groups.values()) {
       if (group.subject.userId === subject.userId && group.subject.sessionId === subject.sessionId) {
         return undefined;
@@ -115,6 +121,7 @@ export class OwnedProfileHolds {
     const key = randomBytes(32).toString('base64url');
     this.groups.set(id, {
       subject,
+      purpose,
       key,
       candidates: [],
       fingerprints: new Map(),
@@ -237,7 +244,9 @@ export class OwnedProfileHolds {
             group.fingerprints.set(fingerprint, candidate);
             if (!candidate.beforeSeal && !group.registrations.has(fingerprint)) {
               candidate.outside = true;
-              this.fail(group, 'unregistered-late-request');
+              if (group.purpose === 'cross-account-switch') {
+                this.fail(group, 'unregistered-late-request');
+              }
             }
           }
         } catch {

@@ -12,12 +12,9 @@ import {
 import { APP_ORIGIN, WWW_ORIGIN, type SeededAccount } from './stack';
 import { expect, test } from './fixtures';
 import { disposeOwnedControllerReplies } from './owned-controller-reply';
-import {
-  observeOwnedProfileSubject,
-  disposeOwnedProfileReplies,
-  type OwnedProfileReplies,
-} from './owned-profile-replies';
-import type { ProfileSubject } from './owned-profile-identity';
+import type { OwnedProfileReplies } from './owned-profile-replies';
+import type { OwnedProfilePurpose, ProfileSubject } from './owned-profile-identity';
+import { prepareAppPage } from './app-page-preparation';
 
 /**
  * #7596 acceptance 3, held replies, under AUTH_BROWSER_SESSION_MODE=better-auth,
@@ -34,7 +31,7 @@ import type { ProfileSubject } from './owned-profile-identity';
  *
  * - www: A deletes an ESP32 controller on /settings, a mutation whose success
  *   shows "Controller deleted successfully"; B signs in from app.boardsesh.com.
- * - The app: every GraphQL reply of the app tab's reload of A's profile is
+ * - The app: every GraphQL reply of the app tab's first A profile document is
  *   held; B signs in on www. A's name never shows, and the tab ends as B. A
  *   control with no switch shows that the same held replies do show A's name.
  *
@@ -135,7 +132,7 @@ test("www: A's controller deletion, held across a switch to B on the app host, s
 
 /**
  * The app tab on A's profile (whose title is A's display name, from the
- * profile query), reloaded with every GraphQL reply held after the server
+ * profile query), first opened with every GraphQL reply held after the server
  * answered it. Until `releaseSockets`, no document of the tab reaches the real
  * socket: B's login revokes A's session and the backend's sweep would close
  * A's socket (4401) and reload the app by acceptance 2's path, so the reload
@@ -145,29 +142,30 @@ test("www: A's controller deletion, held across a switch to B on the app host, s
 async function appHoldingAsA(
   context: BrowserContext,
   accountA: SeededAccount,
-  profileReplyHolds: { arm(page: Page, subject: ProfileSubject): Promise<OwnedProfileReplies> },
+  profileReplyHolds: {
+    arm(page: Page, subject: ProfileSubject, purpose: OwnedProfilePurpose): Promise<OwnedProfileReplies>;
+  },
+  purpose: OwnedProfilePurpose,
 ) {
   const wwwPage = await context.newPage();
   await signInOnWww(wwwPage, accountA);
   await expectSessionReadNames(wwwPage, accountA);
+  const viewerA = await readViewer(wwwPage);
+  if (
+    viewerA.authenticated !== true ||
+    typeof viewerA.userId !== 'string' ||
+    !viewerA.userId ||
+    viewerA.userId !== accountA.userId ||
+    typeof viewerA.authSessionId !== 'string' ||
+    !viewerA.authSessionId
+  ) {
+    throw new Error('WWW did not confirm the exact authenticated A session.');
+  }
+  const subject = { userId: viewerA.userId, sessionId: viewerA.authSessionId };
+  // Arm before the first App document, so no outgoing document can still answer.
+  // The positive control below proves this same held original body shows A's name.
   const appPage = await context.newPage();
-  const initialProfile = observeOwnedProfileSubject(appPage, accountA.userId);
-  const initialFailures: unknown[] = [];
-  let subject: ProfileSubject | undefined;
-  try {
-    await openApp(appPage);
-    await appPage.goto(`${APP_ORIGIN}/profile`);
-    // The surface shows A's name when nothing is held, so the negative check below can fail.
-    await expect(appPage.getByText(accountA.name).first()).toBeVisible({ timeout: 120_000 });
-    subject = await initialProfile.finish();
-  } catch (failure) {
-    initialFailures.push(failure);
-  } finally {
-    await disposeOwnedProfileReplies([initialProfile], initialFailures);
-  }
-  if (!subject) {
-    throw new Error('Initial Profile subject was not observed.');
-  }
+  await prepareAppPage(appPage);
 
   // The run log gets every auth and GraphQL answer the app tab sees, so a tab that does not
   // reload shows which step it stopped at.
@@ -183,21 +181,25 @@ async function appHoldingAsA(
     if (socketsReachServer) socket.connectToServer();
     else waitingSockets.push(socket);
   });
-  const held = await profileReplyHolds.arm(appPage, subject);
+  const held = await profileReplyHolds.arm(appPage, subject, purpose);
   try {
-    // The reloaded document must have confirmed A (its session read, then ws-auth) before anything
+    // This first Profile document must confirm A (its session read, then ws-auth) before anything
     // else happens, and its exact GetProfile reply must be complete and held. Otherwise its
     // first read can already name B and nothing is held across a switch (run 44378153607, attempt 2).
     const confirmedA = appPage.waitForResponse(
       (response) => new URL(response.url()).pathname === '/api/internal/ws-auth' && response.status() === 200,
       { timeout: 60_000 },
     );
-    held.commitReload(await appPage.reload({ waitUntil: 'commit' }));
+    held.commitReload(await appPage.goto(`${APP_ORIGIN}/profile`, { waitUntil: 'commit' }));
     held.observations.snapshot('reload-committed');
     await markDocument(appPage);
     await confirmedA;
     await expect.poll(held.profileReady, { timeout: 60_000 }).toBe(true);
-    expect(await readViewer(appPage)).toMatchObject({ authenticated: true, userId: accountA.userId });
+    expect(await readViewer(appPage)).toMatchObject({
+      authenticated: true,
+      userId: subject.userId,
+      authSessionId: subject.sessionId,
+    });
     await expect(appPage.getByText(accountA.name)).toHaveCount(0);
     held.observations.snapshot('held-ready');
     return {
@@ -229,7 +231,12 @@ test("app control: with no switch, A's held GraphQL replies do land and show A's
 }, testInfo) => {
   test.skip(testInfo.project.name === 'chromium-bfcache', 'Runs in chromium and webkit.');
   const accountA = freshAccount();
-  const { appPage, held, releaseSockets } = await appHoldingAsA(context, accountA, profileReplyHolds);
+  const { appPage, held, releaseSockets } = await appHoldingAsA(
+    context,
+    accountA,
+    profileReplyHolds,
+    'no-switch-control',
+  );
   try {
     held.observations.snapshot('release');
     await held.release();
@@ -260,7 +267,12 @@ test("app: GraphQL replies of A's, held across a switch to B on www, land nowher
   test.skip(testInfo.project.name === 'chromium-bfcache', 'Runs in chromium and webkit.');
   const accountA = freshAccount();
   const accountB = freshAccount();
-  const { wwwPage, appPage, held, log, releaseSockets } = await appHoldingAsA(context, accountA, profileReplyHolds);
+  const { wwwPage, appPage, held, log, releaseSockets } = await appHoldingAsA(
+    context,
+    accountA,
+    profileReplyHolds,
+    'cross-account-switch',
+  );
   try {
     await signInOverExistingSession(wwwPage, accountB);
     await expectSessionReadNames(wwwPage, accountB);
