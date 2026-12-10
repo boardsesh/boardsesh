@@ -29,8 +29,12 @@ import { trackQueueNavigation } from '../../lib/queue-navigation-analytics';
 import { canLoadMoreOfTrack } from '../../lib/playlists/track-pager';
 import { useSetting } from '../../settings/hooks';
 import { getSwipeNavigationTarget, getViewOnlyPreviewNavigationTarget } from '../play-drawer/play-drawer-navigation';
-import { isDrivingWall, useDrivingWall } from '../play-drawer/use-climb-change-lights';
-import { drivingAtPick } from '../play-drawer/drive-mode-store';
+import {
+  captureDrivingWallPickWindow,
+  drivingWallAtPick,
+  isDrivingWall,
+  useDrivingWall,
+} from '../play-drawer/use-climb-change-lights';
 import { useTrackPaging } from '../play-drawer/use-track-paging';
 import { resolvePreviewStepCommit } from '../play-drawer/preview-step-commit';
 import { countUpNext } from '../play-drawer/track-end';
@@ -208,7 +212,8 @@ export function useMiniPlayerNavigation(): MiniPlayerNavigation {
       const attempt = ++moveAttempt.current;
       // A keep-lighting window past its end lights nothing, even before the
       // watcher has tidied it (#7038).
-      const lights = drivingAtPick(driving);
+      const pickWindow = captureDrivingWallPickWindow();
+      const lights = drivingWallAtPick(driving, pickWindow);
       // From a pick: the player's own rule for a swipe off a preview.
       const target = pick
         ? getSwipeNavigationTarget({
@@ -291,6 +296,7 @@ export function useMiniPlayerNavigation(): MiniPlayerNavigation {
           navigationContext === liveNavigationContext.current &&
           isBoardSelectionCurrent() &&
           isDrivingWall() &&
+          drivingWallAtPick(lights, pickWindow) &&
           getLastPick() === storedPick &&
           snapshot.sessionId === sessionId &&
           snapshot.queue === queue &&

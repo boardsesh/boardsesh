@@ -1,3 +1,4 @@
+import { BOARD_LAYER_COLORS } from '@boardsesh/board-layers';
 /**
  * The player's board control (#7000): what it says about the climb on screen,
  * whose board it is, and what a tap or a hold on it does. One model
@@ -532,6 +533,8 @@ export type WallControlSwipeAction = 'drive' | null;
  * - `longPress` is the board sheet, whenever this phone holds the link.
  */
 export type WallControlModel = {
+  /** A layered controller's explicitly chosen color, shown as a circle. */
+  layerColor?: string | null;
   state: WallControlState;
   holder: WallHolder;
   holderName: string | null;
@@ -840,6 +843,28 @@ function switchBoardControl(input: WallControlInput): WallControlModel {
     // A connect or a write in flight is this wall's, not the board a tap goes
     // to: no spinner, and the hint stays the switch's.
     look: resolveWallBulbLook('switch_board', selfHolds),
+  };
+}
+
+/** Explicit layer selection is the sole arming path for a layered controller.
+ * Ordinary keep-lighting settings must not arm a drive behind its color picker. */
+export function withLayeredWallControl(
+  model: WallControlModel,
+  layer: { drivingSlot?: number | null; drivingPhase?: 'off' | 'arming' | 'live' } | null,
+): WallControlModel {
+  if (!layer || model.state === 'switch_board' || model.state === 'move_to_board') return model;
+  const explicit = { ...model, tapDrive: null, tapKeepLighting: null };
+  if (layer.drivingSlot == null) return { ...explicit, driving: false, drivePhase: 'off' };
+  return {
+    ...explicit,
+    layerColor: BOARD_LAYER_COLORS[layer.drivingSlot]?.hex ?? null,
+    tapAction: 'stop_driving',
+    swipeAction: null,
+    labelKey: 'youAreDriving',
+    a11yHintKey: 'stopDrivingHint',
+    driving: true,
+    lightWindow: false,
+    drivePhase: layer.drivingPhase === 'live' ? 'live' : 'arming',
   };
 }
 

@@ -201,7 +201,9 @@ describe('RNQuantumBluetoothTransport', () => {
     expect(controller.requestMTU).toHaveBeenCalledWith(512, expect.stringMatching(/^quantum-MTU-request-/));
 
     const frame = Uint8Array.from({ length: 227 }, (_, index) => index & 0xff);
-    await controller.adapter.writeFrame(frame);
+    const submitted = vi.fn();
+    await controller.adapter.writeFrame(frame, undefined, undefined, submitted);
+    expect(submitted).toHaveBeenCalledOnce();
     expect(controller.writeWithResponse).toHaveBeenCalledOnce();
     expect(controller.writeWithResponse).toHaveBeenCalledWith(base64(frame), expect.any(String));
   });
@@ -451,7 +453,13 @@ describe('RNQuantumBluetoothTransport', () => {
       });
     });
     let eligible = true;
-    const queued = adapter.writeFrame(Uint8Array.of(1, QuantumCommand.ACTIVATE_WALL), () => eligible, preflight);
+    const submitted = vi.fn();
+    const queued = adapter.writeFrame(
+      Uint8Array.of(1, QuantumCommand.ACTIVATE_WALL),
+      () => eligible,
+      preflight,
+      submitted,
+    );
     const rejected = expect(queued).rejects.toMatchObject({ code: 'operation-cancelled' });
     expect(preflight).not.toHaveBeenCalled();
     releaseFirst();
@@ -460,6 +468,7 @@ describe('RNQuantumBluetoothTransport', () => {
     eligible = false;
     finishPreflight();
     await rejected;
+    expect(submitted).not.toHaveBeenCalled();
     expect(writeWithResponse).toHaveBeenCalledOnce();
   });
 

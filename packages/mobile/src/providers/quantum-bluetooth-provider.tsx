@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { AppState } from 'react-native';
 import { useBoardPresenceActions } from '@boardsesh/board-presence-react';
 import { BOARD_LAYER_COLORS, MAX_DIODES_PER_LAYER } from '@boardsesh/board-layers';
@@ -22,6 +32,11 @@ import {
 } from '../lib/ble/quantum-layer-identity-store';
 import { getStoredCreatedSessionId } from '../lib/session-store';
 import { getCredentialGeneration, subscribeToCredentialChanges } from '../lib/privacy/privacy-cache';
+import {
+  notifyBoardDrivingIntent,
+  registerBoardDrivingIntent,
+  type BoardDrivingPickWindow,
+} from '../lib/ble/board-driving-intent-store';
 import {
   isQuantumRoutePresenceOwnerCurrent,
   sanitizeQuantumRosterForPresence,
@@ -51,6 +66,7 @@ import {
   type QuantumGeometryRegistration,
 } from '../lib/quantum-geometry-store';
 import { useBoardPresenceControls } from './board-presence-provider';
+import { QueueDataContext } from './queue/queue-contexts';
 
 const QUANTUM_ROSTER_POLL_INTERVAL_MS = 10_000;
 const QUANTUM_PRESENCE_RECOVERY_ATTEMPTS = 3;
@@ -77,6 +93,10 @@ export type QuantumBluetoothState = {
   player: QuantumLocalPlayer | null;
   driverStatus: 'checking' | 'available' | 'peer' | 'unavailable';
   lastError: Error | null;
+  /** Explicit, in-memory intent for this exact physical connection only. */
+  drivingSlot?: number | null;
+  selectedSlot?: number | null;
+  drivingPhase?: 'off' | 'arming' | 'live';
 };
 
 export type QuantumActivateLayerInput = {
@@ -95,6 +115,11 @@ export type QuantumActivateLayerInput = {
   climbUuid?: string | null;
   angle?: number | null;
   geometryKnown: true;
+  /** Checked again in the physical GATT lane, not just before preflight. */
+  isEligible?: () => boolean;
+  onMutationSubmitted?: () => void;
+  /** Activation-only physical submission, excluding its preliminary release. */
+  onActivationSubmitted?: () => void;
 };
 
 export type QuantumRemoveLayerInput = {
@@ -108,6 +133,8 @@ export type QuantumBluetoothActions = {
   refresh(): Promise<QuantumRosterSnapshot | null>;
   activateLayer(input: QuantumActivateLayerInput): Promise<QuantumRosterSnapshot>;
   removeLayer(input: QuantumRemoveLayerInput): Promise<QuantumRosterSnapshot>;
+  startDriving(input: QuantumActivateLayerInput): Promise<void>;
+  stopDriving(): Promise<void>;
 };
 
 import { QuantumBluetoothStateContext, QuantumBluetoothActionsContext } from './quantum-bluetooth-context';
@@ -139,6 +166,20 @@ function validateDiodeIds(diodeIds: readonly number[]): number[] {
 }
 
 type QuantumPresenceClimb = Parameters<typeof buildQuantumClimbLightTarget>[0];
+/** FullSync may replace the object without changing its physical target. */
+function drivingClimbKey(climb: QuantumPresenceClimb | null): string | null {
+  return climb
+    ? JSON.stringify([
+        climb.uuid,
+        climb.boardType,
+        climb.layoutId,
+        climb.controllerRouteUuid,
+        climb.frames,
+        [...(climb.compatibleSizeIds ?? [])].sort((left, right) => left - right),
+      ])
+    : null;
+}
+
 type LocalResolvedQuantumRoutePresence = ResolvedQuantumRoutePresence & {
   /** Local-only safety data. sanitizeQuantumRosterForPresence reconstructs the
    * wire shape and never forwards diode addresses to presence or analytics. */
@@ -305,6 +346,41 @@ export function QuantumBluetoothProvider({
   const [connection, setConnection] = useState<QuantumControllerConnection | null>(null);
   const [roster, setRoster] = useState<QuantumRosterSnapshot | null>(null);
   const [lastError, setLastError] = useState<Error | null>(null);
+  const [drivingSlot, setDrivingSlot] = useState<number | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
+  const [drivingPhase, setDrivingPhase] = useState<'off' | 'arming' | 'live'>('off');
+  const driveIntentRef = useRef<{
+    slot: number;
+    owner: number;
+    userUuid: string;
+    routeUuid: string | null;
+    pickWindow: BoardDrivingPickWindow;
+  } | null>(null);
+  const driveRequestRef = useRef(0);
+  const driveWritingRef = useRef(false);
+  const driveTailRef = useRef<Promise<void>>(Promise.resolve());
+  const queueClimb = useContext(QueueDataContext)?.currentClimbQueueItem?.climb ?? null;
+  const queueClimbRef = useRef(queueClimb);
+  const queueKey = drivingClimbKey(queueClimb);
+  const queueKeyRef = useRef(queueKey);
+  const queueGenerationRef = useRef(0);
+  const lastDrivenQueueKeyRef = useRef(queueKey);
+  useLayoutEffect(() => {
+    // Only committed physical-target changes retire work. A full-sync clone
+    // keeps its generation; returning to an earlier target never restores one.
+    if (queueKeyRef.current !== queueKey) {
+      queueGenerationRef.current += 1;
+    }
+    queueKeyRef.current = queueKey;
+    queueClimbRef.current = queueClimb;
+  }, [queueClimb, queueKey]);
+  const clearDrivingIntent = useCallback(() => {
+    driveRequestRef.current += 1;
+    driveIntentRef.current = null;
+    notifyBoardDrivingIntent();
+    setDrivingSlot(null);
+    setDrivingPhase('off');
+  }, []);
   const [pickerState, setPickerState] = useState<Pick<
     PickerState,
     'devices' | 'isScanning' | 'handleSelect' | 'handleCancel'
@@ -579,6 +655,8 @@ export function QuantumBluetoothProvider({
       // replacement connection may start while an old vendor stack is still
       // resolving disconnect(); that late completion must have no work left that
       // can clear the replacement's state or presence binding.
+      clearDrivingIntent();
+      setSelectedSlot(null);
       activeConnectionOwnerRef.current = null;
       activeConnectionIdentityRef.current = null;
       removeControllerListenerRef.current?.();
@@ -599,7 +677,7 @@ export function QuantumBluetoothProvider({
       }
       return true;
     },
-    [disconnectPresence],
+    [clearDrivingIntent, disconnectPresence],
   );
 
   const invalidateConnectionAttempt = useCallback(() => {
@@ -787,6 +865,23 @@ export function QuantumBluetoothProvider({
     return resolution.player;
   }, [canUseConnection, selectionIdentity]);
 
+  useLayoutEffect(() => {
+    if (!selectedModelId) {
+      return;
+    }
+    // A selected Quantum board owns pick routing even while stopped. This
+    // never enters the legacy drive store or its auto-resume/LED writer lane.
+    return registerBoardDrivingIntent(selectionIdentity, () => {
+      const intent = driveIntentRef.current;
+      if (!intent) {
+        return false;
+      }
+      const current =
+        intent.owner === activeConnectionOwnerRef.current && canUseConnection() && AppState.currentState === 'active';
+      return current ? intent.pickWindow : false;
+    });
+  }, [canUseConnection, selectedModelId, selectionIdentity]);
+
   const refresh = useCallback<QuantumBluetoothActions['refresh']>(async () => {
     const controller = controllerRef.current;
     if (!controller || !canUseConnection()) return null;
@@ -818,8 +913,15 @@ export function QuantumBluetoothProvider({
 
   const activateLayer = useCallback<QuantumBluetoothActions['activateLayer']>(
     async (input) => {
+      let transactionGeometryGeneration: number | undefined;
+      const isEligible = () =>
+        canUseConnection() &&
+        input.isEligible?.() !== false &&
+        (transactionGeometryGeneration === undefined ||
+          getQuantumGeometryGeneration(input.layoutId, input.sizeId) === transactionGeometryGeneration);
       try {
         const player = requireCurrentPlayer();
+        if (!isEligible()) throw new Error('Quantum driving intent changed');
         const controller = controllerRef.current;
         if (!controller) throw new Error('Quantum controller is not connected');
         const presenceConnection = activePresenceConnectionRef.current;
@@ -858,9 +960,9 @@ export function QuantumBluetoothProvider({
             }
           : undefined;
         if (assertTargetAvailable) await assertTargetAvailable();
-        if (!canUseConnection()) throw new Error('Quantum controller connection changed during activation preflight');
-        const preflightSnapshot = await controller.refresh(canUseConnection);
-        if (!canUseConnection()) throw new Error('Quantum controller connection changed during activation preflight');
+        if (!isEligible()) throw new Error('Quantum controller connection changed during activation preflight');
+        const preflightSnapshot = await controller.refresh(isEligible);
+        if (!isEligible()) throw new Error('Quantum controller connection changed during activation preflight');
         const rosterRecovered = await recoverAndReportRoster({
           controller,
           initialSnapshot: preflightSnapshot,
@@ -871,7 +973,7 @@ export function QuantumBluetoothProvider({
         });
         if (
           !rosterRecovered ||
-          !canUseConnection() ||
+          !isEligible() ||
           controllerRef.current !== controller ||
           activeConnectionOwnerRef.current !== connectionOwner ||
           activePresenceConnectionRef.current?.generation !== presenceConnection.generation ||
@@ -929,15 +1031,19 @@ export function QuantumBluetoothProvider({
               : 'Quantum wall has an active route whose diode geometry is unavailable',
           );
         }
+        if (currentGeometryGeneration === null) throw new Error('Quantum geometry is unavailable');
+        transactionGeometryGeneration = currentGeometryGeneration;
         const snapshot = await controller.activate({
           ...activation,
           diodeIds,
           ...(input.expectedOwnedRouteUuid !== undefined ? { expectedOwnedRouteId: input.expectedOwnedRouteUuid } : {}),
           expectedPlayers: confirmedSnapshot.players,
-          isEligible: canUseConnection,
+          isEligible,
+          onMutationSubmitted: input.onMutationSubmitted,
+          onActivationSubmitted: input.onActivationSubmitted,
           ...(assertTargetAvailable ? { assertTargetAvailable } : {}),
         });
-        if (!canUseConnection()) return snapshot;
+        if (!isEligible()) return snapshot;
         if (activePresenceConnectionRef.current?.generation === presenceConnection.generation) {
           resolvedRoutePresenceRef.current.set(input.controllerRouteUuid.toLowerCase(), {
             climbUuid: input.climbUuid ?? null,
@@ -953,7 +1059,7 @@ export function QuantumBluetoothProvider({
         return snapshot;
       } catch (error) {
         const normalized = error instanceof Error ? error : new Error('Quantum layer activation failed');
-        if (canUseConnection()) setLastError(normalized);
+        if (isEligible()) setLastError(normalized);
         throw normalized;
       }
     },
@@ -969,6 +1075,7 @@ export function QuantumBluetoothProvider({
         if (!quantumUuidsEqual(player.controllerUserUuid, input.controllerUserUuid)) {
           throw new Error('This phone does not own the requested Quantum layer');
         }
+        clearDrivingIntent();
 
         const presenceConnection = activePresenceConnectionRef.current;
         const snapshot = await controller.remove({
@@ -989,8 +1096,229 @@ export function QuantumBluetoothProvider({
         throw normalized;
       }
     },
-    [canUseConnection, reportConfirmedRoster, requireCurrentPlayer],
+    [canUseConnection, clearDrivingIntent, reportConfirmedRoster, requireCurrentPlayer],
   );
+
+  // One lane for drive writes and their cleanup. Stopping invalidates the intent
+  // synchronously; a later color choice waits for an already-issued write and
+  // its narrowly scoped cleanup before it can start.
+  const cleanupDrive = useCallback(
+    async (
+      intent: NonNullable<typeof driveIntentRef.current>,
+      routeUuid: string,
+      activationSubmitted: boolean,
+    ): Promise<boolean> => {
+      if (!canUseConnection() || activeConnectionOwnerRef.current !== intent.owner || !routeUuid) return false;
+      const controller = controllerRef.current;
+      if (!controller) return false;
+      const snapshot = await controller.refresh(canUseConnection);
+      if (!canUseConnection() || activeConnectionOwnerRef.current !== intent.owner) return false;
+      const owned = snapshot.players.filter((player) => quantumUuidsEqual(player.userId, intent.userUuid));
+      if (owned.length === 0) return true;
+      // A failed preliminary release may leave the previous, same-route layer
+      // intact. Only a submitted activation authorizes removing that target.
+      if (!activationSubmitted) {
+        return false;
+      }
+      const color = BOARD_LAYER_COLORS[intent.slot];
+      if (
+        owned.length !== 1 ||
+        !color ||
+        owned[0].color !== quantumLayerColorNumber(color) ||
+        !quantumUuidsEqual(owned[0].routeId, routeUuid)
+      )
+        return false;
+      const confirmed = await controller.remove({
+        userId: intent.userUuid,
+        routeId: routeUuid,
+        expectedPlayers: snapshot.players,
+        isEligible: () => canUseConnection() && activeConnectionOwnerRef.current === intent.owner,
+      });
+      if (canUseConnection()) reportConfirmedRoster(confirmed, activePresenceConnectionRef.current);
+      return true;
+    },
+    [canUseConnection, reportConfirmedRoster],
+  );
+
+  const stopDriving = useCallback<QuantumBluetoothActions['stopDriving']>(() => {
+    // A retained control from a prior physical link cannot stop its replacement.
+    if (!canUseConnection()) return Promise.resolve();
+    clearDrivingIntent();
+    // A confirmed live climb stays lit, as on other boards. Only a mutation
+    // already submitted when cancelled needs the scoped cleanup in its lane.
+    return driveTailRef.current;
+  }, [canUseConnection, clearDrivingIntent]);
+
+  const enqueueDrive = useCallback(
+    (
+      input: QuantumActivateLayerInput,
+      intent: NonNullable<typeof driveIntentRef.current>,
+      currentTarget: () => boolean = () => true,
+    ): Promise<void> => {
+      const isEligible = () =>
+        driveIntentRef.current === intent &&
+        activeConnectionOwnerRef.current === intent.owner &&
+        canUseConnection() &&
+        AppState.currentState === 'active' &&
+        currentTarget();
+      const operation = driveTailRef.current.then(async () => {
+        if (!isEligible()) return;
+        let mutationSubmitted = false;
+        let activationSubmitted = false;
+        driveWritingRef.current = true;
+        try {
+          // Derive replacement ownership from a fresh controller roster. A stale
+          // sheet or a queue callback never supplies authority to overwrite it.
+          const snapshot = await refresh();
+          if (!isEligible() || !snapshot) return;
+          const owned = snapshot.players.filter((player) => quantumUuidsEqual(player.userId, intent.userUuid));
+          if (owned.length > 1) throw new Error('Quantum player has ambiguous layer ownership');
+          if (
+            intent.routeUuid &&
+            (owned.length !== 1 ||
+              !quantumUuidsEqual(owned[0].routeId, intent.routeUuid) ||
+              owned[0].color !== quantumLayerColorNumber(BOARD_LAYER_COLORS[intent.slot]))
+          ) {
+            throw new Error('Quantum driving layer ownership changed');
+          }
+          await activateLayer({
+            ...input,
+            slot: intent.slot,
+            expectedOwnedRouteUuid: owned[0]?.routeId,
+            isEligible,
+            onMutationSubmitted: () => {
+              mutationSubmitted = true;
+            },
+            onActivationSubmitted: () => {
+              activationSubmitted = true;
+            },
+          });
+          if (!isEligible()) {
+            if (mutationSubmitted && (await cleanupDrive(intent, input.controllerRouteUuid, activationSubmitted))) {
+              intent.routeUuid = null;
+            }
+          } else {
+            intent.routeUuid = input.controllerRouteUuid;
+            intent.pickWindow = { ...intent.pickWindow, phase: 'live' };
+            notifyBoardDrivingIntent();
+            setDrivingPhase('live');
+          }
+        } catch (error) {
+          // A queued or preflight cancellation cannot start another write. An
+          // already-issued write may have lit the target: refresh and remove it
+          // only if this phone still owns that exact route and color.
+          if (driveIntentRef.current === intent && currentTarget()) clearDrivingIntent();
+          if (mutationSubmitted && (await cleanupDrive(intent, input.controllerRouteUuid, activationSubmitted))) {
+            intent.routeUuid = null;
+          }
+          if (currentTarget()) throw error;
+        } finally {
+          driveWritingRef.current = false;
+        }
+      });
+      driveTailRef.current = operation.catch(() => {});
+      return operation;
+    },
+    [activateLayer, canUseConnection, cleanupDrive, clearDrivingIntent, refresh],
+  );
+
+  const startDriving = useCallback<QuantumBluetoothActions['startDriving']>(
+    async (input) => {
+      const player = requireCurrentPlayer();
+      const owner = activeConnectionOwnerRef.current;
+      if (owner === null || !BOARD_LAYER_COLORS[input.slot]) throw new Error('Quantum driving color is unavailable');
+      const queueGenerationAtInvocation = queueGenerationRef.current;
+      const cleanup = stopDriving();
+      const request = ++driveRequestRef.current;
+      await cleanup;
+      if (driveRequestRef.current !== request || !canUseConnection() || activeConnectionOwnerRef.current !== owner)
+        return;
+      // Preserve the explicitly displayed preview unless the shared queue moved
+      // while the previous color's issued write was settling. Then drive its
+      // latest climb rather than silently lighting the stale selection.
+      const initialQueueClimb = queueClimbRef.current;
+      const initialQueueKey = queueKeyRef.current;
+      const initialQueueGeneration = queueGenerationRef.current;
+      let initialTarget = input;
+      if (initialQueueGeneration !== queueGenerationAtInvocation) {
+        const modelId = selectedModelIdRef.current;
+        if (!modelId || !initialQueueClimb) return;
+        const model = QUANTUM_MODELS[modelId];
+        const target = buildQuantumClimbLightTarget(
+          initialQueueClimb,
+          getQuantumGeometry(model.layoutId, model.sizeId),
+          model.layoutId,
+          getQuantumGeometryGeneration(model.layoutId, model.sizeId),
+        );
+        if (!target.ok) return;
+        initialTarget = { ...target.target, slot: input.slot };
+      }
+      const intent: NonNullable<typeof driveIntentRef.current> = {
+        slot: input.slot,
+        owner,
+        userUuid: player.controllerUserUuid,
+        routeUuid: null,
+        pickWindow: { phase: 'arming', lease: {} },
+      };
+      driveIntentRef.current = intent;
+      notifyBoardDrivingIntent();
+      lastDrivenQueueKeyRef.current = initialQueueKey;
+      setSelectedSlot(input.slot);
+      setDrivingSlot(input.slot);
+      setDrivingPhase('arming');
+      await enqueueDrive(
+        initialTarget,
+        intent,
+        () => queueGenerationRef.current === initialQueueGeneration && queueKeyRef.current === initialQueueKey,
+      );
+    },
+    [canUseConnection, enqueueDrive, requireCurrentPlayer, stopDriving],
+  );
+
+  useEffect(() => {
+    const intent = driveIntentRef.current;
+    if (!intent || queueKey === lastDrivenQueueKeyRef.current) return;
+    lastDrivenQueueKeyRef.current = queueKey;
+    const queueGeneration = queueGenerationRef.current;
+    const modelId = selectedModelIdRef.current;
+    if (!modelId || !queueClimb) {
+      void stopDriving().catch(() => {});
+      return;
+    }
+    const model = QUANTUM_MODELS[modelId];
+    const target = buildQuantumClimbLightTarget(
+      queueClimb,
+      getQuantumGeometry(model.layoutId, model.sizeId),
+      model.layoutId,
+      getQuantumGeometryGeneration(model.layoutId, model.sizeId),
+    );
+    if (!target.ok) {
+      void stopDriving().catch(() => {});
+      return;
+    }
+    void enqueueDrive(
+      { slot: intent.slot, ...target.target },
+      intent,
+      () => queueGenerationRef.current === queueGeneration && queueKeyRef.current === queueKey,
+    ).catch(() => {});
+  }, [enqueueDrive, queueClimb, queueKey, stopDriving]);
+
+  useEffect(() => {
+    const intent = driveIntentRef.current;
+    if (!intent?.routeUuid || driveWritingRef.current || !roster) return;
+    const expectedColor = quantumLayerColorNumber(BOARD_LAYER_COLORS[intent.slot]);
+    const owned = roster.players.filter((player) => quantumUuidsEqual(player.userId, intent.userUuid));
+    if (
+      owned.length !== 1 ||
+      !quantumUuidsEqual(owned[0].routeId, intent.routeUuid) ||
+      owned[0].color !== expectedColor ||
+      roster.players.some(
+        (player) => !quantumUuidsEqual(player.userId, intent.userUuid) && player.color === expectedColor,
+      )
+    ) {
+      void stopDriving().catch(() => {});
+    }
+  }, [roster, stopDriving]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1050,13 +1378,14 @@ export function QuantumBluetoothProvider({
     };
     const intervalId = setInterval(poll, QUANTUM_ROSTER_POLL_INTERVAL_MS);
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') void refresh().catch(() => {});
+      if (nextState !== 'active') void stopDriving().catch(() => {});
+      else void refresh().catch(() => {});
     });
     return () => {
       clearInterval(intervalId);
       subscription.remove();
     };
-  }, [refresh, status]);
+  }, [refresh, status, stopDriving]);
 
   useEffect(() => {
     if (status !== 'connected') return;
@@ -1102,12 +1431,27 @@ export function QuantumBluetoothProvider({
       player,
       driverStatus,
       lastError,
+      drivingSlot: currentLink ? drivingSlot : null,
+      selectedSlot: currentLink ? selectedSlot : null,
+      drivingPhase: currentLink ? drivingPhase : 'off',
     }),
-    [connection, currentLink, currentStatus, driverStatus, isAvailable, lastError, player, roster],
+    [
+      connection,
+      currentLink,
+      currentStatus,
+      driverStatus,
+      drivingPhase,
+      drivingSlot,
+      selectedSlot,
+      isAvailable,
+      lastError,
+      player,
+      roster,
+    ],
   );
   const actions = useMemo<QuantumBluetoothActions>(
-    () => ({ connect, disconnect, refresh, activateLayer, removeLayer }),
-    [activateLayer, connect, disconnect, refresh, removeLayer],
+    () => ({ connect, disconnect, refresh, activateLayer, removeLayer, startDriving, stopDriving }),
+    [activateLayer, connect, disconnect, refresh, removeLayer, startDriving, stopDriving],
   );
   const pickerConfig = useMemo(() => modelPickerConfig(selectedModelId), [selectedModelId]);
 

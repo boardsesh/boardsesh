@@ -17,7 +17,7 @@ import type { QueueActionsContextValue } from '../../providers/queue/queue-conte
 import { climbToQueueItem, resolveCommittableQueueItem } from '../../lib/climb-to-queue-item';
 import { toQueueClimb, toQueueClimbs } from '../../lib/climb-types';
 import { getSimilarClimbTapMode, getSwipeNavigationTarget } from './play-drawer-navigation';
-import { drivingAtPick } from './drive-mode-store';
+import { drivingWallAtPick, useDrivingWallPickWindow } from './use-climb-change-lights';
 import { shouldArmBusyWallConfirm, type WallLatchExit } from './wall-state';
 import type { PlayDrawerOpenOptions, PlayDrawerOpenTarget, PlayDrawerProps } from './play-drawer-types';
 import { resolvePreviewStepCommit } from './preview-step-commit';
@@ -187,6 +187,7 @@ function useSwipeSelection({
   direction,
   onNavigationStep,
 }: SwipeSelectionInputs) {
+  const pickWindow = useDrivingWallPickWindow();
   return useCallback(
     (method: QueueNavigationMethod, artWait?: QueueNavigationArtWait) => {
       const previewTarget = getSwipeNavigationTarget({
@@ -194,7 +195,7 @@ function useSwipeSelection({
         previewSuggestionSource: drawerPreviewSuggestionSource,
         targetItem,
         // A keep-lighting window past its end lights nothing (#7038).
-        driving: drivingAtPick(driving),
+        driving: drivingWallAtPick(driving, pickWindow),
         previewOnOtherBoard,
       });
       if (previewTarget.viewOnly) {
@@ -271,6 +272,7 @@ function useSwipeSelection({
       navigateQueue,
       setCurrentClimb,
       driving,
+      pickWindow,
       previewOnOtherBoard,
       setDrawerPreviewItem,
       setDrawerPreviewSuggestionSource,
@@ -325,6 +327,7 @@ export function usePlaySelectionController({
   onNavigationStep,
   onOpenApplied,
 }: PlaySelectionInputs) {
+  const pickWindow = useDrivingWallPickWindow();
   // A queue/history pick can defer its exact commit behavior until the board
   // button is pressed. It belongs to this slot only and never follows a swipe.
   const previewCommitRef = useRef<PreviewCommit | null>(
@@ -378,7 +381,7 @@ export function usePlaySelectionController({
       // this phone drives it (#7113: a swipe, Put on board or Light
       // automatically), in a crew too, so then the open puts the climb up.
       const opensAsBrowse =
-        isFreshActiveOpen && (viewer === 'anonymous' || showBoardMismatch || !drivingAtPick(driving));
+        isFreshActiveOpen && (viewer === 'anonymous' || showBoardMismatch || !drivingWallAtPick(driving, pickWindow));
       // A view-only preview is shown without committing; the browse chrome keys
       // off this. Commit paths (committedExternally) and solo fresh active opens
       // leave it null so the drawer renders the real currentClimbQueueItem.
@@ -443,6 +446,7 @@ export function usePlaySelectionController({
       currentClimbQueueItem,
       setCurrentClimb,
       driving,
+      pickWindow,
       setDrawerPreviewItem,
       setDrawerPreviewSuggestionSource,
       viewer,
@@ -660,7 +664,7 @@ export function usePlaySelectionController({
         previewItem: drawerPreviewItem,
         previewSuggestionSource: drawerPreviewSuggestionSource,
         targetItem: target,
-        driving: drivingAtPick(driving),
+        driving: drivingWallAtPick(driving, pickWindow),
         previewOnOtherBoard,
       });
       setDrawerPreviewSuggestionSource(null);
@@ -677,6 +681,7 @@ export function usePlaySelectionController({
       drawerPreviewItem,
       drawerPreviewSuggestionSource,
       driving,
+      pickWindow,
       previewOnOtherBoard,
       setDrawerPreviewItem,
       setDrawerPreviewSuggestionSource,
@@ -716,7 +721,7 @@ export function usePlaySelectionController({
   const handleSimilarClimbPress = useCallback(
     (similarClimb: Climb, similarClimbs: Climb[] = []) => {
       clearPreviewCommitOptions();
-      const drivingNow = drivingAtPick(driving);
+      const drivingNow = drivingWallAtPick(driving, pickWindow);
       const previewOnly =
         getSimilarClimbTapMode(viewer, { inSharedSession: browseByDefault, driving: drivingNow }) === 'preview' ||
         showBoardMismatch ||
@@ -748,6 +753,7 @@ export function usePlaySelectionController({
       viewer,
       browseByDefault,
       driving,
+      pickWindow,
       showBoardMismatch,
       similarTrack,
       setDrawerPreviewItem,

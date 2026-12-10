@@ -71,7 +71,7 @@ describe('QuantumBleControlSheet', () => {
   it('offers explicit light/remove rows but disables a foreign color', () => {
     const { getByText } = render(<QuantumBleControlSheet {...props} />);
 
-    fireEvent.click(getByText('lightControl.quantum.layerTitle:lightControl.quantum.light'));
+    fireEvent.click(getByText('lightControl.quantum.layerTitle:session:playView.wallControl.lightEveryClimb'));
     expect(props.onLayerPress).toHaveBeenLastCalledWith(rows[0]);
     fireEvent.click(getByText('lightControl.quantum.removeColor'));
     expect(props.onRemove).toHaveBeenLastCalledWith(ownedRemoval);

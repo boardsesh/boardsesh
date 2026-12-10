@@ -202,22 +202,41 @@ export function BleControlSheetHost({
     });
   }, [quantumPlayer, quantumPlayers]);
 
+  useEffect(() => {
+    if (!visible || !quantumActive || !quantumActions || !isConnected) return;
+    let current = true;
+    setBusyAction('refresh');
+    setActionFailed(false);
+    void quantumActions
+      .refresh()
+      .catch(() => {
+        if (current) setActionFailed(true);
+      })
+      .finally(() => {
+        if (current) setBusyAction(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [isConnected, quantumActions, quantumActive, visible]);
+
   const handleQuantumLayerPress = useCallback(
     (row: QuantumLayerControlRow) => {
       if (!quantumActions || busyAction !== null || !quantumTarget) return;
-      if (row.action.kind !== 'light' && row.action.kind !== 'replace') return;
+      if (row.action.kind === 'unavailable') return;
       setBusyAction(row.slot);
       setActionFailed(false);
       void quantumActions
-        .activateLayer({
+        .startDriving({
           slot: row.slot,
           ...quantumTarget,
           expectedOwnedRouteUuid: row.action.kind === 'replace' ? row.action.activeRouteUuid : undefined,
         })
+        .then(onClose)
         .catch(() => setActionFailed(true))
         .finally(() => setBusyAction(null));
     },
-    [busyAction, quantumActions, quantumTarget],
+    [busyAction, onClose, quantumActions, quantumTarget],
   );
 
   const handleQuantumRemove = useCallback(

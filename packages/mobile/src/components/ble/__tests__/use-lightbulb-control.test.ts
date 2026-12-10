@@ -39,10 +39,13 @@ const ctrl = vi.hoisted(() => ({
     status: 'inactive' | 'disconnected' | 'connecting' | 'connected';
     isAvailable: boolean | null;
     driverStatus: 'checking' | 'available' | 'peer';
+    drivingSlot?: number | null;
+    selectedSlot?: number | null;
   },
   quantumActions: {
     connect: vi.fn().mockResolvedValue(true),
     disconnect: vi.fn().mockResolvedValue(undefined),
+    stopDriving: vi.fn().mockResolvedValue(undefined),
   },
   boardId: null as number | null,
   isSessionWallLit: false,
@@ -147,6 +150,7 @@ beforeEach(() => {
   ctrl.quantumState = { status: 'inactive', isAvailable: null, driverStatus: 'checking' };
   ctrl.quantumActions.connect.mockClear();
   ctrl.quantumActions.disconnect.mockClear();
+  ctrl.quantumActions.stopDriving.mockClear();
   ctrl.boardId = null;
   ctrl.isSessionWallLit = false;
   ctrl.sessionId = null;
@@ -333,6 +337,24 @@ describe('useLightbulbControl press action', () => {
     expect(openControls).toHaveBeenCalledOnce();
     expect(ctrl.quantumActions.disconnect).not.toHaveBeenCalled();
     expect(ctrl.bluetooth?.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('stops the chosen Quantum layer on tap, then disconnects the idle link', () => {
+    ctrl.quantumState = {
+      status: 'connected',
+      isAvailable: true,
+      driverStatus: 'available',
+      drivingSlot: 2,
+      selectedSlot: 2,
+    };
+    const { result, rerender } = renderControl();
+    result.current.onPress();
+    expect(ctrl.quantumActions.stopDriving).toHaveBeenCalledOnce();
+    expect(ctrl.quantumActions.disconnect).not.toHaveBeenCalled();
+    ctrl.quantumState = { ...ctrl.quantumState, drivingSlot: null };
+    rerender();
+    result.current.onPress();
+    expect(ctrl.quantumActions.disconnect).toHaveBeenCalledOnce();
   });
 
   it('keeps browse controls available but hides Quantum BLE when Web Bluetooth is unsupported', () => {

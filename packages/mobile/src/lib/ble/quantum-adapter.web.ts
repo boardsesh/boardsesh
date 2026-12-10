@@ -251,6 +251,7 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
     frame: Uint8Array,
     isEligible?: QuantumWriteEligibility,
     beforeWrite?: QuantumWritePreflight,
+    onSubmitted?: () => void,
   ): Promise<void> {
     if (frame.length === 0 || frame.length > this.maximumWriteBytes) {
       return Promise.reject(
@@ -268,6 +269,7 @@ export class WebQuantumBluetoothTransport implements QuantumBluetoothTransport {
       if (!write) throw new Error('Quantum controller is not connected');
       if (frame[1] === QuantumCommand.REQUEST_USER_ROUTE_LIST) this.notificationInbox.markRosterRequest();
       else this.notificationInbox.markMutation();
+      onSubmitted?.();
       if (this.device?.name?.startsWith('QB_')) await write.writeValueWithResponse(frame.slice());
       else await write.writeValueWithoutResponse(frame.slice());
     });

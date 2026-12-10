@@ -74,9 +74,9 @@ function actionLabel(
 ): string {
   switch (action.kind) {
     case 'light':
-      return t('lightControl.quantum.light');
+      return t('session:playView.wallControl.lightEveryClimb');
     case 'replace':
-      return t('lightControl.quantum.replace');
+      return t('session:playView.wallControl.lightEveryClimb');
     case 'active':
       return t('lightControl.quantum.active');
     case 'unavailable':
@@ -86,8 +86,7 @@ function actionLabel(
   }
 }
 
-/** Explicit Quantum roster controls. Navigation and queue gestures never call
- * these handlers; the climber chooses a color for this phone's player. */
+/** The climber explicitly chooses a free color to start driving this phone's layer. */
 export function QuantumBleControlSheet({
   visible,
   rows,
@@ -112,7 +111,9 @@ export function QuantumBleControlSheet({
       <View style={styles.content}>
         {rows.map((row) => {
           const busy = busyAction === row.slot;
-          const canPress = busyAction === null && (row.action.kind === 'light' || row.action.kind === 'replace');
+          const canPress =
+            busyAction === null &&
+            (row.action.kind === 'light' || row.action.kind === 'replace' || row.action.kind === 'active');
           const translatedColor = colorLabel(row.colorKey, t);
           return (
             <ListRow

@@ -1,3 +1,8 @@
+import { quantumUuidsEqual } from '@boardsesh/ble-protocol/quantum';
+import {
+  useOptionalQuantumBluetoothState,
+  useOptionalQuantumBluetoothActions,
+} from '../../providers/quantum-bluetooth-context';
 import { useQuery } from '@tanstack/react-query';
 import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
 import { boardHidesWithdrawnClimbs } from '@boardsesh/offline-sync/withdrawn-climb';
@@ -234,6 +239,7 @@ import {
   resolveWallControl,
   type WallControlState,
   type WallSwitchBoard,
+  withLayeredWallControl,
 } from './wall-control';
 import { useWallControl, type DriveStartOutcome } from './use-wall-control';
 import { useDriveLightingMode, useDriveModePhase, useDrivingStoppedForLink } from './drive-mode-store';
@@ -556,6 +562,9 @@ export function PlayCore({
   const isCrewSession = useIsCrewSession();
   const playlistSuggestionSource = usePlaylistSuggestionSource();
   const bluetooth = useOptionalBluetoothContext();
+  const quantumState = useOptionalQuantumBluetoothState();
+  const quantumActions = useOptionalQuantumBluetoothActions();
+  const layeredControl = quantumState?.status !== undefined && quantumState.status !== 'inactive';
   // Always drive the wall (Settings › Board): this phone drives with no end
   // whenever its link holds the board (`DriveModeWatcher`), so the wall
   // control's press only drops a stop where it applies (`alwaysDriveHere`).
@@ -565,7 +574,8 @@ export function PlayCore({
   // A press on the frosted button stops it and keeps the link; picks then
   // stay previews until the link drops or the next Put on board, whatever
   // Always drive the wall says (the setting never flips).
-  const driveModePhase = useDriveModePhase();
+  const legacyDriveModePhase = useDriveModePhase();
+  const driveModePhase = layeredControl ? (quantumState.drivingPhase ?? 'off') : legacyDriveModePhase;
   const drivingStopped = useDrivingStoppedForLink();
   const drivingLive = driveModePhase === 'live';
   // Put on board's timed drive (2.7, Stop driving after): a live drive with an
@@ -1506,7 +1516,17 @@ export function PlayCore({
     displayedClimbUuid === wallClearedClimbUuid &&
     displayedClimbUuid === wallClimbUuid &&
     currentClimbQueueItem?.climb.uuid !== wallClearedClimbUuid;
-  const displayedLit = wallLit === 'lit' && !clearedWallPreviewOnScreen;
+  const displayedLit = layeredControl
+    ? Boolean(
+        displayedClimb?.controllerRouteUuid &&
+        quantumState.player &&
+        quantumState.roster?.players.some(
+          (player) =>
+            quantumUuidsEqual(player.userId, quantumState.player!.controllerUserUuid) &&
+            quantumUuidsEqual(player.routeId, displayedClimb.controllerRouteUuid!),
+        ),
+      )
+    : wallLit === 'lit' && !clearedWallPreviewOnScreen;
   // A timed workout block's one-tap Fell / Sent (#6231): the climb on the wall,
   // in a stage that paces the rest, that this climber can log from here. It
   // takes the second row (`workoutOutcome` below), and the bulb comes back to
@@ -1639,55 +1659,62 @@ export function PlayCore({
     : null;
   const wallControl = useMemo(
     () =>
-      resolveWallControl({
-        commitButton,
-        pressAction: lightbulbPressAction,
-        holderIsAuthoritative: lightbulbHolderIsAuthoritative,
-        localConnected: wallLinked,
-        pending: lightbulbPending,
-        displayedLit,
-        // Another board's climb, or a board with no lights: the connected wall
-        // can't light what's on screen.
-        offWall: climbOnOtherBoard || !playerBoardHasLights,
-        // ...unless another board at this gym draws it: then Put on {board} (#7076).
-        gymBoardName: climbGymBoardName,
-        crewGymBoard: climbOnCrewGymBoard,
-        // ...or it is drawn on a board elsewhere: then Switch to {board} (#8510).
-        switchBoard: wallSwitchBoard,
-        wallHeldLocally,
-        // On the wall per presence with no link (QA #147).
-        displayedIsWallClimb: wallClimb.uuid !== null && displayedClimbUuid === wallClimb.uuid,
-        presenceFresh: wallPresenceFresh,
-        displayedIsOwnCurrent:
-          displayedClimbUuid != null && displayedClimbUuid === (currentClimbQueueItem?.climb.uuid ?? null),
-        // Presence's named holder only, never whoever lit the climb: this phone's
-        // own climb from before a relaunch is not "On your other phone".
-        holderIsSelfAccount: isHolderSelfAccount(wallHolderIdentity.holderUserId, viewerUserId),
-        selfFace,
-        crewFace: wallHolderIdentity.face,
-        confirmArmed: busyWallUp,
-        commitLabel: commitBarModel.commitLabel,
-        otherClimbLit: wallClimbUuid !== null && wallClimbUuid !== displayedClimbUuid,
-        writing: wallWriting,
-        // Driving the board: a swipe from here goes up on the wall (#7017).
-        navigationCommits: navigationCommits && !browseLatchActive,
-        driveMode: driveModePhase,
-        drivingStopped,
-        // Keep-lighting's session read, the roster alone: the one the watcher
-        // ends a window on when In a session too turns off.
-        crewSession: isCrewSession,
-        // Always drive the wall drives here: the press only drops a stop.
-        alwaysDrive: alwaysDriveHere,
-        // After Put on board, keep lighting (2.7): Stop driving after, the
-        // same choice on every board.
-        keepLighting,
-        drivesInSession: putOnBoardDrivesInSession,
-        // The swipe's flag is keep-lighting's kill switch too.
-        swipeToDriveEnabled,
-        lightWindow,
-      }),
+      withLayeredWallControl(
+        resolveWallControl({
+          commitButton,
+          pressAction: lightbulbPressAction,
+          holderIsAuthoritative: lightbulbHolderIsAuthoritative,
+          localConnected: wallLinked,
+          pending: lightbulbPending,
+          displayedLit,
+          // Another board's climb, or a board with no lights: the connected wall
+          // can't light what's on screen.
+          offWall: climbOnOtherBoard || !playerBoardHasLights,
+          // ...unless another board at this gym draws it: then Put on {board} (#7076).
+          gymBoardName: climbGymBoardName,
+          crewGymBoard: climbOnCrewGymBoard,
+          // ...or it is drawn on a board elsewhere: then Switch to {board} (#8510).
+          switchBoard: wallSwitchBoard,
+          wallHeldLocally,
+          // On the wall per presence with no link (QA #147).
+          displayedIsWallClimb: !layeredControl && wallClimb.uuid !== null && displayedClimbUuid === wallClimb.uuid,
+          presenceFresh: wallPresenceFresh,
+          displayedIsOwnCurrent:
+            displayedClimbUuid != null && displayedClimbUuid === (currentClimbQueueItem?.climb.uuid ?? null),
+          // Presence's named holder only, never whoever lit the climb: this phone's
+          // own climb from before a relaunch is not "On your other phone".
+          holderIsSelfAccount: isHolderSelfAccount(wallHolderIdentity.holderUserId, viewerUserId),
+          selfFace,
+          crewFace: wallHolderIdentity.face,
+          confirmArmed: busyWallUp,
+          commitLabel: commitBarModel.commitLabel,
+          otherClimbLit: wallClimbUuid !== null && wallClimbUuid !== displayedClimbUuid,
+          writing: wallWriting,
+          // Driving the board: a swipe from here goes up on the wall (#7017).
+          navigationCommits: navigationCommits && !browseLatchActive,
+          driveMode: driveModePhase,
+          drivingStopped: layeredControl ? false : drivingStopped,
+          // Keep-lighting's session read, the roster alone: the one the watcher
+          // ends a window on when In a session too turns off.
+          crewSession: isCrewSession,
+          // Always drive the wall drives here: the press only drops a stop.
+          alwaysDrive: alwaysDriveHere,
+          // After Put on board, keep lighting (2.7): Stop driving after, the
+          // same choice on every board.
+          keepLighting,
+          drivesInSession: putOnBoardDrivesInSession,
+          // The swipe's flag is keep-lighting's kill switch too.
+          swipeToDriveEnabled,
+          lightWindow: layeredControl ? false : lightWindow,
+        }),
+        // A connected Quantum layer belongs to the active board; foreign-board
+        // switches, moves and crew relays keep the climb’s own control.
+        layeredControl && !climbOnOtherBoard ? quantumState : null,
+      ),
     [
       commitButton,
+      layeredControl,
+      quantumState,
       lightbulbPressAction,
       lightbulbHolderIsAuthoritative,
       wallLinked,
@@ -2320,6 +2347,12 @@ export function PlayCore({
   // the busy-wall question took the tap, so Put on board's keep-lighting
   // (`useWallControl`) waits for its Put mine up.
   const handleLightThisClimb = useCallback((): boolean => {
+    if (layeredControl) {
+      if (commitBarModel.mode === 'commit' && !handleSetActive()) return false;
+      if (phoneLinked) setBleControlVisible(true);
+      else void connectLightbulb('play_drawer', displayedClimb ?? null);
+      return true;
+    }
     if (commitBarModel.mode === 'commit') {
       if (!commitBarModel.connectsOnCommit) return handleSetActive();
       // The busy-wall question can take the tap instead of a commit: then nothing
@@ -2345,6 +2378,7 @@ export function PlayCore({
     handlePutHeldClimbOnWall();
     return true;
   }, [
+    layeredControl,
     commitBarModel.mode,
     commitBarModel.connectsOnCommit,
     displayedClimb,
@@ -2402,6 +2436,10 @@ export function PlayCore({
       // Behind the swipe's flag. During Put on board's keep-lighting window the
       // swipe and Light every climb make the drive open-ended (`startDrive`).
       if (!swipeToDriveEnabled) return 'unavailable';
+      if (layeredControl) {
+        handleLightThisClimb();
+        return 'unavailable';
+      }
       const committing = commitBarModel.mode === 'commit';
       const climb = committing ? (displayedClimb ?? null) : (currentClimbQueueItem?.climb ?? null);
       return startDrive({
@@ -2424,6 +2462,8 @@ export function PlayCore({
     },
     [
       swipeToDriveEnabled,
+      layeredControl,
+      handleLightThisClimb,
       sessionId,
       boardName,
       currentClimbQueueItem,
@@ -2560,6 +2600,11 @@ export function PlayCore({
   const wallControlRunners = useMemo(
     () => ({
       light: handleLightThisClimb,
+      stopDriving: layeredControl
+        ? () => {
+            void quantumActions?.stopDriving().catch(() => {});
+          }
+        : undefined,
       // On the crew's gym board the relay commits the preview to the session;
       // the bulb's own press would connect this phone to its own board.
       toggle: relaysFromPlayer ? handleRelayToHolder : handleLightbulb,
@@ -2567,15 +2612,17 @@ export function PlayCore({
       // That frees it for the next climber; it stays remembered for 10 minutes.
       disconnect: handleDisconnectBoard,
       openSheet: openBoardSheet,
-      lightAgain: handleLightAgain,
+      lightAgain: layeredControl ? handleLightThisClimb : handleLightAgain,
       moveToBoard: handleMoveToGymBoard,
       // Switch to {board} (#8510): the host's switch, the climb left on screen.
       switchBoard: handleSwitchBoard,
       drive: startDriving,
-      keepLighting: handleKeepLighting,
+      keepLighting: layeredControl ? () => {} : handleKeepLighting,
     }),
     [
       handleLightThisClimb,
+      layeredControl,
+      quantumActions,
       relaysFromPlayer,
       handleRelayToHolder,
       handleLightbulb,

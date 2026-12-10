@@ -1294,8 +1294,6 @@
         "magenta": "magenta",
         "yellow": "amarilla"
       },
-      "light": "Iluminar este bloque",
-      "replace": "Sustituir por este bloque",
       "foreign": "En uso por otra persona",
       "boardFull": "Las cuatro plazas del plafón están ocupadas",
       "noClimb": "Elige un bloque para iluminar",

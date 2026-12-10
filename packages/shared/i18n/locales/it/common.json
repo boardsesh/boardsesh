@@ -1019,8 +1019,6 @@
         "magenta": "Magenta",
         "yellow": "Giallo"
       },
-      "light": "Illumina questo blocco",
-      "replace": "Sostituisci con questo blocco",
       "foreign": "In uso da un altro climber",
       "boardFull": "Tutti e quattro i livelli del pannello sono occupati",
       "noClimb": "Scegli un blocco da illuminare",

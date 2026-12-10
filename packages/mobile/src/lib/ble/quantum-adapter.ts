@@ -464,6 +464,7 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
     frame: Uint8Array,
     isEligible?: QuantumWriteEligibility,
     beforeWrite?: QuantumWritePreflight,
+    onSubmitted?: () => void,
   ): Promise<void> {
     if (frame.length === 0 || frame.length > this.maximumWriteBytes) {
       return Promise.reject(
@@ -487,6 +488,7 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
       } else {
         this.notificationInbox.markMutation();
       }
+      onSubmitted?.();
       // Both binary modes send one complete command and require separate roster confirmation.
       await this.runGattWithTimeout(
         this.acknowledgedWrites ? 'acknowledged write' : 'unacknowledged write',

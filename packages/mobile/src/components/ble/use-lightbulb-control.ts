@@ -1,6 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useOptionalQuantumBluetoothActions } from '../../providers/quantum-bluetooth-context';
+import {
+  useOptionalQuantumBluetoothActions,
+  useOptionalQuantumBluetoothState,
+} from '../../providers/quantum-bluetooth-context';
 import { useToast } from '../../providers/toast-provider';
 import { useOptionalBluetoothContext } from '../../providers/bluetooth-provider';
 import {
@@ -170,6 +173,8 @@ export type LightbulbControl = {
 export function useLightbulbControl(options: UseLightbulbControlOptions): LightbulbControl {
   const { surface, placement, onOpenControls, onRelayToHolder, canRelay = onRelayToHolder != null } = options;
   const quantumActions = useOptionalQuantumBluetoothActions();
+  const quantumState = useOptionalQuantumBluetoothState();
+  const quantumDriving = quantumState?.drivingSlot != null;
   const { showToast } = useToast();
   const { t } = useTranslation('common');
   // Ownership/lit derivation is shared with the Live Activity bridge via this
@@ -205,7 +210,9 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
       if (!controlAvailable || pending || !quantumCanConnect) {
         return 'noop';
       }
-      return localConnected ? 'openControls' : 'connect';
+      if (!localConnected) return 'connect';
+      if (quantumState?.selectedSlot != null) return 'disconnect';
+      return 'openControls';
     }
     return derivePlayDrawerLightbulbPressAction({
       hasBluetooth: bluetooth != null,
@@ -228,6 +235,7 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
     controlAvailable,
     pending,
     localConnected,
+    quantumState?.selectedSlot,
   ]);
 
   const labels = useLightbulbLabels(pressAction, holderIsAuthoritative);
@@ -266,7 +274,9 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
         if (!quantumActions || !quantumCanConnect || !controlAvailable || pending || localConnected) {
           return false;
         }
-        return quantumActions.connect();
+        const connected = await quantumActions.connect();
+        if (connected) onOpenControls?.({ surface, placement });
+        return connected;
       }
       if (!bluetooth || pressAction !== 'connect') return false;
       // The climb decides which board to connect to, not the board that happens
@@ -301,6 +311,7 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
       controlAvailable,
       pending,
       localConnected,
+      onOpenControls,
     ],
   );
 
@@ -323,14 +334,18 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
         return;
       }
       if (!quantumActions || !quantumCanConnect || pending || !controlAvailable) return;
-      // A connected tap opens color controls. A disconnected tap connects.
+      // A driving tap stops this layer; a later tap disconnects. A connected
+      // idle link asks for its free color before any drive can start.
       if (localConnected) {
-        onOpenControls?.({ surface, placement });
+        if (quantumDriving) void quantumActions.stopDriving().catch(() => {});
+        else if (quantumState?.selectedSlot != null) void quantumActions.disconnect();
+        else onOpenControls?.({ surface, placement });
       } else {
         void quantumActions
           .connect()
           .then((connected) => {
             if (!connected) showToast(t('bluetooth.connectFailed'), 'error');
+            else onOpenControls?.({ surface, placement });
           })
           .catch(() => showToast(t('bluetooth.connectFailed'), 'error'));
       }
@@ -381,6 +396,8 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
     connect,
     isQuantum,
     quantumPeer,
+    quantumDriving,
+    quantumState?.selectedSlot,
     quantumCanConnect,
     quantumActions,
     pending,
@@ -401,6 +418,10 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
     onOpenControls?.({ surface, placement });
   }, [localConnected, bluetooth, onOpenControls, surface, placement]);
 
+  let accessibilityLabel = labels.accessibilityLabel;
+  if (quantumPeer) accessibilityLabel = t('lightControl.quantum.sessionDriver');
+  else if (quantumDriving) accessibilityLabel = t('settings:ble.barControl.stopDrivingLabel');
+
   return {
     bluetooth,
     lit,
@@ -408,7 +429,7 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
     pending,
     available: controlAvailable,
     ...labels,
-    accessibilityLabel: quantumPeer ? t('lightControl.quantum.sessionDriver') : labels.accessibilityLabel,
+    accessibilityLabel,
     onPress,
     connect,
     moveToClimbBoard,

@@ -1019,8 +1019,6 @@
         "magenta": "magenta",
         "yellow": "jaune"
       },
-      "light": "Allumer ce bloc",
-      "replace": "Remplacer par ce bloc",
       "foreign": "Utilisée par une autre personne",
       "boardFull": "Les quatre places de la board sont utilisées",
       "noClimb": "Choisis un bloc à allumer",

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { PressableSurface } from '../PressableSurface';
 import { Icon } from '../Icon';
 import { useTheme } from '../../providers/theme-provider';
@@ -93,12 +93,25 @@ export function PaneWallControlBulb({
       ]}
     >
       <Icon maxFontSizeMultiplier={1} name={visual.iconName} size={iconSize} color={visual.iconColor} />
+      {model.layerColor ? (
+        <View testID="mini-player-layer-color" style={[styles.layerColor, { backgroundColor: model.layerColor }]} />
+      ) : null}
       {driveCue === 'drain' ? <WallWindowRing size={size} /> : null}
     </PressableSurface>
   );
 }
 
 const styles = StyleSheet.create({
+  layerColor: {
+    position: 'absolute',
+    right: 1,
+    bottom: 1,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.3)',
+  },
   container: {
     alignItems: 'center',
     justifyContent: 'center',

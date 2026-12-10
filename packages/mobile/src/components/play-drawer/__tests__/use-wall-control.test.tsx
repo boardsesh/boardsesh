@@ -46,6 +46,7 @@ import { startKeepLighting } from '../drive-runner';
 import {
   EMPTY_WALL_CONTROL,
   resolveWallControl,
+  withLayeredWallControl,
   type WallControlAction,
   type WallControlInput,
   type WallControlModel,
@@ -65,9 +66,9 @@ import {
 } from '../drive-mode-store';
 
 type MockRunners = {
-  [Name in Exclude<keyof WallControlRunners, 'drive' | 'light' | 'lightAgain' | 'keepLighting'>]: ReturnType<
-    typeof vi.fn<() => void>
-  >;
+  [
+    Name in Exclude<keyof WallControlRunners, 'drive' | 'light' | 'lightAgain' | 'keepLighting' | 'stopDriving'>
+  ]: ReturnType<typeof vi.fn<() => void>>;
 } & {
   light: ReturnType<typeof vi.fn<() => boolean>>;
   lightAgain: ReturnType<typeof vi.fn<() => boolean>>;
@@ -142,6 +143,51 @@ describe('useWallControl', () => {
     expect(analytics.tapped).toHaveBeenCalledOnce();
     expect(analytics.tapped).toHaveBeenCalledWith({ state, action, control: 'button' });
   });
+
+  it('opens a layered color picker without arming legacy keep-lighting when dismissed', () => {
+    resetDriveModeForTests();
+    const model = withLayeredWallControl(
+      modelFor('dark', 'relight', {
+        tapDrive: 'window',
+        tapKeepLighting: { windowMs: 30_000, setting: 'putOnBoardKeepsLighting' },
+      }),
+      { drivingSlot: null },
+    );
+    const { hook, run } = setup(model);
+    act(() => hook.result.current.press('button'));
+    expect(run.light).toHaveBeenCalledOnce();
+    expect(run.keepLighting).not.toHaveBeenCalled();
+    hook.rerender({ model });
+    expect(getDriveMode()).toBeNull();
+  });
+
+  it('stops only the layered controller intent through its supplied runner', () => {
+    resetDriveModeForTests();
+    const stopDriving = vi.fn();
+    const run = { ...runners(), stopDriving };
+    const model = withLayeredWallControl(modelFor('lit', 'disconnect'), { drivingSlot: 1, drivingPhase: 'live' });
+    const { hook } = setup(model, run);
+    act(() => hook.result.current.press('button'));
+    expect(stopDriving).toHaveBeenCalledOnce();
+    expect(run.disconnect).not.toHaveBeenCalled();
+    expect(getDriveMode()).toBeNull();
+    expect(model.layerColor).toBe('#00FFFF');
+  });
+
+  it.each(['switch_board', 'move_to_board'] as const)(
+    'keeps %s actionable while another Quantum layer is driving',
+    (state) => {
+      const stopDriving = vi.fn();
+      const run = { ...runners(), stopDriving };
+      const model = withLayeredWallControl(modelFor(state, state), { drivingSlot: 1, drivingPhase: 'live' });
+      const { hook } = setup(model, run);
+      act(() => hook.result.current.press('button'));
+      expect(state === 'switch_board' ? run.switchBoard : run.moveToBoard).toHaveBeenCalledOnce();
+      expect(stopDriving).not.toHaveBeenCalled();
+      expect(model.layerColor).toBeUndefined();
+      expect(model.driving).toBe(false);
+    },
+  );
 
   it('moves to the gym board on a tap on Put on {board}, with a medium buzz, and logs it once', () => {
     const { hook, run } = setup(modelFor('move_to_board', 'move_to_board', { gymBoardName: 'Kilter' }));

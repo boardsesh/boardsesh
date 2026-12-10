@@ -995,8 +995,6 @@
         "magenta": "品红色",
         "yellow": "黄色"
       },
-      "light": "点亮此线路",
-      "replace": "替换为此线路",
       "foreign": "其他攀岩者正在使用",
       "boardFull": "墙上的四个图层均已占用",
       "noClimb": "选择要点亮的线路",
