@@ -8,6 +8,7 @@ import type { SetCookieRecord } from './stack';
 import { isHarnessRetryKind, recordHarnessRetry } from './harness-retries';
 import type { CapturedMail } from './mail-sink';
 import { OwnedControllerHolds } from './owned-response-holds';
+import { OwnedProfileHolds } from './owned-profile-holds';
 
 /**
  * How a spec, which runs in a Playwright worker, reaches the things only the
@@ -136,6 +137,28 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
   response.end(JSON.stringify(body));
 }
 
+async function readProfileControl(request: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of request) {
+    const encoded = Buffer.from(chunk);
+    bytes += encoded.length;
+    if (bytes > 4096) {
+      throw new Error('Profile control input exceeds its bound.');
+    }
+    chunks.push(encoded);
+  }
+  try {
+    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    /* Never include input in a control error. */
+  }
+  throw new Error('Invalid Profile control input.');
+}
+
 function parseEnvironment(field: string, env: unknown): EnvironmentOverrides {
   if (env === undefined) {
     return {};
@@ -169,6 +192,7 @@ export async function startControlServer(
   mail: readonly CapturedMail[],
   holds: ResponseHolds,
   ownedControllerHolds = new OwnedControllerHolds(),
+  ownedProfileHolds = new OwnedProfileHolds(),
 ): Promise<{ server: Server; url: string; token: string }> {
   const token = randomBytes(24).toString('base64url');
   const expected = Buffer.from(token);
@@ -217,6 +241,51 @@ export async function startControlServer(
         sendJson(response, 200, restart);
       } else if (request.method === 'POST' && url.pathname === '/owned-controller-holds') {
         sendJson(response, 200, ownedControllerHolds.arm());
+      } else if (request.method === 'POST' && url.pathname === '/owned-profile-holds') {
+        const { userId, sessionId } = await readProfileControl(request);
+        if (
+          typeof userId !== 'string' ||
+          !userId ||
+          userId.length > 1024 ||
+          typeof sessionId !== 'string' ||
+          !sessionId ||
+          sessionId.length > 1024
+        ) {
+          sendJson(response, 400, { error: 'invalid Profile selector' });
+          return;
+        }
+        const group = ownedProfileHolds.arm({ userId, sessionId });
+        sendJson(response, group ? 200 : 409, group ?? { error: 'overlapping Profile selector' });
+      } else if (request.method === 'GET' && /^\/owned-profile-holds\/[^/]+$/.test(url.pathname)) {
+        const snapshot = ownedProfileHolds.status(url.pathname.split('/')[2] ?? '');
+        sendJson(response, snapshot ? 200 : 404, snapshot ?? { error: 'unknown profile hold' });
+      } else if (request.method === 'POST' && /^\/owned-profile-holds\/[^/]+\/register$/.test(url.pathname)) {
+        const { fingerprint, originalId } = await readProfileControl(request);
+        const registered =
+          typeof fingerprint === 'string' &&
+          typeof originalId === 'number' &&
+          ownedProfileHolds.register(url.pathname.split('/')[2] ?? '', fingerprint, originalId);
+        sendJson(response, registered ? 200 : 409, { registered });
+      } else if (request.method === 'POST' && /^\/owned-profile-holds\/[^/]+\/verify$/.test(url.pathname)) {
+        const { provisional, full, originalId } = await readProfileControl(request);
+        const verified =
+          typeof provisional === 'string' &&
+          typeof full === 'string' &&
+          typeof originalId === 'number' &&
+          ownedProfileHolds.verify(url.pathname.split('/')[2] ?? '', provisional, full, originalId);
+        sendJson(response, verified ? 200 : 409, { verified });
+      } else if (request.method === 'POST' && /^\/owned-profile-holds\/[^/]+\/seal$/.test(url.pathname)) {
+        const sealed = ownedProfileHolds.seal(url.pathname.split('/')[2] ?? '');
+        sendJson(response, sealed ? 200 : 409, { sealed });
+      } else if (request.method === 'POST' && /^\/owned-profile-holds\/[^/]+\/release$/.test(url.pathname)) {
+        const released = await ownedProfileHolds.release(url.pathname.split('/')[2] ?? '');
+        sendJson(response, released ? 200 : 409, { released });
+      } else if (request.method === 'POST' && /^\/owned-profile-holds\/[^/]+\/delivered$/.test(url.pathname)) {
+        const delivered = await ownedProfileHolds.delivered(url.pathname.split('/')[2] ?? '');
+        sendJson(response, delivered ? 200 : 409, { delivered });
+      } else if (request.method === 'POST' && /^\/owned-profile-holds\/[^/]+\/cancel$/.test(url.pathname)) {
+        await ownedProfileHolds.cancel(url.pathname.split('/')[2] ?? '');
+        sendJson(response, 200, { cancelled: true });
       } else if (request.method === 'GET' && /^\/owned-controller-holds\/[^/]+$/.test(url.pathname)) {
         const snapshot = ownedControllerHolds.status(url.pathname.split('/')[2] ?? '');
         if (snapshot) {

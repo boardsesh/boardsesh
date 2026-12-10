@@ -12,6 +12,8 @@ import {
   disposeOwnedControllerReplies,
   type OwnedControllerReply,
 } from './owned-controller-reply';
+import { armOwnedProfileReplies, disposeOwnedProfileReplies, type OwnedProfileReplies } from './owned-profile-replies';
+import type { ProfileSubject } from './owned-profile-identity';
 import {
   MARKER_COOKIE,
   PARENT_DOMAIN,
@@ -125,6 +127,7 @@ interface Fixtures {
   mailbox: Mailbox;
   responseHolds: ResponseHoldsFixture;
   controllerReplyHolds: { arm(page: Page): Promise<OwnedControllerReply> };
+  profileReplyHolds: { arm(page: Page, subject: ProfileSubject): Promise<OwnedProfileReplies> };
 }
 
 const WEB_DIRECTORY = resolve(__dirname, '../..');
@@ -426,6 +429,24 @@ export const test = base.extend<Fixtures>({
       failures.push(error);
     } finally {
       await disposeOwnedControllerReplies(armed, failures);
+    }
+  },
+
+  profileReplyHolds: async ({ stack }, use) => {
+    const armed: OwnedProfileReplies[] = [];
+    const failures: unknown[] = [];
+    try {
+      await use({
+        arm: async (page, subject) => {
+          const held = await armOwnedProfileReplies(page, (path, init) => control(stack, path, init), subject);
+          armed.push(held);
+          return held;
+        },
+      });
+    } catch (error) {
+      failures.push(error);
+    } finally {
+      await disposeOwnedProfileReplies(armed, failures);
     }
   },
 

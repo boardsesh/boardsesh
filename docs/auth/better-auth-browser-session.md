@@ -1992,7 +1992,28 @@ that shows it working in legacy mode in both engines:
 | `accountDatabase` | Steps on a run's own account: `removePassword` (a climber who only used Google), `ageSession(account, sessionId, days)` and `sessionExpiry(account, sessionId)` for the renewal check, `firstPasswordAccount(account)` (no password, a Google identity, an `@example.test` address and its owned reservation: the rows the backend's first-password proof makes) and `hasPassword(account)`. | `acceptance-1`, `acceptance-4` |
 | `mailbox` | What the run's mail sink took (`mail-sink.ts`, under `better-auth` only): `firstPasswordLink(email)` waits up to 20 s for the emailed first-password link and returns its token and operation key; `count(email)`. The sink is an SMTPS listener on 127.0.0.1 with the run's certificate and its own user and password; www's shared mailer sends to it unchanged, and it delivers nothing anywhere. | `acceptance-4-first-password` |
 | `responseHolds` | `arm({ host, method, path })` holds the next response to that request at the edge after the server answered it; `untilHeld()` waits until it is held, `release()` delivers it. One-shot; teardown releases every hold. The browser stores a held reply's `Set-Cookie` only on release. | `cookie-order` |
+| `profileReplyHolds` | Owns original App GraphQL requests from the explicitly committed reload, selected by the already observed A session. Complete upstream bodies wait at the local edge; unique request fingerprints reconcile each original browser Request with one wire lease. `release()` closes and joins admission; `delivered()` requires every original body, full wire identity and edge completion. | `acceptance-3-held-response` |
 | Google and Apple stand-ins | `auth-proofs/google-oidc-fixture.ts` and `apple-oidc-fixture.ts`, started by the global setup: their sign-in pages on `accounts.google-stand-in.test` and `appleid.apple-stand-in.test` (other sites than the parent domain, so Apple's `form_post` reaches www cross-site), their token and key endpoints on loopback for www. Both services get a client for each; www's providers read the stand-ins through `BOARDSESH_E2E_GOOGLE_OIDC_WELL_KNOWN` and `BOARDSESH_E2E_APPLE_OIDC_WELL_KNOWN` (`oidc-stand-in.server.ts`: honoured only when `NEXTAUTH_URL` is an https host under `boardsesh.test` and no hosting platform runs www; set anywhere else, www does not boot). `signInWithGoogle` and `continueWithApple` (helpers.ts) press www's own buttons, or, for a browser already signed in, send the request those buttons send. With no Google auth-time mode on the backend, a Google sign-in here is `carried`. | `provider-sign-in`, `cookie-order` |
+
+The App held-reply fixture observes the existing initial Profile flow to learn A's
+session. It keeps the original browser transport: no `page.route`, SDK replay,
+request tag, cookie override or extra application query. The edge selects actual
+App Origin and A's session claims for routing only; the backend still authenticates
+the request. Readiness means one uniquely paired exact GetProfile request has a
+real upstream 200 with its complete body held. Other replies keep their original
+status, headers and encoded bytes.
+
+Request identity has two phases because Playwright's Chromium raw request headers
+wait for a response. Before release, the shared fingerprint uses actual available
+method, URL, content type, Authorization and encoded body. After that exact browser
+response body finishes, actual raw Origin and the full fingerprint must match the
+same edge lease before delivery succeeds. Missing or mismatched final headers,
+duplicates, unmatched early traffic and transport failures fail the fixture.
+Post-seal unregistered A traffic also fails until owned delivery is proved, since
+it could otherwise trigger the viewer marker. Cancellation closes admission,
+stops selected owned work and joins upload, response, browser and wire tasks.
+Local Chromium/WebKit proofs exercise original CORS refusal, gzip/Set-Cookie
+preservation and early responses; their results do not replace the real App pair.
 
 Legacy mode rewrites the session cookie on every `/api/auth/session` read, as
 well as at sign-in (both show in `set-cookie-recording.spec.ts`), and

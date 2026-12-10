@@ -19,6 +19,7 @@ import { createCertificate } from './certificate';
 import { harnessRetryBudgetError } from './harness-retries';
 import { ResponseHolds, SetCookieLog, startControlServer } from './control-server';
 import { OwnedControllerHolds } from './owned-response-holds';
+import { OwnedProfileHolds } from './owned-profile-holds';
 import { startMailSink, type MailSink } from './mail-sink';
 import { freePort, readEnvironmentFile } from './processes';
 import { startProbeServer } from './probe-server';
@@ -205,11 +206,11 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   let edge: Edge | undefined;
   let accountBSeeded = false;
   let mailSink: MailSink | undefined;
-  let releaseHolds: () => void = () => undefined;
+  let releaseHolds: () => Promise<void> = async () => undefined;
   let apple: Awaited<ReturnType<typeof startAppleOidcFixture>> | undefined;
   let google: Awaited<ReturnType<typeof startGoogleOidcFixture>> | undefined;
   const teardown = async () => {
-    releaseHolds();
+    await releaseHolds();
     await apple?.close();
     await google?.close();
     await serverSet?.shutdown();
@@ -386,9 +387,11 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const setCookieLog = new SetCookieLog();
     const responseHolds = new ResponseHolds();
     const ownedControllerHolds = new OwnedControllerHolds();
-    releaseHolds = () => {
+    const ownedProfileHolds = new OwnedProfileHolds();
+    releaseHolds = async () => {
       responseHolds.releaseAll();
       ownedControllerHolds.cancelAll();
+      await ownedProfileHolds.cancelAll();
     };
     edge = await startEdge({
       key: certificate.key,
@@ -407,6 +410,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       onResponse: (observation) => setCookieLog.observe(observation),
       holdResponse: (request) => responseHolds.take(request),
       reserveOwnedRequest: (request, tag) => ownedControllerHolds.reserve(request, tag),
+      reserveOwnedProfileRequest: (request) => ownedProfileHolds.reserve(request),
     });
     const control = await startControlServer(
       setCookieLog,
@@ -414,6 +418,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       mailSink?.messages ?? [],
       responseHolds,
       ownedControllerHolds,
+      ownedProfileHolds,
     );
     servers.push(control.server);
 
