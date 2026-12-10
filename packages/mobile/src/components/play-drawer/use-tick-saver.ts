@@ -13,7 +13,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
-import { resolveTickBoardContext, clampAttempts, type TickStatus } from '@boardsesh/play-view';
+import { resolveTickBoardContext, clampAttempts, type BoardPlaceRecord, type TickStatus } from '@boardsesh/play-view';
 import {
   useOptionalBoardActions,
   useOptionalBoardLogbook,
@@ -23,8 +23,13 @@ import {
 } from '@boardsesh/board-react';
 import { toBoardName, type TickClimbIdentity } from '@boardsesh/board-config';
 import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
+import type { UserBoard } from '@boardsesh/shared-schema';
 import { usePublicationAudience } from '../privacy/use-publication-audience';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
+import { useGymWallKeys } from '../../providers/queue/use-reachable-board-keys';
+import { useClimberBoards } from '../../hooks/use-climber-boards';
+import { sprayWallUuidFor, sprayWallWhereabouts } from '../../lib/spray/spray-wall-registry';
+import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
 import { extractGraphqlCode } from '../../lib/graphql/extract-error-message';
 import { QueueActionsContext } from '../../providers/queue/queue-contexts';
 import { getEffectiveRestPacing } from '../../hooks/use-effective-rest-pacing';
@@ -145,23 +150,59 @@ export function useTickSaver({
   // attribute a tick to.
   const getQueueSnapshot = useContext(QueueActionsContext)?.getQueueSnapshot;
 
-  const { data: activeBoard } = useActiveBoard();
-  const liveContext = resolveTickBoardContext(
+  const { data: liveActiveBoard } = useActiveBoard();
+  // The active board and the wall bound through presence are a snapshot of
+  // opening the form, not a live binding that can move the ascent to another
+  // wall while someone types. With no form (`active` left out) there is nothing
+  // to snapshot: each save takes the wall as it is, so a board bound after the
+  // row appeared still counts.
+  const formRef = useRef<OpenTickForm | null>(null);
+  const openForm = formRef.current;
+  const opensForm =
+    active === undefined || !openForm || openForm.climbUuid !== climbUuid || (active && !openForm.active);
+  const form: OpenTickForm = opensForm
+    ? {
+        climbUuid,
+        active,
+        activeBoard: liveActiveBoard ?? null,
+        presenceBoardId: boardPresenceEnabled ? boardPresenceBoardId : null,
+        seenHere: false,
+      }
+    : { ...openForm, active };
+  // What says where the climb's board is, against the board the form opened on:
+  // the walls its gym lists and whether that listing has loaded, and the
+  // climber's own and followed boards. A tick leaves the session only when that
+  // evidence puts its board in another building. Everything else is read live,
+  // so evidence that lands while the form is open counts at save.
+  const { keys: listedGymWallKeys, listingKnown } = useGymWallKeys(form.activeBoard);
+  const { viewerUserId, boards: climberBoards } = useClimberBoards();
+  const tickContext = resolveTickBoardContext(
     climb,
     { boardName, layoutId, sizeId, setIds },
-    activeBoard ? { ...activeBoard, boardName: activeBoard.boardType } : null,
-    boardPresenceEnabled ? boardPresenceBoardId : null,
+    form.activeBoard ? { ...form.activeBoard, boardName: form.activeBoard.boardType } : null,
+    form.presenceBoardId,
+    {
+      reachableConfigKeys: listedGymWallKeys,
+      listingKnown,
+      boardRecordsFor: (recordBoardName, recordLayoutId) =>
+        boardRecordsOfModel(recordBoardName, recordLayoutId, climberBoards),
+      viewerUserId,
+      wallUuidFor: sprayWallUuidFor,
+    },
   );
-  // The selected wall is a snapshot of opening the form, not a live presence
-  // binding that can move the ascent to another wall while someone types. With
-  // no form (`active` left out) there is nothing to snapshot: each save takes
-  // the wall as it is, so a board bound after the row appeared still counts.
-  const contextRef = useRef({ climbUuid, active, context: liveContext });
-  if (active === undefined || contextRef.current.climbUuid !== climbUuid || (active && !contextRef.current.active)) {
-    contextRef.current = { climbUuid, active, context: liveContext };
-  }
-  contextRef.current.active = active;
-  const tickContext = contextRef.current.context;
+  // Ask for the climb's spray wall and re-render when it lands: until the
+  // registry holds it, the tick cannot name the wall an unlisted wall needs, nor
+  // say where it is.
+  useSprayWallToken(tickContext.boardName, tickContext.layoutId);
+  // Once the form has seen its board in this room, it stays there: a refetch
+  // that drops the wall from the listing does not move the climber out.
+  formRef.current = { ...form, seenHere: form.seenHere || tickContext.sessionPlace === 'here' };
+  // A climb from a board known to be in another building was not climbed in this
+  // session, so its tick leaves the session (and the session's workout log)
+  // alone. A board not known to be elsewhere keeps it: a tick saved without the
+  // session never joins it later.
+  const joinsSession = formRef.current.seenHere || tickContext.sessionPlace !== 'elsewhere';
+  const tickSessionId = joinsSession ? sessionId : null;
   const saveTick = useSaveTick(toBoardName(tickContext.boardName));
 
   // Read through a ref so save's identity doesn't change on every connectivity
@@ -185,10 +226,13 @@ export function useTickSaver({
       // that was up when the climber logged it. Only at the angle it is up at: a
       // send picked at another angle in the form still saves, but counts for no
       // queue item, so it never moves the wall or lands in the workout's log.
-      const queueItemUuid = attributeTickToQueueItem(
-        { climbUuid, angle: fields.angle },
-        fields.queueItem ?? getQueueSnapshot?.().currentClimbQueueItem ?? null,
-      );
+      // A climb from another building is never the climb up on this wall.
+      const queueItemUuid = joinsSession
+        ? attributeTickToQueueItem(
+            { climbUuid, angle: fields.angle },
+            fields.queueItem ?? getQueueSnapshot?.().currentClimbQueueItem ?? null,
+          )
+        : null;
       // Whether this tick is a go of the workout (a 4x4 rep, a limit try), also
       // decided now. A tick dated more than a minute before it was logged is
       // history (yesterday's send logged with the date picker), by the rest
@@ -217,7 +261,7 @@ export function useTickSaver({
           comment: fields.comment,
           climbedAt: climbedAtIso,
           reportingTime: fields.reportingTime,
-          ...(sessionId ? { sessionId } : {}),
+          ...(tickSessionId ? { sessionId: tickSessionId } : {}),
           ...(tickContext.layoutId != null ? { layoutId: tickContext.layoutId } : {}),
           ...('sizeId' in tickContext ? { sizeId: tickContext.sizeId, setIds: tickContext.setIds } : {}),
           ...('boardId' in tickContext ? { boardId: tickContext.boardId } : {}),
@@ -280,9 +324,9 @@ export function useTickSaver({
             // session's run. The tick names the item's climb (attribution
             // checked climb and angle), so it also fills in a climb the run
             // record lost, and the server copy can still be built (#6903).
-            if (queueItemUuid !== null && sessionId && isWorkoutGo) {
+            if (queueItemUuid !== null && tickSessionId && isWorkoutGo) {
               noteWorkoutRunTick(
-                sessionId,
+                tickSessionId,
                 {
                   queueItemUuid,
                   status,
@@ -320,7 +364,8 @@ export function useTickSaver({
       climbUuid,
       boardName,
       layoutId,
-      sessionId,
+      joinsSession,
+      tickSessionId,
       tickContext,
       surface,
       getQueueSnapshot,
@@ -399,6 +444,41 @@ export function useHasPriorTickHistory(climbUuid: string, boardName: string, ang
  */
 export function isFirstAscentTick(boardName: string | undefined, baseAscensionistCount: number): boolean {
   return boardName === 'spray' && baseAscensionistCount === 0;
+}
+
+/**
+ * The form as it opened: the climb, and the active board and presence-bound wall
+ * then. `seenHere` is whether any render since then placed the climb's board in
+ * this room.
+ */
+type OpenTickForm = {
+  climbUuid: string;
+  active: boolean | undefined;
+  activeBoard: UserBoard | null;
+  presenceBoardId: number | null;
+  seenHere: boolean;
+};
+
+/**
+ * The records the app holds for boards of one model, as evidence of where a
+ * tick's board is: the climber's own and followed boards of that model and, on
+ * a spray layout, the wall's own record from the registry.
+ *
+ * The climber's boards are `myBoards`' first page only (20, pinned and recently
+ * opened first). A board past it is no evidence either way: a home board there
+ * keeps the session, and a followed wall at this gym there cannot keep it.
+ */
+function boardRecordsOfModel(
+  boardName: string,
+  layoutId: number,
+  climberBoards: readonly UserBoard[],
+): BoardPlaceRecord[] {
+  const records: BoardPlaceRecord[] = climberBoards.filter(
+    (board) => board.boardType === boardName && board.layoutId === layoutId,
+  );
+  const wallWhereabouts = sprayWallWhereabouts(boardName, layoutId);
+  if (wallWhereabouts) records.push(wallWhereabouts);
+  return records;
 }
 
 /**

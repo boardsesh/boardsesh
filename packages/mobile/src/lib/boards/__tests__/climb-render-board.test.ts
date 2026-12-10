@@ -2,11 +2,11 @@
 // board the climber happens to have selected. Every case below is a state the
 // app reaches by ordinary use — switching boards mid-session, a party peer on
 // another wall, an older queue item with no board metadata at all.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BoardConfig } from '../../../providers/drawer-host-provider';
 import { getBoardConfigForPlaylist } from '../../playlists/board-details-for-playlist';
 import { formatRenderBoardLabel, resolveClimbRenderBoard, type ClimbRenderBoardClimb } from '../climb-render-board';
-import { clearSprayWallRegistry, setSprayWallLoader } from '../../spray/spray-wall-registry';
+import { clearSprayWallRegistry, registerSprayWall, setSprayWallLoader } from '../../spray/spray-wall-registry';
 
 function knownBoard(boardType: string, layoutId: number, angle = 40): BoardConfig {
   const config = getBoardConfigForPlaylist(boardType, layoutId);
@@ -209,6 +209,61 @@ describe('resolveClimbRenderBoard', () => {
       clearSprayWallRegistry();
       setSprayWallLoader(null);
     }
+  });
+
+  // #8510: the tick sheet logs at the drawn board's angle and hides the angle
+  // row on a spray wall, so a wrong angle here is one the climber cannot fix.
+  describe('a spray climb that does not say its angle', () => {
+    const sprayClimb = { boardType: 'spray', layoutId: 4200, frames: 'p100r1', compatibleSizeIds: [4200] };
+
+    function registerWall(angle: number | null) {
+      registerSprayWall(4200, {
+        wallUuid: 'wall-uuid',
+        angle,
+        version: 1,
+        versionId: 1,
+        photoWidth: 1200,
+        photoHeight: 1600,
+        photoUrl: 'https://private.example/photo',
+        photoThumbUrl: null,
+        photoExpiresAt: '2026-09-15T12:15:00.000Z',
+        holds: [{ id: 100, cx: 100, cy: 200, r: 18 }],
+      });
+    }
+
+    afterEach(() => {
+      clearSprayWallRegistry();
+    });
+
+    it('is drawn at the wall’s own angle, not the active board’s', () => {
+      registerWall(25);
+      const result = resolveClimbRenderBoard(sprayClimb, knownBoard('kilter', 1, 45), { loadMissingSpray: false });
+
+      expect(result?.boardConfig.boardName).toBe('spray');
+      expect(result?.incompatible).toBe(true);
+      expect(result?.boardConfig.angle).toBe(25);
+    });
+
+    it('is drawn at the wall’s own angle with no active board either', () => {
+      registerWall(25);
+      expect(resolveClimbRenderBoard(sprayClimb, null, { loadMissingSpray: false })?.boardConfig.angle).toBe(25);
+    });
+
+    it('keeps the active board’s angle while the wall has not said its own', () => {
+      registerWall(null);
+      const result = resolveClimbRenderBoard(sprayClimb, knownBoard('kilter', 1, 45), { loadMissingSpray: false });
+
+      expect(result?.boardConfig.angle).toBe(45);
+    });
+
+    it('still prefers the angle the climb carries', () => {
+      registerWall(25);
+      const result = resolveClimbRenderBoard({ ...sprayClimb, angle: 30 }, knownBoard('kilter', 1, 45), {
+        loadMissingSpray: false,
+      });
+
+      expect(result?.boardConfig.angle).toBe(30);
+    });
   });
 });
 
