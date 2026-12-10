@@ -238,6 +238,7 @@
     "__tests__/app-store-creatives.test.ts",
     "lib/screenshot-presentation.ts",
     "__tests__/screenshot-presentation.test.ts",
+    "__tests__/ci-screenshot-cjk-workflow.test.ts",
     "screenshot-baseline.ts",
     "screenshot-probe-scope.ts",
     "__tests__/compare-screenshots.test.ts",
