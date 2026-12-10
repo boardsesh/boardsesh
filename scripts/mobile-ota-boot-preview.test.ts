@@ -105,7 +105,11 @@ function zip(entries: Record<string, string>): Uint8Array {
   ]);
 }
 
-function fakeGithub(overrides: Record<string, unknown> = {}, artifactReceipt: unknown = receipt) {
+function fakeGithub(
+  overrides: Record<string, unknown> = {},
+  artifactReceipt: unknown = receipt,
+  additionalReceipts: Record<string, unknown> = {},
+) {
   const answers: Record<string, unknown> = {
     '/pulls/6131': pr,
     '/actions/workflows/mobile-ota-preview.yml/runs': { workflow_runs: [run] },
@@ -118,16 +122,33 @@ function fakeGithub(overrides: Record<string, unknown> = {}, artifactReceipt: un
     const url = new URL(input instanceof URL ? input.href : typeof input === 'string' ? input : input.url);
     if (url.hostname === 'storage.example') {
       expect(new Headers(init?.headers).has('authorization')).toBe(false);
-      return new Response(new Uint8Array(zip({ 'receipt.json': JSON.stringify(artifactReceipt) })).buffer);
+      const artifactId = url.searchParams.get('artifactId');
+      const selectedReceipt =
+        artifactId !== null && Object.hasOwn(additionalReceipts, artifactId)
+          ? additionalReceipts[artifactId]
+          : artifactReceipt;
+      return new Response(new Uint8Array(zip({ 'receipt.json': JSON.stringify(selectedReceipt) })).buffer);
     }
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer private-github-token');
     const path = url.pathname.replace('/repos/boardsesh/boardsesh', '');
-    if (path === '/actions/artifacts/20/zip')
-      return new Response(null, { status: 302, headers: { location: 'https://storage.example/receipt.zip' } });
-    if (!(path in answers)) throw new Error(`Unexpected request ${path}`);
-    return Response.json(answers[path]);
+    const artifactId = /^\/actions\/artifacts\/(\d+)\/zip$/.exec(path)?.[1];
+    if (artifactId === '20' || (artifactId !== undefined && Object.hasOwn(additionalReceipts, artifactId))) {
+      return new Response(null, {
+        status: 302,
+        headers: { location: `https://storage.example/receipt.zip?artifactId=${artifactId}` },
+      });
+    }
+    const answerKey = Object.hasOwn(answers, `${path}${url.search}`) ? `${path}${url.search}` : path;
+    if (!(answerKey in answers)) throw new Error(`Unexpected request ${answerKey}`);
+    return Response.json(answers[answerKey]);
   });
   return { token: 'private-github-token', fetchImpl, nowMs: () => NOW };
+}
+function requestedPaths(github: ReturnType<typeof fakeGithub>): string[] {
+  return github.fetchImpl.mock.calls.map(([input]) => {
+    const url = new URL(input instanceof URL ? input.href : typeof input === 'string' ? input : input.url);
+    return url.pathname.replace('/repos/boardsesh/boardsesh', '');
+  });
 }
 afterEach(() => vi.useRealTimers());
 
@@ -383,6 +404,145 @@ describe('frozen preview boot receipt discovery', () => {
         }),
       ),
     ).rejects.toThrow('run 11');
+  });
+  it.each([
+    { olderState: 'receiptless', olderConclusion: 'success', olderArtifacts: [] },
+    { olderState: 'failed', olderConclusion: 'failure', olderArtifacts: [artifact] },
+    { olderState: 'valid', olderConclusion: 'success', olderArtifacts: [artifact] },
+  ])('waits for the newest pinned PR preview above an older $olderState attempt', async (older) => {
+    let now = NOW;
+    const newestRun = { ...run, id: 11 };
+    const olderRun = { ...run, conclusion: older.olderConclusion };
+    const previewRuns: { workflow_runs: Record<string, unknown>[] } = {
+      workflow_runs: [olderRun, { ...newestRun, status: 'in_progress', conclusion: null }],
+    };
+    const newestReceipt = { ...receipt, previewRunId: 11 };
+    const github = fakeGithub(
+      {
+        '/actions/workflows/mobile-ota-preview.yml/runs': previewRuns,
+        '/actions/runs/10/artifacts': { artifacts: older.olderArtifacts },
+        '/actions/runs/11/artifacts': {
+          artifacts: [{ ...artifact, id: 21, workflow_run: { id: 11, head_sha: proof.headSha } }],
+        },
+      },
+      receipt,
+      { '21': newestReceipt },
+    );
+    const sleeper = vi.fn(async (duration: number) => {
+      now += duration;
+      previewRuns.workflow_runs = [olderRun, newestRun];
+    });
+
+    expect(await resolvePreviewReceipt(proof, { ...github, nowMs: () => now, sleeper, waitMs: 30_000 })).toEqual(
+      newestReceipt,
+    );
+    expect(sleeper).toHaveBeenCalledTimes(1);
+    expect(requestedPaths(github)).not.toContain('/actions/runs/10/artifacts');
+  });
+  it.each(['queued', 'in_progress'])(
+    'keeps an unfinished %s PR preview authoritative until the deadline',
+    async (status) => {
+      let now = NOW;
+      const github = fakeGithub({
+        '/actions/workflows/mobile-ota-preview.yml/runs': {
+          workflow_runs: [run, { ...run, id: 11, status, conclusion: null }],
+        },
+      });
+      const sleeper = vi.fn(async (duration: number) => {
+        now += duration;
+      });
+
+      await expect(
+        resolvePreviewReceipt(proof, { ...github, nowMs: () => now, sleeper, waitMs: 30_000 }),
+      ).rejects.toThrow('Timed out');
+      expect(sleeper).toHaveBeenCalledTimes(2);
+      expect(requestedPaths(github).some((path) => path.endsWith('/artifacts'))).toBe(false);
+    },
+  );
+  it.each([
+    { receiptCount: 0, artifacts: [] },
+    { receiptCount: 2, artifacts: [artifact, artifact] },
+  ])(
+    'refuses the newest terminal PR preview with $receiptCount receipts despite an older valid run',
+    async ({ artifacts }) => {
+      const github = fakeGithub({
+        '/actions/workflows/mobile-ota-preview.yml/runs': { workflow_runs: [run, { ...run, id: 11 }] },
+        '/actions/runs/11/artifacts': { artifacts },
+      });
+      await expect(resolvePreviewReceipt(proof, github)).rejects.toThrow('run 11 has no unique receipt');
+      expect(requestedPaths(github)).not.toContain('/actions/runs/10/artifacts');
+    },
+  );
+  it('does not let a newer unrelated active dispatch starve a valid pinned PR preview', async () => {
+    const github = fakeGithub({
+      '/actions/workflows/mobile-ota-preview.yml/runs?event=workflow_dispatch&per_page=100': {
+        workflow_runs: [
+          {
+            ...run,
+            id: 11,
+            event: 'workflow_dispatch',
+            head_branch: 'main',
+            head_sha: 'f'.repeat(40),
+            status: 'in_progress',
+            conclusion: null,
+            pull_requests: [],
+          },
+        ],
+      },
+    });
+    expect(await resolvePreviewReceipt(proof, github)).toEqual(receipt);
+    expect(requestedPaths(github)).not.toContain('/actions/runs/11/artifacts');
+  });
+  it('does not adopt an older trusted dispatch while a newer pinned PR preview is unfinished', async () => {
+    let now = NOW;
+    const github = fakeGithub({
+      [`/actions/workflows/mobile-ota-preview.yml/runs?event=pull_request&head_sha=${proof.headSha}&per_page=100`]: {
+        workflow_runs: [{ ...run, id: 11, status: 'queued', conclusion: null }],
+      },
+      '/actions/workflows/mobile-ota-preview.yml/runs?event=workflow_dispatch&per_page=100': {
+        workflow_runs: [
+          { ...run, event: 'workflow_dispatch', head_branch: 'main', head_sha: 'f'.repeat(40), pull_requests: [] },
+        ],
+      },
+      '/actions/runs/10/artifacts': {
+        artifacts: [{ ...artifact, workflow_run: { id: 10, head_sha: 'f'.repeat(40) } }],
+      },
+    });
+    const sleeper = vi.fn(async (duration: number) => {
+      now += duration;
+    });
+    await expect(
+      resolvePreviewReceipt(proof, { ...github, nowMs: () => now, sleeper, waitMs: 30_000 }),
+    ).rejects.toThrow('Timed out');
+    expect(requestedPaths(github).some((path) => path.endsWith('/artifacts'))).toBe(false);
+  });
+  it('retains newer trusted dispatch recovery above an older failed PR preview', async () => {
+    const dispatched = {
+      ...run,
+      id: 11,
+      event: 'workflow_dispatch',
+      head_branch: 'main',
+      head_sha: 'f'.repeat(40),
+      pull_requests: [],
+    };
+    const dispatchReceipt = { ...receipt, previewRunId: 11 };
+    const github = fakeGithub(
+      {
+        [`/actions/workflows/mobile-ota-preview.yml/runs?event=pull_request&head_sha=${proof.headSha}&per_page=100`]: {
+          workflow_runs: [{ ...run, conclusion: 'failure' }],
+        },
+        '/actions/workflows/mobile-ota-preview.yml/runs?event=workflow_dispatch&per_page=100': {
+          workflow_runs: [dispatched],
+        },
+        '/actions/runs/11/artifacts': {
+          artifacts: [{ ...artifact, id: 21, workflow_run: { id: 11, head_sha: dispatched.head_sha } }],
+        },
+      },
+      receipt,
+      { '21': dispatchReceipt },
+    );
+    expect(await resolvePreviewReceipt(proof, github)).toEqual(dispatchReceipt);
+    expect(requestedPaths(github)).not.toContain('/actions/runs/10/artifacts');
   });
   it('refuses a successful native-only/partial preview lacking a both-platform receipt', async () => {
     await expect(
