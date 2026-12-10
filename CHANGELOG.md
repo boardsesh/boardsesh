@@ -4,6 +4,12 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-10
+
+### Fixed
+
+- Simplified Chinese now uses the words you shared with us, from Flash and Beta to 磕线 and 岩友. ([#8538](https://github.com/boardsesh/boardsesh/pull/8538))
+
 ## 2026-12-09
 
 ### New
@@ -12,6 +18,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
   Boardsesh mixes show three of their climbs side by side
   Your playlists keep their covers when you're offline
 - Get a phone alert when someone asks to follow you or climb on your board. Open it to approve or decline. ([#8219](https://github.com/boardsesh/boardsesh/pull/8219))
+
+### Improved
+
+- The spray-wall guide now covers desktop setup with a mouse. ([#8523](https://github.com/boardsesh/boardsesh/pull/8523))
 
 ### Fixed
 

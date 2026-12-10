@@ -1,6 +1,20 @@
 {
-  "generatedAt": "2026-12-09T20:47:11.002Z",
+  "generatedAt": "2026-12-10T01:38:19.390Z",
   "entries": [
+    {
+      "prNumber": 8538,
+      "category": "fixed",
+      "title": "Simplified Chinese now uses the words you shared with us, from Flash and Beta to 磕线 and 岩友.",
+      "mergedAt": "2026-12-10T01:33:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8538"
+    },
+    {
+      "prNumber": 8523,
+      "category": "improved",
+      "title": "The spray-wall guide now covers desktop setup with a mouse.",
+      "mergedAt": "2026-12-09T23:04:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8523"
+    },
     {
       "prNumber": 8526,
       "category": "fixed",
