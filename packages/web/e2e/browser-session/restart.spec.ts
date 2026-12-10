@@ -8,9 +8,9 @@ import { expect, test } from './fixtures';
  * session stay. The Phase B rollback spec uses it to flip AUTH_BROWSER_SESSION_MODE
  * between `legacy` and `better-auth` inside one run.
  *
- * Restarted with an innocuous change: the backend reports RAILWAY_DEPLOYMENT_ID
- * on /health/db and does nothing else with it, so the report shows the new
- * process is the one answering.
+ * The backend reports RAILWAY_DEPLOYMENT_ID on /health/db, so the report shows
+ * the new process is the one answering. Set it on the backend only: www's
+ * local-only OIDC stand-ins refuse to boot with any hosted-deployment marker.
  */
 
 test.skip(
@@ -35,7 +35,7 @@ test('the signed-in session survives a restart of both servers with a changed en
   expect(before.userId).toBe(accountA.userId);
   expect(await deploymentId()).not.toBe('browser-session-restart-1');
 
-  await restartStack({ env: { RAILWAY_DEPLOYMENT_ID: 'browser-session-restart-1' } });
+  await restartStack({ backendEnv: { RAILWAY_DEPLOYMENT_ID: 'browser-session-restart-1' } });
 
   expect(await deploymentId()).toBe('browser-session-restart-1');
   // Same browser context, same cookie: the new www process decodes it with the run's secret.
