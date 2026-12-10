@@ -23,6 +23,7 @@ import {
   SYSTEM_BOARD_OWNER_ID,
   SYSTEM_BOARD_OWNER_NAME,
 } from '@boardsesh/db/queries/constants';
+import { FixedSystemOwnerOrderError, lockFixedSystemOwnerTransaction } from '@boardsesh/db/fixed-system-owner-order';
 import { db } from '../../../db/client';
 import { currentStoreSystemBoardOwnerConfiguration } from '../authority-configuration';
 import { prepareProjectionUnderUsersTableLock } from '../email-reservations';
@@ -69,6 +70,80 @@ async function snapshot() {
     profiles: await db.select().from(userProfiles),
     events: await db.select().from(authSecurityMutationEvents),
   };
+}
+function expectCompleteSystemOwner(created: Awaited<ReturnType<typeof snapshot>>): void {
+  expect(created.users).toHaveLength(1);
+  expect(created.users[0]).toMatchObject({
+    id: SYSTEM_BOARD_OWNER_ID,
+    email: SYSTEM_BOARD_OWNER_EMAIL,
+    name: SYSTEM_BOARD_OWNER_NAME,
+    emailVerified: null,
+    image: null,
+  });
+  expect(created.users[0].createdAt).toBeInstanceOf(Date);
+  expect(created.reservations).toHaveLength(1);
+  expect(created.reservations[0]).toMatchObject({
+    normalizedEmail: SYSTEM_BOARD_OWNER_EMAIL,
+    ownerUserId: SYSTEM_BOARD_OWNER_ID,
+    state: 'owned',
+    basisProjectionId: authority.expectedProjectionId,
+  });
+  expect(created.members).toHaveLength(1);
+  expect(created.members[0]).toMatchObject({
+    normalizedEmail: SYSTEM_BOARD_OWNER_EMAIL,
+    userId: SYSTEM_BOARD_OWNER_ID,
+  });
+  for (const field of ['credentials', 'accounts', 'sessions', 'refresh', 'profiles', 'events', 'cutoffs'] as const) {
+    expect(created[field]).toEqual([]);
+  }
+}
+async function whileFixedSystemOwnerKeyHeld(
+  assertHeld: () => Promise<void>,
+  startHolder: (signalEntered: () => void, released: Promise<void>) => Promise<void> = (signalEntered, released) =>
+    db.transaction(async (transaction) => {
+      await lockFixedSystemOwnerTransaction(transaction);
+      signalEntered();
+      await released;
+    }),
+): Promise<void> {
+  let signalEntered: () => void = () => undefined;
+  let rejectEntered: (error: unknown) => void = () => undefined;
+  const entered = new Promise<void>((resolve, reject) => {
+    signalEntered = resolve;
+    rejectEntered = reject;
+  });
+  let releaseHolder: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    releaseHolder = resolve;
+  });
+  const holder = Promise.resolve().then(() => startHolder(signalEntered, released));
+  // Connection/BEGIN failures can reject the outer transaction before its callback runs.
+  const settledHolder = holder.then(
+    () => ({ status: 'fulfilled' }) as const,
+    (reason: unknown) => {
+      rejectEntered(reason);
+      return { status: 'rejected', reason } as const;
+    },
+  );
+  const failures: unknown[] = [];
+  try {
+    await entered;
+    await assertHeld();
+  } catch (error) {
+    failures.push(error);
+  } finally {
+    releaseHolder();
+    const outcome = await settledHolder;
+    if (outcome.status === 'rejected' && !failures.some((failure) => Object.is(failure, outcome.reason))) {
+      failures.push(outcome.reason);
+    }
+  }
+  if (failures.length === 1) {
+    throw failures[0];
+  }
+  if (failures.length > 1) {
+    throw new AggregateError(failures, 'Fixed-owner assertion and holder failed.');
+  }
 }
 async function expectUnchangedRejection() {
   const before = await snapshot();
@@ -183,31 +258,7 @@ describe('fixed shared-board identity authority', () => {
   it('atomically creates only the fixed user, reservation and membership', async () => {
     await prepare();
     await ensureReservedSystemBoardOwner(db, authority);
-    const created = await snapshot();
-    expect(created.users).toHaveLength(1);
-    expect(created.users[0]).toMatchObject({
-      id: SYSTEM_BOARD_OWNER_ID,
-      email: SYSTEM_BOARD_OWNER_EMAIL,
-      name: SYSTEM_BOARD_OWNER_NAME,
-      emailVerified: null,
-      image: null,
-    });
-    expect(created.users[0].createdAt).toBeInstanceOf(Date);
-    expect(created.reservations).toHaveLength(1);
-    expect(created.reservations[0]).toMatchObject({
-      normalizedEmail: SYSTEM_BOARD_OWNER_EMAIL,
-      ownerUserId: SYSTEM_BOARD_OWNER_ID,
-      state: 'owned',
-      basisProjectionId: authority.expectedProjectionId,
-    });
-    expect(created.members).toHaveLength(1);
-    expect(created.members[0]).toMatchObject({
-      normalizedEmail: SYSTEM_BOARD_OWNER_EMAIL,
-      userId: SYSTEM_BOARD_OWNER_ID,
-    });
-    for (const field of ['credentials', 'accounts', 'sessions', 'refresh', 'profiles', 'events', 'cutoffs'] as const) {
-      expect(created[field]).toEqual([]);
-    }
+    expectCompleteSystemOwner(await snapshot());
   });
   it('retries after a lost caller acknowledgement without changing committed rows', async () => {
     await prepare();
@@ -409,13 +460,108 @@ describe('fixed shared-board identity authority', () => {
       await expectUnchangedRejection();
     },
   );
-  it('concurrent backend callers converge on one complete identity', async () => {
+  it('joins concurrent backend callers and preserves one complete identity across busy refusals', async () => {
     await prepare();
-    await Promise.all(Array.from({ length: 5 }, () => ensureReservedSystemBoardOwner(db, authority)));
+    const outcomes = await Promise.allSettled(
+      Array.from({ length: 5 }, () => ensureReservedSystemBoardOwner(db, authority)),
+    );
+    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled').length).toBeGreaterThan(0);
+    for (const outcome of outcomes) {
+      if (outcome.status === 'rejected') {
+        const failure: unknown = outcome.reason;
+        expect(failure).toBeInstanceOf(FixedSystemOwnerOrderError);
+        expect(failure).toMatchObject({ code: 'busy' });
+      }
+    }
     const result = await snapshot();
-    expect(result.users).toHaveLength(1);
-    expect(result.reservations).toHaveLength(1);
-    expect(result.members).toHaveLength(1);
+    expectCompleteSystemOwner(result);
+    // All original transactions have settled before these explicit idempotence checks.
+    for (let callerIndex = 0; callerIndex < outcomes.length; callerIndex += 1) {
+      await ensureReservedSystemBoardOwner(db, authority);
+      expect(await snapshot()).toEqual(result);
+    }
+  });
+  it('rejects a held fixed-owner key without writes and succeeds after its holder settles', async () => {
+    await prepare();
+    await whileFixedSystemOwnerKeyHeld(async () => {
+      const before = await snapshot();
+      const command = ensureReservedSystemBoardOwner(db, authority);
+      await expect(command).rejects.toBeInstanceOf(FixedSystemOwnerOrderError);
+      await expect(command).rejects.toMatchObject({ code: 'busy' });
+      expect(await snapshot()).toEqual(before);
+    });
+    await ensureReservedSystemBoardOwner(db, authority);
+    expectCompleteSystemOwner(await snapshot());
+  });
+  it('forwards a holder rejection before entry without running the held assertion', async () => {
+    const holderFailure = new Error('Owned holder could not begin.');
+    let assertionEntered = false;
+    await expect(
+      whileFixedSystemOwnerKeyHeld(
+        async () => {
+          assertionEntered = true;
+        },
+        () => Promise.reject(holderFailure),
+      ),
+    ).rejects.toBe(holderFailure);
+    expect(assertionEntered).toBe(false);
+  });
+  it.each(['none', 'same', 'distinct'] as const)(
+    'releases and joins a holder with %s cleanup failure while retaining the assertion error',
+    async (cleanupFailure) => {
+      const assertionFailure = new Error('Owned held assertion failed.');
+      const holderFailure = new Error('Owned holder could not commit.');
+      let holderJoined = false;
+      const observed = await whileFixedSystemOwnerKeyHeld(
+        async () => {
+          throw assertionFailure;
+        },
+        (signalEntered, released) => {
+          signalEntered();
+          return released.then(() => {
+            holderJoined = true;
+            if (cleanupFailure === 'same') {
+              throw assertionFailure;
+            }
+            if (cleanupFailure === 'distinct') {
+              throw holderFailure;
+            }
+          });
+        },
+      ).catch((error: unknown) => error);
+      expect(holderJoined).toBe(true);
+      if (cleanupFailure === 'distinct') {
+        expect(observed).toBeInstanceOf(AggregateError);
+        if (observed instanceof AggregateError) {
+          expect(observed.errors).toHaveLength(2);
+          expect(observed.errors[0]).toBe(assertionFailure);
+          expect(observed.errors[1]).toBe(holderFailure);
+        }
+      } else {
+        expect(observed).toBe(assertionFailure);
+      }
+    },
+  );
+  it('preserves a holder commit failure after a successful held assertion', async () => {
+    const holderFailure = new Error('Owned holder could not commit.');
+    let assertionEntered = false;
+    let holderJoined = false;
+    await expect(
+      whileFixedSystemOwnerKeyHeld(
+        async () => {
+          assertionEntered = true;
+        },
+        (signalEntered, released) => {
+          signalEntered();
+          return released.then(() => {
+            holderJoined = true;
+            throw holderFailure;
+          });
+        },
+      ),
+    ).rejects.toBe(holderFailure);
+    expect(assertionEntered).toBe(true);
+    expect(holderJoined).toBe(true);
   });
   it('captures authority before the first asynchronous database boundary', async () => {
     await prepare();
