@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-10T01:38:19.390Z",
+  "generatedAt": "2026-12-10T10:24:36.547Z",
   "entries": [
+    {
+      "prNumber": 8529,
+      "category": "fixed",
+      "title": "Sends logged on another board save at that board's angle and stay out of today's session",
+      "mergedAt": "2026-12-10T10:08:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8529"
+    },
     {
       "prNumber": 8538,
       "category": "fixed",

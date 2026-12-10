@@ -8,6 +8,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Sends logged on another board save at that board's angle and stay out of today's session ([#8529](https://github.com/boardsesh/boardsesh/pull/8529))
 - Simplified Chinese now uses the words you shared with us, from Flash and Beta to 磕线 and 岩友. ([#8538](https://github.com/boardsesh/boardsesh/pull/8538))
 
 ## 2026-12-09
