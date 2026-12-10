@@ -76,7 +76,8 @@ describe('resolveTickBoardContext by where the board is', () => {
   ]);
   const wallUuidFor = (boardName: string, layoutId: number) =>
     boardName === 'spray' ? wallUuids.get(layoutId) : undefined;
-  const options = { reachableConfigKeys, boardRecordsFor, viewerUserId: VIEWER, wallUuidFor };
+  // The listing has loaded: the Homewall is all of gym A this climber may see.
+  const options = { reachableConfigKeys, listingKnown: true, boardRecordsFor, viewerUserId: VIEWER, wallUuidFor };
 
   it.each([
     {
@@ -155,6 +156,39 @@ describe('resolveTickBoardContext by where the board is', () => {
     expect(
       resolveTickBoardContext(ownHomeBoard, original, gymOriginal, 942, { ...options, viewerUserId: null }),
     ).toMatchObject({ sessionPlace: 'unknown' });
+  });
+
+  // The listing is a plain network read: it can land after the sheet opened, fail
+  // (its rate limit is shared with presence polls), or come back without the
+  // active board (a private gym answers nothing). Until it has loaded, a Kilter
+  // at this gym may just not be listed yet.
+  describe('before the gym’s listing has loaded', () => {
+    const notLoaded = { ...options, reachableConfigKeys: new Set<string>(), listingKnown: false };
+
+    it.each([
+      { board: 'the climber’s own home board', climb: { boardType: 'tension', layoutId: 9 } },
+      { board: 'a wall the listing will hold', climb: homewall },
+    ])('keeps the session for $board', ({ climb }) => {
+      expect(resolveTickBoardContext(climb, original, gymOriginal, 942, notLoaded)).toMatchObject({
+        sessionPlace: 'unknown',
+      });
+    });
+
+    it('takes a listing nobody said had loaded as not loaded', () => {
+      const unsaid = { reachableConfigKeys, boardRecordsFor, viewerUserId: VIEWER };
+
+      expect(
+        resolveTickBoardContext({ boardType: 'tension', layoutId: 9 }, original, gymOriginal, 942, unsaid),
+      ).toMatchObject({ sessionPlace: 'unknown' });
+    });
+
+    it('still drops a spray wall its own record puts at another gym', () => {
+      const gymBWall = { boardType: 'spray', layoutId: 4300, compatibleSizeIds: [4300] };
+
+      expect(resolveTickBoardContext(gymBWall, original, gymOriginal, 942, notLoaded)).toMatchObject({
+        sessionPlace: 'elsewhere',
+      });
+    });
   });
 
   describe('when the active board is at no gym', () => {

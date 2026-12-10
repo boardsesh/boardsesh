@@ -20,6 +20,8 @@ export type ClimberBoards = {
    * The climber's boards, owned and followed: the plain `myBoards` roster the
    * drawer host keeps warm, so reading it here costs no request. Empty until it
    * has loaded, which a caller must read as "no evidence", never as "no boards".
+   * Only its first page (20 boards, pinned and recently opened first), so a
+   * board missing from it is no evidence either.
    */
   boards: readonly UserBoard[];
 };

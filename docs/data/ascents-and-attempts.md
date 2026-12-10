@@ -223,8 +223,9 @@ attribution. `saveTick` checks its board type, layout, measured compatible sizes
 and required hold sets before resolving a board UUID, presence ID, session board,
 or owned configuration. Unknown climbs and mismatches still save, with no physical
 board. Queue items already carry climb identity; they do not need a physical board ID.
-The mobile logging form snapshots its opening context and omits physical-board
-configuration when the active wall cannot display the climb. A spray climb still
+The mobile logging form snapshots the active board and presence-bound wall it
+opened with, and omits physical-board configuration when that wall cannot display
+the climb. A spray climb still
 sends its wall's uuid, the capability an unlisted wall's tick check asks for.
 
 A tick leaves `sessionId` off only when its board is known to be in another building
@@ -233,25 +234,33 @@ session's summary and workout log. A board model is board name + layout. The tic
 keeps the session when its board is the active board's model or a wall the active
 board's gym lists. Otherwise it needs evidence of where its board is, from two
 sources: the spray wall's own record, and the climber's own and followed boards
-(`myBoards`). A record with a gym uuid is at that gym. A record with no gym is at no
+(`myBoards`, its first page only: 20 boards, pinned and recently opened first, so a
+board past it is no evidence either way). A record with a gym uuid is at that gym. A record with no gym is at no
 gym only when the climber owns it, because the server hides other people's places.
 A spray layout is one wall, so each of its records places the climb. A Kilter,
 Tension or MoonBoard model is many boards: a record at this gym places one in the
-room, but only the climber's own board somewhere else counts against it. The tick
-leaves the session when the active board's place is known and every record that
-places the model is somewhere else. One record at this gym keeps it, and so do no
-records at all.
+room, but only the climber's own board somewhere else counts against it, and only
+once the gym's listing has loaded. The tick leaves the session when the active
+board's place is known and every record that places the model is somewhere else.
+One record at this gym keeps it, and so do no records at all.
 
-The gym's listing is never evidence against a wall. It leaves out unlisted walls,
-which most spray walls are, so a wall missing from it may be in the same room. Two
-boards at no gym may share a garage, so that pair keeps the session too. One case
-is a guess: a catalogue model the climber owns elsewhere is taken to be that board,
-even if this gym has an unlisted one the listing hides. A model the climber has no
-board of, or only follows at another gym, keeps the session.
+The gym's listing is never evidence against a wall. The server shows a gym's
+unlisted and private walls to the gym's editors only, not even to the wall's own
+owner, and most spray walls are unlisted, so a wall missing from it may be in the
+same room. The listing counts as loaded only when it is the server's answer (not
+the stand-in built from the climber's own boards) and holds the active board
+itself; a board at no gym has no listing to wait for. While it loads, after a
+failed fetch, or at a private gym (which answers with no boards), a catalogue model
+keeps the session. Two boards at no gym may share a garage, so that pair keeps the
+session too. One case is a guess: once the listing has loaded without a catalogue
+model the climber owns elsewhere, the tick is taken to be on that board, even if
+this gym has an unlisted or private one the listing hides. A model the climber has
+no board of, or only follows at another gym, keeps the session.
 
-The form opens with this answer. If the answer is unknown at that moment and the
-evidence arrives while the form is open, it settles once, against the board the
-form opened on. Changing the active board later does not move it.
+The form keeps the active board it opened on, and judges each save against it with
+whatever evidence has arrived by then. Once a render has placed the board in this
+room, the form keeps the session even if a later refetch loses that evidence.
+Changing the active board while the form is open does not move it.
 
 The logbook editor's Board row offers None and compatible saved/recent boards.
 `tickBoardOptions` is owner-only, filters before pagination, and returns the current

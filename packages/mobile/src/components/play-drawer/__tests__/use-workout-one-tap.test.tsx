@@ -95,6 +95,7 @@ vi.mock('../../../lib/graphql/use-active-board', () => ({
 // active board alone.
 vi.mock('../../../providers/queue/use-reachable-board-keys', () => ({
   useReachableBoardKeys: () => new Set<string>(),
+  useGymWallKeys: () => ({ keys: new Set<string>(), listingKnown: false }),
 }));
 vi.mock('../../../hooks/use-climber-boards', () => ({
   useClimberBoards: () => ({ viewerUserId: null, boards: [] }),

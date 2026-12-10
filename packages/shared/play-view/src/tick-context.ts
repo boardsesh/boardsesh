@@ -27,11 +27,19 @@ export type TickBoardContextOptions = {
   /**
    * `configKey`s of the other walls listed at the active board's gym. A tick on
    * one of them was climbed in the room the session is held in. Only ever
-   * evidence FOR the session: the server lists a gym's unlisted walls (most spray
-   * walls) to nobody but the people who hold them, so a board model missing here
-   * may still be a wall at this gym.
+   * evidence FOR the session: the server lists a gym's unlisted and private walls
+   * (most spray walls are unlisted) to the gym's editors only, not even to the
+   * wall's owner, so a board model missing here may still be a wall at this gym.
    */
   reachableConfigKeys?: ReadonlySet<string>;
+  /**
+   * Whether the listing behind `reachableConfigKeys` has loaded for the active
+   * board's gym (or there is none to wait for: the board is at no gym). Until it
+   * has, a Kilter, Tension or MoonBoard model missing from it may simply not be
+   * listed yet, so nothing says the climber's own board of it elsewhere is the
+   * one they climbed. Left out, it is not known.
+   */
+  listingKnown?: boolean;
   /**
    * The records the app holds for boards of one model: the climber's own and
    * followed boards and, on a spray layout, the wall's own record. Where they are
@@ -82,12 +90,13 @@ function comparePlaces(boardGym: string | null, activeBoardGym: string | null): 
  * A spray layout is one wall, so each of its records is the wall the climb is
  * on. A catalogue model (Kilter, Tension, MoonBoard) is many boards: a record at
  * this gym says one of them is in this room, but only the climber's own board
- * somewhere else is taken to be the one they climbed on.
+ * somewhere else is taken to be the one they climbed on, and only once the gym's
+ * listing has loaded without the model.
  */
 function tickSessionPlace(
   tickBoard: { boardName: string; layoutId?: number },
   activeBoard: TickContextBoard | null,
-  { reachableConfigKeys, boardRecordsFor, viewerUserId }: TickBoardContextOptions,
+  { reachableConfigKeys, listingKnown = false, boardRecordsFor, viewerUserId }: TickBoardContextOptions,
 ): TickSessionPlace {
   const { boardName, layoutId } = tickBoard;
   if (!activeBoard || layoutId == null) return 'unknown';
@@ -100,7 +109,8 @@ function tickSessionPlace(
     const boardGym = knownGymOf(record, viewerUserId);
     if (boardGym === undefined) return [];
     const verdict = comparePlaces(boardGym, activeBoardGym);
-    if (verdict === 'elsewhere' && !isOneWall && !isOwnBoard(record, viewerUserId)) return [];
+    const placesTheClimb = isOneWall || (listingKnown && isOwnBoard(record, viewerUserId));
+    if (verdict === 'elsewhere' && !placesTheClimb) return [];
     return [verdict];
   });
   if (verdicts.includes('here')) return 'here';
