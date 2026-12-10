@@ -24,8 +24,11 @@ vi.mock('../handlers/robots', async (importOriginal) => {
   return {
     ...actual,
     handleRobotsTxt: (...args: Parameters<typeof actual.handleRobotsTxt>) => {
-      if (robotsRoute.override) robotsRoute.override(args[1]);
-      else actual.handleRobotsTxt(...args);
+      if (robotsRoute.override) {
+        robotsRoute.override(args[1]);
+      } else {
+        actual.handleRobotsTxt(...args);
+      }
     },
   };
 });
@@ -277,9 +280,13 @@ describe('the running server', () => {
 
     process.env.PORT = '0';
     server = await startServer();
-    if (!server.httpServer.listening) await once(server.httpServer, 'listening');
+    if (!server.httpServer.listening) {
+      await once(server.httpServer, 'listening');
+    }
     const address = server.httpServer.address();
-    if (!address || typeof address === 'string') throw new Error('Expected a TCP test server address');
+    if (!address || typeof address === 'string') {
+      throw new Error('Expected a TCP test server address');
+    }
     port = address.port;
   });
 
@@ -292,8 +299,12 @@ describe('the running server', () => {
 
     process.removeAllListeners('unhandledRejection');
     process.removeAllListeners('uncaughtException');
-    for (const listener of originalRejectionListeners) process.on('unhandledRejection', listener);
-    for (const listener of originalExceptionListeners) process.on('uncaughtException', listener);
+    for (const listener of originalRejectionListeners) {
+      process.on('unhandledRejection', listener);
+    }
+    for (const listener of originalExceptionListeners) {
+      process.on('uncaughtException', listener);
+    }
   });
 
   afterEach(async () => {
@@ -782,7 +793,9 @@ describe('createMalformedRequestRecorder', () => {
     const warnLog = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
     const recorder = createMalformedRequestRecorder();
 
-    for (let attempt = 0; attempt < 10_000; attempt += 1) recorder.record();
+    for (let attempt = 0; attempt < 10_000; attempt += 1) {
+      recorder.record();
+    }
     expect(warnLog).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(MALFORMED_REQUEST_LOG_INTERVAL_MS);
@@ -843,7 +856,9 @@ describe('the server process', () => {
     sentrySink.listen(0, '127.0.0.1');
     await once(sentrySink, 'listening');
     const address = sentrySink.address();
-    if (!address || typeof address === 'string') throw new Error('Expected a TCP sink address');
+    if (!address || typeof address === 'string') {
+      throw new Error('Expected a TCP sink address');
+    }
     sentrySinkPort = address.port;
   });
 

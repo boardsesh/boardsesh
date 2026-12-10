@@ -42,7 +42,9 @@ const currentSchema = buildASTSchema(currentDocument);
 const legacySchema = buildASTSchema(
   visit(currentDocument, {
     InputObjectTypeDefinition(node) {
-      if (!writes.some(({ inputType }) => inputType === node.name.value)) return undefined;
+      if (!writes.some(({ inputType }) => inputType === node.name.value)) {
+        return undefined;
+      }
       return { ...node, fields: node.fields?.filter((field) => field.name.value !== 'preserveClimbLinks') };
     },
   }),

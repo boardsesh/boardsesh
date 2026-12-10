@@ -9,7 +9,9 @@ export type AuroraBoardName = (typeof AURORA_BOARDS)[number];
  * Default API level is 2 if not specified.
  */
 export const parseApiLevel = (deviceName?: string): number => {
-  if (!deviceName) return 2;
+  if (!deviceName) {
+    return 2;
+  }
   const match = deviceName.match(/@(\d+)/);
   return match ? parseInt(match[1], 10) : 2;
 };
@@ -20,7 +22,9 @@ export const parseApiLevel = (deviceName?: string): number => {
  * Returns undefined if no serial found.
  */
 export const parseSerialNumber = (deviceName?: string): string | undefined => {
-  if (!deviceName) return undefined;
+  if (!deviceName) {
+    return undefined;
+  }
   const match = deviceName.match(/#([^@]+)/);
   return match ? match[1] : undefined;
 };
@@ -32,7 +36,9 @@ export const parseSerialNumber = (deviceName?: string): string | undefined => {
  * Whitespace and hyphens are stripped before matching so the multi-word "So iLL Board" name resolves.
  */
 export const parseBoardTypeFromDeviceName = (deviceName?: string): AuroraBoardName | undefined => {
-  if (!deviceName) return undefined;
+  if (!deviceName) {
+    return undefined;
+  }
   const normalized = deviceName.toLowerCase().replace(/[\s-]/g, '');
   return AURORA_BOARDS.find((board) => normalized.startsWith(board));
 };

@@ -3,9 +3,15 @@ import type { GymAngleActivityCounts, GymStats } from '@boardsesh/shared-schema'
 type Summary = 'empty' | 'unknownOnly' | 'unidentified' | 'single' | 'tied' | 'mostUsed';
 
 function angleUsageSummary(rowCount: number, leaderCount: number, hasUnknown: boolean): Summary {
-  if (rowCount === 0) return hasUnknown ? 'unknownOnly' : 'empty';
-  if (leaderCount === 0) return 'unidentified';
-  if (rowCount === 1) return 'single';
+  if (rowCount === 0) {
+    return hasUnknown ? 'unknownOnly' : 'empty';
+  }
+  if (leaderCount === 0) {
+    return 'unidentified';
+  }
+  if (rowCount === 1) {
+    return 'single';
+  }
   return leaderCount > 1 ? 'tied' : 'mostUsed';
 }
 
@@ -22,7 +28,9 @@ export function presentGymAngleUsage(stats: Pick<GymStats, 'angleUsage' | 'board
 
   return stats.angleUsage.flatMap((report) => {
     const boardName = boardNames.get(report.boardUuid);
-    if (boardName === undefined) return [];
+    if (boardName === undefined) {
+      return [];
+    }
 
     const maxClimbers = report.angles.reduce((max, angle) => Math.max(max, angle.distinctClimberCount), 0);
     const rows = [...report.angles]

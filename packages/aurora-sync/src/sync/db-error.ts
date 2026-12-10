@@ -12,15 +12,21 @@ const POSTGRES_FIELDS = [
 type ErrorWithCause = { cause?: unknown };
 
 function looksLikePostgresError(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value !== 'object') return false;
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
   const v = value as Record<string, unknown>;
   return typeof v.code === 'string' && typeof v.severity === 'string';
 }
 
 function pickPostgresError(error: unknown): Record<string, unknown> | null {
-  if (looksLikePostgresError(error)) return error;
+  if (looksLikePostgresError(error)) {
+    return error;
+  }
   const cause = (error as ErrorWithCause)?.cause;
-  if (looksLikePostgresError(cause)) return cause;
+  if (looksLikePostgresError(cause)) {
+    return cause;
+  }
   return null;
 }
 
@@ -32,7 +38,9 @@ export function formatDbError(error: unknown): string {
   const pgError = pickPostgresError(error);
 
   if (!pgError) {
-    if (error instanceof Error) return truncate(error.message);
+    if (error instanceof Error) {
+      return truncate(error.message);
+    }
     return truncate(String(error));
   }
 
@@ -42,17 +50,26 @@ export function formatDbError(error: unknown): string {
   });
 
   const parts: string[] = [];
-  if (tags.length > 0) parts.push(`Database error [${tags.join(' ')}]`);
-  else parts.push('Database error');
+  if (tags.length > 0) {
+    parts.push(`Database error [${tags.join(' ')}]`);
+  } else {
+    parts.push('Database error');
+  }
 
   const detail = pgError.detail;
-  if (typeof detail === 'string' && detail.length > 0) parts.push(`detail=${detail}`);
+  if (typeof detail === 'string' && detail.length > 0) {
+    parts.push(`detail=${detail}`);
+  }
 
   const hint = pgError.hint;
-  if (typeof hint === 'string' && hint.length > 0) parts.push(`hint=${hint}`);
+  if (typeof hint === 'string' && hint.length > 0) {
+    parts.push(`hint=${hint}`);
+  }
 
   const message = pgError.message;
-  if (typeof message === 'string' && message.length > 0) parts.push(`message=${message}`);
+  if (typeof message === 'string' && message.length > 0) {
+    parts.push(`message=${message}`);
+  }
 
   return truncate(parts.join(': '));
 }

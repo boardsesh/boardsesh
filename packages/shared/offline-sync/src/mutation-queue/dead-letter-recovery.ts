@@ -48,9 +48,13 @@ export const EDGE_404_LAST_ERROR_PREFIX = 'GraphQL Error (Code: 404)';
  * nothing about why the row is here — is left alone.
  */
 export function isRecoverableTransportDeadLetter(lastError: string | null | undefined): boolean {
-  if (typeof lastError !== 'string') return false;
+  if (typeof lastError !== 'string') {
+    return false;
+  }
   const recorded = lastError.trim();
-  if (recorded === FETCH_TIMEOUT_LAST_ERROR) return true;
+  if (recorded === FETCH_TIMEOUT_LAST_ERROR) {
+    return true;
+  }
   return recorded.startsWith(EDGE_404_LAST_ERROR_PREFIX);
 }
 
@@ -72,7 +76,9 @@ export async function requeueTransportDeadLetters(db: SqlExecutor): Promise<numb
   const deadLetters = await getDeadLetters(db);
   let requeued = 0;
   for (const deadLetter of deadLetters) {
-    if (!isRecoverableTransportDeadLetter(deadLetter.last_error)) continue;
+    if (!isRecoverableTransportDeadLetter(deadLetter.last_error)) {
+      continue;
+    }
     await retryDeadLetter(db, deadLetter.id);
     requeued += 1;
   }
@@ -109,9 +115,13 @@ export async function readDeadLetterRecoveryNotice(db: SqlExecutor): Promise<num
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM sync_meta WHERE key = ?', [
     DEAD_LETTER_RECOVERY_NOTICE_KEY,
   ]);
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   const requeued = Number(row.value);
-  if (!Number.isInteger(requeued) || requeued < 1) return null;
+  if (!Number.isInteger(requeued) || requeued < 1) {
+    return null;
+  }
   return requeued;
 }
 

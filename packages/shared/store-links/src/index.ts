@@ -266,7 +266,9 @@ function toCampaignToken(rawToken: string): string {
  */
 export function appStoreCampaignToken(input: StoreLinkInput): string {
   const attribution = resolveStoreLinkAttribution(input);
-  if (!attribution.inboundNamed) return toCampaignToken(attribution.content);
+  if (!attribution.inboundNamed) {
+    return toCampaignToken(attribution.content);
+  }
 
   const inboundName = input.inbound?.utm_campaign
     ? `${attribution.source}-${attribution.campaign}`
@@ -284,7 +286,9 @@ export function appStoreCampaignToken(input: StoreLinkInput): string {
 export function buildAppStoreUrl(input: StoreLinkInput): string {
   const url = new URL(IOS_APP_STORE_URL);
   const providerId = normalizeAppStoreProviderId(input.appStoreProviderId);
-  if (providerId) url.searchParams.set('pt', providerId);
+  if (providerId) {
+    url.searchParams.set('pt', providerId);
+  }
   url.searchParams.set('ct', appStoreCampaignToken(input));
   url.searchParams.set('mt', APP_STORE_MEDIA_TYPE);
   return url.toString();

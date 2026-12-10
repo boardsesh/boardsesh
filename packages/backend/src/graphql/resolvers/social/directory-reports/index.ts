@@ -115,7 +115,9 @@ function cannotResolve(report: Parameters<typeof isInAdminQueue>[0]): GraphQLErr
 
 export const directoryReportQueries = {
   boardReports: async (_: unknown, { boardUuid }: { boardUuid: string }, ctx: ConnectionContext) => {
-    if (!ctx.isAuthenticated || !ctx.userId) return [];
+    if (!ctx.isAuthenticated || !ctx.userId) {
+      return [];
+    }
     await applyRateLimit(ctx, 60, 'boardReports');
     return boardReportsFor(boardUuid, ctx.userId, await getUserCommunityRoles(ctx.userId));
   },
@@ -188,12 +190,20 @@ export const directoryReportMutations = {
       .from(dbSchema.directoryReports)
       .where(eq(dbSchema.directoryReports.uuid, validated.reportUuid))
       .limit(1);
-    if (!report) throw reportNotFound();
+    if (!report) {
+      throw reportNotFound();
+    }
     const authority = await loadReportResolutionAuthority(report, userId);
-    if (!authority) throw reportNotFound();
+    if (!authority) {
+      throw reportNotFound();
+    }
     const { viewer, board, role } = authority;
-    if (!(WAITING_STATUSES as readonly string[]).includes(report.status)) throw reportClosed();
-    if (!viewerCanResolve(report, role, viewer)) throw cannotResolve(report);
+    if (!(WAITING_STATUSES as readonly string[]).includes(report.status)) {
+      throw reportClosed();
+    }
+    if (!viewerCanResolve(report, role, viewer)) {
+      throw cannotResolve(report);
+    }
     if (validated.outcome !== 'kept' && !viewer.isAdmin) {
       throw new GraphQLError('Fix, remove or delete the board itself; the report closes when you do.', {
         extensions: { code: 'FORBIDDEN' },
@@ -222,11 +232,15 @@ export const directoryReportMutations = {
         .from(dbSchema.directoryReports)
         .where(eq(dbSchema.directoryReports.id, report.id))
         .limit(1);
-      if (current && (WAITING_STATUSES as readonly string[]).includes(current.status)) throw cannotResolve(current);
+      if (current && (WAITING_STATUSES as readonly string[]).includes(current.status)) {
+        throw cannotResolve(current);
+      }
       throw reportClosed();
     }
     const [presented] = await presentReports(resolved, viewer);
-    if (!presented) throw reportNotFound();
+    if (!presented) {
+      throw reportNotFound();
+    }
     return presented;
   },
 
@@ -254,10 +268,14 @@ async function assertOutcomeTaken(
   board: { deletedAt: Date | null; gymId: number | null; ownerId: string } | undefined,
   outcome: string,
 ): Promise<void> {
-  if (outcome !== 'removed' && outcome !== 'deleted') return;
+  if (outcome !== 'removed' && outcome !== 'deleted') {
+    return;
+  }
   const notYet = (message: string) => new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
   if (report.targetKind === 'board') {
-    if (!board) return;
+    if (!board) {
+      return;
+    }
     if (outcome === 'deleted' && board.deletedAt === null) {
       throw notYet('Delete the board first; then close the report as deleted.');
     }
@@ -275,10 +293,16 @@ async function assertOutcomeTaken(
     }
     return;
   }
-  if (report.gymId == null) return;
+  if (report.gymId == null) {
+    return;
+  }
   const gym = (await loadGymFacts([report.gymId])).get(report.gymId);
-  if (!gym) return;
-  if (outcome === 'deleted' && gym.deletedAt === null) throw notYet('Delete the gym first; then close the report.');
+  if (!gym) {
+    return;
+  }
+  if (outcome === 'deleted' && gym.deletedAt === null) {
+    throw notYet('Delete the gym first; then close the report.');
+  }
   if (outcome === 'removed' && gym.deletedAt === null && gym.isListed && gym.isPublic) {
     throw notYet('Hide the gym from the directory first; then close the report as removed.');
   }

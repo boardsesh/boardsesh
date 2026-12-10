@@ -247,7 +247,9 @@ function rememberUnlessRejected<Value>(
   pending: Promise<Value>,
 ): Promise<Value> {
   const guarded: Promise<Value> = pending.catch((error: unknown) => {
-    if (cache.get(key) === guarded) cache.delete(key);
+    if (cache.get(key) === guarded) {
+      cache.delete(key);
+    }
     throw error;
   });
   cache.set(key, guarded);
@@ -291,7 +293,9 @@ async function decodeSourceBadge(
   const fileName = partnerBadgeFileName(tier, theme);
   const badgePath = join(directory, fileName);
   const expected = manifest.badges[fileName];
-  if (!expected) throw new Error(`The partner badge manifest has no entry for ${fileName}. ${REGENERATE_HINT}`);
+  if (!expected) {
+    throw new Error(`The partner badge manifest has no entry for ${fileName}. ${REGENERATE_HINT}`);
+  }
 
   let badgeBytes: Buffer;
   try {
@@ -328,7 +332,9 @@ function loadSourceBadge(tier: PartnerBadgeTier, theme: PartnerImageTheme): Prom
 async function scaleBadge(source: BadgePixels, scale: number): Promise<BadgePixels> {
   const width = Math.max(1, Math.round(source.width * scale));
   const height = Math.max(1, Math.round(source.height * scale));
-  if (width === source.width && height === source.height) return source;
+  if (width === source.width && height === source.height) {
+    return source;
+  }
   const pixels = await sharp(source.pixels, {
     raw: { width: source.width, height: source.height, channels: BADGE_CHANNELS },
   })
@@ -339,10 +345,14 @@ async function scaleBadge(source: BadgePixels, scale: number): Promise<BadgePixe
 }
 
 function loadBadgeForBand(tier: PartnerBadgeTier, theme: PartnerImageTheme, bandHeight: number): Promise<BadgePixels> {
-  if (tier === 'thumbnail') return loadSourceBadge(tier, theme);
+  if (tier === 'thumbnail') {
+    return loadSourceBadge(tier, theme);
+  }
   const key = `${partnerBadgeDirectory()}|${theme}:${bandHeight}`;
   const cached = scaledBadges.get(key);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
   const scaled = rememberUnlessRejected(
     scaledBadges,
     key,
@@ -351,7 +361,9 @@ function loadBadgeForBand(tier: PartnerBadgeTier, theme: PartnerImageTheme, band
     ),
   );
   const oldestKey = scaledBadges.keys().next().value;
-  if (scaledBadges.size > MAX_SCALED_BADGES && oldestKey !== undefined) scaledBadges.delete(oldestKey);
+  if (scaledBadges.size > MAX_SCALED_BADGES && oldestKey !== undefined) {
+    scaledBadges.delete(oldestKey);
+  }
   return scaled;
 }
 
@@ -464,8 +476,12 @@ const CONTENT_TYPES: Readonly<Record<PartnerImageFormat, WatermarkedImage['conte
 };
 
 function encodeAs(image: sharp.Sharp, format: PartnerImageFormat): sharp.Sharp {
-  if (format === 'png') return image.png(PNG_OPTIONS);
-  if (format === 'jpeg') return image.jpeg(JPEG_OPTIONS);
+  if (format === 'png') {
+    return image.png(PNG_OPTIONS);
+  }
+  if (format === 'jpeg') {
+    return image.jpeg(JPEG_OPTIONS);
+  }
   return image.webp(WEBP_OPTIONS);
 }
 
@@ -478,7 +494,9 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
 }
 
 function assertPositiveInteger(name: string, value: number): void {
-  if (!Number.isInteger(value) || value <= 0) throw new RangeError(`${name} must be a positive integer, got ${value}`);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new RangeError(`${name} must be a positive integer, got ${value}`);
+  }
 }
 
 function assertTheme(theme: string): asserts theme is PartnerImageTheme {
@@ -629,7 +647,9 @@ export async function encodeWatermarkedCard({
     );
   }
   for (let alphaIndex = 3; alphaIndex < background.length; alphaIndex += 4) {
-    if (background[alphaIndex] !== OPAQUE_ALPHA) throw new RangeError('The card backdrop must be opaque.');
+    if (background[alphaIndex] !== OPAQUE_ALPHA) {
+      throw new RangeError('The card backdrop must be opaque.');
+    }
   }
 
   const { layers, brand, iconError } = await renderOgFamilyTextLayers(content);

@@ -104,19 +104,37 @@ const ARTIFACT_INVALID_MARKERS = [
  */
 export function classifySnapshotBootstrapFailure(cause: unknown): SnapshotBootstrapFailureReason {
   const name = cause instanceof Error ? cause.name : null;
-  if (name === 'SnapshotWipedError') return 'aborted-wipe';
-  if (name === 'SnapshotSchemaStaleError') return 'schema-stale';
-  if (name === 'SnapshotSchemaCompatibilityError') return 'artifact-invalid';
-  if (name === 'SnapshotWatermarkRegressionError') return 'watermark-regression';
-  if (name === 'SnapshotPermanentMissError') return 'permanent-miss';
-  if (classifySqliteLockError(cause).locked) return 'database-locked';
+  if (name === 'SnapshotWipedError') {
+    return 'aborted-wipe';
+  }
+  if (name === 'SnapshotSchemaStaleError') {
+    return 'schema-stale';
+  }
+  if (name === 'SnapshotSchemaCompatibilityError') {
+    return 'artifact-invalid';
+  }
+  if (name === 'SnapshotWatermarkRegressionError') {
+    return 'watermark-regression';
+  }
+  if (name === 'SnapshotPermanentMissError') {
+    return 'permanent-miss';
+  }
+  if (classifySqliteLockError(cause).locked) {
+    return 'database-locked';
+  }
 
   const transferFailure = classifySnapshotTransferFailure(cause);
-  if (transferFailure && transferFailure.reason !== 'network') return transferFailure.reason;
+  if (transferFailure && transferFailure.reason !== 'network') {
+    return transferFailure.reason;
+  }
 
   const message = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : '';
-  if (ARTIFACT_INVALID_MARKERS.some((marker) => message.includes(marker))) return 'artifact-invalid';
+  if (ARTIFACT_INVALID_MARKERS.some((marker) => message.includes(marker))) {
+    return 'artifact-invalid';
+  }
 
-  if (transferFailure) return transferFailure.reason;
+  if (transferFailure) {
+    return transferFailure.reason;
+  }
   return 'unknown';
 }

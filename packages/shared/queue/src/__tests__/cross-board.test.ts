@@ -146,10 +146,18 @@ describe('decideAdd', () => {
       activeConfig: { boardName: BoardName; layoutId: number } | undefined,
       climb: ClimbBoardIdentityLike,
     ): ClimbBoardCompatibility => {
-      if (!activeConfig) return 'unknown';
-      if (climb.boardType == null && climb.layoutId == null) return 'unknown';
-      if (climb.boardType != null && climb.boardType !== activeConfig.boardName) return 'incompatible';
-      if (climb.layoutId != null && climb.layoutId !== activeConfig.layoutId) return 'incompatible';
+      if (!activeConfig) {
+        return 'unknown';
+      }
+      if (climb.boardType == null && climb.layoutId == null) {
+        return 'unknown';
+      }
+      if (climb.boardType != null && climb.boardType !== activeConfig.boardName) {
+        return 'incompatible';
+      }
+      if (climb.layoutId != null && climb.layoutId !== activeConfig.layoutId) {
+        return 'incompatible';
+      }
       return 'compatible';
     };
     const activeConfig = { boardName: 'kilter' as BoardName, layoutId: 1 };

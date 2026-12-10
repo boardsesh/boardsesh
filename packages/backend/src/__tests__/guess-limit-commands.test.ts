@@ -83,7 +83,9 @@ describe('guess limit private command (#7656)', () => {
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('No listener');
+    if (!address || typeof address === 'string') {
+      throw new Error('No listener');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(() => {
@@ -94,7 +96,9 @@ describe('guess limit private command (#7656)', () => {
   afterEach(() => vi.unstubAllEnvs());
   afterAll(async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    if (createdUserIds.length) await db.delete(users).where(inArray(users.id, createdUserIds));
+    if (createdUserIds.length) {
+      await db.delete(users).where(inArray(users.id, createdUserIds));
+    }
   });
 
   it('is dark while the limit is off or the RPC secret is unset, and refuses a wrong bearer', async () => {
@@ -116,16 +120,22 @@ describe('guess limit private command (#7656)', () => {
     const unknown = `nobody-${randomUUID()}@example.test`;
     for (const email of [known, unknown]) {
       const outcomes = [];
-      for (let attempt = 0; attempt < 11; attempt += 1) outcomes.push((await reserve({ email })).outcome);
+      for (let attempt = 0; attempt < 11; attempt += 1) {
+        outcomes.push((await reserve({ email })).outcome);
+      }
       expect(outcomes).toEqual([...Array(10).fill('proceed'), 'refused']);
     }
   });
 
   it('gives a right password back from its reported reservation', async () => {
     const { email } = await createAccount();
-    for (let attempt = 0; attempt < 9; attempt += 1) await reserve({ email });
+    for (let attempt = 0; attempt < 9; attempt += 1) {
+      await reserve({ email });
+    }
     const right = await reserve({ email });
-    if (right.outcome !== 'proceed' || !right.reservation) throw new Error('Expected a reservation');
+    if (right.outcome !== 'proceed' || !right.reservation) {
+      throw new Error('Expected a reservation');
+    }
     const giveBack = await command('give-back', { email, verdict: 'accepted', reservation: right.reservation });
     expect(giveBack.status).toBe(200);
     guessDoneReplySchema.parse(giveBack.body);
@@ -135,13 +145,18 @@ describe('guess limit private command (#7656)', () => {
 
   it('uncounts a reservation at most once, however often its give-back is retried or replayed', async () => {
     const { email } = await createAccount();
-    for (let attempt = 0; attempt < 9; attempt += 1) await reserve({ email });
+    for (let attempt = 0; attempt < 9; attempt += 1) {
+      await reserve({ email });
+    }
     const right = await reserve({ email });
-    if (right.outcome !== 'proceed' || !right.reservation) throw new Error('Expected a reservation');
-    for (let retry = 0; retry < 3; retry += 1)
+    if (right.outcome !== 'proceed' || !right.reservation) {
+      throw new Error('Expected a reservation');
+    }
+    for (let retry = 0; retry < 3; retry += 1) {
       expect((await command('give-back', { email, verdict: 'accepted', reservation: right.reservation })).status).toBe(
         200,
       );
+    }
     // One slot came back, not three.
     expect((await reserve({ email })).outcome).toBe('proceed');
     expect((await reserve({ email })).outcome).toBe('refused');
@@ -150,14 +165,18 @@ describe('guess limit private command (#7656)', () => {
   it('refuses a give-back without the reservation id the reserve handed out', async () => {
     const { email } = await createAccount();
     const counted = await reserve({ email });
-    if (counted.outcome !== 'proceed' || !counted.reservation) throw new Error('Expected a reservation');
+    if (counted.outcome !== 'proceed' || !counted.reservation) {
+      throw new Error('Expected a reservation');
+    }
     const { id: _id, ...withoutId } = counted.reservation;
     expect((await command('give-back', { email, verdict: 'accepted', reservation: withoutId })).status).toBe(400);
   });
 
   it('charges the account bucket for a device token valid for the candidate account only', async () => {
     const { userId, email } = await createAccount();
-    for (let attempt = 0; attempt < 10; attempt += 1) await reserve({ email });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await reserve({ email });
+    }
     const { token } = await mintDeviceToken({ userId, secret: deviceSecret });
     const recognised = await reserve({ email, deviceToken: token, candidateUserId: userId });
     expect(recognised).toMatchObject({ outcome: 'proceed', reservation: { bucket: 'account', userId } });
@@ -169,7 +188,9 @@ describe('guess limit private command (#7656)', () => {
 
   it('clears an address after a completed reset', async () => {
     const { email } = await createAccount();
-    for (let attempt = 0; attempt < 10; attempt += 1) await reserve({ email });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await reserve({ email });
+    }
     expect((await reserve({ email })).outcome).toBe('refused');
     expect((await command('clear', { email })).status).toBe(200);
     expect((await reserve({ email })).outcome).toBe('proceed');
@@ -178,7 +199,9 @@ describe('guess limit private command (#7656)', () => {
   it('reports a would-be refusal in observe and refuses nothing', async () => {
     useMode('observe');
     const { email } = await createAccount();
-    for (let attempt = 0; attempt < 10; attempt += 1) await reserve({ email });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await reserve({ email });
+    }
     expect(await reserve({ email })).toEqual({ outcome: 'proceed', wouldRefuse: true });
   });
 });

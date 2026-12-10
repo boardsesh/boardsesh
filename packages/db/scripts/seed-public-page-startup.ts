@@ -16,8 +16,12 @@ const FIXTURE_DATE = new Date('2026-12-02T00:00:00.000Z');
 
 /** Never load a dotenv file, choose fallback credentials or permit remote targets. */
 export function assertStartupSeedTarget(databaseUrl: string | undefined, optIn: string | undefined): string {
-  if (optIn !== '1') throw new Error('Set PUBLIC_PAGE_STARTUP_SEED=1 to create the local measurement fixture');
-  if (!databaseUrl) throw new Error('An explicit loopback DATABASE_URL is required');
+  if (optIn !== '1') {
+    throw new Error('Set PUBLIC_PAGE_STARTUP_SEED=1 to create the local measurement fixture');
+  }
+  if (!databaseUrl) {
+    throw new Error('An explicit loopback DATABASE_URL is required');
+  }
   let target: URL;
   try {
     target = new URL(databaseUrl);
@@ -31,8 +35,9 @@ export function assertStartupSeedTarget(databaseUrl: string | undefined, optIn: 
     target.pathname === '/' ||
     target.search ||
     target.hash
-  )
+  ) {
     throw new Error('Startup fixture seeding requires a loopback PostgreSQL URL without query overrides');
+  }
   return databaseUrl;
 }
 
@@ -47,7 +52,9 @@ export async function seedPublicPageStartup(databaseUrl: string | undefined, opt
         .from(users)
         .where(eq(users.email, 'test@boardsesh.com'))
         .limit(1);
-      if (!owner) throw new Error('The local seed database must already contain its canonical test user');
+      if (!owner) {
+        throw new Error('The local seed database must already contain its canonical test user');
+      }
       await transaction
         .insert(gyms)
         .values({
@@ -75,8 +82,9 @@ export async function seedPublicPageStartup(databaseUrl: string | undefined, opt
         !gym.isPublic ||
         !gym.isListed ||
         gym.deletedAt
-      )
+      ) {
         throw new Error('The deterministic startup gym identity conflicts with an existing local row');
+      }
       await transaction
         .insert(userBoards)
         .values({
@@ -113,8 +121,9 @@ export async function seedPublicPageStartup(databaseUrl: string | undefined, opt
         !board.isPublic ||
         board.isUnlisted ||
         board.deletedAt
-      )
+      ) {
         throw new Error('The deterministic startup board identity conflicts with an existing local row');
+      }
     });
   } finally {
     await connection.end();

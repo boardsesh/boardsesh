@@ -37,7 +37,9 @@ export function createRegistrationCommandGuards(
   const redis =
     options.redis ??
     (() => {
-      if (!redisClientManager.isRedisConnected()) return null;
+      if (!redisClientManager.isRedisConnected()) {
+        return null;
+      }
       const { publisher } = redisClientManager.getClients();
       return {
         eval: (script: string, numberOfKeys: number, ...args: (string | number)[]) =>
@@ -51,7 +53,9 @@ export function createRegistrationCommandGuards(
     let lastWarning = Number.NEGATIVE_INFINITY;
     function warn() {
       const now = Date.now();
-      if (now - lastWarning < 60_000) return;
+      if (now - lastWarning < 60_000) {
+        return;
+      }
       lastWarning = now;
       logger.warn('[RegistrationAuth] Admission used bounded fallback', {
         type: 'registration_command_metrics',

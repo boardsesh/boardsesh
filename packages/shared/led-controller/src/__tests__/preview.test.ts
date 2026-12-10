@@ -6,7 +6,9 @@ import type { LedPixel } from '../types';
 const json = (payload: unknown) => new Response(JSON.stringify(payload));
 function fixture() {
   const fetchController = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
-    if (init?.method === 'POST') return json({ success: true });
+    if (init?.method === 'POST') {
+      return json({ success: true });
+    }
     return json(
       (typeof url === 'string' ? url : url instanceof URL ? url.href : url.url).endsWith('/info')
         ? { name: 'Wall', ver: '0.15', leds: { count: 1000 } }
@@ -78,7 +80,9 @@ describe('WLED individual preview', () => {
       '00000000',
       ...indices.flatMap((index) => [index, `00${(index % 256).toString(16).padStart(2, '0').toUpperCase()}FF00`]),
     ]);
-    for (const chunk of chunks.slice(1)) expect(chunk.length % 2).toBe(0);
+    for (const chunk of chunks.slice(1)) {
+      expect(chunk.length % 2).toBe(0);
+    }
   });
 
   it('wakes separately, clears the full cable, then updates only old/new LEDs', async () => {
@@ -141,7 +145,9 @@ describe('WLED individual preview', () => {
       '00000000',
       ...Array.from({ length: 400 }, (_, index) => [index, 'FFFFFFFF']).flat(),
     ]);
-    for (const chunk of individual.slice(1)) expect(chunk.length % 2).toBe(0);
+    for (const chunk of individual.slice(1)) {
+      expect(chunk.length % 2).toBe(0);
+    }
   });
 
   it('reinitializes after all-on and after off rather than leaving stale LEDs', async () => {

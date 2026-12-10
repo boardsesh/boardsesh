@@ -201,7 +201,9 @@ function repairStatKey(climbUuid: string, angle: number): string {
 
 async function retainRepairableStats(db: DrizzleDb, stats: StatAccum[]): Promise<StatAccum[]> {
   const emptyStats = stats.filter(shouldSkipEmptyCatalogStat);
-  if (emptyStats.length === 0) return stats;
+  if (emptyStats.length === 0) {
+    return stats;
+  }
 
   const existingKeys = new Set<string>();
   await processBatches(emptyStats, async (chunk) => {
@@ -330,8 +332,12 @@ export async function repairKilterCatalogStats(args: KilterStatsRepairArgs): Pro
   const byBoardLayout = new Map<number, string[]>();
   let layoutsUnmapped = 0;
   for (const layout of reference.productLayouts) {
-    if (!layout.isListed) continue;
-    if (wantedLayoutUuids && !wantedLayoutUuids.has(layout.productLayoutUuid)) continue;
+    if (!layout.isListed) {
+      continue;
+    }
+    if (wantedLayoutUuids && !wantedLayoutUuids.has(layout.productLayoutUuid)) {
+      continue;
+    }
     const layoutId = resolver.resolve(layout.productLayoutUuid, layout.productName);
     if (layoutId === null) {
       layoutsUnmapped += 1;

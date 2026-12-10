@@ -90,13 +90,17 @@ export async function lockReservedDeletionSubject(
     .where(eq(users.id, command.userId))
     .limit(1)
     .for('update');
-  if (subject) return subject;
+  if (subject) {
+    return subject;
+  }
   const [tombstone] = await transaction
     .select({ deletedAt: authSubjectCutoffs.deletedAt })
     .from(authSubjectCutoffs)
     .where(eq(authSubjectCutoffs.userId, command.userId))
     .limit(1);
-  if (!tombstone?.deletedAt) throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  if (!tombstone?.deletedAt) {
+    throw new CurrentStoreFoundationError('INVALID_COMMAND');
+  }
   return undefined;
 }
 
@@ -112,16 +116,21 @@ async function requireRepresentedDeletionEmail(
     .from(authEmailReservations)
     .where(eq(authEmailReservations.normalizedEmail, key))
     .for('update');
-  if (!reservation) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
-  if (reservation.basisProjectionId !== projectionId) throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  if (!reservation) {
+    throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
+  if (reservation.basisProjectionId !== projectionId) {
+    throw new CurrentStoreFoundationError('STALE_AUTHORITY');
+  }
   const members = await transaction
     .select({ userId: authEmailReservationMembers.userId })
     .from(authEmailReservationMembers)
     .where(eq(authEmailReservationMembers.normalizedEmail, key))
     .limit(2);
   if (reservation.state === 'owned') {
-    if (!key || reservation.ownerUserId !== userId || members.length !== 1 || members[0].userId !== userId)
+    if (!key || reservation.ownerUserId !== userId || members.length !== 1 || members[0].userId !== userId) {
       throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
     return;
   }
 
@@ -138,7 +147,9 @@ async function requireRepresentedDeletionEmail(
     subjectMember !== undefined &&
     ((reservation.state === 'blocked_ambiguous' && key.length > 0) ||
       (reservation.state === 'blocked_invalid' && key.length === 0));
-  if (!representedBlockedKey) throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  if (!representedBlockedKey) {
+    throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+  }
 }
 
 /**

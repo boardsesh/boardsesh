@@ -52,7 +52,9 @@ function isBoardQrMedium(medium: GymQrMedium): medium is BoardQrMedium {
  */
 export function parseBoardQrLanding(searchParams: GymQrSearchParams): BoardQrLanding | null {
   const landing = parseQrLanding(searchParams);
-  if (!landing || !isBoardQrMedium(landing.medium)) return null;
+  if (!landing || !isBoardQrMedium(landing.medium)) {
+    return null;
+  }
   return { medium: landing.medium };
 }
 

@@ -27,7 +27,9 @@ async function withdrawnPublishedCandidates(
         typeof document.controller_route_uuid === 'string',
     )
     .map((document) => String(document.uuid));
-  if (!published.length) return [];
+  if (!published.length) {
+    return [];
+  }
   const withdrawn = await transaction.getAllAsync<{ uuid: string }>(
     `SELECT uuid FROM board_climbs WHERE ${withdrawnClimbTombstoneSql()}
       AND uuid IN (${published.map(() => '?').join(', ')})`,
@@ -40,7 +42,9 @@ async function replayRestoredWithdrawnReferences(
   transaction: SqlExecutor,
   previouslyWithdrawn: string[],
 ): Promise<void> {
-  if (!previouslyWithdrawn.length) return;
+  if (!previouslyWithdrawn.length) {
+    return;
+  }
   // Check the persisted row after the cursor guard. A stale public page must
   // neither reopen the route nor clear checkpoints for one still withdrawn.
   const restoredLayouts = await transaction.getAllAsync<{ board_type: string; layout_id: number }>(
@@ -62,10 +66,18 @@ async function replayRestoredWithdrawnReferences(
 
 /** Coerce canonical JSON using the same representations as the ordinary pull. */
 export function toSqliteValue(value: unknown): SqlValue {
-  if (value === null || value === undefined) return null;
-  if (typeof value === 'boolean') return value ? 1 : 0;
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value === 'object') return JSON.stringify(value);
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value === 'boolean') {
+    return value ? 1 : 0;
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (typeof value === 'object') {
+    return JSON.stringify(value);
+  }
   return value as SqlValue;
 }
 
@@ -80,7 +92,9 @@ export async function writePullDocuments(
   onSchemaDrift?: SchemaDriftReporter,
   acknowledgedMutationKey?: string,
 ): Promise<void> {
-  if (documents.length === 0) return;
+  if (documents.length === 0) {
+    return;
+  }
   let writableDocuments = documents;
   if (tableName === 'board_climbs') {
     // Pulls and mirrors share this transaction-level guard. Ignore only the
@@ -94,7 +108,9 @@ export async function writePullDocuments(
     writableDocuments = documents.filter(
       (document) => !protectedClimbs.has(climbMutationEntityKey(String(document.board_type), String(document.uuid))),
     );
-    if (writableDocuments.length === 0) return;
+    if (writableDocuments.length === 0) {
+      return;
+    }
   }
   const previouslyWithdrawn =
     tableName === 'board_climbs' ? await withdrawnPublishedCandidates(transaction, writableDocuments) : [];
@@ -162,7 +178,9 @@ export async function writePullDocuments(
         );
       }
     }
-    if (chunk.length === 0) continue;
+    if (chunk.length === 0) {
+      continue;
+    }
     const values: SqlValue[] = [];
     for (const document of chunk) {
       for (const column of columns) {
@@ -172,7 +190,9 @@ export async function writePullDocuments(
     await transaction.runAsync(sqlForRowCount(chunk.length), values);
     if (tableName === 'board_climbs') {
       const tombstones = chunk.filter(isWithdrawnClimbTombstone).map((document) => String(document.uuid));
-      if (tombstones.length === 0) continue;
+      if (tombstones.length === 0) {
+        continue;
+      }
       for (const referenceTable of WITHDRAWN_CLIMB_REFERENCE_TABLES) {
         // Read the resulting row: an older page may have lost the cursor guard
         // to a newer public version, whose references must remain intact.

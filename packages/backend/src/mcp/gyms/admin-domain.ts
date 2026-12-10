@@ -32,7 +32,9 @@ export async function assertGymMcpGlobalAdmin(context: ConnectionContext): Promi
     .where(eq(tables.users.id, context.userId!))
     .for('key share')
     .limit(1);
-  if (!actor) refusal('A current global admin role is required for directory repairs.', 'FORBIDDEN');
+  if (!actor) {
+    refusal('A current global admin role is required for directory repairs.', 'FORBIDDEN');
+  }
   const [role] = await db
     .select({ id: tables.communityRoles.id })
     .from(tables.communityRoles)
@@ -45,7 +47,9 @@ export async function assertGymMcpGlobalAdmin(context: ConnectionContext): Promi
     )
     .for('share')
     .limit(1);
-  if (!role) refusal('A current global admin role is required for directory repairs.', 'FORBIDDEN');
+  if (!role) {
+    refusal('A current global admin role is required for directory repairs.', 'FORBIDDEN');
+  }
 }
 
 function fingerprint(state: unknown): string {
@@ -70,9 +74,13 @@ async function gymAliasChain(start: GymRow): Promise<GymRow[]> {
   const chain = [start];
   let current = start;
   for (let hop = 0; hop < 9 && current.deletedAt && current.mergedIntoGymId !== null; hop++) {
-    if (chain.some((gym) => gym.id === current.mergedIntoGymId)) break;
+    if (chain.some((gym) => gym.id === current.mergedIntoGymId)) {
+      break;
+    }
     const [next] = await db.select().from(tables.gyms).where(eq(tables.gyms.id, current.mergedIntoGymId)).limit(1);
-    if (!next) break;
+    if (!next) {
+      break;
+    }
     chain.push(next);
     current = next;
   }
@@ -89,8 +97,9 @@ export async function repairGymCanonicalSlug(input: CanonicalSlugRepairInput, co
       .where(inArray(tables.gyms.uuid, [input.gymUuid, input.aliasGymUuid]));
     const candidate = selected.find((gym) => gym.uuid === input.gymUuid);
     const aliasCandidate = selected.find((gym) => gym.uuid === input.aliasGymUuid);
-    if (!candidate || !aliasCandidate || candidate.id === aliasCandidate.id)
+    if (!candidate || !aliasCandidate || candidate.id === aliasCandidate.id) {
       refusal('Select an active survivor and a distinct merged alias gym.', 'BAD_USER_INPUT');
+    }
     const colliders = await db
       .select()
       .from(tables.gyms)
@@ -103,7 +112,9 @@ export async function repairGymCanonicalSlug(input: CanonicalSlugRepairInput, co
         ),
       )
       .limit(101);
-    if (colliders.length > 100) refusal('Too many records reserve these URLs. Review the directory first.');
+    if (colliders.length > 100) {
+      refusal('Too many records reserve these URLs. Review the directory first.');
+    }
     const chains = await Promise.all([aliasCandidate, ...colliders].map(gymAliasChain));
     const lockIds = [...new Set([candidate.id, ...chains.flatMap((chain) => chain.map((gym) => gym.id))])];
     const locked = await db
@@ -124,30 +135,39 @@ export async function repairGymCanonicalSlug(input: CanonicalSlugRepairInput, co
       alias.slug !== input.slug ||
       gymRepairStateHash(gym) !== input.expectedStateHash ||
       gymRepairStateHash(alias) !== input.expectedAliasStateHash
-    )
+    ) {
       refusal('The survivor or alias changed. Inspect both gyms again before repairing the URL.');
+    }
     const resolvesToSurvivor = (start: GymRow): boolean => {
       let current = start;
       const visited = new Set<number>();
       for (let hop = 0; hop < 10; hop++) {
-        if (visited.has(current.id)) return false;
+        if (visited.has(current.id)) {
+          return false;
+        }
         visited.add(current.id);
-        if (!current.deletedAt) return current.id === gym.id && current.mergedIntoGymId === null;
+        if (!current.deletedAt) {
+          return current.id === gym.id && current.mergedIntoGymId === null;
+        }
         const next = locked.find((row) => row.id === current.mergedIntoGymId);
-        if (!next) return false;
+        if (!next) {
+          return false;
+        }
         current = next;
       }
       return false;
     };
-    if (!resolvesToSurvivor(alias))
+    if (!resolvesToSurvivor(alias)) {
       refusal('That alias does not resolve to the selected survivor. Repair the merge first.');
+    }
     for (const collider of locked.filter(
       (row) =>
         (row.deletedAt === null || row.mergedIntoGymId !== null) &&
         (row.slug === input.slug || (gym.slug && row.slug === gym.slug)),
     )) {
-      if (!resolvesToSurvivor(collider))
+      if (!resolvesToSurvivor(collider)) {
         refusal('A requested URL belongs to another gym or an invalid redirect chain.');
+      }
     }
     const now = new Date();
     // The alias stays deleted. Exchanging its slug keeps the survivor's old URL
@@ -180,8 +200,12 @@ export async function repairGymCanonicalSlug(input: CanonicalSlugRepairInput, co
       url: `https://www.boardsesh.com/gym/${input.slug}`,
     };
   }).catch((error: unknown) => {
-    if (isUniqueViolation(error, 'gyms_unique_slug')) refusal('That URL is now taken. Inspect both gyms again.');
-    if (getPostgresErrorCode(error) === '55P03') refusal('These gyms are changing. Retry the same repair in a moment.');
+    if (isUniqueViolation(error, 'gyms_unique_slug')) {
+      refusal('That URL is now taken. Inspect both gyms again.');
+    }
+    if (getPostgresErrorCode(error) === '55P03') {
+      refusal('These gyms are changing. Retry the same repair in a moment.');
+    }
     throw error;
   });
 }
@@ -194,11 +218,13 @@ export async function authorizeCanonicalSlugReplay(input: CanonicalSlugRepairInp
     .where(inArray(tables.gyms.uuid, [input.gymUuid, input.aliasGymUuid]));
   const gym = selected.find((row) => row.uuid === input.gymUuid);
   const alias = selected.find((row) => row.uuid === input.aliasGymUuid);
-  if (!gym || !alias || gym.deletedAt || gym.mergedIntoGymId !== null || !alias.deletedAt)
+  if (!gym || !alias || gym.deletedAt || gym.mergedIntoGymId !== null || !alias.deletedAt) {
     refusal('The repaired gym identities changed. Inspect the directory again.');
+  }
   const chain = await gymAliasChain(alias);
-  if (chain.at(-1)?.id !== gym.id)
+  if (chain.at(-1)?.id !== gym.id) {
     refusal('The repaired alias no longer resolves to the survivor. Inspect the directory again.');
+  }
 }
 
 /** Explicit IDs find differently named duplicates; the automatic queue requires matching names. */
@@ -211,7 +237,9 @@ export async function inspectGymDuplicates(gymUuids: string[], context: Connecti
         .from(tables.gyms)
         .where(inArray(tables.gyms.uuid, gymUuids))
         .orderBy(asc(tables.gyms.id));
-      if (gyms.length !== gymUuids.length) refusal('One of the selected gyms is unavailable.', 'NOT_FOUND');
+      if (gyms.length !== gymUuids.length) {
+        refusal('One of the selected gyms is unavailable.', 'NOT_FOUND');
+      }
       const boards = await db
         .select()
         .from(tables.userBoards)
@@ -223,7 +251,9 @@ export async function inspectGymDuplicates(gymUuids: string[], context: Connecti
         )
         .orderBy(asc(tables.userBoards.id))
         .limit(101);
-      if (boards.length > 100) refusal('Inspect at most 100 board records at once.', 'BAD_USER_INPUT');
+      if (boards.length > 100) {
+        refusal('Inspect at most 100 board records at once.', 'BAD_USER_INPUT');
+      }
       const policies = boards.length
         ? await db
             .select()
@@ -372,7 +402,9 @@ export async function assertAdminBoardState(
     .from(tables.userBoards)
     .where(eq(tables.userBoards.uuid, boardUuid))
     .limit(1);
-  if (!candidate) refusal('The board is not active at the selected gym.', 'NOT_FOUND');
+  if (!candidate) {
+    refusal('The board is not active at the selected gym.', 'NOT_FOUND');
+  }
   await db
     .select({ id: tables.users.id })
     .from(tables.users)
@@ -394,22 +426,27 @@ export async function assertAdminBoardState(
         .limit(1);
       return locked;
     } catch (error) {
-      if (getPostgresErrorCode(error) === '55P03')
+      if (getPostgresErrorCode(error) === '55P03') {
         refusal('This board is changing. Retry the same repair in a moment.');
+      }
       throw error;
     }
   })();
-  if (!board || !gym || board.gymId !== gym.id || board.deletedAt || board.mergedIntoBoardUuid)
+  if (!board || !gym || board.gymId !== gym.id || board.deletedAt || board.mergedIntoBoardUuid) {
     refusal('The board is not active at the selected gym.', 'NOT_FOUND');
-  if (board.ownerId !== candidate.ownerId) refusal('Board ownership changed. Inspect the gym again.');
+  }
+  if (board.ownerId !== candidate.ownerId) {
+    refusal('Board ownership changed. Inspect the gym again.');
+  }
   const [policy] = await db
     .select()
     .from(tables.resourcePrivacy)
     .where(and(eq(tables.resourcePrivacy.kind, 'board'), eq(tables.resourcePrivacy.resourceId, board.uuid)))
     .for('update')
     .limit(1);
-  if (boardRepairStateHash(board, policy) !== expectedStateHash)
+  if (boardRepairStateHash(board, policy) !== expectedStateHash) {
     refusal('The board changed. Inspect the gym again before repairing it.');
+  }
   return { board, policy };
 }
 
@@ -425,17 +462,20 @@ export async function correctBoardLocationVisibility(
         input.expectedStateHash,
         context,
       );
-      if (board.boardType === 'spray') refusal('Change spray wall visibility on the wall itself.', 'BAD_USER_INPUT');
+      if (board.boardType === 'spray') {
+        refusal('Change spray wall visibility on the wall itself.', 'BAD_USER_INPUT');
+      }
       const locationAudience = input.hideLocation ? ('only_me' as const) : ('public' as const);
       await transaction
         .update(tables.userBoards)
         .set({ hideLocation: input.hideLocation, updatedAt: new Date(), syncFrozenAt: new Date() })
         .where(eq(tables.userBoards.id, board.id));
-      if (policy)
+      if (policy) {
         await transaction
           .update(tables.resourcePrivacy)
           .set({ locationAudience, revision: sql`${tables.resourcePrivacy.revision} + 1`, updatedAt: new Date() })
           .where(and(eq(tables.resourcePrivacy.kind, 'board'), eq(tables.resourcePrivacy.resourceId, board.uuid)));
+      }
       await recordBoardModerationEvent(transaction, {
         boardId: board.id,
         gymId: board.gymId,
@@ -531,14 +571,17 @@ export async function mergeAdminGyms(
         .where(inArray(tables.gyms.uuid, requested))
         .orderBy(asc(tables.gyms.id))
         .for('update');
-      if (gyms.length !== requested.length) refusal('One of the selected gyms is unavailable.', 'NOT_FOUND');
+      if (gyms.length !== requested.length) {
+        refusal('One of the selected gyms is unavailable.', 'NOT_FOUND');
+      }
       for (const gym of gyms) {
         if (
           gym.deletedAt ||
           gym.mergedIntoGymId ||
           input.expectedStates.find((expected) => expected.gymUuid === gym.uuid)?.stateHash !== gymRepairStateHash(gym)
-        )
+        ) {
           refusal('A gym changed. Inspect the selected gyms again before merging.');
+        }
       }
       return socialGymDuplicateMutations.mergeGyms(
         {},
@@ -576,8 +619,9 @@ export async function authorizeAdminMergeReplay(
       canonical.mergedIntoGymId ||
       gyms.length !== duplicateUuids.length + 1 ||
       gyms.some((gym) => gym.uuid !== canonicalUuid && (!gym.deletedAt || gym.mergedIntoGymId !== canonical.id))
-    )
+    ) {
       refusal('The merged gym identities changed. Inspect the directory again.');
+    }
   } else {
     const boards = await db
       .select()
@@ -592,7 +636,8 @@ export async function authorizeAdminMergeReplay(
       boards.some(
         (board) => board.uuid !== canonicalUuid && (!board.deletedAt || board.mergedIntoBoardUuid !== canonical.uuid),
       )
-    )
+    ) {
       refusal('The merged board identities changed. Inspect the directory again.');
+    }
   }
 }

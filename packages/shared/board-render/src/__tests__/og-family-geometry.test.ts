@@ -36,7 +36,9 @@ const measured = listCatalogueEntries().flatMap((entry) => {
   } catch {
     return [];
   }
-  if (!details.boardWidth || !details.boardHeight) return [];
+  if (!details.boardWidth || !details.boardHeight) {
+    return [];
+  }
   return [{ label: `${entry.boardName}/${entry.layoutId}-${entry.sizeId}`, details }];
 });
 
@@ -135,7 +137,9 @@ describe('family hero stays inside the search crop', () => {
       const columnLeft = ogFamilyHeroBounds(slot).left;
       // A hero's first-line hook may hang a few pixels past the column edge.
       const allowedHang = 24;
-      for (const layer of layers) expect(layer.left).toBeGreaterThanOrEqual(columnLeft - allowedHang);
+      for (const layer of layers) {
+        expect(layer.left).toBeGreaterThanOrEqual(columnLeft - allowedHang);
+      }
     }
   });
 });
@@ -360,7 +364,9 @@ describe('a place card eyebrow', () => {
     expect(heroRect.left + heroRect.width).toBeLessThanOrEqual(OG_FAMILY_CROP_RIGHT);
     expect(rect.left + rect.width).toBeLessThanOrEqual(1176);
     const art = ogFamilyArtBounds(slot);
-    if (art) expect(rect.left).toBeGreaterThanOrEqual(art.right);
+    if (art) {
+      expect(rect.left).toBeGreaterThanOrEqual(art.right);
+    }
   });
 });
 
@@ -446,9 +452,13 @@ describe('the icon and wordmark corner stays clear', () => {
       const { width, height } = await sharp(layer.input).metadata();
       others.push({ left: layer.left, top: layer.top, width, height });
     }
-    for (const rect of others) expect(overlaps(rect, brand), JSON.stringify(rect)).toBe(false);
+    for (const rect of others) {
+      expect(overlaps(rect, brand), JSON.stringify(rect)).toBe(false);
+    }
     const art = ogFamilyArtBounds(content.slot);
-    if (art) expect(brand.left).toBeGreaterThanOrEqual(art.right);
+    if (art) {
+      expect(brand.left).toBeGreaterThanOrEqual(art.right);
+    }
     expect(brand.left + brand.width).toBeLessThanOrEqual(1200);
     expect(brand.top + brand.height).toBeLessThanOrEqual(OG_IMAGE_HEIGHT);
   });

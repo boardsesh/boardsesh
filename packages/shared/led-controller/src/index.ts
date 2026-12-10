@@ -21,6 +21,8 @@ export const LED_CONTROLLER_TYPES = ['wled', 'wled-ble'] as const;
 
 /** Add further systems here without coupling the editor to their wire format. */
 export function getLedControllerDriver(type: LedControllerType): LedControllerDriver {
-  if (type === 'wled-ble') throw new Error('WLED BLE requires a native connector');
+  if (type === 'wled-ble') {
+    throw new Error('WLED BLE requires a native connector');
+  }
   return drivers[type];
 }

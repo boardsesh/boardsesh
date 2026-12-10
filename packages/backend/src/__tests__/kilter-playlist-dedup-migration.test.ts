@@ -29,7 +29,9 @@ const DRIZZLE_DIR = join(import.meta.dirname, '../../../db/drizzle');
 
 function readMigration(): { tag: string; body: string } {
   const file = readdirSync(DRIZZLE_DIR).find((name) => name.endsWith(MIGRATION_SUFFIX));
-  if (!file) throw new Error(`no migration ending in ${MIGRATION_SUFFIX} under ${DRIZZLE_DIR}`);
+  if (!file) {
+    throw new Error(`no migration ending in ${MIGRATION_SUFFIX} under ${DRIZZLE_DIR}`);
+  }
   const body = readFileSync(join(DRIZZLE_DIR, file), 'utf8');
   // Read the guard tag out of the SQL rather than deriving it from the
   // filename. `vp run db:renumber` renames the file but must never rewrite a
@@ -37,7 +39,9 @@ function readMigration(): { tag: string; body: string } {
   // disagree — and a filename-derived tag would send the idempotency assertion
   // looking for a guard row that was never written.
   const tag = /_bs_migration_guards\s+WHERE\s+tag\s*=\s*'([^']+)'/i.exec(body)?.[1];
-  if (!tag) throw new Error(`could not find the _bs_migration_guards tag inside ${file}`);
+  if (!tag) {
+    throw new Error(`could not find the _bs_migration_guards tag inside ${file}`);
+  }
   return { tag, body };
 }
 

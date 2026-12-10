@@ -84,10 +84,11 @@ async function seed(email = 'owner@example.test', password: string | null = ' ra
   await environment.ownerDatabase
     .insert(users)
     .values({ id, email, name: 'Climber', createdAt: new Date('2020-01-01'), emailVerified: new Date('2020-01-01') });
-  if (password !== null)
+  if (password !== null) {
     await environment.ownerDatabase
       .insert(userCredentials)
       .values({ userId: id, passwordHash: await hash(password, 4) });
+  }
   return id;
 }
 describe('backend-first pre-enforcement password proofs through restricted LOGIN', () => {
@@ -99,7 +100,9 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
     const [present] = await admin<
       { present: boolean }[]
     >`SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname=${template}) AS present`;
-    if (!present?.present) throw new Error('OWNED_PASSWORD_TEMPLATE_MISSING');
+    if (!present?.present) {
+      throw new Error('OWNED_PASSWORD_TEMPLATE_MISSING');
+    }
     await admin.unsafe(`CREATE DATABASE "${copyName}" TEMPLATE "${template}"`);
     environment = await createCredentialWriterEnvironment('private-registration-v1', { copyDatabase: copyName });
     server = createServer((request, response) => {
@@ -110,7 +113,9 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned binding missing');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned binding missing');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(async () => {
@@ -133,8 +138,9 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
       AUTH_CUTOFF_ENFORCEMENT: 'enforce',
       AUTH_ACCOUNT_GUESS_LIMIT_MODE: 'off',
       EMAIL_VERIFICATION_ENABLED: 'false',
-    }))
+    })) {
       vi.stubEnv(name, content);
+    }
     resetAllRateLimits();
     guards = { limits: createPasswordLoginLimiter({ redis: () => null }), gate: createPasswordCompareGate() };
   });
@@ -145,7 +151,9 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
   });
   afterAll(async () => {
     server?.closeAllConnections();
-    if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (server) {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
     await environment?.close();
     if (admin) {
       await admin.unsafe(`DROP DATABASE IF EXISTS "${copyName}"`);
@@ -156,22 +164,26 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
     'returns mandatory genuine password proof without staged configuration, prepared=%s',
     async (prepared) => {
       const userId = await seed();
-      if (prepared)
+      if (prepared) {
         await environment.ownerDatabase.transaction((transaction) =>
           prepareProjectionUnderUsersTableLock(transaction, { projectionId: randomUUID() }),
         );
+      }
       const [before] = await environment.owner<{ instant: Date }[]>`SELECT clock_timestamp() AS instant`;
       const response = await post();
       expect(response.status).toBe(200);
       const reply = preEnforcementPasswordReplySchema.parse(response.body);
-      if (reply.outcome !== 'authenticated' || !reply.credentialProof) throw new Error('Proof missing');
+      if (reply.outcome !== 'authenticated' || !reply.credentialProof) {
+        throw new Error('Proof missing');
+      }
       const [after] = await environment.owner<{ instant: Date }[]>`SELECT clock_timestamp() AS instant`;
       expect(reply.credentialProof).toMatchObject({ userId, version: 1, generation: 0, linkGuarded: true });
       const authenticatedAt = Date.parse(reply.credentialProof.authenticatedAt ?? '');
       expect(authenticatedAt).toBeGreaterThanOrEqual(new Date(before.instant).getTime() - 1);
       expect(authenticatedAt).toBeLessThanOrEqual(new Date(after.instant).getTime() + 1);
-      for (const relation of [authSession, authSubjectCutoffs, authSecurityMutationEvents, mobileRefreshTokens])
+      for (const relation of [authSession, authSubjectCutoffs, authSecurityMutationEvents, mobileRefreshTokens]) {
         expect(await environment.ownerDatabase.select().from(relation)).toHaveLength(0);
+      }
       expect(await environment.ownerDatabase.select().from(verificationTokens)).toHaveLength(1);
     },
   );
@@ -189,7 +201,9 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
     const userId = await seed(stored, actual);
     const reply = (await post(command(typed, submitted))).body;
     expect(reply.outcome).toBe(accepted ? 'authenticated' : 'invalid_credentials');
-    if (reply.outcome === 'authenticated') expect(reply.user.id).toBe(userId);
+    if (reply.outcome === 'authenticated') {
+      expect(reply.user.id).toBe(userId);
+    }
   });
   it('uses exact-first and bounded duplicate-password ownership, including OAuth-only siblings', async () => {
     const exact = await seed('Mixed@example.test', 'one');
@@ -215,16 +229,20 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
       const userId = await seed();
       comparison.after = async () => {
         comparison.after = undefined;
-        if (change === 'hash')
+        if (change === 'hash') {
           await environment.ownerDatabase
             .update(userCredentials)
             .set({ passwordHash: await hash('replacement password', 4) })
             .where(eq(userCredentials.userId, userId));
-        if (change === 'generation')
+        }
+        if (change === 'generation') {
           await environment.ownerDatabase
             .insert(authSubjectCutoffs)
             .values({ userId, generation: 1, revokedThrough: new Date(), lastOperationId: randomUUID() });
-        if (change === 'cohort') await seed('owner@example.test', null);
+        }
+        if (change === 'cohort') {
+          await seed('owner@example.test', null);
+        }
         if (change === 'enforcement') {
           await environment.ownerDatabase.transaction((transaction) =>
             prepareProjectionUnderUsersTableLock(transaction, { projectionId: randomUUID() }),
@@ -234,7 +252,9 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
       };
       const response = await post();
       expect(response.status).toBe(change === 'enforcement' ? 503 : 200);
-      if (change !== 'enforcement') expect(response.body.outcome).toBe('invalid_credentials');
+      if (change !== 'enforcement') {
+        expect(response.body.outcome).toBe('invalid_credentials');
+      }
     },
   );
   it('rereads after an observed user-lock wait and refuses the fixture cutoff committed during that wait', async () => {
@@ -274,7 +294,9 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
           { waiting: boolean }[]
         >`SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=${copyName} AND wait_event_type='Lock' AND query ILIKE '%for key share%') AS waiting`;
         observed = state.waiting;
-        if (!observed) await new Promise((resolve) => setTimeout(resolve, 5));
+        if (!observed) {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
       }
       expect(observed).toBe(true);
     } finally {
@@ -299,7 +321,9 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
       credentials.transaction(async (transaction) => {
         await transaction.execute(sql`SELECT 1`);
         active += 1;
-        if (active === 2) poolHeld();
+        if (active === 2) {
+          poolHeld();
+        }
         await released;
       }),
     );
@@ -317,7 +341,9 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
       await Promise.all(holders);
     }
     const deadline = Date.now() + 2000;
-    while (gate.isFull() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
+    while (gate.isFull() && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
     expect(gate.isFull()).toBe(false);
     expect(await environment.ownerDatabase.select().from(verificationTokens)).toHaveLength(0);
   });
@@ -359,11 +385,21 @@ describe('backend-first pre-enforcement password proofs through restricted LOGIN
     async (invalid) => {
       await seed();
       const request: Record<string, unknown> = command();
-      if (invalid === 'missing-proof') delete request.credentialProofVersion;
-      if (invalid === 'wrong-proof') request.credentialProofVersion = 2;
-      if (invalid === 'session') request.webSession = {};
-      if (invalid === 'old') request.issuedAt = 0;
-      if (invalid === 'wrong-operation') request.operation = 'register';
+      if (invalid === 'missing-proof') {
+        delete request.credentialProofVersion;
+      }
+      if (invalid === 'wrong-proof') {
+        request.credentialProofVersion = 2;
+      }
+      if (invalid === 'session') {
+        request.webSession = {};
+      }
+      if (invalid === 'old') {
+        request.issuedAt = 0;
+      }
+      if (invalid === 'wrong-operation') {
+        request.operation = 'register';
+      }
       expect((await post(request)).status).toBe(400);
       expect(await environment.ownerDatabase.select().from(verificationTokens)).toHaveLength(0);
     },

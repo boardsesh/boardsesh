@@ -217,11 +217,15 @@ export function hasNameQuery(searchParams: Pick<ClimbSearchParams, 'name'>): boo
  * not blank the page.
  */
 export function normalizeHoldIntegrity(raw: string | null | undefined): ClimbSearchParams['holdIntegrity'] {
-  if (!raw) return undefined;
+  if (!raw) {
+    return undefined;
+  }
   const value = raw.toLowerCase();
   // 'any' survives rather than collapsing to undefined: on a spray wall an
   // omitted value hides retired climbs and an explicit 'any' shows them (#6024).
-  if (value === 'intact' || value === 'broken' || value === 'any') return value;
+  if (value === 'intact' || value === 'broken' || value === 'any') {
+    return value;
+  }
   return undefined;
 }
 
@@ -233,12 +237,16 @@ export function normalizeHoldIntegrity(raw: string | null | undefined): ClimbSea
  * `normalizeHoldIntegrity` gives.
  */
 export function normalizeGradeSource(raw: string | null | undefined): ClimbSearchParams['gradeSource'] {
-  if (!raw) return undefined;
+  if (!raw) {
+    return undefined;
+  }
   return raw.toLowerCase() === 'boardsesh' ? 'boardsesh' : undefined;
 }
 
 export function normalizeSearchSortBy(sortBy: string | null | undefined): NonNullable<ClimbSearchParams['sortBy']> {
-  if (!sortBy) return 'ascents';
+  if (!sortBy) {
+    return 'ascents';
+  }
   return SEARCH_SORT_ALIASES[sortBy] ?? 'creation';
 }
 

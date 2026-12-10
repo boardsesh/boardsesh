@@ -166,7 +166,9 @@ async function pageThrough(input: Omit<PlaylistClimbsInput, 'playlistId'>, pageS
     const result = await fetchPage({ ...input, page, pageSize }, ctx);
     totalCount = result.totalCount;
     collected.push(...result.climbs.map((climb) => climb.uuid));
-    if (!result.hasMore) break;
+    if (!result.hasMore) {
+      break;
+    }
   }
   return { collected, totalCount };
 }

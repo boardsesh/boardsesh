@@ -641,7 +641,9 @@ describe('complete comment ancestry', () => {
           viewerId,
         );
         expect(tombstone).toBe(live);
-        if (live) allowed.push(viewerId ?? 'anonymous');
+        if (live) {
+          allowed.push(viewerId ?? 'anonymous');
+        }
       }
       return allowed;
     };

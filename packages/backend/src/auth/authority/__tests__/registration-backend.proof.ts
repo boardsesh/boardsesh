@@ -83,13 +83,17 @@ describe('backend-first registration commands without future web adapters', () =
             ? handleCurrentStoreRegistration(request, response, undefined, guards)
             : handleCurrentStoreWebAuth(request, response);
       void pending.catch(() => {
-        if (!response.headersSent) response.writeHead(500);
+        if (!response.headersSent) {
+          response.writeHead(500);
+        }
         response.end();
       });
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned backend binding failed');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned backend binding failed');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(async () => {
@@ -109,8 +113,9 @@ describe('backend-first registration commands without future web adapters', () =
       NEXTAUTH_SECRET: 'owned-backend-registration-jwt-secret',
       DEBUG_SQL: 'false',
       AUTH_IDENTITY_MIRROR: 'off',
-    }))
+    })) {
       vi.stubEnv(name, content);
+    }
     __resetNativeAuthStateForTests();
     resetAllRateLimits();
     guards = createRegistrationCommandGuards({ redis: () => null });
@@ -121,7 +126,9 @@ describe('backend-first registration commands without future web adapters', () =
   });
   afterAll(async () => {
     server?.closeAllConnections();
-    if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (server) {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
     await environment?.close();
     if (admin) {
       await admin.unsafe(`DROP DATABASE IF EXISTS "${copyName}"`);
@@ -150,21 +157,24 @@ describe('backend-first registration commands without future web adapters', () =
   it.each([false, true])(
     'registers, supersedes and consumes UID proofs before enforcement, prepared=%s',
     async (prepared) => {
-      if (prepared)
+      if (prepared) {
         await environment.ownerDatabase.transaction((transaction) =>
           prepareProjectionUnderUsersTableLock(transaction, { projectionId: randomUUID() }),
         );
+      }
       const email = 'backend@example.test';
       const created = registerReplySchema.parse(
         (await post(command('register', { email, password: 'owned registration password' }))).body,
       );
-      if (created.outcome !== 'created' || !created.requiresVerification)
+      if (created.outcome !== 'created' || !created.requiresVerification) {
         throw new Error('No owned registration proof');
+      }
       const resent = await post(command('resend-verification', { email }), {
         path: REGISTRATION_COMMAND_PATHS['resend-verification'],
       });
-      if (resent.body.outcome !== 'accepted' || !('mailPlan' in resent.body) || !resent.body.mailPlan)
+      if (resent.body.outcome !== 'accepted' || !('mailPlan' in resent.body) || !resent.body.mailPlan) {
         throw new Error('No resend proof');
+      }
       const token = resent.body.mailPlan.token;
       const consumed = await post(command('verify-email', { token }), {
         path: REGISTRATION_COMMAND_PATHS['verify-email'],
@@ -179,10 +189,11 @@ describe('backend-first registration commands without future web adapters', () =
     },
   );
   it.each([false, true])('serializes private web and installed native creation, prepared=%s', async (prepared) => {
-    if (prepared)
+    if (prepared) {
       await environment.ownerDatabase.transaction((transaction) =>
         prepareProjectionUnderUsersTableLock(transaction, { projectionId: randomUUID() }),
       );
+    }
     const email = 'backend-race@example.test';
     const responses = await Promise.all([
       post(command('register', { email, password: 'owned registration password' })),
@@ -224,11 +235,14 @@ describe('backend-first registration commands without future web adapters', () =
   });
   it('does not let180 unvouched misses deny an unrelated vouched UID proof', async () => {
     const created = registerReplySchema.parse((await post(command())).body);
-    if (created.outcome !== 'created' || !created.requiresVerification) throw new Error('Owned proof missing');
+    if (created.outcome !== 'created' || !created.requiresVerification) {
+      throw new Error('Owned proof missing');
+    }
     const path = REGISTRATION_COMMAND_PATHS['verify-email'];
     const missing = `ev1_${'A'.repeat(43)}`;
-    for (let index = 0; index < 180; index++)
+    for (let index = 0; index < 180; index++) {
       expect((await post(command('verify-email', { token: missing }), { path })).status).toBe(200);
+    }
     expect((await post(command('verify-email', { token: missing }), { path })).status).toBe(429);
     const valid = { ...command('verify-email', { token: created.mailPlan.token }), clientAddress: '8.8.8.8' };
     const response = await post(valid, { path });
@@ -237,7 +251,9 @@ describe('backend-first registration commands without future web adapters', () =
   });
   it('keeps more than180 other vouched client windows separate from a valid proof', async () => {
     const created = registerReplySchema.parse((await post(command())).body);
-    if (created.outcome !== 'created' || !created.requiresVerification) throw new Error('Owned proof missing');
+    if (created.outcome !== 'created' || !created.requiresVerification) {
+      throw new Error('Owned proof missing');
+    }
     const path = REGISTRATION_COMMAND_PATHS['verify-email'];
     for (let index = 1; index <= 181; index++) {
       const response = await post(
@@ -268,7 +284,9 @@ describe('backend-first registration commands without future web adapters', () =
 
   it('retains the active work slot after HTTP loss until its real transaction settles', async () => {
     const created = registerReplySchema.parse((await post(command())).body);
-    if (created.outcome !== 'created' || !created.requiresVerification) throw new Error('Owned receipt missing');
+    if (created.outcome !== 'created' || !created.requiresVerification) {
+      throw new Error('Owned receipt missing');
+    }
     guards = createRegistrationCommandGuards({ redis: () => null, concurrency: 1, maxWaiting: 0 });
     let release = () => {};
     let reached = () => {};
@@ -322,8 +340,9 @@ describe('backend-first registration commands without future web adapters', () =
       release();
       await holder;
     }
-    for (let attempt = 0; attempt < 150 && guards.work('verify-email', 'client').isFull(); attempt++)
+    for (let attempt = 0; attempt < 150 && guards.work('verify-email', 'client').isFull(); attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 10));
+    }
     expect(guards.work('verify-email', 'client').isFull()).toBe(false);
     const [user] = await environment.ownerDatabase.select().from(users).where(eq(users.id, created.userId));
     expect(user.emailVerified).not.toBeNull();

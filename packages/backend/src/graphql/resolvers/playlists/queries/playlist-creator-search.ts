@@ -44,7 +44,9 @@ export async function findPlaylistCreators({
     // viewer may see is visible. Repeating it tripled the buffers read.
     playlistCreatorVisibilityCondition(viewerId ?? null),
   ];
-  if (boardType) conditions.push(eq(dbSchema.playlists.boardType, boardType));
+  if (boardType) {
+    conditions.push(eq(dbSchema.playlists.boardType, boardType));
+  }
   if (searchQuery) {
     const pattern = '%' + escapeLikePattern(searchQuery) + '%';
     conditions.push(

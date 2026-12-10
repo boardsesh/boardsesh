@@ -59,7 +59,9 @@ function makeChain() {
     where() {
       // Legacy deployment has no selected-authority manifest. Keep its gate
       // read separate from the queued identity/admission query responses.
-      if (selectedTable === authEmailProjection) return Promise.resolve([]);
+      if (selectedTable === authEmailProjection) {
+        return Promise.resolve([]);
+      }
       return chain;
     },
     orderBy() {
@@ -184,10 +186,14 @@ function makeResponse(): MockRes {
     writeHead(status, headers) {
       this.statusCode = status;
       this.headersSent = true;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name, value) {
       this.headers[name] = value;

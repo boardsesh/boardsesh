@@ -113,15 +113,23 @@ type DownloadOptions = {
 async function download(licenceId: string, options: DownloadOptions = {}): Promise<TestResponse> {
   const res = new TestResponse();
   const query = new URLSearchParams();
-  if (options.kind) query.set('kind', options.kind);
-  if (options.grant) query.set('token', options.grant);
+  if (options.kind) {
+    query.set('kind', options.kind);
+  }
+  if (options.grant) {
+    query.set('token', options.grant);
+  }
   const url = new URL(
     `/api/cnc/packs/${encodeURIComponent(licenceId)}/download${query.size > 0 ? `?${query.toString()}` : ''}`,
     'http://backend.test',
   );
   const headers: Record<string, string> = { host: 'backend.test' };
-  if (options.bearer) headers.authorization = `Bearer ${options.bearer}`;
-  if (options.origin) headers.origin = options.origin;
+  if (options.bearer) {
+    headers.authorization = `Bearer ${options.bearer}`;
+  }
+  if (options.origin) {
+    headers.origin = options.origin;
+  }
   const req = makeRequest(headers, options.method ?? 'GET');
 
   // `close`, and hand-rolled rather than `events.once`: a stream that fails
@@ -219,7 +227,9 @@ async function previewImage(
     'http://backend.test',
   );
   const headers: Record<string, string> = { host: 'backend.test' };
-  if (options.bearer) headers.authorization = `Bearer ${options.bearer}`;
+  if (options.bearer) {
+    headers.authorization = `Bearer ${options.bearer}`;
+  }
   const req = makeRequest(headers, 'GET');
   const settled = new Promise<void>((resolve) => {
     res.once('close', () => resolve());

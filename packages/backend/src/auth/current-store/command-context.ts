@@ -42,7 +42,9 @@ export function isWebPasswordCommandFresh(issuedAt: number): boolean {
   );
 }
 export function assertFresh(issuedAt: number) {
-  if (!isWebPasswordCommandFresh(issuedAt)) throw new WebPasswordCommandError('expired_request');
+  if (!isWebPasswordCommandFresh(issuedAt)) {
+    throw new WebPasswordCommandError('expired_request');
+  }
 }
 export async function transactionSettings(transaction: CurrentStoreTransaction) {
   await transaction.execute(sql`SET LOCAL statement_timeout = '5000ms'`);
@@ -158,7 +160,9 @@ export async function deleteExpiredCommandClaims(
       )
       .limit(batchSize)
       .for('update', { skipLocked: true });
-    if (expired.length === 0) return 0;
+    if (expired.length === 0) {
+      return 0;
+    }
     await transaction.delete(verificationTokens).where(
       inArray(
         verificationTokens.identifier,

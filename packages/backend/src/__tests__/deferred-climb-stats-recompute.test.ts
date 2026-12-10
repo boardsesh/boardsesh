@@ -167,7 +167,9 @@ describe('DeferredClimbStatsRecompute', () => {
     let batch = 0;
     const failingSecond = (async (callback) => {
       batch += 1;
-      if (batch === 2) throw new Error('connection dropped');
+      if (batch === 2) {
+        throw new Error('connection dropped');
+      }
       return callback(transaction);
     }) as SyncBatchRunner;
     await expect(deferred.flush(failingSecond, 2)).rejects.toThrow('connection dropped');
@@ -402,7 +404,9 @@ describe('a recompute batch racing a sync page', () => {
       database.transaction((transaction) => {
         const intercepted = new Proxy(transaction, {
           get(target, property, receiver) {
-            if (property !== 'execute') return Reflect.get(target, property, receiver);
+            if (property !== 'execute') {
+              return Reflect.get(target, property, receiver);
+            }
             return async (query: SQL) => {
               if (!page && statementText(query).includes('DELETE FROM climb_stats_recompute_pending')) {
                 // The recompute has read the ticks; a page now changes a tick
@@ -458,10 +462,14 @@ describe('the drain racing a page that re-marks old keys', () => {
       database.transaction((transaction) => {
         const intercepted = new Proxy(transaction, {
           get(target, property, receiver) {
-            if (property !== 'execute') return Reflect.get(target, property, receiver);
+            if (property !== 'execute') {
+              return Reflect.get(target, property, receiver);
+            }
             return async (query: SQL) => {
               const text = statementText(query);
-              if (text.includes('FOR UPDATE')) lockStatement = text;
+              if (text.includes('FOR UPDATE')) {
+                lockStatement = text;
+              }
               if (!page && text.includes('DELETE FROM climb_stats_recompute_pending')) {
                 // A page writes ticks on both keys and re-marks them, in key order.
                 page = database.transaction((pageTransaction) =>

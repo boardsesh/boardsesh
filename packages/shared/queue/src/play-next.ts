@@ -87,7 +87,9 @@ function findTargetIndex(queue: ClimbQueue, historyEnd: number, target: PlayNext
 
   const matchesClimb = (queueItem: ClimbQueueItem) => queueItem.climb.uuid === target.climbUuid;
   const afterCurrentIndex = queue.findIndex((queueItem, index) => index > historyEnd && matchesClimb(queueItem));
-  if (afterCurrentIndex !== -1) return afterCurrentIndex;
+  if (afterCurrentIndex !== -1) {
+    return afterCurrentIndex;
+  }
 
   return queue.findIndex(matchesClimb);
 }
@@ -205,7 +207,9 @@ export function planPlayNext(
  * themselves. The same object when it carries no flag.
  */
 export function withoutListWalkFlag(item: ClimbQueueItem): ClimbQueueItem {
-  if (item.suggested !== true) return item;
+  if (item.suggested !== true) {
+    return item;
+  }
   const { suggested: _listWalkFlag, ...queued } = item;
   return queued;
 }

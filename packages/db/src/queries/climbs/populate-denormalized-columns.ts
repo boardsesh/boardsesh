@@ -40,7 +40,9 @@ export async function populateDenormalizedColumns(
   boardType: string,
   climbUuids: string[],
 ): Promise<void> {
-  if (climbUuids.length === 0) return;
+  if (climbUuids.length === 0) {
+    return;
+  }
 
   // Woods writes both denormalised columns authoritatively at import time: its
   // `required_set_ids` is always the empty set (one synthetic hold set, so
@@ -48,7 +50,9 @@ export async function populateDenormalizedColumns(
   // climb was set on. Neither can be re-derived here — Woods has no
   // `board_placements` and no `board_product_sizes` rows — so running the Aurora
   // path would null out what the importer put there.
-  if (boardType === 'woods') return;
+  if (boardType === 'woods') {
+    return;
+  }
 
   if (boardType === 'moonboard') {
     await populateMoonBoardRequiredSetIds(db, climbUuids);

@@ -92,7 +92,9 @@ describe('summarizePlanFill', () => {
     const peaks = plan.filter((slot) => slot.section === 'peak');
     // One peak slot borrowed a grade up, the other found nothing at all.
     const filled = plan.flatMap((slot) => {
-      if (slot === peaks[0]) return [{ ...slot, grade: slot.grade + 1 }];
+      if (slot === peaks[0]) {
+        return [{ ...slot, grade: slot.grade + 1 }];
+      }
       return slot === peaks[1] ? [] : [slot];
     });
 

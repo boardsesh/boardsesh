@@ -87,7 +87,9 @@ export function redirectTarget(redirectUri: string | null): {
   redirectHost: string | null;
   redirectScheme: string | null;
 } {
-  if (!redirectUri || !URL.canParse(redirectUri)) return { redirectHost: null, redirectScheme: null };
+  if (!redirectUri || !URL.canParse(redirectUri)) {
+    return { redirectHost: null, redirectScheme: null };
+  }
   const url = new URL(redirectUri);
   if (url.protocol === 'https:' || url.protocol === 'http:') {
     return { redirectHost: url.host || null, redirectScheme: null };
@@ -105,9 +107,13 @@ function promptTokens(prompt: string): string[] {
 type BridgedSession = { session: { id: string; userId: string }; user: { id: string } };
 
 function bridgedSession(candidate: unknown): BridgedSession | null {
-  if (typeof candidate !== 'object' || candidate === null) return null;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return null;
+  }
   const { session, user } = candidate as { session?: { id?: unknown; userId?: unknown }; user?: { id?: unknown } };
-  if (typeof session?.id !== 'string' || typeof user?.id !== 'string' || session.userId !== user.id) return null;
+  if (typeof session?.id !== 'string' || typeof user?.id !== 'string' || session.userId !== user.id) {
+    return null;
+  }
   return candidate as BridgedSession;
 }
 
@@ -153,13 +159,19 @@ async function checkConsentInteraction(
   climber: BridgedSession,
   { spend }: { spend: boolean },
 ): Promise<InteractionCheck> {
-  if (typeof oauthQuery !== 'string') return { status: 'invalid' };
+  if (typeof oauthQuery !== 'string') {
+    return { status: 'invalid' };
+  }
   const query = new URLSearchParams(oauthQuery);
   const signatures = query.getAll('sig');
   const clientId = query.get('client_id');
-  if (signatures.length !== 1 || !signatures[0] || !clientId) return { status: 'invalid' };
+  if (signatures.length !== 1 || !signatures[0] || !clientId) {
+    return { status: 'invalid' };
+  }
   const userId = climber.user.id;
-  if (spend && !(await lockClimber(transaction, userId))) return { status: 'invalid' };
+  if (spend && !(await lockClimber(transaction, userId))) {
+    return { status: 'invalid' };
+  }
 
   const digest = consentInteractionDigest(signatures[0]);
   const lookup = transaction.select().from(oauthConsentInteractions).where(eq(oauthConsentInteractions.digest, digest));
@@ -186,7 +198,9 @@ async function checkConsentInteraction(
       )[0];
   // A first-time consent has no row yet: the fence creates it with the code.
   const generation = connection?.generation ?? 0;
-  if (generation !== interaction.connectionGeneration) return { status: 'invalid' };
+  if (generation !== interaction.connectionGeneration) {
+    return { status: 'invalid' };
+  }
 
   if (spend) {
     await transaction
@@ -219,7 +233,9 @@ export function partnerSessionBridge(configuration: PartnerAuthorityConfiguratio
           matcher: (context) => SESSION_PATHS.has(context.path ?? ''),
           handler: createAuthMiddleware(async (context) => {
             // Consent re-enters authorize with the session this request already bridged.
-            if (context.context.session) return;
+            if (context.context.session) {
+              return;
+            }
             let outcome: Awaited<ReturnType<typeof resolveFirstPartySession>>;
             try {
               outcome = await resolveFirstPartySession(
@@ -230,7 +246,9 @@ export function partnerSessionBridge(configuration: PartnerAuthorityConfiguratio
                 firstPartyCookieSecret(),
               );
             } catch (error) {
-              if (!(error instanceof FirstPartySessionUnavailableError)) throw error;
+              if (!(error instanceof FirstPartySessionUnavailableError)) {
+                throw error;
+              }
               throw new APIError(
                 'SERVICE_UNAVAILABLE',
                 {
@@ -240,7 +258,9 @@ export function partnerSessionBridge(configuration: PartnerAuthorityConfiguratio
                 NO_STORE,
               );
             }
-            if (outcome.status !== 'signed-in') return;
+            if (outcome.status !== 'signed-in') {
+              return;
+            }
             context.context.session = {
               session: outcome.session,
               user: outcome.user,
@@ -308,14 +328,20 @@ export function partnerConsentGuard(
         { method: 'POST', body: z.object({ oauth_query: z.string() }) },
         async (context) => {
           const climber = bridgedSession(context.context.session);
-          if (!climber) throw refusalError(LOGIN_REQUIRED);
+          if (!climber) {
+            throw refusalError(LOGIN_REQUIRED);
+          }
           const { transaction } = currentPartnerTransaction();
           const linkClientId = signedClientId(context.body.oauth_query);
-          if (linkClientId && (await appSuspended(transaction, linkClientId))) throw refusalError(APP_SUSPENDED);
+          if (linkClientId && (await appSuspended(transaction, linkClientId))) {
+            throw refusalError(APP_SUSPENDED);
+          }
           const interaction = await checkConsentInteraction(transaction, context.body.oauth_query, climber, {
             spend: false,
           });
-          if (interaction.status !== 'open') throw refusalError(LINK_SPENT);
+          if (interaction.status !== 'open') {
+            throw refusalError(LINK_SPENT);
+          }
           const clientId = interaction.query.get('client_id') ?? '';
           // The app's own published fields only: nothing about the account that registered it.
           const [client] = await transaction
@@ -332,7 +358,9 @@ export function partnerConsentGuard(
             .from(oauthClient)
             .leftJoin(oauthAppPolicy, eq(oauthAppPolicy.clientId, oauthClient.clientId))
             .where(eq(oauthClient.clientId, clientId));
-          if (!client || client.disabled) throw refusalError(APP_SUSPENDED);
+          if (!client || client.disabled) {
+            throw refusalError(APP_SUSPENDED);
+          }
           const details: PartnerConsentDetails = {
             client: {
               clientId: client.clientId,
@@ -370,14 +398,21 @@ export function partnerConsentGuard(
           handler: createAuthMiddleware(async (context) => {
             const source = context.method === 'POST' ? 'body' : 'query';
             const parameters: Record<string, unknown> | undefined = context[source];
-            if (!parameters || typeof parameters.prompt !== 'string') return;
+            if (!parameters || typeof parameters.prompt !== 'string') {
+              return;
+            }
             const prompts = promptTokens(parameters.prompt);
             // prompt=none with anything else is refused by the provider; keep it refused.
-            if (!prompts.includes('login') || prompts.includes('none')) return;
+            if (!prompts.includes('login') || prompts.includes('none')) {
+              return;
+            }
             const remaining = prompts.filter((token) => token !== 'login');
             // In place: a hook's returned context is merged, so it cannot remove a key.
-            if (remaining.length > 0) parameters.prompt = remaining.join(' ');
-            else delete parameters.prompt;
+            if (remaining.length > 0) {
+              parameters.prompt = remaining.join(' ');
+            } else {
+              delete parameters.prompt;
+            }
           }),
         },
         {
@@ -390,12 +425,17 @@ export function partnerConsentGuard(
                 : bridgedSession(context.context.session)
                   ? null
                   : LOGIN_REQUIRED;
-            if (refusal) return context.json(refusal.body, { status: refusal.status, headers: NO_STORE });
+            if (refusal) {
+              return context.json(refusal.body, { status: refusal.status, headers: NO_STORE });
+            }
             // The details endpoint checks its link itself and spends nothing.
-            if (context.path !== '/oauth2/consent') return;
+            if (context.path !== '/oauth2/consent') {
+              return;
+            }
             const climber = bridgedSession(context.context.session);
-            if (!climber)
+            if (!climber) {
               return context.json(LOGIN_REQUIRED.body, { status: LOGIN_REQUIRED.status, headers: NO_STORE });
+            }
             const { transaction, state } = currentPartnerTransaction();
             // A suspended app answers as such, and spends nothing: the link may
             // work again if the app is reinstated before it expires.
@@ -419,9 +459,13 @@ export function partnerConsentGuard(
           matcher: (context) => context.path === '/oauth2/authorize',
           handler: createAuthMiddleware(async (context) => {
             const climber = bridgedSession(context.context.session);
-            if (!climber) return;
+            if (!climber) {
+              return;
+            }
             const target = authorizeRedirectTarget(context);
-            if (!target?.startsWith(consentLinkPrefix)) return;
+            if (!target?.startsWith(consentLinkPrefix)) {
+              return;
+            }
             const signed = new URL(target).searchParams;
             const signature = signed.get('sig');
             const clientId = signed.get('client_id');

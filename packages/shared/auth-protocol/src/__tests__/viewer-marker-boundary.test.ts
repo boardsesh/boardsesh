@@ -81,6 +81,8 @@ describe('viewer marker import boundary', () => {
       `const marker = await import('${SUBPATH}');`,
       `const marker = require("${SUBPATH}");`,
     ];
-    for (const form of forms) expect([...form.matchAll(MODULE_SPECIFIER)]).toHaveLength(1);
+    for (const form of forms) {
+      expect([...form.matchAll(MODULE_SPECIFIER)]).toHaveLength(1);
+    }
   });
 });

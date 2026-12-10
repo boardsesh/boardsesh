@@ -660,7 +660,9 @@ async function createOrUpdateSourceGym(
         .where(and(eq(gyms.uuid, gymIdentifiers.uuid), isNull(gyms.deletedAt), isNull(gyms.mergedIntoGymId)))
         .limit(1),
     );
-    if (!existingGym?.slug) return null;
+    if (!existingGym?.slug) {
+      return null;
+    }
     // A live deterministic identity already owns its current URL, including
     // legacy cases where a merge tombstone also carries that same slug.
     // Do not propose its reserved old URL even for the INSERT half of the
@@ -929,8 +931,9 @@ export async function upsertPublicBoardLocations(
   records: PublicBoardLocationInput[],
   options: LocationWriteOptions = {},
 ): Promise<LocationSyncSummary> {
-  if (assertLocationBatchWriter(options.batchWriter) === 'backend-staging')
+  if (assertLocationBatchWriter(options.batchWriter) === 'backend-staging') {
     return writeLocationBatches(options.batchWriter!, records, options);
+  }
   const logger = options.logger ?? noopLocationSyncLogger;
   const assertActive = options.assertActive;
   await ensureSystemUser(db, assertActive);
@@ -1092,7 +1095,9 @@ export function planLocationWriteBatches(
   records: PublicBoardLocationInput[],
   gymsPerBatch = LOCATION_UPSERT_GYMS_PER_BATCH,
 ): PublicBoardLocationInput[][] {
-  if (!Number.isInteger(gymsPerBatch) || gymsPerBatch <= 0) throw new Error('Invalid gyms per batch');
+  if (!Number.isInteger(gymsPerBatch) || gymsPerBatch <= 0) {
+    throw new Error('Invalid gyms per batch');
+  }
   const byGym = new Map<string, PublicBoardLocationInput[]>();
   for (const record of records) {
     const group = byGym.get(record.gymSourceKey) ?? [];
@@ -1147,9 +1152,13 @@ export type LocationBatchWriter = {
 
 export function assertLocationBatchWriter(writer?: LocationBatchWriter): 'legacy' | 'backend-staging' {
   // A dispatcher-bound delegate stays selected even if the process mode changes.
-  if (writer) return 'backend-staging';
+  if (writer) {
+    return 'backend-staging';
+  }
   const mode = currentStoreLocationSyncMode(process.env);
-  if (mode === 'backend-staging' && !writer) throw new Error('Staged location sync requires a backend batch writer');
+  if (mode === 'backend-staging' && !writer) {
+    throw new Error('Staged location sync requires a backend batch writer');
+  }
   return mode;
 }
 

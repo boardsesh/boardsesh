@@ -42,7 +42,9 @@ describe('capability-gated queue attribution documents', () => {
       InlineFragment(fragment) {
         visit(fragment, {
           Field(field) {
-            if (field.name.value === 'currentChangedBy') paths.push(fragment.typeCondition?.name.value ?? '');
+            if (field.name.value === 'currentChangedBy') {
+              paths.push(fragment.typeCondition?.name.value ?? '');
+            }
           },
         });
       },

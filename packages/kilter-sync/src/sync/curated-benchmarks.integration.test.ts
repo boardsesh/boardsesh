@@ -23,7 +23,9 @@ import { applyCuratedBenchmarks } from './curated-benchmarks';
 
 function localDatabaseUrl(): string | null {
   const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) return null;
+  if (!databaseUrl) {
+    return null;
+  }
   try {
     const hostname = new URL(databaseUrl).hostname.toLowerCase();
     return ['localhost', '127.0.0.1', 'postgres'].includes(hostname) ? databaseUrl : null;
@@ -48,7 +50,9 @@ async function inRolledBackTransaction(body: (tx: Tx) => Promise<void>): Promise
       throw rollback;
     });
   } catch (error) {
-    if (error !== rollback) throw error;
+    if (error !== rollback) {
+      throw error;
+    }
   } finally {
     await client.end();
   }
@@ -126,8 +130,9 @@ describeIntegration('applyCuratedBenchmarks', () => {
     await inRolledBackTransaction(async (tx) => {
       const ownerId = uuid('OWNER');
       await tx.insert(users).values({ id: ownerId, email: `${ownerId}@example.com` });
-      for (const name of ['OFFICIAL', 'FALLBACK', 'LEGACYKEPT', 'LEGACYGONE', 'NANROW', 'CASING'])
+      for (const name of ['OFFICIAL', 'FALLBACK', 'LEGACYKEPT', 'LEGACYGONE', 'NANROW', 'CASING']) {
         await seedClimb(tx, name);
+      }
       await seedClimb(tx, 'USEROWNED', { userId: ownerId });
 
       await seedStat(tx, 'OFFICIAL', 40, 18); // official grade replaces it
@@ -178,7 +183,9 @@ describeIntegration('applyCuratedBenchmarks', () => {
       const afterSecond = await storedRows(tx);
       expect(second.marked).toBe(0);
       expect(second.cleared).toBe(0);
-      for (const [key, row] of afterSecond) expect(row.ctid, key).toBe(after.get(key)?.ctid);
+      for (const [key, row] of afterSecond) {
+        expect(row.ctid, key).toBe(after.get(key)?.ctid);
+      }
     });
   });
 

@@ -106,7 +106,9 @@ function hasCornerPoints(candidate: unknown): candidate is TnutCorners {
 /** Reject crossed, mirrored, concave and near-degenerate two-dimensional frames. */
 export function isValidTnutCorners(candidate: unknown): candidate is TnutCorners {
   'worklet';
-  if (!hasCornerPoints(candidate)) return false;
+  if (!hasCornerPoints(candidate)) {
+    return false;
+  }
   const quad = cornerQuad(candidate);
   // A tiny turn is numerically unstable even when the quad's total area is large.
   // Positive turns enforce convexity and TL/TR/BR/BL winding in wall-frame coordinates.
@@ -119,9 +121,15 @@ export function isValidTnutCorners(candidate: unknown): candidate is TnutCorners
 
 function hasValidCalibration(corners: TnutCorners, rows: number, columns: number): boolean {
   'worklet';
-  if (rows === 1 && columns === 1) return true;
-  if (rows === 1) return corners.topLeft.x !== corners.topRight.x || corners.topLeft.y !== corners.topRight.y;
-  if (columns === 1) return corners.topLeft.x !== corners.bottomLeft.x || corners.topLeft.y !== corners.bottomLeft.y;
+  if (rows === 1 && columns === 1) {
+    return true;
+  }
+  if (rows === 1) {
+    return corners.topLeft.x !== corners.topRight.x || corners.topLeft.y !== corners.topRight.y;
+  }
+  if (columns === 1) {
+    return corners.topLeft.x !== corners.bottomLeft.x || corners.topLeft.y !== corners.bottomLeft.y;
+  }
   return isValidTnutCorners(corners);
 }
 
@@ -261,8 +269,9 @@ export function tnutGridPath(
     height <= 0 ||
     !Number.isFinite(radius) ||
     radius <= 0
-  )
+  ) {
     return '';
+  }
   const projection = gridToWallFrame(options);
   const circle = `a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 ${-radius * 2} 0z`;
   let path = '';
@@ -314,9 +323,13 @@ export function readTnutLayout(candidate: unknown): TnutLayout | null {
     return null;
   }
   const ledPositions = candidate.ledPositions === undefined ? undefined : readLedPositions(candidate.ledPositions);
-  if (ledPositions === null) return null;
+  if (ledPositions === null) {
+    return null;
+  }
   const wiring = candidate.wiring === undefined ? undefined : readTnutWiring(candidate.wiring, ledPositions ?? []);
-  if (wiring === null) return null;
+  if (wiring === null) {
+    return null;
+  }
   const ledStripes =
     candidate.ledStripes === undefined || candidate.ledStripes === null
       ? undefined
@@ -326,26 +339,35 @@ export function readTnutLayout(candidate: unknown): TnutLayout | null {
     (candidate.ledPlacement === 'stripe' && !ledStripes) ||
     (candidate.ledPlacement !== 'stripe' && ledStripes !== undefined) ||
     (ledStripes && !isValidStripeWiring(ledStripes, wiring))
-  )
+  ) {
     return null;
+  }
   const holdLeds =
     candidate.holdLeds === undefined ? undefined : readHoldLedLinks(candidate.holdLeds, ledPositions ?? []);
-  if (holdLeds === null) return null;
+  if (holdLeds === null) {
+    return null;
+  }
   const holdAboveLeds =
     candidate.holdAboveLeds === undefined ? undefined : readHoldLedLinks(candidate.holdAboveLeds, ledPositions ?? []);
-  if (holdAboveLeds === null) return null;
+  if (holdAboveLeds === null) {
+    return null;
+  }
   const tnutLeds =
     candidate.tnutLeds === undefined
       ? undefined
       : readTnutLedLinks(candidate.tnutLeds, candidate.holes as TnutPoint[], ledPositions ?? []);
-  if (tnutLeds === null) return null;
+  if (tnutLeds === null) {
+    return null;
+  }
   // `null` comes from an app that knows about pairs and wants the default ones (see
   // keepLedPairsFromOlderApp); it reads like no list.
   const ledGroups =
     candidate.ledGroups === undefined || candidate.ledGroups === null
       ? undefined
       : readLedPairs(candidate.ledGroups, ledPositions ?? []);
-  if (ledGroups === null) return null;
+  if (ledGroups === null) {
+    return null;
+  }
   return {
     version: 1,
     pattern: candidate.pattern,
@@ -376,7 +398,9 @@ export function readTnutLayout(candidate: unknown): TnutLayout | null {
 
 /** Update count labels without changing calibrated or edited positions. Idempotent. */
 export function migrateTnutLayoutColumns(layout: TnutLayout): TnutLayout {
-  if (layout.columnConvention === 'all') return layout;
+  if (layout.columnConvention === 'all') {
+    return layout;
+  }
   return {
     ...layout,
     columnConvention: 'all',

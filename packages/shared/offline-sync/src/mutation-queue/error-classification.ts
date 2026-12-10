@@ -11,16 +11,22 @@ type GraphqlErrorEntry = {
  * never claim the same field.
  */
 function graphqlErrorsCarryCode(errors: unknown, code: string): boolean {
-  if (!Array.isArray(errors)) return false;
+  if (!Array.isArray(errors)) {
+    return false;
+  }
   for (const entry of errors as GraphqlErrorEntry[]) {
     const entryCode = entry?.extensions?.code;
-    if (typeof entryCode === 'string' && entryCode === code) return true;
+    if (typeof entryCode === 'string' && entryCode === code) {
+      return true;
+    }
   }
   return false;
 }
 
 function statusFromGraphqlErrors(errors: unknown): number | null {
-  if (!Array.isArray(errors)) return null;
+  if (!Array.isArray(errors)) {
+    return null;
+  }
   for (const entry of errors as GraphqlErrorEntry[]) {
     const extensions = entry?.extensions;
     if (extensions && typeof extensions.code === 'number') {
@@ -81,7 +87,9 @@ export function getErrorStatus(error: unknown): number | null {
  * make `hasGraphqlErrorCode(error, '500')` accidentally meaningful.
  */
 export function hasGraphqlErrorCode(error: unknown, code: string, depth = 0): boolean {
-  if (error === null || typeof error !== 'object') return false;
+  if (error === null || typeof error !== 'object') {
+    return false;
+  }
 
   const errorRecord = error as Record<string, unknown>;
 
@@ -90,20 +98,28 @@ export function hasGraphqlErrorCode(error: unknown, code: string, depth = 0): bo
   // silently reopen the instant dead-letter this predicate exists to prevent.
   if (depth < MAX_CAUSE_DEPTH) {
     const cause = errorRecord.cause;
-    if (cause !== undefined && cause !== error && hasGraphqlErrorCode(cause, code, depth + 1)) return true;
+    if (cause !== undefined && cause !== error && hasGraphqlErrorCode(cause, code, depth + 1)) {
+      return true;
+    }
   }
 
-  if (graphqlErrorsCarryCode(errorRecord.errors, code)) return true;
+  if (graphqlErrorsCarryCode(errorRecord.errors, code)) {
+    return true;
+  }
 
   const response = errorRecord.response;
   if (response !== null && typeof response === 'object') {
-    if (graphqlErrorsCarryCode((response as Record<string, unknown>).errors, code)) return true;
+    if (graphqlErrorsCarryCode((response as Record<string, unknown>).errors, code)) {
+      return true;
+    }
   }
 
   const extensions = errorRecord.extensions;
   if (extensions !== null && typeof extensions === 'object') {
     const extensionCode = (extensions as { code?: unknown }).code;
-    if (typeof extensionCode === 'string' && extensionCode === code) return true;
+    if (typeof extensionCode === 'string' && extensionCode === code) {
+      return true;
+    }
   }
 
   return false;
@@ -124,9 +140,13 @@ function unknownInputFieldClause(fieldName: string): string {
 }
 
 function graphqlErrorsRejectUnknownInputField(errors: unknown, unknownFieldClause: string): boolean {
-  if (!Array.isArray(errors)) return false;
+  if (!Array.isArray(errors)) {
+    return false;
+  }
   for (const entry of errors as Array<{ message?: unknown }>) {
-    if (typeof entry?.message === 'string' && entry.message.includes(unknownFieldClause)) return true;
+    if (typeof entry?.message === 'string' && entry.message.includes(unknownFieldClause)) {
+      return true;
+    }
   }
   return false;
 }
@@ -156,7 +176,9 @@ function graphqlErrorsRejectUnknownInputField(errors: unknown, unknownFieldClaus
  * verdict (`isPermanentRejection` still says yes for these).
  */
 export function graphqlErrorRejectsUnknownInputField(error: unknown, fieldName: string, depth = 0): boolean {
-  if (error === null || typeof error !== 'object') return false;
+  if (error === null || typeof error !== 'object') {
+    return false;
+  }
   const errorRecord = error as Record<string, unknown>;
   // A plain substring test, not a RegExp: the field name is matched literally,
   // so a name with pattern characters in it cannot change what is matched.
@@ -169,7 +191,9 @@ export function graphqlErrorRejectsUnknownInputField(error: unknown, fieldName: 
     }
   }
 
-  if (graphqlErrorsRejectUnknownInputField(errorRecord.errors, unknownFieldClause)) return true;
+  if (graphqlErrorsRejectUnknownInputField(errorRecord.errors, unknownFieldClause)) {
+    return true;
+  }
 
   const response = errorRecord.response;
   if (response !== null && typeof response === 'object') {
@@ -254,9 +278,13 @@ export const GRAPHQL_REQUEST_TIMEOUT_CODE = 'GRAPHQL_REQUEST_TIMEOUT';
  * error underneath.
  */
 function hasStableErrorName(error: unknown, name: string, depth: number): boolean {
-  if (error === null || typeof error !== 'object') return false;
+  if (error === null || typeof error !== 'object') {
+    return false;
+  }
 
-  if ((error as { name?: unknown }).name === name) return true;
+  if ((error as { name?: unknown }).name === name) {
+    return true;
+  }
 
   if (depth < MAX_CAUSE_DEPTH) {
     const cause = (error as { cause?: unknown }).cause;
@@ -292,13 +320,17 @@ export function isGraphQLEmptyResponseError(error: unknown): boolean {
  * resolved HTTP/GraphQL status while the prose fallback defers to one (#4027).
  */
 function isLocaleIndependentTransportSignal(error: unknown, depth = 0): boolean {
-  if (error === null || typeof error !== 'object') return false;
+  if (error === null || typeof error !== 'object') {
+    return false;
+  }
 
   // The mobile GraphQL guard throws this stable named error after receiving
   // response headers but no usable 2xx body. The server verdict never arrived,
   // so queued writes must not advance toward the dead-letter. Match structurally
   // to keep this renderer-agnostic package independent of mobile.
-  if (isGraphQLEmptyResponseErrorAtDepth(error, depth)) return true;
+  if (isGraphQLEmptyResponseErrorAtDepth(error, depth)) {
+    return true;
+  }
 
   // The mobile app raises this stable named error synthetically, before a
   // request is ever put on the wire, when its connectivity store reports the
@@ -307,17 +339,25 @@ function isLocaleIndependentTransportSignal(error: unknown, depth = 0): boolean 
   // fetch-wrapper markers above: the drainer takes its `networkStop` branch and
   // retry_count stays untouched (#4862). Matched by name, like the empty-response
   // case, so this package stays independent of the mobile error class.
-  if (hasStableErrorName(error, BACKEND_UNAVAILABLE_ERROR_NAME, depth)) return true;
+  if (hasStableErrorName(error, BACKEND_UNAVAILABLE_ERROR_NAME, depth)) {
+    return true;
+  }
 
   const code = (error as { code?: unknown }).code;
-  if (typeof code === 'string' && TRANSPORT_NETWORK_CODES.has(code)) return true;
+  if (typeof code === 'string' && TRANSPORT_NETWORK_CODES.has(code)) {
+    return true;
+  }
 
   const message = (error as { message?: unknown }).message;
-  if (typeof message === 'string' && TRANSPORT_NETWORK_MARKERS.test(message)) return true;
+  if (typeof message === 'string' && TRANSPORT_NETWORK_MARKERS.test(message)) {
+    return true;
+  }
 
   if (depth < MAX_CAUSE_DEPTH) {
     const cause = (error as { cause?: unknown }).cause;
-    if (cause !== undefined && cause !== error && isLocaleIndependentTransportSignal(cause, depth + 1)) return true;
+    if (cause !== undefined && cause !== error && isLocaleIndependentTransportSignal(cause, depth + 1)) {
+      return true;
+    }
   }
 
   return false;
@@ -330,14 +370,20 @@ function isLocaleIndependentTransportSignal(error: unknown, depth = 0): boolean 
  * callers can require a resolved status to be absent before trusting it.
  */
 function isEnglishProseTransportSignal(error: unknown, depth = 0): boolean {
-  if (error === null || typeof error !== 'object') return false;
+  if (error === null || typeof error !== 'object') {
+    return false;
+  }
 
   const message = (error as { message?: unknown }).message;
-  if (typeof message === 'string' && IOS_NSURL_ENGLISH_DESCRIPTIONS.test(message)) return true;
+  if (typeof message === 'string' && IOS_NSURL_ENGLISH_DESCRIPTIONS.test(message)) {
+    return true;
+  }
 
   if (depth < MAX_CAUSE_DEPTH) {
     const cause = (error as { cause?: unknown }).cause;
-    if (cause !== undefined && cause !== error && isEnglishProseTransportSignal(cause, depth + 1)) return true;
+    if (cause !== undefined && cause !== error && isEnglishProseTransportSignal(cause, depth + 1)) {
+      return true;
+    }
   }
 
   return false;
@@ -380,7 +426,9 @@ export function isTransportNetworkError(error: unknown, depth = 0): boolean {
  * come (#4027).
  */
 export function isNetworkError(error: unknown): boolean {
-  if (isLocaleIndependentTransportSignal(error)) return true;
+  if (isLocaleIndependentTransportSignal(error)) {
+    return true;
+  }
   // A cancelled request (app backgrounded mid-drain, AbortController timeout)
   // surfaces as an error NAMED AbortError — not a TypeError, and not reliably a
   // DOMException instance across RN runtimes, so match by name. The request
@@ -442,7 +490,9 @@ export function isServerUnavailableError(error: unknown): boolean {
  */
 export function isServerFailureSignal(error: unknown): boolean {
   const status = getErrorStatus(error);
-  if (status !== null && status >= 500) return true;
+  if (status !== null && status >= 500) {
+    return true;
+  }
   return hasGraphqlErrorCode(error, INTERNAL_SERVER_ERROR_CODE);
 }
 
@@ -516,9 +566,13 @@ const CLIMB_REFERENCE_CREATE_TABLES: ReadonlySet<string> = new Set(['user_favori
  * resolver's answer (no status, or a 2xx) counts.
  */
 export function isClimbReferenceToDeletedClimb(tableName: string, operation: string, error: unknown): boolean {
-  if (operation !== 'create' || !CLIMB_REFERENCE_CREATE_TABLES.has(tableName)) return false;
+  if (operation !== 'create' || !CLIMB_REFERENCE_CREATE_TABLES.has(tableName)) {
+    return false;
+  }
   const status = getErrorStatus(error);
-  if (status !== null && (status < 200 || status >= 300)) return false;
+  if (status !== null && (status < 200 || status >= 300)) {
+    return false;
+  }
   return hasGraphqlErrorCode(error, 'CLIMB_NOT_FOUND');
 }
 
@@ -533,7 +587,9 @@ export function isClimbReferenceToDeletedClimb(tableName: string, operation: str
  */
 export function isPermanentRejection(error: unknown): boolean {
   const status = getErrorStatus(error);
-  if (status !== null && PERMANENT_REJECTION_STATUSES.has(status)) return true;
+  if (status !== null && PERMANENT_REJECTION_STATUSES.has(status)) {
+    return true;
+  }
 
   // Only read a GraphQL verdict when the transport did not report one of its
   // own. A 404 / 502 / 503 / 504 is an edge or proxy talking about routing (see
@@ -542,10 +598,14 @@ export function isPermanentRejection(error: unknown): boolean {
   // a resolver and must stay replayable. `null` counts as "no transport
   // verdict": that is a bare GraphQLError re-thrown without a response envelope.
   const carriesAServerAnswer = status === null || (status >= 200 && status < 300);
-  if (!carriesAServerAnswer) return false;
+  if (!carriesAServerAnswer) {
+    return false;
+  }
 
   for (const code of PERMANENT_GRAPHQL_ERROR_CODES) {
-    if (hasGraphqlErrorCode(error, code)) return true;
+    if (hasGraphqlErrorCode(error, code)) {
+      return true;
+    }
   }
   return false;
 }

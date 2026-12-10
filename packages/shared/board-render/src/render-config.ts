@@ -140,7 +140,9 @@ export type RenderConfigResult = {
 const BOARDSESH_ROLE_NAMES = new Set(['STARTING', 'HAND', 'FINISH', 'FOOT']);
 
 function roleForHoldStateName(name: string | undefined): HoldRole | undefined {
-  if (!name || !BOARDSESH_ROLE_NAMES.has(name)) return undefined;
+  if (!name || !BOARDSESH_ROLE_NAMES.has(name)) {
+    return undefined;
+  }
   return name.toLowerCase() as HoldRole;
 }
 
@@ -214,8 +216,12 @@ export function buildRenderConfig({
     : null;
 
   const computeOutputWidth = () => {
-    if (isOgVariant) return Math.max(1, Math.round(boardDetails.boardWidth * (ogScale || 1)));
-    if (thumbnail) return thumbnailWidth;
+    if (isOgVariant) {
+      return Math.max(1, Math.round(boardDetails.boardWidth * (ogScale || 1)));
+    }
+    if (thumbnail) {
+      return thumbnailWidth;
+    }
     return boardDetails.boardWidth;
   };
   const outputWidth = computeOutputWidth();
@@ -296,7 +302,9 @@ export function buildRenderConfig({
       cy: hold.cy,
       r: hold.r,
     };
-    if (!litHoldIds) return base;
+    if (!litHoldIds) {
+      return base;
+    }
     // The LED cover goes on EVERY placement whose art paints the LED bright,
     // lit or not — an unlit hold's white pip is exactly what it hides.
     const led = auraGeometry?.ledBright?.[hold.id];

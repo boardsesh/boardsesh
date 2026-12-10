@@ -32,28 +32,39 @@ export function parseReconciliationArgs(argv: string[]) {
   let out: string | undefined;
   for (let index = 0; index < argv.length; index++) {
     const argument = argv[index];
-    if (argument === '--') continue;
+    if (argument === '--') {
+      continue;
+    }
     if (argument === '--previous' || argument === '--out') {
       const argumentValue = argv[++index];
-      if (!argumentValue || argumentValue.startsWith('-')) throw new Error(`${argument} requires a path`);
+      if (!argumentValue || argumentValue.startsWith('-')) {
+        throw new Error(`${argument} requires a path`);
+      }
       if (argument === '--previous') {
-        if (previous !== undefined) throw new Error('Repeated --previous');
+        if (previous !== undefined) {
+          throw new Error('Repeated --previous');
+        }
         previous = argumentValue;
       } else {
-        if (out !== undefined) throw new Error('Repeated --out');
+        if (out !== undefined) {
+          throw new Error('Repeated --out');
+        }
         out = argumentValue;
       }
     } else if (argument.startsWith('-')) {
       throw new Error(`Unknown flag: ${argument}`);
     } else {
-      if (catalog !== undefined) throw new Error('Expected one catalog directory');
+      if (catalog !== undefined) {
+        throw new Error('Expected one catalog directory');
+      }
       catalog = argument;
     }
   }
-  if (!catalog || !previous || !out)
+  if (!catalog || !previous || !out) {
     throw new Error(
       'Usage: db:report-moonboard-reconciliation <catalog> --previous <older-catalog> --out <report.json>',
     );
+  }
   return { catalog, previous, out };
 }
 
@@ -66,7 +77,9 @@ export function readReconciliationCatalog(directory: string): CatalogEntry[] {
     .filter((filename) => filename.endsWith('.json'))
     .sort()) {
     const payload: unknown = JSON.parse(fs.readFileSync(path.join(directory, filename), 'utf8'));
-    if (!payload || typeof payload !== 'object') continue;
+    if (!payload || typeof payload !== 'object') {
+      continue;
+    }
     if (!('holdsetup' in payload)) {
       // Beta sidecars also have `problems`, but keyed by ID rather than an
       // array. Only a board-shaped payload is malformed without holdsetup.
@@ -75,13 +88,19 @@ export function readReconciliationCatalog(directory: string): CatalogEntry[] {
       }
       continue;
     }
-    if (typeof payload.holdsetup !== 'number' || !HOLDSETUP_TO_LAYOUT[payload.holdsetup])
+    if (typeof payload.holdsetup !== 'number' || !HOLDSETUP_TO_LAYOUT[payload.holdsetup]) {
       throw new Error(`${filename}: unknown holdsetup`);
-    if (!('problems' in payload) || !Array.isArray(payload.problems))
+    }
+    if (!('problems' in payload) || !Array.isArray(payload.problems)) {
       throw new Error(`${filename}: missing problems array`);
+    }
     const capture = payload as MoonBoardCatalogFile;
-    if (capture.count !== capture.problems.length) throw new Error(`${filename}: count does not match problems`);
-    if (setups.has(capture.holdsetup)) throw new Error(`${filename}: duplicate holdsetup`);
+    if (capture.count !== capture.problems.length) {
+      throw new Error(`${filename}: count does not match problems`);
+    }
+    if (setups.has(capture.holdsetup)) {
+      throw new Error(`${filename}: duplicate holdsetup`);
+    }
     setups.add(capture.holdsetup);
     const layoutId = HOLDSETUP_TO_LAYOUT[capture.holdsetup];
     for (const problem of capture.problems) {
@@ -91,15 +110,20 @@ export function readReconciliationCatalog(directory: string): CatalogEntry[] {
         typeof problem.name !== 'string' ||
         (problem.moves !== null && typeof problem.moves !== 'string') ||
         (problem.configurations !== null && !Array.isArray(problem.configurations))
-      )
+      ) {
         throw new Error(`${filename}: malformed problem`);
+      }
       const key = `${layoutId}:${problem.id}`;
-      if (problemKeys.has(key)) throw new Error(`${filename}: duplicate problem ${problem.id}`);
+      if (problemKeys.has(key)) {
+        throw new Error(`${filename}: duplicate problem ${problem.id}`);
+      }
       problemKeys.add(key);
       entries.push({ layoutId, problem });
     }
   }
-  if (!entries.length) throw new Error(`${directory}: no catalog problems`);
+  if (!entries.length) {
+    throw new Error(`${directory}: no catalog problems`);
+  }
   return entries;
 }
 
@@ -132,7 +156,9 @@ export async function queryReconciliationReport(
       let holds: Hold[] = [];
       const flush = () => {
         const climb = currentUuid === null ? undefined : byUuid.get(currentUuid);
-        if (climb) climb.fingerprint = fingerprintFromHolds(holds);
+        if (climb) {
+          climb.fingerprint = fingerprintFromHolds(holds);
+        }
       };
       // Keyset pages bound memory while sharing the same read-only snapshot.
       // board_climb_holds has PK (board_type, climb_uuid, hold_id), so the
@@ -168,7 +194,9 @@ export async function queryReconciliationReport(
           }
           holds.push({ holdId: row.holdId, holdState: row.holdState });
         }
-        if (rows.length < 20000) break;
+        if (rows.length < 20000) {
+          break;
+        }
         const last = rows[rows.length - 1];
         afterUuid = last.uuid;
         afterHoldId = last.holdId;
@@ -260,7 +288,9 @@ export async function queryReconciliationReport(
             uuid,
             climb: (() => {
               const climb = byUuid.get(uuid);
-              if (!climb) return null;
+              if (!climb) {
+                return null;
+              }
               const { userId, ...catalogFields } = climb;
               return { ...catalogFields, userOwned: userId !== null };
             })(),

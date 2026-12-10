@@ -49,10 +49,15 @@ function holdPointDistance(
   const relativeY = (point.y * frame.height - hold.cy) / hold.r;
   const distance = relativeX ** 2 + relativeY ** 2;
   if (outline) {
-    if (Math.abs(relativeX) > 4 || Math.abs(relativeY) > 4) return null;
-    if (!pointInRing(outline, relativeX, relativeY) && distanceToRing(outline, relativeX, relativeY) > 1e-8)
+    if (Math.abs(relativeX) > 4 || Math.abs(relativeY) > 4) {
       return null;
-  } else if (distance > 1 + 1e-8) return null;
+    }
+    if (!pointInRing(outline, relativeX, relativeY) && distanceToRing(outline, relativeX, relativeY) > 1e-8) {
+      return null;
+    }
+  } else if (distance > 1 + 1e-8) {
+    return null;
+  }
   return distance;
 }
 
@@ -66,7 +71,9 @@ function findHold(
   for (const candidate of candidates) {
     const { hold } = candidate;
     const distance = holdPointDistance(candidate, point, frame);
-    if (distance === null) continue;
+    if (distance === null) {
+      continue;
+    }
     if (distance < nearest || (distance === nearest && hold.id < (chosen ?? Infinity))) {
       chosen = hold.id;
       nearest = distance;
@@ -89,23 +96,30 @@ export function findSprayHoldAtPoint(
     point.x > 1 ||
     point.y < 0 ||
     point.y > 1
-  )
+  ) {
     return null;
+  }
   return findHold(holdCandidates(holds), point, frame);
 }
 
 /** The generated ID remembers the original slot even after an older LED was moved. */
 function originalPosition(led: LedPosition): TnutPoint {
-  if (led.origin) return led.origin;
+  if (led.origin) {
+    return led.origin;
+  }
   const coordinates = /^led-(\d+\.\d+)-(\d+\.\d+)$/.exec(led.id);
-  if (!coordinates) return led;
+  if (!coordinates) {
+    return led;
+  }
   const point = { x: Number(coordinates[1]), y: Number(coordinates[2]) };
   return point.x <= 1 && point.y <= 1 ? point : led;
 }
 
 function holeBindings(layout: TnutLayout, frame: ReferenceSize): Map<string, number[]> {
   const bindings = new Map<string, number[]>();
-  if (!layout.ledPlacement || !validFrame(frame)) return bindings;
+  if (!layout.ledPlacement || !validFrame(frame)) {
+    return bindings;
+  }
   const holesByKey = new Map(layout.holes.map((point, index) => [keyFor(point), index]));
   const generated = generateLedPositions(layout);
   const generatedById = new Map(generated.map((led) => [led.id, led]));
@@ -116,16 +130,22 @@ function holeBindings(layout: TnutLayout, frame: ReferenceSize): Map<string, num
     const storedHole = led.hole ?? generatedById.get(led.id)?.hole;
     if (storedHole) {
       const holeIndex = holesByKey.get(keyFor(storedHole));
-      if (holeIndex !== undefined) bindings.set(led.id, [holeIndex]);
+      if (holeIndex !== undefined) {
+        bindings.set(led.id, [holeIndex]);
+      }
       continue;
     }
     const origin = originalPosition(led);
     limits ??= layout.holes.map((hole, index) => {
       let spacing = Infinity;
       for (const [otherIndex, other] of layout.holes.entries()) {
-        if (otherIndex === index) continue;
+        if (otherIndex === index) {
+          continue;
+        }
         const distance = distanceSquared(hole, other, frame);
-        if (distance > 1e-12) spacing = Math.min(spacing, Math.sqrt(distance));
+        if (distance > 1e-12) {
+          spacing = Math.min(spacing, Math.sqrt(distance));
+        }
       }
       return Math.min(spacing * 0.45, Math.min(frame.width, frame.height) * 0.1) ** 2;
     });
@@ -133,18 +153,28 @@ function holeBindings(layout: TnutLayout, frame: ReferenceSize): Map<string, num
     let chosen: number | null = null;
     let ambiguous = false;
     for (const expected of generated) {
-      if (!expected.hole) continue;
+      if (!expected.hole) {
+        continue;
+      }
       const holeIndex = holesByKey.get(keyFor(expected.hole));
-      if (holeIndex === undefined) continue;
+      if (holeIndex === undefined) {
+        continue;
+      }
       const distance = distanceSquared(origin, expected, frame);
-      if (distance > limits[holeIndex] + 1e-8) continue;
+      if (distance > limits[holeIndex] + 1e-8) {
+        continue;
+      }
       if (distance < nearest - 1e-8) {
         nearest = distance;
         chosen = holeIndex;
         ambiguous = false;
-      } else if (Math.abs(distance - nearest) <= 1e-8 && chosen !== holeIndex) ambiguous = true;
+      } else if (Math.abs(distance - nearest) <= 1e-8 && chosen !== holeIndex) {
+        ambiguous = true;
+      }
     }
-    if (chosen !== null && !ambiguous) bindings.set(led.id, [chosen]);
+    if (chosen !== null && !ambiguous) {
+      bindings.set(led.id, [chosen]);
+    }
   }
   return bindings;
 }
@@ -154,9 +184,13 @@ function customSpacing(layout: TnutLayout): number {
     .map((hole, holeIndex) => {
       let nearest = Infinity;
       for (const [otherIndex, other] of layout.holes.entries()) {
-        if (otherIndex === holeIndex) continue;
+        if (otherIndex === holeIndex) {
+          continue;
+        }
         const distance = Math.hypot(hole.x - other.x, hole.y - other.y);
-        if (distance > 1e-8) nearest = Math.min(nearest, distance);
+        if (distance > 1e-8) {
+          nearest = Math.min(nearest, distance);
+        }
       }
       return nearest;
     })
@@ -246,8 +280,11 @@ function verticalBindings(layout: TnutLayout): { main: Map<string, number[]>; ab
         : bucketKey(Math.floor(candidate.point.x / columnStep), Math.floor(candidate.point.y / gap));
       const index = bound ? byHole : bySlot;
       const bucket = index.get(key);
-      if (bucket) bucket.push(candidate);
-      else index.set(key, [candidate]);
+      if (bucket) {
+        bucket.push(candidate);
+      } else {
+        index.set(key, [candidate]);
+      }
     }
     const selected = new Map<string, { holeIndex: number; key: string; distance: number; ambiguous: boolean }>();
     for (const { holeIndex, key, point } of holes) {
@@ -259,7 +296,9 @@ function verticalBindings(layout: TnutLayout): { main: Map<string, number[]>; ab
       const explicit = byHole.get(key);
       const singleColumn = singleColumnGaps.get(key);
       const expectedGap = singleColumn ? (direction === 1 ? singleColumn.lower : singleColumn.upper) : gap;
-      if ((expectedGap === null || expectedGap <= 1e-8) && !explicit?.length) continue;
+      if ((expectedGap === null || expectedGap <= 1e-8) && !explicit?.length) {
+        continue;
+      }
       const directionalGap = expectedGap !== null && expectedGap > 1e-8 ? expectedGap : gap;
       const nearby: typeof available = [];
       if (!explicit?.length) {
@@ -269,7 +308,9 @@ function verticalBindings(layout: TnutLayout): { main: Map<string, number[]>; ab
         for (let columnOffset = -1; columnOffset <= 1; columnOffset++) {
           for (let rowOffset = -rowRadius; rowOffset <= rowRadius; rowOffset++) {
             const bucket = bySlot.get(bucketKey(column + columnOffset, row + rowOffset));
-            if (bucket) nearby.push(...bucket);
+            if (bucket) {
+              nearby.push(...bucket);
+            }
           }
         }
       }
@@ -278,21 +319,29 @@ function verticalBindings(layout: TnutLayout): { main: Map<string, number[]>; ab
         const vertical = ((slot.y - point.y) * direction) / directionalGap;
         // A missing slot stays missing. Same-row, sideways and later-row slots
         // must not substitute for the one immediately below/above the hole.
-        if (!explicit && (Math.abs(horizontal) > 0.2 || vertical < 0.6 || vertical > 1.4)) continue;
+        if (!explicit && (Math.abs(horizontal) > 0.2 || vertical < 0.6 || vertical > 1.4)) {
+          continue;
+        }
         const distance = horizontal ** 2 + (vertical - 1) ** 2;
         if (distance < nearest - 1e-8) {
           chosen = led.id;
           nearest = distance;
           tied = false;
-        } else if (Math.abs(distance - nearest) <= 1e-8 && led.id !== chosen) tied = true;
+        } else if (Math.abs(distance - nearest) <= 1e-8 && led.id !== chosen) {
+          tied = true;
+        }
       }
-      if (chosen === null || tied) continue;
+      if (chosen === null || tied) {
+        continue;
+      }
       const previous = selected.get(chosen);
       // Nearby edited nuts may nominate the same slot. Resolve by proximity,
       // then coordinates, so reordering the hole list cannot move ownership.
-      if (!previous || nearest < previous.distance - 1e-8)
+      if (!previous || nearest < previous.distance - 1e-8) {
         selected.set(chosen, { holeIndex, key, distance: nearest, ambiguous: false });
-      else if (Math.abs(nearest - previous.distance) <= 1e-8) previous.ambiguous = true;
+      } else if (Math.abs(nearest - previous.distance) <= 1e-8) {
+        previous.ambiguous = true;
+      }
     }
     return new Map([...selected].flatMap(([id, { holeIndex, ambiguous }]) => (ambiguous ? [] : [[id, [holeIndex]]])));
   };
@@ -300,9 +349,12 @@ function verticalBindings(layout: TnutLayout): { main: Map<string, number[]>; ab
 }
 
 function allBindings(layout: TnutLayout, frame: ReferenceSize) {
-  if (!validFrame(frame)) return { main: new Map<string, number[]>(), above: new Map<string, number[]>() };
-  if (layout.ledPlacement === 'stripe')
+  if (!validFrame(frame)) {
+    return { main: new Map<string, number[]>(), above: new Map<string, number[]>() };
+  }
+  if (layout.ledPlacement === 'stripe') {
     return { main: stripeBindings(layout, frame), above: new Map<string, number[]>() };
+  }
   return layout.ledPlacement === 'below' || layout.ledPlacement === 'alternating'
     ? verticalBindings(layout)
     : { main: holeBindings(layout, frame), above: new Map<string, number[]>() };
@@ -318,16 +370,21 @@ function mountingHoles(layout: TnutLayout, holds: readonly CanonicalSprayHold[],
     let ambiguous = false;
     for (const candidate of candidates) {
       const relative = holdPointDistance(candidate, hole, frame);
-      if (relative === null) continue;
+      if (relative === null) {
+        continue;
+      }
       const distance = relative * candidate.hold.r ** 2;
       if (distance < nearest - 1e-8) {
         chosen = candidate.hold.id;
         nearest = distance;
         ambiguous = false;
-      } else if (Math.abs(distance - nearest) <= 1e-8) ambiguous = true;
+      } else if (Math.abs(distance - nearest) <= 1e-8) {
+        ambiguous = true;
+      }
     }
-    if (chosen !== null && !ambiguous)
+    if (chosen !== null && !ambiguous) {
       ownership.set(holeIndex, { holdId: chosen, distance: nearest, ambiguous: false });
+    }
   }
   return ownership;
 }
@@ -375,18 +432,24 @@ function stripeBindings(layout: TnutLayout, frame: ReferenceSize): Map<string, n
     const metric = metrics[stripeIndex];
     layout.holes.forEach((hole, holeIndex) => {
       const progress = stripeProgress(stripe, hole, frame);
-      if (progress < -1e-8 || progress > 1 + 1e-8) return;
+      if (progress < -1e-8 || progress > 1 + 1e-8) {
+        return;
+      }
       const distance = Math.abs(
         ((hole.x - stripe.start.x) * frame.width * metric.deltaY -
           (hole.y - stripe.start.y) * frame.height * metric.deltaX) /
           metric.length,
       );
-      if (distance > metric.limit + 1e-6) return;
+      if (distance > metric.limit + 1e-6) {
+        return;
+      }
       if (distance < nearest[holeIndex] - 1e-6) {
         nearest[holeIndex] = distance;
         chosenStripe[holeIndex] = stripeIndex;
         ambiguous[holeIndex] = 0;
-      } else if (Math.abs(distance - nearest[holeIndex]) <= 1e-6) ambiguous[holeIndex] = 1;
+      } else if (Math.abs(distance - nearest[holeIndex]) <= 1e-6) {
+        ambiguous[holeIndex] = 1;
+      }
     });
   });
   stripes.forEach((stripe, stripeIndex) => {
@@ -405,14 +468,22 @@ function stripeBindings(layout: TnutLayout, frame: ReferenceSize): Map<string, n
         if (distance < previous.distance - 1e-6) {
           previous.holeIndex = entry.holeIndex;
           previous.distance = distance;
-        } else if (Math.abs(previous.distance - distance) <= 1e-6) previous.holeIndex = null;
-      } else anchors.push({ progress: entry.progress, holeIndex: entry.holeIndex, distance });
+        } else if (Math.abs(previous.distance - distance) <= 1e-6) {
+          previous.holeIndex = null;
+        }
+      } else {
+        anchors.push({ progress: entry.progress, holeIndex: entry.holeIndex, distance });
+      }
     }
     for (const id of stripe.ledIds) {
       const led = byId.get(id);
-      if (!led) continue;
+      if (!led) {
+        continue;
+      }
       const progress = stripeProgress(stripe, led, frame);
-      if (progress < -1e-8 || progress > 1 + 1e-8) continue;
+      if (progress < -1e-8 || progress > 1 + 1e-8) {
+        continue;
+      }
       let first = 0,
         last = anchors.length - 1,
         tied = false;
@@ -423,11 +494,16 @@ function stripeBindings(layout: TnutLayout, frame: ReferenceSize): Map<string, n
           tied = true;
           break;
         }
-        if (progress < boundary) last = middle;
-        else first = middle + 1;
+        if (progress < boundary) {
+          last = middle;
+        } else {
+          first = middle + 1;
+        }
       }
       const anchor = anchors[first];
-      if (!tied && anchor && anchor.holeIndex !== null) bindings.set(id, [anchor.holeIndex]);
+      if (!tied && anchor && anchor.holeIndex !== null) {
+        bindings.set(id, [anchor.holeIndex]);
+      }
     }
   });
   return bindings;
@@ -458,19 +534,26 @@ function assignLedsToNuts(
       },
     ]),
   );
-  for (const index of holeIndices)
+  for (const index of holeIndices) {
     for (const [ids, owners] of [
       [manual.get(keyFor(layout.holes[index])) ?? [], existingOwners],
       [automatic[index]?.[field] ?? [], inferredOwners],
-    ] as const)
+    ] as const) {
       for (const id of ids) {
         const existing = owners.get(id);
-        if (existing) existing.push(index);
-        else owners.set(id, [index]);
+        if (existing) {
+          existing.push(index);
+        } else {
+          owners.set(id, [index]);
+        }
       }
+    }
+  }
   for (const id of new Set(ledIds)) {
     const led = positions.get(id);
-    if (!led) continue;
+    if (!led) {
+      continue;
+    }
     const candidates = existingOwners.get(id) ?? inferredOwners.get(id) ?? holeIndices;
     let chosen: number | null = null,
       nearest = Infinity,
@@ -485,21 +568,27 @@ function assignLedsToNuts(
         distance =
           ((projectedSlot!.x - target.point.x) / grid.columnStep) ** 2 +
           ((projectedSlot!.y - target.point.y - gap) / Math.abs(gap)) ** 2;
-      } else distance = distanceSquared(slot, target.point, frame);
+      } else {
+        distance = distanceSquared(slot, target.point, frame);
+      }
       if (distance < nearest - 1e-8) {
         chosen = index;
         nearest = distance;
         tied = false;
       } else if (Math.abs(distance - nearest) <= 1e-8) {
         tied = true;
-        if (chosen !== null && target.key < targets.get(chosen)!.key) chosen = index;
+        if (chosen !== null && target.key < targets.get(chosen)!.key) {
+          chosen = index;
+        }
       }
     }
     if (tied && ambiguousIds) {
       ambiguousIds.add(id);
       continue;
     }
-    if (chosen !== null) assigned.get(chosen)!.push(id);
+    if (chosen !== null) {
+      assigned.get(chosen)!.push(id);
+    }
   }
   return assigned;
 }
@@ -518,19 +607,27 @@ function writeNutRoles(
   );
   for (const [index, ids] of assignments) {
     const hole = layout.holes[index];
-    if (!hole) continue;
+    if (!hole) {
+      continue;
+    }
     const key = keyFor(hole),
       existing = entries.get(key);
     if (ids === undefined) {
-      if (!existing) continue;
+      if (!existing) {
+        continue;
+      }
       const remaining = layer === 'above' ? existing.ledIds : existing.aboveLedIds;
-      if (remaining === undefined) entries.delete(key);
-      else
+      if (remaining === undefined) {
+        entries.delete(key);
+      } else {
         entries.set(key, {
           hole: existing.hole,
           ...(layer === 'above' ? { ledIds: remaining } : { aboveLedIds: remaining }),
         });
-    } else entries.set(key, { ...existing, hole: { ...hole }, [field]: [...new Set(ids)] });
+      }
+    } else {
+      entries.set(key, { ...existing, hole: { ...hole }, [field]: [...new Set(ids)] });
+    }
   }
   return { ...layout, tnutLeds: [...entries.values()] };
 }
@@ -538,15 +635,21 @@ function writeNutRoles(
 /** Persist inferred associations before a manual LED is moved on a later visit. */
 export function bindLedPositionsToHoles(layout: TnutLayout, frame: ReferenceSize): LedPosition[] {
   const leds = layout.ledPositions ?? [];
-  if (layout.ledPlacement === 'stripe') return leds;
-  if (!validFrame(frame)) return leds;
+  if (layout.ledPlacement === 'stripe') {
+    return leds;
+  }
+  if (!validFrame(frame)) {
+    return leds;
+  }
   const { main, above } = allBindings(layout, frame);
   return leds.map((led) => {
     const indices = main.get(led.id);
     const aboveIndices = above.get(led.id);
     if (layout.ledPlacement === 'alternating' || layout.ledPlacement === 'below') {
       const { aboveHole: _aboveHole, ...withoutAbove } = led;
-      if (!indices?.length && !aboveIndices?.length) return led.aboveHole ? withoutAbove : led;
+      if (!indices?.length && !aboveIndices?.length) {
+        return led.aboveHole ? withoutAbove : led;
+      }
       const origin = originalPosition(led);
       return {
         ...withoutAbove,
@@ -555,7 +658,9 @@ export function bindLedPositionsToHoles(layout: TnutLayout, frame: ReferenceSize
         ...(aboveIndices?.length === 1 ? { aboveHole: { ...layout.holes[aboveIndices[0]] } } : {}),
       };
     }
-    if (led.hole || indices?.length !== 1) return led;
+    if (led.hole || indices?.length !== 1) {
+      return led;
+    }
     return { ...led, hole: { ...layout.holes[indices[0]] } };
   });
 }
@@ -582,21 +687,27 @@ export function buildSprayLedMapping(
     aboveLedIds: [],
     aboveIndices: [],
   }));
-  if (!validFrame(frame)) return { holes, holds: mappedHolds };
+  if (!validFrame(frame)) {
+    return { holes, holds: mappedHolds };
+  }
   const { main, above } = allBindings(layout, frame);
   const indices = new Map((layout.wiring ? assignLedIndices(layout.wiring) : []).map((led) => [led.id, led.index]));
   for (const [id, holeIndices] of main) {
     for (const holeIndex of holeIndices) {
       holes[holeIndex].ledIds.push(id);
       const index = indices.get(id);
-      if (index !== undefined) holes[holeIndex].indices.push(index);
+      if (index !== undefined) {
+        holes[holeIndex].indices.push(index);
+      }
     }
   }
   for (const [id, holeIndices] of above) {
     for (const holeIndex of holeIndices) {
       holes[holeIndex].aboveLedIds.push(id);
       const index = indices.get(id);
-      if (index !== undefined) holes[holeIndex].aboveIndices.push(index);
+      if (index !== undefined) {
+        holes[holeIndex].aboveIndices.push(index);
+      }
     }
   }
   const nutLinks = new Map(
@@ -622,7 +733,9 @@ export function buildSprayLedMapping(
   const holdMappings = new Map(mappedHolds.map((hold) => [hold.holdId, hold]));
   for (const entry of holes) {
     const chosen = ownership.get(entry.holeIndex)?.holdId;
-    if (chosen === undefined) continue;
+    if (chosen === undefined) {
+      continue;
+    }
     entry.holdId = chosen;
     const matched = holdMappings.get(chosen)!;
     matched.holeIndices.push(entry.holeIndex);
@@ -631,13 +744,17 @@ export function buildSprayLedMapping(
   const grid = layout.ledPlacement === 'below' || layout.ledPlacement === 'alternating' ? verticalGrid(layout) : null;
   const projectedHoles = grid ? layout.holes.map(grid.toGrid) : [];
   for (const role of roles) {
-    if (layout.ledPlacement === 'stripe' && role.ids === 'aboveLedIds') continue;
+    if (layout.ledPlacement === 'stripe' && role.ids === 'aboveLedIds') {
+      continue;
+    }
     const nutClaims = new Set([...nutLinks.values()].flatMap((link) => link[role.ids] ?? []));
     const legacyNuts = new Map<number, string[]>();
     const legacyHolds = new Map<number, string[]>();
     for (const link of role.legacy) {
       const hold = holdMappings.get(link.holdId);
-      if (!hold) continue;
+      if (!hold) {
+        continue;
+      }
       const ids = link.ledIds.filter((id) => known.has(id));
       if (!hold.holeIndices.length) {
         legacyHolds.set(
@@ -655,11 +772,12 @@ export function buildSprayLedMapping(
         holes,
       );
       for (const [index, assigned] of assignments) {
-        if (nutLinks.get(keyFor(layout.holes[index]))?.[role.ids] === undefined)
+        if (nutLinks.get(keyFor(layout.holes[index]))?.[role.ids] === undefined) {
           legacyNuts.set(
             index,
             assigned.filter((id) => !nutClaims.has(id)),
           );
+        }
       }
     }
     const legacyClaims = new Set([...legacyNuts.values(), ...legacyHolds.values()].flat());
@@ -686,8 +804,9 @@ export function buildSprayLedMapping(
                   Math.abs(projectedHoles[other].x - current.x) <= grid.columnStep * 0.2 &&
                   (projectedHoles[other].y - current.y) * direction > 1e-8,
               )
-            )
+            ) {
               return [];
+            }
           }
           return holes[index][role.ids];
         });
@@ -711,7 +830,9 @@ export function prepareSprayNutLedEdit(
   const legacy = layer === 'above' ? layout.holdAboveLeds : layout.holdLeds;
   const link = legacy?.find((entry) => entry.holdId === holdId);
   const mounted = mapping.holds.find((entry) => entry.holdId === holdId);
-  if (!link || !mounted) return layout;
+  if (!link || !mounted) {
+    return layout;
+  }
   const field = layer === 'above' ? 'aboveLedIds' : 'ledIds';
   const manual = new Map((layout.tnutLeds ?? []).map((entry) => [keyFor(entry.hole), entry[field]]));
   const missing = new Map(
@@ -732,7 +853,9 @@ export function setSprayHoldLedSelection(
 ): TnutLayout {
   const mapping = buildSprayLedMapping(layout, frame, holds);
   const mounted = mapping.holds.find((entry) => entry.holdId === holdId);
-  if (!mounted?.holeIndices.length) return setHoldLedLink(layout, holdId, ledIds, layer);
+  if (!mounted?.holeIndices.length) {
+    return setHoldLedLink(layout, holdId, ledIds, layer);
+  }
   return clearHoldLedLink(
     writeNutRoles(layout, assignLedsToNuts(layout, frame, mounted.holeIndices, ledIds, layer, mapping.holes), layer),
     holdId,
@@ -760,12 +883,17 @@ export function migrateHoldLedLinksToTnuts(
   frame: ReferenceSize,
   holds: readonly CanonicalSprayHold[],
 ): TnutLayout {
-  if (!validFrame(frame) || (!layout.holdLeds?.length && !layout.holdAboveLeds?.length)) return layout;
+  if (!validFrame(frame) || (!layout.holdLeds?.length && !layout.holdAboveLeds?.length)) {
+    return layout;
+  }
   const mounted = new Map<number, number[]>();
   for (const [holeIndex, entry] of mountingHoles(layout, holds, frame)) {
     const existing = mounted.get(entry.holdId);
-    if (existing) existing.push(holeIndex);
-    else mounted.set(entry.holdId, [holeIndex]);
+    if (existing) {
+      existing.push(holeIndex);
+    } else {
+      mounted.set(entry.holdId, [holeIndex]);
+    }
   }
   const candidates = holdCandidates(holds);
   const overlap = new Map<number, boolean>();
@@ -785,23 +913,33 @@ export function migrateHoldLedLinksToTnuts(
     { field: 'aboveLedIds', links: layout.holdAboveLeds ?? [] },
   ] as const) {
     const claims = new Map<string, Set<number>>();
-    for (const link of role.links)
+    for (const link of role.links) {
       for (const id of link.ledIds) {
         const owners = claims.get(id);
-        if (owners) owners.add(link.holdId);
-        else claims.set(id, new Set([link.holdId]));
+        if (owners) {
+          owners.add(link.holdId);
+        } else {
+          claims.set(id, new Set([link.holdId]));
+        }
       }
+    }
     const nutClaims = new Map<string, Set<string>>();
-    for (const [key, nut] of nuts)
+    for (const [key, nut] of nuts) {
       for (const id of nut[role.field] ?? []) {
         const owners = nutClaims.get(id);
-        if (owners) owners.add(key);
-        else nutClaims.set(id, new Set([key]));
+        if (owners) {
+          owners.add(key);
+        } else {
+          nutClaims.set(id, new Set([key]));
+        }
       }
+    }
     const migrated = new Set<number>();
     for (const link of role.links) {
       const mounting = mounted.get(link.holdId);
-      if (!mounting?.length) continue;
+      if (!mounting?.length) {
+        continue;
+      }
       // A silhouette overlap or shared legacy claim is uncertain provenance.
       // Keep it version-specific rather than changing another hold's behavior.
       if (
@@ -817,12 +955,17 @@ export function migrateHoldLedLinksToTnuts(
           }
           return uncertain;
         })
-      )
+      ) {
         continue;
+      }
       const ledIds = link.ledIds.filter((id) => known.has(id));
-      if (ledIds.some((id) => (claims.get(id)?.size ?? 0) > 1)) continue;
+      if (ledIds.some((id) => (claims.get(id)?.size ?? 0) > 1)) {
+        continue;
+      }
       const covered = new Set(mounting.map((index) => keyFor(layout.holes[index])));
-      if (ledIds.some((id) => [...(nutClaims.get(id) ?? [])].some((key) => !covered.has(key)))) continue;
+      if (ledIds.some((id) => [...(nutClaims.get(id) ?? [])].some((key) => !covered.has(key)))) {
+        continue;
+      }
       const ambiguous = new Set<string>();
       const assignments = assignLedsToNuts(
         { ...layout, tnutLeds: [...nuts.values()] },
@@ -833,31 +976,43 @@ export function migrateHoldLedLinksToTnuts(
         automatic,
         ambiguous,
       );
-      if (ambiguous.size) continue;
+      if (ambiguous.size) {
+        continue;
+      }
       if (
         [...assignments].some(([index, ids]) => {
           const previous = nuts.get(keyFor(layout.holes[index]))?.[role.field];
-          if (previous === undefined) return false;
+          if (previous === undefined) {
+            return false;
+          }
           const selected = new Set(ids);
           return previous.length !== selected.size || previous.some((id) => !selected.has(id));
         })
-      )
+      ) {
         continue;
+      }
       for (const [index, ids] of assignments) {
         const hole = layout.holes[index],
           key = keyFor(hole),
           previous = nuts.get(key);
-        if (previous?.[role.field] !== undefined) continue;
+        if (previous?.[role.field] !== undefined) {
+          continue;
+        }
         nuts.set(key, { ...previous, hole: { ...hole }, [role.field]: ids });
-        for (const id of ids) nutClaims.set(id, new Set([key]));
+        for (const id of ids) {
+          nutClaims.set(id, new Set([key]));
+        }
       }
       migrated.add(link.holdId);
       changed = true;
     }
     if (migrated.size) {
       const remaining = role.links.filter((link) => !migrated.has(link.holdId));
-      if (role.field === 'ledIds') holdLeds = remaining;
-      else holdAboveLeds = remaining;
+      if (role.field === 'ledIds') {
+        holdLeds = remaining;
+      } else {
+        holdAboveLeds = remaining;
+      }
     }
   }
   // Promoted choices now belong to the nut. Leaving a hold-ID mirror would

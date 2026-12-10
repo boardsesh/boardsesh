@@ -165,7 +165,9 @@ export class PartnerRegistrationError extends Error {
   ) {
     super(message, options);
     this.name = 'PartnerRegistrationError';
-    if (options?.field) this.field = options.field;
+    if (options?.field) {
+      this.field = options.field;
+    }
   }
 }
 
@@ -228,49 +230,76 @@ export function partnerRedirectUriProblem(
   applicationType: PartnerAppApplicationType,
   policy: PartnerRegistrationPolicy = {},
 ): string | null {
-  if (uri.length === 0 || uri.length > PARTNER_REDIRECT_URI_MAX_LENGTH)
+  if (uri.length === 0 || uri.length > PARTNER_REDIRECT_URI_MAX_LENGTH) {
     return `A redirect URI must be 1 to ${PARTNER_REDIRECT_URI_MAX_LENGTH} characters.`;
-  if (/\s/.test(uri) || CONTROL_OR_FORMAT_CHARACTER.test(uri))
+  }
+  if (/\s/.test(uri) || CONTROL_OR_FORMAT_CHARACTER.test(uri)) {
     return 'A redirect URI cannot contain spaces or control characters.';
-  if (uri.includes('#')) return 'A redirect URI cannot have a fragment (#).';
-  if (uri.includes('*')) return 'A redirect URI cannot contain a wildcard (*).';
-  if (!URL.canParse(uri)) return `${uri} is not an absolute URI.`;
+  }
+  if (uri.includes('#')) {
+    return 'A redirect URI cannot have a fragment (#).';
+  }
+  if (uri.includes('*')) {
+    return 'A redirect URI cannot contain a wildcard (*).';
+  }
+  if (!URL.canParse(uri)) {
+    return `${uri} is not an absolute URI.`;
+  }
   const parsed = new URL(uri);
-  if (parsed.href !== uri) return `Write this redirect URI as ${parsed.href}`;
-  if (parsed.username || parsed.password) return 'A redirect URI cannot carry a user name or password.';
+  if (parsed.href !== uri) {
+    return `Write this redirect URI as ${parsed.href}`;
+  }
+  if (parsed.username || parsed.password) {
+    return 'A redirect URI cannot carry a user name or password.';
+  }
 
   if (parsed.protocol === 'https:') {
-    if (!policy.allowBoardseshBranding && isBoardseshHost(parsed.hostname))
+    if (!policy.allowBoardseshBranding && isBoardseshHost(parsed.hostname)) {
       return 'A redirect URI cannot point at boardsesh.com.';
-    if (isLoopbackHost(parsed.hostname)) return 'A loopback redirect URI must use http://127.0.0.1 or http://[::1].';
+    }
+    if (isLoopbackHost(parsed.hostname)) {
+      return 'A loopback redirect URI must use http://127.0.0.1 or http://[::1].';
+    }
     return null;
   }
 
   if (parsed.protocol === 'http:') {
-    if (applicationType !== 'native') return 'A web app can only use https:// redirect URIs.';
-    if (!LOOPBACK_HTTP_HOSTS.has(parsed.hostname))
+    if (applicationType !== 'native') {
+      return 'A web app can only use https:// redirect URIs.';
+    }
+    if (!LOOPBACK_HTTP_HOSTS.has(parsed.hostname)) {
       return 'http:// is only allowed on the loopback addresses 127.0.0.1 and [::1].';
+    }
     return null;
   }
 
-  if (applicationType !== 'native') return 'A web app can only use https:// redirect URIs.';
+  if (applicationType !== 'native') {
+    return 'A web app can only use https:// redirect URIs.';
+  }
   const scheme = parsed.protocol.slice(0, -1);
-  if (!PRIVATE_USE_SCHEME.test(scheme))
+  if (!PRIVATE_USE_SCHEME.test(scheme)) {
     return 'A custom scheme must be a reverse domain name with a dot, such as com.example.app.';
-  if (!policy.allowBoardseshBranding && scheme.includes('boardsesh'))
+  }
+  if (!policy.allowBoardseshBranding && scheme.includes('boardsesh')) {
     return 'A redirect URI cannot use a Boardsesh scheme.';
+  }
   const labels = scheme.split('.');
-  if (labels.some((label) => label.length > SCHEME_LABEL_MAX_LENGTH))
+  if (labels.some((label) => label.length > SCHEME_LABEL_MAX_LENGTH)) {
     return `Each part of a custom scheme between dots can be at most ${SCHEME_LABEL_MAX_LENGTH} characters.`;
-  if (WEB_SCHEME_LABELS.has(labels[0])) return 'A custom scheme cannot start with http or https.';
+  }
+  if (WEB_SCHEME_LABELS.has(labels[0])) {
+    return 'A custom scheme cannot start with http or https.';
+  }
   if (labels.some((label) => imitatedProtectedName(label, policy) !== null)) {
     return `A custom scheme cannot use a name Boardsesh protects. If you have the right to use it, write to ${PARTNER_SUPPORT_EMAIL}.`;
   }
   const afterScheme = uri.slice(parsed.protocol.length);
-  if (afterScheme.startsWith('//'))
+  if (afterScheme.startsWith('//')) {
     return 'A custom-scheme redirect URI has no host: write one slash after the scheme, such as com.example.app:/oauth/boardsesh.';
-  if (!afterScheme.startsWith('/'))
+  }
+  if (!afterScheme.startsWith('/')) {
     return 'A custom-scheme redirect URI needs a path, such as com.example.app:/oauth/boardsesh.';
+  }
   return null;
 }
 
@@ -287,14 +316,20 @@ export function validatePartnerRedirectUris(
   if (!Array.isArray(redirectUris) || !redirectUris.every((uri): uri is string => typeof uri === 'string')) {
     invalid('Redirect URIs must be a list of strings.');
   }
-  if (redirectUris.length === 0) invalid('Add at least one redirect URI.');
+  if (redirectUris.length === 0) {
+    invalid('Add at least one redirect URI.');
+  }
   if (redirectUris.length > PARTNER_REDIRECT_URIS_PER_APP) {
     invalid(`An app can have at most ${PARTNER_REDIRECT_URIS_PER_APP} redirect URIs.`);
   }
-  if (new Set(redirectUris).size !== redirectUris.length) invalid('A redirect URI is listed twice.');
+  if (new Set(redirectUris).size !== redirectUris.length) {
+    invalid('A redirect URI is listed twice.');
+  }
   for (const uri of redirectUris) {
     const problem = kept.includes(uri) ? null : partnerRedirectUriProblem(uri, applicationType, policy);
-    if (problem) invalid(problem);
+    if (problem) {
+      invalid(problem);
+    }
   }
   return [...redirectUris];
 }
@@ -376,7 +411,9 @@ export const PARTNER_NAME_FILLER_WORDS: readonly string[] = [
 ];
 
 function protectedNameMatch(term: string): ProtectedNameMatch {
-  if (PROTECTED_ANYWHERE.has(term)) return 'anywhere';
+  if (PROTECTED_ANYWHERE.has(term)) {
+    return 'anywhere';
+  }
   return PROTECTED_WHOLE_WORDS.has(term) || term.includes(' ') ? 'whole-word' : 'brand-word';
 }
 
@@ -418,15 +455,23 @@ function validateConsentScreenName(
   policy: PartnerRegistrationPolicy,
 ): string {
   const label = field === 'name' ? 'app name' : 'publisher name';
-  if (typeof rawName !== 'string') invalid(missing);
-  if (CONTROL_OR_FORMAT_CHARACTER.test(rawName)) invalid(`The ${label} cannot contain control characters.`);
+  if (typeof rawName !== 'string') {
+    invalid(missing);
+  }
+  if (CONTROL_OR_FORMAT_CHARACTER.test(rawName)) {
+    invalid(`The ${label} cannot contain control characters.`);
+  }
   const name = rawName.normalize('NFKC').trim().replace(/\s+/g, ' ');
   if (name.length < NAME_MIN_LENGTH || name.length > NAME_MAX_LENGTH) {
     invalid(`The ${label} must be ${NAME_MIN_LENGTH} to ${NAME_MAX_LENGTH} characters.`);
   }
   const letters = partnerNameLetterProblem(name);
-  if (letters?.kind === 'invisible') invalid(`The ${label} cannot contain invisible characters.`);
-  if (letters?.kind === 'blank') invalid(`The ${label} needs at least one letter or number.`);
+  if (letters?.kind === 'invisible') {
+    invalid(`The ${label} cannot contain invisible characters.`);
+  }
+  if (letters?.kind === 'blank') {
+    invalid(`The ${label} needs at least one letter or number.`);
+  }
   if (imitatedProtectedName(name, policy) !== null) {
     throw new PartnerRegistrationError(
       'name_reserved',
@@ -466,22 +511,31 @@ export function validatePartnerAppLink(rawUrl: unknown, label: string, policy: P
     invalid(`The ${label} is not a valid URL.`);
   }
   const parsed = new URL(rawUrl);
-  if (parsed.protocol !== 'https:') invalid(`The ${label} must start with https://.`);
-  if (parsed.username || parsed.password) invalid(`The ${label} cannot carry a user name or password.`);
-  if (!policy.allowBoardseshBranding && isBoardseshHost(parsed.hostname))
+  if (parsed.protocol !== 'https:') {
+    invalid(`The ${label} must start with https://.`);
+  }
+  if (parsed.username || parsed.password) {
+    invalid(`The ${label} cannot carry a user name or password.`);
+  }
+  if (!policy.allowBoardseshBranding && isBoardseshHost(parsed.hostname)) {
     invalid(`The ${label} cannot point at boardsesh.com.`);
+  }
   return parsed.href;
 }
 
 function validateApplicationType(rawType: unknown): PartnerAppApplicationType {
   const match = PARTNER_APP_APPLICATION_TYPES.find((type) => type === rawType);
-  if (!match) invalid('Choose web or native for the app type.');
+  if (!match) {
+    invalid('Choose web or native for the app type.');
+  }
   return match;
 }
 
 function validateAuthMethod(rawMethod: unknown): PartnerAppAuthMethod {
   const match = PARTNER_APP_AUTH_METHODS.find((method) => method === rawMethod);
-  if (!match) invalid('Choose none, client_secret_basic or client_secret_post for the token endpoint.');
+  if (!match) {
+    invalid('Choose none, client_secret_basic or client_secret_post for the token endpoint.');
+  }
   return match;
 }
 
@@ -592,6 +646,8 @@ export function normalizePartnerAppPatch(
   if (raw.redirectUris !== undefined && raw.redirectUris !== null) {
     patch.redirectUris = validatePartnerRedirectUris(raw.redirectUris, applicationType, policy, current.redirectUris);
   }
-  if (Object.keys(patch).length === 0) invalid('Change at least one field.');
+  if (Object.keys(patch).length === 0) {
+    invalid('Change at least one field.');
+  }
   return patch;
 }

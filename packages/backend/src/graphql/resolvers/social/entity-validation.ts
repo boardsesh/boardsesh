@@ -14,7 +14,9 @@ export async function validateEntityExists(
   entityId: string,
   viewerUserId?: string,
 ): Promise<void> {
-  if (!(await canReadSocialEntity(entityType, entityId, viewerUserId))) throw new Error('Content not available');
+  if (!(await canReadSocialEntity(entityType, entityId, viewerUserId))) {
+    throw new Error('Content not available');
+  }
   switch (entityType) {
     case 'climb': {
       const [climb] = await db
@@ -153,7 +155,9 @@ export async function validateEntityExists(
         .from(dbSchema.boardSessions)
         .where(eq(dbSchema.boardSessions.id, entityId))
         .limit(1);
-      if (session) break;
+      if (session) {
+        break;
+      }
 
       throw new Error('Session not found');
     }

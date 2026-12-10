@@ -19,7 +19,9 @@ export const parseHoldRows: HoldRowParser = (_boardType, frames) => {
   const seen = new Set<number>();
   for (const match of frames.matchAll(/p(\d+)r(\d+)/g)) {
     const holdId = Number(match[1]);
-    if (seen.has(holdId)) continue;
+    if (seen.has(holdId)) {
+      continue;
+    }
     seen.add(holdId);
     rows.push({ holdId, holdState: ROLE_NAMES[match[2]] ?? 'AUX' });
   }
@@ -124,14 +126,18 @@ export async function expectPostingsMatchHoldSets(
   );
   const expected = new Map<number, number[]>();
   for (const row of rows) {
-    for (const holdId of decodeHoldSetIds(row.holds)) expected.set(holdId, [...(expected.get(holdId) ?? []), row.id]);
+    for (const holdId of decodeHoldSetIds(row.holds)) {
+      expected.set(holdId, [...(expected.get(holdId) ?? []), row.id]);
+    }
   }
   const stored = await db.getAllAsync<{ hold_id: number; climb_ids: Uint8Array }>(
     'SELECT hold_id, climb_ids FROM board_climb_hold_postings WHERE board_type = ? AND layout_id = ?',
     [boardType, layoutId],
   );
   const actual = new Map(stored.map((row) => [row.hold_id, [...decodePostings(row.climb_ids)]]));
-  for (const ids of actual.values()) expect(ids).toEqual([...new Set(ids)].sort((left, right) => left - right));
+  for (const ids of actual.values()) {
+    expect(ids).toEqual([...new Set(ids)].sort((left, right) => left - right));
+  }
   expect(new Map([...actual].map(([holdId, ids]) => [holdId, [...ids].sort((l, r) => l - r)]))).toEqual(
     new Map([...expected].map(([holdId, ids]) => [holdId, [...ids].sort((l, r) => l - r)])),
   );

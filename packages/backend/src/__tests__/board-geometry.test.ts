@@ -34,10 +34,14 @@ function callGeometry(query: string, headers: Record<string, string> = {}, metho
       },
       writeHead: (code: number, headerBag?: Record<string, string | number>) => {
         status = code;
-        for (const [name, value] of Object.entries(headerBag ?? {})) setHeaders[name] = String(value);
+        for (const [name, value] of Object.entries(headerBag ?? {})) {
+          setHeaders[name] = String(value);
+        }
       },
       end: (chunk?: Buffer | string) => {
-        if (chunk) chunks.push(Buffer.from(chunk));
+        if (chunk) {
+          chunks.push(Buffer.from(chunk));
+        }
         resolve({ status, headers: setHeaders, body: Buffer.concat(chunks) });
       },
     } as unknown as ServerResponse;

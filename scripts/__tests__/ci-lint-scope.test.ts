@@ -1,11 +1,14 @@
 /// <reference types="node" />
 
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const WORKFLOW_PATH = '.github/workflows/ci.yml';
 const VITE_CONFIG_PATH = 'vite.config.ts';
 const OXLINTRC_PATH = '.oxlintrc.json';
+const LINT_SELECTION_PROCESS_TIMEOUT_MS = 20_000;
+const LINT_SELECTION_TEST_TIMEOUT_MS = 30_000;
 
 const workflowSource = readFileSync(WORKFLOW_PATH, 'utf8');
 
@@ -108,6 +111,36 @@ describe('CI lint scope contract', () => {
 });
 
 describe('lint ignore scope', () => {
+  it(
+    'skips generated WASM glue while retaining its authored worker',
+    { timeout: LINT_SELECTION_TEST_TIMEOUT_MS },
+    () => {
+      const generatedGlueFiles = [
+        'packages/board-renderer/wasm/pkg/board_renderer_wasm.js',
+        'packages/mobile/public/wasm/board_renderer_wasm.js',
+        'packages/web/public/wasm/board_renderer_wasm.js',
+      ];
+      const authoredWorker = 'packages/mobile/public/wasm/board-render.worker.js';
+      const selection = spawnSync('vp', ['lint', '--debug=files', ...generatedGlueFiles, authoredWorker], {
+        encoding: 'utf8',
+        timeout: LINT_SELECTION_PROCESS_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
+      });
+      if (selection.error && 'code' in selection.error && selection.error.code === 'ETIMEDOUT') {
+        throw new Error(`vp lint file selection exceeded its ${LINT_SELECTION_PROCESS_TIMEOUT_MS} ms deadline.`, {
+          cause: selection.error,
+        });
+      }
+      expect(selection.error, selection.stderr).toBeUndefined();
+      expect(selection.status, selection.stderr).toBe(0);
+      const selectedFiles = selection.stdout.trim().split('\n');
+      expect(selectedFiles.some((filePath) => filePath.endsWith(authoredWorker))).toBe(true);
+      for (const generatedFile of generatedGlueFiles) {
+        expect(selectedFiles.some((filePath) => filePath.endsWith(generatedFile))).toBe(false);
+      }
+    },
+  );
+
   it('never ignores a path that .oxlintrc.json lints', () => {
     // `vp check` reads the `lint` block in vite.config.ts, not .oxlintrc.json
     // (issue #4548). The two are hand-duplicated, so this pins the direction that

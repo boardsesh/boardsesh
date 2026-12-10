@@ -93,16 +93,22 @@ export type DbConnectRetryOptions = {
 
 function readEnvInt(name: string, fallback: number): number {
   const raw = process.env[name];
-  if (!raw) return fallback;
+  if (!raw) {
+    return fallback;
+  }
   const parsed = Number.parseInt(raw, 10);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
 /** The retry label for an error that provably never reached PostgreSQL, or null. */
 export function connectErrorCode(error: unknown): string | null {
-  if (!error || typeof error !== 'object') return null;
+  if (!error || typeof error !== 'object') {
+    return null;
+  }
   const { code } = error as { code?: unknown };
-  if (typeof code !== 'string') return null;
+  if (typeof code !== 'string') {
+    return null;
+  }
   return RETRYABLE_CONNECT_ERROR_CODES.has(code) ? code : null;
 }
 
@@ -167,7 +173,9 @@ export async function withDbConnectRetry<T>(
 }
 
 function notifyObserver(event: DbConnectRetryEvent): void {
-  if (!connectObserver) return;
+  if (!connectObserver) {
+    return;
+  }
   try {
     connectObserver(event);
   } catch {
@@ -202,8 +210,12 @@ function createRetryingUnsafe(client: Pool, options?: DbConnectRetryOptions) {
 
     const build = (): PromiseLike<unknown> => {
       const query = client.unsafe(...args);
-      if (mode === 'values') return query.values();
-      if (mode === 'raw') return query.raw();
+      if (mode === 'values') {
+        return query.values();
+      }
+      if (mode === 'raw') {
+        return query.raw();
+      }
       return query;
     };
 
@@ -266,7 +278,9 @@ export function withConnectRetry<T extends Pool>(client: T, options?: DbConnectR
 
   return new Proxy(client, {
     get(target, property, receiver) {
-      if (property === 'unsafe') return retryingUnsafe;
+      if (property === 'unsafe') {
+        return retryingUnsafe;
+      }
       const value = Reflect.get(target, property, receiver);
       return typeof value === 'function' ? value.bind(target) : value;
     },

@@ -230,7 +230,9 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(condition: () => boolean, timeoutMs = 2000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!condition()) {
-    if (Date.now() > deadline) throw new Error('waitFor timed out');
+    if (Date.now() > deadline) {
+      throw new Error('waitFor timed out');
+    }
     await sleep(10);
   }
 }
@@ -1373,7 +1375,9 @@ describe('board-queue-preview tombstone', () => {
       // A private board's channel never carried a snapshot.
       expect(received.get(privateBoard)).toEqual([]);
     } finally {
-      for (const unsubscribe of unsubscribes) unsubscribe();
+      for (const unsubscribe of unsubscribes) {
+        unsubscribe();
+      }
       // Account deletion hands the scrubbed boards to the system owner.
       for (const boardId of boardIds) {
         await db.delete(dbSchema.userBoards).where(eq(dbSchema.userBoards.id, boardId));
@@ -1623,7 +1627,9 @@ describe('board-queue-preview first-bind seed', () => {
 describe('board-queue-preview after an explicit board merge', () => {
   beforeAll(async () => {
     await pubsub.initialize();
-    if (process.env.REDIS_URL) expect(pubsub.isRedisConnected()).toBe(true);
+    if (process.env.REDIS_URL) {
+      expect(pubsub.isRedisConnected()).toBe(true);
+    }
   });
   beforeEach(async () => {
     await cleanup();
@@ -1746,8 +1752,11 @@ describe('board-queue-preview after an explicit board merge', () => {
         await publishBoardQueuePreviewTombstoneForSession(sessionId);
         await waitFor(() => received.length === 1);
         expect(received).toHaveLength(1);
-        if (isPublic) expect(received[0].current?.queueItemUuid).toBe('queue-item-42');
-        else expect(received[0]).toMatchObject({ current: null, queueLength: 0 });
+        if (isPublic) {
+          expect(received[0].current?.queueItemUuid).toBe('queue-item-42');
+        } else {
+          expect(received[0]).toMatchObject({ current: null, queueLength: 0 });
+        }
       } finally {
         unsubscribe();
       }
@@ -1780,7 +1789,9 @@ describe('board-queue-preview after an explicit board merge', () => {
       const { original, canonical, sessionId } = await mergedSession(nullPrimary);
       await db.delete(dbSchema.boardModerationEvents).where(eq(dbSchema.boardModerationEvents.boardId, canonical.id));
       await db.update(dbSchema.userBoards).set({ isPublic: false }).where(eq(dbSchema.userBoards.id, original.id));
-      if (nullPrimary) expect(await getBoardQueuePreviewSnapshot(canonical.id)).toBeNull();
+      if (nullPrimary) {
+        expect(await getBoardQueuePreviewSnapshot(canonical.id)).toBeNull();
+      }
       const publish = vi.spyOn(pubsub, 'publishBoardQueuePreview');
       try {
         await publishBoardQueuePreviewForSession(sessionId);
@@ -1824,12 +1835,12 @@ describe('board-queue-preview after an explicit board merge', () => {
     'does not redirect previews without matching merge and durable evidence: %s',
     async (kind) => {
       const { original, canonical, sessionId } = await mergedSession();
-      if (kind === 'plain-delete')
+      if (kind === 'plain-delete') {
         await db
           .update(dbSchema.userBoards)
           .set({ mergedIntoBoardUuid: null })
           .where(eq(dbSchema.userBoards.id, original.id));
-      else {
+      } else {
         const otherBoardId = await makeBoard({ isPublic: true });
         await db
           .update(dbSchema.boardSessions)
@@ -1876,12 +1887,18 @@ describe('board-queue-preview Redis binding', () => {
   });
 
   afterAll(async () => {
-    if (inspectionRedis) await inspectionRedis.quit().catch(() => {});
-    if (pubsub.isRedisConnected()) await redisClientManager.disconnect().catch(() => {});
+    if (inspectionRedis) {
+      await inspectionRedis.quit().catch(() => {});
+    }
+    if (pubsub.isRedisConnected()) {
+      await redisClientManager.disconnect().catch(() => {});
+    }
   });
 
   it('commitBoardClimb writes the reverse board→session key with a TTL in the same pipeline', async () => {
-    if (!redisOn || !inspectionRedis) return;
+    if (!redisOn || !inspectionRedis) {
+      return;
+    }
     const boardId = `redis-binding-board-${Date.now()}`;
     const sessionId = `redis-binding-session-${Date.now()}`;
 
@@ -1928,7 +1945,9 @@ describe('board-queue-preview Redis binding', () => {
   });
 
   it('getBoardSession returns null for an unbound board', async () => {
-    if (!redisOn) return;
+    if (!redisOn) {
+      return;
+    }
     expect(await pubsub.getBoardSession(`never-bound-${Date.now()}`)).toBeNull();
   });
 });

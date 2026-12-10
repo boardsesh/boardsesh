@@ -34,7 +34,9 @@ function emailDigestKey(secret: PartnerSecret): Buffer {
 /** The digest a new ban stores: under the newest keyring version. */
 export function partnerBanEmailDigest(email: string, keyring: readonly PartnerSecret[]): string {
   const [newest] = keyring;
-  if (!newest) throw new Error('The partner keyring is empty.');
+  if (!newest) {
+    throw new Error('The partner keyring is empty.');
+  }
   const digest = createHmac('sha256', emailDigestKey(newest)).update(normalizeAccountEmail(email)).digest('hex');
   return `${EMAIL_DIGEST_PREFIX}.${newest.version}.${digest}`;
 }

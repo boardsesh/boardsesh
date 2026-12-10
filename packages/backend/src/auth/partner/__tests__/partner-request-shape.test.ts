@@ -43,7 +43,9 @@ describe('guards decide on the value the provider acts on', () => {
 
   const codeOf = (location: string | null) => {
     const code = new URL(location!).searchParams.get('code');
-    if (!code) throw new Error(`Expected a code in ${location}`);
+    if (!code) {
+      throw new Error(`Expected a code in ${location}`);
+    }
     return code;
   };
 

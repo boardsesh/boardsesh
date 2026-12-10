@@ -69,10 +69,14 @@ void test(
       await sql.unsafe(`CREATE SCHEMA "${schema}"`);
       await sql.unsafe(`SET search_path TO "${schema}"`);
       await sql.unsafe('CREATE TABLE users(id text PRIMARY KEY)');
-      for (const table of [userBoardMappings, auroraCredentials]) await createStrictTable(sql, table);
+      for (const table of [userBoardMappings, auroraCredentials]) {
+        await createStrictTable(sql, table);
+      }
       await applyGeneratedMigration(sql, schema, '_moonboard_oneoff_user_import');
       const climbers = ['finished', 'relinked', 'switched', 'running', 'never', 'unmapped'];
-      for (const id of climbers) await sql`INSERT INTO users VALUES (${id})`;
+      for (const id of climbers) {
+        await sql`INSERT INTO users VALUES (${id})`;
+      }
       const link = (userId: string, accountId: string) =>
         sql`INSERT INTO user_board_mappings(user_id,board_type,board_user_id_text,board_username)
           VALUES (${userId},'moonboard',${accountId},${userId})`;
@@ -148,7 +152,9 @@ void test(
       // Everything below is created, and so owned, by the table owner.
       await sql.unsafe(`SET ROLE "${owner}"; SET search_path TO "${schema}"`);
       await sql.unsafe('CREATE TABLE users(id text PRIMARY KEY)');
-      for (const table of [userBoardMappings, auroraCredentials]) await createStrictTable(sql, table);
+      for (const table of [userBoardMappings, auroraCredentials]) {
+        await createStrictTable(sql, table);
+      }
       await applyGeneratedMigration(sql, schema, '_moonboard_oneoff_user_import');
       await applyGeneratedMigration(sql, schema, '_moonboard_forget_login_after_import');
       await sql.unsafe(`GRANT USAGE ON SCHEMA "${schema}" TO "${worker}";

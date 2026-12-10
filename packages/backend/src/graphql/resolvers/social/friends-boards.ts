@@ -56,7 +56,9 @@ export async function readFriendsBoards(
     .leftJoin(dbSchema.userProfiles, eq(dbSchema.userProfiles.userId, boards.ownerId))
     .where(whereClause);
   const totalCount = Number(countRow?.count ?? 0);
-  if (totalCount === 0 || offset >= totalCount) return { items: [], totalCount, hasMore: false };
+  if (totalCount === 0 || offset >= totalCount) {
+    return { items: [], totalCount, hasMore: false };
+  }
 
   // Order keys only, never returned. The viewer's own logs on the board read
   // `boardsesh_ticks_board_user_idx`. The owner's latest log walks
@@ -103,7 +105,9 @@ export async function readFriendsBoards(
     const fullBoard = row.canClimb ? enriched.get(row.board.uuid) : undefined;
     // Readable in the WHERE but not by the time it was enriched (a revoke in
     // between): leave it out rather than downgrade it to a request card.
-    if (row.canClimb && !fullBoard) continue;
+    if (row.canClimb && !fullBoard) {
+      continue;
+    }
     items.push({
       viewerAccess: fullBoard ? 'CAN_CLIMB' : row.requested ? 'REQUESTED' : 'CAN_REQUEST',
       owner: { userId: row.board.ownerId, displayName: row.ownerName, avatarUrl: row.ownerAvatar },

@@ -20,8 +20,12 @@ export function captureFixedSystemOwnerOrderMode(
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ): FixedSystemOwnerOrderMode {
   const mode = environment.CURRENT_STORE_FIXED_SYSTEM_OWNER_ORDER_MODE;
-  if (mode === undefined || mode === '' || mode === 'legacy') return 'legacy';
-  if (mode === 'cooperative-staging') return mode;
+  if (mode === undefined || mode === '' || mode === 'legacy') {
+    return 'legacy';
+  }
+  if (mode === 'cooperative-staging') {
+    return mode;
+  }
   throw new FixedSystemOwnerOrderError('invalid_mode');
 }
 
@@ -67,7 +71,9 @@ async function acquireFixedSystemOwnerKey(
       ? sql`SELECT pg_catalog.pg_try_advisory_xact_lock(${FIXED_SYSTEM_OWNER_LOCK_NAMESPACE}, ${FIXED_SYSTEM_OWNER_LOCK_KEY}) AS acquired`
       : sql`SELECT pg_catalog.pg_try_advisory_xact_lock_shared(${FIXED_SYSTEM_OWNER_LOCK_NAMESPACE}, ${FIXED_SYSTEM_OWNER_LOCK_KEY}) AS acquired`,
   );
-  if (!Array.isArray(rows) || rows.length !== 1) throw new FixedSystemOwnerOrderError('invalid_result');
+  if (!Array.isArray(rows) || rows.length !== 1) {
+    throw new FixedSystemOwnerOrderError('invalid_result');
+  }
   const observed: unknown = rows[0];
   if (
     typeof observed !== 'object' ||
@@ -78,7 +84,9 @@ async function acquireFixedSystemOwnerKey(
   ) {
     throw new FixedSystemOwnerOrderError('invalid_result');
   }
-  if (!observed.acquired) throw new FixedSystemOwnerOrderError('busy');
+  if (!observed.acquired) {
+    throw new FixedSystemOwnerOrderError('busy');
+  }
 }
 
 /** Default-off content adoption; shared, so adopted writers never exclude each other. */
@@ -86,7 +94,11 @@ export async function lockCooperativeFixedSystemOwnerTransaction(
   transaction: FixedSystemOwnerTransaction,
   mode: FixedSystemOwnerOrderMode,
 ): Promise<void> {
-  if (mode === 'legacy') return;
-  if (mode !== 'cooperative-staging') throw new FixedSystemOwnerOrderError('invalid_mode');
+  if (mode === 'legacy') {
+    return;
+  }
+  if (mode !== 'cooperative-staging') {
+    throw new FixedSystemOwnerOrderError('invalid_mode');
+  }
   await lockSharedFixedSystemOwnerTransaction(transaction);
 }

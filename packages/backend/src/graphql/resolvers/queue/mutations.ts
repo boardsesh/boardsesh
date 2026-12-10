@@ -81,7 +81,7 @@ export const queueMutations = {
       validateInput(QueueIndexSchema, position, 'position');
     }
 
-    if (DEBUG)
+    if (DEBUG) {
       logger.info(
         '[addQueueItem] Adding item:',
         item.climb?.name,
@@ -90,6 +90,7 @@ export const queueMutations = {
         'at position:',
         position,
       );
+    }
 
     const nowSlotRules = isNowSlotSession(sessionId);
     // Track the original queue length for the metrics
@@ -104,19 +105,22 @@ export const queueMutations = {
 
     try {
       addition = await withQueueVersionRetry('addQueueItem', sessionId, async (currentState) => {
-        if (DEBUG)
+        if (DEBUG) {
           logger.info(
             '[addQueueItem] Current state - queue size:',
             currentState.queue.length,
             'version:',
             currentState.version,
           );
+        }
         originalQueueLength = currentState.queue.length;
 
         // Only add if not already in queue
         if (currentState.queue.some((i) => i.uuid === item.uuid)) {
           // Item already in queue - return without publishing event
-          if (DEBUG) logger.info('[addQueueItem] Item already in queue, skipping');
+          if (DEBUG) {
+            logger.info('[addQueueItem] Item already in queue, skipping');
+          }
           return null;
         }
 
@@ -204,7 +208,9 @@ export const queueMutations = {
         } catch (error) {
           // A crewmate's write landed in between and published its own event.
           // The array stays untrimmed until the next write trims it.
-          if (!(error instanceof VersionConflictError)) throw error;
+          if (!(error instanceof VersionConflictError)) {
+            throw error;
+          }
           logger.info(`[addQueueItem] Follow-up FullSync for session ${sessionId} lost its version; skipped`);
         }
       }
@@ -765,7 +771,9 @@ export const queueMutations = {
         // replace must not acquire a brand-new user-facing failure mode just
         // because the session is under write pressure — drop to the legacy
         // no-conflict overwrite, which is exactly what this call did before.
-        if (!(error instanceof VersionConflictError)) throw error;
+        if (!(error instanceof VersionConflictError)) {
+          throw error;
+        }
         logger.warn(
           `[setQueue] Concurrent-add merge exhausted its version-conflict retries for session ${sessionId} — falling back to the legacy wholesale overwrite (#3933).`,
         );
@@ -789,7 +797,9 @@ export const queueMutations = {
         writeResult = versioned.write;
         finalState = versioned.composed;
       } catch (error) {
-        if (!(error instanceof VersionConflictError)) throw error;
+        if (!(error instanceof VersionConflictError)) {
+          throw error;
+        }
         logger.warn(
           `[setQueue] Versioned line derivation exhausted its retries for session ${sessionId}; writing unversioned.`,
         );

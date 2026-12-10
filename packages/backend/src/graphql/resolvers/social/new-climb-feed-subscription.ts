@@ -51,7 +51,9 @@ export const newClimbFeedSubscription = {
       // moment it matters and is free on the other eight board types (null gate).
       const gate = sprayStreamGate(boardType, layoutId, ctx.userId);
       for await (const event of asyncIterator) {
-        if (gate && !(await gate())) return;
+        if (gate && !(await gate())) {
+          return;
+        }
         // Re-read the climb per event. Who set it does not decide whether it is
         // sent (a published, listed climb is public whoever set it), but the
         // row may have changed since the publisher announced it: the community
@@ -73,7 +75,9 @@ export const newClimbFeedSubscription = {
             ),
           )
           .limit(1);
-        if (!stillAnnounced) continue;
+        if (!stillAnnounced) {
+          continue;
+        }
         yield { newClimbCreated: event };
       }
     }),

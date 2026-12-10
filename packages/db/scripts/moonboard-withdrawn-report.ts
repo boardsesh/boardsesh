@@ -74,7 +74,9 @@ export function buildCatalogProblemIndex(args: BuildCatalogProblemIndexArgs): Ca
 
   const resolve = (problemId: number): string | undefined => {
     const aliasUuid = catalogClimbUuid({ id: problemId });
-    if (!canonicalByAlias.has(aliasUuid)) return undefined;
+    if (!canonicalByAlias.has(aliasUuid)) {
+      return undefined;
+    }
     return terminalCanonicalUuid(aliasUuid, canonicalByAlias);
   };
 
@@ -87,16 +89,25 @@ export function buildCatalogProblemIndex(args: BuildCatalogProblemIndexArgs): Ca
   for (const problem of problems) {
     currentIds.add(problem.id);
     const canonicalUuid = resolve(problem.id);
-    if (!canonicalUuid) continue;
+    if (!canonicalUuid) {
+      continue;
+    }
     withAlias++;
-    if (problem.dateDeleted || problem.Active === false) withdrawnUuids.add(canonicalUuid);
-    else liveUuids.add(canonicalUuid);
+    if (problem.dateDeleted || problem.Active === false) {
+      withdrawnUuids.add(canonicalUuid);
+    } else {
+      liveUuids.add(canonicalUuid);
+    }
   }
 
   for (const problemId of previousProblemIds ?? []) {
-    if (currentIds.has(problemId)) continue;
+    if (currentIds.has(problemId)) {
+      continue;
+    }
     const canonicalUuid = resolve(problemId);
-    if (canonicalUuid) vanishedUuids.add(canonicalUuid);
+    if (canonicalUuid) {
+      vanishedUuids.add(canonicalUuid);
+    }
   }
 
   // A climb something still publishes is not withdrawn, whatever else points at it.
@@ -105,7 +116,9 @@ export function buildCatalogProblemIndex(args: BuildCatalogProblemIndexArgs): Ca
     vanishedUuids.delete(uuid);
   }
   // An explicit dateDeleted outranks "absent from a paginated capture".
-  for (const uuid of withdrawnUuids) vanishedUuids.delete(uuid);
+  for (const uuid of withdrawnUuids) {
+    vanishedUuids.delete(uuid);
+  }
 
   return { liveUuids, withdrawnUuids, vanishedUuids, aliasCoverage: { withAlias, total: problems.length } };
 }
@@ -114,7 +127,9 @@ export function buildCatalogProblemIndex(args: BuildCatalogProblemIndexArgs): Ca
 export function classifyWithdrawnClimbs(listed: ListedClimb[], index: CatalogProblemIndex): WithdrawnClimb[] {
   const classified: WithdrawnClimb[] = [];
   for (const climb of listed) {
-    if (index.liveUuids.has(climb.uuid)) continue;
+    if (index.liveUuids.has(climb.uuid)) {
+      continue;
+    }
     const reason: WithdrawnReason = index.withdrawnUuids.has(climb.uuid)
       ? 'withdrawn-upstream'
       : index.vanishedUuids.has(climb.uuid)

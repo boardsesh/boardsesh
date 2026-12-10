@@ -31,7 +31,9 @@ const boardFilter = args.includes('--board') ? args[args.indexOf('--board') + 1]
 // (the SQL LIMIT clause would then ship with NaN, the runtime would
 // coerce, and progress reporting would be misleading either way).
 function parseBatchSize(): number {
-  if (!args.includes('--batch-size')) return 500;
+  if (!args.includes('--batch-size')) {
+    return 500;
+  }
   const raw = args[args.indexOf('--batch-size') + 1];
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed <= 0 || !Number.isInteger(parsed)) {
@@ -56,15 +58,21 @@ type ParsedHold = {
  * package. If you tweak the parser's behaviour, update both sites.
  */
 function parseFrames(boardType: BoardName, frames: string): ParsedHold[] {
-  if (!frames) return [];
+  if (!frames) {
+    return [];
+  }
   const frameMap = convertLitUpHoldsStringToMap(frames, boardType);
   const rows: ParsedHold[] = [];
   for (const [frameIndexKey, holdsMap] of Object.entries(frameMap)) {
     const frameNumber = Number(frameIndexKey);
     for (const [holdIdKey, hold] of Object.entries(holdsMap)) {
-      if (isSentinelHoldState(hold.state)) continue;
+      if (isSentinelHoldState(hold.state)) {
+        continue;
+      }
       const holdId = Number(holdIdKey);
-      if (!Number.isFinite(holdId)) continue;
+      if (!Number.isFinite(holdId)) {
+        continue;
+      }
       rows.push({ frameNumber, holdId, holdState: hold.state });
     }
   }
@@ -116,7 +124,9 @@ async function main() {
     }
 
     for (const bt of boardTypes) {
-      if (boardFilter && bt.board_type !== boardFilter) continue;
+      if (boardFilter && bt.board_type !== boardFilter) {
+        continue;
+      }
 
       const totalEligible = Number(bt.eligible_count);
       let processed = 0;
@@ -147,7 +157,9 @@ async function main() {
           `,
         );
 
-        if (batchRows.length === 0) break;
+        if (batchRows.length === 0) {
+          break;
+        }
 
         const rowsToInsert: Array<{
           board_type: string;
@@ -205,7 +217,9 @@ async function main() {
           `  ${processed.toLocaleString()} / ${totalEligible.toLocaleString()} (${pct}%) — ${inserted.toLocaleString()} hold rows inserted`,
         );
 
-        if (batchRows.length < batchSize) break;
+        if (batchRows.length < batchSize) {
+          break;
+        }
       }
 
       console.info(

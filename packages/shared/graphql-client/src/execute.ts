@@ -106,7 +106,9 @@ export function execute<TData = unknown, TVariables = Record<string, unknown>>(
       }, options.timeoutMs);
 
       function settle(fn: () => void) {
-        if (hasResolved) return;
+        if (hasResolved) {
+          return;
+        }
         hasResolved = true;
         clearTimeout(timer);
         unsubscribe?.();

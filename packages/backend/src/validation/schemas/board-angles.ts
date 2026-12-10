@@ -9,7 +9,9 @@ export const BOARD_ANGLE_VALIDATION_MESSAGE = 'Negative angle is not supported f
  * upper bounds.
  */
 export function isBoardAngleSupported(boardType: string, angle: number | null | undefined): boolean {
-  if (angle == null || angle >= 0) return true;
+  if (angle == null || angle >= 0) {
+    return true;
+  }
 
   const boardName = toBoardName(boardType);
   return boardName !== null && getRoutableBoardAngles(boardName).includes(angle);

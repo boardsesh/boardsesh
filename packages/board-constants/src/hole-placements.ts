@@ -48,7 +48,9 @@ const hasGlobalRequire = typeof require === 'function';
 
 let cachedNodeRequire: ((path: string) => unknown) | null = null;
 function nodeRequire(): (path: string) => unknown {
-  if (cachedNodeRequire) return cachedNodeRequire;
+  if (cachedNodeRequire) {
+    return cachedNodeRequire;
+  }
   const getBuiltinModule = (process as unknown as { getBuiltinModule?: (id: string) => unknown }).getBuiltinModule;
   if (typeof getBuiltinModule !== 'function') {
     // process.getBuiltinModule landed in Node 22.3. The repo pins
@@ -109,9 +111,13 @@ const shardCache = new Map<string, BoardHolePlacements>();
  * handwritten helpers, not the Aurora generator) resolve to an empty record.
  */
 export function getBoardHolePlacements(boardName: BoardName): BoardHolePlacements {
-  if (boardName === 'quantum') return getQuantumHolePlacements();
+  if (boardName === 'quantum') {
+    return getQuantumHolePlacements();
+  }
   const cached = shardCache.get(boardName);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const loader = HOLE_PLACEMENT_SHARD_LOADERS[boardName];
   const placements = loader ? loader() : EMPTY_BOARD;

@@ -291,7 +291,9 @@ export const GYM_BOARD_SUMMARY_ANGLES_PER_TYPE = 6;
  *   while setting up their board.
  */
 export function gymListingState(ownerId: string, ownerHoldsClaimOrHandover: boolean): GymListingState {
-  if (ownerId === SYSTEM_BOARD_OWNER_ID) return 'UNCLAIMED';
+  if (ownerId === SYSTEM_BOARD_OWNER_ID) {
+    return 'UNCLAIMED';
+  }
   return ownerHoldsClaimOrHandover ? 'RUN_BY_GYM' : 'CLIMBER_LISTED';
 }
 
@@ -612,7 +614,9 @@ async function hasGymCommunityAccess(
   knownRoles?: Awaited<ReturnType<typeof getUserCommunityRoles>>,
 ): Promise<boolean> {
   const roles = knownRoles ?? (await getUserCommunityRoles(userId, executor, options));
-  if (rolesGrantAdminOrLeader(roles, null)) return true;
+  if (rolesGrantAdminOrLeader(roles, null)) {
+    return true;
+  }
   const coveredTypes = [
     ...new Set(
       roles.flatMap((role) =>
@@ -620,7 +624,9 @@ async function hasGymCommunityAccess(
       ),
     ),
   ];
-  if (coveredTypes.length === 0) return false;
+  if (coveredTypes.length === 0) {
+    return false;
+  }
   const witness = executor
     .select({ id: dbSchema.userBoards.id })
     .from(dbSchema.userBoards)
@@ -636,7 +642,9 @@ async function hasGymCommunityAccess(
   try {
     return (options.lock ? await witness.for('share', { noWait: true }) : await witness).length > 0;
   } catch (error) {
-    if (getPostgresErrorCode(error) !== '55P03') throw error;
+    if (getPostgresErrorCode(error) !== '55P03') {
+      throw error;
+    }
     throw new GraphQLError('This board is changing. Retry the same action in a moment.', {
       extensions: { code: 'CONFLICT' },
     });
@@ -651,7 +659,9 @@ async function userHasGymAccess(
   executor: GymAccessExecutor,
   options: GymAccessOptions,
 ): Promise<boolean> {
-  if (!options.lock && (gym.ownerId === userId || (level === 'view' && gym.isPublic))) return true;
+  if (!options.lock && (gym.ownerId === userId || (level === 'view' && gym.isPublic))) {
+    return true;
+  }
   const members = executor
     .select({ role: dbSchema.gymMembers.role })
     .from(dbSchema.gymMembers)
@@ -661,9 +671,15 @@ async function userHasGymAccess(
   // Child-board actions may use a different role from the gym edit permission.
   // Pin all existing role rows even when a membership already permits editing.
   const roles = options.lock ? await getUserCommunityRoles(userId, executor, options) : undefined;
-  if (gym.ownerId === userId || (level === 'view' && gym.isPublic)) return true;
-  if (member?.role === 'admin' || ((level === 'edit' || level === 'view') && member?.role === 'editor')) return true;
-  if (level === 'admin') return false;
+  if (gym.ownerId === userId || (level === 'view' && gym.isPublic)) {
+    return true;
+  }
+  if (member?.role === 'admin' || ((level === 'edit' || level === 'view') && member?.role === 'editor')) {
+    return true;
+  }
+  if (level === 'admin') {
+    return false;
+  }
   return hasGymCommunityAccess(gym, userId, executor, options, roles);
 }
 
@@ -750,7 +766,9 @@ export async function requireGymOwnerOrAdmin(
   options: GymAccessOptions = {},
 ): Promise<GymRow> {
   const gym = await resolveCanonicalGymByUuid(gymUuid, executor);
-  if (!gym) throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
+  if (!gym) {
+    throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
+  }
   if (!(await userCanAdminGym(gym, userId, executor, options))) {
     throw new GraphQLError('Not authorized: must be gym owner or admin', { extensions: { code: 'FORBIDDEN' } });
   }
@@ -817,7 +835,9 @@ export async function requireBoardGymLinkAccess(opts: {
 
   // Staff keep the unconditional path — including for gyms or boards that have
   // no coordinates at all, which would otherwise fail the proximity test.
-  if (isOwner || memberRole === 'admin') return gym;
+  if (isOwner || memberRole === 'admin') {
+    return gym;
+  }
 
   // A private gym must be indistinguishable from a non-existent one, or this
   // becomes a probe for private home-wall gyms.
@@ -828,16 +848,22 @@ export async function requireBoardGymLinkAccess(opts: {
   // they share a message: probe five times, then call once against a known
   // public gym — "rate limit exceeded" means the uuid is a live private gym,
   // "not authorized" means it doesn't exist.
-  if (!gym.isPublic) throw new Error('Gym not found');
+  if (!gym.isPublic) {
+    throw new Error('Gym not found');
+  }
 
   // Editing a wall through its current gym or a community role is not consent
   // to give another gym's staff edit rights. Only its owner can self-link it.
-  if (boardOwnerId !== userId) throw new Error('Not authorized to link board to this gym');
+  if (boardOwnerId !== userId) {
+    throw new Error('Not authorized to link board to this gym');
+  }
 
   // Staff took this board off this gym. Said plainly, before the rate limit and
   // the proximity rules, so the creator learns who to ask rather than why a
   // distance check failed.
-  if (boardId != null && (await isBoardHeldOffGym(boardId, gym.id))) throw boardHeldOffGymError();
+  if (boardId != null && (await isBoardHeldOffGym(boardId, gym.id))) {
+    throw boardHeldOffGymError();
+  }
 
   // The tight bucket belongs to the self-service path only. Charged here rather
   // than at the call site so a gym owner adding several boards to their OWN gym
@@ -934,8 +960,12 @@ export async function requireGymEditAccess(
   options: GymAccessOptions = {},
 ): Promise<GymRow> {
   const gym = await resolveCanonicalGymByUuid(gymUuid, executor);
-  if (!gym) throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
-  if (await userCanEditGym(gym, userId, executor, options)) return gym;
+  if (!gym) {
+    throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
+  }
+  if (await userCanEditGym(gym, userId, executor, options)) {
+    return gym;
+  }
   throw new GraphQLError('Not authorized to edit this gym', { extensions: { code: 'FORBIDDEN' } });
 }
 
@@ -951,8 +981,12 @@ export async function requireGymGrantAccess(
   options: GymAccessOptions = {},
 ): Promise<typeof dbSchema.gyms.$inferSelect> {
   const gym = await resolveCanonicalGymByUuid(gymUuid, executor);
-  if (!gym) throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
-  if (await userCanGrantGymAccess(gym, userId, executor, options)) return gym;
+  if (!gym) {
+    throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
+  }
+  if (await userCanGrantGymAccess(gym, userId, executor, options)) {
+    return gym;
+  }
   throw new Error('Not authorized to grant write access for this gym');
 }
 
@@ -980,7 +1014,9 @@ async function withGymStaffLock<T>(
       .where(and(eq(dbSchema.gyms.id, gym.id), isNull(dbSchema.gyms.deletedAt)))
       .limit(1)
       .for('update');
-    if (!locked) throw new Error('Gym not found');
+    if (!locked) {
+      throw new Error('Gym not found');
+    }
     if (
       !(await userHasGymAccess(
         { ...gym, ownerId: locked.ownerId },
@@ -989,8 +1025,9 @@ async function withGymStaffLock<T>(
         tx,
         {},
       ))
-    )
+    ) {
       throw new Error(unauthorizedMessage);
+    }
     return work(tx);
   });
 }
@@ -1014,7 +1051,9 @@ export async function viewerCanSeeGym(
   executor: GymAccessExecutor = db,
   options: GymAccessOptions = {},
 ): Promise<boolean> {
-  if (!viewerId) return gym.isPublic;
+  if (!viewerId) {
+    return gym.isPublic;
+  }
   return userHasGymAccess(gym, viewerId, 'view', executor, options);
 }
 
@@ -1036,9 +1075,13 @@ async function resolveViewableGym(
   gym: typeof dbSchema.gyms.$inferSelect | null,
   ctx: ConnectionContext,
 ): Promise<Awaited<ReturnType<typeof enrichGym>> | null> {
-  if (!gym) return null;
+  if (!gym) {
+    return null;
+  }
   const viewerId = ctx.isAuthenticated ? ctx.userId : undefined;
-  if (!(await viewerCanSeeGym(gym, viewerId))) return null;
+  if (!(await viewerCanSeeGym(gym, viewerId))) {
+    return null;
+  }
   return enrichGym(gym, viewerId);
 }
 
@@ -1103,7 +1146,9 @@ export const socialGymQueries = {
     const memberCondition = inArray(dbSchema.gyms.id, memberGymIdsSubquery);
     const followedCondition = followedGymIds.length > 0 ? inArray(dbSchema.gyms.id, followedGymIds) : undefined;
     const matchConditions: SQL[] = [ownerCondition, memberCondition];
-    if (followedCondition) matchConditions.push(followedCondition);
+    if (followedCondition) {
+      matchConditions.push(followedCondition);
+    }
     if (includeManaged) {
       const coveringRole = db
         .select({ userId: dbSchema.communityRoles.userId })
@@ -1227,7 +1272,9 @@ export const socialGymQueries = {
           )})`,
         );
       }
-      if (parts.length === 0) return null;
+      if (parts.length === 0) {
+        return null;
+      }
       return sql`EXISTS (SELECT 1 FROM user_boards ub WHERE ub.gym_id = ${gymId} AND ub.deleted_at IS NULL AND ${sql.join(
         parts,
         sql` AND `,
@@ -1317,19 +1364,27 @@ export const socialGymQueries = {
     }
 
     const textBoardMatch = boardMatchExists(sql`${dbSchema.gyms.id}`);
-    if (textBoardMatch) conditions.push(textBoardMatch);
+    if (textBoardMatch) {
+      conditions.push(textBoardMatch);
+    }
     const textMultiBoardType = multiBoardTypeExists(sql`${dbSchema.gyms.id}`);
-    if (textMultiBoardType) conditions.push(textMultiBoardType);
+    if (textMultiBoardType) {
+      conditions.push(textMultiBoardType);
+    }
     // Pushed into the shared conditions array, so the count and the rows query
     // below both derive from the same `whereClause`.
     const textSlugPresent = slugPresentFilter(requireSlug, sql`${dbSchema.gyms.slug}`);
-    if (textSlugPresent) conditions.push(textSlugPresent);
+    if (textSlugPresent) {
+      conditions.push(textSlugPresent);
+    }
     const textLocation = gymLocationFilter(
       requireLocation,
       sql`${dbSchema.gyms.latitude}`,
       sql`${dbSchema.gyms.longitude}`,
     );
-    if (textLocation) conditions.push(textLocation);
+    if (textLocation) {
+      conditions.push(textLocation);
+    }
 
     const whereClause = and(...conditions);
 
@@ -1462,7 +1517,9 @@ export const socialGymMutations = {
           executor: tx,
         });
         const blocking = blockingSimilarGyms(similarGyms, duplicateCheckMode, acknowledgedGymUuids);
-        if (blocking.length > 0) return { kind: 'refused' as const, blocking };
+        if (blocking.length > 0) {
+          return { kind: 'refused' as const, blocking };
+        }
 
         if (similarGyms.length > 0) {
           // The one path that lists a gym beside ones the climber saw. Leave a
@@ -1515,7 +1572,9 @@ export const socialGymMutations = {
       // The failed insert aborted the transaction, so run the whole create
       // again: it re-checks under the locks and picks the next free slug. Once:
       // a second collision in a row is not a race worth hiding.
-      if (!isUniqueViolation(error, 'gyms_unique_slug')) throw error;
+      if (!isUniqueViolation(error, 'gyms_unique_slug')) {
+        throw error;
+      }
       logger.info('createGym: slug taken by a concurrent create, retrying', { userId });
       outcome = await createInTransaction();
     }
@@ -1558,7 +1617,9 @@ export const socialGymMutations = {
             )
             .limit(1)
             .for('update');
-          if (!lockedBoard) return;
+          if (!lockedBoard) {
+            return;
+          }
           await tx.update(dbSchema.userBoards).set({ gymId: gym.id }).where(eq(dbSchema.userBoards.id, board.id));
           // The creator moving their own board, on the record for a staff re-list.
           await recordOwnerGymLinkChange(tx, {
@@ -1592,8 +1653,12 @@ export const socialGymMutations = {
       syncFrozenAt: new Date(),
     };
 
-    if (validatedInput.name !== undefined) updateValues.name = validatedInput.name;
-    if (validatedInput.description !== undefined) updateValues.description = validatedInput.description;
+    if (validatedInput.name !== undefined) {
+      updateValues.name = validatedInput.name;
+    }
+    if (validatedInput.description !== undefined) {
+      updateValues.description = validatedInput.description;
+    }
     // Opening hours carry their own confirmation stamp: any write re-dates them
     // (the public page renders "Confirmed <date>"), and clearing the line clears
     // the stamp with it so no date outlives the hours it vouched for. An omitted
@@ -1611,7 +1676,9 @@ export const socialGymMutations = {
       updateValues.hours = nextHours;
       updateValues.hoursUpdatedAt = nextHours === null ? null : new Date();
     }
-    if (validatedInput.address !== undefined) updateValues.address = validatedInput.address;
+    if (validatedInput.address !== undefined) {
+      updateValues.address = validatedInput.address;
+    }
     if (validatedInput.website !== undefined) {
       const nextWebsite = validatedInput.website;
       updateValues.website = nextWebsite;
@@ -1635,21 +1702,41 @@ export const socialGymMutations = {
       const vouchesOnChange = callerIsGymOwner && nextWebsite != null;
       updateValues.websiteVouchedByOwner = sql`CASE WHEN ${dbSchema.gyms.website} IS DISTINCT FROM ${nextWebsite}::text THEN ${vouchesOnChange}::boolean ELSE ${dbSchema.gyms.websiteVouchedByOwner} END`;
     }
-    if (validatedInput.contactEmail !== undefined) updateValues.contactEmail = validatedInput.contactEmail;
-    if (validatedInput.contactPhone !== undefined) updateValues.contactPhone = validatedInput.contactPhone;
-    if (validatedInput.latitude !== undefined) updateValues.latitude = validatedInput.latitude;
-    if (validatedInput.longitude !== undefined) updateValues.longitude = validatedInput.longitude;
-    if (validatedInput.isPublic !== undefined) updateValues.isPublic = validatedInput.isPublic;
-    if (validatedInput.isListed !== undefined) updateValues.isListed = validatedInput.isListed;
-    if (validatedInput.imageUrl !== undefined) updateValues.imageUrl = validatedInput.imageUrl;
+    if (validatedInput.contactEmail !== undefined) {
+      updateValues.contactEmail = validatedInput.contactEmail;
+    }
+    if (validatedInput.contactPhone !== undefined) {
+      updateValues.contactPhone = validatedInput.contactPhone;
+    }
+    if (validatedInput.latitude !== undefined) {
+      updateValues.latitude = validatedInput.latitude;
+    }
+    if (validatedInput.longitude !== undefined) {
+      updateValues.longitude = validatedInput.longitude;
+    }
+    if (validatedInput.isPublic !== undefined) {
+      updateValues.isPublic = validatedInput.isPublic;
+    }
+    if (validatedInput.isListed !== undefined) {
+      updateValues.isListed = validatedInput.isListed;
+    }
+    if (validatedInput.imageUrl !== undefined) {
+      updateValues.imageUrl = validatedInput.imageUrl;
+    }
     // Branding: an explicit null clears the column (reset-to-default in the manage
     // UI); `undefined` (field omitted) leaves it untouched.
-    if (validatedInput.logoUrl !== undefined) updateValues.logoUrl = validatedInput.logoUrl;
-    if (validatedInput.brandPrimaryColor !== undefined)
+    if (validatedInput.logoUrl !== undefined) {
+      updateValues.logoUrl = validatedInput.logoUrl;
+    }
+    if (validatedInput.brandPrimaryColor !== undefined) {
       updateValues.brandPrimaryColor = validatedInput.brandPrimaryColor;
-    if (validatedInput.brandAccentColor !== undefined) updateValues.brandAccentColor = validatedInput.brandAccentColor;
-    if (validatedInput.brandBackgroundColor !== undefined)
+    }
+    if (validatedInput.brandAccentColor !== undefined) {
+      updateValues.brandAccentColor = validatedInput.brandAccentColor;
+    }
+    if (validatedInput.brandBackgroundColor !== undefined) {
       updateValues.brandBackgroundColor = validatedInput.brandBackgroundColor;
+    }
 
     // A change to the name, address, coordinates, website, phone or hours
     // closes the gym's "wrong address or details" reports as fixed, in this
@@ -1687,7 +1774,9 @@ export const socialGymMutations = {
             ),
           )
           .limit(1);
-        if (slugConflict) throw new Error('Slug is already taken');
+        if (slugConflict) {
+          throw new Error('Slug is already taken');
+        }
         updateValues.slug = validatedInput.slug;
       }
       const [row] = await tx.update(dbSchema.gyms).set(updateValues).where(eq(dbSchema.gyms.id, gym.id)).returning();
@@ -1696,7 +1785,9 @@ export const socialGymMutations = {
         const next: Record<string, unknown> = row;
         const changedFields = [...REPORT_FIXING_GYM_FIELDS].filter((field) => previous[field] !== next[field]);
         const actorRole = changedFields.length > 0 ? await resolveGymEditActorRole(gym, userId, tx) : null;
-        if (actorRole) await onGymDetailsEdited(tx, { gymId: gym.id, actorUserId: userId, actorRole, changedFields });
+        if (actorRole) {
+          await onGymDetailsEdited(tx, { gymId: gym.id, actorUserId: userId, actorRole, changedFields });
+        }
         if (
           managedGymImageKey(gym.uuid, 'photo', before.imageUrl) !== managedGymImageKey(gym.uuid, 'photo', row.imageUrl)
         ) {
@@ -1757,8 +1848,12 @@ export const socialGymMutations = {
         .where(and(eq(dbSchema.gyms.id, gym.id), isNull(dbSchema.gyms.deletedAt)))
         .limit(1)
         .for('update');
-      if (!locked) throw new Error('Gym not found');
-      if (locked.ownerId !== userId) throw new Error('Not authorized to delete this gym');
+      if (!locked) {
+        throw new Error('Gym not found');
+      }
+      if (locked.ownerId !== userId) {
+        throw new Error('Not authorized to delete this gym');
+      }
       // Not in the 14 days after the gym's claim approved itself
       // (docs/product/gym-claims.md, "Probation").
       await assertNoGymClaimProbation(gym.id, userId, tx);
@@ -1803,7 +1898,9 @@ export const socialGymMutations = {
       async (tx) => {
         // A new admin is held during probation: a second account would get round
         // every other probation rule (docs/product/gym-claims.md).
-        if (validatedInput.role === 'admin') await assertNoGymClaimProbation(gym.id, userId, tx);
+        if (validatedInput.role === 'admin') {
+          await assertNoGymClaimProbation(gym.id, userId, tx);
+        }
         return tx
           .insert(dbSchema.gymMembers)
           .values({
@@ -2049,16 +2146,24 @@ export const socialGymMutations = {
         .where(and(eq(dbSchema.userBoards.id, board.id), isNull(dbSchema.userBoards.deletedAt)))
         .limit(1)
         .for('update');
-      if (!lockedBoard) throw new Error('Board not found');
-      if (lockedBoard.ownerId !== userId) throw new Error('Not authorized to modify this board');
-      if (lockedBoard.gymId === nextGymId) return;
+      if (!lockedBoard) {
+        throw new Error('Board not found');
+      }
+      if (lockedBoard.ownerId !== userId) {
+        throw new Error('Not authorized to modify this board');
+      }
+      if (lockedBoard.gymId === nextGymId) {
+        return;
+      }
 
       // A held board only gets past the gate on the gym's own staff path, so
       // this link is staff putting it back: it lifts the hold, on the record.
       let linkActorRole: BoardModerationActorRole | undefined;
       if (nextGymId != null && (await isBoardHeldOffGym(board.id, nextGymId, tx))) {
         const managerRole = await viewerGymManagerRole(nextGymId, userId, tx);
-        if (!managerRole) throw boardHeldOffGymError();
+        if (!managerRole) {
+          throw boardHeldOffGymError();
+        }
         linkActorRole = managerRole;
       }
       await tx.update(dbSchema.userBoards).set({ gymId: nextGymId }).where(eq(dbSchema.userBoards.id, board.id));

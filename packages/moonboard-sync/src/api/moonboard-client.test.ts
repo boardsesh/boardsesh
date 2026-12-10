@@ -112,6 +112,8 @@ describe('MoonBoardClient stop signal', () => {
 
     await expect(markers).rejects.toThrow('worker stopping');
     // Every request carried a signal tied to the caller's.
-    for (const [, init] of fetchMock.mock.calls) expect((init as RequestInit).signal).toBeInstanceOf(AbortSignal);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect((init as RequestInit).signal).toBeInstanceOf(AbortSignal);
+    }
   });
 });

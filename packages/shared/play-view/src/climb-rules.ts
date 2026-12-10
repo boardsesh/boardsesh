@@ -43,7 +43,9 @@ export type ClimbRules = {
  * under-promise.
  */
 export function decodeClimbRules(characteristics: readonly string[] | null | undefined): ClimbRules {
-  if (characteristics == null) return { matching: 'unknown', feet: 'unknown' };
+  if (characteristics == null) {
+    return { matching: 'unknown', feet: 'unknown' };
+  }
   return {
     matching: isNoMatch(characteristics) ? 'not_allowed' : 'allowed',
     feet: isCampus(characteristics) ? 'no_feet' : isAnyFeet(characteristics) ? 'any_feet' : 'marked_holds_only',

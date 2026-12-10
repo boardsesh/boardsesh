@@ -44,7 +44,9 @@ const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(reso
 
 async function bridged(credential: string) {
   const reply = await bridge(credential);
-  if (reply.outcome !== 'bridged') throw new Error(`Synthetic bridge answered ${reply.outcome}`);
+  if (reply.outcome !== 'bridged') {
+    throw new Error(`Synthetic bridge answered ${reply.outcome}`);
+  }
   return reply;
 }
 
@@ -113,7 +115,9 @@ describe('the authority in front of the bridge', () => {
       await pause(500);
       await transaction.update(authSession).set({ expiresAt: rolledTo }).where(eq(authSession.id, sessionId));
     });
-    if (!renewing) throw new Error('Bridge not started');
+    if (!renewing) {
+      throw new Error('Bridge not started');
+    }
     const reply = await renewing;
     expect(reply).toMatchObject({ outcome: 'bridged', expiresAt: rolledTo.toISOString() });
     const [row] = await harnessDatabase().select().from(authSession).where(eq(authSession.id, sessionId));
@@ -141,7 +145,9 @@ describe('a cookie without a session id', () => {
       }),
     );
     expect(signedOut.status).toBe(200);
-    for (const variant of [cookie, ...byteVariants(cookie)]) expect((await bridge(variant)).outcome).toBe('denied');
+    for (const variant of [cookie, ...byteVariants(cookie)]) {
+      expect((await bridge(variant)).outcome).toBe('denied');
+    }
     const read = await post(
       WEB_SESSION_COMMAND_PATHS.session,
       command('session', { presented: canonical(original.token) }),

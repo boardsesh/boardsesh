@@ -135,15 +135,21 @@ export type PendingDirectoryNotice = {
 async function recipientMayHear(executor: DirectoryExecutor, notice: PendingDirectoryNotice): Promise<boolean> {
   const { target, recipientId } = notice;
   if (target.kind === 'board') {
-    if (target.ownerId === recipientId) return true;
+    if (target.ownerId === recipientId) {
+      return true;
+    }
     const [board] = await executor
       .select({ deletedAt: dbSchema.userBoards.deletedAt })
       .from(dbSchema.userBoards)
       .where(eq(dbSchema.userBoards.id, target.boardId))
       .limit(1);
-    if (!board) return false;
+    if (!board) {
+      return false;
+    }
     if (board.deletedAt) {
-      if (notice.reportId == null) return false;
+      if (notice.reportId == null) {
+        return false;
+      }
       const [reporter] = await executor
         .select({ id: dbSchema.directoryReportReporters.id })
         .from(dbSchema.directoryReportReporters)
@@ -166,7 +172,9 @@ async function recipientMayHear(executor: DirectoryExecutor, notice: PendingDire
     .from(dbSchema.gyms)
     .where(eq(dbSchema.gyms.id, target.gymId))
     .limit(1);
-  if (!gym) return false;
+  if (!gym) {
+    return false;
+  }
   return gym.deletedAt !== null || gym.visible === true;
 }
 
@@ -178,15 +186,21 @@ export async function sendDirectoryNotices(
   executor: DirectoryExecutor,
   notices: readonly PendingDirectoryNotice[],
 ): Promise<string[]> {
-  if (notices.length === 0 || !directoryReportsEnabledNow()) return [];
+  if (notices.length === 0 || !directoryReportsEnabledNow()) {
+    return [];
+  }
   const written: string[] = [];
   const seen = new Set<string>();
   for (const notice of notices) {
     const targetKey = notice.target.kind === 'board' ? `b${notice.target.boardId}` : `g${notice.target.gymId}`;
     const key = `${notice.recipientId}:${notice.type}:${targetKey}:${notice.reportId ?? ''}`;
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      continue;
+    }
     seen.add(key);
-    if (!(await recipientMayHear(executor, notice))) continue;
+    if (!(await recipientMayHear(executor, notice))) {
+      continue;
+    }
 
     const uuid = randomUUID();
     await executor.insert(dbSchema.notifications).values({
@@ -206,7 +220,9 @@ export async function sendDirectoryNotices(
       actorRole: notice.actorRole ?? null,
       boardModerationEventId: notice.boardModerationEventId ?? null,
     });
-    if (notice.push) await enqueuePush(executor, uuid, notice.recipientId);
+    if (notice.push) {
+      await enqueuePush(executor, uuid, notice.recipientId);
+    }
     written.push(uuid);
   }
   publishWhenCommitted(written);
@@ -255,8 +271,12 @@ async function directoryPushesInLastDay(executor: DirectoryExecutor, recipientId
  */
 async function enqueuePush(executor: DirectoryExecutor, notificationUuid: string, recipientId: string): Promise<void> {
   const boss = getJobQueue();
-  if (!boss) return;
-  if ((await directoryPushesInLastDay(executor, recipientId)) >= DIRECTORY_REPORT_PUSHES_PER_DAY) return;
+  if (!boss) {
+    return;
+  }
+  if ((await directoryPushesInLastDay(executor, recipientId)) >= DIRECTORY_REPORT_PUSHES_PER_DAY) {
+    return;
+  }
   const devices = await executor
     .select()
     .from(dbSchema.notificationDevices)
@@ -284,7 +304,9 @@ async function enqueuePush(executor: DirectoryExecutor, notificationUuid: string
       // the moderation helpers share.
       { ...NOTIFICATION_PUSH_RETRIES, db: enqueueOn(executor as unknown as Parameters<typeof enqueueOn>[0]) },
     );
-    if (!jobId) throw new Error('PUSH_ENQUEUE_FAILED');
+    if (!jobId) {
+      throw new Error('PUSH_ENQUEUE_FAILED');
+    }
   }
 }
 
@@ -302,7 +324,9 @@ const PUBLISH_DELAYS_MS = [200, 2_000] as const;
 const pendingPublishes = new Set<Promise<void>>();
 
 function publishWhenCommitted(uuids: readonly string[]): void {
-  if (uuids.length === 0) return;
+  if (uuids.length === 0) {
+    return;
+  }
   const run = publishAttempt([...uuids], 0).catch((error: unknown) => {
     logger.warn('[DirectoryNotices] Live publish failed', {
       error: error instanceof Error ? error.message : String(error),
@@ -348,16 +372,22 @@ async function publishAttempt(uuids: string[], attempt: number): Promise<void> {
   }
   for (const [recipientId, notifications] of byRecipient) {
     await enrichDirectoryNotices(notifications, recipientId);
-    for (const notification of notifications) pubsub.publishNotificationEvent(recipientId, { notification });
+    for (const notification of notifications) {
+      pubsub.publishNotificationEvent(recipientId, { notification });
+    }
   }
   const found = new Set(rows.map((row) => row.uuid));
   const missing = uuids.filter((uuid) => !found.has(uuid));
-  if (missing.length > 0 && attempt + 1 < PUBLISH_DELAYS_MS.length) await publishAttempt(missing, attempt + 1);
+  if (missing.length > 0 && attempt + 1 < PUBLISH_DELAYS_MS.length) {
+    await publishAttempt(missing, attempt + 1);
+  }
 }
 
 /** Wait for every scheduled live publish. For tests and graceful shutdown. */
 export async function settleDirectoryNoticePublishes(): Promise<void> {
-  while (pendingPublishes.size > 0) await Promise.all(pendingPublishes);
+  while (pendingPublishes.size > 0) {
+    await Promise.all(pendingPublishes);
+  }
 }
 
 // ============================================
@@ -374,8 +404,12 @@ type DirectoryNoticeHolder = {
 
 function noticeActorRole(actorRole: BoardModerationActorRole | null): DirectoryNotice['actorRole'] {
   // A climber's setup change is worded by its own notice type, not as staff or a moderator.
-  if (!actorRole || actorRole === 'board_owner' || actorRole === 'climber') return null;
-  if (actorRole === 'gym_owner' || actorRole === 'gym_admin' || actorRole === 'gym_editor') return 'gym_staff';
+  if (!actorRole || actorRole === 'board_owner' || actorRole === 'climber') {
+    return null;
+  }
+  if (actorRole === 'gym_owner' || actorRole === 'gym_admin' || actorRole === 'gym_editor') {
+    return 'gym_staff';
+  }
   return 'moderator';
 }
 
@@ -386,7 +420,9 @@ function noticeActorRole(actorRole: BoardModerationActorRole | null): DirectoryN
  */
 export async function enrichDirectoryNotices(targets: DirectoryNoticeHolder[], recipientId: string): Promise<void> {
   const holders = targets.filter((target) => isDirectoryNoticeType(target.type));
-  if (holders.length === 0) return;
+  if (holders.length === 0) {
+    return;
+  }
   const contexts = await db
     .select({
       notificationUuid: dbSchema.directoryNotificationContext.notificationUuid,
@@ -418,7 +454,9 @@ export async function enrichDirectoryNotices(targets: DirectoryNoticeHolder[], r
         holders.map((holder) => holder.uuid),
       ),
     );
-  if (contexts.length === 0) return;
+  if (contexts.length === 0) {
+    return;
+  }
 
   const boardIds = contexts.flatMap((context) => (context.boardId != null ? [context.boardId] : []));
   const gymIds = contexts.flatMap((context) => {
@@ -452,7 +490,9 @@ export async function enrichDirectoryNotices(targets: DirectoryNoticeHolder[], r
 
   for (const holder of holders) {
     const context = contextByUuid.get(holder.uuid);
-    if (!context) continue;
+    if (!context) {
+      continue;
+    }
     const report = context.report;
     const board = context.boardId != null ? boardById.get(context.boardId) : undefined;
     const gymId = context.gymId ?? report?.gymId ?? report?.gymIdAtReport ?? null;
@@ -482,7 +522,9 @@ export async function enrichDirectoryNotices(targets: DirectoryNoticeHolder[], r
         context.boardModerationEventId != null ? setupChanges.get(context.boardModerationEventId) : undefined,
       ),
     };
-    if (gym && !holder.gymName) holder.gymName = gym.name;
+    if (gym && !holder.gymName) {
+      holder.gymName = gym.name;
+    }
   }
 }
 
@@ -503,7 +545,9 @@ async function loadNoticeSetupChanges(
       contexts.flatMap((context) => (context.boardModerationEventId != null ? [context.boardModerationEventId] : [])),
     ),
   ];
-  if (eventIds.length === 0) return new Map();
+  if (eventIds.length === 0) {
+    return new Map();
+  }
   const events = await db
     .select({
       id: dbSchema.boardModerationEvents.id,
@@ -516,7 +560,9 @@ async function loadNoticeSetupChanges(
   const changes = events.flatMap((event) => {
     const before = readSetupSnapshot(event.details?.before);
     const after = readSetupSnapshot(event.details?.after);
-    if (event.action !== 'setup_changed_by_climber' || !before || !after) return [];
+    if (event.action !== 'setup_changed_by_climber' || !before || !after) {
+      return [];
+    }
     return [{ id: event.id, boardId: event.boardId, before, after }];
   });
   const states = await setupChangeStates(changes);
@@ -527,7 +573,9 @@ async function loadNoticeSetupChanges(
 function noticeSetupFields(
   change: NoticeSetupChange | undefined,
 ): Pick<DirectoryNotice, 'setupChangeEventId' | 'setupBefore' | 'setupAfter' | 'setupChangeState'> {
-  if (!change) return { setupChangeEventId: null, setupBefore: null, setupAfter: null, setupChangeState: null };
+  if (!change) {
+    return { setupChangeEventId: null, setupBefore: null, setupAfter: null, setupChangeState: null };
+  }
   return {
     setupChangeEventId: String(change.id),
     setupBefore: toBoardSetup(change.before),
@@ -578,7 +626,9 @@ export function directoryReportPushCopy(
   if (input.isRelistRequest && !input.isReminder) {
     return { title: fill(push.boardRelistTitle), body: fill(push.boardRelistBody) };
   }
-  if (input.isReminder) return { title: fill(push.boardReportReminderTitle), body: fill(push.boardReportReminderBody) };
+  if (input.isReminder) {
+    return { title: fill(push.boardReportReminderTitle), body: fill(push.boardReportReminderBody) };
+  }
   return { title: fill(push.boardReportTitle), body: fill(push.boardReportBody) };
 }
 
@@ -601,7 +651,9 @@ export async function directoryReportPushTarget(
 } | null> {
   // Awaited, not read from the cache: a cold or stale cache reads as off, and
   // an off answer marks the delivery skipped for good.
-  if (!(await isDirectoryReportsEnabled())) return null;
+  if (!(await isDirectoryReportsEnabled())) {
+    return null;
+  }
   const [row] = await executor
     .select({
       recipientId: dbSchema.notifications.recipientId,
@@ -629,8 +681,12 @@ export async function directoryReportPushTarget(
     .innerJoin(dbSchema.userBoards, eq(dbSchema.userBoards.id, dbSchema.directoryReports.boardId))
     .where(eq(dbSchema.notifications.uuid, notificationUuid))
     .limit(1);
-  if (!row || row.type !== 'board_report_opened' || row.boardDeletedAt) return null;
-  if (!(WAITING_STATUSES as readonly string[]).includes(row.status)) return null;
+  if (!row || row.type !== 'board_report_opened' || row.boardDeletedAt) {
+    return null;
+  }
+  if (!(WAITING_STATUSES as readonly string[]).includes(row.status)) {
+    return null;
+  }
   if (
     row.ownerId !== row.recipientId &&
     !(await canAccessResource('board', row.boardUuid, row.recipientId, executor))
@@ -684,7 +740,9 @@ export async function directorySetupChangePushTarget(
   executor: DirectoryExecutor = db,
 ): Promise<{ recipientId: string; boardUuid: string; boardName: string; setupChangeEventId: string } | null> {
   // Awaited, not read from the cache, as for the report push.
-  if (!(await isDirectoryReportsEnabled())) return null;
+  if (!(await isDirectoryReportsEnabled())) {
+    return null;
+  }
   const [row] = await executor
     .select({
       recipientId: dbSchema.notifications.recipientId,
@@ -710,12 +768,20 @@ export async function directorySetupChangePushTarget(
     .innerJoin(dbSchema.userBoards, eq(dbSchema.userBoards.id, dbSchema.boardModerationEvents.boardId))
     .where(eq(dbSchema.notifications.uuid, notificationUuid))
     .limit(1);
-  if (!row || row.type !== 'board_setup_changed_by_climber' || row.action !== 'setup_changed_by_climber') return null;
-  if (row.boardDeletedAt) return null;
+  if (!row || row.type !== 'board_setup_changed_by_climber' || row.action !== 'setup_changed_by_climber') {
+    return null;
+  }
+  if (row.boardDeletedAt) {
+    return null;
+  }
   const after = readSetupSnapshot(row.details?.after);
-  if (!after) return null;
+  if (!after) {
+    return null;
+  }
   const states = await setupChangeStates([{ id: row.eventId, boardId: row.boardId, after }], executor);
-  if (states.get(row.eventId) !== 'LIVE') return null;
+  if (states.get(row.eventId) !== 'LIVE') {
+    return null;
+  }
   if (
     row.ownerId !== row.recipientId &&
     !(await canAccessResource('board', row.boardUuid, row.recipientId, executor))

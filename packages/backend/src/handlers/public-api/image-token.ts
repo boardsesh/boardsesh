@@ -173,7 +173,9 @@ function toPayload(claims: ClimbImageClaims): Payload {
  */
 export function sealClimbImageToken(claims: ClimbImageClaims, secrets: readonly PartnerSecret[]): string {
   const [secret] = secrets;
-  if (!secret) throw new Error('No secret to seal a climb image token with.');
+  if (!secret) {
+    throw new Error('No secret to seal a climb image token with.');
+  }
   const payload = PayloadSchema.parse(toPayload(claims));
   const plaintext = Buffer.from(JSON.stringify(payload), 'utf8');
   const iv = createHmac('sha256', deriveKey(secret, IV_KEY_CONTEXT)).update(plaintext).digest().subarray(0, IV_BYTES);
@@ -182,31 +184,44 @@ export function sealClimbImageToken(claims: ClimbImageClaims, secrets: readonly 
   const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
   const sealed = Buffer.concat([iv, ciphertext, cipher.getAuthTag()]).toString('base64url');
   const token = `i1.${secret.version}.${sealed}`;
-  if (token.length > MAX_IMAGE_TOKEN_LENGTH)
+  if (token.length > MAX_IMAGE_TOKEN_LENGTH) {
     throw new Error('A climb image token came out longer than its route reads.');
+  }
   return token;
 }
 
 /** Opens a token. Says nothing about expiry: check `isClimbImageExpired` after the extension matches. */
 export function openClimbImageToken(raw: string, secrets: readonly PartnerSecret[]): OpenedClimbImageToken {
-  if (raw.length > MAX_IMAGE_TOKEN_LENGTH) return { status: 'invalid' };
+  if (raw.length > MAX_IMAGE_TOKEN_LENGTH) {
+    return { status: 'invalid' };
+  }
   const match = IMAGE_TOKEN_FORMAT.exec(raw);
-  if (!match) return { status: 'invalid' };
+  if (!match) {
+    return { status: 'invalid' };
+  }
   const version = Number(match[1]);
   // One spelling per version, as `sealClimbImageToken` writes it: `i1.01.` and
   // `i1.001.` would open the same image under URLs the edge caches apart.
-  if (match[1] !== String(version)) return { status: 'invalid' };
+  if (match[1] !== String(version)) {
+    return { status: 'invalid' };
+  }
   const secret = secrets.find((candidate) => candidate.version === version);
   // Sealed under a secret since retired, as far as anyone can tell: the app
   // asks for a new URL rather than being told the image is gone.
-  if (!secret) return { status: 'retired' };
+  if (!secret) {
+    return { status: 'retired' };
+  }
 
   const sealed = Buffer.from(match[2], 'base64url');
-  if (sealed.length <= IV_BYTES + TAG_BYTES) return { status: 'invalid' };
+  if (sealed.length <= IV_BYTES + TAG_BYTES) {
+    return { status: 'invalid' };
+  }
   // Node's decoder ignores stray trailing characters and bits, so several
   // spellings decode to one token. Only the one we wrote opens, so each image
   // has one URL and one cache entry.
-  if (sealed.toString('base64url') !== match[2]) return { status: 'invalid' };
+  if (sealed.toString('base64url') !== match[2]) {
+    return { status: 'invalid' };
+  }
   try {
     const decipher = createDecipheriv('aes-256-gcm', deriveKey(secret, KEY_CONTEXT), sealed.subarray(0, IV_BYTES));
     decipher.setAAD(associatedData(version));
@@ -216,10 +231,14 @@ export function openClimbImageToken(raw: string, secrets: readonly PartnerSecret
       decipher.final(),
     ]).toString('utf8');
     const parsed = PayloadSchema.safeParse(JSON.parse(plaintext));
-    if (!parsed.success) return { status: 'invalid' };
+    if (!parsed.success) {
+      return { status: 'invalid' };
+    }
     const { data } = parsed;
     const boardName = toBoardName(data.b);
-    if (!boardName) return { status: 'invalid' };
+    if (!boardName) {
+      return { status: 'invalid' };
+    }
     return {
       status: 'ok',
       claims: {

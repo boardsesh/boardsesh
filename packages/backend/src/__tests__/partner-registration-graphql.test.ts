@@ -131,7 +131,9 @@ async function seedLimiter(identity: string, operation: string, count: number): 
 /** Limits use fixed one-minute windows, so a counting test must not straddle a rollover. */
 async function enoughWindowLeft(minimumMs = 15_000): Promise<void> {
   const remainingMs = MINUTE_MS - (Date.now() % MINUTE_MS);
-  if (remainingMs < minimumMs) await new Promise((resolve) => setTimeout(resolve, remainingMs + 50));
+  if (remainingMs < minimumMs) {
+    await new Promise((resolve) => setTimeout(resolve, remainingMs + 50));
+  }
 }
 
 // 254 random addresses let two tests draw the same one, and the address limit is
@@ -164,12 +166,16 @@ async function createDeveloper(verified = true): Promise<string> {
 }
 
 async function startRealServer(environment: Record<string, string>) {
-  for (const [name, value] of Object.entries(environment)) vi.stubEnv(name, value);
+  for (const [name, value] of Object.entries(environment)) {
+    vi.stubEnv(name, value);
+  }
   vi.stubEnv('PORT', '0');
   __resetPartnerRegistrationDeploymentForTests();
   const { startServer } = await import('../server');
   const server = await startServer();
-  if (!server.httpServer.listening) await once(server.httpServer, 'listening');
+  if (!server.httpServer.listening) {
+    await once(server.httpServer, 'listening');
+  }
   const { port } = server.httpServer.address() as AddressInfo;
 
   function graphql(
@@ -764,13 +770,17 @@ describe('the other modes', () => {
 
   /** The fake PostHog answers the `developer-console` question for these accounts. */
   function stubInvited(...userIds: string[]): void {
-    for (const [name, value] of Object.entries(posthog.environment)) vi.stubEnv(name, value);
+    for (const [name, value] of Object.entries(posthog.environment)) {
+      vi.stubEnv(name, value);
+    }
     posthog.invite(...userIds);
   }
 
   /** `open` registration needs the `developer-registration` flag on: here, PostHog's answer. */
   function registrationOpenInPosthog(): void {
-    for (const [name, value] of Object.entries(posthog.environment)) vi.stubEnv(name, value);
+    for (const [name, value] of Object.entries(posthog.environment)) {
+      vi.stubEnv(name, value);
+    }
     posthog.setSystemFlag(PARTNER_REGISTRATION_FLAG, true);
   }
 
@@ -853,11 +863,13 @@ describe('the other modes', () => {
             { token: 'invalid' },
             caller,
           );
-          if (account < 3) await expect(confirmation).resolves.toBe(false);
-          else
+          if (account < 3) {
+            await expect(confirmation).resolves.toBe(false);
+          } else {
             await expect(confirmation).rejects.toMatchObject({
               extensions: { code: 'RATE_LIMITED', operation: 'oauthClientEmailWrite' },
             });
+          }
         }
         expect(await limiterCount(unverified, 'oauthClientWrite')).toBeNull();
         expect(await db.$count(partnerDeveloperEmails, eq(partnerDeveloperEmails.userId, unverified))).toBe(0);
@@ -986,7 +998,9 @@ describe('pausing new registration (`developer-registration`)', () => {
   function openDeployment(): void {
     vi.stubEnv('PARTNER_OAUTH_MODE', 'open');
     vi.stubEnv('PARTNER_OAUTH_SECRETS', PARTNER_SECRET);
-    for (const [name, value] of Object.entries(posthog.environment)) vi.stubEnv(name, value);
+    for (const [name, value] of Object.entries(posthog.environment)) {
+      vi.stubEnv(name, value);
+    }
   }
 
   /** What a replica sees once its 60-second answer has run out. */
@@ -1114,7 +1128,9 @@ describe('pausing new registration (`developer-registration`)', () => {
   it('is harmless in allowlist: PostHog is never asked, and only an explicit override pauses', async () => {
     vi.stubEnv('PARTNER_OAUTH_MODE', 'allowlist');
     vi.stubEnv('PARTNER_OAUTH_SECRETS', PARTNER_SECRET);
-    for (const [name, value] of Object.entries(posthog.environment)) vi.stubEnv(name, value);
+    for (const [name, value] of Object.entries(posthog.environment)) {
+      vi.stubEnv(name, value);
+    }
     const developerId = await createDeveloper();
     posthog.invite(developerId);
     // Off in PostHog, and still no effect: the invitation is the gate here.

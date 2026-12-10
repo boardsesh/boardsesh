@@ -362,8 +362,12 @@ describe('CORS Handler', () => {
   describe('applyCorsHeaders', () => {
     function createMockReq(method: string, origin?: string, host?: string) {
       const headers: Record<string, string> = {};
-      if (origin) headers.origin = origin;
-      if (host) headers.host = host;
+      if (origin) {
+        headers.origin = origin;
+      }
+      if (host) {
+        headers.host = host;
+      }
       return {
         method,
         headers,

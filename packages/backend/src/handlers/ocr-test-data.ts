@@ -52,7 +52,9 @@ function isValidOcrMetadata(value: unknown): value is OcrUploadMetadata {
  */
 function extractAuthTokenFromHeader(req: IncomingMessage): string | null {
   const authHeader = req.headers.authorization;
-  if (!authHeader) return null;
+  if (!authHeader) {
+    return null;
+  }
 
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   return match ? match[1] : null;
@@ -82,7 +84,9 @@ function generateFolderName(): string {
  * This is a fire-and-forget upload - errors are logged but don't fail the request.
  */
 export async function handleOcrTestDataUpload(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   // Validate authentication
   const token = extractAuthTokenFromHeader(req);
@@ -93,7 +97,9 @@ export async function handleOcrTestDataUpload(req: IncomingMessage, res: ServerR
   }
 
   const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) return;
+  if (!admission.available) {
+    return;
+  }
   const authResult = admission.auth;
   if (!authResult) {
     res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -132,7 +138,9 @@ export async function handleOcrTestDataUpload(req: IncomingMessage, res: ServerR
     let invalidMimeType = false;
 
     busboy.on('field', (name: string, value: string) => {
-      if (name === 'metadata') metadataJson = value;
+      if (name === 'metadata') {
+        metadataJson = value;
+      }
     });
 
     busboy.on('file', (name: string, stream: NodeJS.ReadableStream, info: { filename: string; mimeType: string }) => {

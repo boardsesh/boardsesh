@@ -49,7 +49,9 @@ export function parseIntegrationExportAdminArguments(argv: readonly string[]): I
     if (!['--export-id', '--activity-id', '--athlete-id', '--absent', '--apply'].includes(flag)) {
       throw new IntegrationExportAdminError(`Unknown argument ${flag}.`);
     }
-    if (flags.has(flag)) throw new IntegrationExportAdminError(`${flag} is given twice.`);
+    if (flags.has(flag)) {
+      throw new IntegrationExportAdminError(`${flag} is given twice.`);
+    }
     if (flag === '--absent' || flag === '--apply') {
       flags.set(flag, true);
     } else {
@@ -64,7 +66,9 @@ export function parseIntegrationExportAdminArguments(argv: readonly string[]): I
   }
   const athleteId = flags.get('--athlete-id') as string | undefined;
   const apply = flags.has('--apply');
-  if (apply && !athleteId) throw new IntegrationExportAdminError('--apply requires the verified --athlete-id.');
+  if (apply && !athleteId) {
+    throw new IntegrationExportAdminError('--apply requires the verified --athlete-id.');
+  }
   return {
     exportId,
     outcome: flags.has('--absent') ? { absent: true } : { activityId: flags.get('--activity-id') as string },
@@ -193,8 +197,9 @@ async function main(): Promise<void> {
   try {
     const report = await reconcileIntegrationExport(db, command);
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-    if (!command.apply)
+    if (!command.apply) {
       process.stdout.write('Dry run: nothing was written. Verify the athlete and outcome before applying.\n');
+    }
   } catch (error) {
     const message =
       error instanceof IntegrationExportAdminError
@@ -207,4 +212,6 @@ async function main(): Promise<void> {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) void main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  void main();
+}

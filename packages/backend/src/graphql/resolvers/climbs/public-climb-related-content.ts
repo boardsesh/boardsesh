@@ -179,7 +179,9 @@ async function hydrate(
   candidates: PublicRelatedCandidate[],
   target: PublicRelatedTarget,
 ): Promise<SimilarClimb[]> {
-  if (candidates.length === 0) return [];
+  if (candidates.length === 0) {
+    return [];
+  }
   const source = alias(boardClimbs, 'public_related_source');
   const currentSource = dbRead
     .select({ uuid: source.uuid })
@@ -255,7 +257,9 @@ async function hydrate(
   return rows
     .filter((row) => {
       const isNearby = candidateByUuid.get(row.uuid)?.similarity === 0;
-      if (!isNearby) return input.boardType !== 'woods' || (row.compatibleSizeIds ?? []).includes(input.sizeId);
+      if (!isNearby) {
+        return input.boardType !== 'woods' || (row.compatibleSizeIds ?? []).includes(input.sizeId);
+      }
       const grade = grades.find((grade) => grade.difficulty_id === Math.round(Number(row.displayDifficulty)));
       return Boolean(
         targetGrade &&
@@ -283,7 +287,9 @@ let lastFailureReport = 0;
 let lastStatsReport = 0;
 
 export function parsePublicRelatedCachePayload(payload: string | null): PublicRelatedSnapshot | null {
-  if (!payload || Buffer.byteLength(payload) > PUBLIC_RELATED_CACHE_MAX_BYTES) return null;
+  if (!payload || Buffer.byteLength(payload) > PUBLIC_RELATED_CACHE_MAX_BYTES) {
+    return null;
+  }
   try {
     const parsed = snapshotSchema.safeParse(JSON.parse(payload));
     return parsed.success ? parsed.data : null;
@@ -298,14 +304,20 @@ export const publicClimbRelatedContentDependencies: PublicRelatedDependencies = 
   buildNearby,
   hydrate,
   async readCache(key) {
-    if (!redisClientManager.isRedisConnected()) throw new Error('Recommendation cache unavailable');
+    if (!redisClientManager.isRedisConnected()) {
+      throw new Error('Recommendation cache unavailable');
+    }
     const payload = await redisClientManager.getClients().publisher.get(key);
     return parsePublicRelatedCachePayload(payload);
   },
   async writeCache(key, snapshot) {
     const payload = JSON.stringify(snapshot);
-    if (Buffer.byteLength(payload) > PUBLIC_RELATED_CACHE_MAX_BYTES) return;
-    if (!redisClientManager.isRedisConnected()) return;
+    if (Buffer.byteLength(payload) > PUBLIC_RELATED_CACHE_MAX_BYTES) {
+      return;
+    }
+    if (!redisClientManager.isRedisConnected()) {
+      return;
+    }
     await redisClientManager
       .getClients()
       .publisher.eval(
@@ -321,7 +333,9 @@ export const publicClimbRelatedContentDependencies: PublicRelatedDependencies = 
   },
   readBeta: (input) => getStoredPublicBetaLinks(input.boardType, input.climbUuid),
   reportFailure() {
-    if (Date.now() - lastFailureReport < 60_000) return;
+    if (Date.now() - lastFailureReport < 60_000) {
+      return;
+    }
     lastFailureReport = Date.now();
     logger.warn('[PublicClimbRelatedContent] optional reads unavailable', publicClimbRelatedContentService.getStats());
   },

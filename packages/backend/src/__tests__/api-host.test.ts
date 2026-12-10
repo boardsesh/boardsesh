@@ -93,8 +93,12 @@ describe('isApiHost', () => {
     const missed: string[] = [];
     for (let byte = 1; byte <= 255; byte += 1) {
       const character = String.fromCharCode(byte);
-      if (/[a-z0-9.@-]/i.test(character)) continue;
-      if (!isApiHost(`${API_HOSTNAME}${character}`)) missed.push(`${API_HOSTNAME}${character}`);
+      if (/[a-z0-9.@-]/i.test(character)) {
+        continue;
+      }
+      if (!isApiHost(`${API_HOSTNAME}${character}`)) {
+        missed.push(`${API_HOSTNAME}${character}`);
+      }
     }
     expect(missed).toEqual([]);
   });
@@ -110,7 +114,9 @@ describe('isApiHost', () => {
         ];
         for (const candidate of candidates) {
           if (URL.canParse(`http://${candidate}`) && new URL(`http://${candidate}`).hostname === API_HOSTNAME) {
-            if (!isApiHost(candidate)) missed.push(candidate);
+            if (!isApiHost(candidate)) {
+              missed.push(candidate);
+            }
           }
         }
       }
@@ -184,9 +190,13 @@ describe('the running server on the API host', () => {
   beforeAll(async () => {
     process.env.PORT = '0';
     server = await startServer();
-    if (!server.httpServer.listening) await once(server.httpServer, 'listening');
+    if (!server.httpServer.listening) {
+      await once(server.httpServer, 'listening');
+    }
     const address = server.httpServer.address();
-    if (!address || typeof address === 'string') throw new Error('Expected a TCP test server address');
+    if (!address || typeof address === 'string') {
+      throw new Error('Expected a TCP test server address');
+    }
     port = address.port;
   });
 

@@ -63,8 +63,9 @@ function ownedUrl(): URL {
     !(localOwned || ciOwned) ||
     address.search ||
     address.hash
-  )
+  ) {
     throw new Error('Location proof requires its explicit owned local PostGIS database');
+  }
   return address;
 }
 let ownerPool: ReturnType<typeof postgres>;
@@ -120,7 +121,9 @@ async function queuedJob(family: string, payload: Record<string, unknown> = {}) 
     includeMetadata: true,
     batchSize: 1,
   });
-  if (!job || job.id !== enqueued.runId) throw new Error('Owned location fixture expected its real job');
+  if (!job || job.id !== enqueued.runId) {
+    throw new Error('Owned location fixture expected its real job');
+  }
   return job;
 }
 async function command(
@@ -130,7 +133,9 @@ async function command(
 ): Promise<LocationSyncCommand> {
   const job = await queuedJob(family, payload);
   const attemptToken = await claimBackgroundJobRun(database, job.id, job.name, job.retryCount);
-  if (!attemptToken) throw new Error('Owned location attempt was not claimed');
+  if (!attemptToken) {
+    throw new Error('Owned location attempt was not claimed');
+  }
   return {
     protocolVersion: 1,
     operation: 'apply',
@@ -245,7 +250,9 @@ describe('selected location owner plus complete-gym data under actual HTTP/PostG
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const bound = server.address();
-    if (!bound || typeof bound === 'string') throw new Error('Owned HTTP did not bind');
+    if (!bound || typeof bound === 'string') {
+      throw new Error('Owned HTTP did not bind');
+    }
     origin = `http://127.0.0.1:${bound.port}`;
     environment.CURRENT_STORE_LOCATION_SYNC_ORIGIN = origin;
   });
@@ -281,13 +288,17 @@ describe('selected location owner plus complete-gym data under actual HTTP/PostG
     await database.execute(sql`DROP TRIGGER IF EXISTS location_proof_reject ON user_boards`);
   });
   afterAll(async () => {
-    if (originalDeletedEmailKey === undefined) delete process.env.CURRENT_STORE_DELETED_EMAIL_KEY;
-    else process.env.CURRENT_STORE_DELETED_EMAIL_KEY = originalDeletedEmailKey;
-    if (server)
+    if (originalDeletedEmailKey === undefined) {
+      delete process.env.CURRENT_STORE_DELETED_EMAIL_KEY;
+    } else {
+      process.env.CURRENT_STORE_DELETED_EMAIL_KEY = originalDeletedEmailKey;
+    }
+    if (server) {
       await new Promise<void>((resolve) => {
         server.close(() => resolve());
         server.closeAllConnections();
       });
+    }
     await boss?.stop();
     await backendPool?.end({ timeout: 2 });
     if (ownerPool) {
@@ -327,8 +338,9 @@ describe('selected location owner plus complete-gym data under actual HTTP/PostG
         'sessions',
         'refresh',
         'profiles',
-      ] as const)
+      ] as const) {
         expect(snapshot[key]).toEqual([]);
+      }
     },
   );
 
@@ -388,7 +400,9 @@ describe('selected location owner plus complete-gym data under actual HTTP/PostG
   it('preserves invalid-coordinate skips through the actual private client codec', async () => {
     const input = await command();
     const writer = createLocationBatchWriter({ ...input.payload, environment, signal: new AbortController().signal });
-    if (!writer) throw new Error('Expected staged writer');
+    if (!writer) {
+      throw new Error('Expected staged writer');
+    }
     const invalid = {
       ...record(),
       latitude: Number.NaN,
@@ -403,7 +417,9 @@ describe('selected location owner plus complete-gym data under actual HTTP/PostG
   it('keeps the first 25 complete gyms committed when the next delegated batch fails', async () => {
     const input = await command();
     const writer = createLocationBatchWriter({ ...input.payload, environment, signal: new AbortController().signal });
-    if (!writer) throw new Error('Expected staged writer');
+    if (!writer) {
+      throw new Error('Expected staged writer');
+    }
     await ownerPool.unsafe(
       `CREATE OR REPLACE FUNCTION location_proof_reject_board() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.name = 'Proof board 25' THEN RAISE EXCEPTION 'owned second-batch failure'; END IF; RETURN NEW; END $$`,
     );
@@ -440,7 +456,9 @@ describe('selected location owner plus complete-gym data under actual HTTP/PostG
   it('rejects an oversized complete-gym wire command before any HTTP or SQL fallback', async () => {
     const input = await command();
     const writer = createLocationBatchWriter({ ...input.payload, environment, signal: new AbortController().signal });
-    if (!writer) throw new Error('Expected staged writer');
+    if (!writer) {
+      throw new Error('Expected staged writer');
+    }
     const before = await state();
     await expect(
       writer(Array.from({ length: 1024 }, () => ({ ...record(), name: 'n'.repeat(4096) }) as PublicBoardLocationInput)),
@@ -519,8 +537,12 @@ describe('selected location owner plus complete-gym data under actual HTTP/PostG
       while (true) {
         const [waiting] =
           await ownerPool`SELECT 1 FROM pg_stat_activity WHERE usename = ${backendRole} AND wait_event = 'PgSleep' AND query LIKE '%user_boards%'`;
-        if (waiting) break;
-        if (Date.now() >= deadline) throw new Error('Owned location statement sleep was not observed');
+        if (waiting) {
+          break;
+        }
+        if (Date.now() >= deadline) {
+          throw new Error('Owned location statement sleep was not observed');
+        }
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
       // Positive unrelated registration takes the same shared gate and its own
@@ -574,7 +596,9 @@ describe('selected location owner plus complete-gym data under actual HTTP/PostG
   it('does not retry or fall back after a real committed-success reply is lost', async () => {
     const input = await command();
     const writer = createLocationBatchWriter({ ...input.payload, environment, signal: new AbortController().signal });
-    if (!writer) throw new Error('Expected staged writer');
+    if (!writer) {
+      throw new Error('Expected staged writer');
+    }
     let workerTransactions = 0;
     dropSuccessReply = true;
     await expect(
@@ -597,7 +621,9 @@ describe('selected location owner plus complete-gym data under actual HTTP/PostG
   it('accepts the real 350-record MoonBoard catalog for 25 complete gyms within its command budget', async () => {
     const input = await command();
     const writer = createLocationBatchWriter({ ...input.payload, environment, signal: new AbortController().signal });
-    if (!writer) throw new Error('Expected staged writer');
+    if (!writer) {
+      throw new Error('Expected staged writer');
+    }
     const records = buildMoonBoardLocationRecords(
       Array.from({ length: 25 }, (_, index) => ({
         Name: `Real catalog gym ${index}`,
@@ -668,7 +694,9 @@ describe('selected location owner plus complete-gym data under actual HTTP/PostG
       ];
       const prior = new Map(keys.map((key) => [key, process.env[key]]));
       try {
-        for (const key of keys) delete process.env[key];
+        for (const key of keys) {
+          delete process.env[key];
+        }
         process.env.CURRENT_STORE_LOCATION_SYNC_MODE = 'backend-staging';
         const job = await queuedJob(family, payload);
         expect(
@@ -687,8 +715,11 @@ describe('selected location owner plus complete-gym data under actual HTTP/PostG
         expect((await state()).boards).toEqual([]);
       } finally {
         for (const [key, contents] of prior) {
-          if (contents === undefined) delete process.env[key];
-          else process.env[key] = contents;
+          if (contents === undefined) {
+            delete process.env[key];
+          } else {
+            process.env[key] = contents;
+          }
         }
       }
     },

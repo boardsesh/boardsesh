@@ -178,7 +178,9 @@ async function seedTestUserPlaylists(db: ReturnType<typeof createScriptDb>['db']
       .returning({ id: playlists.id });
 
     const playlistId = inserted?.id;
-    if (playlistId == null) continue;
+    if (playlistId == null) {
+      continue;
+    }
 
     await db
       .insert(playlistOwnership)

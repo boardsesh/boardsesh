@@ -109,7 +109,9 @@ async function getSetterAccounts(
 ): Promise<Map<string, SetterAccount>> {
   const names = [...new Set(usernames)];
   const accounts = new Map<string, SetterAccount>();
-  if (names.length === 0 || boardTypes.length === 0) return accounts;
+  if (names.length === 0 || boardTypes.length === 0) {
+    return accounts;
+  }
 
   // The Boardsesh account behind each name. First the account that set the
   // name's listable climbs: who set a published, listed climb is public with
@@ -153,7 +155,9 @@ async function getSetterAccounts(
     )
     .orderBy(dbSchema.boardClimbs.setterUsername, desc(count()), dbSchema.users.id);
   for (const { setterUsername, ...account } of authors) {
-    if (setterUsername !== null) accounts.set(setterUsername, account);
+    if (setterUsername !== null) {
+      accounts.set(setterUsername, account);
+    }
   }
 
   // Otherwise a Kilter or Tension login linked under the name, on a board
@@ -161,7 +165,9 @@ async function getSetterAccounts(
   // private account's stays with the viewers who may see its activity.
   // Ordered as the web setter hero orders it.
   const unresolved = names.filter((name) => !accounts.has(name));
-  if (unresolved.length === 0) return accounts;
+  if (unresolved.length === 0) {
+    return accounts;
+  }
   const linkedLogins = await db
     .selectDistinctOn([dbSchema.userBoardMappings.boardUsername], {
       setterUsername: dbSchema.userBoardMappings.boardUsername,
@@ -196,7 +202,9 @@ async function getSetterAccounts(
       dbSchema.userBoardMappings.userId,
     );
   for (const { setterUsername, ...account } of linkedLogins) {
-    if (setterUsername !== null) accounts.set(setterUsername, account);
+    if (setterUsername !== null) {
+      accounts.set(setterUsername, account);
+    }
   }
 
   return accounts;
@@ -943,10 +951,18 @@ export const setterFollowQueries = {
 
     // Sort: users first (by ascent count), then setters (by climb count)
     results.sort((a, b) => {
-      if (a.user && !b.user) return -1;
-      if (!a.user && b.user) return 1;
-      if (a.user && b.user) return b.recentAscentCount - a.recentAscentCount;
-      if (a.setter && b.setter) return b.setter.climbCount - a.setter.climbCount;
+      if (a.user && !b.user) {
+        return -1;
+      }
+      if (!a.user && b.user) {
+        return 1;
+      }
+      if (a.user && b.user) {
+        return b.recentAscentCount - a.recentAscentCount;
+      }
+      if (a.setter && b.setter) {
+        return b.setter.climbCount - a.setter.climbCount;
+      }
       return 0;
     });
 
@@ -1060,7 +1076,9 @@ export const setterFollowMutations = {
     // Also remove user_follows if linked
     const linkedUser = await getSetterAccount(setterUsername, myUserId, boardTypes);
 
-    if (linkedUser !== null) await removePrivacyFollow(myUserId, linkedUser.userId);
+    if (linkedUser !== null) {
+      await removePrivacyFollow(myUserId, linkedUser.userId);
+    }
 
     return true;
   },

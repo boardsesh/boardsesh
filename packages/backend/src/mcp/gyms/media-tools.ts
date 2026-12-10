@@ -84,7 +84,9 @@ export function registerGymMcpMediaTools(server: McpServer, principal: GymMcpPri
               arguments_,
               setImage.scope,
               async () => {
-                if (!uploadedImage) throw new Error('The previous upload is unavailable. Start a new image change.');
+                if (!uploadedImage) {
+                  throw new Error('The previous upload is unavailable. Start a new image change.');
+                }
                 const storedUrl = uploadedImage.storedUrl;
                 const gym = await resolveGymForTool(arguments_.gymUuid, principal.userId, true, true);
                 await executeGymDocument(
@@ -115,7 +117,9 @@ export function registerGymMcpMediaTools(server: McpServer, principal: GymMcpPri
                 await resolveGymForTool(arguments_.gymUuid, principal.userId, true, true);
               },
             );
-            if (prepared && result.storedUrl !== prepared.storedUrl) await prepared.discard();
+            if (prepared && result.storedUrl !== prepared.storedUrl) {
+              await prepared.discard();
+            }
             prepared = undefined;
             recordGymMcpToolResult(setImage.name, 'success', startedAt);
             return { content: [{ type: 'text' as const, text: JSON.stringify(result) }], structuredContent: result };

@@ -8,7 +8,9 @@ export async function canAutomaticallyExportSession(
   credential: { autoSyncEnabled: boolean; autoSyncEnabledAt: Date | null },
   sessionId: string,
 ): Promise<boolean> {
-  if (!credential.autoSyncEnabled || !credential.autoSyncEnabledAt) return false;
+  if (!credential.autoSyncEnabled || !credential.autoSyncEnabledAt) {
+    return false;
+  }
   const [session] = await database
     .select({ id: boardSessions.id })
     .from(boardSessions)

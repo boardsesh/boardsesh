@@ -24,7 +24,9 @@ export class BoundedLru<V> {
 
   get(key: string): V | undefined {
     const entry = this.store.get(key);
-    if (entry === undefined) return undefined;
+    if (entry === undefined) {
+      return undefined;
+    }
     // Mark as most-recently-used by re-inserting at the tail.
     this.store.delete(key);
     this.store.set(key, entry);
@@ -68,9 +70,13 @@ export class BoundedLru<V> {
     ) {
       // Oldest entry is the first key in insertion order.
       const oldestKey = this.store.keys().next().value;
-      if (oldestKey === undefined) break;
+      if (oldestKey === undefined) {
+        break;
+      }
       const oldest = this.store.get(oldestKey);
-      if (oldest !== undefined) this.totalBytes -= oldest.bytes;
+      if (oldest !== undefined) {
+        this.totalBytes -= oldest.bytes;
+      }
       this.store.delete(oldestKey);
     }
   }

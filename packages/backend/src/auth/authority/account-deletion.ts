@@ -35,8 +35,12 @@ export async function beginLegacyAccountDeletion(
   transaction: CurrentStoreTransaction,
 ): Promise<LegacyDeletionProjection> {
   const manifest = await lockIdentityManifest(transaction);
-  if (!manifest) return 'none';
-  if (manifest.phase === 'prepared') return 'prepared';
+  if (!manifest) {
+    return 'none';
+  }
+  if (manifest.phase === 'prepared') {
+    return 'prepared';
+  }
   throw new CurrentStoreFoundationError('STALE_AUTHORITY');
 }
 
@@ -75,7 +79,9 @@ export async function deleteIdentityAccount(
   execution: SelectedAccountDeletion,
 ): Promise<void> {
   const identity = bindIdentityAuthority(transaction, execution.receipt);
-  if (!(await identity.deleteUser(execution.command.userId))) throw new CurrentStoreFoundationError('SUBJECT_DELETED');
+  if (!(await identity.deleteUser(execution.command.userId))) {
+    throw new CurrentStoreFoundationError('SUBJECT_DELETED');
+  }
   await revalidateIdentityAuthority(transaction, execution.receipt);
 }
 

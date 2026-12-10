@@ -2044,7 +2044,9 @@ describe('tickQueries — behavior fixes', () => {
       const climbs = ['own5', 'own2', 'rated4', 'rated3', 'detached', 'unrated'].map(
         (key) => `${CLIMB_PREFIX}stars-${key}`,
       );
-      for (const climbUuid of climbs) await insertClimb(climbUuid, `Stars ${climbUuid}`);
+      for (const climbUuid of climbs) {
+        await insertClimb(climbUuid, `Stars ${climbUuid}`);
+      }
       const [own5, own2, rated4, rated3, detached, unrated] = climbs;
       // Each on its own day, so every tick is its own group in the grouped feed.
       await insertTick({
@@ -2184,7 +2186,9 @@ describe('tickQueries — behavior fixes', () => {
           label,
         ).toEqual(expected);
         expect(flat.totalCount, label).toBe(expected.length);
-        for (const row of flatRows(flat)) expect(setterUsernames, label).toContain(row.setterUsername);
+        for (const row of flatRows(flat)) {
+          expect(setterUsernames, label).toContain(row.setterUsername);
+        }
         expect(groupedTickUuids(grouped), label).toEqual(expected);
         expect(grouped.totalCount, label).toBe(expected.length);
       }

@@ -46,7 +46,9 @@ export function getBoardImageDetailsForBoard(params: BoardImageDetailsParams): B
   const { board_name, layout_id, size_id, set_ids } = params;
   if (board_name === 'moonboard') {
     const layoutEntry = getLayoutById(layout_id);
-    if (!layoutEntry) throw new Error(`MoonBoard layout not found: ${layout_id}`);
+    if (!layoutEntry) {
+      throw new Error(`MoonBoard layout not found: ${layout_id}`);
+    }
     const [layoutKey, layout] = layoutEntry;
     const geometry = getMoonBoardGeometry(layoutKey as MoonBoardLayoutKey);
     const selectedSets = MOONBOARD_SETS[layoutKey as MoonBoardLayoutKey].filter((set) => set_ids.includes(set.id));
@@ -70,7 +72,9 @@ export function getBoardImageDetailsForBoard(params: BoardImageDetailsParams): B
   }
   if (board_name === 'woods') {
     const dimension = woodsSizeIdToDimension(size_id);
-    if (!dimension) throw new Error(`Woods board size not found: ${size_id}`);
+    if (!dimension) {
+      throw new Error(`Woods board size not found: ${size_id}`);
+    }
     const geometry = WOODS_GEOMETRY[dimension];
     return {
       board_name,
@@ -98,10 +102,11 @@ export function getBoardImageDetailsForBoard(params: BoardImageDetailsParams): B
     new Set(
       set_ids.map((setId) => {
         const image = getImageFilename(boardName, layout_id, size_id, setId);
-        if (!image)
+        if (!image) {
           throw new Error(
             `Could not find image for set_id ${setId} for layout_id: ${layout_id} and size_id: ${size_id}`,
           );
+        }
         return image;
       }),
     ),

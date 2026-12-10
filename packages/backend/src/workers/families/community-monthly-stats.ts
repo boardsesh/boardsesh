@@ -134,11 +134,15 @@ export const communityMonthlyStatsFamily: BackgroundJobFamilyModule<z.infer<type
         timestamp: monthEvent.timestamp,
         uuid: monthEvent.uuid,
       });
-      if (queued) captured += 1;
+      if (queued) {
+        captured += 1;
+      }
     }
     // Up to 294 events land at once on a Monday; send them now rather than
     // leaving the tail in the client's queue for a worker restart to drop.
-    if (captured > 0) await flushBackendEvents();
+    if (captured > 0) {
+      await flushBackendEvents();
+    }
     // Nothing captured is analytics disabled (dev, no key, non-production
     // env): the months measured themselves, so the run succeeds regardless.
     log.info(

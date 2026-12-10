@@ -34,7 +34,9 @@ async function isPortOpen(host: string, port: number, timeoutMs = 500): Promise<
 }
 
 async function ensureInfra(): Promise<void> {
-  if (process.env.CI) return;
+  if (process.env.CI) {
+    return;
+  }
   if (process.env.SKIP_TEST_INFRA === '1') {
     console.info('[test-infra] SKIP_TEST_INFRA=1 — skipping docker orchestration');
     return;
@@ -100,7 +102,9 @@ async function dropStaleWorkerDatabases(): Promise<void> {
 
 export default async function globalSetup() {
   await ensureInfra();
-  if (process.env.SKIP_TEST_INFRA === '1') return;
+  if (process.env.SKIP_TEST_INFRA === '1') {
+    return;
+  }
   // vp test loads every workspace project's globalSetup even when the
   // project itself is filtered out via `--project '!backend'`. The
   // `test-default` CI job runs without postgres, so probe the port first

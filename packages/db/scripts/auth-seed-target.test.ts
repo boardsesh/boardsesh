@@ -60,7 +60,9 @@ function rejectedChildEnvironment(target: string): Record<string, string> & { NO
     'WINDIR',
   ]) {
     const contents = process.env[name];
-    if (contents !== undefined) environment[name] = contents;
+    if (contents !== undefined) {
+      environment[name] = contents;
+    }
   }
   return {
     ...environment,
@@ -101,7 +103,9 @@ async function runRejectedSeed(entryPoint: string, target: string): Promise<void
   let timedOut = false;
   let spawnFailed = false;
   const capture = (chunk: Buffer) => {
-    if (overflow) return;
+    if (overflow) {
+      return;
+    }
     output += chunk.toString('utf8');
     if (Buffer.byteLength(output) > 65536) {
       overflow = true;

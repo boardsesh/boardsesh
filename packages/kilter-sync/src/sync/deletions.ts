@@ -178,7 +178,9 @@ export function planDeletionBatch(
  * can't trip the guard.
  */
 export function isAnomalousDeletionBacklog(softDeleteCount: number, liveListedCount: number): boolean {
-  if (liveListedCount <= 0) return false;
+  if (liveListedCount <= 0) {
+    return false;
+  }
   return softDeleteCount > liveListedCount * ANOMALY_FRACTION;
 }
 
@@ -225,7 +227,9 @@ export async function reconcileDeletions(
     remaining: 0,
     refused: false,
   };
-  if (deletedUuids.length === 0) return report;
+  if (deletedUuids.length === 0) {
+    return report;
+  }
 
   // Kilter mixes uuid casing/formatting; the catalog stores climbs in whatever
   // casing Aurora used. Match case-insensitively.
@@ -258,7 +262,9 @@ export async function reconcileDeletions(
       .from(boardClimbAliases)
       .where(and(eq(boardClimbAliases.boardType, KILTER), inArray(boardClimbAliases.canonicalUuid, canonicals)))
       .groupBy(boardClimbAliases.canonicalUuid);
-    for (const row of counts) aliasCounts.set(row.canonicalUuid, row.count);
+    for (const row of counts) {
+      aliasCounts.set(row.canonicalUuid, row.count);
+    }
   }
 
   const classification = classifyKilterDeletions({ loweredUuids: lowered, aliasRows, aliasCounts });

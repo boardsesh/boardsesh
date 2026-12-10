@@ -35,7 +35,9 @@ export const WORK_LOOP_STALL_SECONDS = 300;
  */
 export function workLoopAgeSeconds(wip: readonly WipData[], queue: string, nowMs: number): number | null {
   const worker = wip.find((candidate) => candidate.name === queue);
-  if (!worker) return null;
+  if (!worker) {
+    return null;
+  }
   const lastSignOfLife = Math.max(
     worker.createdOn,
     worker.lastFetchedOn ?? 0,

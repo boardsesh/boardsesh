@@ -48,7 +48,9 @@ export function createInvalidationBatch(queryClient: QueryInvalidator): Invalida
         const unscopedId = JSON.stringify([key, false]);
         if (filters.predicate && scope) {
           const scopedId = JSON.stringify([key, false, scope.boardType, scope.layoutId]);
-          if (!pending.has(scopedId)) pending.set(scopedId, { filters, unscopedId });
+          if (!pending.has(scopedId)) {
+            pending.set(scopedId, { filters, unscopedId });
+          }
         } else if (!pending.has(unscopedId)) {
           pending.set(unscopedId, { filters });
         }
@@ -57,7 +59,9 @@ export function createInvalidationBatch(queryClient: QueryInvalidator): Invalida
 
     addFilters(filters) {
       const id = JSON.stringify([filters.queryKey, filters.exact === true]);
-      if (!pending.has(id)) pending.set(id, { filters });
+      if (!pending.has(id)) {
+        pending.set(id, { filters });
+      }
     },
 
     flush() {
@@ -67,7 +71,9 @@ export function createInvalidationBatch(queryClient: QueryInvalidator): Invalida
       let failure: { error: unknown } | undefined;
       for (const { filters, unscopedId } of flushing.values()) {
         // The same key queued for every board already covers this one board.
-        if (unscopedId !== undefined && flushing.has(unscopedId)) continue;
+        if (unscopedId !== undefined && flushing.has(unscopedId)) {
+          continue;
+        }
         try {
           queryClient.invalidateQueries(filters);
         } catch (error) {
@@ -75,7 +81,9 @@ export function createInvalidationBatch(queryClient: QueryInvalidator): Invalida
           failure ??= { error };
         }
       }
-      if (failure) throw failure.error instanceof Error ? failure.error : new Error(String(failure.error));
+      if (failure) {
+        throw failure.error instanceof Error ? failure.error : new Error(String(failure.error));
+      }
     },
   };
 }

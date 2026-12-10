@@ -108,10 +108,14 @@ async function main() {
 
     for (const boardName of boardNames) {
       const boardLedData = LED_PLACEMENTS[boardName as keyof typeof LED_PLACEMENTS];
-      if (!boardLedData) continue;
+      if (!boardLedData) {
+        continue;
+      }
 
       const layoutSizeKeys = Object.keys(boardLedData);
-      if (layoutSizeKeys.length === 0) continue;
+      if (layoutSizeKeys.length === 0) {
+        continue;
+      }
 
       console.info(`\n${'='.repeat(70)}`);
       console.info(`  Board: ${boardName}`);
@@ -121,7 +125,9 @@ async function main() {
       const layouts = [...new Set(layoutSizeKeys.map((k) => Number(k.split('-')[0])))];
 
       for (const layoutId of layouts) {
-        if (layoutFilter !== undefined && layoutId !== layoutFilter) continue;
+        if (layoutFilter !== undefined && layoutId !== layoutFilter) {
+          continue;
+        }
 
         const sizeKeys = layoutSizeKeys.filter((k) => k.startsWith(`${layoutId}-`)).map((k) => Number(k.split('-')[1]));
 
@@ -153,7 +159,9 @@ async function main() {
         const statsMap = new Map(statsRows.map((s) => [s.climb_uuid, Number(s.total_ascents)]));
 
         for (const sizeId of sizeKeys) {
-          if (sizeFilter !== undefined && sizeId !== sizeFilter) continue;
+          if (sizeFilter !== undefined && sizeId !== sizeFilter) {
+            continue;
+          }
 
           const ledMap = boardLedData[`${layoutId}-${sizeId}`];
           const ledPlacementIds = new Set(Object.keys(ledMap).map(Number));
@@ -178,10 +186,14 @@ async function main() {
 
           for (const climb of climbs) {
             const framePlacements = parseFramePlacements(climb.frames!);
-            if (framePlacements.length === 0) continue;
+            if (framePlacements.length === 0) {
+              continue;
+            }
 
             const missingPlacementIds = [...new Set(framePlacements.filter((id) => !ledPlacementIds.has(id)))];
-            if (missingPlacementIds.length === 0) continue;
+            if (missingPlacementIds.length === 0) {
+              continue;
+            }
 
             const ascents = statsMap.get(climb.uuid) ?? 0;
 
@@ -263,7 +275,9 @@ async function main() {
             // Show the unique missing placement IDs
             const allMissing = new Set<number>();
             for (const { missingPlacementIds } of filterBypass) {
-              for (const id of missingPlacementIds) allMissing.add(id);
+              for (const id of missingPlacementIds) {
+                allMissing.add(id);
+              }
             }
             console.info(`\n    Missing placement IDs in filter-bypassing climbs: ${allMissing.size}`);
             console.info(
@@ -319,7 +333,9 @@ async function main() {
           anyUnmapped = true;
         }
       }
-      if (!anyUnmapped) console.info(`    All layouts have LED data ✓`);
+      if (!anyUnmapped) {
+        console.info(`    All layouts have LED data ✓`);
+      }
     }
 
     // Grand summary

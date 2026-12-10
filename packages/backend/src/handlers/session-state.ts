@@ -28,7 +28,9 @@ import { logger } from '../utils/logger';
 export async function handleSessionState(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   ensureSessionUserRateLimitPruner();
 
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'GET') {
     sendJson(res, 405, { error: 'Method not allowed' });

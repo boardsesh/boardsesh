@@ -54,6 +54,8 @@ export function buildNavigationContext(queue: ClimbQueueItem[], currentIndex: nu
  * @returns Index of the climb, or -1 if not found
  */
 export function findClimbIndex(queue: ClimbQueueItem[], climbUuid: string | undefined): number {
-  if (!climbUuid) return -1;
+  if (!climbUuid) {
+    return -1;
+  }
   return queue.findIndex((item) => item.uuid === climbUuid);
 }

@@ -188,9 +188,13 @@ export function groupPhysicalGymCandidates<T extends CanonicalGymCandidate>(
     const nameClusters: Array<PhysicalGymCluster<T>> = [];
     const sortedCandidates = [...matchingNameCandidates].sort((firstCandidate, secondCandidate) => {
       const latitudeDifference = firstCandidate.latitude - secondCandidate.latitude;
-      if (latitudeDifference !== 0) return latitudeDifference;
+      if (latitudeDifference !== 0) {
+        return latitudeDifference;
+      }
       const longitudeDifference = firstCandidate.longitude - secondCandidate.longitude;
-      if (longitudeDifference !== 0) return longitudeDifference;
+      if (longitudeDifference !== 0) {
+        return longitudeDifference;
+      }
       return firstCandidate.id - secondCandidate.id;
     });
 

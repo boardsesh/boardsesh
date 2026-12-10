@@ -72,7 +72,9 @@ const PORRIDGE: MoonBoardCatalogProblem = {
 
 function makeMappedClimb(overrides: Partial<MappedCatalogClimb> = {}): MappedCatalogClimb {
   const climb = catalogProblemToClimbs(PORRIDGE, 3);
-  if (!climb) throw new Error('PORRIDGE must map to a climb');
+  if (!climb) {
+    throw new Error('PORRIDGE must map to a climb');
+  }
   return { ...climb, ...overrides };
 }
 
@@ -445,7 +447,9 @@ void test("resolveIncumbentReplacement: stronger candidate wins and reports the 
 
   const decision = resolveIncumbentReplacement('uuid-1', candidate, incumbent);
   assert.equal(decision.accept, true);
-  if (!decision.accept) return;
+  if (!decision.accept) {
+    return;
+  }
   assert.deepEqual(decision.staleStatKeys.sort(), ['uuid-1:25', 'uuid-1:40']);
   assert.deepEqual(decision.staleHoldKeys.sort(), ['uuid-1:1', 'uuid-1:2']);
 });
@@ -498,7 +502,9 @@ void test("resolveIncumbentReplacement's stale keys hit the batch-map entries th
   const stronger = makeMappedClimb({ stats: [mapCatalogConfigStats({ ...cfg, repeats: 5000 }, 40)] });
   const decision = resolveIncumbentReplacement(uuid, stronger, incumbent);
   assert.equal(decision.accept, true);
-  if (!decision.accept) return;
+  if (!decision.accept) {
+    return;
+  }
 
   for (const key of decision.staleStatKeys) {
     assert.equal(statsByUuidAngle.delete(key), true, `stale stats key ${key} must match a staged entry`);

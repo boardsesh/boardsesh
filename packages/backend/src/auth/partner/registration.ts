@@ -85,7 +85,9 @@ export function partnerRegistrationActorPlugin(): BetterAuthPlugin {
           matcher: (context) => context.path !== undefined && ACTOR_PATHS.has(context.path),
           handler: createAuthMiddleware(async (context) => {
             const actor = registrationActor.getStore();
-            if (!actor || context.request) return;
+            if (!actor || context.request) {
+              return;
+            }
             const now = new Date();
             context.context.session = {
               session: {
@@ -148,22 +150,46 @@ const MANAGED_GRANT_TYPES = ['authorization_code', 'refresh_token'];
  */
 export function managedClientProblem(row: OAuthClientRow, developerId: string): string | null {
   const authMethod = row.tokenEndpointAuthMethod;
-  if (row.userId !== developerId) return 'owner';
+  if (row.userId !== developerId) {
+    return 'owner';
+  }
   if (!row.scopes || row.scopes.length === 0 || !row.scopes.every((scope) => PARTNER_SCOPES.includes(scope))) {
     return 'scopes';
   }
-  if (row.skipConsent !== false) return 'skip_consent';
-  if (row.requirePKCE !== true) return 'require_pkce';
-  if (!PARTNER_APP_AUTH_METHODS.some((method) => method === authMethod)) return 'token_endpoint_auth_method';
-  if (row.jwks !== null || row.jwksUri !== null) return 'jwks';
-  if (row.disabled === true) return 'disabled';
-  if (row.enableEndSession === true) return 'enable_end_session';
-  if (row.backchannelLogoutUri !== null) return 'backchannel_logout_uri';
-  if ((row.clientCredentialsScopes ?? []).length > 0) return 'client_credentials_scopes';
+  if (row.skipConsent !== false) {
+    return 'skip_consent';
+  }
+  if (row.requirePKCE !== true) {
+    return 'require_pkce';
+  }
+  if (!PARTNER_APP_AUTH_METHODS.some((method) => method === authMethod)) {
+    return 'token_endpoint_auth_method';
+  }
+  if (row.jwks !== null || row.jwksUri !== null) {
+    return 'jwks';
+  }
+  if (row.disabled === true) {
+    return 'disabled';
+  }
+  if (row.enableEndSession === true) {
+    return 'enable_end_session';
+  }
+  if (row.backchannelLogoutUri !== null) {
+    return 'backchannel_logout_uri';
+  }
+  if ((row.clientCredentialsScopes ?? []).length > 0) {
+    return 'client_credentials_scopes';
+  }
   const grantTypes = [...(row.grantTypes ?? [])].sort();
-  if (grantTypes.join(' ') !== [...MANAGED_GRANT_TYPES].sort().join(' ')) return 'grant_types';
-  if ((row.responseTypes ?? []).join(' ') !== 'code') return 'response_types';
-  if (authMethod === 'none' ? row.clientSecret !== null : !row.clientSecret) return 'client_secret';
+  if (grantTypes.join(' ') !== [...MANAGED_GRANT_TYPES].sort().join(' ')) {
+    return 'grant_types';
+  }
+  if ((row.responseTypes ?? []).join(' ') !== 'code') {
+    return 'response_types';
+  }
+  if (authMethod === 'none' ? row.clientSecret !== null : !row.clientSecret) {
+    return 'client_secret';
+  }
   return null;
 }
 
@@ -177,7 +203,9 @@ function termsAcceptable(
   policy: OAuthAppPolicyRow | null | undefined,
   currentTermsVersion: string,
 ): boolean {
-  if (isDraftDeveloperTermsVersion(currentTermsVersion) || !policy || isSuspended(row, policy)) return false;
+  if (isDraftDeveloperTermsVersion(currentTermsVersion) || !policy || isSuspended(row, policy)) {
+    return false;
+  }
   return row.userId !== null && managedClientProblem(row, row.userId) === null;
 }
 
@@ -219,7 +247,9 @@ async function countActiveConnections(
   database: PartnerDatabase,
   clientIds: readonly string[],
 ): Promise<Map<string, number>> {
-  if (clientIds.length === 0) return new Map();
+  if (clientIds.length === 0) {
+    return new Map();
+  }
   const rows = await database
     .select({ clientId: oauthConnections.clientId, connections: count() })
     .from(oauthConnections)
@@ -265,7 +295,9 @@ async function findOwnedApp(
 
 async function requireOwnedApp(transaction: PartnerDatabase, developerId: string, clientId: string) {
   const found = await findOwnedApp(transaction, developerId, clientId);
-  if (!found) throw new PartnerRegistrationError('not_found', 'No app with that client ID.');
+  if (!found) {
+    throw new PartnerRegistrationError('not_found', 'No app with that client ID.');
+  }
   if (isSuspended(found.row, found.policy)) {
     throw new PartnerRegistrationError('suspended', 'This app is suspended, so it cannot be changed.');
   }
@@ -279,9 +311,13 @@ async function assertManagedClient(
   resource: string,
 ) {
   const found = await findOwnedApp(transaction, developerId, clientId);
-  if (!found) throw new Error('Registered partner app is missing.');
+  if (!found) {
+    throw new Error('Registered partner app is missing.');
+  }
   const problem = managedClientProblem(found.row, developerId);
-  if (problem) throw new Error(`Registered partner app breaks the managed policy (${problem}).`);
+  if (problem) {
+    throw new Error(`Registered partner app breaks the managed policy (${problem}).`);
+  }
   const links = await transaction
     .select({ resourceId: oauthClientResource.resourceId })
     .from(oauthClientResource)
@@ -294,10 +330,14 @@ async function assertManagedClient(
 
 /** The provider refused metadata the rules let through. Show its reason, never its internals. */
 function providerRefusal(error: unknown): PartnerRegistrationError | null {
-  if (!isAPIError(error)) return null;
+  if (!isAPIError(error)) {
+    return null;
+  }
   const body = (error as { body?: { error?: unknown; error_description?: unknown } }).body;
   const code = typeof body?.error === 'string' ? body.error : undefined;
-  if (code !== 'invalid_redirect_uri' && code !== 'invalid_client_metadata' && code !== 'invalid_scope') return null;
+  if (code !== 'invalid_redirect_uri' && code !== 'invalid_client_metadata' && code !== 'invalid_scope') {
+    return null;
+  }
   const description = typeof body?.error_description === 'string' ? body.error_description : undefined;
   return new PartnerRegistrationError('invalid_input', description ?? 'These app details were refused.');
 }
@@ -321,12 +361,18 @@ function changedDetails(
   patch: PartnerAppPatch,
 ): PartnerAppDetail[] {
   const details: PartnerAppDetail[] = [];
-  if (patch.name !== undefined && patch.name !== row.name) details.push('name');
+  if (patch.name !== undefined && patch.name !== row.name) {
+    details.push('name');
+  }
   if (patch.publisherName !== undefined && patch.publisherName !== (policy?.publisherName ?? null)) {
     details.push('publisher');
   }
-  if (patch.homepageUrl !== undefined && patch.homepageUrl !== row.uri) details.push('homepage');
-  if (patch.privacyPolicyUrl !== undefined && patch.privacyPolicyUrl !== row.policy) details.push('privacy_policy');
+  if (patch.homepageUrl !== undefined && patch.homepageUrl !== row.uri) {
+    details.push('homepage');
+  }
+  if (patch.privacyPolicyUrl !== undefined && patch.privacyPolicyUrl !== row.policy) {
+    details.push('privacy_policy');
+  }
   return details;
 }
 
@@ -335,7 +381,9 @@ function redirectUriChange(
   before: readonly string[],
   after: readonly string[] | undefined,
 ): { added: number; removed: number } | null {
-  if (after === undefined) return null;
+  if (after === undefined) {
+    return null;
+  }
   const added = after.filter((uri) => !before.includes(uri)).length;
   const removed = before.filter((uri) => !after.includes(uri)).length;
   return added === 0 && removed === 0 ? null : { added, removed };
@@ -447,7 +495,9 @@ export function createPartnerRegistration({
    * carry the change and the client ID, never an address.
    */
   function notifyAfterCommit(pending: PendingNotice | null): void {
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     const { notice, emailVerified } = pending;
     if (!emailVerified) {
       logger.warn('[PartnerApps] No app change email: the developer email is not verified', {
@@ -488,7 +538,9 @@ export function createPartnerRegistration({
         // Serializes this developer's registrations, so the app count below holds under a race.
         await lockDeveloper(transaction, developerId);
         // Asked again under the lock a ban takes too: a ban committed while this waited wins.
-        if (await isPartnerDeveloperBanned(transaction, developerId, configuration.secrets)) throw developerBanned();
+        if (await isPartnerDeveloperBanned(transaction, developerId, configuration.secrets)) {
+          throw developerBanned();
+        }
         const input = normalizePartnerAppInput(rawInput, configuration.developerTermsVersion, {
           allowBoardseshBranding: await developerMayUseBoardseshBranding(transaction, developerId),
         });
@@ -748,7 +800,9 @@ export function createPartnerRegistration({
       const notice = await inRegistrationTransaction(database, async (transaction) => {
         await lockDeveloper(transaction, developerId);
         const found = await findOwnedApp(transaction, developerId, clientId);
-        if (!found) return null;
+        if (!found) {
+          return null;
+        }
         if (isSuspended(found.row, found.policy)) {
           throw new PartnerRegistrationError('suspended', 'This app is suspended, so it cannot be deleted.');
         }
@@ -790,7 +844,9 @@ export function createPartnerRegistration({
         };
         return changed;
       });
-      if (!notice) return false;
+      if (!notice) {
+        return false;
+      }
       registeredOrigins.invalidate();
       notifyAfterCommit(notice);
       return true;

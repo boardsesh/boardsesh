@@ -254,8 +254,11 @@ export function buildBoardRenderProjections(): Record<string, BoardRenderProject
   for (const entry of listCatalogueEntries()) {
     const existing = perBoardEntries.get(entry.boardName);
     const projected = projectCatalogueEntry(entry);
-    if (existing) existing.push(projected);
-    else perBoardEntries.set(entry.boardName, [projected]);
+    if (existing) {
+      existing.push(projected);
+    } else {
+      perBoardEntries.set(entry.boardName, [projected]);
+    }
   }
 
   const projections: Record<string, BoardRenderProjection> = {};
@@ -265,14 +268,18 @@ export function buildBoardRenderProjections(): Record<string, BoardRenderProject
     const imageRelPaths = new Set<string>();
     let unrenderableCount = 0;
     for (const projected of entries) {
-      if ('unrenderable' in projected) unrenderableCount += 1;
+      if ('unrenderable' in projected) {
+        unrenderableCount += 1;
+      }
       boardHash.update(stableStringify(projected));
       boardHash.update('\n');
       for (const key of ['backgrounds_full', 'backgrounds_thumbnail'] as const) {
         const paths = projected[key];
         if (Array.isArray(paths)) {
           for (const relPath of paths) {
-            if (typeof relPath === 'string') imageRelPaths.add(relPath);
+            if (typeof relPath === 'string') {
+              imageRelPaths.add(relPath);
+            }
           }
         }
       }

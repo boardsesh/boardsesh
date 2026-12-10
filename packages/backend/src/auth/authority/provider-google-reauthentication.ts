@@ -17,7 +17,9 @@ export async function verifyProviderGoogleAuthenticationAssertion(
   const audience = configuration.googleAudience;
   const enabled = configuration.googleReauthenticationEnabled;
   const { idToken, nonce } = input;
-  if (!enabled || !audience || !nonce || nonce.length > 1024 || !idToken || idToken.length > 16_384) return null;
+  if (!enabled || !audience || !nonce || nonce.length > 1024 || !idToken || idToken.length > 16_384) {
+    return null;
+  }
   const claims = await verifyAuthorityGoogleIdToken({ token: idToken, audience, nonce });
   if (
     !claims ||
@@ -33,8 +35,9 @@ export async function verifyProviderGoogleAuthenticationAssertion(
     !Number.isSafeInteger(claims.iat) ||
     claims.auth_time > claims.iat ||
     (claims.azp !== undefined && claims.azp !== audience)
-  )
+  ) {
     return null;
+  }
   return Object.freeze({
     subject: claims.sub,
     authenticatedAt: claims.auth_time,

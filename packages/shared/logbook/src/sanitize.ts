@@ -58,20 +58,26 @@ const sanitizeBoardType = (value: unknown): string =>
 
 /** Positive integer layout ids, deduped and ascending (a stable query key). */
 function sanitizeLayoutIds(value: unknown): number[] {
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value)) {
+    return [];
+  }
   const ids = value.filter((id): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0);
   return Array.from(new Set(ids)).sort((left, right) => left - right);
 }
 
 /** Whole stars 1-5, or '' for any. Out-of-range numbers clamp to the scale. */
 function sanitizeMinQuality(value: unknown): number | '' {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '';
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return '';
+  }
   return Math.min(MAX_QUALITY, Math.max(MIN_QUALITY, Math.round(value)));
 }
 
 /** Trimmed, non-empty, de-duplicated setter usernames, first 20 kept. */
 function sanitizeSetterUsernames(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value)) {
+    return [];
+  }
   const names = value
     .filter((name): name is string => typeof name === 'string')
     .map((name) => name.trim())
@@ -175,6 +181,8 @@ export function sanitizeLogbookSort(value: unknown): LogbookSortState {
  * "This month" or "Any time".
  */
 export function logbookFiltersForStorage(filters: LogbookFilterState): LogbookFilterState {
-  if (filters.dateWindow === 'custom') return filters;
+  if (filters.dateWindow === 'custom') {
+    return filters;
+  }
   return { ...filters, fromDate: '', toDate: '' };
 }

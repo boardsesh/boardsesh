@@ -35,11 +35,21 @@ async function isExchangeAllowed(
   { basis, ...consent }: AppleAdsConsentInput,
   ctx: ConnectionContext,
 ): Promise<boolean> {
-  if ((basis ?? 'explicit') !== 'explicit') return false;
-  if (!isAnalyticsGranted(consent)) return false;
-  if (ctx.credentialExpiresAt !== undefined && ctx.credentialExpiresAt <= Date.now()) return false;
-  if (ctx.authCredentialProvided && (!ctx.isAuthenticated || !ctx.userId)) return false;
-  if (ctx.isAuthenticated && !ctx.userId) return false;
+  if ((basis ?? 'explicit') !== 'explicit') {
+    return false;
+  }
+  if (!isAnalyticsGranted(consent)) {
+    return false;
+  }
+  if (ctx.credentialExpiresAt !== undefined && ctx.credentialExpiresAt <= Date.now()) {
+    return false;
+  }
+  if (ctx.authCredentialProvided && (!ctx.isAuthenticated || !ctx.userId)) {
+    return false;
+  }
+  if (ctx.isAuthenticated && !ctx.userId) {
+    return false;
+  }
   const accountConsent = ctx.userId ? await readAnalyticsConsentForUser(ctx.userId) : null;
   return isAnalyticsGranted(resolveConsent(consent, accountConsent));
 }
@@ -52,12 +62,18 @@ export const appleAdsAttributionMutations = {
   ): Promise<AppleAdsAttributionResult> => {
     // The native client always uses HTTP. Avoid admitting this sensitive token
     // through WebSocket error/reporting paths or anonymous cron contexts.
-    if (ctx.transport !== 'http' || ctx.isCronAuthenticated) return appleAdsTerminalResult('CONSENT_REQUIRED');
+    if (ctx.transport !== 'http' || ctx.isCronAuthenticated) {
+      return appleAdsTerminalResult('CONSENT_REQUIRED');
+    }
     const parsedConsent = consentSnapshotSchema.safeParse(consent);
-    if (!parsedConsent.success) return appleAdsTerminalResult('CONSENT_REQUIRED');
+    if (!parsedConsent.success) {
+      return appleAdsTerminalResult('CONSENT_REQUIRED');
+    }
 
     try {
-      if (!(await isExchangeAllowed(parsedConsent.data, ctx))) return appleAdsTerminalResult('CONSENT_REQUIRED');
+      if (!(await isExchangeAllowed(parsedConsent.data, ctx))) {
+        return appleAdsTerminalResult('CONSENT_REQUIRED');
+      }
 
       // Unlike the general mutation helper, anonymous HTTP gets a distributed
       // bucket too. Keys contain no attribution token or campaign identifier.
@@ -73,7 +89,9 @@ export const appleAdsAttributionMutations = {
       const result = await exchangeAppleAdsToken(token);
       // A denial elsewhere during the exchange suppresses even a successful
       // response. The client separately checks its local consent/owner generation.
-      if (!(await isExchangeAllowed(parsedConsent.data, ctx))) return appleAdsTerminalResult('CONSENT_REQUIRED');
+      if (!(await isExchangeAllowed(parsedConsent.data, ctx))) {
+        return appleAdsTerminalResult('CONSENT_REQUIRED');
+      }
       return result;
     } catch (error) {
       if (error instanceof RateLimitError) {

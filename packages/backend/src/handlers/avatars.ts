@@ -42,7 +42,9 @@ function serializePerUser<T>(userId: string, task: () => Promise<T>): Promise<T>
   const chainEntry: Promise<unknown> = run
     .catch(() => {})
     .finally(() => {
-      if (userUploadChains.get(userId) === chainEntry) userUploadChains.delete(userId);
+      if (userUploadChains.get(userId) === chainEntry) {
+        userUploadChains.delete(userId);
+      }
     });
   userUploadChains.set(userId, chainEntry);
   return run;
@@ -55,7 +57,9 @@ let avatarsDirInitialized = false;
  * Ensure avatars directory exists (called on first upload)
  */
 async function ensureAvatarsDir(): Promise<void> {
-  if (avatarsDirInitialized) return;
+  if (avatarsDirInitialized) {
+    return;
+  }
 
   try {
     await mkdir(AVATARS_DIR, { recursive: true });
@@ -75,7 +79,9 @@ async function ensureAvatarsDir(): Promise<void> {
  */
 function extractAuthTokenFromHeader(req: IncomingMessage): string | null {
   const authHeader = req.headers.authorization;
-  if (!authHeader) return null;
+  if (!authHeader) {
+    return null;
+  }
 
   // Support "Bearer <token>" format
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
@@ -95,7 +101,9 @@ async function deleteExistingAvatars(userId: string, keepExt?: string): Promise<
     try {
       await unlink(filePath);
     } catch (deleteError) {
-      if ((deleteError as NodeJS.ErrnoException).code === 'ENOENT') continue; // Nothing to clean up
+      if ((deleteError as NodeJS.ErrnoException).code === 'ENOENT') {
+        continue;
+      } // Nothing to clean up
       // The new avatar is already saved; a leftover stale-ext file is
       // unreferenced, so log for observability and carry on.
       logger.warn(`Failed to delete stale avatar ${filePath}:`, deleteError);
@@ -115,7 +123,9 @@ async function deleteExistingAvatars(userId: string, keepExt?: string): Promise<
  * Users can only upload avatars for their own userId.
  */
 export async function handleAvatarUpload(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   // Validate authentication
   const token = extractAuthTokenFromHeader(req);
@@ -126,7 +136,9 @@ export async function handleAvatarUpload(req: IncomingMessage, res: ServerRespon
   }
 
   const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) return;
+  if (!admission.available) {
+    return;
+  }
   const authResult = admission.auth;
   if (!authResult) {
     res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -186,7 +198,9 @@ export async function handleAvatarUpload(req: IncomingMessage, res: ServerRespon
     let invalidMimeType = false;
 
     busboy.on('field', (name: string, value: string) => {
-      if (name === 'userId') userId = value;
+      if (name === 'userId') {
+        userId = value;
+      }
     });
 
     busboy.on('file', (name: string, stream: NodeJS.ReadableStream, info: { mimeType: string }) => {

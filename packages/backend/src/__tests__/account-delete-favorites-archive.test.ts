@@ -135,7 +135,9 @@ async function waitForDeleteLock(observer: postgres.Sql, migrationPid: number): 
         AND waiting.query ILIKE 'LOCK TABLE public.user_favorites%'
       LIMIT 1
     `;
-    if (lockWait.length > 0) return true;
+    if (lockWait.length > 0) {
+      return true;
+    }
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   return false;
@@ -248,7 +250,9 @@ describe('account deletion cleans legacy favorite archives safely', () => {
     await insertFavorite(OWNER_ID, OWNER_CLIMB, 40);
     await insertFavorite(OTHER_USER_ID, OTHER_CLIMB, 50);
     const connectionString = process.env.DATABASE_URL;
-    if (!connectionString) throw new Error('The owned worker DATABASE_URL is required');
+    if (!connectionString) {
+      throw new Error('The owned worker DATABASE_URL is required');
+    }
     const migrationClient = postgres(connectionString, { max: 1, onnotice: () => {} });
     const observer = postgres(connectionString, { max: 1, onnotice: () => {} });
     let signalMigrationReady!: (pid: number) => void;
@@ -316,7 +320,9 @@ describe('account deletion cleans legacy favorite archives safely', () => {
       resumeMigration();
       await migrationPromise;
       await deletionPromise;
-      if (deletionError !== undefined) throw deletionError;
+      if (deletionError !== undefined) {
+        throw deletionError;
+      }
 
       expect(await archiveCount(OWNER_ID)).toBe(0);
       expect(await archiveCount(OTHER_USER_ID)).toBe(1);

@@ -143,13 +143,19 @@ export function pacingForOptions(options: GeneratorOptions): WorkoutStagePacing 
 
 /** Configured rest after a tick; intervals keep their independent 15-second minimum. */
 export function stageRestSeconds(pacing: WorkoutStagePacing, closesSet: boolean): number {
-  if (pacing.mode === 'onTheMinute') return Math.max(MIN_STAGE_INTERVAL_SECONDS, pacing.restSeconds);
-  if (pacing.sets === undefined) return pacing.restSeconds;
+  if (pacing.mode === 'onTheMinute') {
+    return Math.max(MIN_STAGE_INTERVAL_SECONDS, pacing.restSeconds);
+  }
+  if (pacing.sets === undefined) {
+    return pacing.restSeconds;
+  }
   return closesSet ? pacing.sets.restBetweenSetsSeconds : pacing.restSeconds;
 }
 
 function isStageSetPacing(candidate: unknown): candidate is StageSetPacing {
-  if (typeof candidate !== 'object' || candidate === null) return false;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return false;
+  }
   const sets = candidate as Record<string, unknown>;
   return (
     isWholeNumberIn(sets.repsPerSet, MIN_STAGE_REPS_PER_SET, MAX_STAGE_REPS_PER_SET) &&
@@ -170,16 +176,26 @@ function isStageSetPacing(candidate: unknown): candidate is StageSetPacing {
  * its climbs read as an ordinary block on the climber's own rest settings.
  */
 export function isWorkoutStagePacing(candidate: unknown): candidate is WorkoutStagePacing {
-  if (typeof candidate !== 'object' || candidate === null) return false;
+  if (typeof candidate !== 'object' || candidate === null) {
+    return false;
+  }
   const pacing = candidate as Record<string, unknown>;
   if (pacing.mode === 'onTheMinute') {
     return isWholeNumberIn(pacing.restSeconds, MIN_STAGE_INTERVAL_SECONDS, MAX_STAGE_REST_SECONDS);
   }
-  if (pacing.mode !== 'afterTick') return false;
-  if (!isWholeNumberIn(pacing.restSeconds, 0, MAX_STAGE_REST_SECONDS)) return false;
-  if (pacing.restBetweenRoundsSeconds !== undefined) return false;
+  if (pacing.mode !== 'afterTick') {
+    return false;
+  }
+  if (!isWholeNumberIn(pacing.restSeconds, 0, MAX_STAGE_REST_SECONDS)) {
+    return false;
+  }
+  if (pacing.restBetweenRoundsSeconds !== undefined) {
+    return false;
+  }
   if (pacing.advanceOn === 'round') {
-    if (pacing.sets !== undefined || typeof pacing.rounds !== 'object' || pacing.rounds === null) return false;
+    if (pacing.sets !== undefined || typeof pacing.rounds !== 'object' || pacing.rounds === null) {
+      return false;
+    }
     const rounds = pacing.rounds as Record<string, unknown>;
     if (
       !isWholeNumberIn(rounds.climbCount, 1, 40) ||
@@ -188,8 +204,9 @@ export function isWorkoutStagePacing(candidate: unknown): candidate is WorkoutSt
       typeof rounds.positionByItemUuid !== 'object' ||
       rounds.positionByItemUuid === null ||
       Array.isArray(rounds.positionByItemUuid)
-    )
+    ) {
       return false;
+    }
     const positions = Object.values(rounds.positionByItemUuid);
     return (
       positions.every((position) =>
@@ -197,7 +214,11 @@ export function isWorkoutStagePacing(candidate: unknown): candidate is WorkoutSt
       ) && new Set(positions).size === positions.length
     );
   }
-  if (pacing.rounds !== undefined) return false;
-  if (pacing.advanceOn === 'set') return isStageSetPacing(pacing.sets);
+  if (pacing.rounds !== undefined) {
+    return false;
+  }
+  if (pacing.advanceOn === 'set') {
+    return isStageSetPacing(pacing.sets);
+  }
   return (pacing.advanceOn === 'tick' || pacing.advanceOn === 'send') && pacing.sets === undefined;
 }

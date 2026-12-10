@@ -52,7 +52,9 @@ export function isS3Configured(bucket: StorageBucket = 'media'): boolean {
 
 function getConfig(bucket: StorageBucket): BucketConfig {
   const cached = configs.get(bucket);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const config = readBucketConfig(bucket);
   if (!config) {
@@ -72,7 +74,9 @@ function getConfig(bucket: StorageBucket): BucketConfig {
 
 function getS3Client(bucket: StorageBucket): S3Client {
   const cached = clients.get(bucket);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   const config = getConfig(bucket);
   const client = new S3Client({
@@ -98,7 +102,9 @@ function getS3Client(bucket: StorageBucket): S3Client {
  * dev and makes unsetting `MEDIA_PUBLIC_BASE_URL` a complete rollback.
  */
 export function getMediaPublicBaseUrl(): string | null {
-  if (!isBucketConfigured('media')) return null;
+  if (!isBucketConfigured('media')) {
+    return null;
+  }
   try {
     return getConfig('media').publicBaseUrl;
   } catch {
@@ -202,8 +208,12 @@ export async function uploadToS3(
   if (options.contentEncoding) {
     input.ContentEncoding = options.contentEncoding;
   }
-  if (options.contentDisposition) input.ContentDisposition = options.contentDisposition;
-  if (options.ifNoneMatch) input.IfNoneMatch = options.ifNoneMatch;
+  if (options.contentDisposition) {
+    input.ContentDisposition = options.contentDisposition;
+  }
+  if (options.ifNoneMatch) {
+    input.IfNoneMatch = options.ifNoneMatch;
+  }
 
   if (options.metadata && Object.keys(options.metadata).length > 0) {
     input.Metadata = options.metadata;
@@ -255,7 +265,9 @@ export async function copyObjectBetweenBuckets(
   options: { contentType?: string; cacheControl?: string } = {},
 ): Promise<{ key: string } | null> {
   const object = await getFromS3Strict(source, sourceKey);
-  if (!object) return null;
+  if (!object) {
+    return null;
+  }
 
   const chunks: Buffer[] = [];
   for await (const chunk of object.stream) {
@@ -273,7 +285,9 @@ export async function copyObjectBetweenBuckets(
 
 /** True for the S3 shapes of "the object does not exist" (vs a read failure). */
 function isS3NotFoundError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
   const candidate = error as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
   return (
     candidate.name === 'NoSuchKey' ||
@@ -384,7 +398,9 @@ export async function getS3ObjectMetadataStrict(
       metadata: response.Metadata,
     };
   } catch (error) {
-    if (isS3NotFoundError(error)) return null;
+    if (isS3NotFoundError(error)) {
+      return null;
+    }
     throw error;
   }
 }

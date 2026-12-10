@@ -134,7 +134,9 @@ describe('every catalogue board fits its credit badge', () => {
           plan.badgeLeft + plan.badgeWidth <= width &&
           plan.badgeTop >= plan.hairlineHeight &&
           plan.badgeTop + plan.badgeHeight <= plan.bandHeight;
-        if (!inside) misfits.push(`${config.label} at ${width}px`);
+        if (!inside) {
+          misfits.push(`${config.label} at ${width}px`);
+        }
       }
     }
     expect(misfits).toEqual([]);
@@ -243,7 +245,9 @@ describe('encodeWatermarked', () => {
       for (let row = height + plan.badgeTop; row < height + plan.badgeTop + plan.badgeHeight; row++) {
         for (let column = plan.badgeLeft; column < plan.badgeLeft + plan.badgeWidth; column++) {
           const [red, green, blue] = pixelAt(column, row);
-          if (Math.abs(red - ink[0]) <= 8 && Math.abs(green - ink[1]) <= 8 && Math.abs(blue - ink[2]) <= 8) inkPixels++;
+          if (Math.abs(red - ink[0]) <= 8 && Math.abs(green - ink[1]) <= 8 && Math.abs(blue - ink[2]) <= 8) {
+            inkPixels++;
+          }
         }
       }
       expect(inkPixels).toBeGreaterThan(0);
@@ -266,7 +270,9 @@ describe('encodeWatermarked', () => {
       expect([image.width, image.height]).toEqual([width, height + 26]);
       let translucentPixels = 0;
       for (let index = 3; index < decoded.data.length; index += 4) {
-        if (decoded.data[index] < 255) translucentPixels++;
+        if (decoded.data[index] < 255) {
+          translucentPixels++;
+        }
       }
       expect(translucentPixels).toBe(0);
     },
@@ -313,7 +319,9 @@ describe('when a badge cannot be loaded', () => {
   async function badgeDirectoryWith(files: Partial<Record<string, string>>): Promise<string> {
     const directory = await mkdtemp(join(tmpdir(), 'partner-badge-'));
     for (const [target, source] of Object.entries(files)) {
-      if (source) await copyFile(join(PARTNER_BADGE_DIRECTORY, source), join(directory, target));
+      if (source) {
+        await copyFile(join(PARTNER_BADGE_DIRECTORY, source), join(directory, target));
+      }
     }
     return directory;
   }
@@ -434,7 +442,9 @@ describe('encodeWatermarkedCard', () => {
     boardLine: 'Kilter · 12 x 12',
     fontFamily: 'Noto Sans',
   });
-  if (!content) throw new Error('fixture card has nothing to say');
+  if (!content) {
+    throw new Error('fixture card has nothing to say');
+  }
 
   /** Pixels in the strip left of the wordmark's right edge that are not the backdrop. */
   async function inkInWordmarkStrip(bytes: Buffer): Promise<number> {
@@ -446,7 +456,9 @@ describe('encodeWatermarkedCard', () => {
         Math.abs(pixels[index] - groundRed) +
         Math.abs(pixels[index + 1] - groundGreen) +
         Math.abs(pixels[index + 2] - groundBlue);
-      if (distance > 120) inked++;
+      if (distance > 120) {
+        inked++;
+      }
     }
     return inked;
   }

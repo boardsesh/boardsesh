@@ -11,8 +11,9 @@ async function main(): Promise<void> {
     process.env.BOARDSESH_TUTORIAL_DEMO !== '1' ||
     !['localhost', '127.0.0.1'].includes(target.hostname) ||
     target.pathname !== '/boardsesh_tutorial'
-  )
+  ) {
     throw new Error('Tutorial migrations require their isolated loopback database');
+  }
   const connection = postgres(target.href, { max: 1, prepare: false });
   try {
     const db = drizzle(connection);

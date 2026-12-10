@@ -11,9 +11,13 @@ const hostname = new URL(adminUrl).hostname;
 if (!['localhost', '127.0.0.1', 'postgres'].includes(hostname)) {
   throw new Error('Development cutoff bootstrap accepts only an isolated local PostgreSQL host');
 }
-if (!process.argv.includes('--apply')) throw new Error('Development bootstrap requires --apply');
+if (!process.argv.includes('--apply')) {
+  throw new Error('Development bootstrap requires --apply');
+}
 const runtimeRole = process.env.SYNC_CUTOFF_RUNTIME_ROLE ?? 'boardsesh_runtime';
-if (!/^[a-z_][a-z0-9_]*$/.test(runtimeRole)) throw new Error('Runtime role must be a simple PostgreSQL identifier');
+if (!/^[a-z_][a-z0-9_]*$/.test(runtimeRole)) {
+  throw new Error('Runtime role must be a simple PostgreSQL identifier');
+}
 const admin = postgres(adminUrl, { max: 1, onnotice: () => {} });
 try {
   const [role] = await admin<{ exists: boolean }[]>`

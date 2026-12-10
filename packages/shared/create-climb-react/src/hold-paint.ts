@@ -24,23 +24,33 @@ export function applyHoldState(
   nextState: HoldState | 'OFF',
 ): LitUpHoldsMap {
   if (nextState === 'OFF') {
-    if (!(holdId in frame)) return frame;
+    if (!(holdId in frame)) {
+      return frame;
+    }
     const { [holdId]: _removed, ...rest } = frame;
     void _removed;
     return rest;
   }
 
-  if (frame[holdId]?.state === nextState) return frame;
+  if (frame[holdId]?.state === nextState) {
+    return frame;
+  }
 
   if (nextState === 'STARTING' || nextState === 'FINISH') {
     const sameRoleCount = Object.values(frame).filter((hold) => hold.state === nextState).length;
-    if (sameRoleCount >= MAX_HOLDS_PER_CAPPED_ROLE) return frame;
+    if (sameRoleCount >= MAX_HOLDS_PER_CAPPED_ROLE) {
+      return frame;
+    }
   }
 
   const stateCode = STATE_TO_PRIMARY_CODE[boardName]?.[nextState];
-  if (stateCode === undefined) return frame;
+  if (stateCode === undefined) {
+    return frame;
+  }
   const holdInfo = HOLD_STATE_MAP[boardName]?.[stateCode];
-  if (!holdInfo) return frame;
+  if (!holdInfo) {
+    return frame;
+  }
 
   return {
     ...frame,

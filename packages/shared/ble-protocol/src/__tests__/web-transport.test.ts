@@ -35,7 +35,9 @@ function makeDevice(
     disconnect: vi.fn(),
     getPrimaryService: vi.fn(async (serviceUuid: string) => {
       const characteristic = characteristicsByService[serviceUuid];
-      if (!characteristic) throw new Error(`No service ${serviceUuid}`);
+      if (!characteristic) {
+        throw new Error(`No service ${serviceUuid}`);
+      }
       return {
         getCharacteristic: vi.fn(async () => characteristic),
       };

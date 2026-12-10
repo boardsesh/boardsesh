@@ -24,7 +24,9 @@ export async function reportPartnerFeedHealth(database: Database = db): Promise<
            ) changes ORDER BY changes.txid DESC, changes.seq DESC LIMIT 1) AS latest_change_txid
   `,
   );
-  if (!result) return;
+  if (!result) {
+    return;
+  }
   const oldestWriteSeconds = Math.max(0, Number(result.oldest_write_seconds));
   // Transaction distance is a pressure indicator, not elapsed time or a row count.
   const distance = result.latest_change_txid ? BigInt(result.latest_change_txid) - BigInt(result.horizon) : 0n;

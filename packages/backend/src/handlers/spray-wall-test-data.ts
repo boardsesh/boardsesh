@@ -88,7 +88,9 @@ function generateFolderName(): string {
  * the declared type are rejected rather than stored under a lying extension.
  */
 export async function handleSprayWallTestDataUpload(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   // Validate authentication
   const token = extractAuthTokenFromHeader(req);
@@ -99,7 +101,9 @@ export async function handleSprayWallTestDataUpload(req: IncomingMessage, res: S
   }
 
   const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) return;
+  if (!admission.available) {
+    return;
+  }
   const authResult = admission.auth;
   if (!authResult) {
     res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -138,7 +142,9 @@ export async function handleSprayWallTestDataUpload(req: IncomingMessage, res: S
     let invalidMimeType = false;
 
     busboy.on('field', (name: string, value: string) => {
-      if (name === 'metadata') metadataJson = value;
+      if (name === 'metadata') {
+        metadataJson = value;
+      }
     });
 
     busboy.on('file', (name: string, stream: NodeJS.ReadableStream, info: { filename: string; mimeType: string }) => {

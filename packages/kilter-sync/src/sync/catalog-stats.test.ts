@@ -29,7 +29,9 @@ function stat(
 
 function fold(...rows: Array<{ stat: KilterCatalogStat; canonical: string }>): StatAccum {
   const map = new Map<string, StatAccum>();
-  for (const r of rows) foldCatalogStat(map, r.stat, r.canonical);
+  for (const r of rows) {
+    foldCatalogStat(map, r.stat, r.canonical);
+  }
   // single (canonical, angle) per test
   const values = [...map.values()];
   expect(values).toHaveLength(1);

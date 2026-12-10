@@ -109,7 +109,9 @@ describe('gym MCP media ingestion', () => {
       );
       expect(blocked).toHaveBeenCalledTimes(4);
     } finally {
-      for (const release of releaseFetches) release(new Response());
+      for (const release of releaseFetches) {
+        release(new Response());
+      }
       vi.useRealTimers();
     }
   });

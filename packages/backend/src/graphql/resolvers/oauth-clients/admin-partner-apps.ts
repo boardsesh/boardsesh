@@ -76,7 +76,9 @@ type AppRow = Awaited<ReturnType<typeof appSelection>>[number];
 
 /** The latest suspension's admin for each suspended app, one row per app. */
 function suspendedBy(database: DirectoryDatabase, clientIds: string[]) {
-  if (clientIds.length === 0) return Promise.resolve([]);
+  if (clientIds.length === 0) {
+    return Promise.resolve([]);
+  }
   return database
     .selectDistinctOn([partnerAppSuspensionAudit.clientId], {
       clientId: partnerAppSuspensionAudit.clientId,
@@ -112,12 +114,18 @@ export async function readBansInForce(
   database: DirectoryDatabase,
   owners: readonly BanOwner[],
 ): Promise<Map<string, AdminPartnerDeveloperBan>> {
-  if (owners.length === 0) return new Map();
+  if (owners.length === 0) {
+    return new Map();
+  }
   const keyring = partnerBanKeyringFromEnvironment();
   const ownerByDigest = new Map<string, string>();
   for (const owner of owners) {
-    if (!keyring || keyring.length === 0 || !owner.email) continue;
-    for (const digest of partnerBanEmailDigestCandidates(owner.email, keyring)) ownerByDigest.set(digest, owner.userId);
+    if (!keyring || keyring.length === 0 || !owner.email) {
+      continue;
+    }
+    for (const digest of partnerBanEmailDigestCandidates(owner.email, keyring)) {
+      ownerByDigest.set(digest, owner.userId);
+    }
   }
   const ownerIds = owners.map((owner) => owner.userId);
   const digests = [...ownerByDigest.keys()];
@@ -145,7 +153,9 @@ export async function readBansInForce(
   for (const { emailDigest, bannedAt, ...row } of rows) {
     const byAccount = ownerIds.includes(row.bannedUserId);
     const ownerId = byAccount ? row.bannedUserId : emailDigest ? ownerByDigest.get(emailDigest) : undefined;
-    if (!ownerId || (bans.get(ownerId) && !byAccount)) continue;
+    if (!ownerId || (bans.get(ownerId) && !byAccount)) {
+      continue;
+    }
     bans.set(ownerId, { ...row, bannedAt: bannedAt.toISOString(), matchedByAddress: !byAccount });
   }
   return bans;
@@ -158,7 +168,9 @@ export async function readBansInForce(
  * yes or no leaves this function, never the roles.
  */
 async function globalAdmins(database: DirectoryDatabase, ownerIds: string[]): Promise<Set<string>> {
-  if (ownerIds.length === 0) return new Set();
+  if (ownerIds.length === 0) {
+    return new Set();
+  }
   const roles = await database
     .select({ userId: communityRoles.userId, role: communityRoles.role, boardType: communityRoles.boardType })
     .from(communityRoles)
@@ -169,7 +181,9 @@ async function globalAdmins(database: DirectoryDatabase, ownerIds: string[]): Pr
 }
 
 async function presentApps(database: DirectoryDatabase, rows: AppRow[], now: Date): Promise<AdminPartnerApp[]> {
-  if (rows.length === 0) return [];
+  if (rows.length === 0) {
+    return [];
+  }
   const appIds = rows.map((app) => app.clientId);
   const suspendedIds = rows
     .filter((app) => app.suspendedAt !== null || app.disabled === true)
@@ -303,7 +317,9 @@ export const adminPartnerAppMutations = {
         .from(oauthAppPolicy)
         .where(eq(oauthAppPolicy.clientId, limits.clientId))
         .for('no key update');
-      if (!previous) throw new GraphQLError('App not found.', { extensions: { code: 'NOT_FOUND' } });
+      if (!previous) {
+        throw new GraphQLError('App not found.', { extensions: { code: 'NOT_FOUND' } });
+      }
       await transaction
         .update(oauthAppPolicy)
         .set({
@@ -322,7 +338,9 @@ export const adminPartnerAppMutations = {
       });
       const rows = await appSelection(transaction).where(eq(oauthAppPolicy.clientId, limits.clientId));
       const [updated] = await presentApps(transaction, rows, new Date());
-      if (!updated) throw new Error('Updated app disappeared.');
+      if (!updated) {
+        throw new Error('Updated app disappeared.');
+      }
       return updated;
     });
   },

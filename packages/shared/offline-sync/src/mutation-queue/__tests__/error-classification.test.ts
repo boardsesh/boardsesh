@@ -753,7 +753,9 @@ describe('permanent GraphQL verdicts served over HTTP 200 (issue #5295)', () => 
     const response: Record<string, unknown> = {
       errors: [{ message: 'nope', extensions: { code } }],
     };
-    if (status !== null) response.status = status;
+    if (status !== null) {
+      response.status = status;
+    }
     return Object.assign(new Error('nope'), { response });
   }
 

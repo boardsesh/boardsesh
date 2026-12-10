@@ -14,16 +14,22 @@ const rolloutCache = new Map<string, CachedSnapshot>();
 const UNKNOWN: RolloutSnapshot = { canaryUpdateId: null, checkedAt: null, known: false };
 
 function record(input: unknown): Record<string, unknown> {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Error('Invalid OTA response');
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    throw new Error('Invalid OTA response');
+  }
   return input as Record<string, unknown>;
 }
 
 function readConfig() {
   const { OTA_STATUS_URL, OTA_STATUS_APP_ID, OTA_STATUS_EMAIL, OTA_STATUS_PASSWORD } = process.env;
-  if (!OTA_STATUS_URL || !OTA_STATUS_APP_ID || !OTA_STATUS_EMAIL || !OTA_STATUS_PASSWORD) return null;
+  if (!OTA_STATUS_URL || !OTA_STATUS_APP_ID || !OTA_STATUS_EMAIL || !OTA_STATUS_PASSWORD) {
+    return null;
+  }
   try {
     const parsed = new URL(OTA_STATUS_URL);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return null;
+    }
     return {
       baseUrl: OTA_STATUS_URL.replace(/\/manifest\/?$/, '').replace(/\/+$/, ''),
       appId: OTA_STATUS_APP_ID,
@@ -56,26 +62,38 @@ async function readSnapshot(
       body: new URLSearchParams({ email: config.email, password: config.password }).toString(),
       signal: controller.signal,
     });
-    if (!login.ok) return UNKNOWN;
+    if (!login.ok) {
+      return UNKNOWN;
+    }
     const session = record(await login.json());
-    if (typeof session.token !== 'string' || !session.token) return UNKNOWN;
+    if (typeof session.token !== 'string' || !session.token) {
+      return UNKNOWN;
+    }
     const headers = { authorization: `Bearer ${session.token}` };
     const scope =
       `${config.baseUrl}/api/apps/${encodeURIComponent(config.appId)}/branch/production/` +
       `runtimeVersion/${encodeURIComponent(runtimeVersion)}`;
     const response = await fetch(`${scope}/rollout`, { headers, signal: controller.signal });
-    if (!response.ok) return UNKNOWN;
+    if (!response.ok) {
+      return UNKNOWN;
+    }
     const rollout = record(await response.json());
-    if (typeof rollout.active !== 'boolean') return UNKNOWN;
+    if (typeof rollout.active !== 'boolean') {
+      return UNKNOWN;
+    }
     if (!rollout.active) {
       return { known: true, canaryUpdateId: null, checkedAt: new Date().toISOString() };
     }
-    if (!Array.isArray(rollout.updates)) return UNKNOWN;
+    if (!Array.isArray(rollout.updates)) {
+      return UNKNOWN;
+    }
     const updates = rollout.updates.map(record).filter((update) => update.platform === platform);
     if (updates.length === 0) {
       return { known: true, canaryUpdateId: null, checkedAt: new Date().toISOString() };
     }
-    if (updates.length !== 1) return UNKNOWN;
+    if (updates.length !== 1) {
+      return UNKNOWN;
+    }
     const update = updates[0]!;
     if (
       typeof update.percentage !== 'number' ||
@@ -93,7 +111,9 @@ async function readSnapshot(
       headers,
       signal: controller.signal,
     });
-    if (!detailsResponse.ok) return UNKNOWN;
+    if (!detailsResponse.ok) {
+      return UNKNOWN;
+    }
     const details = record(await detailsResponse.json());
     if (
       details.platform !== platform ||
@@ -109,19 +129,27 @@ async function readSnapshot(
     // A deadline also bounds a stalled response body, beyond fetch's signal.
     return await Promise.race([read().catch(() => UNKNOWN), deadline]);
   } finally {
-    if (timeout !== undefined) clearTimeout(timeout);
+    if (timeout !== undefined) {
+      clearTimeout(timeout);
+    }
   }
 }
 
 async function cachedSnapshot(runtimeVersion: string, platform: 'ios' | 'android'): Promise<RolloutSnapshot> {
   const config = readConfig();
-  if (!config) return UNKNOWN;
+  if (!config) {
+    return UNKNOWN;
+  }
   const cacheKey = JSON.stringify([config.baseUrl, config.appId, runtimeVersion, platform]);
   const cached = rolloutCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.promise;
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.promise;
+  }
   if (rolloutCache.size >= MAX_CACHE_ENTRIES) {
     const oldestKey = rolloutCache.keys().next().value;
-    if (oldestKey !== undefined) rolloutCache.delete(oldestKey);
+    if (oldestKey !== undefined) {
+      rolloutCache.delete(oldestKey);
+    }
   }
   const promise = readSnapshot(config, runtimeVersion, platform);
   rolloutCache.set(cacheKey, { expiresAt: Date.now() + CACHE_MS, promise });
@@ -133,7 +161,9 @@ export async function enrichReleaseContext(
   input: ReleaseContextInput | null | undefined,
   platform: string | null | undefined,
 ): Promise<ReleaseContext | null> {
-  if (!input) return null;
+  if (!input) {
+    return null;
+  }
   const context: ReleaseContext = {
     channel: input.channel ?? null,
     branch: input.branch ?? null,

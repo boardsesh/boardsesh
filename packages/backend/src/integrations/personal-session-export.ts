@@ -204,7 +204,9 @@ const personalSnapshotSchema = z.object({
 /** Fail closed on an old or malformed stored snapshot; never substitute today's changing totals. */
 export function parsePersonalSessionExportSnapshot(snapshot: unknown): PersonalSessionExportSnapshot {
   const parsed = personalSnapshotSchema.safeParse(snapshot);
-  if (!parsed.success) throw new PersonalSessionExportError('Saved session export is unavailable');
+  if (!parsed.success) {
+    throw new PersonalSessionExportError('Saved session export is unavailable');
+  }
   return parsed.data;
 }
 
@@ -220,7 +222,9 @@ export function exportText(input: string, maximum = 160): string {
 
 function boardLabelFor(record: SessionHealthExportRecord): string {
   const types = new Set(record.laps.map((lap) => lap.boardType));
-  if (types.size > 1) return 'Mixed boards';
+  if (types.size > 1) {
+    return 'Mixed boards';
+  }
   const boardType = record.laps[0]?.boardType ?? record.boardType;
   return boardType && boardType !== 'unknown' ? formatBoardDisplayName(boardType) : 'Board';
 }
@@ -285,8 +289,12 @@ export function publicHardestClimb(
 ): { climbName: string; grade: string } | null {
   let hardest: SessionHealthExportRecord['laps'][number] | null = null;
   for (const lap of record.laps) {
-    if (!isSendStatus(lap.status) || !lap.grade || facts.get(lap.tickUuid)?.featurable !== true) continue;
-    if (hardest === null || (lap.difficulty ?? -Infinity) > (hardest.difficulty ?? -Infinity)) hardest = lap;
+    if (!isSendStatus(lap.status) || !lap.grade || facts.get(lap.tickUuid)?.featurable !== true) {
+      continue;
+    }
+    if (hardest === null || (lap.difficulty ?? -Infinity) > (hardest.difficulty ?? -Infinity)) {
+      hardest = lap;
+    }
   }
   return hardest && hardest.grade ? { climbName: hardest.climbName || 'Unknown climb', grade: hardest.grade } : null;
 }
@@ -390,7 +398,9 @@ export function buildPersonalSessionExport(
   workout: ExportWorkout | null,
   card: SessionCardBuild | null = null,
 ): PersonalSessionExportSnapshot {
-  if (!record.startedAt || !record.endedAt) throw new PersonalSessionExportError('Session timestamps are unavailable');
+  if (!record.startedAt || !record.endedAt) {
+    throw new PersonalSessionExportError('Session timestamps are unavailable');
+  }
   const startedAtMs = new Date(record.startedAt).getTime();
   const endedAtMs = new Date(record.endedAt).getTime();
   if (!Number.isFinite(startedAtMs) || !Number.isFinite(endedAtMs) || endedAtMs < startedAtMs) {
@@ -400,8 +410,12 @@ export function buildPersonalSessionExport(
   const gradeCounts = new Map<string, { grade: string; count: number; difficulty: number }>();
   let flashes = 0;
   for (const lap of record.laps) {
-    if (lap.status === 'flash') flashes += 1;
-    if ((lap.status !== 'send' && lap.status !== 'flash') || !lap.grade) continue;
+    if (lap.status === 'flash') {
+      flashes += 1;
+    }
+    if ((lap.status !== 'send' && lap.status !== 'flash') || !lap.grade) {
+      continue;
+    }
     const grade = exportText(lap.grade, 32);
     const existing = gradeCounts.get(grade);
     gradeCounts.set(grade, {
@@ -492,8 +506,12 @@ export async function requirePersonalSessionExportAccess(
   if (!session || !(await canAccessResource('session', sessionId, userId, executor))) {
     throw new PersonalSessionExportError('Session not found or access denied');
   }
-  if (session.origin !== 'explicit') throw new PersonalSessionExportError('Only recorded sessions can be exported');
-  if (session.status !== 'ended') throw new PersonalSessionExportError('Session has not ended yet', true);
+  if (session.origin !== 'explicit') {
+    throw new PersonalSessionExportError('Only recorded sessions can be exported');
+  }
+  if (session.status !== 'ended') {
+    throw new PersonalSessionExportError('Session has not ended yet', true);
+  }
   return { timezone: session.timezone };
 }
 
@@ -507,8 +525,12 @@ export async function loadPersonalSessionExport(
     viewerUserId: userId,
     tickVisibility: sessionTickVisibleCondition(userId),
   });
-  if (!record) throw new PersonalSessionExportError('Session not found or access denied');
-  if (record.laps.length === 0) throw new PersonalSessionExportError('No exportable climbs in this session');
+  if (!record) {
+    throw new PersonalSessionExportError('Session not found or access denied');
+  }
+  if (record.laps.length === 0) {
+    throw new PersonalSessionExportError('No exportable climbs in this session');
+  }
   // A workout is part of the exported result. If its read fails, retry before
   // creating the immutable snapshot rather than permanently losing its blocks.
   const workout = await loadExportWorkout(sessionId, userId);

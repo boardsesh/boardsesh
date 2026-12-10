@@ -121,8 +121,9 @@ describe('independently opted-in native registration with reserved current-store
     if (
       !['127.0.0.1', 'localhost', '[::1]'].includes(databaseUrl.hostname) ||
       !databaseUrl.pathname.startsWith('/boardsesh_backend_test_w')
-    )
+    ) {
       throw new Error('Native registration fixture requires its owned local worker database');
+    }
     await db.transaction(async (transaction) => {
       await transaction.execute(sql`SET LOCAL statement_timeout = '5000ms'`);
       for (const role of [nativeRole, webRole]) {
@@ -164,9 +165,13 @@ describe('independently opted-in native registration with reserved current-store
         connection: { statement_timeout: 5000, lock_timeout: 4000 },
       });
       ownedPools.push(pool);
-      if (role === nativeRole && nativeWriter) secondNativeWriter = drizzle(pool);
-      else if (role === nativeRole) nativeWriter = drizzle(pool);
-      else webWriter = drizzle(pool);
+      if (role === nativeRole && nativeWriter) {
+        secondNativeWriter = drizzle(pool);
+      } else if (role === nativeRole) {
+        nativeWriter = drizzle(pool);
+      } else {
+        webWriter = drizzle(pool);
+      }
     }
     for (let instance = 0; instance < 2; instance += 1) {
       const server = createServer((request, response) => {
@@ -175,7 +180,9 @@ describe('independently opted-in native registration with reserved current-store
             ? handleNativeAuthRegister(request, response, instance === 0 ? nativeWriter : secondNativeWriter)
             : handleCurrentStoreWebAuth(request, response, webWriter)
         ).catch(() => {
-          if (!response.headersSent) response.writeHead(500);
+          if (!response.headersSent) {
+            response.writeHead(500);
+          }
           response.end();
         });
       });
@@ -191,7 +198,9 @@ describe('independently opted-in native registration with reserved current-store
         server.listen(0, '127.0.0.1', resolve);
       });
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('Owned native HTTP failed to bind');
+      if (!address || typeof address === 'string') {
+        throw new Error('Owned native HTTP failed to bind');
+      }
       origins.push(`http://127.0.0.1:${address.port}`);
     }
   });
@@ -237,13 +246,18 @@ describe('independently opted-in native registration with reserved current-store
       try {
         await new Promise<void>((resolve, reject) => {
           const timeout = setTimeout(() => {
-            for (const socket of sockets) socket.destroy();
+            for (const socket of sockets) {
+              socket.destroy();
+            }
             reject(new Error('Owned HTTP close deadline'));
           }, 3000);
           server.close((error) => {
             clearTimeout(timeout);
-            if (error) reject(error);
-            else resolve();
+            if (error) {
+              reject(error);
+            } else {
+              resolve();
+            }
           });
           server.closeIdleConnections();
         });
@@ -263,7 +277,9 @@ describe('independently opted-in native registration with reserved current-store
         const records = await administrator(
           sql`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${role}) AS present`,
         );
-        if (records[0]?.present === false) continue;
+        if (records[0]?.present === false) {
+          continue;
+        }
       } catch {
         failures.push(new Error('Owned role lookup failed'));
       }
@@ -287,7 +303,9 @@ describe('independently opted-in native registration with reserved current-store
         failures.push(new Error('Owned role cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned native fixture cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned native fixture cleanup failed');
+    }
   });
 
   it.each(['native', 'web'] as const)(
@@ -535,7 +553,9 @@ describe('independently opted-in native registration with reserved current-store
       expect((await active).status).toBe(503);
       expect(await counts()).toEqual(empty);
     } finally {
-      if (timeout) clearTimeout(timeout);
+      if (timeout) {
+        clearTimeout(timeout);
+      }
       release();
       hashing.afterRealHash = undefined;
       await Promise.allSettled([active]);

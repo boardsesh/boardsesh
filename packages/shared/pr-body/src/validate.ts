@@ -54,7 +54,9 @@ export function validatePrBody(
   const warnings: string[] = [];
 
   const migrationProblem = findOfflineMigrationProblem(body, changedPaths);
-  if (migrationProblem !== null) errors.push(migrationProblem);
+  if (migrationProblem !== null) {
+    errors.push(migrationProblem);
+  }
 
   if (labels.includes(SKIP_QA_GATE_LABEL)) {
     warnings.push(`"${SKIP_QA_GATE_LABEL}" label present — test plan and risk not checked.`);
@@ -81,7 +83,9 @@ export function validatePrBody(
       // written for the person who made the change rather than the one testing
       // it — the plan then renders in the app as an instruction nobody can follow.
       const voice = findDeveloperVoice(step);
-      if (voice) errors.push(describeDeveloperVoice(number, voice));
+      if (voice) {
+        errors.push(describeDeveloperVoice(number, voice));
+      }
     });
   }
 

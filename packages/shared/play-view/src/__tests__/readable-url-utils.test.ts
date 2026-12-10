@@ -216,7 +216,9 @@ describe('round-trip across every real board config', () => {
     for (const layout of getAllLayouts(boardName)) {
       for (const size of getSizesForLayoutId(boardName, layout.id)) {
         const sets = getSetsForLayoutAndSize(boardName, layout.id, size.id);
-        if (sets.length === 0) continue;
+        if (sets.length === 0) {
+          continue;
+        }
 
         const setIds = sets.map((set) => set.id).join(',');
         const config = { boardName, layoutId: layout.id, sizeId: size.id, setIds, angle: 40 };
@@ -651,7 +653,9 @@ describe('permanently pinned size slugs', () => {
         (layout) => !getSizesForLayoutId(boardName, layout.id).some((size) => size.id === sizeId),
       );
       expect(layoutWithoutSize).toBeDefined();
-      if (!layoutWithoutSize) return;
+      if (!layoutWithoutSize) {
+        return;
+      }
 
       expect(resolveSizeSlugToId(boardName, layoutWithoutSize.id, alias)).toBeNull();
     },

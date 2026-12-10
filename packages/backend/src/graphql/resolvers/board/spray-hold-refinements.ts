@@ -20,7 +20,9 @@ export async function sprayHoldUsageAncestors(
   wallId: number,
   requested: readonly number[],
 ): Promise<Map<number, readonly number[]>> {
-  if (requested.length === 0) return new Map();
+  if (requested.length === 0) {
+    return new Map();
+  }
   const refinements = await executor
     .select({ holdId: dbSchema.sprayWallHolds.holdId, predecessorId: dbSchema.sprayWallHolds.movedFromHoldId })
     .from(dbSchema.sprayWallHolds)
@@ -69,7 +71,9 @@ export async function followPublishedSprayRefinements(
       ),
     );
   const predecessorIds = successors.flatMap(({ predecessorId }) => (predecessorId == null ? [] : [predecessorId]));
-  if (predecessorIds.length === 0) return 0;
+  if (predecessorIds.length === 0) {
+    return 0;
+  }
   const removed = await tx
     .select({ holdId: dbSchema.sprayWallHolds.holdId })
     .from(dbSchema.sprayWallHolds)
@@ -86,7 +90,9 @@ export async function followPublishedSprayRefinements(
       predecessorId != null && removedIds.has(predecessorId) ? [[predecessorId, holdId] as const] : [],
     ),
   );
-  if (successorById.size === 0) return 0;
+  if (successorById.size === 0) {
+    return 0;
+  }
 
   const affected = await tx
     .selectDistinct({ uuid: dbSchema.boardClimbs.uuid, frames: dbSchema.boardClimbs.frames })
@@ -123,7 +129,9 @@ export async function followPublishedSprayRefinements(
       .returning({ uuid: dbSchema.boardClimbs.uuid });
     // Draft/account deletion does not take the wall lock. The UPDATE locks a
     // surviving row through commit, or tells us a concurrent deletion won.
-    if (updated.length === 0) continue;
+    if (updated.length === 0) {
+      continue;
+    }
     affectedUuids.push(climb.uuid);
     await tx
       .delete(dbSchema.boardClimbHolds)
@@ -160,7 +168,9 @@ export async function followPublishedSprayRefinements(
       );
   }
   afterCommit(tx, () => {
-    for (const climbUuid of affectedUuids) void notifyClimbRevalidated(climbUuid);
+    for (const climbUuid of affectedUuids) {
+      void notifyClimbRevalidated(climbUuid);
+    }
   });
   return affectedUuids.length;
 }

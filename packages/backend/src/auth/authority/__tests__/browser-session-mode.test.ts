@@ -55,7 +55,9 @@ function refusal(check: () => void): BrowserSessionStartupErrorCode | undefined 
     check();
     return undefined;
   } catch (error) {
-    if (error instanceof BrowserSessionStartupError) return error.code;
+    if (error instanceof BrowserSessionStartupError) {
+      return error.code;
+    }
     throw error;
   }
 }
@@ -315,9 +317,11 @@ describe('the cutover refusal', () => {
   });
 
   it('cannot be turned off from the environment while work is listed', () => {
-    for (const name of ['BROWSER_SESSION_CUTOVER_BLOCKERS', 'AUTH_BROWSER_SESSION_CUTOVER', 'NODE_ENV'])
-      for (const content of ['', 'off', 'test', '[]'])
+    for (const name of ['BROWSER_SESSION_CUTOVER_BLOCKERS', 'AUTH_BROWSER_SESSION_CUTOVER', 'NODE_ENV']) {
+      for (const content of ['', 'off', 'test', '[]']) {
         expect(refusal(() => listing({ ...READY, [name]: content }))).toBe(errors.cutoverIncomplete);
+      }
+    }
   });
 });
 
@@ -375,8 +379,8 @@ describe('the e2e cutover seam', () => {
       { BACKEND_PUBLIC_URL: 'https://12.ws.preview.boardsesh.com', BOARDSESH_URL: 'https://12.preview.boardsesh.com' },
     ],
   ])('refuses to start in every mode when set on %s', (_label, origins) => {
-    for (const mode of [undefined, 'legacy', 'better-auth'])
-      for (const requested of ['allow', 'off'])
+    for (const mode of [undefined, 'legacy', 'better-auth']) {
+      for (const requested of ['allow', 'off']) {
         expect(
           refusal(() =>
             assertBrowserSessionModeConfiguration({
@@ -387,6 +391,8 @@ describe('the e2e cutover seam', () => {
             }),
           ),
         ).toBe(errors.e2eCutoverOutsideTest);
+      }
+    }
   });
 
   it('never repeats the value in its error', () => {
@@ -412,7 +418,9 @@ describe('backend startup', () => {
       errors.firstPasswordNeedsBrowserSession,
     ],
   ])('refuses %s before any external initialization', async (_label, environment, refusalCode) => {
-    for (const [name, content] of Object.entries(environment)) vi.stubEnv(name, content);
+    for (const [name, content] of Object.entries(environment)) {
+      vi.stubEnv(name, content);
+    }
     // The database client is built on import but never connects here.
     vi.stubEnv('DATABASE_URL', 'postgresql://unused:unused@127.0.0.1:1/unused');
     const { pubsub } = await import('../../../pubsub/index');

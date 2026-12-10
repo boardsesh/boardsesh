@@ -122,7 +122,9 @@ function circleRing(cx: number, cy: number, r: number): number[] {
 export function holdMaskRings(holds: readonly ArtHold[], scale: number): ArtMaskRing[] {
   const rings: ArtMaskRing[] = [];
   for (const hold of holds) {
-    if (![hold.cx, hold.cy, hold.r].every(Number.isFinite) || hold.r <= 0) continue;
+    if (![hold.cx, hold.cy, hold.r].every(Number.isFinite) || hold.r <= 0) {
+      continue;
+    }
     const cx = hold.cx * scale;
     const cy = hold.cy * scale;
     const r = hold.r * scale;
@@ -172,7 +174,9 @@ export function warpBilinear(
   dh: number,
   scale: number,
 ): Uint8Array {
-  if (src.length < sw * sh * channels) throw new Error('warpBilinear: source is shorter than sw x sh x channels');
+  if (src.length < sw * sh * channels) {
+    throw new Error('warpBilinear: source is shorter than sw x sh x channels');
+  }
   const out = new Uint8Array(dw * dh * channels);
   const maxX = sw - 1;
   const maxY = sh - 1;
@@ -183,7 +187,9 @@ export function warpBilinear(
       // Pixel centres sit at +0.5, so the sample grid is shifted back by half.
       const x = photoX - 0.5;
       const y = photoY - 0.5;
-      if (!(x >= -0.5 && y >= -0.5 && x <= maxX + 0.5 && y <= maxY + 0.5)) continue;
+      if (!(x >= -0.5 && y >= -0.5 && x <= maxX + 0.5 && y <= maxY + 0.5)) {
+        continue;
+      }
       const clampedX = Math.min(Math.max(x, 0), maxX);
       const clampedY = Math.min(Math.max(y, 0), maxY);
       const x0 = Math.floor(clampedX);

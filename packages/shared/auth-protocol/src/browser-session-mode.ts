@@ -20,8 +20,12 @@ export type BrowserSessionMode = (typeof BROWSER_SESSION_MODES)[number];
  * choosing a session. The error never repeats the value.
  */
 export function parseBrowserSessionMode(rawMode: string | undefined): BrowserSessionMode {
-  if (rawMode === undefined || rawMode === '') return 'legacy';
+  if (rawMode === undefined || rawMode === '') {
+    return 'legacy';
+  }
   const mode = BROWSER_SESSION_MODES.find((candidate) => candidate === rawMode);
-  if (!mode) throw new Error('AUTH_BROWSER_SESSION_MODE_INVALID');
+  if (!mode) {
+    throw new Error('AUTH_BROWSER_SESSION_MODE_INVALID');
+  }
   return mode;
 }

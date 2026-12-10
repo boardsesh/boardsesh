@@ -68,11 +68,15 @@ function readKey(boardType: string, climbUuid: string): string {
 
 function pruneLastReadAt(now: number): void {
   for (const [serialized, readAt] of lastReadAt) {
-    if (now - readAt > LAST_READ_TTL_MS) lastReadAt.delete(serialized);
+    if (now - readAt > LAST_READ_TTL_MS) {
+      lastReadAt.delete(serialized);
+    }
   }
   while (lastReadAt.size > MAX_LAST_READ_ENTRIES) {
     const oldest = lastReadAt.keys().next().value;
-    if (typeof oldest !== 'string') break;
+    if (typeof oldest !== 'string') {
+      break;
+    }
     lastReadAt.delete(oldest);
   }
 }
@@ -95,14 +99,18 @@ function recordReadAt(serialized: string, now: number): void {
 }
 
 function completeRead(read: QueuedRead): void {
-  for (const resolve of read.waiters) resolve();
+  for (const resolve of read.waiters) {
+    resolve();
+  }
   read.waiters.clear();
 }
 
 function queuedReadCount(): number {
   let count = 0;
   for (const boardGroups of queuedGroups.values()) {
-    for (const group of boardGroups.values()) count += group.reads.size;
+    for (const group of boardGroups.values()) {
+      count += group.reads.size;
+    }
   }
   return count;
 }
@@ -122,32 +130,46 @@ function getReadGroup(adapter: BoardAdapter, boardType: string, create: boolean)
 }
 
 function deleteGroupIfEmpty(group: ReadGroup): void {
-  if (group.reads.size > 0 || group.rateLimitPause) return;
+  if (group.reads.size > 0 || group.rateLimitPause) {
+    return;
+  }
   const boardGroups = queuedGroups.get(group.adapter);
   // An active request can outlive the group object that dispatched it. Never
   // let cleanup of that stale owner delete a replacement lane created under
   // the same adapter+board key.
-  if (boardGroups?.get(group.boardType) !== group) return;
+  if (boardGroups?.get(group.boardType) !== group) {
+    return;
+  }
   boardGroups.delete(group.boardType);
-  if (boardGroups?.size === 0) queuedGroups.delete(group.adapter);
+  if (boardGroups?.size === 0) {
+    queuedGroups.delete(group.adapter);
+  }
 }
 
 function clearRateLimitPause(group: ReadGroup): void {
   const pause = group.rateLimitPause;
-  if (!pause) return;
+  if (!pause) {
+    return;
+  }
   group.rateLimitPause = null;
-  if (pause.timerPending) pause.cancelTask();
+  if (pause.timerPending) {
+    pause.cancelTask();
+  }
   deleteGroupIfEmpty(group);
 }
 
 function completeQueuedGroupReads(group: ReadGroup): void {
-  for (const read of group.reads.values()) completeRead(read);
+  for (const read of group.reads.values()) {
+    completeRead(read);
+  }
   group.reads.clear();
 }
 
 function completeQueuedGroupReadsForAuthEpochs(group: ReadGroup, authEpochs: ReadonlySet<number>): void {
   for (const [climbUuid, read] of group.reads) {
-    if (!authEpochs.has(read.authEpoch)) continue;
+    if (!authEpochs.has(read.authEpoch)) {
+      continue;
+    }
     group.reads.delete(climbUuid);
     completeRead(read);
   }
@@ -159,7 +181,9 @@ function groupOwnsActiveRateLimitRetry(group: ReadGroup): boolean {
 }
 
 function clearEmptyRateLimitPause(group: ReadGroup): void {
-  if (group.reads.size > 0 || groupOwnsActiveRateLimitRetry(group)) return;
+  if (group.reads.size > 0 || groupOwnsActiveRateLimitRetry(group)) {
+    return;
+  }
   clearRateLimitPause(group);
 }
 
@@ -187,16 +211,24 @@ function createQueuedRead(
 }
 
 function mergeQueuedRead(target: QueuedRead, source: QueuedRead): void {
-  for (const layoutId of source.layoutIds) target.layoutIds.add(layoutId);
-  for (const token of source.acknowledgedTokens) target.acknowledgedTokens.add(token);
-  for (const waiter of source.waiters) target.waiters.add(waiter);
+  for (const layoutId of source.layoutIds) {
+    target.layoutIds.add(layoutId);
+  }
+  for (const token of source.acknowledgedTokens) {
+    target.acknowledgedTokens.add(token);
+  }
+  for (const waiter of source.waiters) {
+    target.waiters.add(waiter);
+  }
   target.force ||= source.force;
   target.rateLimitRetried ||= source.rateLimitRetried;
 }
 
 function enqueueRead(read: QueuedRead): QueuedRead {
   const group = getReadGroup(read.adapter, read.key.boardType, true);
-  if (!group) return read;
+  if (!group) {
+    return read;
+  }
   const existing = group.reads.get(read.key.climbUuid);
   if (existing) {
     if (existing.authEpoch === read.authEpoch) {
@@ -212,7 +244,9 @@ function enqueueRead(read: QueuedRead): QueuedRead {
 }
 
 function scheduleDrainReadQueue(): void {
-  if (activeBatch || drainScheduled) return;
+  if (activeBatch || drainScheduled) {
+    return;
+  }
   drainScheduled = true;
   void Promise.resolve().then(() => {
     drainScheduled = false;
@@ -258,12 +292,18 @@ function takeReads(
 ): ActiveBatch | null {
   const reads: QueuedRead[] = [];
   for (const [climbUuid, read] of group.reads) {
-    if (!predicate(read)) continue;
+    if (!predicate(read)) {
+      continue;
+    }
     group.reads.delete(climbUuid);
     reads.push(read);
-    if (reads.length === MAX_BATCH_SIZE) break;
+    if (reads.length === MAX_BATCH_SIZE) {
+      break;
+    }
   }
-  if (reads.length === 0) return null;
+  if (reads.length === 0) {
+    return null;
+  }
   deleteGroupIfEmpty(group);
   return { adapter: group.adapter, boardType: group.boardType, reads, group, isRateLimitRetry };
 }
@@ -275,9 +315,13 @@ function takeNextBatch(): ActiveBatch | null {
   // failed physical batch as one coalesced request before later lane chunks.
   for (const boardGroups of queuedGroups.values()) {
     for (const group of boardGroups.values()) {
-      if (!group.rateLimitPause?.ready) continue;
+      if (!group.rateLimitPause?.ready) {
+        continue;
+      }
       const retryBatch = takeReads(group, (read) => read.rateLimitRetried, true);
-      if (retryBatch) return retryBatch;
+      if (retryBatch) {
+        return retryBatch;
+      }
       // Every affected key may have unmounted while later keys stayed queued.
       // They still waited out retryAfter; now the unaffected work may proceed.
       clearRateLimitPause(group);
@@ -288,14 +332,18 @@ function takeNextBatch(): ActiveBatch | null {
   let forcedOnly = false;
   for (const boardGroups of queuedGroups.values()) {
     for (const group of boardGroups.values()) {
-      if (group.rateLimitPause) continue;
+      if (group.rateLimitPause) {
+        continue;
+      }
       if ([...group.reads.values()].some((read) => read.force)) {
         selectedGroup = group;
         forcedOnly = true;
         break;
       }
     }
-    if (selectedGroup) break;
+    if (selectedGroup) {
+      break;
+    }
   }
   if (!selectedGroup) {
     for (const boardGroups of queuedGroups.values()) {
@@ -305,10 +353,14 @@ function takeNextBatch(): ActiveBatch | null {
           break;
         }
       }
-      if (selectedGroup) break;
+      if (selectedGroup) {
+        break;
+      }
     }
   }
-  if (!selectedGroup) return null;
+  if (!selectedGroup) {
+    return null;
+  }
 
   return takeReads(selectedGroup, (read) => !forcedOnly || read.force, false);
 }
@@ -316,7 +368,9 @@ function takeNextBatch(): ActiveBatch | null {
 function pauseRateLimitedLane(batch: ActiveBatch, retryAfterSeconds: number | null, generation: number): void {
   const group = getReadGroup(batch.adapter, batch.boardType, true);
   if (!group) {
-    for (const read of batch.reads) completeRead(read);
+    for (const read of batch.reads) {
+      completeRead(read);
+    }
     return;
   }
 
@@ -369,8 +423,12 @@ function pauseRateLimitedLane(batch: ActiveBatch, retryAfterSeconds: number | nu
   let registered = false;
   let ranSynchronously = false;
   const openLane = () => {
-    if (!registered) ranSynchronously = true;
-    if (group.rateLimitPause !== pause || pause.generation !== coordinatorGeneration) return;
+    if (!registered) {
+      ranSynchronously = true;
+    }
+    if (group.rateLimitPause !== pause || pause.generation !== coordinatorGeneration) {
+      return;
+    }
     pause.timerPending = false;
     pause.ready = true;
     scheduleDrainReadQueue();
@@ -383,7 +441,9 @@ function pauseRateLimitedLane(batch: ActiveBatch, retryAfterSeconds: number | nu
     cancelTask = () => clearTimeout(timer);
   }
   registered = true;
-  if (!ranSynchronously) pause.cancelTask = cancelTask;
+  if (!ranSynchronously) {
+    pause.cancelTask = cancelTask;
+  }
 }
 
 function applyBatchRows(
@@ -434,12 +494,18 @@ function finishFailedRateLimitRetry(batch: ActiveBatch): void {
 }
 
 function drainReadQueue(): void {
-  if (activeBatch) return;
+  if (activeBatch) {
+    return;
+  }
   const batch = takeNextBatch();
-  if (!batch) return;
+  if (!batch) {
+    return;
+  }
   const fetchClimbStatsForClimbs = batch.adapter.fetchClimbStatsForClimbs;
   if (!fetchClimbStatsForClimbs) {
-    for (const read of batch.reads) completeRead(read);
+    for (const read of batch.reads) {
+      completeRead(read);
+    }
     scheduleDrainReadQueue();
     return;
   }
@@ -459,19 +525,29 @@ function drainReadQueue(): void {
     batch.reads.map((read) => read.key.climbUuid),
   )
     .then((rows) => {
-      if (generation !== coordinatorGeneration) return;
-      if (batch.isRateLimitRetry) clearRateLimitPause(batch.group);
+      if (generation !== coordinatorGeneration) {
+        return;
+      }
+      if (batch.isRateLimitRetry) {
+        clearRateLimitPause(batch.group);
+      }
       applyBatchRows(batch, rows);
     })
     .catch((error: unknown) => {
-      if (generation !== coordinatorGeneration) return;
+      if (generation !== coordinatorGeneration) {
+        return;
+      }
       const rateLimit = parseRateLimitError(error);
       if (rateLimit && !batch.isRateLimitRetry) {
         pauseRateLimitedLane(batch, rateLimit.retryAfterSeconds, generation);
         return;
       }
-      for (const read of batch.reads) completeRead(read);
-      if (!batch.isRateLimitRetry) return;
+      for (const read of batch.reads) {
+        completeRead(read);
+      }
+      if (!batch.isRateLimitRetry) {
+        return;
+      }
 
       // The lane already consumed its single retry. Do not let chunks queued
       // behind it immediately hammer the same exhausted server bucket. Their
@@ -480,7 +556,9 @@ function drainReadQueue(): void {
       finishFailedRateLimitRetry(batch);
     })
     .finally(() => {
-      if (generation !== coordinatorGeneration) return;
+      if (generation !== coordinatorGeneration) {
+        return;
+      }
       activeBatch = null;
       scheduleDrainReadQueue();
     });
@@ -492,7 +570,9 @@ function readCanonicalClimbStats(
   force = false,
   acknowledgedTokens: Iterable<string> = [],
 ): Promise<void> {
-  if (!adapter.fetchClimbStatsForClimbs || !adapter.isAuthenticated) return Promise.resolve();
+  if (!adapter.fetchClimbStatsForClimbs || !adapter.isAuthenticated) {
+    return Promise.resolve();
+  }
   const authEpoch = adapter.captureAuthEpoch?.() ?? 0;
   const activeRead =
     activeBatch?.adapter === adapter && activeBatch.boardType === key.boardType
@@ -508,7 +588,9 @@ function readCanonicalClimbStats(
   if (alreadyQueued && alreadyQueued.authEpoch === authEpoch) {
     alreadyQueued.layoutIds.add(key.layoutId);
     alreadyQueued.force ||= force;
-    for (const token of acknowledgedTokens) alreadyQueued.acknowledgedTokens.add(token);
+    for (const token of acknowledgedTokens) {
+      alreadyQueued.acknowledgedTokens.add(token);
+    }
     return alreadyQueued.promise;
   }
 
@@ -518,11 +600,15 @@ function readCanonicalClimbStats(
 }
 
 function discardReadIfUnretained(key: ClimbStatsKey): void {
-  if (isClimbStatsReadRetained(key.boardType, key.climbUuid)) return;
+  if (isClimbStatsReadRetained(key.boardType, key.climbUuid)) {
+    return;
+  }
   for (const boardGroups of queuedGroups.values()) {
     const group = boardGroups.get(key.boardType);
     const read = group?.reads.get(key.climbUuid);
-    if (!group || !read) continue;
+    if (!group || !read) {
+      continue;
+    }
     group.reads.delete(key.climbUuid);
     completeRead(read);
     clearEmptyRateLimitPause(group);
@@ -532,7 +618,9 @@ function discardReadIfUnretained(key: ClimbStatsKey): void {
 
 async function refreshRetainedClimbStats(adapter: BoardAdapter, boardType: string, layoutId: number): Promise<void> {
   const unique = new Map<string, ClimbStatsKey>();
-  for (const key of getRetainedClimbStatsKeys(boardType, layoutId)) unique.set(key.climbUuid, key);
+  for (const key of getRetainedClimbStatsKeys(boardType, layoutId)) {
+    unique.set(key.climbUuid, key);
+  }
   await Promise.all([...unique.values()].map((key) => readCanonicalClimbStats(adapter, key, true)));
 }
 
@@ -577,7 +665,9 @@ export function useEffectiveClimbStats(
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      return;
+    }
     void readCanonicalClimbStats(adapter, key);
     return () => {
       // React releases the external-store subscription in a separate cleanup.
@@ -618,10 +708,14 @@ export function useClimbStatsLayoutSync(boardType: BoardName | null, layoutId: n
   }, [authEpoch]);
 
   useEffect(() => {
-    if (!adapter.subscribeOfflineMutationDelivery) return undefined;
+    if (!adapter.subscribeOfflineMutationDelivery) {
+      return undefined;
+    }
     const acknowledgedReadOwner = createAcknowledgedClimbStatsReadOwner();
     const unsubscribe = adapter.subscribeOfflineMutationDelivery((event) => {
-      if (event.tableName !== 'boardsesh_ticks' || event.operation !== 'create') return;
+      if (event.tableName !== 'boardsesh_ticks' || event.operation !== 'create') {
+        return;
+      }
       const settled = settleOfflineTickAscent(event.idempotencyKey, event.status, authEpoch);
       if (settled?.status === 'acknowledged') {
         acknowledgedReadOwner.schedule(adapter, settled.key, settled.token);
@@ -634,13 +728,17 @@ export function useClimbStatsLayoutSync(boardType: BoardName | null, layoutId: n
   }, [adapter, authEpoch]);
 
   useEffect(() => {
-    if (!boardType || !layoutId || !adapter.isAuthenticated || !adapter.subscribeClimbStats) return undefined;
+    if (!boardType || !layoutId || !adapter.isAuthenticated || !adapter.subscribeClimbStats) {
+      return undefined;
+    }
     const refresh = () => {
       void refreshRetainedClimbStats(adapter, boardType, layoutId);
     };
     const unsubscribe = adapter.subscribeClimbStats(boardType, layoutId, {
       next: (event) => {
-        if (event.boardType !== boardType || event.layoutId !== layoutId) return;
+        if (event.boardType !== boardType || event.layoutId !== layoutId) {
+          return;
+        }
         applyCanonicalClimbStats(event);
       },
       connected: refresh,
@@ -695,7 +793,9 @@ export function prefetchClimbStatsForClimbs(
   key: Omit<ClimbStatsKey, 'climbUuid'>,
   climbUuids: readonly string[],
 ): Promise<void> {
-  if (!adapter.fetchClimbStatsForClimbs || !adapter.isAuthenticated) return Promise.resolve();
+  if (!adapter.fetchClimbStatsForClimbs || !adapter.isAuthenticated) {
+    return Promise.resolve();
+  }
   const releaseRetentions: Array<() => void> = [];
   const reads: Array<Promise<void>> = [];
   for (const climbUuid of [...new Set(climbUuids)].sort()) {
@@ -708,7 +808,9 @@ export function prefetchClimbStatsForClimbs(
   return Promise.all(reads)
     .then(() => undefined)
     .finally(() => {
-      for (const releaseRetention of releaseRetentions) releaseRetention();
+      for (const releaseRetention of releaseRetentions) {
+        releaseRetention();
+      }
     });
 }
 
@@ -721,7 +823,9 @@ export function scheduleAcknowledgedClimbStatsRead(
 ): () => void {
   let pending = true;
   const startRead = () => {
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     pending = false;
     onReadStarted?.();
     void readCanonicalClimbStats(adapter, key, true, acknowledgedToken ? [acknowledgedToken] : []);
@@ -732,7 +836,9 @@ export function scheduleAcknowledgedClimbStatsRead(
   }
   const cancelTask = adapter.scheduleTask(startRead, 3_000);
   return () => {
-    if (!pending) return;
+    if (!pending) {
+      return;
+    }
     pending = false;
     cancelTask();
   };
@@ -752,15 +858,22 @@ export function createAcknowledgedClimbStatsReadOwner(): {
         adapter,
         key,
         () => {
-          if (cancelScheduledRead) cancelScheduledReads.delete(cancelScheduledRead);
-          else readStartedBeforeRegistration = true;
+          if (cancelScheduledRead) {
+            cancelScheduledReads.delete(cancelScheduledRead);
+          } else {
+            readStartedBeforeRegistration = true;
+          }
         },
         acknowledgedToken,
       );
-      if (!readStartedBeforeRegistration) cancelScheduledReads.add(cancelScheduledRead);
+      if (!readStartedBeforeRegistration) {
+        cancelScheduledReads.add(cancelScheduledRead);
+      }
     },
     cancelAll: () => {
-      for (const cancelScheduledRead of cancelScheduledReads) cancelScheduledRead();
+      for (const cancelScheduledRead of cancelScheduledReads) {
+        cancelScheduledRead();
+      }
       cancelScheduledReads.clear();
     },
   };
@@ -776,7 +889,9 @@ export function resetClimbStatsReadCoordinatorForTests(): void {
   }
   queuedGroups.clear();
   if (activeBatch) {
-    for (const read of activeBatch.reads) completeRead(read);
+    for (const read of activeBatch.reads) {
+      completeRead(read);
+    }
   }
   activeBatch = null;
   drainScheduled = false;

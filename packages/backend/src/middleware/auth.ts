@@ -68,14 +68,18 @@ const tokenCache = new Map<string, TokenCacheEntry>();
 const cacheCleanup = setInterval(() => {
   const now = Date.now();
   for (const [key, entry] of tokenCache) {
-    if (entry.expiresAt <= now) tokenCache.delete(key);
+    if (entry.expiresAt <= now) {
+      tokenCache.delete(key);
+    }
   }
 }, TOKEN_CACHE_TTL_MS);
 cacheCleanup.unref();
 
 function requireSigningSecret(): string {
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) throw new AuthAdmissionUnavailableError();
+  if (!secret) {
+    throw new AuthAdmissionUnavailableError();
+  }
   return secret;
 }
 
@@ -113,10 +117,16 @@ async function admitCryptoResult(
 ): Promise<AuthResult | null> {
   // Keep database uncertainty OUTSIDE cryptographic catches. Every invocation,
   // including a warm cache and either direct exported validator, checks primary.
-  if (!result) return null;
+  if (!result) {
+    return null;
+  }
   const subject = await readHumanSubjectState(result.userId);
-  if (admitsCredential(decideCredential(result.credential, subject, Date.now()), 'request')) return result;
-  if (throwOnRefusal) throw new AuthCredentialRefusedError();
+  if (admitsCredential(decideCredential(result.credential, subject, Date.now()), 'request')) {
+    return result;
+  }
+  if (throwOnRefusal) {
+    throw new AuthCredentialRefusedError();
+  }
   return null;
 }
 
@@ -188,8 +198,9 @@ export async function validateNextAuthToken(
  */
 async function verifyMobileJwt(token: string, secret: string): Promise<AuthResult | null> {
   const cached = tokenCache.get(token);
-  if (cached?.format === 'jws' && cached.expiresAt > Date.now() && cached.secretDigest === secretDigest(secret))
+  if (cached?.format === 'jws' && cached.expiresAt > Date.now() && cached.secretDigest === secretDigest(secret)) {
     return cached.result;
+  }
   try {
     const secretKey = new TextEncoder().encode(secret);
     const { payload } = await jwtVerify(token, secretKey, {
@@ -251,7 +262,9 @@ export async function validateToken(token: string, options: ValidateTokenOptions
     // mode off, a browser token takes the mobile path, as it did before B3a,
     // and fails its audience check there.
     // Mode first: with it off, no unverified input is decoded.
-    if (browserAccessTokensEnabled() && claimsBrowserAudience(token)) return validateBrowserAccessToken(token, options);
+    if (browserAccessTokensEnabled() && claimsBrowserAudience(token)) {
+      return validateBrowserAccessToken(token, options);
+    }
     return validateMobileJwt(token, options);
   }
   return null;
@@ -294,7 +307,9 @@ export async function validateBrowserAccessToken(
   // An outage throws unavailable here; only a confirmed answer refuses.
   const session = verified ? await readBrowserAccessSession(verified) : undefined;
   if (!verified || !session) {
-    if (throwOnRefusal) throw new AuthCredentialRefusedError();
+    if (throwOnRefusal) {
+      throw new AuthCredentialRefusedError();
+    }
     return null;
   }
   return {

@@ -28,7 +28,9 @@ let hasWarnedMissingPublicBase = false;
  * a line in the log for every verdict and every bug report filed.
  */
 function warnMissingPublicBaseOnce(error: unknown): void {
-  if (hasWarnedMissingPublicBase) return;
+  if (hasWarnedMissingPublicBase) {
+    return;
+  }
   hasWarnedMissingPublicBase = true;
   logger.warn(
     '[feedback-screenshots] no public URL for the media bucket; screenshots are stored but not linked:',
@@ -50,10 +52,14 @@ function warnMissingPublicBaseOnce(error: unknown): void {
  * worse failure than a comment with no pictures in it.
  */
 export function screenshotPublicUrls(keys: readonly string[] | null | undefined): string[] {
-  if (!keys || keys.length === 0) return [];
+  if (!keys || keys.length === 0) {
+    return [];
+  }
 
   const minted = keys.filter((key) => isFeedbackScreenshotKey(key)).slice(0, FEEDBACK_SCREENSHOT_MAX_COUNT);
-  if (minted.length === 0) return [];
+  if (minted.length === 0) {
+    return [];
+  }
 
   try {
     return minted.map((key) => getPublicUrl('media', key));
@@ -76,7 +82,9 @@ export function screenshotPublicUrls(keys: readonly string[] | null | undefined)
  * our own minted pattern, so there is no user-controlled text in the string.
  */
 export function screenshotMarkdownSection(urls: readonly string[]): string[] {
-  if (urls.length === 0) return [];
+  if (urls.length === 0) {
+    return [];
+  }
   return ['', '## Screenshots', '', ...urls.map((url) => `<img src="${url}" width="${SCREENSHOT_WIDTH}">`)];
 }
 

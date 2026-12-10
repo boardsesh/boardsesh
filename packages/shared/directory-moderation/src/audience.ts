@@ -62,14 +62,28 @@ export function pickReportAudience(input: ReportAudienceInput): ReportAudience {
   const toTeam = input.recipients.includes('admin');
   const named = input.creatorNameVisible;
 
-  if (toCreator && toStaff && toTeam) return named ? 'creator_staff_and_team' : 'creator_hidden_staff_and_team';
-  if (toCreator && toStaff) return named ? 'creator_and_staff' : 'creator_hidden_and_staff';
-  if (toCreator && toTeam) return named ? 'creator_and_team' : 'creator_hidden_and_team';
-  if (toCreator) return named ? 'creator' : 'creator_hidden';
-  if (toStaff && toTeam) return 'staff_and_team';
-  if (toStaff) return 'staff';
+  if (toCreator && toStaff && toTeam) {
+    return named ? 'creator_staff_and_team' : 'creator_hidden_staff_and_team';
+  }
+  if (toCreator && toStaff) {
+    return named ? 'creator_and_staff' : 'creator_hidden_and_staff';
+  }
+  if (toCreator && toTeam) {
+    return named ? 'creator_and_team' : 'creator_hidden_and_team';
+  }
+  if (toCreator) {
+    return named ? 'creator' : 'creator_hidden';
+  }
+  if (toStaff && toTeam) {
+    return 'staff_and_team';
+  }
+  if (toStaff) {
+    return 'staff';
+  }
   // Only the team: say why when the reason is that nobody runs the gym yet,
   // which is when the sheet also offers the claim.
-  if (input.targetKind === 'board' && input.gymListingState === 'UNCLAIMED') return 'team_unclaimed_gym';
+  if (input.targetKind === 'board' && input.gymListingState === 'UNCLAIMED') {
+    return 'team_unclaimed_gym';
+  }
   return 'team';
 }

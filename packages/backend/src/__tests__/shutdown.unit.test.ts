@@ -129,8 +129,11 @@ describe('pool configuration', () => {
     const previous: Record<string, string | undefined> = {};
     for (const [name, value] of Object.entries(env)) {
       previous[name] = process.env[name];
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
     }
 
     await closePool();
@@ -139,8 +142,11 @@ describe('pool configuration', () => {
     } finally {
       await closePool();
       for (const [name, value] of Object.entries(previous)) {
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
       }
     }
   }

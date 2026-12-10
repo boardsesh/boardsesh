@@ -27,7 +27,9 @@ const city = (overrides: Record<number, string> = {}) => {
     'Australia/Sydney',
     '2026-01-01',
   ];
-  for (const [index, content] of Object.entries(overrides)) fields[Number(index)] = content;
+  for (const [index, content] of Object.entries(overrides)) {
+    fields[Number(index)] = content;
+  }
   return fields.join('\t');
 };
 

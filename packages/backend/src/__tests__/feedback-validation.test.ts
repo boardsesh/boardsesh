@@ -172,25 +172,33 @@ describe('SubmitAppFeedbackInputSchema', () => {
     it('drops a board name past the abuse guard', () => {
       const result = SubmitAppFeedbackInputSchema.safeParse({ ...BUG, boardName: 'x'.repeat(101) });
       expect(result.success).toBe(true);
-      if (result.success) expect(result.data.boardName).toBeNull();
+      if (result.success) {
+        expect(result.data.boardName).toBeNull();
+      }
     });
 
     it('drops an empty-string board name', () => {
       const result = SubmitAppFeedbackInputSchema.safeParse({ ...BUG, boardName: '' });
       expect(result.success).toBe(true);
-      if (result.success) expect(result.data.boardName).toBeNull();
+      if (result.success) {
+        expect(result.data.boardName).toBeNull();
+      }
     });
 
     it('drops an out-of-range angle', () => {
       const result = SubmitAppFeedbackInputSchema.safeParse({ ...BUG, angle: 360 });
       expect(result.success).toBe(true);
-      if (result.success) expect(result.data.angle).toBeNull();
+      if (result.success) {
+        expect(result.data.angle).toBeNull();
+      }
     });
 
     it('drops a wrong-typed layoutId', () => {
       const result = SubmitAppFeedbackInputSchema.safeParse({ ...BUG, layoutId: 'one' });
       expect(result.success).toBe(true);
-      if (result.success) expect(result.data.layoutId).toBeNull();
+      if (result.success) {
+        expect(result.data.layoutId).toBeNull();
+      }
     });
 
     it('strips unknown context keys instead of rejecting (newer client, older server)', () => {
@@ -208,7 +216,9 @@ describe('SubmitAppFeedbackInputSchema', () => {
     it('drops context entirely when it is not even an object', () => {
       const result = SubmitAppFeedbackInputSchema.safeParse({ ...BUG, context: 'nope' });
       expect(result.success).toBe(true);
-      if (result.success) expect(result.data.context).toBeNull();
+      if (result.success) {
+        expect(result.data.context).toBeNull();
+      }
     });
 
     it('survives every enrichment field being garbage at once', () => {
@@ -237,7 +247,9 @@ describe('SubmitAppFeedbackInputSchema', () => {
         source: 'shake-bug',
       });
       expect(result.success).toBe(true);
-      if (result.success) expect(result.data.comment).toHaveLength(2000);
+      if (result.success) {
+        expect(result.data.comment).toHaveLength(2000);
+      }
     });
 
     it('still rejects a submission missing the load-bearing fields', () => {

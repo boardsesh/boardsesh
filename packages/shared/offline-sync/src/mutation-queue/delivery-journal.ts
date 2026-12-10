@@ -78,8 +78,9 @@ export async function ensureOfflineWriteDeliveryJournal(db: SqlExecutor): Promis
   const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(pending_mutations)');
   const columnNames = new Set(columns.map((column) => column.name));
   for (const columnName of ['delivery_id', 'delivery_context', 'delivery_target']) {
-    if (!columnNames.has(columnName))
+    if (!columnNames.has(columnName)) {
       await db.execAsync(`ALTER TABLE pending_mutations ADD COLUMN ${columnName} TEXT;`);
+    }
   }
   await db.execAsync(OFFLINE_WRITE_DELIVERY_SCHEMA);
 }
@@ -105,7 +106,9 @@ export function offlineWriteReconciliationTarget(
     'sessionId',
     'revision',
   ]) {
-    if (typeof payload[field] === 'string' || typeof payload[field] === 'number') target[field] = payload[field];
+    if (typeof payload[field] === 'string' || typeof payload[field] === 'number') {
+      target[field] = payload[field];
+    }
   }
   if (operation === 'create' && (tableName === 'boardsesh_ticks' || tableName === 'playlists')) {
     target.uuid = idempotencyKey;

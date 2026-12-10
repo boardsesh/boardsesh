@@ -86,7 +86,9 @@ export async function readWledBleCapabilities(
     10_000,
     scheduler,
   );
-  if (!characteristic.read) throw new WledBleProtocolError('capabilities-unavailable');
+  if (!characteristic.read) {
+    throw new WledBleProtocolError('capabilities-unavailable');
+  }
   const bytes = await bounded(characteristic.read(signal), signal, 10_000, scheduler);
   return parseCapabilities(JSON.parse(decodeUtf8(bytes)) as unknown);
 }
@@ -135,7 +137,9 @@ async function initializeWledBleSession(
     void runtime.disconnect().catch(() => undefined);
   };
   options.signal?.addEventListener('abort', abortOpen, { once: true });
-  if (options.signal?.aborted) abortOpen();
+  if (options.signal?.aborted) {
+    abortOpen();
+  }
   const fail = (error: unknown) => {
     pendingReject?.(error);
     void runtime.disconnect(error).catch(() => undefined);
@@ -180,7 +184,9 @@ async function initializeWledBleSession(
     }
     const subscribing = responseCharacteristic.subscribe(
       (bytes) => {
-        if (runtime.signal.aborted) return;
+        if (runtime.signal.aborted) {
+          return;
+        }
         try {
           const payload = assembler.push(bytes, scheduler.now());
           cancelFragmentTimeout?.();
@@ -191,7 +197,9 @@ async function initializeWledBleSession(
                   WLED_BLE_FRAGMENT_TIMEOUT_MS,
                 )
               : undefined;
-          if (payload !== null) responseListener?.(payload);
+          if (payload !== null) {
+            responseListener?.(payload);
+          }
         } catch (error) {
           fail(error);
         }

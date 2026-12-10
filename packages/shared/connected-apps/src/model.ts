@@ -183,9 +183,13 @@ function lastUsedLine(
   formatters: ConnectedAppsFormatters,
   t: ConnectedAppsTranslate,
 ): string {
-  if (!lastUsedAt) return t('settings:integrations.partnerApps.notUsedYet');
+  if (!lastUsedAt) {
+    return t('settings:integrations.partnerApps.notUsedYet');
+  }
   const usedAtMs = Date.parse(lastUsedAt);
-  if (!Number.isFinite(usedAtMs)) return t('settings:integrations.partnerApps.notUsedYet');
+  if (!Number.isFinite(usedAtMs)) {
+    return t('settings:integrations.partnerApps.notUsedYet');
+  }
   if (formatters.nowMs - usedAtMs < LAST_USED_RESOLUTION_MS) {
     return t('settings:integrations.partnerApps.lastUsedRecently');
   }
@@ -229,10 +233,14 @@ export function buildConnectedAppsSection({
   t,
   formatters,
 }: ConnectedAppsSectionInput): ConnectedAppsSectionView {
-  if (!signedIn || !data) return { kind: 'hidden' };
+  if (!signedIn || !data) {
+    return { kind: 'hidden' };
+  }
   const title = t('settings:integrations.partnerApps.title');
   if (data.apps.length === 0) {
-    if (!data.partnerAppsEnabled) return { kind: 'hidden' };
+    if (!data.partnerAppsEnabled) {
+      return { kind: 'hidden' };
+    }
     return { kind: 'empty', title, message: t('settings:integrations.partnerApps.empty') };
   }
   return { kind: 'list', title, rows: data.apps.map((app) => buildConnectedAppRow(app, t, formatters)) };
@@ -263,7 +271,9 @@ export function buildConnectedAppDetail({
       : { kind: 'loading' };
   }
   const app = signedIn ? data?.apps.find((candidate) => candidate.connectionId === connectionId) : undefined;
-  if (!app) return { kind: 'gone', message: t('settings:integrations.partnerApps.gone') };
+  if (!app) {
+    return { kind: 'gone', message: t('settings:integrations.partnerApps.gone') };
+  }
   const row = buildConnectedAppRow(app, t, formatters);
   return {
     kind: 'app',

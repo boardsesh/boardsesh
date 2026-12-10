@@ -6,7 +6,9 @@ vi.mock('../handlers/moonboard-migration', () => ({ handleMoonBoardMigration: vi
 const keyState = vi.hoisted(() => ({ configured: true }));
 vi.mock('../services/moonboard-credential-key', () => ({
   assertMoonBoardCredentialKey: () => {
-    if (!keyState.configured) throw new Error('no key');
+    if (!keyState.configured) {
+      throw new Error('no key');
+    }
   },
 }));
 import {
@@ -38,7 +40,9 @@ function response() {
     },
     writeHead(status: number, headers: Record<string, string> = {}) {
       this.statusCode = status;
-      for (const [key, value] of Object.entries(headers)) this.headers[key.toLowerCase()] = value;
+      for (const [key, value] of Object.entries(headers)) {
+        this.headers[key.toLowerCase()] = value;
+      }
     },
     end(body = '') {
       this.body += body;

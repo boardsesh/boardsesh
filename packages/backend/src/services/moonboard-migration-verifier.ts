@@ -27,14 +27,18 @@ async function boundedJson(response: Response): Promise<unknown> {
     await response.body?.cancel();
     throw new MoonBoardVerificationUnavailable();
   }
-  if (!response.body) throw new MoonBoardVerificationUnavailable();
+  if (!response.body) {
+    throw new MoonBoardVerificationUnavailable();
+  }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let bytes = 0;
   try {
     while (true) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done) {
+        break;
+      }
       bytes += value.byteLength;
       if (bytes > MAX_RESPONSE_BYTES) {
         await reader.cancel();
@@ -49,7 +53,9 @@ async function boundedJson(response: Response): Promise<unknown> {
 }
 
 function verifiedIdentity(value: unknown, nowSeconds: number): MoonBoardVerifiedAccount {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new MoonBoardVerificationUnavailable();
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new MoonBoardVerificationUnavailable();
+  }
   const body = value as Record<string, unknown>;
   if (
     Object.keys(body).sort().join(',') !== 'accessToken,refreshToken' ||
@@ -57,13 +63,15 @@ function verifiedIdentity(value: unknown, nowSeconds: number): MoonBoardVerified
     typeof body.refreshToken !== 'string' ||
     !body.refreshToken ||
     !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(body.accessToken)
-  )
+  ) {
     throw new MoonBoardVerificationUnavailable();
+  }
   // This token comes only from this request's fixed HTTPS origin. It is never
   // client supplied, persisted, logged, or used for anything but this check.
   const claims: unknown = JSON.parse(Buffer.from(body.accessToken.split('.')[1]!, 'base64url').toString('utf8'));
-  if (typeof claims !== 'object' || claims === null || Array.isArray(claims))
+  if (typeof claims !== 'object' || claims === null || Array.isArray(claims)) {
     throw new MoonBoardVerificationUnavailable();
+  }
   const payload = claims as Record<string, unknown>;
   if (
     typeof payload.Id !== 'string' ||
@@ -79,8 +87,9 @@ function verifiedIdentity(value: unknown, nowSeconds: number): MoonBoardVerified
     !Number.isSafeInteger(payload.exp) ||
     payload.exp <= nowSeconds ||
     payload.exp > nowSeconds + MAX_TOKEN_LIFETIME_SECONDS
-  )
+  ) {
     throw new MoonBoardVerificationUnavailable();
+  }
   return { accountId: payload.Id, username: payload.Username };
 }
 
@@ -121,7 +130,9 @@ export function createMoonBoardCredentialVerifier(
       }
       return verifiedIdentity(await boundedJson(response), Math.floor((dependencies.now ?? Date.now)() / 1000));
     } catch (error) {
-      if (error instanceof MoonBoardVerificationRejected || error instanceof RateLimitError) throw error;
+      if (error instanceof MoonBoardVerificationRejected || error instanceof RateLimitError) {
+        throw error;
+      }
       // Transport, parse and malformed-success errors never carry upstream data out.
       throw new MoonBoardVerificationUnavailable();
     }

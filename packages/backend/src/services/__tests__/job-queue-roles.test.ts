@@ -132,7 +132,9 @@ describe('owner-only queue initialization', () => {
       const retention = await owner<{ name: string; deletion_seconds: number }[]>`
         SELECT name, deletion_seconds FROM pgboss.queue WHERE name = ANY(${cronQueues}) ORDER BY name`;
       expect(retention).toHaveLength(cronQueues.length);
-      for (const queue of retention) expect(queue.deletion_seconds).toBe(CRON_JOB_DELETE_AFTER_SECONDS);
+      for (const queue of retention) {
+        expect(queue.deletion_seconds).toBe(CRON_JOB_DELETE_AFTER_SECONDS);
+      }
       const [typeGrant] =
         await restricted`SELECT has_type_privilege(current_user, 'public.spray_detection_status', 'USAGE') AS permitted`;
       expect(typeGrant.permitted).toBe(true);
@@ -182,7 +184,9 @@ describe('owner-only queue initialization', () => {
       // Exercise the worker UPDATE query's table permissions without changing a row.
       await retrySprayDetectionAttempt(drizzle(restricted), randomUUID(), randomUUID());
     } finally {
-      if (originalTypeAcl.public_usage) await owner`GRANT USAGE ON TYPE public.spray_detection_status TO PUBLIC`;
+      if (originalTypeAcl.public_usage) {
+        await owner`GRANT USAGE ON TYPE public.spray_detection_status TO PUBLIC`;
+      }
       await runtime.stop({ graceful: true, close: true });
       await restricted.end();
       // This random NOLOGIN test role owns no objects, only grants in this
@@ -431,7 +435,9 @@ describe('batch worker grants', () => {
           transact: (callback) => database.transaction((transaction) => callback(transaction)),
           log: {
             info: (line) => {
-              if (line.includes('processed')) stopped.abort();
+              if (line.includes('processed')) {
+                stopped.abort();
+              }
             },
             warn: () => {},
           },

@@ -7,7 +7,9 @@ export const CRITICAL_OTA_RELEASE_CHECKBOX = `- [x] ${CRITICAL_OTA_RELEASE_LABEL
  * Comments, quoted examples, indented code and fenced examples never authorize it.
  */
 export function hasCriticalOtaRelease(body: string | null | undefined): boolean {
-  if (!body) return false;
+  if (!body) {
+    return false;
+  }
   const visibleBody = body
     .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
     .replace(/<(pre|code|script|style|textarea)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, '\n');

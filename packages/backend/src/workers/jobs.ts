@@ -29,8 +29,9 @@ export type { BackgroundJobContext } from './families';
 
 function requireSettlement(result: unknown): void {
   // pg-boss 12.33 returns affected at runtime but publishes an empty CommandResponse type.
-  if (!result || typeof result !== 'object' || !('affected' in result) || result.affected !== 1)
+  if (!result || typeof result !== 'object' || !('affected' in result) || result.affected !== 1) {
     throw new Error('ATTEMPT_LOST');
+  }
 }
 
 /** The queue payload. Family and family payload live on the run row, never here. */
@@ -62,9 +63,13 @@ export function handlerForRole(role: BackgroundWorkerRole): BackgroundJobHandler
 /** The ledger stores payloads as a JSON object; anything else is rejected before enqueue. */
 function parseFamilyPayload(family: BackgroundJobFamilyModule, payload: unknown): Record<string, unknown> | null {
   const parsed = family.payload.safeParse(payload);
-  if (!parsed.success) return null;
+  if (!parsed.success) {
+    return null;
+  }
   const { data: parsedPayload } = parsed;
-  if (typeof parsedPayload !== 'object' || parsedPayload === null || Array.isArray(parsedPayload)) return null;
+  if (typeof parsedPayload !== 'object' || parsedPayload === null || Array.isArray(parsedPayload)) {
+    return null;
+  }
   return parsedPayload as Record<string, unknown>;
 }
 
@@ -74,10 +79,14 @@ export function requireFamilyRole(
   role: BackgroundWorkerRole | undefined,
 ): BackgroundWorkerRole {
   if (role) {
-    if (!family.roles.includes(role)) throw new Error('FAMILY_ROLE_MISMATCH');
+    if (!family.roles.includes(role)) {
+      throw new Error('FAMILY_ROLE_MISMATCH');
+    }
     return role;
   }
-  if (family.roles.length !== 1) throw new Error('FAMILY_ROLE_REQUIRED');
+  if (family.roles.length !== 1) {
+    throw new Error('FAMILY_ROLE_REQUIRED');
+  }
   return family.roles[0];
 }
 
@@ -128,12 +137,20 @@ export async function enqueueBackgroundJobOn(
   const family = requireFamily(input.family);
   const role = requireFamilyRole(family, input.role);
   const payload = parseFamilyPayload(family, input.payload);
-  if (!payload) throw new InvalidJobPayloadError();
+  if (!payload) {
+    throw new InvalidJobPayloadError();
+  }
   const runId = requireRunId(input.runId ?? randomUUID());
   const singletonKey = input.singletonKey ?? family.singletonKey?.(payload) ?? runId;
-  if (!singletonKey || singletonKey.length > 200) throw new Error('INVALID_SINGLETON_KEY');
-  if (input.priority !== undefined && (!Number.isInteger(input.priority) || input.priority < 0 || input.priority > 100))
+  if (!singletonKey || singletonKey.length > 200) {
+    throw new Error('INVALID_SINGLETON_KEY');
+  }
+  if (
+    input.priority !== undefined &&
+    (!Number.isInteger(input.priority) || input.priority < 0 || input.priority > 100)
+  ) {
     throw new Error('INVALID_JOB_PRIORITY');
+  }
   const queue = BACKGROUND_JOB_QUEUES[role];
   const queueSingletonKey = `${family.name}:${singletonKey}`;
   const { deadlineSeconds, ...jobOptions } = family.options;
@@ -156,8 +173,9 @@ export async function enqueueBackgroundJobOn(
         .returning({ id: backgroundJobRuns.id });
       if (!inserted.length) {
         const [existing] = await savepoint.select().from(backgroundJobRuns).where(eq(backgroundJobRuns.id, runId));
-        if (existing?.queue !== queue || existing.role !== role || existing.family !== family.name)
+        if (existing?.queue !== queue || existing.role !== role || existing.family !== family.name) {
           throw new Error('RUN_ID_CONFLICT');
+        }
         return { runId, alreadyQueued: false };
       }
       const jobId = await boss.send(
@@ -172,15 +190,21 @@ export async function enqueueBackgroundJobOn(
           db: enqueueOn(savepoint),
         },
       );
-      if (jobId === null) throw new AlreadyQueuedSignal();
-      if (jobId !== runId) throw new Error('JOB_ENQUEUE_FAILED');
+      if (jobId === null) {
+        throw new AlreadyQueuedSignal();
+      }
+      if (jobId !== runId) {
+        throw new Error('JOB_ENQUEUE_FAILED');
+      }
       return { runId, alreadyQueued: false };
     });
   /** The run holding this key in `state` (`stately` admits one per state), if the ledger agrees. */
   const holderRun = async (state: 'created' | 'active') => {
     const jobs = await boss.findJobs(queue, { key: queueSingletonKey, db: enqueueOn(transaction) });
     const holder = jobs.find((job) => job.state === state);
-    if (!holder) return undefined;
+    if (!holder) {
+      return undefined;
+    }
     const [existing] = await transaction
       .select({ id: backgroundJobRuns.id })
       .from(backgroundJobRuns)
@@ -204,14 +228,20 @@ export async function enqueueBackgroundJobOn(
     try {
       return await insertAndSend();
     } catch (error) {
-      if (!(error instanceof AlreadyQueuedSignal)) throw error;
+      if (!(error instanceof AlreadyQueuedSignal)) {
+        throw error;
+      }
     }
     const queuedHolder = await holderRun('created');
-    if (queuedHolder) return deduplicated(queuedHolder.id);
+    if (queuedHolder) {
+      return deduplicated(queuedHolder.id);
+    }
   }
   // Still dropped with no queued holder: the key is busy with a running twin.
   const activeHolder = await holderRun('active');
-  if (!activeHolder) throw new Error('JOB_ENQUEUE_FAILED');
+  if (!activeHolder) {
+    throw new Error('JOB_ENQUEUE_FAILED');
+  }
   return deduplicated(activeHolder.id);
 }
 
@@ -242,7 +272,9 @@ export async function enqueueWorkerProbe(
 type FailureOutcome = { errorCode: string; retryable: boolean };
 
 function failureOutcome(error: unknown): FailureOutcome {
-  if (error instanceof BackgroundJobError) return { errorCode: error.code, retryable: error.retryable };
+  if (error instanceof BackgroundJobError) {
+    return { errorCode: error.code, retryable: error.retryable };
+  }
   return { errorCode: 'ATTEMPT_FAILED', retryable: true };
 }
 
@@ -295,7 +327,9 @@ export async function executeBackgroundJob(
   }
   shutdownSignal.throwIfAborted();
   const token = await claimBackgroundJobRun(database, runId, queue, retryCount);
-  if (!token) return 'stale';
+  if (!token) {
+    return 'stale';
+  }
   // Family and payload are written once at enqueue, so an unfenced read is exact.
   const [run] = await database
     .select({ family: backgroundJobRuns.family, payload: backgroundJobRuns.payload })
@@ -319,7 +353,9 @@ export async function executeBackgroundJob(
   const heartbeatIntervalMs = job.heartbeatSeconds ? Math.min(10_000, (job.heartbeatSeconds * 1000) / 3) : 10_000;
   let heartbeatPending: Promise<void> | undefined;
   const heartbeat = setInterval(() => {
-    if (heartbeatPending) return;
+    if (heartbeatPending) {
+      return;
+    }
     heartbeatPending = withBackgroundJobAttempt(database, runId, token, async (transaction) => {
       const touched = await boss.touch(queue, runId, { db: enqueueOn(transaction) });
       requireSettlement(touched);
@@ -352,7 +388,9 @@ export async function executeBackgroundJob(
           : Object.freeze({
               mode,
               async ensure(kind: JobSystemUserKind) {
-                if (kind !== expectedKind) throw new AuthBackendUnavailableError();
+                if (kind !== expectedKind) {
+                  throw new AuthBackendUnavailableError();
+                }
                 signal.throwIfAborted();
                 const client = createBatchSystemUserClient({ environment: systemUserEnvironment });
                 await client.ensure({

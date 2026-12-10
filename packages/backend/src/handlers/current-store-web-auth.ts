@@ -61,7 +61,9 @@ export function currentStoreWebAuthConfiguration(
   | { readonly mode: 'legacy' }
   | { readonly mode: 'backend-staging'; readonly rpcSecret: string; readonly authority: WebPasswordAuthority } {
   const mode = parseWebAuthMode(environment[AUTH_COMMAND_ENV.mode]);
-  if (mode === 'legacy') return { mode };
+  if (mode === 'legacy') {
+    return { mode };
+  }
   const authority = currentStoreAuthorityConfiguration(environment);
   const rpcSecret = currentStoreRpcSecret(environment);
   return {
@@ -161,7 +163,9 @@ export async function handleCurrentStoreWebAuth(
     }
     command = parsed.data;
   } catch {
-    if (!response.destroyed) sendJson(response, 400, { error: 'invalid_request' });
+    if (!response.destroyed) {
+      sendJson(response, 400, { error: 'invalid_request' });
+    }
     return;
   }
   if (!isWebPasswordCommandFresh(command.issuedAt)) {
@@ -204,14 +208,20 @@ export async function handleCurrentStoreWebAuth(
   // A sign-in still waiting for its compare when the web server gives up is dropped unrun.
   const callerGone = new AbortController();
   response.once('close', () => {
-    if (!response.writableFinished) callerGone.abort();
+    if (!response.writableFinished) {
+      callerGone.abort();
+    }
   });
-  if (response.destroyed) callerGone.abort();
+  if (response.destroyed) {
+    callerGone.abort();
+  }
   try {
     if (command.operation === 'password') {
       const { limits, gate } = signInGuards;
       // Shed before creating any Redis key or reading the database.
-      if (gate.isFull()) throw new PasswordComparesSaturatedError();
+      if (gate.isFull()) {
+        throw new PasswordComparesSaturatedError();
+      }
       // The per-client limit, shared through Redis. A sign-in with no public
       // client address takes the per-process budget instead (180 a minute).
       passwordAttempt = await limits.admit({ clientAddress: command.clientAddress });
@@ -227,7 +237,9 @@ export async function handleCurrentStoreWebAuth(
         // The limiter fails open by itself; this only guards a programming error, as native does.
         admission = { outcome: 'proceed', settle: async () => {} };
       }
-      if (admission.outcome === 'refused') throw new RateLimitError(admission.retryAfterSeconds);
+      if (admission.outcome === 'refused') {
+        throw new RateLimitError(admission.retryAfterSeconds);
+      }
       guess = admission;
     } else {
       // Process-wide backstop behind the web route's per-client limits, which do
@@ -277,7 +289,9 @@ export async function handleCurrentStoreWebAuth(
     await passwordAttempt?.giveBack();
     await guess?.settle('no_verdict');
     // Nobody is left to answer.
-    if (error instanceof PasswordCompareAbortedError) return;
+    if (error instanceof PasswordCompareAbortedError) {
+      return;
+    }
     if (error instanceof PasswordComparesSaturatedError) {
       sendJson(
         response,

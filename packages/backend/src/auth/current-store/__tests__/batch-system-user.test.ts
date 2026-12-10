@@ -44,7 +44,9 @@ async function state() {
 }
 async function request(family = 'refresh-recommendations', payload: Record<string, unknown> = {}) {
   const { job, token } = await proof.active(family, payload);
-  if (!token) throw new Error('Owned fixture expected a real claimed attempt');
+  if (!token) {
+    throw new Error('Owned fixture expected a real claimed attempt');
+  }
   return { job, token, command: proof.command(job.id, token) };
 }
 function deferred() {
@@ -65,7 +67,9 @@ async function bounded<Result>(pending: Promise<Result>, milliseconds = 5_000): 
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -115,8 +119,9 @@ describe('actual private batch identity command and PostgreSQL attempt fencing',
     expect(created.members[0]).toMatchObject({ normalizedEmail: email, userId });
     expect(created.nonces).toHaveLength(1);
     expect(created.nonces[0].identifier).toMatch(/^ba03-batch-system-user:v1:[a-f0-9]{64}$/);
-    for (const field of ['credentials', 'accounts', 'sessions', 'refresh', 'profiles', 'cutoffs', 'events'] as const)
+    for (const field of ['credentials', 'accounts', 'sessions', 'refresh', 'profiles', 'cutoffs', 'events'] as const) {
       expect(created[field]).toEqual([]);
+    }
   });
   it('preserves existing user/profile/cutoff fields while consuming only a new command', async () => {
     await proof.db.insert(users).values({
@@ -157,8 +162,12 @@ describe('actual private batch identity command and PostgreSQL attempt fencing',
     await proof.prepare();
     const { command } = await request();
     const before = await state();
-    if (fault === 'legacy-mode') proof.environment.CURRENT_STORE_BATCH_SYSTEM_USERS_MODE = 'legacy';
-    if (fault === 'bad-mode') proof.environment.CURRENT_STORE_BATCH_SYSTEM_USERS_MODE = 'unknown';
+    if (fault === 'legacy-mode') {
+      proof.environment.CURRENT_STORE_BATCH_SYSTEM_USERS_MODE = 'legacy';
+    }
+    if (fault === 'bad-mode') {
+      proof.environment.CURRENT_STORE_BATCH_SYSTEM_USERS_MODE = 'unknown';
+    }
     const result = await proof.post(command, {
       ...(fault === 'bad-secret' ? { secret: 'incorrect-owned-fixture-secret' } : {}),
       ...(fault === 'human-secret' ? { secret: proof.environment.CURRENT_STORE_AUTH_RPC_SECRET } : {}),
@@ -197,18 +206,24 @@ describe('actual private batch identity command and PostgreSQL attempt fencing',
     async (fault) => {
       await proof.prepare();
       const { command, job } = await request();
-      if (fault === 'wrong-token') command.payload.attemptToken = randomUUID();
-      if (fault === 'finished-run')
+      if (fault === 'wrong-token') {
+        command.payload.attemptToken = randomUUID();
+      }
+      if (fault === 'finished-run') {
         await proof.db.update(backgroundJobRuns).set({ status: 'succeeded' }).where(eq(backgroundJobRuns.id, job.id));
-      if (fault === 'expired-run')
+      }
+      if (fault === 'expired-run') {
         await proof.ownerPool`UPDATE background_job_runs SET deadline_at = clock_timestamp() - interval '1 second' WHERE id = ${job.id}`;
-      if (fault === 'expired-heartbeat')
+      }
+      if (fault === 'expired-heartbeat') {
         await proof.ownerPool`UPDATE pgboss.job SET heartbeat_on = clock_timestamp() - interval '31 seconds' WHERE id = ${job.id}`;
-      if (fault === 'superseded-attempt')
+      }
+      if (fault === 'superseded-attempt') {
         await proof.db
           .update(backgroundJobRuns)
           .set({ attemptToken: randomUUID() })
           .where(eq(backgroundJobRuns.id, job.id));
+      }
       const before = await state();
       const { response, body } = await proof.post(command);
       expect(response.status).toBe(409);
@@ -221,26 +236,30 @@ describe('actual private batch identity command and PostgreSQL attempt fencing',
     async (fault) => {
       await proof.prepare();
       const { command, job } = await request();
-      if (fault === 'family')
+      if (fault === 'family') {
         await proof.db
           .update(backgroundJobRuns)
           .set({ family: 'worker-probe' })
           .where(eq(backgroundJobRuns.id, job.id));
-      if (fault === 'role')
+      }
+      if (fault === 'role') {
         await proof.db
           .update(backgroundJobRuns)
           .set({ role: 'maintenance-delivery' })
           .where(eq(backgroundJobRuns.id, job.id));
-      if (fault === 'malformed-payload')
+      }
+      if (fault === 'malformed-payload') {
         await proof.db
           .update(backgroundJobRuns)
           .set({ payload: { unexpected: true } })
           .where(eq(backgroundJobRuns.id, job.id));
-      if (fault === 'dry-run' || fault === 'no-shadow')
+      }
+      if (fault === 'dry-run' || fault === 'no-shadow') {
         await proof.db
           .update(backgroundJobRuns)
           .set({ family: 'refresh-hold-features', payload: fault === 'dry-run' ? { dryRun: true } : { shadow: false } })
           .where(eq(backgroundJobRuns.id, job.id));
+      }
       const before = await state();
       const { response, body } = await proof.post(command);
       expect(response.status).toBe(503);
@@ -353,7 +372,11 @@ describe('actual private batch identity command and PostgreSQL attempt fencing',
       release.release();
       settledProofWork = await bounded(Promise.allSettled([blocker, ...(pending ? [pending] : [])]), 13_000);
     }
-    for (const outcome of settledProofWork) if (outcome.status === 'rejected') throw outcome.reason;
+    for (const outcome of settledProofWork) {
+      if (outcome.status === 'rejected') {
+        throw outcome.reason;
+      }
+    }
   }, 20_000);
   it('rolls back every identity change when the run expires during an observed manifest wait', async () => {
     await proof.prepare();
@@ -398,7 +421,11 @@ describe('actual private batch identity command and PostgreSQL attempt fencing',
       release.release();
       settledProofWork = await bounded(Promise.allSettled([blocker, ...(pending ? [pending] : [])]), 13_000);
     }
-    for (const outcome of settledProofWork) if (outcome.status === 'rejected') throw outcome.reason;
+    for (const outcome of settledProofWork) {
+      if (outcome.status === 'rejected') {
+        throw outcome.reason;
+      }
+    }
   }, 15_000);
   it('withholds acknowledgement after a real committed 200 reply-body loss; a later attempt revalidates', async () => {
     await proof.prepare();
@@ -426,7 +453,9 @@ describe('actual private batch identity command and PostgreSQL attempt fencing',
     await proof.db.update(backgroundJobRuns).set({ status: 'retrying' }).where(eq(backgroundJobRuns.id, job.id));
     const nextToken = await claimBackgroundJobRun(proof.db, job.id, job.name, job.retryCount + 1);
     expect(nextToken).toBeTypeOf('string');
-    if (!nextToken) throw new Error('Expected a real later claim');
+    if (!nextToken) {
+      throw new Error('Expected a real later claim');
+    }
     expect((await proof.post(proof.command(job.id, nextToken))).response.status).toBe(200);
     const revalidated = await state();
     expect(revalidated.users).toEqual(committed.users);

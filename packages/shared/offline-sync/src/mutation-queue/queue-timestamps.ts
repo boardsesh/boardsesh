@@ -14,9 +14,13 @@
  * "unknown", never as zero.
  */
 export function parseQueueTimestamp(createdAt: string | null | undefined): number | null {
-  if (!createdAt) return null;
+  if (!createdAt) {
+    return null;
+  }
   const trimmed = createdAt.trim();
-  if (trimmed.length === 0) return null;
+  if (trimmed.length === 0) {
+    return null;
+  }
 
   // Already carries a zone (or an offset) — pass it through untouched.
   const hasZone = /(?:z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
@@ -32,6 +36,8 @@ export function parseQueueTimestamp(createdAt: string | null | undefined): numbe
  */
 export function queueTimestampAgeDays(createdAt: string | null | undefined, now: number = Date.now()): number | null {
   const parsed = parseQueueTimestamp(createdAt);
-  if (parsed === null) return null;
+  if (parsed === null) {
+    return null;
+  }
   return Math.floor((now - parsed) / 86_400_000);
 }

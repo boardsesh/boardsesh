@@ -59,11 +59,19 @@ interface QueryDouble {
 }
 
 function rowsFor(query: QueryRecord): unknown[] {
-  if (query.table === 'gyms') return [state.lockedGym];
-  if (query.table === 'gym_members') return state.members;
-  if (query.table === 'community_roles') return state.roles;
+  if (query.table === 'gyms') {
+    return [state.lockedGym];
+  }
+  if (query.table === 'gym_members') {
+    return state.members;
+  }
+  if (query.table === 'community_roles') {
+    return state.roles;
+  }
   if (query.table === 'user_boards') {
-    if (query.lock && state.boardLockFailure) throw state.boardLockFailure;
+    if (query.lock && state.boardLockFailure) {
+      throw state.boardLockFailure;
+    }
     return query.lock === 'update'
       ? state.boardAfterLock
       : query.lock === 'share'
@@ -104,7 +112,9 @@ function selectDouble(): QueryDouble {
       try {
         return resolve(rowsFor(query));
       } catch (error) {
-        if (reject) return reject(error);
+        if (reject) {
+          return reject(error);
+        }
         throw error;
       }
     },
@@ -130,7 +140,9 @@ describe('gym MCP authorization row locks', () => {
     state.canReadBoard.mockResolvedValue(true);
     state.requireGymEdit.mockImplementation(async (...arguments_: Parameters<NonNullable<typeof state.sharedEdit>>) => {
       const allowed = await state.sharedEdit!(...arguments_);
-      if (allowed) state.events.push('authorize');
+      if (allowed) {
+        state.events.push('authorize');
+      }
       return allowed;
     });
   });

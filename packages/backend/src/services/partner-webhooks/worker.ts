@@ -126,8 +126,12 @@ async function expireWaitingEvents(transaction: WebhookTransaction, nowMs: numbe
     )
     .returning({ clientId: partnerWebhookOutbox.clientId });
   const perApp = new Map<string, number>();
-  for (const { clientId } of expired) perApp.set(clientId, (perApp.get(clientId) ?? 0) + 1);
-  for (const [clientId, count] of perApp) logger.info('[PartnerWebhooks] Waiting events expired', { clientId, count });
+  for (const { clientId } of expired) {
+    perApp.set(clientId, (perApp.get(clientId) ?? 0) + 1);
+  }
+  for (const [clientId, count] of perApp) {
+    logger.info('[PartnerWebhooks] Waiting events expired', { clientId, count });
+  }
 }
 
 /**
@@ -225,7 +229,9 @@ export async function relayPartnerWebhookEvents(boss: JobInserter, database: Dat
       .where(and(inArray(partnerWebhookOutbox.id, fairPage), isNull(partnerWebhookOutbox.relayedAt)))
       .orderBy(asc(partnerWebhookOutbox.occurredAt), asc(partnerWebhookOutbox.id))
       .for('update', { skipLocked: true });
-    if (!pending.length) return 0;
+    if (!pending.length) {
+      return 0;
+    }
     const settings = await transaction
       .select({
         clientId: oauthClientWebhooks.clientId,
@@ -241,12 +247,16 @@ export async function relayPartnerWebhookEvents(boss: JobInserter, database: Dat
     const endpoints = new Map(settings.map((endpoint) => [endpoint.clientId, endpoint]));
     const deliveries = pending.flatMap((event) => {
       const endpoint = endpoints.get(event.clientId);
-      if (!endpoint || endpoint.version !== event.endpointVersion) return [];
+      if (!endpoint || endpoint.version !== event.endpointVersion) {
+        return [];
+      }
       const deliverable =
         event.type === 'webhook.verification'
           ? endpoint.disabledReason === PARTNER_WEBHOOK_VERIFICATION_PENDING
           : endpoint.enabled && (event.type === 'webhook.test' || endpoint.events.includes(event.type));
-      if (!deliverable) return [];
+      if (!deliverable) {
+        return [];
+      }
       return [
         {
           id: randomUUID(),
@@ -273,7 +283,7 @@ export async function relayPartnerWebhookEvents(boss: JobInserter, database: Dat
         .values(deliveries)
         .onConflictDoNothing()
         .returning({ id: webhookDeliveries.id, clientId: webhookDeliveries.clientId, event: webhookDeliveries.event });
-      if (created.length)
+      if (created.length) {
         await boss.insert(
           PARTNER_WEBHOOK_DELIVERY_QUEUE,
           created.map((delivery) =>
@@ -281,6 +291,7 @@ export async function relayPartnerWebhookEvents(boss: JobInserter, database: Dat
           ),
           { db: enqueueOn(transaction) },
         );
+      }
     }
     await transaction
       .update(partnerWebhookOutbox)
@@ -303,7 +314,9 @@ function openWebhookSecrets(config: WebhookSettings, keys = webhookEncryptionKey
   const secrets = [current];
   const reseal: { secret?: string; previousSecret?: string } = {};
   const activePrefix = `wh1.${keys[0].version}.`;
-  if (!config.secret.startsWith(activePrefix)) reseal.secret = encryptWebhookSecret(current, keys);
+  if (!config.secret.startsWith(activePrefix)) {
+    reseal.secret = encryptWebhookSecret(current, keys);
+  }
   if (
     config.previousSecret &&
     config.previousSecretExpiresAt &&
@@ -312,7 +325,9 @@ function openWebhookSecrets(config: WebhookSettings, keys = webhookEncryptionKey
     try {
       const previous = decryptWebhookSecret(config.previousSecret, keys);
       secrets.push(previous);
-      if (!config.previousSecret.startsWith(activePrefix)) reseal.previousSecret = encryptWebhookSecret(previous, keys);
+      if (!config.previousSecret.startsWith(activePrefix)) {
+        reseal.previousSecret = encryptWebhookSecret(previous, keys);
+      }
     } catch {
       // An unavailable overlap key must not interrupt signing with the current key.
     }
@@ -344,7 +359,9 @@ async function persistResealedSecrets(
 /** Sweep idle endpoints during the overlap before a sealing key is retired. */
 async function resealWebhookSettings(afterClientId: string | undefined, database = db): Promise<string | undefined> {
   const keys = webhookEncryptionKeys();
-  if (keys.length < 2) return undefined;
+  if (keys.length < 2) {
+    return undefined;
+  }
   const previousVersions = keys.slice(1).map((key) => String(key.version));
   const configs = await database
     .select()
@@ -406,7 +423,9 @@ export async function scheduleNextAttempt(
     })
     .where(and(eq(webhookDeliveries.id, delivery.id), inArray(webhookDeliveries.status, OPEN_STATUSES)))
     .returning({ id: webhookDeliveries.id });
-  if (!moved.length) return null;
+  if (!moved.length) {
+    return null;
+  }
   await boss.insert(PARTNER_WEBHOOK_DELIVERY_QUEUE, [deliveryJob(delivery, jobId, { startAfter: at })], {
     db: enqueueOn(transaction),
   });
@@ -427,10 +446,12 @@ async function claimRefusal(
   ownerUserId: string,
   nowMs: number,
 ): Promise<ClaimRefusal | null> {
-  if (state.pausedUntil && state.pausedUntil.getTime() > nowMs)
+  if (state.pausedUntil && state.pausedUntil.getTime() > nowMs) {
     return { reason: 'paused', waitMs: state.pausedUntil.getTime() - nowMs };
-  if (state.leaseUntil && state.leaseUntil.getTime() > nowMs)
+  }
+  if (state.leaseUntil && state.leaseUntil.getTime() > nowMs) {
     return { reason: 'app_busy', waitMs: Math.min(state.leaseUntil.getTime() - nowMs, WEBHOOK_DEADLINE_MS) };
+  }
   const siblings = await transaction
     .select({ leaseUntil: partnerWebhookEndpointState.leaseUntil })
     .from(partnerWebhookEndpointState)
@@ -447,7 +468,9 @@ async function claimRefusal(
     return { reason: 'developer_busy', waitMs: Math.min(firstFree - nowMs, WEBHOOK_DEADLINE_MS) };
   }
   const budgetMs = availableBudgetMs(state.budgetMs, state.budgetAt, nowMs);
-  if (budgetMs <= 0) return { reason: 'budget', waitMs: budgetWaitMs(budgetMs) };
+  if (budgetMs <= 0) {
+    return { reason: 'budget', waitMs: budgetWaitMs(budgetMs) };
+  }
   return null;
 }
 
@@ -498,7 +521,9 @@ async function claimDeliverySlot(
     const waitMs = Math.max(refusal.waitMs, deferralWaitMs(delivery.deferrals));
     return { retryAt: new Date(nowMs + withJitter(waitMs, random())) };
   }
-  if (refusal) logObservedRefusal(clientId, refusal, nowMs);
+  if (refusal) {
+    logObservedRefusal(clientId, refusal, nowMs);
+  }
   const leaseToken = randomUUID();
   await transaction
     .update(partnerWebhookEndpointState)
@@ -533,8 +558,12 @@ async function settleWithoutAttempt(
 export async function deliverPartnerWebhook(deliveryId: string, context: DeliveryContext): Promise<void> {
   const { boss, jobId, database = db, send = postWebhook, now = Date.now, random = Math.random } = context;
   const [delivery] = await database.select().from(webhookDeliveries).where(eq(webhookDeliveries.id, deliveryId));
-  if (!delivery || !OPEN_STATUSES.includes(delivery.status)) return;
-  if (jobId && (delivery.jobId ?? delivery.id) !== jobId) return;
+  if (!delivery || !OPEN_STATUSES.includes(delivery.status)) {
+    return;
+  }
+  if (jobId && (delivery.jobId ?? delivery.id) !== jobId) {
+    return;
+  }
   const test = isPartnerWebhookTestEvent(delivery.event);
   const eventAt = (delivery.eventOccurredAt ?? delivery.createdAt).getTime();
   if (webhookEventExpires(delivery.event) && now() - eventAt > WEBHOOK_MAX_AGE_MS) {
@@ -597,7 +626,7 @@ export async function deliverPartnerWebhook(deliveryId: string, context: Deliver
           settledAt: retry ? null : new Date(),
         })
         .where(and(eq(webhookDeliveries.id, deliveryId), inArray(webhookDeliveries.status, OPEN_STATUSES)));
-      if (retry)
+      if (retry) {
         await scheduleNextAttempt(
           transaction,
           boss,
@@ -605,6 +634,7 @@ export async function deliverPartnerWebhook(deliveryId: string, context: Deliver
           new Date(now() + retryDelaySeconds(attempts, random()) * 1000),
           'retry',
         );
+      }
     });
     return;
   }
@@ -614,10 +644,14 @@ export async function deliverPartnerWebhook(deliveryId: string, context: Deliver
   if (fairness !== 'off') {
     const claim = await database.transaction(async (transaction) => {
       const decision = await claimDeliverySlot(transaction, delivery, settings.ownerUserId, now(), random, fairness);
-      if ('retryAt' in decision) await scheduleNextAttempt(transaction, boss, delivery, decision.retryAt, 'deferral');
+      if ('retryAt' in decision) {
+        await scheduleNextAttempt(transaction, boss, delivery, decision.retryAt, 'deferral');
+      }
       return decision;
     });
-    if ('retryAt' in claim) return;
+    if ('retryAt' in claim) {
+      return;
+    }
     leaseToken = claim.leaseToken;
   }
   const startedAt = now();
@@ -692,8 +726,9 @@ async function settleAttempt(
       })
       .where(and(eq(webhookDeliveries.id, delivery.id), inArray(webhookDeliveries.status, OPEN_STATUSES)))
       .returning({ id: webhookDeliveries.id });
-    if (settled.length && retry && nextAttemptAt)
+    if (settled.length && retry && nextAttemptAt) {
       await scheduleNextAttempt(transaction, boss, delivery, nextAttemptAt, 'retry');
+    }
     if (test) {
       if (delivery.event === 'webhook.verification' && action === 'delivered') {
         const activated = await transaction
@@ -760,13 +795,14 @@ async function settleAttempt(
           leaseToken: sql`case when ${partnerWebhookEndpointState.leaseToken} = ${leaseToken}::uuid then null else ${partnerWebhookEndpointState.leaseToken} end`,
         })
         .where(eq(partnerWebhookEndpointState.clientId, delivery.clientId));
-      if (fairness === 'observe' && pause.pausedUntil && pause.pausedUntil.getTime() > nowMs)
+      if (fairness === 'observe' && pause.pausedUntil && pause.pausedUntil.getTime() > nowMs) {
         logger.info('[PartnerWebhooks] App would pause', {
           clientId: delivery.clientId,
           strikes: currentStrikes(pause, nowMs),
           pauseLevel: pause.pauseLevel,
           pauseMs: pause.pausedUntil.getTime() - nowMs,
         });
+      }
     }
     if (action === 'disable') {
       const disabled = await transaction
@@ -774,7 +810,7 @@ async function settleAttempt(
         .set({ enabled: false, disabledReason: 'endpoint_gone', updatedAt: now })
         .where(endpoint)
         .returning({ clientId: oauthClientWebhooks.clientId });
-      if (disabled.length)
+      if (disabled.length) {
         await transaction
           .update(webhookDeliveries)
           .set({ status: 'cancelled', lastError: 'endpoint_gone', settledAt: now })
@@ -785,6 +821,7 @@ async function settleAttempt(
               inArray(webhookDeliveries.status, OPEN_STATUSES),
             ),
           );
+      }
     }
   });
 }
@@ -859,7 +896,9 @@ let lastFailingAlertAt: number | undefined;
  * disable, or any endpoint the disable step has not reached.
  */
 export async function reportFailingPartnerWebhooks(database: Database = db, now = new Date()): Promise<void> {
-  if (lastFailingAlertAt !== undefined && now.getTime() - lastFailingAlertAt < FAILING_ALERT_COOLDOWN_MS) return;
+  if (lastFailingAlertAt !== undefined && now.getTime() - lastFailingAlertAt < FAILING_ALERT_COOLDOWN_MS) {
+    return;
+  }
   const failing = await database
     .select({ clientId: oauthClientWebhooks.clientId, failingSince: oauthClientWebhooks.failingSince })
     .from(oauthClientWebhooks)
@@ -872,7 +911,9 @@ export async function reportFailingPartnerWebhooks(database: Database = db, now 
     )
     .orderBy(asc(oauthClientWebhooks.failingSince))
     .limit(20);
-  if (failing.length === 0) return;
+  if (failing.length === 0) {
+    return;
+  }
   lastFailingAlertAt = now.getTime();
   const oldest = failing[0].failingSince;
   logger.error('[PartnerWebhooks] Endpoint failing for over 48 hours', {
@@ -942,7 +983,9 @@ export async function reconcilePartnerWebhookJobs(
           : recoveryAttempt === 0
             ? nowMs
             : nowMs + retryDelaySeconds(recoveryAttempt, Math.random()) * 1000;
-      if (job) await boss.deleteJob(PARTNER_WEBHOOK_DELIVERY_QUEUE, currentJobId, { db: adapter });
+      if (job) {
+        await boss.deleteJob(PARTNER_WEBHOOK_DELIVERY_QUEUE, currentJobId, { db: adapter });
+      }
       const jobId = randomUUID();
       await transaction
         .update(webhookDeliveries)
@@ -965,7 +1008,7 @@ export async function reconcilePartnerWebhookJobs(
 
 /** Deletes in bounded batches until a short batch or the time budget, so pruning keeps up with any backlog. */
 async function deleteInBatches(deleteBatch: () => Promise<number>, deadline: number): Promise<void> {
-  while ((await deleteBatch()) === PRUNE_BATCH_SIZE && Date.now() < deadline);
+  while ((await deleteBatch()) === PRUNE_BATCH_SIZE && Date.now() < deadline) {}
 }
 
 export async function prunePartnerWebhookHistory(database: Database = db): Promise<void> {
@@ -1049,11 +1092,15 @@ function partnerWebhooksPaused(): boolean {
 }
 
 export async function startPartnerWebhooks(boss: PgBoss): Promise<void> {
-  if (partnerWebhooksPaused()) return;
+  if (partnerWebhooksPaused()) {
+    return;
+  }
   let resealCursor: string | undefined;
   await boss.schedule(PARTNER_WEBHOOK_MAINTENANCE_QUEUE, '* * * * *', null, { tz: 'UTC' });
   await boss.work(PARTNER_WEBHOOK_MAINTENANCE_QUEUE, async () => {
-    if (partnerWebhooksPaused()) return;
+    if (partnerWebhooksPaused()) {
+      return;
+    }
     let failed = false;
     for (const [step, run] of [
       ['produce', () => produceLogbookWebhookEvents()],
@@ -1061,7 +1108,9 @@ export async function startPartnerWebhooks(boss: PgBoss): Promise<void> {
         'relay',
         async () => {
           for (let page = 0; page < 10; page++) {
-            if ((await relayPartnerWebhookEvents(boss)) < RELAY_PAGE_SIZE) break;
+            if ((await relayPartnerWebhookEvents(boss)) < RELAY_PAGE_SIZE) {
+              break;
+            }
           }
         },
       ],
@@ -1084,12 +1133,16 @@ export async function startPartnerWebhooks(boss: PgBoss): Promise<void> {
         logger.warn('[PartnerWebhooks] Maintenance step failed', { step });
       }
     }
-    if (failed) throw new Error('Partner webhook maintenance failed');
+    if (failed) {
+      throw new Error('Partner webhook maintenance failed');
+    }
   });
   const handleDeliveries = async (jobs: Job<DeliveryJobData>[]) => {
     try {
       for (const job of jobs) {
-        if (partnerWebhooksPaused()) throw new Error('Partner webhooks paused');
+        if (partnerWebhooksPaused()) {
+          throw new Error('Partner webhooks paused');
+        }
         await deliverPartnerWebhook(job.data.deliveryId, { boss, jobId: job.id });
       }
     } catch {

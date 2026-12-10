@@ -88,8 +88,12 @@ async function readLatestConsent(executor: DrizzleExecutor, userId: string): Pro
  * a client echoes back names exactly one row.
  */
 export function grantIsStale(latest: ConsentEventRow | null, basedOnDecidedAt: string | null | undefined): boolean {
-  if (latest === null) return false;
-  if (basedOnDecidedAt === null || basedOnDecidedAt === undefined) return latest.analytics !== 'granted';
+  if (latest === null) {
+    return false;
+  }
+  if (basedOnDecidedAt === null || basedOnDecidedAt === undefined) {
+    return latest.analytics !== 'granted';
+  }
   return latest.decidedAt.toISOString() !== basedOnDecidedAt;
 }
 
@@ -105,7 +109,9 @@ export function conditionalWriteIsStale(
   latest: ConsentEventRow | null,
   basedOnDecidedAt: string | null | undefined,
 ): boolean {
-  if (latest === null) return false;
+  if (latest === null) {
+    return false;
+  }
   return latest.decidedAt.toISOString() !== (basedOnDecidedAt ?? null);
 }
 
@@ -152,7 +158,9 @@ export async function setAnalyticsConsentForUser(
         input.conditional === true
           ? conditionalWriteIsStale(latest, input.basedOnDecidedAt)
           : grantIsStale(latest, input.basedOnDecidedAt);
-      if (latest !== null && stale) return toAnalyticsConsent(latest);
+      if (latest !== null && stale) {
+        return toAnalyticsConsent(latest);
+      }
     }
 
     const [inserted] = await transaction

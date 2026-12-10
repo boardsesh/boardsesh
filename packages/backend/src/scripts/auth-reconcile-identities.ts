@@ -28,10 +28,14 @@ async function main() {
   try {
     const result = await runReconcileIdentities(process.argv.slice(2));
     process.stdout.write(`${JSON.stringify(result)}\n`);
-    if (result.missing || result.different || result.unexpected) process.exitCode = 2;
+    if (result.missing || result.different || result.unexpected) {
+      process.exitCode = 2;
+    }
   } catch {
     process.stderr.write('Identity reconciliation refused; check explicit connection and private key configuration.\n');
     process.exitCode = 1;
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) void main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  void main();
+}

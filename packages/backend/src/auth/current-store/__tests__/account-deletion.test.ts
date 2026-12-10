@@ -106,7 +106,9 @@ const password = 'owned-deletion-current-password';
 /** The digest row a deleted address leaves, computed here from the contract, not the code. */
 function retiredKey(address: string): string {
   const key = process.env.CURRENT_STORE_DELETED_EMAIL_KEY;
-  if (!key) throw new Error('Owned deletion fixture needs its digest key');
+  if (!key) {
+    throw new Error('Owned deletion fixture needs its digest key');
+  }
   return `deleted-v1:${createHmac('sha256', key)
     .update(`deleted-email-v1\0${normalizeAccountEmail(address)}`)
     .digest('hex')}`;
@@ -145,7 +147,9 @@ async function bounded<Result>(operation: Promise<Result>, milliseconds = 10000)
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 function barrier() {
@@ -343,7 +347,9 @@ async function holdOnBlocker(
   const held = track(
     connection.transaction(async (transaction) => {
       const row = await executeFirstRow<{ pid: number }>(transaction, sql`SELECT pg_backend_pid() AS pid`);
-      if (!row) throw new Error('Owned blocker PID unavailable');
+      if (!row) {
+        throw new Error('Owned blocker PID unavailable');
+      }
       backendPid = row.pid;
       await acquire(transaction);
       arrived.release();
@@ -365,7 +371,9 @@ async function requireLockedSubject(
   command: Parameters<typeof lockReservedDeletionSubject>[1],
 ): Promise<ReservedDeletionSubject> {
   const subject = await lockReservedDeletionSubject(transaction, command);
-  if (!subject) throw new Error('Owned deletion fixture expected a live subject');
+  if (!subject) {
+    throw new Error('Owned deletion fixture expected a live subject');
+  }
   return subject;
 }
 /** The backend session queued on an advisory gate, so a test can see who is blocking whom. */
@@ -375,7 +383,9 @@ async function sessionWaitingOnGate(gateKey: number): Promise<number> {
     const [row] = await observer<
       { pid: number }[]
     >`SELECT pid FROM pg_locks WHERE locktype='advisory' AND objid=${gateKey}::oid AND NOT granted LIMIT 1`;
-    if (row) return row.pid;
+    if (row) {
+      return row.pid;
+    }
     await new Promise((resolve) => setTimeout(resolve, 15));
   }
   throw new Error('Owned deletion fixture gate had no waiter');
@@ -397,7 +407,9 @@ async function issueOwnerRecoveryToken(): Promise<string> {
     recoveryAuthority(),
     webCommand('forgot-password', { email: ownerEmail }),
   );
-  if (issued.outcome !== 'accepted' || !issued.mailPlan) throw new Error('Owned fixture expected a recovery token');
+  if (issued.outcome !== 'accepted' || !issued.mailPlan) {
+    throw new Error('Owned fixture expected a recovery token');
+  }
   return issued.mailPlan.token;
 }
 /** Every staged command that takes the gate and then a named user's row. */
@@ -441,7 +453,9 @@ const commandsNamingTheAccount: readonly (readonly [string, () => Promise<() => 
       const plan = await db.transaction((transaction) =>
         issueEmailVerification(transaction, verificationAuthority(), ownerId),
       );
-      if (!plan) throw new Error('Owned fixture expected a verification token');
+      if (!plan) {
+        throw new Error('Owned fixture expected a verification token');
+      }
       return () =>
         consumeEmailVerification(
           db,
@@ -500,7 +514,9 @@ function stagedFailureLogs() {
   return vi.mocked(logger.error).mock.calls.filter(([line]: unknown[]) => line === stagedFailureLine);
 }
 function errorDetail(error: unknown): string | undefined {
-  if (!error || typeof error !== 'object') return undefined;
+  if (!error || typeof error !== 'object') {
+    return undefined;
+  }
   const candidate = error as { detail?: unknown; cause?: unknown };
   return typeof candidate.detail === 'string' ? candidate.detail : errorDetail(candidate.cause);
 }
@@ -511,7 +527,9 @@ async function waitForBlocker(pid: number, operation: Promise<unknown>) {
       const [row] = await observer<
         { waiting: boolean }[]
       >`SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ${pid}=ANY(pg_blocking_pids(pid)) AND wait_event_type='Lock') AS waiting`;
-      if (row.waiting) return;
+      if (row.waiting) {
+        return;
+      }
       await new Promise((resolve) => setTimeout(resolve, 15));
     }
   })();
@@ -542,8 +560,9 @@ describe('mounted account deletion and current-store authority', () => {
       !(['15475', '15478'].includes(address.port) || (address.port === '5433' && canonical5433)) ||
       address.pathname !== `/${getWorkerDatabaseName()}` ||
       process.env.DATABASE_URL !== getWorkerDatabaseUrl()
-    )
+    ) {
       throw new Error('Account deletion proof requires the exact owned backend worker database');
+    }
     passwordHash = await bcrypt.hash(password, 12);
     const poolOptions = {
       max: 1,
@@ -555,7 +574,9 @@ describe('mounted account deletion and current-store authority', () => {
     blocker = postgres(address.href, poolOptions);
   });
   beforeEach(async () => {
-    if (failedCleanup || pending.size !== 0) throw new Error('Previous owned deletion work did not settle');
+    if (failedCleanup || pending.size !== 0) {
+      throw new Error('Previous owned deletion work did not settle');
+    }
     vi.unstubAllEnvs();
     effects.publish.mockClear();
     effects.purge.mockClear();
@@ -625,13 +646,14 @@ describe('mounted account deletion and current-store authority', () => {
         .where(eq(users.id, ownerId));
       await db.transaction(async (transaction) => {
         await syncIdentity(transaction, ownerId, 'current-store-to-authority');
-        if (selection === 'better-auth')
+        if (selection === 'better-auth') {
           await switchIdentityAuthority(transaction, {
             projectionId: authority.expectedProjectionId,
             epoch: 1,
             from: 'current-store',
             to: 'better-auth',
           });
+        }
       });
       vi.stubEnv('CURRENT_STORE_ACCOUNT_DELETION_MODE', 'legacy');
       vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
@@ -670,8 +692,9 @@ describe('mounted account deletion and current-store authority', () => {
     expect(after.users.map((user) => user.id)).toEqual([otherId]);
     // No address or account ID of the deleted climber stays, and no digest is written.
     const stored = JSON.stringify({ reservations: after.reservations, members: after.members }).toLowerCase();
-    for (const trace of [ownerId, normalizeAccountEmail(ownerEmail), normalizeAccountEmail(alias)])
+    for (const trace of [ownerId, normalizeAccountEmail(ownerEmail), normalizeAccountEmail(alias)]) {
       expect(stored.includes(trace)).toBe(false);
+    }
     expect(after.reservations).toEqual(before.reservations.filter((row) => row.ownerUserId === otherId));
     expect(after.members).toEqual(before.members.filter((row) => row.userId === otherId));
     // As before `prepare`: no cutoff or event, and the manifest waits for activation.
@@ -810,11 +833,21 @@ describe('mounted account deletion and current-store authority', () => {
     'fails closed on %s configuration',
     async (failure) => {
       await seedPair();
-      if (failure === 'missing projection') vi.stubEnv('CURRENT_STORE_AUTH_PROJECTION_ID', '');
-      if (failure === 'bad epoch') vi.stubEnv('CURRENT_STORE_AUTH_WRITER_EPOCH', '1.1');
-      if (failure === 'SQL logging') vi.stubEnv('DEBUG_SQL', 'true');
-      if (failure === 'missing digest key') vi.stubEnv('CURRENT_STORE_DELETED_EMAIL_KEY', '');
-      if (failure === 'digest key reused') vi.stubEnv('CURRENT_STORE_DELETED_EMAIL_KEY', process.env.NEXTAUTH_SECRET);
+      if (failure === 'missing projection') {
+        vi.stubEnv('CURRENT_STORE_AUTH_PROJECTION_ID', '');
+      }
+      if (failure === 'bad epoch') {
+        vi.stubEnv('CURRENT_STORE_AUTH_WRITER_EPOCH', '1.1');
+      }
+      if (failure === 'SQL logging') {
+        vi.stubEnv('DEBUG_SQL', 'true');
+      }
+      if (failure === 'missing digest key') {
+        vi.stubEnv('CURRENT_STORE_DELETED_EMAIL_KEY', '');
+      }
+      if (failure === 'digest key reused') {
+        vi.stubEnv('CURRENT_STORE_DELETED_EMAIL_KEY', process.env.NEXTAUTH_SECRET);
+      }
       await expectUnavailableUnchanged();
     },
   );
@@ -866,7 +899,9 @@ describe('mounted account deletion and current-store authority', () => {
       const observedFailureCodes: string[] = [];
       const retryInspection = vi.spyOn(postgresErrors, 'getPostgresErrorCode').mockImplementation((error) => {
         const code = actualCode(error);
-        if (code) observedFailureCodes.push(code);
+        if (code) {
+          observedFailureCodes.push(code);
+        }
         return code;
       });
       const entered = barrier(),
@@ -943,8 +978,9 @@ describe('mounted account deletion and current-store authority', () => {
     expect(after.users.map((user) => user.id)).toEqual([otherId]);
     // The staged path shares the mounted deletion transaction, including this purge.
     expect(await db.select({ userId: logbookChanges.userId }).from(logbookChanges)).toEqual([{ userId: otherId }]);
-    for (const field of ['credentials', 'accounts', 'sessions', 'profiles', 'refresh'] as const)
+    for (const field of ['credentials', 'accounts', 'sessions', 'profiles', 'refresh'] as const) {
       expect(after[field]).toEqual(before[field].filter((row) => row.userId === otherId));
+    }
     expect(after.members).toEqual(before.members.filter((row) => row.userId !== ownerId));
     expect(after.reservations.some((row) => row.normalizedEmail === normalizeAccountEmail(ownerEmail))).toBe(false);
     expect(after.reservations.find((row) => row.normalizedEmail === retiredKey(ownerEmail))).toMatchObject({
@@ -985,7 +1021,9 @@ describe('mounted account deletion and current-store authority', () => {
     async (kind) => {
       await seedPair();
       const secret = process.env.NEXTAUTH_SECRET;
-      if (!secret) throw new Error('Owned transport requires its fixture signing secret');
+      if (!secret) {
+        throw new Error('Owned transport requires its fixture signing secret');
+      }
       const token =
         kind === 'native JWS'
           ? await new SignJWT({ sub: ownerId })
@@ -1098,8 +1136,9 @@ describe('mounted account deletion and current-store authority', () => {
         .where(
           and(eq(authEmailReservationMembers.normalizedEmail, key), eq(authEmailReservationMembers.userId, ownerId)),
         );
-      if (drift === 'wrong member')
+      if (drift === 'wrong member') {
         await db.insert(authEmailReservationMembers).values({ normalizedEmail: key, userId: otherId });
+      }
     } else if (drift === 'extra member') {
       await db.insert(authEmailReservationMembers).values({ normalizedEmail: key, userId: otherId });
     } else if (drift === 'retired key') {
@@ -1116,11 +1155,13 @@ describe('mounted account deletion and current-store authority', () => {
     'rejects %s without altering account/content state',
     async (drift) => {
       await seedPair();
-      if (drift === 'wrong projection') vi.stubEnv('CURRENT_STORE_AUTH_PROJECTION_ID', randomUUID());
-      else if (drift === 'wrong normalizer')
+      if (drift === 'wrong projection') {
+        vi.stubEnv('CURRENT_STORE_AUTH_PROJECTION_ID', randomUUID());
+      } else if (drift === 'wrong normalizer') {
         await db.update(authEmailProjection).set({ normalizerVersion: 'unsupported-normalizer' });
-      else if (drift === 'not enforced') await db.update(authEmailProjection).set({ phase: 'prepared' });
-      else {
+      } else if (drift === 'not enforced') {
+        await db.update(authEmailProjection).set({ phase: 'prepared' });
+      } else {
         await db.delete(authEmailReservationMembers);
         await db.delete(authEmailReservations);
         await db.delete(authEmailProjection);
@@ -1228,8 +1269,9 @@ describe('mounted account deletion and current-store authority', () => {
         payload: { email: ownerEmail },
       },
     );
-    if (recovery.outcome !== 'accepted' || !recovery.mailPlan)
+    if (recovery.outcome !== 'accepted' || !recovery.mailPlan) {
       throw new Error('Owned history fixture expected real recovery issuance');
+    }
     const issuedAt = new Date();
     const hash = createHash('sha256').update(randomUUID()).digest('hex');
     await db.insert(authWebOAuthIntents).values({
@@ -1260,8 +1302,9 @@ describe('mounted account deletion and current-store authority', () => {
       'oauthIntents',
       'oauthCommands',
       'legacyReceipts',
-    ] as const)
+    ] as const) {
       expect(after[field]).toEqual(before[field]);
+    }
     expect(before.verificationReceipts).toHaveLength(1);
     expect(before.recoveryReceipts).toHaveLength(1);
     expect(after.verificationReceipts).toEqual([]);
@@ -1301,8 +1344,9 @@ describe('mounted account deletion and current-store authority', () => {
     };
     // Both addresses embed the account ID, so this also covers their local parts.
     const stored = JSON.stringify(tables).toLowerCase();
-    for (const trace of [ownerId, normalizeAccountEmail(ownerEmail), normalizeAccountEmail(alias)])
+    for (const trace of [ownerId, normalizeAccountEmail(ownerEmail), normalizeAccountEmail(alias)]) {
       expect(stored.includes(trace)).toBe(false);
+    }
     expect(tables.recoveryReceipts).toEqual([]);
     expect(tables.verificationReceipts).toEqual([]);
     expect(tables.reservations.map((row) => row.normalizedEmail).sort()).toEqual(
@@ -1438,7 +1482,9 @@ describe('mounted account deletion and current-store authority', () => {
       const code = actualCode(error);
       if (code === '40P01') {
         const detail = errorDetail(error);
-        if (detail && /^[a-f0-9-]{36}$/.test(detail)) attemptedOperations.push(detail);
+        if (detail && /^[a-f0-9-]{36}$/.test(detail)) {
+          attemptedOperations.push(detail);
+        }
       }
       return code;
     });
@@ -1470,7 +1516,9 @@ describe('mounted account deletion and current-store authority', () => {
     const observedCodes = new Set<string>();
     vi.spyOn(postgresErrors, 'getPostgresErrorCode').mockImplementation((error) => {
       const code = actualCode(error);
-      if (code) observedCodes.add(code);
+      if (code) {
+        observedCodes.add(code);
+      }
       return code;
     });
     const arrived = barrier(),
@@ -1479,7 +1527,9 @@ describe('mounted account deletion and current-store authority', () => {
     const held = track(
       drizzle(blocker).transaction(async (transaction) => {
         const row = await executeFirstRow<{ pid: number }>(transaction, sql`SELECT pg_backend_pid() AS pid`);
-        if (!row) throw new Error('Owned gate blocker PID unavailable');
+        if (!row) {
+          throw new Error('Owned gate blocker PID unavailable');
+        }
         backendPid = row.pid;
         // An authority switch: the gate held exclusively.
         await lockAuthorityGateExclusively(transaction);
@@ -1538,7 +1588,9 @@ describe('mounted account deletion and current-store authority', () => {
     const held = track(
       drizzle(blocker).transaction(async (transaction) => {
         const row = await executeFirstRow<{ pid: number }>(transaction, sql`SELECT pg_backend_pid() AS pid`);
-        if (!row) throw new Error('Owned account blocker PID unavailable');
+        if (!row) {
+          throw new Error('Owned account blocker PID unavailable');
+        }
         backendPid = row.pid;
         await lockSprayWallAccount(transaction, ownerId);
         arrived.release();
@@ -1595,7 +1647,9 @@ describe('mounted account deletion and current-store authority', () => {
     'leaves the gate free for other auth commands while parked in its %s',
     async (phase) => {
       await seedPair();
-      if (phase === 'cascade') await installCascadeTrigger(`PERFORM pg_advisory_xact_lock(${cascadeGateKey});`);
+      if (phase === 'cascade') {
+        await installCascadeTrigger(`PERFORM pg_advisory_xact_lock(${cascadeGateKey});`);
+      }
       const hold = await holdOnBlocker((transaction) =>
         phase === 'content'
           ? lockSprayWallAccount(transaction, ownerId)
@@ -1834,7 +1888,9 @@ describe('mounted account deletion and current-store authority', () => {
           () => true,
           () => false,
         );
-        if (sawCommandWaiting) await bounded(preflight(drizzle(observer), authority), 1500);
+        if (sawCommandWaiting) {
+          await bounded(preflight(drizzle(observer), authority), 1500);
+        }
         const failure: unknown = await bounded(
           command.then(
             () => undefined,
@@ -1987,8 +2043,9 @@ describe('mounted account deletion and current-store authority', () => {
       issuedAt: Date.now(),
       payload: { email: ownerEmail },
     });
-    if (issued.outcome !== 'accepted' || !issued.mailPlan)
+    if (issued.outcome !== 'accepted' || !issued.mailPlan) {
       throw new Error('Owned reset race requires real recovery issuance');
+    }
     const receipts = await db.select().from(authPasswordRecoveryTokens);
     const arrived = barrier(),
       release = barrier();

@@ -25,12 +25,17 @@ export type InitialAppWorkoutSeed = {
 };
 
 export function parseAppWorkoutSeed(input: unknown): InitialAppWorkoutSeed {
-  if (Buffer.byteLength(JSON.stringify(input) ?? '', 'utf8') > 2 * 1024 * 1024)
+  if (Buffer.byteLength(JSON.stringify(input) ?? '', 'utf8') > 2 * 1024 * 1024) {
     throw new AppWorkoutError(422, 'invalid_block', 'The initial workout queue is too large.');
+  }
   const parsed = SeedSchema.safeParse(input);
-  if (!parsed.success) throw new AppWorkoutError(422, 'invalid_block', 'Invalid initial workout queue.');
+  if (!parsed.success) {
+    throw new AppWorkoutError(422, 'invalid_block', 'Invalid initial workout queue.');
+  }
   const sessionPlan = parseSessionWorkoutPlan(parsed.data.sessionPlan);
-  if (!sessionPlan) throw new AppWorkoutError(422, 'invalid_block', 'Invalid initial workout stages.');
+  if (!sessionPlan) {
+    throw new AppWorkoutError(422, 'invalid_block', 'Invalid initial workout stages.');
+  }
   const allItems = [
     ...parsed.data.queue,
     ...(parsed.data.currentClimbQueueItem ? [parsed.data.currentClimbQueueItem] : []),
@@ -38,8 +43,9 @@ export function parseAppWorkoutSeed(input: unknown): InitialAppWorkoutSeed {
   if (
     new Set(parsed.data.queue.map((item) => item.uuid)).size !== parsed.data.queue.length ||
     new Set(allItems.map((item) => item.uuid)).size > 500
-  )
+  ) {
     throw new AppWorkoutError(422, 'invalid_block', 'Queue item identifiers must be unique.');
+  }
   const current = parsed.data.currentClimbQueueItem;
   const queuedCurrent = current ? parsed.data.queue.find((item) => item.uuid === current.uuid) : undefined;
   if (
@@ -48,8 +54,9 @@ export function parseAppWorkoutSeed(input: unknown): InitialAppWorkoutSeed {
     (current.climb.uuid !== queuedCurrent.climb.uuid ||
       current.climb.angle !== queuedCurrent.climb.angle ||
       Boolean(current.climb.mirrored) !== Boolean(queuedCurrent.climb.mirrored))
-  )
+  ) {
     throw new AppWorkoutError(422, 'invalid_block', 'The current climb must match its queue item.');
+  }
   const normalized = normaliseOrphanCurrent(parsed.data);
   return {
     ...parsed.data,
@@ -79,8 +86,9 @@ export async function persistInitialAppWorkoutSeed(
   for (const stage of seed.sessionPlan.stages) {
     const prefix = `${workout.id}:`;
     const index = stage.id.startsWith(prefix) ? Number(stage.id.slice(prefix.length)) : NaN;
-    if (!Number.isInteger(index) || index < 0 || index >= spec.blocks.length || stage.id !== `${prefix}${index}`)
+    if (!Number.isInteger(index) || index < 0 || index >= spec.blocks.length || stage.id !== `${prefix}${index}`) {
       throw new AppWorkoutError(422, 'invalid_block', 'Stage does not belong to this workout.');
+    }
     for (const item of stage.items) {
       const queued = byQueueUuid.get(item.queueItemUuid);
       if (
@@ -89,8 +97,9 @@ export async function persistInitialAppWorkoutSeed(
         queued.climb.angle !== item.angle ||
         Boolean(queued.climb.mirrored) !== Boolean(item.isMirror) ||
         seed.queue.findIndex((queuedItem) => queuedItem.uuid === item.queueItemUuid) < (seed.historyCount ?? 0)
-      )
+      ) {
         throw new AppWorkoutError(422, 'invalid_block', 'Stage climbs must match the initial queue.');
+      }
     }
     stagesByIndex.set(
       index,
@@ -101,8 +110,9 @@ export async function persistInitialAppWorkoutSeed(
     spec,
     [...stagesByIndex].map(([index, climbUuids]) => ({ index, climbUuids })),
   );
-  if (JSON.stringify(plan) !== JSON.stringify(stagedPlan))
+  if (JSON.stringify(plan) !== JSON.stringify(stagedPlan)) {
     throw new AppWorkoutError(422, 'invalid_block', 'The initial queue and block plan do not match.');
+  }
   await transaction.insert(boardSessionQueues).values({
     sessionId,
     queue: seed.queue,

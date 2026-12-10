@@ -51,10 +51,14 @@ function makeResponse(): MockResponse {
     headers: {},
     writeHead(status, headers) {
       this.statusCode = status;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name, value) {
       this.headers[name] = value;
@@ -64,9 +68,13 @@ function makeResponse(): MockResponse {
 
 function parseJwtSubject(response: MockResponse): unknown {
   const parsed = JSON.parse(response.body) as { jwt?: unknown };
-  if (typeof parsed.jwt !== 'string') throw new Error('Expected JWT response');
+  if (typeof parsed.jwt !== 'string') {
+    throw new Error('Expected JWT response');
+  }
   const encodedPayload = parsed.jwt.split('.')[1];
-  if (!encodedPayload) throw new Error('Expected JWT payload');
+  if (!encodedPayload) {
+    throw new Error('Expected JWT payload');
+  }
   const payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as { sub?: unknown };
   return payload.sub;
 }

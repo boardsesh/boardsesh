@@ -22,7 +22,9 @@ export const QUEUE_NOW_SLOT_PERCENT_ENV = 'QUEUE_NOW_SLOT_PERCENT';
  * ignored, and the result is clamped to 0-100.
  */
 export function parseNowSlotPercent(raw: string | undefined): number {
-  if (raw === undefined || raw.trim() === '') return 0;
+  if (raw === undefined || raw.trim() === '') {
+    return 0;
+  }
   const parsed = Number.parseInt(raw.trim(), 10);
   if (Number.isNaN(parsed)) {
     logger.warn(`[queue-now-slot] Ignoring invalid ${QUEUE_NOW_SLOT_PERCENT_ENV}; falling back to 0`, { value: raw });
@@ -53,7 +55,11 @@ export function nowSlotBucket(sessionId: string): number {
  */
 export function isNowSlotSession(sessionId: string): boolean {
   const percent = parseNowSlotPercent(process.env[QUEUE_NOW_SLOT_PERCENT_ENV]);
-  if (percent <= 0) return false;
-  if (percent >= 100) return true;
+  if (percent <= 0) {
+    return false;
+  }
+  if (percent >= 100) {
+    return true;
+  }
   return nowSlotBucket(sessionId) < percent;
 }

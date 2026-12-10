@@ -124,7 +124,9 @@ function consumeUploadBudget(userId: string): boolean {
 
   if (uploadWindows.size >= RATE_LIMIT_PRUNE_AT_ENTRIES) {
     for (const [countedUserId, expiredCandidate] of uploadWindows) {
-      if (now - expiredCandidate.windowStart >= RATE_LIMIT_WINDOW_MS) uploadWindows.delete(countedUserId);
+      if (now - expiredCandidate.windowStart >= RATE_LIMIT_WINDOW_MS) {
+        uploadWindows.delete(countedUserId);
+      }
     }
   }
 
@@ -133,7 +135,9 @@ function consumeUploadBudget(userId: string): boolean {
     uploadWindows.set(userId, { count: 1, windowStart: now });
     return true;
   }
-  if (userWindow.count >= RATE_LIMIT_MAX_UPLOADS) return false;
+  if (userWindow.count >= RATE_LIMIT_MAX_UPLOADS) {
+    return false;
+  }
   userWindow.count += 1;
   return true;
 }
@@ -217,7 +221,9 @@ export function sprayWallFullPhotoKey(basePhotoKey: string): string {
  * compressed to 2048 px before #5911) has a base of that size and no full copy.
  */
 export function sprayWallPhotoMayHaveFullCopy(width: number | null, height: number | null): boolean {
-  if (width == null || height == null) return false;
+  if (width == null || height == null) {
+    return false;
+  }
   return Math.max(width, height) === SPRAY_WALL_PHOTO_BASE_MAX_DIMENSION;
 }
 
@@ -329,14 +335,22 @@ async function loadOwnedWall(
     )
     .limit(1);
 
-  if (!row) return { outcome: 'not-found' };
-  if (row.ownerId !== userId) return { outcome: 'forbidden' };
-  if (row.archivedAt != null) return { outcome: 'archived' };
+  if (!row) {
+    return { outcome: 'not-found' };
+  }
+  if (row.ownerId !== userId) {
+    return { outcome: 'forbidden' };
+  }
+  if (row.archivedAt != null) {
+    return { outcome: 'archived' };
+  }
   return { outcome: 'ok' };
 }
 
 export async function handleSprayWallPhotoUpload(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   const token = extractAuthTokenFromHeader(req);
   if (!token) {
@@ -345,7 +359,9 @@ export async function handleSprayWallPhotoUpload(req: IncomingMessage, res: Serv
   }
 
   const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) return;
+  if (!admission.available) {
+    return;
+  }
   const authResult = admission.auth;
   if (!authResult) {
     respondJson(res, 401, { error: 'Invalid or expired token' });
@@ -391,7 +407,9 @@ export async function handleSprayWallPhotoUpload(req: IncomingMessage, res: Serv
     let invalidMimeType = false;
 
     busboy.on('field', (name: string, value: string) => {
-      if (name === 'wallUuid') wallUuid = value;
+      if (name === 'wallUuid') {
+        wallUuid = value;
+      }
     });
 
     busboy.on('file', (name: string, stream: NodeJS.ReadableStream, info: { mimeType: string }) => {
@@ -522,7 +540,9 @@ export async function handleSprayWallPhotoUpload(req: IncomingMessage, res: Serv
         // if the archived wall is ever deleted.
         const eraseUpload = async () => {
           const erased = await Promise.allSettled(writtenKeys.map((writtenKey) => deleteFromS3('private', writtenKey)));
-          if (erased.every((result) => result.status === 'fulfilled')) return;
+          if (erased.every((result) => result.status === 'fulfilled')) {
+            return;
+          }
           try {
             await markDeletedSprayWallPhotoRetry(uploadedWallUuid);
           } catch (retryError) {

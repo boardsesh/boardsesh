@@ -51,8 +51,12 @@ export function redactSensitiveText(text: string): string {
  */
 export function stripDiscordMentions(text: string): string {
   return text.replace(DISCORD_MENTION_PATTERN, (_match: string, prefix: string) => {
-    if (prefix === '#') return '#channel';
-    if (prefix === '@&') return '@role';
+    if (prefix === '#') {
+      return '#channel';
+    }
+    if (prefix === '@&') {
+      return '@role';
+    }
     return '@someone';
   });
 }

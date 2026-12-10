@@ -100,7 +100,9 @@ function gymNotFound(): GraphQLError {
 /** The trimmed note, or a refusal worded for the report sheet. */
 export function checkedReportNote(reason: string, rawNote: string | null | undefined): string | null {
   const problem = reportNoteProblem(reason, rawNote);
-  if (problem === 'too_long') throw badInput('Keep the note under 500 characters.');
+  if (problem === 'too_long') {
+    throw badInput('Keep the note under 500 characters.');
+  }
   if (problem === 'required' || problem === 'too_short') {
     throw badInput('Tell them what is wrong in at least 10 characters.');
   }
@@ -129,7 +131,9 @@ async function loadReadableBoard(boardUuid: string, viewerId: string): Promise<B
       ),
     )
     .limit(1);
-  if (!board || !(await canAccessBoard(board.uuid, viewerId, board.uuid))) return undefined;
+  if (!board || !(await canAccessBoard(board.uuid, viewerId, board.uuid))) {
+    return undefined;
+  }
   return board;
 }
 
@@ -147,7 +151,9 @@ async function loadVisibleGym(gymUuid: string, viewerId: string): Promise<GymFac
       ),
     )
     .limit(1);
-  if (!row) return undefined;
+  if (!row) {
+    return undefined;
+  }
   return (await loadGymFacts([row.id])).get(row.id);
 }
 
@@ -175,7 +181,9 @@ async function relistGymFor(board: BoardFacts, executor: DirectoryExecutor = db)
   if (!latest || latest.action !== 'removed_from_gym' || latest.actorRole === 'board_owner' || latest.gymId == null) {
     return null;
   }
-  if (!(await isBoardHeldOffGym(board.id, latest.gymId, executor))) return null;
+  if (!(await isBoardHeldOffGym(board.id, latest.gymId, executor))) {
+    return null;
+  }
   const gym = (await loadGymFacts([latest.gymId], executor)).get(latest.gymId);
   return gym && gym.deletedAt === null ? gym : null;
 }
@@ -199,9 +207,13 @@ async function routeBoard(
         extensions: { code: 'FORBIDDEN' },
       });
     }
-    if (board.gymId != null) throw badInput('This board is on a gym already.');
+    if (board.gymId != null) {
+      throw badInput('This board is on a gym already.');
+    }
     const gym = await relistGymFor(board, executor);
-    if (!gym) throw badInput("This board wasn't taken off a gym by its staff.");
+    if (!gym) {
+      throw badInput("This board wasn't taken off a gym by its staff.");
+    }
     return {
       gymIdAtReport: gym.id,
       routing: routeBoardReport({
@@ -239,7 +251,9 @@ export async function prepareBoardReport(
   },
 ): Promise<FileReportInput> {
   const board = await loadReadableBoard(input.boardUuid, reporterId);
-  if (!board) throw boardNotFound();
+  if (!board) {
+    throw boardNotFound();
+  }
   const note = checkedReportNote(input.reason, input.note);
   let suggestion: FileReportInput['suggestion'] = null;
   if (input.suggestedSetup) {
@@ -250,10 +264,16 @@ export async function prepareBoardReport(
 
   let duplicateOfBoardId: number | null = null;
   if (input.reason !== 'relist_request' && input.duplicateOfBoardUuid) {
-    if (input.reason !== 'duplicate') throw badInput('Only a "listed twice" report names another board.');
-    if (input.duplicateOfBoardUuid === board.uuid) throw badInput("A board can't be listed twice as itself.");
+    if (input.reason !== 'duplicate') {
+      throw badInput('Only a "listed twice" report names another board.');
+    }
+    if (input.duplicateOfBoardUuid === board.uuid) {
+      throw badInput("A board can't be listed twice as itself.");
+    }
     const duplicate = await loadReadableBoard(input.duplicateOfBoardUuid, reporterId);
-    if (!duplicate) throw badInput('The other board was not found.');
+    if (!duplicate) {
+      throw badInput('The other board was not found.');
+    }
     duplicateOfBoardId = duplicate.id;
   }
 
@@ -285,11 +305,15 @@ export async function prepareBoardReport(
  * board's setup.
  */
 async function boardReportUnderLock(input: FileReportInput, executor: DirectoryExecutor): Promise<FileReportInput> {
-  if (input.target.kind !== 'board') return input;
+  if (input.target.kind !== 'board') {
+    return input;
+  }
   const prepared = input.target.board;
   const lockForChange = input.suggestion?.lockForChange === true;
   const board = await lockBoardFacts(prepared.id, executor, lockForChange ? 'no key update' : 'share');
-  if (!board || board.deletedAt !== null || board.mergedIntoBoardUuid !== null) throw boardNotFound();
+  if (!board || board.deletedAt !== null || board.mergedIntoBoardUuid !== null) {
+    throw boardNotFound();
+  }
   if (
     lockForChange &&
     board.ownerId !== input.reporterId &&
@@ -297,9 +321,15 @@ async function boardReportUnderLock(input: FileReportInput, executor: DirectoryE
   ) {
     throw boardNotFound();
   }
-  if (input.suggestion) await assertSuggestionDiffersNow(executor, board.id, input.suggestion.setup);
-  if (board.gymId === prepared.gymId && board.ownerId === prepared.ownerId) return input;
-  if (!isBoardReportReason(input.reason)) return input;
+  if (input.suggestion) {
+    await assertSuggestionDiffersNow(executor, board.id, input.suggestion.setup);
+  }
+  if (board.gymId === prepared.gymId && board.ownerId === prepared.ownerId) {
+    return input;
+  }
+  if (!isBoardReportReason(input.reason)) {
+    return input;
+  }
   return {
     ...input,
     target: { kind: 'board', board },
@@ -355,9 +385,15 @@ async function refusedRefile(
     )
     .orderBy(desc(dbSchema.directoryReports.resolvedAt))
     .limit(1);
-  if (!closed) return null;
-  if (closed.reason === 'wrong_setup' && closed.resolvedByRole === 'climber') return null;
-  if (await setupChangeUndoneSince(executor, closed)) return null;
+  if (!closed) {
+    return null;
+  }
+  if (closed.reason === 'wrong_setup' && closed.resolvedByRole === 'climber') {
+    return null;
+  }
+  if (await setupChangeUndoneSince(executor, closed)) {
+    return null;
+  }
   const [waiting] = await executor
     .select({ id: dbSchema.directoryReports.id })
     .from(dbSchema.directoryReports)
@@ -369,7 +405,9 @@ async function refusedRefile(
       ),
     )
     .limit(1);
-  if (waiting) return null;
+  if (waiting) {
+    return null;
+  }
   const reporterCount = await countReporters(executor, closed.id);
   return {
     status: 'already_reported',
@@ -381,7 +419,9 @@ async function refusedRefile(
 
 /** Whether a climber's setup change to this closed "Set up wrong" report's board was undone after it closed. */
 async function setupChangeUndoneSince(executor: DirectoryExecutor, closed: DirectoryReport): Promise<boolean> {
-  if (closed.reason !== 'wrong_setup' || closed.boardId == null || closed.resolvedAt == null) return false;
+  if (closed.reason !== 'wrong_setup' || closed.boardId == null || closed.resolvedAt == null) {
+    return false;
+  }
   const [undo] = await executor
     .select({ id: dbSchema.boardModerationEvents.id })
     .from(dbSchema.boardModerationEvents)
@@ -407,14 +447,22 @@ export async function prepareGymReport(
   },
 ): Promise<FileReportInput> {
   const gym = await loadVisibleGym(input.gymUuid, reporterId);
-  if (!gym) throw gymNotFound();
+  if (!gym) {
+    throw gymNotFound();
+  }
   const note = checkedReportNote(input.reason, input.note);
   let duplicateOfGymId: number | null = null;
   if (input.duplicateOfGymUuid) {
-    if (input.reason !== 'duplicate') throw badInput('Only a "listed twice" report names another gym.');
-    if (input.duplicateOfGymUuid === gym.uuid) throw badInput("A gym can't be listed twice as itself.");
+    if (input.reason !== 'duplicate') {
+      throw badInput('Only a "listed twice" report names another gym.');
+    }
+    if (input.duplicateOfGymUuid === gym.uuid) {
+      throw badInput("A gym can't be listed twice as itself.");
+    }
     const duplicate = await loadVisibleGym(input.duplicateOfGymUuid, reporterId);
-    if (!duplicate) throw badInput('The other gym was not found.');
+    if (!duplicate) {
+      throw badInput('The other gym was not found.');
+    }
     duplicateOfGymId = duplicate.id;
   }
   return {
@@ -438,7 +486,9 @@ async function recipientUserIds(
   const creatorIds: string[] = [];
   if (routedTo.includes('creator') && input.target.kind === 'board') {
     const { ownerId } = input.target.board;
-    if (!isSystemOwner(ownerId) && ownerId !== input.reporterId) creatorIds.push(ownerId);
+    if (!isSystemOwner(ownerId) && ownerId !== input.reporterId) {
+      creatorIds.push(ownerId);
+    }
   }
   let staffIds: string[] = [];
   if (routedTo.includes('gym_staff')) {
@@ -469,7 +519,9 @@ async function settleFiledSuggestion(
   input: FileReportInput,
   report: DirectoryReport,
 ): Promise<SettledSuggestion | null> {
-  if (input.target.kind !== 'board' || !input.suggestion) return null;
+  if (input.target.kind !== 'board' || !input.suggestion) {
+    return null;
+  }
   return settleSetupSuggestion(executor, {
     actorId: input.reporterId,
     board: input.target.board,
@@ -512,7 +564,9 @@ export async function fileReport(prepared: FileReportInput): Promise<FiledReport
     // The pre-check said the suggestion couldn't change the board, and under
     // the lock it can: file again, with the row locked to change it. Nothing
     // was written; the first transaction rolled back.
-    if (!(error instanceof SuggestionNeedsChangeLock) || !prepared.suggestion) throw error;
+    if (!(error instanceof SuggestionNeedsChangeLock) || !prepared.suggestion) {
+      throw error;
+    }
     filed = await fileReportOnce({ ...prepared, suggestion: { ...prepared.suggestion, lockForChange: true } });
   }
 
@@ -552,7 +606,9 @@ async function fileReportOnce(prepared: FileReportInput): Promise<FiledReport> {
         : eq(dbSchema.directoryReports.gymId, input.target.gym.id);
 
     const refused = await refusedRefile(tx, input, targetCondition);
-    if (refused) return refused;
+    if (refused) {
+      return refused;
+    }
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const now = new Date();
@@ -609,7 +665,9 @@ async function fileReportOnce(prepared: FileReportInput): Promise<FiledReport> {
         .limit(1)
         .for('update');
       // Closed between the insert and this read: open a fresh one.
-      if (!waiting) continue;
+      if (!waiting) {
+        continue;
+      }
 
       const joined = await tx
         .insert(dbSchema.directoryReportReporters)
@@ -724,10 +782,16 @@ export async function reminderRecipients(
     .where(eq(dbSchema.directoryReportReporters.reportId, report.id));
   const reporterIds = new Set(reporters.flatMap((row) => (row.reporterId ? [row.reporterId] : [])));
   const recipients = new Set<string>();
-  if (report.routedTo.includes('creator') && board && !isSystemOwner(board.ownerId)) recipients.add(board.ownerId);
+  if (report.routedTo.includes('creator') && board && !isSystemOwner(board.ownerId)) {
+    recipients.add(board.ownerId);
+  }
   if (report.routedTo.includes('gym_staff')) {
     const staffGymId = report.targetKind === 'board' ? report.gymIdAtReport : (gym?.id ?? null);
-    if (staffGymId != null) for (const userId of await gymManagerIds(staffGymId, executor)) recipients.add(userId);
+    if (staffGymId != null) {
+      for (const userId of await gymManagerIds(staffGymId, executor)) {
+        recipients.add(userId);
+      }
+    }
   }
   return [...recipients].filter((userId) => !reporterIds.has(userId));
 }
@@ -747,7 +811,9 @@ export async function fileLegacyGymDuplicateReport(input: {
 }): Promise<FiledReport | null> {
   const gyms = await loadGymFacts([input.gymId, input.duplicateGymId]);
   const gym = gyms.get(input.gymId);
-  if (!gym) return null;
+  if (!gym) {
+    return null;
+  }
   const note = normalizeReportNote(input.note);
   return fileReport({
     reporterId: input.reporterId,

@@ -165,8 +165,11 @@ export function evaluateZeroEvidenceProjection(rows: TauSampleRow[], coefficient
   for (const row of rows) {
     const key = `${row.board_type}\0${row.climb_uuid}`;
     const bucket = byClimb.get(key);
-    if (bucket) bucket.push(row);
-    else byClimb.set(key, [row]);
+    if (bucket) {
+      bucket.push(row);
+    } else {
+      byClimb.set(key, [row]);
+    }
   }
 
   let scored = 0;
@@ -176,7 +179,9 @@ export function evaluateZeroEvidenceProjection(rows: TauSampleRow[], coefficient
   let displayScored = 0;
   let displayAbs = 0;
   for (const climbRows of byClimb.values()) {
-    if (climbRows.length <= CROSS_ANGLE_ESTIMATE_MIN_SIBLINGS) continue;
+    if (climbRows.length <= CROSS_ANGLE_ESTIMATE_MIN_SIBLINGS) {
+      continue;
+    }
     const observations: ClimbAngleObservation[] = climbRows.map((row) => ({
       boardType: row.board_type,
       climbUuid: row.climb_uuid,
@@ -193,9 +198,13 @@ export function evaluateZeroEvidenceProjection(rows: TauSampleRow[], coefficient
       // model, and a cap tight enough to publish nothing must not be able to
       // empty this sample and turn the gate into a vacuous pass.
       const candidate = projectAngleObservation(siblings, heldOut.angle, coefficients);
-      if (!candidate) continue;
+      if (!candidate) {
+        continue;
+      }
       const posterior = computePosteriorGrade(candidate, siblings, coefficients);
-      if (posterior.localGrade === null || posterior.postSd === null) continue;
+      if (posterior.localGrade === null || posterior.postSd === null) {
+        continue;
+      }
 
       // Naive baseline: the siblings' effective-n-weighted mean with no angle
       // transport at all — "assume it grades the same at every angle".
@@ -203,18 +212,24 @@ export function evaluateZeroEvidenceProjection(rows: TauSampleRow[], coefficient
       let weightedSum = 0;
       let weightTotal = 0;
       for (const sibling of siblings) {
-        if (sibling.difficultyAverage === null) continue;
+        if (sibling.difficultyAverage === null) {
+          continue;
+        }
         const weight = effectiveN(sibling.ascensionistCount, echo);
         weightedSum += sibling.difficultyAverage * weight;
         weightTotal += weight;
       }
-      if (weightTotal <= 0) continue;
+      if (weightTotal <= 0) {
+        continue;
+      }
 
       const truth = Number(heldOut.difficultyAverage);
       scored += 1;
       projectedAbs += Math.abs(posterior.localGrade - truth);
       naiveAbs += Math.abs(weightedSum / weightTotal - truth);
-      if (Math.abs(posterior.localGrade - truth) <= 1.96 * posterior.postSd) covered += 1;
+      if (Math.abs(posterior.localGrade - truth) <= 1.96 * posterior.postSd) {
+        covered += 1;
+      }
       // Report-only yardstick: the setter's own label at this angle is what the
       // UI falls back to when there is no projection, so it is the number a
       // projection has to be worth showing INSTEAD of. Not a pass criterion —
@@ -372,7 +387,9 @@ export function evaluateBacktest(rows: BacktestSampleRow[], coefficients: GradeC
       ascensionistCount: Number(state.ascensionist_count ?? 0),
     }));
     const posterior = computePosteriorGrade(target, siblings, coefficients);
-    if (posterior.localGrade === null) continue;
+    if (posterior.localGrade === null) {
+      continue;
+    }
     const rawError = Math.abs(Number(row.snap_avg) - Number(row.final_avg));
     const shrunkError = Math.abs(posterior.localGrade - Number(row.final_avg));
     const hasSiblingEvidence = siblings.some(
@@ -454,9 +471,15 @@ export function contentPriorKey(climbUuid: string, angle: number): string {
 const CONTENT_PRIOR_NEFF_BUCKETS = ['<1', '[1,3)', '[3,10)', '>=10'] as const;
 
 function contentPriorNEffBucket(nEff: number): (typeof CONTENT_PRIOR_NEFF_BUCKETS)[number] {
-  if (nEff < 1) return '<1';
-  if (nEff < 3) return '[1,3)';
-  if (nEff < 10) return '[3,10)';
+  if (nEff < 1) {
+    return '<1';
+  }
+  if (nEff < 3) {
+    return '[1,3)';
+  }
+  if (nEff < 10) {
+    return '[3,10)';
+  }
   return '>=10';
 }
 
@@ -548,12 +571,16 @@ export function evaluateContentPriorBacktest(
   const boardType = rows[0]?.board_type ?? 'unknown';
   const overall = makeContentPriorAccumulator();
   const byBucket = new Map<string, ContentPriorAccumulator>();
-  for (const bucket of CONTENT_PRIOR_NEFF_BUCKETS) byBucket.set(bucket, makeContentPriorAccumulator());
+  for (const bucket of CONTENT_PRIOR_NEFF_BUCKETS) {
+    byBucket.set(bucket, makeContentPriorAccumulator());
+  }
 
   let matchedRows = 0;
   for (const row of rows) {
     const entry = contentPriors.get(contentPriorKey(row.climb_uuid, Number(row.angle)));
-    if (!entry || !Number.isFinite(entry.contentPrior)) continue;
+    if (!entry || !Number.isFinite(entry.contentPrior)) {
+      continue;
+    }
     matchedRows += 1;
 
     const finalAvg = Number(row.final_avg);
@@ -642,13 +669,23 @@ export function parseContentPriorLine(line: string, boardType: string): ContentP
   } catch {
     return { status: 'malformed' };
   }
-  if (typeof parsed !== 'object' || parsed === null) return { status: 'malformed' };
+  if (typeof parsed !== 'object' || parsed === null) {
+    return { status: 'malformed' };
+  }
   const record = parsed as Record<string, unknown>;
   const { climbUuid, angle, contentPrior, contentSd, board } = record;
-  if (typeof climbUuid !== 'string' || climbUuid.length === 0) return { status: 'malformed' };
-  if (typeof angle !== 'number' || !Number.isFinite(angle)) return { status: 'malformed' };
-  if (typeof contentPrior !== 'number' || !Number.isFinite(contentPrior)) return { status: 'malformed' };
-  if (typeof board === 'string' && board !== boardType) return { status: 'skip' };
+  if (typeof climbUuid !== 'string' || climbUuid.length === 0) {
+    return { status: 'malformed' };
+  }
+  if (typeof angle !== 'number' || !Number.isFinite(angle)) {
+    return { status: 'malformed' };
+  }
+  if (typeof contentPrior !== 'number' || !Number.isFinite(contentPrior)) {
+    return { status: 'malformed' };
+  }
+  if (typeof board === 'string' && board !== boardType) {
+    return { status: 'skip' };
+  }
   const sd = typeof contentSd === 'number' && Number.isFinite(contentSd) ? contentSd : null;
   return { status: 'ok', key: contentPriorKey(climbUuid, angle), entry: { contentPrior, contentSd: sd } };
 }

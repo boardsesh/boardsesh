@@ -51,7 +51,9 @@ export async function getDeletionsCoverageAt(db: SqlExecutor): Promise<number | 
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM sync_meta WHERE key = ?', [
     DELETIONS_COVERAGE_KEY,
   ]);
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   // Digits-only, deliberately: Number.parseInt tolerates trailing garbage, so an
   // ISO string written by some future refactor would parse to its leading year
   // ('2026-07-01…' → 2026 ≈ epoch-ms 1970) and read as decades stale. A corrupt
@@ -59,7 +61,9 @@ export async function getDeletionsCoverageAt(db: SqlExecutor): Promise<number | 
   // window of exposure, whereas treating it as infinitely old wipes user data
   // off a garbled row. (evaluateDeletionsCoverage's floor catches the same class
   // of value; this is the cheaper of the two belts.)
-  if (!/^\d+$/.test(row.value.trim())) return null;
+  if (!/^\d+$/.test(row.value.trim())) {
+    return null;
+  }
   const parsed = Number.parseInt(row.value, 10);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -77,14 +81,20 @@ export async function setDeletionsCoverageAt(db: SqlExecutor, atMs: number): Pro
  * tests don't have to fake time.
  */
 export function evaluateDeletionsCoverage(coverageAt: number | null, nowMs: number): DeletionsCoverageVerdict {
-  if (coverageAt === null) return 'unknown';
+  if (coverageAt === null) {
+    return 'unknown';
+  }
   // Below the floor is a broken clock, not an old device — see
   // DELETIONS_COVERAGE_EPOCH_FLOOR_MS. A phone that boots to 1970 before NTP
   // lands takes the 'future' branch and re-stamps the marker with its bogus
   // "now"; without this, the correction back to real time would then read as
   // decades stale and wipe a device that has been syncing daily.
-  if (coverageAt < DELETIONS_COVERAGE_EPOCH_FLOOR_MS) return 'unknown';
-  if (coverageAt > nowMs) return 'future';
+  if (coverageAt < DELETIONS_COVERAGE_EPOCH_FLOOR_MS) {
+    return 'unknown';
+  }
+  if (coverageAt > nowMs) {
+    return 'future';
+  }
   return nowMs - coverageAt > DELETIONS_COVERAGE_MAX_AGE_MS ? 'stale' : 'fresh';
 }
 

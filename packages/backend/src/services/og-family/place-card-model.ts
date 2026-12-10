@@ -50,7 +50,9 @@ function detailRow(text: string): OgFamilyRow {
 function drawableName(name: string): string {
   const cleaned = normalizeOgCardText(name, MAX_DRAWN_NAME_CODEPOINTS + 1);
   const codePoints = Array.from(cleaned);
-  if (codePoints.length <= MAX_DRAWN_NAME_CODEPOINTS) return cleaned;
+  if (codePoints.length <= MAX_DRAWN_NAME_CODEPOINTS) {
+    return cleaned;
+  }
   const kept = codePoints.slice(0, MAX_DRAWN_NAME_CODEPOINTS).join('');
   const lastSpace = kept.lastIndexOf(' ');
   return `${lastSpace > 0 ? kept.slice(0, lastSpace) : kept}…`;
@@ -83,14 +85,18 @@ export function pickGymBoardConfig(
   boardSummaries: GymBoardsForCard['boardSummaries'],
 ): GymBoardArtChoice | null {
   for (const [boardName, config] of Object.entries(FALLBACK_BOARD_PREVIEW_CONFIGS)) {
-    if (!boardTypes.includes(boardName)) continue;
+    if (!boardTypes.includes(boardName)) {
+      continue;
+    }
     const boardConfig: BoardConfig = {
       boardName: boardName as BoardName,
       layoutId: config.layout_id,
       sizeId: config.size_id,
       setIds: config.set_ids.join(','),
     };
-    if (!isRenderableConfig(boardConfig)) continue;
+    if (!isRenderableConfig(boardConfig)) {
+      continue;
+    }
     const angle = boardSummaries.find((summary) => summary.boardType === boardName)?.angle ?? DEFAULT_PLACE_ANGLE;
     return { config: boardConfig, angle };
   }
@@ -103,9 +109,13 @@ export function describeGymBoards(
   boardSummaries: GymBoardsForCard['boardSummaries'],
 ): string | null {
   const types = [...new Set(boardTypes)];
-  if (types.length === 0) return null;
+  if (types.length === 0) {
+    return null;
+  }
   const labels = types.map((boardType) => BOARD_TYPE_LABELS[boardType] ?? boardType);
-  if (labels.length > 1) return labels.join(' + ');
+  if (labels.length > 1) {
+    return labels.join(' + ');
+  }
   const angles = new Set(boardSummaries.filter((summary) => summary.boardType === types[0]).map((row) => row.angle));
   return angles.size === 1 ? `${labels[0]} ${[...angles][0]}°` : labels[0];
 }
@@ -195,9 +205,13 @@ function catalogueNames(config: BoardConfig): { layoutName?: string; sizeName?: 
  */
 export function stripDefaultBoardNameTail(name: string, config: BoardConfig): string {
   const label = BOARD_TYPE_LABELS[config.boardName];
-  if (!label || config.boardName === 'spray') return name;
+  if (!label || config.boardName === 'spray') {
+    return name;
+  }
   const { layoutName, sizeName } = catalogueNames(config);
-  if (!layoutName || !sizeName) return name;
+  if (!layoutName || !sizeName) {
+    return name;
+  }
   const layout = cleanLayoutName(layoutName, label).split(/\s+/).map(escapeRegExp).join('\\s+');
   const size = sizeName
     .replace(/\s*(high|wide)\s*/gi, ' ')
@@ -207,7 +221,9 @@ export function stripDefaultBoardNameTail(name: string, config: BoardConfig): st
     .join('\\s*[x×]\\s*');
   const tail = new RegExp(`^(.*\\b${escapeRegExp(label)})\\s+${layout}\\s+${size}\\s*$`, 'iu');
   const stripped = tail.exec(name)?.[1]?.trim();
-  if (stripped === undefined) return name;
+  if (stripped === undefined) {
+    return name;
+  }
   // With no owner the tail was the whole name, and the brand alone says nothing
   // the line above the name does not.
   return stripped.toLowerCase() === label.toLowerCase() ? `${label} ${cleanLayoutName(layoutName, label)}` : stripped;

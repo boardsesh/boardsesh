@@ -36,7 +36,9 @@ function toAngle(angle: number | null): number | null {
 export function parseSessionBoardPath(boardPath: string | null | undefined): ParsedSessionBoardPath {
   const path = boardPath ?? '';
   const named = parseNamedBoardPath(path);
-  if (named) return { slug: named.slug, config: null, boardType: null, angle: toAngle(named.angle) };
+  if (named) {
+    return { slug: named.slug, config: null, boardType: null, angle: toAngle(named.angle) };
+  }
   const parsed = parseBoardPath(path);
   if (parsed && Number.isSafeInteger(parsed.layoutId) && Number.isSafeInteger(parsed.sizeId)) {
     return {
@@ -109,14 +111,20 @@ export async function resolveSessionBoards(
   options: { excludeTickUuids?: readonly string[] } = {},
 ): Promise<Map<string, number>> {
   const resolved = new Map<string, number>();
-  if (sessions.length === 0) return resolved;
+  if (sessions.length === 0) {
+    return resolved;
+  }
 
   const slugBySessionId = new Map<string, string>();
   const sprayLayoutBySessionId = new Map<string, number>();
   for (const session of sessions) {
     const { slug, config } = parseSessionBoardPath(session.boardPath);
-    if (slug) slugBySessionId.set(session.id, slug);
-    if (config?.boardType === 'spray') sprayLayoutBySessionId.set(session.id, config.layoutId);
+    if (slug) {
+      slugBySessionId.set(session.id, slug);
+    }
+    if (config?.boardType === 'spray') {
+      sprayLayoutBySessionId.set(session.id, config.layoutId);
+    }
   }
   const slugs = [...new Set(slugBySessionId.values())];
   const sprayLayouts = [...new Set(sprayLayoutBySessionId.values())];
@@ -153,7 +161,9 @@ export async function resolveSessionBoards(
       toBoardId(session.boardId) ??
       (slug ? boardIdBySlug.get(slug) : undefined) ??
       (sprayLayout !== undefined ? boardIdBySprayLayout.get(sprayLayout) : undefined);
-    if (boardId) resolved.set(session.id, boardId);
+    if (boardId) {
+      resolved.set(session.id, boardId);
+    }
   }
 
   const failedBindings = new Set<string>();
@@ -171,7 +181,9 @@ export async function resolveSessionBoards(
       }),
   );
   for (const [sessionId, boardId] of redisBindings) {
-    if (boardId) resolved.set(sessionId, boardId);
+    if (boardId) {
+      resolved.set(sessionId, boardId);
+    }
   }
 
   const ticks = dbSchema.boardseshTicks;
@@ -196,7 +208,9 @@ export async function resolveSessionBoards(
       .orderBy(ticks.sessionId, desc(ticks.climbedAt), desc(ticks.id));
     for (const row of tickRows) {
       const boardId = toBoardId(row.boardId);
-      if (row.sessionId && boardId) resolved.set(row.sessionId, boardId);
+      if (row.sessionId && boardId) {
+        resolved.set(row.sessionId, boardId);
+      }
     }
   }
 
@@ -220,7 +234,9 @@ export async function tickMovedSessionWall(sessionId: string, tickUuid: string):
     .from(dbSchema.boardSessions)
     .where(eq(dbSchema.boardSessions.id, sessionId))
     .limit(1);
-  if (!session || toBoardId(session.boardId)) return false;
+  if (!session || toBoardId(session.boardId)) {
+    return false;
+  }
   const [withTick, withoutTick] = await Promise.all([
     resolveSessionBoards([session]),
     resolveSessionBoards([session], { excludeTickUuids: [tickUuid] }),

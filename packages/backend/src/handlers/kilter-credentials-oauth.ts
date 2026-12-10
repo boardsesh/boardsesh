@@ -93,8 +93,12 @@ function completionUrl(
   if (!returnUrl) {
     const nativeUrl = new URL(deepLinkBase());
     nativeUrl.searchParams.set('status', status);
-    if (reason) nativeUrl.searchParams.set('reason', reason);
-    if (completion) nativeUrl.searchParams.set('completion', completion);
+    if (reason) {
+      nativeUrl.searchParams.set('reason', reason);
+    }
+    if (completion) {
+      nativeUrl.searchParams.set('completion', completion);
+    }
     return nativeUrl.toString();
   }
 
@@ -156,7 +160,9 @@ function sendJson(res: ServerResponse, statusCode: number, body: unknown): void 
 
 function extractAuthTokenFromHeader(req: IncomingMessage): string | null {
   const authHeader = req.headers.authorization;
-  if (!authHeader) return null;
+  if (!authHeader) {
+    return null;
+  }
 
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   return match ? match[1] : null;
@@ -170,7 +176,9 @@ async function authenticate(req: IncomingMessage, res: ServerResponse): Promise<
   }
 
   const admission = await validateHttpAuthToken(token, res);
-  if (!admission.available) return null;
+  if (!admission.available) {
+    return null;
+  }
   const authResult = admission.auth;
   if (!authResult) {
     sendJson(res, 401, { error: 'Invalid or expired token' });
@@ -193,7 +201,9 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
     body += chunkText;
   }
 
-  if (!body.trim()) return {};
+  if (!body.trim()) {
+    return {};
+  }
 
   try {
     return JSON.parse(body) as unknown;
@@ -212,7 +222,9 @@ function requestOrigin(req: IncomingMessage): string {
 function requestAllowedOrigin(req: IncomingMessage): string | null {
   const rawOrigin = req.headers.origin;
   const origin = Array.isArray(rawOrigin) ? rawOrigin[0] : rawOrigin;
-  if (!origin) return null;
+  if (!origin) {
+    return null;
+  }
   if (isOriginAllowed(origin) || isSameOriginUpgrade(origin, req.headers.host)) {
     return origin;
   }
@@ -220,15 +232,23 @@ function requestAllowedOrigin(req: IncomingMessage): string | null {
 }
 
 function normalizeReturnUrl(req: IncomingMessage, rawReturnUrl: unknown): string | undefined | null {
-  if (rawReturnUrl == null) return undefined;
-  if (typeof rawReturnUrl !== 'string' || rawReturnUrl.length > 2048) return null;
+  if (rawReturnUrl == null) {
+    return undefined;
+  }
+  if (typeof rawReturnUrl !== 'string' || rawReturnUrl.length > 2048) {
+    return null;
+  }
 
   const origin = requestAllowedOrigin(req);
-  if (!origin) return null;
+  if (!origin) {
+    return null;
+  }
 
   try {
     const returnUrl = new URL(rawReturnUrl, origin);
-    if (returnUrl.origin !== origin) return null;
+    if (returnUrl.origin !== origin) {
+      return null;
+    }
     return returnUrl.toString();
   } catch {
     return null;
@@ -254,7 +274,9 @@ function serializeCookie(
     `Path=${options.path}`,
     `Max-Age=${String(options.maxAge)}`,
   ];
-  if (cookieSecure(req)) parts.push('Secure');
+  if (cookieSecure(req)) {
+    parts.push('Secure');
+  }
   return parts.join('; ');
 }
 
@@ -273,14 +295,20 @@ function clearHandshakeCookies(req: IncomingMessage): string[] {
 function parseCookies(req: IncomingMessage): Map<string, string> {
   const cookies = new Map<string, string>();
   const rawCookieHeader = req.headers.cookie;
-  if (!rawCookieHeader) return cookies;
+  if (!rawCookieHeader) {
+    return cookies;
+  }
 
   for (const rawCookie of rawCookieHeader.split(';')) {
     const separatorIndex = rawCookie.indexOf('=');
-    if (separatorIndex === -1) continue;
+    if (separatorIndex === -1) {
+      continue;
+    }
     const name = rawCookie.slice(0, separatorIndex).trim();
     const value = rawCookie.slice(separatorIndex + 1).trim();
-    if (!name) continue;
+    if (!name) {
+      continue;
+    }
     try {
       cookies.set(name, decodeURIComponent(value));
     } catch {
@@ -299,7 +327,9 @@ function consumeLocalNonce(key: string, lifetimeSeconds: number): boolean {
     }
   }
 
-  if (localConsumedNonces.has(key)) return false;
+  if (localConsumedNonces.has(key)) {
+    return false;
+  }
   localConsumedNonces.set(key, now + lifetimeSeconds * 1000);
   return true;
 }
@@ -338,7 +368,9 @@ async function consumeCompletionNonce(nonce: string): Promise<boolean> {
 }
 
 export async function handleKilterCredentialsHandoff(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -346,7 +378,9 @@ export async function handleKilterCredentialsHandoff(req: IncomingMessage, res: 
   }
 
   const userId = await authenticate(req, res);
-  if (!userId) return;
+  if (!userId) {
+    return;
+  }
 
   let body: unknown;
   try {
@@ -507,7 +541,9 @@ export async function handleKilterCredentialsCallback(
   let kilterUserId: string;
   let preferredUsername: string | undefined;
   try {
-    if (!tokens.id_token) throw new Error('id_token missing from token response');
+    if (!tokens.id_token) {
+      throw new Error('id_token missing from token response');
+    }
     ({ sub: kilterUserId, preferredUsername } = await verifyKeycloakToken(tokens.id_token, {
       expectedAudience: KILTER_OAUTH_CLIENT_ID,
       expectedNonce: nonceCookie,
@@ -537,7 +573,9 @@ export async function handleKilterCredentialsCallback(
 }
 
 export async function handleKilterCredentialsFinalize(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -545,7 +583,9 @@ export async function handleKilterCredentialsFinalize(req: IncomingMessage, res:
   }
 
   const userId = await authenticate(req, res);
-  if (!userId) return;
+  if (!userId) {
+    return;
+  }
 
   let body: unknown;
   try {
@@ -620,9 +660,15 @@ const kilterPasswordSchema = z.object({
 
 function kilterPasswordErrorStatus(error: unknown): number {
   if (error instanceof KilterApiError) {
-    if (error.code === 'invalid_grant' || error.code === 'unauthorized') return 401;
-    if (error.code === 'rate_limited') return 429;
-    if (error.code === 'invalid_client') return 500;
+    if (error.code === 'invalid_grant' || error.code === 'unauthorized') {
+      return 401;
+    }
+    if (error.code === 'rate_limited') {
+      return 429;
+    }
+    if (error.code === 'invalid_client') {
+      return 500;
+    }
   }
   return 502;
 }
@@ -632,9 +678,15 @@ function kilterPasswordErrorMessage(error: unknown): string {
     // Reuse the Aurora bad-credentials string verbatim: the mobile client keys
     // its `invalid_credentials` mapping off this exact value, and it never
     // reaches the user untranslated (web/mobile both localise on status/code).
-    if (error.code === 'invalid_grant' || error.code === 'unauthorized') return 'Invalid Aurora credentials';
-    if (error.code === 'rate_limited') return 'Too many login attempts. Please try again later.';
-    if (error.code === 'invalid_client') return 'Kilter sync is not configured';
+    if (error.code === 'invalid_grant' || error.code === 'unauthorized') {
+      return 'Invalid Aurora credentials';
+    }
+    if (error.code === 'rate_limited') {
+      return 'Too many login attempts. Please try again later.';
+    }
+    if (error.code === 'invalid_client') {
+      return 'Kilter sync is not configured';
+    }
   }
   return 'Kilter is unavailable. Please try again later.';
 }
@@ -647,7 +699,9 @@ function kilterPasswordErrorMessage(error: unknown): string {
  * credential-testing oracle against Kilter's Keycloak.
  */
 export async function handleKilterCredentialsPassword(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'Method not allowed' });
@@ -655,7 +709,9 @@ export async function handleKilterCredentialsPassword(req: IncomingMessage, res:
   }
 
   const userId = await authenticate(req, res);
-  if (!userId) return;
+  if (!userId) {
+    return;
+  }
 
   try {
     await checkRateLimitRedis(userId, 'kilter-password', PASSWORD_RATE_LIMIT_MAX, PASSWORD_RATE_LIMIT_WINDOW_MS);

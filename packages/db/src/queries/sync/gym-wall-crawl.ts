@@ -33,7 +33,9 @@ export async function findGymsDueForWallCrawl(
   options: { provider: string; limit: number; recrawlIntervalMs?: number },
 ): Promise<string[]> {
   const recrawlIntervalMs = options.recrawlIntervalMs ?? GYM_WALL_RECRAWL_INTERVAL_MS;
-  if (options.limit <= 0) return [];
+  if (options.limit <= 0) {
+    return [];
+  }
 
   const rows = await db
     .select({ sourceKey: locationSyncGymSources.sourceKey })
@@ -69,7 +71,9 @@ export async function findGymsDueForWallCrawl(
  * queue and are retried next cycle.
  */
 export async function markGymWallsCrawled(db: DrizzleDb, sourceKeys: string[]): Promise<void> {
-  if (sourceKeys.length === 0) return;
+  if (sourceKeys.length === 0) {
+    return;
+  }
   await db
     .update(locationSyncGymSources)
     .set({ wallsCrawledAt: sql`(now() at time zone 'utc')` })
@@ -84,7 +88,9 @@ export async function markGymWallsCrawled(db: DrizzleDb, sourceKeys: string[]): 
  * the guess on its very next run, undoing the crawl an hour later.
  */
 export async function findCrawledGymSourceKeys(db: DrizzleDb, sourceKeys: string[]): Promise<Set<string>> {
-  if (sourceKeys.length === 0) return new Set();
+  if (sourceKeys.length === 0) {
+    return new Set();
+  }
   const rows = await db
     .select({ sourceKey: locationSyncGymSources.sourceKey })
     .from(locationSyncGymSources)

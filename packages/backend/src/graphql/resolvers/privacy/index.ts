@@ -139,7 +139,9 @@ export async function getPrivacyRelationship(viewerId: string | null | undefined
     .from(schema.users)
     .where(eq(schema.users.id, userId))
     .limit(1);
-  if (!subject) notFound();
+  if (!subject) {
+    notFound();
+  }
   const [settings, isFollowing, requests] = await Promise.all([
     getPrivacySettings(userId),
     isApprovedFollower(viewerId, userId),
@@ -175,8 +177,9 @@ async function publishFollowRequest(requesterId: string, recipientId: string): P
 export type PrivacyFollowOutcome = 'following' | 'requested';
 /** Used by legacy followUser too: an old client cannot skip private approval. */
 export async function requestPrivacyFollow(followerId: string, followingId: string): Promise<PrivacyFollowOutcome> {
-  if (followerId === followingId)
+  if (followerId === followingId) {
     throw new GraphQLError('Cannot follow yourself', { extensions: { code: 'BAD_USER_INPUT' } });
+  }
   let createdFollow = false;
   let createdRequest = false;
   let outcome: PrivacyFollowOutcome = 'following';
@@ -188,7 +191,9 @@ export async function requestPrivacyFollow(followerId: string, followingId: stri
       .from(schema.users)
       .where(eq(schema.users.id, followingId))
       .for('update');
-    if (!subject) notFound();
+    if (!subject) {
+      notFound();
+    }
     const [profile] = await transaction
       .select()
       .from(schema.userProfiles)
@@ -199,7 +204,9 @@ export async function requestPrivacyFollow(followerId: string, followingId: stri
       .from(schema.userFollows)
       .where(and(eq(schema.userFollows.followerId, followerId), eq(schema.userFollows.followingId, followingId)))
       .limit(1);
-    if (existing) return;
+    if (existing) {
+      return;
+    }
     if (profile?.isPrivate) {
       outcome = 'requested';
       const inserted = await transaction
@@ -229,8 +236,12 @@ export async function requestPrivacyFollow(followerId: string, followingId: stri
     }
   });
   // The follower's own client refreshes its caches after the mutation.
-  if (createdFollow) await publishFollow(followerId, followingId);
-  if (createdRequest) await publishFollowRequest(followerId, followingId);
+  if (createdFollow) {
+    await publishFollow(followerId, followingId);
+  }
+  if (createdRequest) {
+    await publishFollowRequest(followerId, followingId);
+  }
   return outcome;
 }
 /**
@@ -302,7 +313,9 @@ async function contentOwner(
   }
   const firstColon = entityId.indexOf(':');
   const secondColon = entityId.indexOf(':', firstColon + 1);
-  if (firstColon < 1 || secondColon < 0) notFound();
+  if (firstColon < 1 || secondColon < 0) {
+    notFound();
+  }
   const [row] = await executor
     .select({ ownerId: schema.boardBetaLinks.createdByUserId })
     .from(schema.boardBetaLinks)
@@ -342,7 +355,9 @@ async function lockOwnedResource(
           .from(schema.boardSessions)
           .where(and(eq(schema.boardSessions.id, resourceId), eq(schema.boardSessions.createdByUserId, userId)))
           .for('update');
-  if (rows.length === 0) notFound();
+  if (rows.length === 0) {
+    notFound();
+  }
   return { boardType: rows[0].boardType };
 }
 /** Delete one person's waiting request; true when there was one. Approved and revoked rows stay. */
@@ -367,7 +382,9 @@ async function deletePendingGrant(
 }
 async function requireResourceOwner(kind: PrivacyResourceKind, resourceId: string, userId: string) {
   const resource = await getResourcePrivacy(kind, resourceId);
-  if (!resource || resource.ownerId !== userId) notFound();
+  if (!resource || resource.ownerId !== userId) {
+    notFound();
+  }
   return resource;
 }
 /**
@@ -422,10 +439,14 @@ export const privacyQueries = {
   ) => {
     // A published climb is public to everyone, so a climb has no audience to
     // read or edit. The answer is the same for any uuid, so it discloses nothing.
-    if (entityType === 'climb') return { audience: 'public', isExplicit: false, canEdit: false };
+    if (entityType === 'climb') {
+      return { audience: 'public', isExplicit: false, canEdit: false };
+    }
     const viewerId = actor(ctx);
     const ownerId = await contentOwner(entityType, entityId, viewerId);
-    if (viewerId !== ownerId && !(await canViewContent(viewerId, entityType, entityId, ownerId))) notFound();
+    if (viewerId !== ownerId && !(await canViewContent(viewerId, entityType, entityId, ownerId))) {
+      notFound();
+    }
     const [stored] = await db
       .select()
       .from(schema.contentPrivacy)
@@ -467,7 +488,9 @@ export const privacyQueries = {
     const ownerId = actor(ctx);
     const { offset, userIds } = validateInput(accessListArgsSchema, page, 'access list');
     await requireResourceOwner(kind, resourceId, ownerId);
-    if (userIds?.length === 0) return [];
+    if (userIds?.length === 0) {
+      return [];
+    }
     const onResource = and(eq(schema.resourceGrants.kind, kind), eq(schema.resourceGrants.resourceId, resourceId));
     const query = db
       .select({
@@ -480,7 +503,9 @@ export const privacyQueries = {
       .from(schema.resourceGrants)
       .innerJoin(schema.users, eq(schema.users.id, schema.resourceGrants.userId))
       .leftJoin(schema.userProfiles, eq(schema.userProfiles.userId, schema.users.id));
-    if (userIds) return query.where(and(onResource, inArray(schema.resourceGrants.userId, userIds)));
+    if (userIds) {
+      return query.where(and(onResource, inArray(schema.resourceGrants.userId, userIds)));
+    }
     return query
       .where(and(onResource, ne(schema.resourceGrants.status, 'revoked')))
       .orderBy(
@@ -589,7 +614,9 @@ export const privacyMutations = {
         )
         .returning();
       await deleteFollowRequestNotifications(userId, recipientId, transaction);
-      if (!requests.length) return;
+      if (!requests.length) {
+        return;
+      }
       const inserted = await transaction
         .insert(schema.userFollows)
         .values({ followerId: userId, followingId: recipientId })
@@ -597,7 +624,9 @@ export const privacyMutations = {
         .returning();
       accepted = inserted.length > 0;
     });
-    if (accepted) await publishFollow(userId, recipientId, { fromApproval: true });
+    if (accepted) {
+      await publishFollow(userId, recipientId, { fromApproval: true });
+    }
     return true;
   },
   declineFollowRequest: async (_: unknown, { userId }: { userId: string }, ctx: ConnectionContext) => {
@@ -631,11 +660,14 @@ export const privacyMutations = {
   setContentAudience: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
     const userId = await privacyActor(ctx);
     const publication = validateInput(publicationSchema, input, 'input');
-    if (publication.entityType === 'session')
+    if (publication.entityType === 'session') {
       throw new GraphQLError('Use session resource privacy settings', { extensions: { code: 'BAD_USER_INPUT' } });
+    }
     await db.transaction(async (transaction) => {
       const ownerId = await contentOwner(publication.entityType, publication.entityId, userId, transaction);
-      if (ownerId !== userId) notFound();
+      if (ownerId !== userId) {
+        notFound();
+      }
       await setContentPrivacy(
         transaction,
         userId,
@@ -668,10 +700,11 @@ export const privacyMutations = {
         // A spray wall is never listed in Friends' boards, so the switch has
         // nothing to do there. Turning it on is refused rather than dropped;
         // false (what a settings round trip sends) is accepted.
-        if (update.listedToFollowers === true)
+        if (update.listedToFollowers === true) {
           throw new GraphQLError('Spray walls cannot be shown to friends', {
             extensions: { code: 'BAD_USER_INPUT' },
           });
+        }
         const { updateSprayResourcePrivacy } = await import('../board/spray-walls');
         await updateSprayResourcePrivacy(
           update.resourceId,
@@ -707,7 +740,7 @@ export const privacyMutations = {
           .select({ userId: schema.boardSessionParticipants.userId })
           .from(schema.boardSessionParticipants)
           .where(eq(schema.boardSessionParticipants.sessionId, update.resourceId));
-        if (participants.length)
+        if (participants.length) {
           await transaction
             .insert(schema.resourceGrants)
             .values(
@@ -720,6 +753,7 @@ export const privacyMutations = {
               })),
             )
             .onConflictDoNothing();
+        }
       }
       const settings = {
         ownerId: userId,
@@ -739,12 +773,12 @@ export const privacyMutations = {
           set: { ...settings, revision: sql`${schema.resourcePrivacy.revision} + 1` },
         });
       // Old readers must never see a newly restricted resource as public.
-      if (update.kind === 'session')
+      if (update.kind === 'session') {
         await transaction
           .update(schema.boardSessions)
           .set({ isPublic: update.audience === 'public' })
           .where(eq(schema.boardSessions.id, update.resourceId));
-      else {
+      } else {
         await transaction
           .update(schema.userBoards)
           .set({
@@ -756,7 +790,9 @@ export const privacyMutations = {
         // A share link belongs to a Followers or Invite-only board. Leaving those
         // retires it, so an old link cannot reopen the board after a round trip
         // through Public or Only me.
-        if (!isShareLinkAudience(update.audience)) await revokeBoardShareLinks(transaction, update.resourceId);
+        if (!isShareLinkAudience(update.audience)) {
+          await revokeBoardShareLinks(transaction, update.resourceId);
+        }
       }
     });
     await invalidateBetaCache();
@@ -769,10 +805,11 @@ export const privacyMutations = {
     ctx: ConnectionContext,
   ) => {
     const userId = await privacyActor(ctx);
-    if (kind === 'board')
+    if (kind === 'board') {
       await applyRateLimit(ctx, RESOURCE_ACCESS_REQUESTS_PER_DAY, 'requestResourceAccessDaily', {
         windowMs: RESOURCE_ACCESS_REQUEST_WINDOW_MS,
       });
+    }
     const ownerToNotify = await db.transaction(async (transaction) => {
       // The grant's user FK must not acquire a user lock after the board lock:
       // owner privacy writers lock users before resources too.
@@ -799,17 +836,23 @@ export const privacyMutations = {
               .from(schema.boardSessions)
               .where(eq(schema.boardSessions.id, resourceId))
               .for('share');
-      if (locked.length === 0) notFound();
+      if (locked.length === 0) {
+        notFound();
+      }
       // Re-read after obtaining the resource lock. A merge/delete that won the
       // lock must not leave a pending grant on its now-dead original identity.
       const resource = await getResourcePrivacy(kind, resourceId, transaction);
-      if (!resource || !resource.ownerId || resource.audience === 'only_me') notFound();
+      if (!resource || !resource.ownerId || resource.audience === 'only_me') {
+        notFound();
+      }
       // A board the climber can already open (Public, Unlisted, Followers for a
       // follower, a member, the owner) has nothing to ask for: answer the same
       // way, write nothing and tell nobody. This is the reading the board's
       // own uuid gets (`canAccessBoard` with the uuid presented), which is the
       // key this mutation is called with.
-      if (kind === 'board' && (await resourceAccess(kind, resourceId, userId, transaction)).withLink) return null;
+      if (kind === 'board' && (await resourceAccess(kind, resourceId, userId, transaction)).withLink) {
+        return null;
+      }
       // Any existing row wins: a waiting request stays one request, a member
       // stays a member, and someone the owner removed stays removed without
       // the owner hearing about it.
@@ -820,10 +863,11 @@ export const privacyMutations = {
         .returning({ userId: schema.resourceGrants.userId });
       return kind === 'board' && inserted.length > 0 && resource.ownerId !== userId ? resource.ownerId : null;
     });
-    if (ownerToNotify)
+    if (ownerToNotify) {
       await deferDatabaseEffect(async () => {
         await notifyBoardAccessRequested(userId, ownerToNotify, resourceId);
       });
+    }
     return true;
   },
   approveResourceAccess: async (
@@ -851,16 +895,21 @@ export const privacyMutations = {
       // Your boards. An owner's name invite (inviteResourceMember) does not,
       // so a stranger cannot push a board into someone's picker. A spray wall
       // is never saved this way: followBoard keeps its own rule for those.
-      if (input.kind !== 'board' || approved.length === 0) return false;
-      if (boardType !== 'spray') await saveToYourBoards(transaction, input.userId, input.resourceId);
+      if (input.kind !== 'board' || approved.length === 0) {
+        return false;
+      }
+      if (boardType !== 'spray') {
+        await saveToYourBoards(transaction, input.userId, input.resourceId);
+      }
       // Answered: the owner's "wants to climb" row has nothing left to act on.
       await deleteBoardAccessRequestNotifications(transaction, input.userId, input.resourceId);
       return true;
     });
-    if (approvedBoardRequest)
+    if (approvedBoardRequest) {
       await deferDatabaseEffect(async () => {
         await notifyBoardAccessApproved(ownerId, input.userId, input.resourceId);
       });
+    }
     await notifyResourceChanged(input.kind, input.resourceId);
     return true;
   },
@@ -879,8 +928,9 @@ export const privacyMutations = {
     return db.transaction(async (transaction) => {
       await lockOwnedResource(transaction, input.kind, input.resourceId, ownerId);
       const declined = await deletePendingGrant(transaction, input.kind, input.resourceId, input.userId);
-      if (input.kind === 'board')
+      if (input.kind === 'board') {
         await deleteBoardAccessRequestNotifications(transaction, input.userId, input.resourceId);
+      }
       return declined;
     });
   },
@@ -893,7 +943,9 @@ export const privacyMutations = {
     const userId = await privacyActor(ctx);
     return db.transaction(async (transaction) => {
       const cancelled = await deletePendingGrant(transaction, kind, resourceId, userId);
-      if (kind === 'board') await deleteBoardAccessRequestNotifications(transaction, userId, resourceId);
+      if (kind === 'board') {
+        await deleteBoardAccessRequestNotifications(transaction, userId, resourceId);
+      }
       return cancelled;
     });
   },
@@ -904,8 +956,9 @@ export const privacyMutations = {
   ) => {
     const ownerId = await privacyActor(ctx);
     await requireResourceOwner(input.kind, input.resourceId, ownerId);
-    if (ownerId === input.userId)
+    if (ownerId === input.userId) {
       throw new GraphQLError('The owner retains access', { extensions: { code: 'BAD_USER_INPUT' } });
+    }
     await db.transaction(async (transaction) => {
       await lockOwnedResource(transaction, input.kind, input.resourceId, ownerId);
       // A new revoked row overrides inherited follower access.
@@ -917,8 +970,9 @@ export const privacyMutations = {
           set: { status: 'revoked', invitedBy: ownerId, updatedAt: new Date() },
         });
       // Removing someone answers their waiting request too.
-      if (input.kind === 'board')
+      if (input.kind === 'board') {
         await deleteBoardAccessRequestNotifications(transaction, input.userId, input.resourceId);
+      }
     });
     await notifyResourceChanged(input.kind, input.resourceId);
     return true;
@@ -935,7 +989,9 @@ export const privacyMutations = {
       .from(schema.users)
       .where(eq(schema.users.id, input.userId))
       .limit(1);
-    if (!invitee) notFound();
+    if (!invitee) {
+      notFound();
+    }
     await db.transaction(async (transaction) => {
       await lockOwnedResource(transaction, input.kind, input.resourceId, ownerId);
       await transaction
@@ -946,8 +1002,9 @@ export const privacyMutations = {
           set: { status: 'approved', invitedBy: ownerId, updatedAt: new Date() },
         });
       // Inviting someone who was waiting answers their request too.
-      if (input.kind === 'board')
+      if (input.kind === 'board') {
         await deleteBoardAccessRequestNotifications(transaction, input.userId, input.resourceId);
+      }
     });
     await notifyResourceChanged(input.kind, input.resourceId);
     return true;

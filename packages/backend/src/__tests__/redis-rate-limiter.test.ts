@@ -303,7 +303,9 @@ describe('partner limiter helpers', () => {
 
     it('applies the limit from memory when Redis is not connected', async () => {
       mockIsRedisConnected.mockReturnValue(false);
-      for (let attempt = 0; attempt < 3; attempt += 1) await countRateLimitRedis('client', 'oauth-memory', 60_000);
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await countRateLimitRedis('client', 'oauth-memory', 60_000);
+      }
       await expect(peekRateLimitRedis('client', 'oauth-memory', 3, 60_000)).rejects.toBeInstanceOf(RateLimitError);
       expect((await peekRateLimitRedis('client', 'oauth-memory', 4, 60_000)).remaining).toBe(1);
     });

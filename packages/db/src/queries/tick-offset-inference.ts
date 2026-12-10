@@ -63,42 +63,60 @@ function keyOf(sample: { climbUuid: string; angle: number }): string {
  * path alone.
  */
 export function inferUserUtcOffsetSeconds(existing: TickTimeSample[], incoming: TickTimeSample[]): number | null {
-  if (existing.length === 0 || incoming.length === 0) return null;
+  if (existing.length === 0 || incoming.length === 0) {
+    return null;
+  }
 
   const existingByKey = new Map<string, number[]>();
   for (const sample of existing) {
     const key = keyOf(sample);
     const list = existingByKey.get(key);
-    if (list) list.push(sample.climbedAtMs);
-    else existingByKey.set(key, [sample.climbedAtMs]);
+    if (list) {
+      list.push(sample.climbedAtMs);
+    } else {
+      existingByKey.set(key, [sample.climbedAtMs]);
+    }
   }
 
   const incomingByKey = new Map<string, number[]>();
   for (const sample of incoming) {
     const key = keyOf(sample);
     const list = incomingByKey.get(key);
-    if (list) list.push(sample.climbedAtMs);
-    else incomingByKey.set(key, [sample.climbedAtMs]);
+    if (list) {
+      list.push(sample.climbedAtMs);
+    } else {
+      incomingByKey.set(key, [sample.climbedAtMs]);
+    }
   }
 
   const maxOffsetMs = MAX_USER_UTC_OFFSET_SECONDS * 1000;
   const perKeyDeltasMs: number[] = [];
   for (const [key, incomingMs] of incomingByKey) {
     const existingMs = existingByKey.get(key);
-    if (!existingMs) continue;
+    if (!existingMs) {
+      continue;
+    }
     // Closest existing↔incoming pair for this key.
     let best: number | null = null;
     for (const inc of incomingMs) {
       for (const ex of existingMs) {
         const delta = ex - inc;
-        if (Math.abs(delta) > maxOffsetMs) continue;
-        if (best === null || Math.abs(delta) < Math.abs(best)) best = delta;
+        if (Math.abs(delta) > maxOffsetMs) {
+          continue;
+        }
+        if (best === null || Math.abs(delta) < Math.abs(best)) {
+          best = delta;
+        }
       }
     }
-    if (best !== null) perKeyDeltasMs.push(best);
+    if (best !== null) {
+      perKeyDeltasMs.push(best);
+    }
   }
 
-  if (perKeyDeltasMs.length === 0) return null;
+  if (perKeyDeltasMs.length === 0) {
+    return null;
+  }
 
   perKeyDeltasMs.sort((a, b) => a - b);
   const mid = Math.floor(perKeyDeltasMs.length / 2);
@@ -137,10 +155,14 @@ export function adoptionMatchScoreSeconds(
   const deltaMs = existingMs - incomingMs;
   const toleranceMs = toleranceSeconds * 1000;
   const absDeltaMs = Math.abs(deltaMs);
-  if (absDeltaMs <= toleranceMs) return absDeltaMs / 1000;
+  if (absDeltaMs <= toleranceMs) {
+    return absDeltaMs / 1000;
+  }
   if (offsetSeconds !== null && offsetSeconds !== 0) {
     const offsetDistanceMs = Math.abs(deltaMs - offsetSeconds * 1000);
-    if (offsetDistanceMs <= toleranceMs) return toleranceSeconds + offsetDistanceMs / 1000;
+    if (offsetDistanceMs <= toleranceMs) {
+      return toleranceSeconds + offsetDistanceMs / 1000;
+    }
   }
   return null;
 }

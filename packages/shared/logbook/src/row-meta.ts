@@ -10,7 +10,9 @@ export type LogbookAttemptsKind = 'flash' | 'send' | 'project';
 
 /** How the attempts part reads: a flash, a send with tries, or a project. */
 export function logbookAttemptsKind(status: 'flash' | 'send' | 'attempt'): LogbookAttemptsKind {
-  if (status === 'flash') return 'flash';
+  if (status === 'flash') {
+    return 'flash';
+  }
   return status === 'send' ? 'send' : 'project';
 }
 
@@ -31,9 +33,13 @@ export function displayedAttemptCount(attemptCount: number): number {
  * rendering "0★", and anything above 5 clamps.
  */
 export function normalizeLogbookQuality(quality: number | null | undefined): number | null {
-  if (quality == null) return null;
+  if (quality == null) {
+    return null;
+  }
   const rounded = Math.round(quality);
-  if (rounded < 1) return null;
+  if (rounded < 1) {
+    return null;
+  }
   return Math.min(5, rounded);
 }
 

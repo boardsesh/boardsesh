@@ -127,7 +127,9 @@ function placementIdsFor({ boardName, layoutId, sizeId }: HoldOutlineConfig): Se
  * the schema like everyone else.
  */
 function rawBoardName(input: unknown): string | undefined {
-  if (typeof input !== 'object' || input === null) return undefined;
+  if (typeof input !== 'object' || input === null) {
+    return undefined;
+  }
   const { boardName } = input as { boardName?: unknown };
   return typeof boardName === 'string' ? boardName : undefined;
 }
@@ -188,7 +190,9 @@ function toGraphQLOverride(row: OverrideRow, authorDisplayName: string | null): 
  * NULL`, so a deleted editor leaves the correction standing and unattributed.
  */
 async function loadAuthorDisplayName(authorId: string | null): Promise<string | null> {
-  if (!authorId) return null;
+  if (!authorId) {
+    return null;
+  }
   const [row] = await db
     .select({ name: dbSchema.users.name, displayName: dbSchema.userProfiles.displayName })
     .from(dbSchema.users)
@@ -253,7 +257,9 @@ export const holdOutlineQueries = {
     // reachable through this API — writes enforce the full contract — so a hit
     // means the column was written some other way, which is worth a log line.
     const renderable = rows.filter((row) => {
-      if (isRenderableStoredRing(row.outline)) return true;
+      if (isRenderableStoredRing(row.outline)) {
+        return true;
+      }
       logger.warn('[holdOutlines] dropping a stored override whose outline is not a ring', {
         boardName: row.boardName,
         layoutId: row.layoutId,

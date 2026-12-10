@@ -60,8 +60,11 @@ async function cli(script: string) {
   let expired = false;
   const terminate = () => {
     try {
-      if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGKILL');
-      else child.kill('SIGKILL');
+      if (process.platform !== 'win32' && child.pid) {
+        process.kill(-child.pid, 'SIGKILL');
+      } else {
+        child.kill('SIGKILL');
+      }
     } catch {
       /* The owned child may have exited already. */
     }
@@ -72,11 +75,15 @@ async function cli(script: string) {
   }, 15_000);
   child.stdout.on('data', (chunk: Buffer) => {
     output += chunk.toString();
-    if (output.length > 32_768) terminate();
+    if (output.length > 32_768) {
+      terminate();
+    }
   });
   child.stderr.on('data', (chunk: Buffer) => {
     output += chunk.toString();
-    if (output.length > 32_768) terminate();
+    if (output.length > 32_768) {
+      terminate();
+    }
   });
   try {
     const exit = await new Promise<number | null>((resolve, reject) => {
@@ -86,7 +93,9 @@ async function cli(script: string) {
     return { exit, output, expired };
   } finally {
     clearTimeout(timer);
-    if (child.exitCode === null && child.signalCode === null) terminate();
+    if (child.exitCode === null && child.signalCode === null) {
+      terminate();
+    }
   }
 }
 
@@ -145,10 +154,11 @@ describe('real restricted worker dispatch and direct CLI batch identity adoption
         expect(
           await proof.db.select().from(playlistOwnership).where(eq(playlistOwnership.userId, userId)),
         ).not.toHaveLength(0);
-      } else
+      } else {
         expect(
           await proof.db.select().from(userHoldClassifications).where(eq(userHoldClassifications.userId, userId)),
         ).not.toHaveLength(0);
+      }
     },
     30_000,
   );

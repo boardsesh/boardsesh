@@ -92,7 +92,9 @@ export const boardQueuePreviewSubscriptions = {
         const seed = await getBoardQueuePreviewSnapshot(boardId, { anonReadableVerified, boardUuid });
         // The seed lookup is async, so the wall can go private or hidden while it
         // runs: re-check before yielding it, exactly as for every live event.
-        if (seed && gate && !(await gate())) return;
+        if (seed && gate && !(await gate())) {
+          return;
+        }
         if (seed) {
           yield { boardQueuePreview: seed };
         }

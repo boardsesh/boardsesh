@@ -16,7 +16,9 @@ export const placeQueries = {
   ): Promise<PlaceSuggestion[]> => {
     await applyRateLimit(ctx, 120, 'searchPlaces');
     const normalizedQuery = normalizePlaceSearch(placeQuerySchema.parse(query));
-    if (normalizedQuery.length < 3) return [];
+    if (normalizedQuery.length < 3) {
+      return [];
+    }
     // Match a complete city name even when country/region qualifiers surround
     // it, without treating "York" as an exact name match inside "Yorkshire".
     const containsCityName = sql<boolean>`strpos(${` ${normalizedQuery} `}, ' ' || ${places.normalizedName} || ' ') > 0`;

@@ -6,7 +6,9 @@ export class GymMcpRequestLifetime {
   private closed = false;
 
   track<Result>(work: () => Promise<Result>): Promise<Result> {
-    if (this.closed) return Promise.reject(new DOMException('The request was cancelled.', 'AbortError'));
+    if (this.closed) {
+      return Promise.reject(new DOMException('The request was cancelled.', 'AbortError'));
+    }
     const pending = Promise.resolve().then(work);
     this.pending.add(pending);
     void pending.finally(() => this.pending.delete(pending)).catch(() => undefined);

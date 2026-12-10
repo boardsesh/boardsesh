@@ -358,7 +358,9 @@ describe('weekly user exports', () => {
     const chunk = Buffer.alloc(1024 * 1024, 32);
     const stream = Readable.from(
       (function* () {
-        for (let index = 0; index < 33; index += 1) yield chunk;
+        for (let index = 0; index < 33; index += 1) {
+          yield chunk;
+        }
       })(),
     );
     storageMocks.getFromS3Strict.mockResolvedValue({ stream, contentLength: 1 });
@@ -390,8 +392,9 @@ describe('weekly user exports', () => {
     'preserves retryable transient archive-read failures during the %s',
     async (stage) => {
       const failure = Object.assign(new Error('Transient storage outage'), { $metadata: { httpStatusCode: 503 } });
-      if (stage === 'request') storageMocks.getFromS3Strict.mockRejectedValue(failure);
-      else
+      if (stage === 'request') {
+        storageMocks.getFromS3Strict.mockRejectedValue(failure);
+      } else {
         storageMocks.getFromS3Strict.mockResolvedValue({
           stream: Readable.from(
             (async function* () {
@@ -400,6 +403,7 @@ describe('weekly user exports', () => {
             })(),
           ),
         });
+      }
       await expect(userDataExportFamily.execute(context, payload)).rejects.toBe(failure);
       expect(archiveMocks.buildUserDataArchive).not.toHaveBeenCalled();
       expect(storageMocks.uploadToS3).not.toHaveBeenCalled();

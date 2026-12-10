@@ -15,7 +15,9 @@ if (repository !== 'boardsesh/boardsesh' || !/^[a-f0-9]{40}$/.test(commit ?? '')
 }
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 const { version } = JSON.parse(await readFile(path.join(packageRoot, 'package.json'), 'utf8'));
-if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) throw new Error('Invalid MCP package version.');
+if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
+  throw new Error('Invalid MCP package version.');
+}
 const artifacts = path.resolve(process.env.MCP_RELEASE_ARTIFACT_DIR ?? path.join(packageRoot, 'artifacts'));
 const tag = `mcp-v${version}`;
 const archiveName = `boardsesh-mcp-${version}.tgz`;
@@ -36,7 +38,9 @@ function getOptional(endpoint) {
   try {
     return JSON.parse(github(['api', endpoint]));
   } catch (error) {
-    if (/\(HTTP 404\)/.test(String(error.stderr ?? ''))) return undefined;
+    if (/\(HTTP 404\)/.test(String(error.stderr ?? ''))) {
+      return undefined;
+    }
     throw error;
   }
 }

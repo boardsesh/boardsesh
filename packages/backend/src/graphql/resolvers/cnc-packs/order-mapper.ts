@@ -60,13 +60,19 @@ function isoOrNull(value: Date | null): string | null {
 function toPreviewImages(order: CncOrder): { name: string; url: string }[] {
   const keys = order.previewKeys;
   const ownerId = order.userId;
-  if (!Array.isArray(keys) || keys.length === 0) return [];
-  if (!ownerId || !isDownloadGrantConfigured()) return [];
+  if (!Array.isArray(keys) || keys.length === 0) {
+    return [];
+  }
+  if (!ownerId || !isDownloadGrantConfigured()) {
+    return [];
+  }
 
   const now = new Date();
   return keys.flatMap((key) => {
     const name = key.split('/').pop();
-    if (!name) return [];
+    if (!name) {
+      return [];
+    }
     const { token } = createDownloadGrant({ orderId: order.id, userId: ownerId }, now, CNC_PREVIEW_IMAGE_GRANT_TTL_MS);
     return [
       {

@@ -17,7 +17,9 @@ type StatsRow = {
 };
 
 function rowsFromResult<T>(result: unknown): T[] {
-  if (Array.isArray(result)) return result as T[];
+  if (Array.isArray(result)) {
+    return result as T[];
+  }
   if (typeof result === 'object' && result !== null && 'rows' in result) {
     return (result as { rows: T[] }).rows;
   }
@@ -35,7 +37,9 @@ describe('MoonBoard FA cleanup migration 0173 - real DB replay', () => {
   });
 
   afterAll(async () => {
-    if (client) await client.end();
+    if (client) {
+      await client.end();
+    }
   });
 
   beforeEach(async () => {

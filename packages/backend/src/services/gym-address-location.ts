@@ -45,8 +45,9 @@ export async function resolveGymAddressLocation(gym: AddressGym): Promise<GymAdd
     !address ||
     address.length < 5 ||
     address.length > 500
-  )
+  ) {
     return null;
+  }
 
   const location = await lookupAddressCoordinates(address);
   return location ? { address: gym.address!, ...location } : null;
@@ -55,14 +56,18 @@ export async function resolveGymAddressLocation(gym: AddressGym): Promise<GymAdd
 /** Shared with explicit map searches so every provider request uses one budget. */
 export async function lookupAddressCoordinates(addressInput: string): Promise<z.infer<typeof coordinate> | null> {
   const address = addressInput.trim();
-  if (address.length < 5 || address.length > 500) return null;
+  if (address.length < 5 || address.length > 500) {
+    return null;
+  }
 
   // Redis is required so all backend instances share one request budget and
   // reusable, address-keyed results. Only explicit searches may supply a private
   // address; automatic gym lookups are restricted by resolveGymAddressLocation.
   try {
     const endpoint = new URL(process.env.GYM_GEOCODING_URL || DEFAULT_ENDPOINT);
-    if (!['http:', 'https:'].includes(endpoint.protocol)) return null;
+    if (!['http:', 'https:'].includes(endpoint.protocol)) {
+      return null;
+    }
     const cacheKey =
       CACHE_PREFIX +
       createHash('sha256')
@@ -72,14 +77,18 @@ export async function lookupAddressCoordinates(addressInput: string): Promise<z.
     const cached = await publisher.get(cacheKey);
     if (cached !== null) {
       const parsed = cachedCoordinates.safeParse(JSON.parse(cached) as unknown);
-      if (parsed.success) return parsed.data;
+      if (parsed.success) {
+        return parsed.data;
+      }
     }
     // One lookup for this address at a time; a slower failure must not overwrite
     // a newer successful result after the global start budget becomes available.
     const addressLeaseKey = cacheKey + ':in-flight';
     const addressLeaseOwner = randomUUID();
     const addressLease = await publisher.set(addressLeaseKey, addressLeaseOwner, 'PX', 15_000, 'NX');
-    if (addressLease !== 'OK') return null;
+    if (addressLease !== 'OK') {
+      return null;
+    }
     // Do not queue a reporting request behind another address lookup.
     const admitted = await publisher.set(REQUEST_BUDGET_KEY, '1', 'PX', 1_100, 'NX');
     if (admitted !== 'OK') {

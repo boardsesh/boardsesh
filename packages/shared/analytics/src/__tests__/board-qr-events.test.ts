@@ -65,6 +65,8 @@ describe('parseBoardQrLanding', () => {
   });
 
   it('is a subset of the gym vocabulary, so a board code always parses with the shared parser', () => {
-    for (const medium of BOARD_QR_MEDIUMS) expect(GYM_QR_MEDIUMS).toContain(medium);
+    for (const medium of BOARD_QR_MEDIUMS) {
+      expect(GYM_QR_MEDIUMS).toContain(medium);
+    }
   });
 });

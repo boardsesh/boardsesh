@@ -44,7 +44,9 @@ export async function handleCurrentStoreRegistration(
 ): Promise<void> {
   let secret: string;
   try {
-    if (process.env.DEBUG_SQL === 'true') throw new Error('Unsafe credential logging');
+    if (process.env.DEBUG_SQL === 'true') {
+      throw new Error('Unsafe credential logging');
+    }
     secret = currentStoreRpcSecret(process.env);
   } catch {
     sendJson(response, 503, { error: 'disabled' });
@@ -81,7 +83,9 @@ export async function handleCurrentStoreRegistration(
   try {
     parsed = schema.safeParse(await readPrivateAuthCommand(request));
   } catch {
-    if (!response.destroyed) sendJson(response, 400, { error: 'invalid_request' });
+    if (!response.destroyed) {
+      sendJson(response, 400, { error: 'invalid_request' });
+    }
     return;
   }
   if (!parsed.success || parsed.data.operation !== operation) {
@@ -95,15 +99,21 @@ export async function handleCurrentStoreRegistration(
   }
   const callerGone = new AbortController();
   response.once('close', () => {
-    if (!response.writableFinished) callerGone.abort();
+    if (!response.writableFinished) {
+      callerGone.abort();
+    }
   });
-  if (response.destroyed) callerGone.abort();
+  if (response.destroyed) {
+    callerGone.abort();
+  }
   try {
     // Only the authenticated web facade supplies this context. Registration
     // charges each admitted command; a negative token is not a password guess.
     const admission = await guards.limits[operation].admit({ clientAddress: command.clientAddress });
     const work = guards.work(operation, admission.source);
-    if (work.isFull()) throw new PasswordComparesSaturatedError();
+    if (work.isFull()) {
+      throw new PasswordComparesSaturatedError();
+    }
     const reply = await work.run(async () => {
       const credentialDatabase = database ?? (await getCredentialDatabase('private-registration-v1'));
       const policy = { emailVerificationEnabled: process.env.EMAIL_VERIFICATION_ENABLED === 'true' };
@@ -117,7 +127,9 @@ export async function handleCurrentStoreRegistration(
     }, callerGone.signal);
     sendJson(response, authCommandReplyStatus(reply), reply);
   } catch (error) {
-    if (error instanceof PasswordCompareAbortedError) return;
+    if (error instanceof PasswordCompareAbortedError) {
+      return;
+    }
     if (error instanceof WebPasswordCommandError) {
       sendJson(response, 400, { error: 'expired_request' });
       return;

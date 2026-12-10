@@ -42,20 +42,32 @@ const LEGACY_QUANTUM_BOARD_FLAG = 'quantum-board';
 const LEGACY_BOARD_LAUNCH_FLAGS: Partial<Record<BoardName, string>> = { quantum: LEGACY_QUANTUM_BOARD_FLAG };
 
 function legacyIsBoardTypeVisible(boardType: unknown, flags: BoardVisibilityFlags = {}): boolean {
-  if (typeof boardType !== 'string') return false;
+  if (typeof boardType !== 'string') {
+    return false;
+  }
   const normalized = boardType.trim().toLowerCase();
-  if (!normalized) return false;
+  if (!normalized) {
+    return false;
+  }
   const launchFlag = LEGACY_BOARD_LAUNCH_FLAGS[normalized as BoardName];
   return launchFlag === undefined || flags[launchFlag] === true;
 }
 
 function legacyIsBoardConfigVisible(config: BoardVisibilityConfig, flags?: BoardVisibilityFlags): boolean {
   const boardType = 'boardType' in config ? config.boardType : config.boardName;
-  if (!legacyIsBoardTypeVisible(boardType, flags)) return false;
-  if (boardType.trim().toLowerCase() !== 'quantum') return true;
+  if (!legacyIsBoardTypeVisible(boardType, flags)) {
+    return false;
+  }
+  if (boardType.trim().toLowerCase() !== 'quantum') {
+    return true;
+  }
   const { layoutId, sizeId, setIds } = config;
-  if (layoutId == null || sizeId == null || !isReleasedQuantumConfig(layoutId, sizeId)) return false;
-  if (setIds === undefined) return true;
+  if (layoutId == null || sizeId == null || !isReleasedQuantumConfig(layoutId, sizeId)) {
+    return false;
+  }
+  if (setIds === undefined) {
+    return true;
+  }
   return typeof setIds === 'string'
     ? setIds === String(QUANTUM_SET_ID)
     : setIds?.length === 1 && setIds[0] === QUANTUM_SET_ID;

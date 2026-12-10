@@ -106,7 +106,9 @@ export async function acquireCatalogImportLock(db: CatalogRunLockDb): Promise<Ca
     db,
     sql`SELECT pg_try_advisory_lock(${MOONBOARD_CATALOG_IMPORT_LOCK_KEY}) AS locked, pg_backend_pid() AS backend_pid`,
   );
-  if (row?.locked !== true) return { acquired: false };
+  if (row?.locked !== true) {
+    return { acquired: false };
+  }
   return { acquired: true, backendPid: row.backend_pid };
 }
 

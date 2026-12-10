@@ -36,10 +36,14 @@ const isWholeNumber = (value: unknown, minimum: number): value is number =>
 
 /** Cut to `max` UTF-16 units without splitting a character, matching the backend's length check. */
 function cutText(text: string, max: number): string {
-  if (text.length <= max) return text;
+  if (text.length <= max) {
+    return text;
+  }
   let cut = '';
   for (const character of text) {
-    if (cut.length + character.length > max) break;
+    if (cut.length + character.length > max) {
+      break;
+    }
     cut += character;
   }
   return cut.trimEnd();
@@ -47,7 +51,9 @@ function cutText(text: string, max: number): string {
 
 function chunks<Row>(rows: readonly Row[], size: number): Row[][] {
   const batches: Row[][] = [];
-  for (let start = 0; start < rows.length; start += size) batches.push(rows.slice(start, start + size));
+  for (let start = 0; start < rows.length; start += size) {
+    batches.push(rows.slice(start, start + size));
+  }
   return batches;
 }
 
@@ -202,8 +208,9 @@ async function resolveItems(
     const angle = SETUP_CONFIGURATION_ANGLES[item.setup]?.[item.configuration];
     const alias = catalogClimbUuid({ id: item.problemId });
     const canonical = byAlias.has(alias) ? terminalCanonicalUuid(alias, byAlias) : undefined;
-    if (layoutId !== undefined && angle !== undefined && canonical)
+    if (layoutId !== undefined && angle !== undefined && canonical) {
       candidates.push({ item, canonical, angle, layoutId });
+    }
   }
   const placements = new Map<string, number>();
   for (const uuids of chunks([...new Set(candidates.map(({ canonical }) => canonical))], READ_CHUNK)) {
@@ -290,7 +297,9 @@ export async function applyMoonBoardLists(
       .for('key share', { of: playlists });
     for (const { id, uuid } of owned) {
       const listId = receiptListIdByUuid.get(uuid);
-      if (listId) playlistByListId.set(listId, { id, climbs: new Set(), nextPosition: 0, isNew: false });
+      if (listId) {
+        playlistByListId.set(listId, { id, climbs: new Set(), nextPosition: 0, isNew: false });
+      }
     }
   }
   const byId = new Map([...playlistByListId.values()].map((state) => [state.id, state]));
@@ -305,7 +314,9 @@ export async function applyMoonBoardLists(
       .where(inArray(playlistClimbs.playlistId, ids));
     for (const climb of climbs) {
       const state = byId.get(climb.playlistId);
-      if (!state) continue;
+      if (!state) {
+        continue;
+      }
       state.climbs.add(canonicalOf(climb.climbUuid));
       state.nextPosition = Math.max(state.nextPosition, climb.position + 1);
     }
@@ -337,7 +348,9 @@ export async function applyMoonBoardLists(
       .values([...listIdByUuid].map(([uuid, listId]) => ({ userId, accountId, listId, playlistUuid: uuid })));
     for (const { id, uuid } of created) {
       const listId = listIdByUuid.get(uuid);
-      if (listId) playlistByListId.set(listId, { id, climbs: new Set(), nextPosition: 0, isNew: true });
+      if (listId) {
+        playlistByListId.set(listId, { id, climbs: new Set(), nextPosition: 0, isNew: true });
+      }
     }
     result.playlistsCreated += created.length;
   }
@@ -359,9 +372,13 @@ export async function applyMoonBoardLists(
   for (const list of snapshot.lists) {
     const playlist = list.isFavourites ? undefined : playlistByListId.get(list.listId);
     // The climber deleted the playlist an earlier run made: leave it deleted.
-    if (!list.isFavourites && !playlist) continue;
+    if (!list.isFavourites && !playlist) {
+      continue;
+    }
     for (const item of list.items) {
-      if (received.has(item.listItemId)) continue;
+      if (received.has(item.listItemId)) {
+        continue;
+      }
       const match = resolved.get(item.listItemId);
       if (!match) {
         result.unmatched++;
@@ -376,7 +393,9 @@ export async function applyMoonBoardLists(
         angle: match.angle,
       });
       if (!playlist) {
-        if (favourited.has(match.canonical)) continue;
+        if (favourited.has(match.canonical)) {
+          continue;
+        }
         favourited.add(match.canonical);
         newFavourites.push({
           userId,
@@ -392,7 +411,9 @@ export async function applyMoonBoardLists(
           angle: match.angle,
           position: playlist.nextPosition++,
         });
-        if (!playlist.isNew) grownPlaylists.add(playlist.id);
+        if (!playlist.isNew) {
+          grownPlaylists.add(playlist.id);
+        }
       }
     }
   }

@@ -200,12 +200,18 @@ type HoldIndexWatermark = { syncSeq: number; updatedAt: string | null };
 class HoldIndexChunkAbortedError extends Error {}
 
 function parseWatermark(raw: string | null): HoldIndexWatermark | null {
-  if (!raw) return null;
+  if (!raw) {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed === null) return null;
+    if (typeof parsed !== 'object' || parsed === null) {
+      return null;
+    }
     const { syncSeq, updatedAt } = parsed as { syncSeq?: unknown; updatedAt?: unknown };
-    if (typeof syncSeq !== 'number' || !Number.isFinite(syncSeq)) return null;
+    if (typeof syncSeq !== 'number' || !Number.isFinite(syncSeq)) {
+      return null;
+    }
     return { syncSeq, updatedAt: typeof updatedAt === 'string' ? updatedAt : null };
   } catch {
     // A row we cannot read is a row we rebuild from: the build is idempotent.
@@ -228,7 +234,9 @@ async function readRawWatermark(db: SqlExecutor, scopeKey: string): Promise<stri
  */
 export async function isHoldIndexBehind(db: SqlExecutor, scope: OfflineBoardScope): Promise<boolean> {
   const watermark = parseWatermark(await readRawWatermark(db, offlineBoardKey(scope)));
-  if (!watermark) return true;
+  if (!watermark) {
+    return true;
+  }
   const filter = climbsScopeFilter(scope);
   const row = await db.getFirstAsync<{ behind: number }>(
     `SELECT 1 AS behind FROM board_climbs WHERE ${filter.sql} AND sync_seq > ? LIMIT 1`,
@@ -256,18 +264,30 @@ function placeholders(count: number): string {
 }
 
 function bytesEqual(left: Uint8Array | null, right: Uint8Array | null): boolean {
-  if (left === right) return true;
-  if (!left || !right || left.byteLength !== right.byteLength) return false;
-  for (let index = 0; index < left.byteLength; index += 1) if (left[index] !== right[index]) return false;
+  if (left === right) {
+    return true;
+  }
+  if (!left || !right || left.byteLength !== right.byteLength) {
+    return false;
+  }
+  for (let index = 0; index < left.byteLength; index += 1) {
+    if (left[index] !== right[index]) {
+      return false;
+    }
+  }
   return true;
 }
 
 /** The climb's hold-set blob, or null when it must not be indexed (or lights nothing). */
 function deriveHoldSet(boardType: string, climb: ClimbChunkRow, parseHoldRows: HoldRowParser): Uint8Array | null {
   const indexable = climb.is_listed === 1 && climb.is_draft === 0 && (climb.is_hidden ?? 0) === 0;
-  if (!indexable) return null;
+  if (!indexable) {
+    return null;
+  }
   const holds = parseHoldRows(boardType, climb.frames ?? '');
-  if (holds.length === 0) return null;
+  if (holds.length === 0) {
+    return null;
+  }
   return encodeHoldSet(holds.map(({ holdId, holdState }) => ({ holdId, role: holdStateToRole(holdState) })));
 }
 
@@ -284,7 +304,9 @@ async function ensureClimbIds(txn: SqlExecutor, uuids: readonly string[]): Promi
       `SELECT id, uuid FROM holds_index_climbs WHERE uuid IN (${placeholders(batch.length)})`,
       batch,
     );
-    for (const row of rows) ids.set(row.uuid, row.id);
+    for (const row of rows) {
+      ids.set(row.uuid, row.id);
+    }
   }
   return ids;
 }
@@ -299,7 +321,9 @@ async function readHoldSets(executor: SqlExecutor, climbIds: readonly number[]):
     );
     for (const row of rows) {
       const bytes = decodeSqliteBlobHex(row.holds);
-      if (bytes) sets.set(row.climb_id, bytes);
+      if (bytes) {
+        sets.set(row.climb_id, bytes);
+      }
     }
   }
   return sets;
@@ -352,13 +376,19 @@ export async function removeClimbFromHoldIndex(
   const idRow = await txn.getFirstAsync<{ id: number }>('SELECT id FROM holds_index_climbs WHERE uuid = ?', [
     climb.uuid,
   ]);
-  if (!idRow) return false;
+  if (!idRow) {
+    return false;
+  }
   const holdSet = (await readHoldSets(txn, [idRow.id])).get(idRow.id);
-  if (!holdSet) return false;
+  if (!holdSet) {
+    return false;
+  }
   const remove = new Set([idRow.id]);
   for (const holdId of decodeHoldSetIds(holdSet)) {
     const edited = editPostings(await readPosting(txn, climb.boardType, climb.layoutId, holdId), new Set(), remove);
-    if (edited) await writePosting(txn, climb.boardType, climb.layoutId, holdId, edited);
+    if (edited) {
+      await writePosting(txn, climb.boardType, climb.layoutId, holdId, edited);
+    }
   }
   await txn.runAsync('DELETE FROM board_climb_hold_sets WHERE climb_id = ?', [idRow.id]);
   return true;
@@ -444,7 +474,9 @@ async function buildHoldIndex(
 
   // Read BEFORE anything else: a teardown that lands after this point changes it.
   const generation = await readHoldIndexGeneration(db, boardType, layoutId);
-  if (!(await isScopeDownloadComplete(db, scopeKey))) return { ...result, status: 'not-downloaded' };
+  if (!(await isScopeDownloadComplete(db, scopeKey))) {
+    return { ...result, status: 'not-downloaded' };
+  }
 
   const filter = climbsScopeFilter(scope);
   let rawWatermark = await readRawWatermark(db, scopeKey);
@@ -462,7 +494,9 @@ async function buildHoldIndex(
    * after the commit, so a write the lock ladder retried is counted once.
    */
   const guardedWrite = async (task: (txn: SqlExecutor, tally: WriteTally) => Promise<void>): Promise<boolean> => {
-    if (!shouldContinue()) return false;
+    if (!shouldContinue()) {
+      return false;
+    }
     const expectedRaw = rawWatermark;
     let tally: WriteTally = { holdSetsWritten: 0, holdSetsDeleted: 0, postingsWritten: 0 };
     try {
@@ -473,9 +507,12 @@ async function buildHoldIndex(
           if (!shouldContinue() || !(await isScopeDownloadComplete(txn, scopeKey))) {
             throw new HoldIndexChunkAbortedError();
           }
-          if ((await readRawWatermark(txn, scopeKey)) !== expectedRaw) throw new HoldIndexChunkAbortedError();
-          if ((await readHoldIndexGeneration(txn, boardType, layoutId)) !== generation)
+          if ((await readRawWatermark(txn, scopeKey)) !== expectedRaw) {
             throw new HoldIndexChunkAbortedError();
+          }
+          if ((await readHoldIndexGeneration(txn, boardType, layoutId)) !== generation) {
+            throw new HoldIndexChunkAbortedError();
+          }
           await task(txn, tally);
         },
         { site: 'hold-index' },
@@ -485,7 +522,9 @@ async function buildHoldIndex(
       result.postingsWritten += tally.postingsWritten;
       return true;
     } catch (error) {
-      if (error instanceof HoldIndexChunkAbortedError) return false;
+      if (error instanceof HoldIndexChunkAbortedError) {
+        return false;
+      }
       throw error;
     }
   };
@@ -508,7 +547,9 @@ async function buildHoldIndex(
     let lastClimbId = -1;
     for (;;) {
       await yieldToHost();
-      if (!shouldContinue()) return false;
+      if (!shouldContinue()) {
+        return false;
+      }
       const rows = await db.getAllAsync<{ climb_id: number; holds: unknown }>(
         `SELECT hs.climb_id, hex(hs.holds) AS holds
          FROM board_climb_hold_sets hs
@@ -519,10 +560,14 @@ async function buildHoldIndex(
          LIMIT 5000`,
         [lastClimbId, boardType, layoutId],
       );
-      if (rows.length === 0) break;
+      if (rows.length === 0) {
+        break;
+      }
       for (const row of rows) {
         const bytes = decodeSqliteBlobHex(row.holds);
-        if (!bytes) continue;
+        if (!bytes) {
+          continue;
+        }
         // Rows arrive in climb-id order, so each posting list is built sorted.
         for (const holdId of decodeHoldSetIds(bytes)) {
           let posting = postings.get(holdId);
@@ -544,12 +589,16 @@ async function buildHoldIndex(
         for (const holdId of batch) {
           const posting = postings.get(holdId);
           const next = encodePostings(posting ? posting.ids.subarray(0, posting.length) : []);
-          if (bytesEqual(await readPosting(txn, boardType, layoutId, holdId), next)) continue;
+          if (bytesEqual(await readPosting(txn, boardType, layoutId, holdId), next)) {
+            continue;
+          }
           await writePosting(txn, boardType, layoutId, holdId, next);
           tally.postingsWritten += 1;
         }
       });
-      if (!wrote) return false;
+      if (!wrote) {
+        return false;
+      }
     }
     return guardedWrite(async (txn, tally) => {
       const existing = await txn.getAllAsync<{ hold_id: number }>(
@@ -557,7 +606,9 @@ async function buildHoldIndex(
         [boardType, layoutId],
       );
       for (const { hold_id: holdId } of existing) {
-        if (postings.has(holdId)) continue;
+        if (postings.has(holdId)) {
+          continue;
+        }
         await writePosting(txn, boardType, layoutId, holdId, new Uint8Array(0));
         tally.postingsWritten += 1;
       }
@@ -587,7 +638,9 @@ async function buildHoldIndex(
         `SELECT uuid, sync_seq FROM board_climbs WHERE uuid IN (${placeholders(batch.length)})`,
         batch,
       );
-      for (const row of rows) current.set(row.uuid, row.sync_seq);
+      for (const row of rows) {
+        current.set(row.uuid, row.sync_seq);
+      }
     }
     const climbs = chunk.filter((climb) => current.get(climb.uuid) === climb.sync_seq);
     const edits = new Map<number, PostingEdit>();
@@ -608,18 +661,33 @@ async function buildHoldIndex(
     const deletes: number[] = [];
     for (const climb of climbs) {
       const climbId = ids.get(climb.uuid);
-      if (climbId === undefined) continue;
+      if (climbId === undefined) {
+        continue;
+      }
       const previous = existing.get(climbId) ?? null;
       const next = derived.get(climb.uuid) ?? null;
-      if (bytesEqual(previous, next)) continue;
+      if (bytesEqual(previous, next)) {
+        continue;
+      }
       const previousHolds = previous ? decodeHoldSetIds(previous) : new Uint32Array(0);
       const nextHolds = next ? decodeHoldSetIds(next) : new Uint32Array(0);
       const nextSet = new Set(nextHolds);
       const previousSet = new Set(previousHolds);
-      for (const holdId of previousHolds) if (!nextSet.has(holdId)) editFor(holdId).remove.add(climbId);
-      for (const holdId of nextHolds) if (!previousSet.has(holdId)) editFor(holdId).add.add(climbId);
-      if (next) upserts.push(climbId, next);
-      else deletes.push(climbId);
+      for (const holdId of previousHolds) {
+        if (!nextSet.has(holdId)) {
+          editFor(holdId).remove.add(climbId);
+        }
+      }
+      for (const holdId of nextHolds) {
+        if (!previousSet.has(holdId)) {
+          editFor(holdId).add.add(climbId);
+        }
+      }
+      if (next) {
+        upserts.push(climbId, next);
+      } else {
+        deletes.push(climbId);
+      }
     }
     for (let start = 0; start < upserts.length; start += IN_LIST_BATCH) {
       const batch = upserts.slice(start, start + IN_LIST_BATCH);
@@ -648,7 +716,9 @@ async function buildHoldIndex(
   if (!watermark) {
     // FIRST BUILD. Record the scope's newest change first: anything that lands
     // while this runs is above it and belongs to the incremental phase.
-    if (!shouldContinue()) return aborted();
+    if (!shouldContinue()) {
+      return aborted();
+    }
     const target = await db.getFirstAsync<{ max_seq: number | null }>(
       `SELECT MAX(sync_seq) AS max_seq FROM board_climbs WHERE ${filter.sql}`,
       filter.params,
@@ -661,34 +731,46 @@ async function buildHoldIndex(
     const uuidWalkFilter = climbsScopeFilter(scope, '+');
     let lastUuid = '';
     for (;;) {
-      if (!shouldContinue()) return aborted();
+      if (!shouldContinue()) {
+        return aborted();
+      }
       const climbs = await db.getAllAsync<ClimbChunkRow>(
         `SELECT ${CLIMB_CHUNK_COLUMNS} FROM board_climbs
          WHERE uuid > ? AND ${uuidWalkFilter.sql} AND +sync_seq IS NOT NULL
          ORDER BY uuid LIMIT ?`,
         [lastUuid, ...uuidWalkFilter.params, initialChunkClimbs],
       );
-      if (climbs.length === 0) break;
+      if (climbs.length === 0) {
+        break;
+      }
       const derived = deriveChunk(climbs);
       // Postings are not edited here: the rebuild below derives them from every
       // hold set of the layout at once, which is what makes a restart lossless.
       const wrote = await guardedWrite(async (txn, tally) => {
         await writeHoldSets(txn, tally, climbs, derived);
       });
-      if (!wrote) return aborted();
+      if (!wrote) {
+        return aborted();
+      }
       result.chunks += 1;
       result.climbsProcessed += climbs.length;
       lastUuid = climbs[climbs.length - 1].uuid;
-      if (climbs.length < initialChunkClimbs) break;
+      if (climbs.length < initialChunkClimbs) {
+        break;
+      }
       await yieldToHost();
     }
-    if (!(await rebuildLayoutPostings())) return aborted();
+    if (!(await rebuildLayoutPostings())) {
+      return aborted();
+    }
     const next: HoldIndexWatermark = { syncSeq: targetSyncSeq, updatedAt: null };
     let stamped = '';
     const wrote = await guardedWrite(async (txn) => {
       stamped = await stampWatermark(txn, next);
     });
-    if (!wrote) return aborted();
+    if (!wrote) {
+      return aborted();
+    }
     rawWatermark = stamped;
     watermark = next;
   }
@@ -697,14 +779,18 @@ async function buildHoldIndex(
   // chunk editing only the postings its climbs enter or leave.
   let syncSeq = watermark.syncSeq;
   for (;;) {
-    if (!shouldContinue()) return aborted();
+    if (!shouldContinue()) {
+      return aborted();
+    }
     const climbs = await db.getAllAsync<ClimbChunkRow>(
       `SELECT ${CLIMB_CHUNK_COLUMNS} FROM board_climbs
        WHERE ${filter.sql} AND sync_seq > ?
        ORDER BY sync_seq LIMIT ?`,
       [...filter.params, syncSeq, chunkClimbs],
     );
-    if (climbs.length === 0) break;
+    if (climbs.length === 0) {
+      break;
+    }
     const derived = deriveChunk(climbs);
     const lastClimb = climbs[climbs.length - 1];
     const next: HoldIndexWatermark = { syncSeq: lastClimb.sync_seq, updatedAt: lastClimb.updated_at };
@@ -713,18 +799,24 @@ async function buildHoldIndex(
       const edits = await writeHoldSets(txn, tally, climbs, derived);
       for (const [holdId, { add, remove }] of edits) {
         const edited = editPostings(await readPosting(txn, boardType, layoutId, holdId), add, remove);
-        if (!edited) continue;
+        if (!edited) {
+          continue;
+        }
         await writePosting(txn, boardType, layoutId, holdId, edited);
         tally.postingsWritten += 1;
       }
       stamped = await stampWatermark(txn, next);
     });
-    if (!wrote) return aborted();
+    if (!wrote) {
+      return aborted();
+    }
     rawWatermark = stamped;
     syncSeq = next.syncSeq;
     result.chunks += 1;
     result.climbsProcessed += climbs.length;
-    if (climbs.length < chunkClimbs) break;
+    if (climbs.length < chunkClimbs) {
+      break;
+    }
     await yieldToHost();
   }
 
@@ -753,7 +845,9 @@ async function buildHoldIndex(
           tally.holdSetsDeleted += removed.changes;
         }
       });
-      if (!deleted || !(await rebuildLayoutPostings())) return aborted();
+      if (!deleted || !(await rebuildLayoutPostings())) {
+        return aborted();
+      }
     }
   }
   return result;
@@ -785,7 +879,9 @@ export async function ensureHoldIndex(
   let result: EnsureHoldIndexResult | null = null;
   for (;;) {
     const running = inFlightBuilds.get(layoutKey);
-    if (!running) break;
+    if (!running) {
+      break;
+    }
     // A build that threw is its owner's error to report; this caller retries.
     const joined = await running.promise.catch(() => null);
     if (running.scopeKey === scopeKey && joined && joined.status !== 'aborted' && !options.sweepOrphans) {
@@ -802,7 +898,9 @@ export async function ensureHoldIndex(
     try {
       result = await promise;
     } finally {
-      if (inFlightBuilds.get(layoutKey) === entry) inFlightBuilds.delete(layoutKey);
+      if (inFlightBuilds.get(layoutKey) === entry) {
+        inFlightBuilds.delete(layoutKey);
+      }
     }
   }
 

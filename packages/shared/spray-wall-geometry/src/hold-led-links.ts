@@ -24,7 +24,9 @@ const isRecord = (candidate: unknown): candidate is Record<string, unknown> =>
  * dropped, so an edited layout never fails to load over an old link.
  */
 export function readHoldLedLinks(candidate: unknown, ledPositions: readonly LedPosition[]): SprayHoldLedLink[] | null {
-  if (!Array.isArray(candidate) || candidate.length > MAX_HOLD_LED_LINKS) return null;
+  if (!Array.isArray(candidate) || candidate.length > MAX_HOLD_LED_LINKS) {
+    return null;
+  }
   const known = new Set(ledPositions.map((led) => led.id));
   const byHold = new Map<number, string[]>();
   for (const link of candidate) {

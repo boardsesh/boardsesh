@@ -102,7 +102,9 @@ function authorLabel(row: OverrideRow): string | undefined {
   const candidate = [row.authorDisplayName, row.authorName, row.authorEmail]
     .map((value) => value?.trim() ?? '')
     .find((value) => value !== '');
-  if (candidate === undefined) return undefined;
+  if (candidate === undefined) {
+    return undefined;
+  }
   const local = candidate.split('@')[0].trim();
   return local === '' ? undefined : local;
 }
@@ -128,12 +130,17 @@ function buildOverrideFile(rows: OverrideRow[]): OverrideFile {
 
   for (const row of byPlacement) {
     const placementKey = String(row.placementId);
-    if (row.kind === 'led_inner') ledInner[placementKey] = row.outline;
-    else outlines[placementKey] = row.outline;
+    if (row.kind === 'led_inner') {
+      ledInner[placementKey] = row.outline;
+    } else {
+      outlines[placementKey] = row.outline;
+    }
 
     kindsByPlacement.set(row.placementId, [...(kindsByPlacement.get(row.placementId) ?? []), row.kind].sort());
     const newest = newestByPlacement.get(row.placementId);
-    if (newest === undefined || row.updatedAt > newest.updatedAt) newestByPlacement.set(row.placementId, row);
+    if (newest === undefined || row.updatedAt > newest.updatedAt) {
+      newestByPlacement.set(row.placementId, row);
+    }
   }
 
   const meta: Record<string, OverrideMeta> = {};
@@ -163,12 +170,18 @@ function renderOverrideFile(file: OverrideFile): string {
 
 /** Every `<board>/<layout>-<size>.json` currently committed, as shard keys. */
 function existingOverrideKeys(overridesDir: string): string[] {
-  if (!fs.existsSync(overridesDir)) return [];
+  if (!fs.existsSync(overridesDir)) {
+    return [];
+  }
   const keys: string[] = [];
   for (const boardEntry of fs.readdirSync(overridesDir, { withFileTypes: true })) {
-    if (!boardEntry.isDirectory()) continue;
+    if (!boardEntry.isDirectory()) {
+      continue;
+    }
     for (const fileEntry of fs.readdirSync(path.join(overridesDir, boardEntry.name), { withFileTypes: true })) {
-      if (!fileEntry.isFile() || !fileEntry.name.endsWith('.json')) continue;
+      if (!fileEntry.isFile() || !fileEntry.name.endsWith('.json')) {
+        continue;
+      }
       keys.push(`${boardEntry.name}/${fileEntry.name.slice(0, -'.json'.length)}`);
     }
   }
@@ -233,8 +246,11 @@ async function main(): Promise<number> {
   for (const row of rows) {
     const key = shardKeyFor(row);
     const bucket = byKey.get(key);
-    if (bucket) bucket.push(row);
-    else byKey.set(key, [row]);
+    if (bucket) {
+      bucket.push(row);
+    } else {
+      byKey.set(key, [row]);
+    }
   }
 
   // Written unconditionally rather than compared first. `vp fmt` runs over these
@@ -263,9 +279,13 @@ async function main(): Promise<number> {
   // `existingOverrideKeys` pass. Git does not track it either way.
   if (fs.existsSync(OVERRIDES_DIR)) {
     for (const boardEntry of fs.readdirSync(OVERRIDES_DIR, { withFileTypes: true })) {
-      if (!boardEntry.isDirectory()) continue;
+      if (!boardEntry.isDirectory()) {
+        continue;
+      }
       const boardDir = path.join(OVERRIDES_DIR, boardEntry.name);
-      if (fs.readdirSync(boardDir).length === 0) fs.rmSync(boardDir, { recursive: true });
+      if (fs.readdirSync(boardDir).length === 0) {
+        fs.rmSync(boardDir, { recursive: true });
+      }
     }
   }
 

@@ -77,7 +77,7 @@ interface NativeReply {
 function observeDatabaseFailures(database: DbInstance): DbInstance {
   return new Proxy(database, {
     get(target, property, receiver): unknown {
-      if (property === 'transaction')
+      if (property === 'transaction') {
         return async <Result>(
           callback: (transaction: CurrentStoreTransaction) => Promise<Result>,
           configuration?: Parameters<DbInstance['transaction']>[1],
@@ -89,6 +89,7 @@ function observeDatabaseFailures(database: DbInstance): DbInstance {
             throw error;
           }
         };
+      }
       const member: unknown = Reflect.get(target, property, receiver);
       return typeof member === 'function' ? member.bind(target) : member;
     },
@@ -201,7 +202,9 @@ async function bounded<T>(promise: Promise<T>, active?: Promise<unknown>, millis
         : []),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) {
+      clearTimeout(timer);
+    }
   }
 }
 async function observedNativeLock(active: Promise<unknown>) {
@@ -212,7 +215,9 @@ async function observedNativeLock(active: Promise<unknown>) {
       const records = await administrator(
         sql`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE usename = ${nativeRole} AND wait_event_type = 'Lock') AS waiting`,
       );
-      if (records[0]?.waiting === true) return;
+      if (records[0]?.waiting === true) {
+        return;
+      }
       await new Promise<void>((resolve) => setTimeout(resolve, 10));
     }
     throw new Error('Owned OAuth writer lock was not observed');
@@ -228,15 +233,17 @@ async function observedNativeLock(active: Promise<unknown>) {
 describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () => {
   beforeAll(async () => {
     const initialUrl = new URL(process.env.DATABASE_URL!);
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(initialUrl.hostname))
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(initialUrl.hostname)) {
       throw new Error('OAuth fixture requires owned loopback');
+    }
     await setupWorkerDatabase();
     const databaseUrl = new URL(process.env.DATABASE_URL!);
     if (
       !['127.0.0.1', 'localhost', '[::1]'].includes(databaseUrl.hostname) ||
       !databaseUrl.pathname.startsWith('/boardsesh_backend_test_w')
-    )
+    ) {
       throw new Error('Native registration fixture requires its owned local worker database');
+    }
     await db.transaction(async (transaction) => {
       await transaction.execute(sql`SET LOCAL statement_timeout = '5000ms'`);
       for (const role of [nativeRole, webRole]) {
@@ -278,7 +285,9 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
       url.password = rolePassword;
       const pool = postgres(url.toString(), {
         debug: (_connection, query) => {
-          if (role === nativeRole && query.startsWith('insert into "users"')) userInsertAttempts += 1;
+          if (role === nativeRole && query.startsWith('insert into "users"')) {
+            userInsertAttempts += 1;
+          }
         },
         max: 3,
         connect_timeout: 3,
@@ -286,9 +295,13 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
         connection: { statement_timeout: 5000, lock_timeout: 4000 },
       });
       ownedPools.push(pool);
-      if (role === nativeRole && nativeWriter) secondNativeWriter = observeDatabaseFailures(drizzle(pool));
-      else if (role === nativeRole) nativeWriter = observeDatabaseFailures(drizzle(pool));
-      else webWriter = drizzle(pool);
+      if (role === nativeRole && nativeWriter) {
+        secondNativeWriter = observeDatabaseFailures(drizzle(pool));
+      } else if (role === nativeRole) {
+        nativeWriter = observeDatabaseFailures(drizzle(pool));
+      } else {
+        webWriter = drizzle(pool);
+      }
     }
     for (let instance = 0; instance < 2; instance += 1) {
       const server = createServer((request, response) => {
@@ -310,7 +323,9 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
           () => {
             activeHandlers.delete(handling);
             try {
-              if (!response.headersSent) response.writeHead(500);
+              if (!response.headersSent) {
+                response.writeHead(500);
+              }
               response.end();
             } catch {
               response.destroy();
@@ -330,14 +345,18 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
         server.listen(0, '127.0.0.1', resolve);
       });
       const address = server.address();
-      if (!address || typeof address === 'string') throw new Error('Owned native HTTP failed to bind');
+      if (!address || typeof address === 'string') {
+        throw new Error('Owned native HTTP failed to bind');
+      }
       origins.push(`http://127.0.0.1:${address.port}`);
     }
     providers = await createNativeOAuthProviderFixture({ googleAudience, appleAudience });
     restoreProviderFetch = providers.installFetch(origins);
   });
   beforeEach(async () => {
-    if (failedHandlerCleanup || activeHandlers.size !== 0) throw new Error('Owned OAuth fixture is not quiescent');
+    if (failedHandlerCleanup || activeHandlers.size !== 0) {
+      throw new Error('Owned OAuth fixture is not quiescent');
+    }
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
     __resetNativeAuthStateForTests();
@@ -381,7 +400,9 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
     acceptingRequests = false;
     try {
       await bounded(Promise.allSettled(activeHandlers), undefined, 12_000);
-      if (activeHandlers.size !== 0) throw new Error('Owned OAuth handlers remain active');
+      if (activeHandlers.size !== 0) {
+        throw new Error('Owned OAuth handlers remain active');
+      }
     } catch {
       failedHandlerCleanup = true;
       throw new Error('Owned OAuth per-test cleanup failed; environment and provider guard retained');
@@ -396,13 +417,18 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
       try {
         await new Promise<void>((resolve, reject) => {
           const timer = setTimeout(() => {
-            for (const socket of sockets) socket.destroy();
+            for (const socket of sockets) {
+              socket.destroy();
+            }
             reject(new Error('Owned OAuth HTTP close deadline'));
           }, 3000);
           server.close((error) => {
             clearTimeout(timer);
-            if (error) reject(error);
-            else resolve();
+            if (error) {
+              reject(error);
+            } else {
+              resolve();
+            }
           });
           server.closeIdleConnections();
         });
@@ -426,13 +452,17 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
       restoreProviderFetch?.();
       vi.restoreAllMocks();
       vi.unstubAllEnvs();
-    } else failures.push(new Error('Owned OAuth provider guard/environment retained until worker exit'));
+    } else {
+      failures.push(new Error('Owned OAuth provider guard/environment retained until worker exit'));
+    }
     for (const role of ownedRoles) {
       try {
         const records = await administrator(
           sql`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ${role}) AS present`,
         );
-        if (records[0]?.present === false) continue;
+        if (records[0]?.present === false) {
+          continue;
+        }
       } catch {
         failures.push(new Error('Owned OAuth role lookup failed'));
       }
@@ -456,7 +486,9 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
         failures.push(new Error('Owned OAuth role cleanup failed'));
       }
     }
-    if (failures.length) throw new AggregateError(failures, 'Owned OAuth fixture cleanup failed');
+    if (failures.length) {
+      throw new AggregateError(failures, 'Owned OAuth fixture cleanup failed');
+    }
   });
 
   it('supports the registration role user KEY SHARE without identity mutation or deletion', async () => {
@@ -681,18 +713,21 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
     async (kind) => {
       const owner = await created();
       const key = normalizeAccountEmail(owner.input.email);
-      if (kind === 'owned-other')
+      if (kind === 'owned-other') {
         await db
           .update(authEmailReservations)
           .set({ ownerUserId: randomUUID() })
           .where(eq(authEmailReservations.normalizedEmail, key));
-      if (kind === 'missing-member')
+      }
+      if (kind === 'missing-member') {
         await db.delete(authEmailReservationMembers).where(eq(authEmailReservationMembers.normalizedEmail, key));
-      if (kind === 'invalid-key')
+      }
+      if (kind === 'invalid-key') {
         await db
           .update(authEmailReservations)
           .set({ state: 'blocked_invalid', ownerUserId: null })
           .where(eq(authEmailReservations.normalizedEmail, key));
+      }
       if (kind === 'missing-key') {
         await db.delete(authEmailReservationMembers).where(eq(authEmailReservationMembers.normalizedEmail, key));
         await db.delete(authEmailReservations).where(eq(authEmailReservations.normalizedEmail, key));
@@ -775,12 +810,14 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
       const release = barrier();
       const modifying = db.transaction(async (transaction) => {
         await transaction.execute(sql`SET LOCAL statement_timeout = '5000ms'`);
-        if (mutation === 'owner-change')
+        if (mutation === 'owner-change') {
           await transaction
             .update(accounts)
             .set({ userId: other.reply.userId })
             .where(eq(accounts.providerAccountId, owner.input.sub));
-        else await transaction.delete(users).where(eq(users.id, owner.reply.userId));
+        } else {
+          await transaction.delete(users).where(eq(users.id, owner.reply.userId));
+        }
         held.resolve();
         await release.promise;
       });
@@ -853,24 +890,33 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
       const warning = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
       const error = vi.spyOn(logger, 'error').mockImplementation(() => logger);
       try {
-        if (kind === 'signing') vi.stubEnv('NEXTAUTH_SECRET', '');
-        else await administrator(sql`ALTER TABLE ${table} ADD CONSTRAINT ${sql.identifier(constraint)} CHECK (false)`);
+        if (kind === 'signing') {
+          vi.stubEnv('NEXTAUTH_SECRET', '');
+        } else {
+          await administrator(sql`ALTER TABLE ${table} ADD CONSTRAINT ${sql.identifier(constraint)} CHECK (false)`);
+        }
         const response = await post(await signed('google'));
         expect(response.status).toBe(503);
-        if (kind === 'signing')
+        if (kind === 'signing') {
           expect(await response.json()).toEqual({ error: 'Authentication is temporarily unavailable' });
-        if (kind !== 'signing') expect(databaseFailure).toEqual({ code: '23514', constraint });
+        }
+        if (kind !== 'signing') {
+          expect(databaseFailure).toEqual({ code: '23514', constraint });
+        }
         expect(await counts()).toEqual(empty);
         expect(JSON.stringify([...warning.mock.calls, ...error.mock.calls])).not.toContain('insert into');
         expect(JSON.stringify([...warning.mock.calls, ...error.mock.calls])).not.toContain('Failed query');
-        if (kind === 'signing') expect(error).not.toHaveBeenCalled();
-        else
+        if (kind === 'signing') {
+          expect(error).not.toHaveBeenCalled();
+        } else {
           expect(warning).toHaveBeenCalledWith('[NativeAuth] Reserved OAuth unavailable', {
             category: 'authority-or-database',
           });
+        }
       } finally {
-        if (kind !== 'signing')
+        if (kind !== 'signing') {
           await administrator(sql`ALTER TABLE ${table} DROP CONSTRAINT IF EXISTS ${sql.identifier(constraint)}`);
+        }
       }
     },
   );
@@ -977,8 +1023,9 @@ describe('reserved native OAuth identity with actual JOSE and PostgreSQL', () =>
   });
   it('treats missing configured Google audiences as unavailable before any key lookup', async () => {
     const input = await signed('google');
-    for (const name of ['GOOGLE_IOS_CLIENT_ID', 'GOOGLE_ANDROID_CLIENT_ID', 'GOOGLE_WEB_CLIENT_ID'])
+    for (const name of ['GOOGLE_IOS_CLIENT_ID', 'GOOGLE_ANDROID_CLIENT_ID', 'GOOGLE_WEB_CLIENT_ID']) {
       vi.stubEnv(name, '');
+    }
     const lookups = providers.counters.google;
     const response = await post(input);
     expect(response.status).toBe(503);

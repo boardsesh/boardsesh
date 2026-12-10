@@ -28,7 +28,9 @@ export function isotonicNonDecreasing(values: number[], weights: number[]): numb
     while (blocks.length >= 2) {
       const last = blocks[blocks.length - 1];
       const prev = blocks[blocks.length - 2];
-      if (prev.sum / prev.weight <= last.sum / last.weight) break;
+      if (prev.sum / prev.weight <= last.sum / last.weight) {
+        break;
+      }
       prev.sum += last.sum;
       prev.weight += last.weight;
       prev.size += last.size;
@@ -38,7 +40,9 @@ export function isotonicNonDecreasing(values: number[], weights: number[]): numb
   const fitted: number[] = [];
   for (const block of blocks) {
     const mean = block.sum / block.weight;
-    for (let i = 0; i < block.size; i++) fitted.push(mean);
+    for (let i = 0; i < block.size; i++) {
+      fitted.push(mean);
+    }
   }
   return fitted;
 }
@@ -63,9 +67,13 @@ export interface AngleGradeRow {
 
 /** Shift one posterior onto a shared isotonic curve while preserving its tier and interval width. */
 export function alignPosteriorToCurve(posterior: PosteriorGrade, curve: PosteriorGrade | undefined): PosteriorGrade {
-  if (curve === undefined || posterior.localGrade === null || curve.localGrade === null) return posterior;
+  if (curve === undefined || posterior.localGrade === null || curve.localGrade === null) {
+    return posterior;
+  }
   const delta = curve.localGrade - posterior.localGrade;
-  if (Math.abs(delta) < 1e-9) return posterior;
+  if (Math.abs(delta) < 1e-9) {
+    return posterior;
+  }
   return {
     ...posterior,
     localGrade: curve.localGrade,
@@ -149,7 +157,9 @@ export function applyIsotonicAngleConstraint(rows: AngleGradeRow[]): {
   let previous: number | null = null;
   for (const row of participating) {
     const grade = (adjustedByAngle.get(row.angle) ?? row.posterior).localGrade as number;
-    if (previous !== null && grade < previous - 1e-9) residualInversions += 1;
+    if (previous !== null && grade < previous - 1e-9) {
+      residualInversions += 1;
+    }
     previous = grade;
   }
 

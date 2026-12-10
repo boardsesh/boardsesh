@@ -9,11 +9,15 @@ import {
 export function providerSecurityConfiguration(input: ProviderSecurityEnvironment = process.env) {
   const environment = Object.freeze({ ...input });
   const mode = providerSecurityMode(environment);
-  if (mode === 'legacy') return { mode } as const;
+  if (mode === 'legacy') {
+    return { mode } as const;
+  }
   const authority = currentStoreAuthorityConfiguration(environment);
   const rpcSecret = currentStoreRpcSecret(environment);
   const legacySecret = environment.NEXTAUTH_SECRET;
-  if (!legacySecret) throw new Error('Provider credential reader key unavailable');
+  if (!legacySecret) {
+    throw new Error('Provider credential reader key unavailable');
+  }
   return {
     mode,
     rpcSecret,

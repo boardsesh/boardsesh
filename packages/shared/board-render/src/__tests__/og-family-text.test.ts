@@ -30,7 +30,9 @@ function inkBounds({ data, info }: { data: Buffer; info: { width: number; height
   let bottom = -1;
   for (let row = 0; row < info.height; row++) {
     for (let column = 0; column < info.width; column++) {
-      if (data[(row * info.width + column) * info.channels + info.channels - 1] <= 8) continue;
+      if (data[(row * info.width + column) * info.channels + info.channels - 1] <= 8) {
+        continue;
+      }
       left = Math.min(left, column);
       top = Math.min(top, row);
       bottom = row;
@@ -380,7 +382,9 @@ describe('family grade colour lift', () => {
     const max = Math.max(red, green, blue);
     const min = Math.min(red, green, blue);
     const delta = max - min;
-    if (delta === 0) return 0;
+    if (delta === 0) {
+      return 0;
+    }
     const degrees =
       max === red ? ((green - blue) / delta) % 6 : max === green ? (blue - red) / delta + 2 : (red - green) / delta + 4;
     return (degrees * 60 + 360) % 360;

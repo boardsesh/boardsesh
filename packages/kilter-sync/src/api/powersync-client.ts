@@ -95,18 +95,24 @@ async function* readNdjsonLines(response: Response): AsyncIterable<string> {
   try {
     for (;;) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done) {
+        break;
+      }
       buffer += decoder.decode(value, { stream: true });
       let nl;
       while ((nl = buffer.indexOf('\n')) !== -1) {
         const line = buffer.slice(0, nl).trim();
         buffer = buffer.slice(nl + 1);
-        if (line) yield line;
+        if (line) {
+          yield line;
+        }
       }
     }
     buffer += decoder.decode();
     const tail = buffer.trim();
-    if (tail) yield tail;
+    if (tail) {
+      yield tail;
+    }
   } finally {
     reader.releaseLock();
   }
@@ -308,7 +314,9 @@ export async function streamKilterPowerSync(args: {
 
       if ('data' in parsed && parsed.data && Array.isArray(parsed.data.data)) {
         for (const op of parsed.data.data) {
-          if (op.op !== 'PUT' && op.op !== 'REMOVE') continue;
+          if (op.op !== 'PUT' && op.op !== 'REMOVE') {
+            continue;
+          }
           // Intentional: any throw from `onOp` propagates up and exits
           // the read loop for this cycle (the `finally` below then aborts
           // the underlying fetch so we don't leak the HTTP stream). The

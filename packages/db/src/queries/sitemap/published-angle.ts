@@ -63,8 +63,11 @@ export function publishableAngleWhere(statsAngle: SQLWrapper, boardType: SQLWrap
     const angles = publishableAngles(boardName);
     const key = angles.join(',');
     const existing = byAngleList.get(key);
-    if (existing) existing.boards.push(boardName);
-    else byAngleList.set(key, { angles, boards: [boardName] });
+    if (existing) {
+      existing.boards.push(boardName);
+    } else {
+      byAngleList.set(key, { angles, boards: [boardName] });
+    }
   }
 
   const branches = [...byAngleList.values()].map(

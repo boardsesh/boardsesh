@@ -105,7 +105,9 @@ async function resetPassword() {
     issuedAt: Date.now(),
     payload: { email },
   });
-  if (requested.outcome !== 'accepted' || !requested.mailPlan) throw new Error('Owned recovery plan absent');
+  if (requested.outcome !== 'accepted' || !requested.mailPlan) {
+    throw new Error('Owned recovery plan absent');
+  }
   return recovery.consumePasswordRecovery(fixture.db, authority, {
     protocolVersion: AUTH_PROTOCOL_VERSION,
     operation: 'reset-password',
@@ -166,7 +168,9 @@ afterEach(() => {
 });
 afterAll(async () => {
   if (fixture) {
-    if (redisKeys.size) await fixture.redis.getClients().publisher.del(...redisKeys);
+    if (redisKeys.size) {
+      await fixture.redis.getClients().publisher.del(...redisKeys);
+    }
     await fixture.close();
   }
 });
@@ -184,7 +188,9 @@ async function observeWait(event: 'Lock' | 'Timeout', queryPart: string) {
     const rows =
       await fixture.connection`SELECT 1 FROM pg_stat_activity WHERE datname = ${fixture.ownership.databaseName}
       AND pid <> pg_backend_pid() AND wait_event_type = ${event} AND query LIKE ${`%${queryPart}%`}`;
-    if (rows.length) return;
+    if (rows.length) {
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error('Owned native statement wait was not observed');
@@ -218,7 +224,9 @@ describe('actual exchange, refresh and source-bound watch capability ancestry', 
         .set({ token: sessionTokenDigest(presented) })
         .where(eq(authSession.id, canonical.id));
       const read = await readers.readFirstPartySession(fixture.db, { kind: 'canonical-token', token: presented });
-      if (read.status !== 'admitted') throw new Error('Owned canonical descendant not admitted');
+      if (read.status !== 'admitted') {
+        throw new Error('Owned canonical descendant not admitted');
+      }
       expect(read.session.requiresAccountCutoff).toBe(true);
       await lineage.denyFirstPartySession(fixture.db, read.session, new Date(), authority);
       expect(
@@ -517,7 +525,9 @@ describe('actual exchange, refresh and source-bound watch capability ancestry', 
     const issued = await issueCode(source.jwt);
     const contents = await fixture.redis.getClients().publisher.get(issued.key);
     const original = parseWatchPairCapability(contents!);
-    if (!original) throw new Error('Owned v2 capability absent');
+    if (!original) {
+      throw new Error('Owned v2 capability absent');
+    }
     const replacement = JSON.stringify({ ...original, nonce: randomUUID() });
     const held = deferred(),
       release = deferred();
@@ -607,8 +617,9 @@ describe('actual exchange, refresh and source-bound watch capability ancestry', 
     async (cutoff) => {
       const source = await signIn();
       const old = await legacyPendingCode();
-      if (cutoff === 'reset') expect((await resetPassword()).outcome).toBe('reset');
-      else {
+      if (cutoff === 'reset') {
+        expect((await resetPassword()).outcome).toBe('reset');
+      } else {
         vi.spyOn(revocation, 'currentNativeRevocationMode').mockReturnValue('generation');
         expect((await fixture.post('/auth/native/revoke', { refreshToken: source.refreshToken })).status).toBe(200);
       }
@@ -649,7 +660,9 @@ describe('actual exchange, refresh and source-bound watch capability ancestry', 
       const client = await createReleasedClient(release, {
         fetch: async (input, init) => {
           const address = new URL(input instanceof Request ? input.url : input.toString());
-          if (address.pathname === '/auth/native/credentials') return Response.json(exchanged);
+          if (address.pathname === '/auth/native/credentials') {
+            return Response.json(exchanged);
+          }
           return fixture.network(input, init);
         },
       });

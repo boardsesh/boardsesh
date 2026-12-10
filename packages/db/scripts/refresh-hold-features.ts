@@ -13,8 +13,9 @@ import { createScriptDb } from './db-connection.js';
 import { cliAbortSignal, cliJobLogger } from './job-cli.js';
 
 async function main(argv: string[]): Promise<void> {
-  if (currentStoreBatchSystemUsersMode(process.env) !== 'legacy')
+  if (currentStoreBatchSystemUsersMode(process.env) !== 'legacy') {
     throw new Error('Batch system user authority requires running this job through the queue operator');
+  }
   const boardArgument = argv.find((argument) => argument.startsWith('--board='));
   const { db, close } = createScriptDb();
   try {

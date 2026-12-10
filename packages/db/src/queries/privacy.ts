@@ -12,7 +12,9 @@ export function boardGymListedCondition(gymIdColumn: SQLWrapper): SQL {
 }
 
 export function approvedFollowerCondition(userIdColumn: SQLWrapper, viewerId: ViewerId): SQL {
-  if (!viewerId) return sql`false`;
+  if (!viewerId) {
+    return sql`false`;
+  }
   return sql`EXISTS (SELECT 1 FROM user_follows privacy_follow WHERE privacy_follow.follower_id = ${viewerId} AND privacy_follow.following_id = ${userIdColumn})`;
 }
 export function userActivityVisibilityCondition(userIdColumn: SQLWrapper, viewerId: ViewerId): SQL {
@@ -154,7 +156,9 @@ export function entityOwnerCondition(
   entityIdColumn: SQLWrapper,
   viewerId: ViewerId,
 ): SQL<boolean> {
-  if (!viewerId) return sql<boolean>`false`;
+  if (!viewerId) {
+    return sql<boolean>`false`;
+  }
   // The type names are this module's own constants, so they go in as literals:
   // the CASE reads exactly as it did when it was written out by hand.
   const ownerCases = OWNED_ENTITY_TYPES.map((ownedType) => {
@@ -175,7 +179,9 @@ export function entityOwnerCondition(
  * people the privacy rule treats as the item's owner.
  */
 export function entityOwnerIdsQuery(entityType: string, entityId: string): SQL | null {
-  if (!isOwnedEntityType(entityType)) return null;
+  if (!isOwnedEntityType(entityType)) {
+    return null;
+  }
   const source = ENTITY_OWNER_SOURCES[entityType];
   return sql`SELECT DISTINCT ${source.owner} AS owner_id FROM ${source.from}
     WHERE ${source.item(sql`${entityId}`)} AND ${source.owner} IS NOT NULL`;
@@ -263,7 +269,9 @@ export function mutualFollowListingCondition(
   viewerId: ViewerId,
   options: { honourListedToFollowers: boolean },
 ): SQL {
-  if (!viewerId) return sql`false`;
+  if (!viewerId) {
+    return sql`false`;
+  }
   const friends = sql`EXISTS (SELECT 1 FROM user_follows owner_follow
       WHERE owner_follow.follower_id = ${ownerIdColumn} AND owner_follow.following_id = ${viewerId})
     AND ${approvedFollowerCondition(ownerIdColumn, viewerId)}`;
@@ -273,7 +281,9 @@ export function mutualFollowListingCondition(
   });
   // With the controls off nobody can answer a request, so only boards the
   // viewer can open are listed: no dead Ask button.
-  if (!options.honourListedToFollowers) return sql`(${friends} AND ${readable})`;
+  if (!options.honourListedToFollowers) {
+    return sql`(${friends} AND ${readable})`;
+  }
   // The viewer follows the owner, so a Followers board is always readable and
   // only an opted-in Invite-only board can be listed without being readable.
   // Invite-only exists only as an override row, never as a legacy board flag.
@@ -385,7 +395,9 @@ export function restrictedBoardMemberIdentityCondition(
   viewerId: ViewerId,
   sessionIdColumn?: SQLWrapper,
 ): SQL<boolean> {
-  if (!viewerId) return sql<boolean>`false`;
+  if (!viewerId) {
+    return sql<boolean>`false`;
+  }
   return sql<boolean>`EXISTS (SELECT 1 FROM user_boards identity_member_board
     LEFT JOIN resource_privacy identity_member_policy ON identity_member_policy.kind = 'board'
       AND identity_member_policy.resource_id = identity_member_board.uuid
@@ -479,7 +491,9 @@ export function sessionCoMemberCondition(
   sessionIdColumn: SQLWrapper,
   viewerId: ViewerId,
 ): SQL<boolean> {
-  if (!viewerId) return sql<boolean>`false`;
+  if (!viewerId) {
+    return sql<boolean>`false`;
+  }
   return sql<boolean>`(EXISTS (SELECT 1 FROM board_sessions co_member_session
       WHERE co_member_session.id = ${sessionIdColumn} AND NOT co_member_session.is_permanent)
     AND ${sessionMemberCondition(sql`${viewerId}::text`, sessionIdColumn, 'co_viewer')}
@@ -520,7 +534,9 @@ export function sessionCoMemberTickCondition(
   ticks: { uuid: SQLWrapper; userId: SQLWrapper; sessionId: SQLWrapper; climbedAt: SQLWrapper; boardId: SQLWrapper },
   viewerId: ViewerId,
 ): SQL<boolean> {
-  if (!viewerId) return sql<boolean>`false`;
+  if (!viewerId) {
+    return sql<boolean>`false`;
+  }
   // Timestamps are stored without a zone, written as UTC; LOCALTIMESTAMP is the
   // same reading `defaultNow()` gives `joined_at`.
   return sql<boolean>`(${ticks.sessionId} IS NOT NULL

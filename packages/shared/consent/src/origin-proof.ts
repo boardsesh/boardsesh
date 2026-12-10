@@ -16,16 +16,23 @@ function namesOriginProof(key: string): boolean {
 }
 
 function deleteOriginProofKeys(value: unknown, seen: WeakSet<object>): void {
-  if (typeof value !== 'object' || value === null || seen.has(value)) return;
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return;
+  }
   seen.add(value);
   if (Array.isArray(value)) {
-    for (const item of value) deleteOriginProofKeys(item, seen);
+    for (const item of value) {
+      deleteOriginProofKeys(item, seen);
+    }
     return;
   }
   const record = value as Record<string, unknown>;
   for (const key of Object.keys(record)) {
-    if (namesOriginProof(key)) delete record[key];
-    else deleteOriginProofKeys(record[key], seen);
+    if (namesOriginProof(key)) {
+      delete record[key];
+    } else {
+      deleteOriginProofKeys(record[key], seen);
+    }
   }
 }
 

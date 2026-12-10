@@ -23,7 +23,9 @@ class FakeRedisClaimClient implements GymDuplicateReportRedisClient {
 
   private pruneExpired(key: string): void {
     const claim = this.claims.get(key);
-    if (claim && claim.expiresAt <= this.now()) this.claims.delete(key);
+    if (claim && claim.expiresAt <= this.now()) {
+      this.claims.delete(key);
+    }
   }
 
   async set(
@@ -39,7 +41,9 @@ class FakeRedisClaimClient implements GymDuplicateReportRedisClient {
       throw new Error('connection closed before write');
     }
     this.pruneExpired(key);
-    if (this.claims.has(key)) return null;
+    if (this.claims.has(key)) {
+      return null;
+    }
     this.claims.set(key, { ownerToken, expiresAt: expiry });
     if (this.throwAfterNextSet) {
       this.throwAfterNextSet = false;
@@ -50,7 +54,9 @@ class FakeRedisClaimClient implements GymDuplicateReportRedisClient {
 
   async eval(_script: string, _numberOfKeys: number, key: string, ownerToken: string): Promise<number> {
     this.pruneExpired(key);
-    if (this.claims.get(key)?.ownerToken !== ownerToken) return 0;
+    if (this.claims.get(key)?.ownerToken !== ownerToken) {
+      return 0;
+    }
     this.claims.delete(key);
     return 1;
   }
@@ -66,7 +72,9 @@ function createDependencies(options: {
   return {
     isRedisConnected: () => options.connected ?? false,
     getRedisClient: () => {
-      if (!options.redisClient) throw new Error('Redis client was not supplied');
+      if (!options.redisClient) {
+        throw new Error('Redis client was not supplied');
+      }
       return options.redisClient;
     },
     createOwnerToken: () => options.tokens[tokenIndex++] ?? `owner-${tokenIndex}`,
@@ -98,12 +106,16 @@ describe('gym duplicate report claim ownership', () => {
     });
     const expiredResult = await acquireGymDuplicateReportClaim(key, dependencies);
     expect(expiredResult.status).toBe('acquired');
-    if (expiredResult.status !== 'acquired') throw new Error('Expected the first local claim');
+    if (expiredResult.status !== 'acquired') {
+      throw new Error('Expected the first local claim');
+    }
 
     now += GYM_DUPLICATE_REPORT_CLAIM_TTL_SECONDS * 1000 + 1;
     const successorResult = await acquireGymDuplicateReportClaim(key, dependencies);
     expect(successorResult.status).toBe('acquired');
-    if (successorResult.status !== 'acquired') throw new Error('Expected the successor local claim');
+    if (successorResult.status !== 'acquired') {
+      throw new Error('Expected the successor local claim');
+    }
 
     await releaseGymDuplicateReportClaim(expiredResult.claim);
     await expect(acquireGymDuplicateReportClaim(key, dependencies)).resolves.toEqual({ status: 'already_claimed' });
@@ -181,7 +193,9 @@ describe('gym duplicate report claim ownership', () => {
 
     const firstResult = await acquireGymDuplicateReportClaim(key, dependencies);
     expect(firstResult.status).toBe('acquired');
-    if (firstResult.status !== 'acquired') throw new Error('Expected a local-only claim');
+    if (firstResult.status !== 'acquired') {
+      throw new Error('Expected a local-only claim');
+    }
     expect(firstResult.claim).toEqual({ key, ownerToken: 'local-owner' });
     expect(Object.isFrozen(firstResult.claim)).toBe(true);
 
@@ -196,7 +210,9 @@ describe('gym duplicate report claim ownership', () => {
     const key = 'gymDuplicateReport:test:redis-owner';
     const oldDependencies = createDependencies({ connected: true, redisClient, tokens: ['old-owner'] });
     const oldResult = await acquireGymDuplicateReportClaim(key, oldDependencies);
-    if (oldResult.status !== 'acquired') throw new Error('Expected the old claim');
+    if (oldResult.status !== 'acquired') {
+      throw new Error('Expected the old claim');
+    }
 
     // Model expiry/process hand-off without clearing unrelated Redis state: this
     // exact key alone expires, then a successor acquires it.
@@ -204,7 +220,9 @@ describe('gym duplicate report claim ownership', () => {
     redisClient.claims.delete(key);
     const successorDependencies = createDependencies({ connected: true, redisClient, tokens: ['successor-owner'] });
     const successorResult = await acquireGymDuplicateReportClaim(key, successorDependencies);
-    if (successorResult.status !== 'acquired') throw new Error('Expected the successor claim');
+    if (successorResult.status !== 'acquired') {
+      throw new Error('Expected the successor claim');
+    }
 
     await releaseGymDuplicateReportClaim(oldResult.claim);
     expect(redisClient.claims.get(key)?.ownerToken).toBe('successor-owner');
@@ -222,7 +240,9 @@ describe('gym duplicate report claim ownership', () => {
     const key = 'gymDuplicateReport:test:ambiguous-set';
     const firstDependencies = createDependencies({ connected: true, redisClient, tokens: ['ambiguous-owner'] });
     const firstResult = await acquireGymDuplicateReportClaim(key, firstDependencies);
-    if (firstResult.status !== 'acquired') throw new Error('Expected the ambiguous claim to degrade locally');
+    if (firstResult.status !== 'acquired') {
+      throw new Error('Expected the ambiguous claim to degrade locally');
+    }
     expect(redisClient.claims.get(key)?.ownerToken).toBe('ambiguous-owner');
 
     await releaseGymDuplicateReportClaim(firstResult.claim);
@@ -246,7 +266,9 @@ describe('gym duplicate report claim ownership', () => {
 
     const outageResult = await acquireGymDuplicateReportClaim(key, outageDependencies);
     expect(outageResult.status).toBe('acquired');
-    if (outageResult.status !== 'acquired') throw new Error('Expected a local outage claim');
+    if (outageResult.status !== 'acquired') {
+      throw new Error('Expected a local outage claim');
+    }
 
     now += 90 * 60 * 1000;
     await reconcileGymDuplicateReportClaims(redisClient, () => now);
@@ -489,7 +511,9 @@ describe('gym duplicate report claim ownership', () => {
       key,
       createDependencies({ connected: false, tokens: ['ambiguous-promotion-owner'] }),
     );
-    if (outageResult.status !== 'acquired') throw new Error('Expected a local outage claim');
+    if (outageResult.status !== 'acquired') {
+      throw new Error('Expected a local outage claim');
+    }
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
 
     await reconcileGymDuplicateReportClaims(redisClient);
@@ -507,7 +531,9 @@ describe('gym duplicate report claim ownership', () => {
       key,
       createDependencies({ connected: false, tokens: ['local-owner'] }),
     );
-    if (outageResult.status !== 'acquired') throw new Error('Expected a local outage claim');
+    if (outageResult.status !== 'acquired') {
+      throw new Error('Expected a local outage claim');
+    }
     redisClient.claims.set(key, {
       ownerToken: 'other-owner',
       expiresAt: Date.now() + 60_000,
@@ -537,7 +563,9 @@ describe('gym duplicate report claim ownership', () => {
       key,
       createDependencies({ connected: false, tokens: ['racing-owner'] }),
     );
-    if (outageResult.status !== 'acquired') throw new Error('Expected a local outage claim');
+    if (outageResult.status !== 'acquired') {
+      throw new Error('Expected a local outage claim');
+    }
 
     const promotion = reconcileGymDuplicateReportClaims(redisClient);
     await vi.waitFor(() => expect(setSpy).toHaveBeenCalledTimes(1));
@@ -586,7 +614,9 @@ describe('gym duplicate report claim against test Redis', () => {
 
     const firstClaimResult = await acquireGymDuplicateReportClaim(key, firstDependencies);
     expect(firstClaimResult.status).toBe('acquired');
-    if (firstClaimResult.status !== 'acquired') throw new Error('Expected the first real Redis claim');
+    if (firstClaimResult.status !== 'acquired') {
+      throw new Error('Expected the first real Redis claim');
+    }
     expect(await redis.get(key)).toBe(firstOwnerToken);
     expect(await redis.ttl(key)).toBeGreaterThanOrEqual(GYM_DUPLICATE_REPORT_CLAIM_TTL_SECONDS - 5);
     expect(await redis.ttl(key)).toBeLessThanOrEqual(GYM_DUPLICATE_REPORT_CLAIM_TTL_SECONDS);
@@ -602,7 +632,9 @@ describe('gym duplicate report claim against test Redis', () => {
     const successorDependencies = createDependencies({ connected: true, redisClient, tokens: [successorOwnerToken] });
     const successorClaimResult = await acquireGymDuplicateReportClaim(key, successorDependencies);
     expect(successorClaimResult.status).toBe('acquired');
-    if (successorClaimResult.status !== 'acquired') throw new Error('Expected the successor real Redis claim');
+    if (successorClaimResult.status !== 'acquired') {
+      throw new Error('Expected the successor real Redis claim');
+    }
     expect(await redis.get(key)).toBe(successorOwnerToken);
 
     await releaseGymDuplicateReportClaim(firstClaimResult.claim);
@@ -624,7 +656,9 @@ describe('gym duplicate report claim against test Redis', () => {
       key,
       createDependencies({ connected: false, now: () => now, tokens: [outageOwner] }),
     );
-    if (outageResult.status !== 'acquired') throw new Error('Expected a local outage claim');
+    if (outageResult.status !== 'acquired') {
+      throw new Error('Expected a local outage claim');
+    }
 
     now += 75 * 60 * 1000;
     await reconcileGymDuplicateReportClaims(redisClient, () => now);

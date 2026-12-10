@@ -104,8 +104,12 @@ describe('public popular climbs at a physical gym board', () => {
     const board = await seedBoard(gym.id);
     const acrossAngles = await seedClimb();
     const singleAngle = await seedClimb();
-    for (const angle of [20, 20, 40, 40]) await seedTick(board.id, acrossAngles.uuid, { angle });
-    for (let index = 0; index < 3; index++) await seedTick(board.id, singleAngle.uuid);
+    for (const angle of [20, 20, 40, 40]) {
+      await seedTick(board.id, acrossAngles.uuid, { angle });
+    }
+    for (let index = 0; index < 3; index++) {
+      await seedTick(board.id, singleAngle.uuid);
+    }
     const result = await loadPopularGymClimbs(gym.uuid, [board]);
     expect(result.get(board.id)).toEqual({
       uuid: acrossAngles.uuid,
@@ -122,7 +126,9 @@ describe('public popular climbs at a physical gym board', () => {
     const firstClimb = await seedClimb();
     const secondClimb = await seedClimb();
     await seedTick(first.id, firstClimb.uuid);
-    for (let index = 0; index < 4; index++) await seedTick(second.id, secondClimb.uuid);
+    for (let index = 0; index < 4; index++) {
+      await seedTick(second.id, secondClimb.uuid);
+    }
     const query = vi.spyOn(db, 'selectDistinctOn');
     const result = await loadPopularGymClimbs(gym.uuid, [first, second]);
     expect(result.get(first.id)?.uuid).toBe(firstClimb.uuid);

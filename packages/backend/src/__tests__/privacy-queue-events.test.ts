@@ -104,7 +104,7 @@ describe('queue replay projection', () => {
     expect(replayed).toHaveLength(2);
     expect(projection.sessionVisibleUserIds).toHaveBeenCalledTimes(1);
     expect(projection.sessionVisibleUserIds).toHaveBeenCalledWith(['public-user', 'other-user'], 'viewer', 'session-1');
-    for (const nth of [1, 2])
+    for (const nth of [1, 2]) {
       expect(projection.redactQueueItem).toHaveBeenNthCalledWith(
         nth,
         expect.anything(),
@@ -112,5 +112,6 @@ describe('queue replay projection', () => {
         'session-1',
         new Set(['public-user']),
       );
+    }
   });
 });

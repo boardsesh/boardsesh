@@ -64,10 +64,18 @@ vi.mock('../db/client', () => {
     });
     chain.where = vi.fn(() => chain);
     chain.limit = vi.fn(async (_n: number) => {
-      if (table === activityPushTokens) return tokenLookupRows();
-      if (table === boardSessionParticipants) return participantRows();
-      if (table === boardSessions) return privacySessionRows();
-      if (table === resourceGrants) return resourceGrantRows();
+      if (table === activityPushTokens) {
+        return tokenLookupRows();
+      }
+      if (table === boardSessionParticipants) {
+        return participantRows();
+      }
+      if (table === boardSessions) {
+        return privacySessionRows();
+      }
+      if (table === resourceGrants) {
+        return resourceGrantRows();
+      }
       // No resource override or approved-follow relationship in these fixtures.
       return [];
     });
@@ -142,7 +150,9 @@ function makeRequest(opts: { method: string; body?: unknown; authHeader?: string
   emitter.method = opts.method;
   emitter.url = '/api/widget/take-control';
   emitter.headers = {};
-  if (opts.authHeader) emitter.headers.authorization = opts.authHeader;
+  if (opts.authHeader) {
+    emitter.headers.authorization = opts.authHeader;
+  }
   emitter.destroy = vi.fn();
 
   setImmediate(() => {
@@ -171,10 +181,14 @@ function makeResponse(): MockRes {
     headers: {},
     writeHead(status, headers) {
       this.statusCode = status;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name, value) {
       this.headers[name] = value;

@@ -9,7 +9,9 @@ export async function markBoardLayersStale(
 ): Promise<BoardLayersSnapshot | null> {
   const boardKey = String(boardId);
   const current = await pubsub.getBoardLayers(boardKey);
-  if (current === null || current.stale) return current;
+  if (current === null || current.stale) {
+    return current;
+  }
 
   const result = await pubsub.markBoardLayersStaleIfOwned(boardKey, expectedOwnerToken, {
     ...current,

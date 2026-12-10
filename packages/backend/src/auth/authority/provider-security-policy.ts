@@ -28,8 +28,9 @@ export function captureProviderSecurityMethodsConfiguration(
   const google = identifier(environment.GOOGLE_CLIENT_ID) && identifier(environment.GOOGLE_CLIENT_SECRET);
   const apple = identifier(environment.APPLE_ID) && identifier(environment.APPLE_SECRET);
   const googleFreshness = environment.CURRENT_STORE_PROVIDER_GOOGLE_AUTH_TIME_MODE;
-  if (![undefined, '', 'off', 'auth-time-staging'].includes(googleFreshness))
+  if (![undefined, '', 'off', 'auth-time-staging'].includes(googleFreshness)) {
     throw new Error('PROVIDER_GOOGLE_FRESHNESS_CONFIGURATION_INVALID');
+  }
   return Object.freeze({
     configuredProviders: Object.freeze([
       ...(google ? (['google'] as const) : []),
@@ -46,8 +47,12 @@ export function isUsableProviderPassword(
   userId: string,
   generation: number,
 ): boolean {
-  if (!password || password.userId !== userId || password.generation !== generation) return false;
-  if (!/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(password.passwordHash)) return false;
+  if (!password || password.userId !== userId || password.generation !== generation) {
+    return false;
+  }
+  if (!/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(password.passwordHash)) {
+    return false;
+  }
   const cost = Number(password.passwordHash.slice(4, 6));
   return cost >= 4 && cost <= 31;
 }
@@ -89,8 +94,9 @@ export function googleReauthenticationDeadline(
     typeof tokenExpiresAt !== 'number' ||
     !Number.isSafeInteger(tokenExpiresAt) ||
     tokenExpiresAt <= 0
-  )
+  ) {
     return null;
+  }
   const authenticatedAt = authTime * 1000;
   const expiry = Math.min(
     authenticatedAt + PROVIDER_REAUTHENTICATION_LIFETIME_MS,

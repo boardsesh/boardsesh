@@ -68,8 +68,9 @@ if (
   selectedHttpContract !== 'private-first-password-v1' &&
   selectedHttpContract !== 'private-native-handoff-v1' &&
   selectedHttpContract !== 'private-browser-renewal-v1'
-)
+) {
   throw new Error('OWNED_CREDENTIAL_HTTP_CONTRACT_REQUIRED');
+}
 const httpContract =
   selectedHttpContract === 'private-browser-renewal-v1'
     ? 'private-browser-renewal-v1'
@@ -116,7 +117,9 @@ function success<Operation extends FirstPasswordOperation>(
 ): Extract<FirstPasswordReply, { operation: Operation }> {
   const reply = firstPasswordReplySchema.parse(body);
   expect(reply.operation).toBe(operation);
-  if (reply.operation !== operation || 'code' in reply) throw new Error('Owned first-password HTTP command refused');
+  if (reply.operation !== operation || 'code' in reply) {
+    throw new Error('Owned first-password HTTP command refused');
+  }
   return reply as Extract<FirstPasswordReply, { operation: Operation }>;
 }
 async function actor(selected: IdentityAuthorityName, kind: 'legacy-jwe' | 'canonical-token') {
@@ -126,13 +129,14 @@ async function actor(selected: IdentityAuthorityName, kind: 'legacy-jwe' | 'cano
   };
   await environment.ownerDatabase.transaction(async (transaction) => {
     const receipt = await captureIdentityAuthority(transaction, qualification);
-    if (receipt.authority !== selected)
+    if (receipt.authority !== selected) {
       await switchIdentityAuthority(transaction, {
         projectionId,
         epoch: receipt.epoch,
         from: receipt.authority,
         to: selected,
       });
+    }
   });
   const driver = await createProviderSecurityDriver({
     database: await getCredentialDatabase('private-first-password-v1'),
@@ -205,7 +209,9 @@ describe('actual default first-password HTTP with one qualified profile4 pool', 
         .from(authEmailProjection)
         .where(eq(authEmailProjection.isCurrent, true));
       if (existing) {
-        if (existing.phase !== 'enforced') throw new Error('Owned HTTP first-password projection required');
+        if (existing.phase !== 'enforced') {
+          throw new Error('Owned HTTP first-password projection required');
+        }
         projectionId = existing.projectionId;
       } else {
         await prepareProjectionUnderUsersTableLock(transaction, { projectionId });
@@ -222,7 +228,9 @@ describe('actual default first-password HTTP with one qualified profile4 pool', 
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Owned HTTP address unavailable');
+    if (!address || typeof address === 'string') {
+      throw new Error('Owned HTTP address unavailable');
+    }
     origin = `http://127.0.0.1:${address.port}`;
   });
   beforeEach(() => {
@@ -242,16 +250,18 @@ describe('actual default first-password HTTP with one qualified profile4 pool', 
       DATABASE_URL: environment.legacyUrl,
       AUTH_IDENTITY_DATABASE_URL: environment.writerUrl,
       AUTH_IDENTITY_DATABASE_CONTRACT: httpContract,
-    }))
+    })) {
       vi.stubEnv(name, content);
+    }
   });
   afterEach(async () => {
     await closeCredentialDatabase();
     vi.unstubAllEnvs();
   });
   afterAll(async () => {
-    if (server)
+    if (server) {
       await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    }
     await environment?.close();
   });
   for (const selected of ['current-store', 'better-auth'] as const) {
@@ -272,11 +282,14 @@ describe('actual default first-password HTTP with one qualified profile4 pool', 
     for (const kind of ['canonical-token'] as const) {
       it(`${selected}/${kind}: actual default private commands keep this session and share the reviewed web/browser/provider handle`, async () => {
         // Canonical possession has no dependency on the JWE reader key.
-        if (kind === 'canonical-token') vi.stubEnv('NEXTAUTH_SECRET', '');
+        if (kind === 'canonical-token') {
+          vi.stubEnv('NEXTAUTH_SECRET', '');
+        }
         const fixture = await actor(selected, kind);
         const writer = await getCredentialDatabase('private-first-password-v1');
-        for (const contract of ['private-web-v1', 'private-browser-v1', 'private-provider-v1'] as const)
+        for (const contract of ['private-web-v1', 'private-browser-v1', 'private-provider-v1'] as const) {
           expect(await getCredentialDatabase(contract)).toBe(writer);
+        }
         const principal = await environment.writer`SELECT current_user AS role,session_user AS login`;
         expect(principal[0]).toEqual({ role: 'boardsesh_identity_writer', login: 'boardsesh_identity_writer' });
         const issuedReply = await post('request', { actor: fixture.owner.webActor });
@@ -318,7 +331,9 @@ describe('actual default first-password HTTP with one qualified profile4 pool', 
             readLockedWebSubjectState(transaction, userId),
           ),
         );
-        if (current.status !== 'admitted') throw new Error('Owned HTTP continuation refused');
+        if (current.status !== 'admitted') {
+          throw new Error('Owned HTTP continuation refused');
+        }
         expect(current.session).toMatchObject({
           userId: fixture.owner.userId,
           authSessionId: fixture.owner.sid,
@@ -352,7 +367,9 @@ describe('actual default first-password HTTP with one qualified profile4 pool', 
           verification: { userId: fixture.owner.userId, required: true, verified: true },
         });
         const configuration = firstPasswordConfiguration();
-        if (configuration.mode !== 'backend-staging') throw new Error('Owned first-password mode unavailable');
+        if (configuration.mode !== 'backend-staging') {
+          throw new Error('Owned first-password mode unavailable');
+        }
         expect(configuration.runtime.emailBindingKey).toBe(rpcSecret);
       });
     }

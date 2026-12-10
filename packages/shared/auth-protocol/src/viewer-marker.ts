@@ -38,7 +38,9 @@ export function viewerMarkerDigestInput(authSessionId: string): string {
 export function viewerMarkerFromDigest(digest: ArrayBuffer | Uint8Array): string {
   const bytes = digest instanceof Uint8Array ? digest : new Uint8Array(digest);
   let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, VIEWER_MARKER_VALUE_LENGTH);
 }
 
@@ -51,7 +53,9 @@ export async function computeViewerMarker(
   authSessionId: string,
   subtle: SubtleCrypto | null = globalThis.crypto?.subtle ?? null,
 ): Promise<string | undefined> {
-  if (!authSessionId || !subtle) return undefined;
+  if (!authSessionId || !subtle) {
+    return undefined;
+  }
   try {
     const digest = await subtle.digest('SHA-256', new TextEncoder().encode(viewerMarkerDigestInput(authSessionId)));
     return viewerMarkerFromDigest(digest);
@@ -78,12 +82,20 @@ export function readViewerMarker(documentCookie: string, secure: boolean): Viewe
   const values = new Set<string>();
   for (const pair of documentCookie.split(';')) {
     const separator = pair.indexOf('=');
-    if (separator === -1) continue;
-    if (pair.slice(0, separator).trim() !== name) continue;
+    if (separator === -1) {
+      continue;
+    }
+    if (pair.slice(0, separator).trim() !== name) {
+      continue;
+    }
     values.add(pair.slice(separator + 1).trim());
   }
-  if (values.size === 0) return { kind: 'missing' };
-  if (values.size > 1) return { kind: 'conflicted' };
+  if (values.size === 0) {
+    return { kind: 'missing' };
+  }
+  if (values.size > 1) {
+    return { kind: 'conflicted' };
+  }
   const [value] = values;
   return value === undefined ? { kind: 'missing' } : { kind: 'present', value };
 }

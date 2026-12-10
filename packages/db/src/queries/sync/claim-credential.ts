@@ -165,7 +165,9 @@ export async function claimNextCredentialForSync(
       .for('update', { skipLocked: true });
 
     const candidate = candidates[0];
-    if (!candidate) return null;
+    if (!candidate) {
+      return null;
+    }
 
     // Stamp with the DB clock, not `new Date()`: the gap predicate above reads
     // the same clock, so a skewed app process cannot write a stamp that already
@@ -185,7 +187,9 @@ export async function claimNextCredentialForSync(
     // no-work-this-cycle path if that reasoning is ever wrong — a throw here
     // would take down a daemon cycle over a row we did not claim anyway.
     const claim = stamped[0];
-    if (!claim) return null;
+    if (!claim) {
+      return null;
+    }
 
     return { ...candidate, lastSyncAttemptAt: claim.lastSyncAttemptAt, updatedAt: claim.updatedAt };
   });
@@ -228,7 +232,9 @@ export async function claimCredentialForRun(
       )
       .limit(1)
       .for('update');
-    if (!candidate) return null;
+    if (!candidate) {
+      return null;
+    }
     const [claim] = await tx
       .update(auroraCredentials)
       .set({ lastSyncAttemptAt: sql`now()`, updatedAt: sql`now()` })
@@ -237,7 +243,9 @@ export async function claimCredentialForRun(
         lastSyncAttemptAt: auroraCredentials.lastSyncAttemptAt,
         updatedAt: auroraCredentials.updatedAt,
       });
-    if (!claim) return null;
+    if (!claim) {
+      return null;
+    }
     return { ...candidate, lastSyncAttemptAt: claim.lastSyncAttemptAt, updatedAt: claim.updatedAt };
   });
 }
@@ -267,7 +275,9 @@ export async function readCredentialForShare(
  * write: a relink, another run's claim, a token refresh, a status change).
  */
 export function isSameClaimedCredential(claimed: ClaimedCredential, current: ClaimedCredential | null): boolean {
-  if (!current || current.id !== claimed.id) return false;
+  if (!current || current.id !== claimed.id) {
+    return false;
+  }
   return current.updatedAt.getTime() === claimed.updatedAt.getTime();
 }
 

@@ -22,7 +22,9 @@ async function main(): Promise<void> {
   const [primary] = await database.execute<{ writable: boolean }>(
     sql`SELECT NOT pg_is_in_recovery() AND current_setting('transaction_read_only') = 'off' AS writable`,
   );
-  if (!primary?.writable) throw new Error('WRITABLE_PRIMARY_REQUIRED');
+  if (!primary?.writable) {
+    throw new Error('WRITABLE_PRIMARY_REQUIRED');
+  }
   const storage = new S3Client({
     endpoint: config.endpoint,
     region: config.region,
@@ -66,21 +68,28 @@ async function main(): Promise<void> {
     async (jobs) => {
       for (const job of jobs) {
         const claim = await claimSprayDetection(database, job.data.detectionId, job.id);
-        if (!claim) continue;
+        if (!claim) {
+          continue;
+        }
         const started = Date.now();
         try {
-          if (claim.modelVersion !== config.model.version || claim.weightsSha256 !== config.model.weightsSha256)
+          if (claim.modelVersion !== config.model.version || claim.weightsSha256 !== config.model.weightsSha256) {
             throw new Error('MODEL_MISMATCH');
+          }
           const object = await storage.send(new GetObjectCommand({ Bucket: config.bucket, Key: claim.photoKey }), {
             abortSignal: AbortSignal.timeout(20_000),
           });
           const cap = 20 * 1024 * 1024;
-          if (!object.Body || (object.ContentLength ?? 0) > cap) throw new Error('INVALID_PHOTO');
+          if (!object.Body || (object.ContentLength ?? 0) > cap) {
+            throw new Error('INVALID_PHOTO');
+          }
           const chunks: Uint8Array[] = [];
           let bytes = 0;
           for await (const chunk of object.Body as AsyncIterable<Uint8Array>) {
             bytes += chunk.byteLength;
-            if (bytes > cap) throw new Error('PHOTO_TOO_LARGE');
+            if (bytes > cap) {
+              throw new Error('PHOTO_TOO_LARGE');
+            }
             chunks.push(chunk);
           }
           const result = await inference.run(Buffer.concat(chunks));
@@ -99,10 +108,13 @@ async function main(): Promise<void> {
                 { detectionId: claim.id },
                 { db: jobQueueTransactionAdapter(transaction), retryLimit: 10, retryDelay: 30, retryBackoff: true },
               );
-              if (!queued) throw new Error('COMPLETION_ENQUEUE_FAILED');
+              if (!queued) {
+                throw new Error('COMPLETION_ENQUEUE_FAILED');
+              }
             })
-          )
+          ) {
             completed++;
+          }
           lastCompletedMs = Date.now() - started;
           console.info(
             JSON.stringify({
@@ -145,8 +157,9 @@ async function main(): Promise<void> {
     try {
       // Both queues must exist: a missing completion queue means the backend
       // migrator has not run for this release yet.
-      if (!(await boss.getQueue(SPRAY_DETECTION_QUEUE)) || !(await boss.getQueue(SPRAY_DETECTION_COMPLETION_QUEUE)))
+      if (!(await boss.getQueue(SPRAY_DETECTION_QUEUE)) || !(await boss.getQueue(SPRAY_DETECTION_COMPLETION_QUEUE))) {
         throw new Error('QUEUE_MISSING');
+      }
       const [backlog] = await database
         .select({ pending: count(), oldest: min(sprayWallDetections.createdAt) })
         .from(sprayWallDetections)
@@ -168,7 +181,9 @@ async function main(): Promise<void> {
   heartbeat.unref();
   await probe();
   const shutdown = async () => {
-    if (stopping) return;
+    if (stopping) {
+      return;
+    }
     stopping = true;
     ready = false;
     clearInterval(heartbeat);

@@ -42,19 +42,26 @@ export async function createNativeOAuthProviderFixture(options: { googleAudience
       } = {},
     ) {
       const payload = { ...claims };
-      if (overrides.issuer !== undefined || payload.iss === undefined)
+      if (overrides.issuer !== undefined || payload.iss === undefined) {
         payload.iss = overrides.issuer ?? issuers[provider];
-      if (overrides.audience !== undefined || payload.aud === undefined)
+      }
+      if (overrides.audience !== undefined || payload.aud === undefined) {
         payload.aud = overrides.audience ?? (provider === 'google' ? options.googleAudience : options.appleAudience);
-      if (payload.iat === undefined) payload.iat = Math.floor(Date.now() / 1000);
-      if (overrides.omitExpiry) delete payload.exp;
+      }
+      if (payload.iat === undefined) {
+        payload.iat = Math.floor(Date.now() / 1000);
+      }
+      if (overrides.omitExpiry) {
+        delete payload.exp;
+      }
       let token = new SignJWT(payload).setProtectedHeader({
         alg: overrides.algorithm ?? 'RS256',
         kid: overrides.unknownKid ? `owned-unknown-${randomUUID()}` : kids[provider],
         typ: 'JWT',
       });
-      if (!overrides.omitExpiry && (overrides.expiresAt !== undefined || payload.exp === undefined))
+      if (!overrides.omitExpiry && (overrides.expiresAt !== undefined || payload.exp === undefined)) {
         token = token.setExpirationTime(overrides.expiresAt ?? '10m');
+      }
       return token.sign(
         overrides.algorithm === 'HS256'
           ? hmacKey
@@ -64,7 +71,9 @@ export async function createNativeOAuthProviderFixture(options: { googleAudience
       );
     },
     installFetch(allowedLoopbackOrigins: string[]) {
-      if (restoreActive) throw new Error('Owned provider HTTP shim already installed');
+      if (restoreActive) {
+        throw new Error('Owned provider HTTP shim already installed');
+      }
       const allowed = new Set(
         allowedLoopbackOrigins.map((origin) => {
           const parsed = new URL(origin);
@@ -77,8 +86,9 @@ export async function createNativeOAuthProviderFixture(options: { googleAudience
             parsed.pathname !== '/' ||
             parsed.search ||
             parsed.hash
-          )
+          ) {
             throw new Error('Provider fixture requires exact owned loopback origins');
+          }
           return parsed.origin;
         }),
       );
@@ -93,12 +103,19 @@ export async function createNativeOAuthProviderFixture(options: { googleAudience
             counters.blocked += 1;
             throw new Error('Unexpected provider fixture method');
           }
-          if (init?.signal?.aborted) throw new DOMException('Owned provider request aborted', 'AbortError');
+          if (init?.signal?.aborted) {
+            throw new DOMException('Owned provider request aborted', 'AbortError');
+          }
           counters[provider] += 1;
-          if (failures[provider] === 'network') throw new TypeError('Owned provider HTTP unavailable');
-          if (failures[provider] === 'http')
+          if (failures[provider] === 'network') {
+            throw new TypeError('Owned provider HTTP unavailable');
+          }
+          if (failures[provider] === 'http') {
             return Response.json({ error: 'owned-provider-unavailable' }, { status: 503 });
-          if (failures[provider] === 'malformed') return Response.json({ keys: 'invalid-owned-fixture' });
+          }
+          if (failures[provider] === 'malformed') {
+            return Response.json({ keys: 'invalid-owned-fixture' });
+          }
           return Response.json(
             { keys: [publicKeys[provider]] },
             { headers: { 'Cache-Control': 'public, max-age=600' } },
@@ -113,7 +130,9 @@ export async function createNativeOAuthProviderFixture(options: { googleAudience
       };
       globalThis.fetch = replacement;
       const restore = () => {
-        if (globalThis.fetch === replacement) globalThis.fetch = realFetch;
+        if (globalThis.fetch === replacement) {
+          globalThis.fetch = realFetch;
+        }
         restoreActive = undefined;
       };
       restoreActive = restore;

@@ -14,8 +14,12 @@ export type TickBoardConfig = {
  * impose no extra restriction, but a known incompatibility always wins. */
 export function canAttributeTickToBoard(climb: TickClimbIdentity | null, board: TickBoardConfig): boolean {
   const boardName = toBoardName(board.boardType);
-  if (!boardName || !climb?.boardType || climb.layoutId == null) return false;
-  if (classifyClimbBoardCompatibility({ ...board, boardName }, climb) !== 'compatible') return false;
+  if (!boardName || !climb?.boardType || climb.layoutId == null) {
+    return false;
+  }
+  if (classifyClimbBoardCompatibility({ ...board, boardName }, climb) !== 'compatible') {
+    return false;
+  }
   const installedSets = new Set(parseSetIds(board.setIds));
   return (climb.requiredSetIds ?? []).every((setId) => installedSets.has(setId));
 }

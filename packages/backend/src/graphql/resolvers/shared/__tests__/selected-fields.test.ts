@@ -6,11 +6,15 @@ import { selectedFieldNames, isFieldSelected } from '../selected-fields';
 function resolveInfoFor(query: string): GraphQLResolveInfo {
   const document = parse(query);
   const operation = document.definitions.find((definition) => definition.kind === Kind.OPERATION_DEFINITION);
-  if (!operation || operation.kind !== Kind.OPERATION_DEFINITION) throw new Error('no operation');
+  if (!operation || operation.kind !== Kind.OPERATION_DEFINITION) {
+    throw new Error('no operation');
+  }
   const rootField = operation.selectionSet.selections[0] as FieldNode;
   const fragments: Record<string, FragmentDefinitionNode> = {};
   for (const definition of document.definitions) {
-    if (definition.kind === Kind.FRAGMENT_DEFINITION) fragments[definition.name.value] = definition;
+    if (definition.kind === Kind.FRAGMENT_DEFINITION) {
+      fragments[definition.name.value] = definition;
+    }
   }
   return { fieldNodes: [rootField], fragments } as unknown as GraphQLResolveInfo;
 }

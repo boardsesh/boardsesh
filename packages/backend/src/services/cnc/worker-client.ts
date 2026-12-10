@@ -107,7 +107,9 @@ const responseCache = new Map<string, CacheEntry>();
 
 function readCache(key: string, now: number): CacheEntry | undefined {
   const entry = responseCache.get(key);
-  if (!entry) return undefined;
+  if (!entry) {
+    return undefined;
+  }
   if (entry.expiresAt <= now) {
     responseCache.delete(key);
     return undefined;
@@ -125,7 +127,9 @@ function writeCache(key: string, value: unknown, now: number): void {
   responseCache.set(key, { value, expiresAt: now + CACHE_TTL_MS });
   while (responseCache.size > CACHE_MAX_ENTRIES) {
     const oldestKey = responseCache.keys().next().value;
-    if (oldestKey === undefined) break;
+    if (oldestKey === undefined) {
+      break;
+    }
     responseCache.delete(oldestKey);
   }
 }
@@ -144,8 +148,12 @@ export function clearCncWorkerCache(): void {
  * sequences, not sets.
  */
 function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'null';
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(',')}]`;
+  }
   const entries = Object.entries(value as Record<string, unknown>)
     .filter(([, entryValue]) => entryValue !== undefined)
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
@@ -438,7 +446,9 @@ export function isWorkerConfigured(): boolean {
 
 function workerBaseUrl(): string {
   const url = process.env.CNC_WORKER_URL;
-  if (!url) throw new CncWorkerUnavailableError('CNC_WORKER_URL is not set');
+  if (!url) {
+    throw new CncWorkerUnavailableError('CNC_WORKER_URL is not set');
+  }
   return url.replace(/\/+$/, '');
 }
 
@@ -572,7 +582,9 @@ export async function fetchLayout(
   { includeHoles = false, ownerId = null }: FetchLayoutOptions = {},
 ): Promise<unknown> {
   if (process.env.CNC_TRANSPORT === 'pgboss') {
-    if (includeHoles && !ownerId) throw new CncWorkerUnavailableError('Authenticated layout owner is required');
+    if (includeHoles && !ownerId) {
+      throw new CncWorkerUnavailableError('Authenticated layout owner is required');
+    }
     return awaitComputation('layout', { layoutRequest: request, includeHoles }, includeHoles ? ownerId : null);
   }
   const path = includeHoles ? '/layout?include=holes' : '/layout';
@@ -580,7 +592,9 @@ export async function fetchLayout(
   const now = Date.now();
 
   const cached = readCache(key, now);
-  if (cached) return cached.value;
+  if (cached) {
+    return cached.value;
+  }
 
   const layout = await postToWorker(path, request);
   writeCache(key, layout, now);
@@ -600,12 +614,15 @@ export async function validateArtwork(
   ownerId: string | null = null,
 ): Promise<unknown> {
   if (process.env.CNC_TRANSPORT === 'pgboss') {
-    if (!ownerId) throw new CncWorkerUnavailableError('Authenticated artwork owner is required');
+    if (!ownerId) {
+      throw new CncWorkerUnavailableError('Authenticated artwork owner is required');
+    }
     const { getOwnedArtAssets } = await import('./art-assets');
     const assetIds = artwork.flatMap((item) => (item.asset_ref ? [item.asset_ref] : []));
     const owned = await getOwnedArtAssets(ownerId, assetIds);
-    if (owned.size !== new Set(assetIds).size)
+    if (owned.size !== new Set(assetIds).size) {
       throw new CncWorkerValidationError('ASSET_UNAVAILABLE', 'Artwork upload is unavailable');
+    }
     const assetKeys = Object.fromEntries(
       [...owned].map(([assetId, asset]) => [assetId, { key: asset.key, mime: asset.mime, sha256: asset.sha256 }]),
     );
@@ -617,7 +634,9 @@ export async function validateArtwork(
   const now = Date.now();
 
   const cached = readCache(key, now);
-  if (cached) return cached.value;
+  if (cached) {
+    return cached.value;
+  }
 
   const verdict = await postToWorker(path, body);
   writeCache(key, verdict, now);
@@ -635,7 +654,9 @@ async function awaitComputation(
   let computation = await submitCncComputation({ operation, request, ownerId, assetKeys });
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
-    if (computation.status === 'ready') return computation.result;
+    if (computation.status === 'ready') {
+      return computation.result;
+    }
     if (computation.status === 'failed') {
       if (
         !computation.errorCode ||
@@ -648,7 +669,9 @@ async function awaitComputation(
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
     const next = await readCncComputation(computation.id, ownerId);
-    if (!next) throw new CncWorkerUnavailableError('The computation expired');
+    if (!next) {
+      throw new CncWorkerUnavailableError('The computation expired');
+    }
     computation = next;
   }
   throw new CncWorkerUnavailableError('The pack generator did not respond in time');

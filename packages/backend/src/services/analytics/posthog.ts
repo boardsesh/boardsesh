@@ -157,7 +157,9 @@ const loggedDroppedProperties = new Set<string>();
 
 function readOptionalEnv(envName: string): string | null {
   const rawValue = process.env[envName];
-  if (!rawValue) return null;
+  if (!rawValue) {
+    return null;
+  }
 
   const trimmedValue = rawValue.trim();
   return trimmedValue.length > 0 ? trimmedValue : null;
@@ -168,10 +170,14 @@ function getProjectKeyConfig(): {
   envName: 'POSTHOG_PROJECT_KEY' | 'NEXT_PUBLIC_POSTHOG_KEY';
 } | null {
   const backendProjectKey = readOptionalEnv('POSTHOG_PROJECT_KEY');
-  if (backendProjectKey) return { projectKey: backendProjectKey, envName: 'POSTHOG_PROJECT_KEY' };
+  if (backendProjectKey) {
+    return { projectKey: backendProjectKey, envName: 'POSTHOG_PROJECT_KEY' };
+  }
 
   const publicProjectKey = readOptionalEnv('NEXT_PUBLIC_POSTHOG_KEY');
-  if (publicProjectKey) return { projectKey: publicProjectKey, envName: 'NEXT_PUBLIC_POSTHOG_KEY' };
+  if (publicProjectKey) {
+    return { projectKey: publicProjectKey, envName: 'NEXT_PUBLIC_POSTHOG_KEY' };
+  }
 
   return null;
 }
@@ -181,7 +187,9 @@ function sanitizeProperties(
   properties: AnalyticsProperties | undefined,
 ): SanitizedAnalyticsProperties {
   const sanitized: SanitizedAnalyticsProperties = {};
-  if (!properties) return sanitized;
+  if (!properties) {
+    return sanitized;
+  }
 
   for (const [propertyName, propertyValue] of Object.entries(properties)) {
     if (PERSONAL_PROPERTY_NAMES.has(propertyName.toLowerCase())) {
@@ -207,7 +215,9 @@ function eventScopedDistinctId(eventName: BackendAnalyticsEvent): string {
 }
 
 function getPosthogClient(): PostHog | null {
-  if (posthogClient) return posthogClient;
+  if (posthogClient) {
+    return posthogClient;
+  }
 
   const projectKeyConfig = getProjectKeyConfig();
   if (!projectKeyConfig) {
@@ -237,7 +247,9 @@ function getPosthogClient(): PostHog | null {
     }
     return null;
   }
-  if (initAttempted) return null;
+  if (initAttempted) {
+    return null;
+  }
   initAttempted = true;
 
   const host = readOptionalEnv('POSTHOG_HOST') ?? DEFAULT_POSTHOG_HOST;
@@ -293,9 +305,13 @@ export function getAnalyticsEnvironment(): string {
  * session's events. Rotating the salt breaks joins across the rotation.
  */
 export function hashSessionIdForAnalytics(sessionId: string | null | undefined): string | undefined {
-  if (!sessionId) return undefined;
+  if (!sessionId) {
+    return undefined;
+  }
   const salt = readOptionalEnv('POSTHOG_SESSION_HASH_SALT');
-  if (!salt) return undefined;
+  if (!salt) {
+    return undefined;
+  }
   return createHmac('sha256', salt).update(sessionId).digest('hex');
 }
 
@@ -304,7 +320,9 @@ export function captureBackendEvent(
   options: CaptureBackendEventOptions = {},
 ): boolean {
   const posthog = getPosthogClient();
-  if (!posthog) return false;
+  if (!posthog) {
+    return false;
+  }
 
   const properties = sanitizeProperties(eventName, options.properties);
   properties.service = 'boardsesh-backend';
@@ -338,7 +356,9 @@ export function captureBackendEvent(
  */
 export async function flushBackendEvents(): Promise<void> {
   const posthog = posthogClient;
-  if (!posthog) return;
+  if (!posthog) {
+    return;
+  }
   try {
     await posthog.flush();
   } catch (error) {
@@ -348,7 +368,9 @@ export async function flushBackendEvents(): Promise<void> {
 
 export async function shutdownPosthog(): Promise<void> {
   const posthog = posthogClient;
-  if (!posthog) return;
+  if (!posthog) {
+    return;
+  }
 
   posthogClient = null;
   initAttempted = false;

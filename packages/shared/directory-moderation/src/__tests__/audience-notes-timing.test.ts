@@ -82,7 +82,9 @@ describe('pickReportAudience', () => {
       'team_unclaimed_gym',
       'team',
     ];
-    for (const audience of audiences) expect(REPORT_AUDIENCE_COPY_KEYS[audience]).toMatch(/^report\.route/);
+    for (const audience of audiences) {
+      expect(REPORT_AUDIENCE_COPY_KEYS[audience]).toMatch(/^report\.route/);
+    }
   });
 });
 

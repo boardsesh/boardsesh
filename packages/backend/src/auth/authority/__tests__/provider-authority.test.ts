@@ -58,8 +58,9 @@ vi.mock('jose', async (original) => {
     ...actual,
     jwtVerify: async (...parameters: Parameters<typeof actual.jwtVerify>) => {
       const result = await actual.jwtVerify(...parameters);
-      if (result.payload.iss === 'https://appleid.apple.com' || result.payload.iss === 'https://accounts.google.com')
+      if (result.payload.iss === 'https://appleid.apple.com' || result.payload.iss === 'https://accounts.google.com') {
         await verificationPhase.afterProviderProof?.();
+      }
       return result;
     },
   };
@@ -109,12 +110,13 @@ async function resolve(
   email: string | null,
   provider: 'apple' | 'google' = 'apple',
 ) {
-  if (platform === 'native')
+  if (platform === 'native') {
     return post('/auth/native/oauth', {
       provider,
       identityToken: await providers.sign(provider, { sub: subject, email, email_verified: true }),
       name: { firstName: 'Native', lastName: 'Climber' },
     });
+  }
   const flow = randomBytes(32).toString('hex');
   const intent = await post(
     WEB_OAUTH_COMMAND_PATHS.intent,
@@ -136,19 +138,22 @@ async function resolve(
 }
 function owner(platform: Platform, body: Record<string, unknown>): string {
   const userId = platform === 'native' ? body.userId : (body.user as { id: string }).id;
-  if (typeof userId !== 'string') throw new Error('Missing public owner');
+  if (typeof userId !== 'string') {
+    throw new Error('Missing public owner');
+  }
   return userId;
 }
 async function select(to: IdentityAuthorityName) {
   await environment.database.transaction(async (transaction) => {
     const [manifest] = await transaction.select().from(authEmailProjection);
-    if (manifest.writerAuthority !== to)
+    if (manifest.writerAuthority !== to) {
       await switchIdentityAuthority(transaction, {
         projectionId,
         epoch: manifest.writerEpoch,
         from: manifest.writerAuthority,
         to,
       });
+    }
   });
 }
 async function seed(selected: IdentityAuthorityName, subject = randomUUID()) {
@@ -195,13 +200,17 @@ beforeAll(async () => {
     pending.add(operation);
     void operation
       .catch(() => {
-        if (!response.headersSent) response.writeHead(500).end();
+        if (!response.headersSent) {
+          response.writeHead(500).end();
+        }
       })
       .finally(() => pending.delete(operation));
   });
   await new Promise<void>((complete) => server.listen(0, '127.0.0.1', complete));
   const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('Missing owned provider HTTP listener');
+  if (!address || typeof address === 'string') {
+    throw new Error('Missing owned provider HTTP listener');
+  }
   origin = `http://127.0.0.1:${address.port}`;
   restoreFetch = providers.installFetch([origin]);
 });
@@ -236,7 +245,9 @@ afterEach(async () => {
 });
 afterAll(async () => {
   restoreFetch?.();
-  if (server) await new Promise<void>((complete) => server.close(() => complete()));
+  if (server) {
+    await new Promise<void>((complete) => server.close(() => complete()));
+  }
 });
 
 for (const selected of ['current-store', 'better-auth'] as const) {
@@ -244,7 +255,9 @@ for (const selected of ['current-store', 'better-auth'] as const) {
     for (const platform of ['web', 'native'] as const) {
       it(`${platform} creates through its selected writer with unchanged creation policy`, async () => {
         await select(selected);
-        if (selected === 'current-store') vi.stubEnv('AUTH_IDENTITY_MIRROR', 'on');
+        if (selected === 'current-store') {
+          vi.stubEnv('AUTH_IDENTITY_MIRROR', 'on');
+        }
         const subject = randomUUID();
         const email = `Mixed.${randomUUID()}@Example.test`;
         const result = await resolve(platform, subject, email);
@@ -295,8 +308,9 @@ for (const selected of ['current-store', 'better-auth'] as const) {
         });
         expect(saved.legacy).toHaveLength(1);
         expect(saved.canonical).toHaveLength(selected === 'better-auth' ? 1 : 0);
-        if (platform === 'native')
+        if (platform === 'native') {
           expect(result.body.accountCreation).toMatchObject({ accountCreated: false, userId: existing.userId });
+        }
       });
       it(`${platform} rolls back identity, reservation, profile and issued refresh if the directional mirror fails`, async () => {
         await select(selected);
@@ -347,16 +361,17 @@ for (const selected of ['current-store', 'better-auth'] as const) {
             const found = await storage.findProvider(provider, subject);
             if (found && !changed) {
               changed = true;
-              if (selected === 'better-auth')
+              if (selected === 'better-auth') {
                 await environment.database
                   .update(authAccount)
                   .set({ userId: otherUserId })
                   .where(and(eq(authAccount.providerId, provider), eq(authAccount.accountId, subject)));
-              else
+              } else {
                 await environment.database
                   .update(accounts)
                   .set({ userId: otherUserId })
                   .where(and(eq(accounts.provider, provider), eq(accounts.providerAccountId, subject)));
+              }
             }
             return found;
           },
@@ -431,11 +446,12 @@ it.each(['current-store', 'better-auth'] as const)(
                 revokedThrough: new Date(),
                 lastOperationId: randomUUID(),
               });
-              if (selected === 'better-auth')
+              if (selected === 'better-auth') {
                 await writer
                   .update(authAccount)
                   .set({ sourceGeneration: 1 })
                   .where(eq(authAccount.userId, existing.userId));
+              }
             });
           }
           return found;
@@ -471,16 +487,17 @@ it.each(['current-store', 'better-auth'] as const)(
     const holder = environment.database.transaction(async (transaction) => {
       const backend = await executeFirstRow<{ pid: number }>(transaction, sql`SELECT pg_backend_pid() AS pid`);
       blockingPid = backend!.pid;
-      if (selected === 'better-auth')
+      if (selected === 'better-auth') {
         await transaction
           .update(authAccount)
           .set({ userId: otherUserId })
           .where(and(eq(authAccount.providerId, 'apple'), eq(authAccount.accountId, existing.subject)));
-      else
+      } else {
         await transaction
           .update(accounts)
           .set({ userId: otherUserId })
           .where(and(eq(accounts.provider, 'apple'), eq(accounts.providerAccountId, existing.subject)));
+      }
       announceHeld();
       await released;
     });
@@ -501,10 +518,14 @@ it.each(['current-store', 'better-auth'] as const)(
           const [state] = await observer<
             { waiting: boolean }[]
           >`SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ${blockingPid}=ANY(pg_blocking_pids(pid)) AND wait_event_type='Lock') AS waiting`;
-          if (state.waiting) return;
+          if (state.waiting) {
+            return;
+          }
           await new Promise((complete) => setTimeout(complete, 10));
         }
-        if (stopped) return;
+        if (stopped) {
+          return;
+        }
         throw new Error('Provider row lock wait was not observed');
       })();
       await Promise.race([
@@ -549,7 +570,7 @@ function mutateAfterReceipt(mutate: () => void) {
   let mutated = false;
   return new Proxy(environment.database, {
     get(target, property, receiver): unknown {
-      if (property === 'transaction')
+      if (property === 'transaction') {
         return async <Result>(operation: (transaction: CurrentStoreTransaction) => Promise<Result>) => {
           const result = await target.transaction(operation);
           if (!mutated) {
@@ -558,6 +579,7 @@ function mutateAfterReceipt(mutate: () => void) {
           }
           return result;
         };
+      }
       const member: unknown = Reflect.get(target, property, receiver);
       return typeof member === 'function' ? member.bind(target) : member;
     },

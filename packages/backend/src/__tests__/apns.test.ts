@@ -53,14 +53,19 @@ const APNS_ENV_KEYS = [
 
 function snapshotEnv(): Record<string, string | undefined> {
   const snap: Record<string, string | undefined> = {};
-  for (const key of APNS_ENV_KEYS) snap[key] = process.env[key];
+  for (const key of APNS_ENV_KEYS) {
+    snap[key] = process.env[key];
+  }
   return snap;
 }
 
 function restoreEnv(snap: Record<string, string | undefined>): void {
   for (const key of APNS_ENV_KEYS) {
-    if (snap[key] === undefined) delete process.env[key];
-    else process.env[key] = snap[key];
+    if (snap[key] === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = snap[key];
+    }
   }
 }
 
@@ -76,8 +81,11 @@ function setApnsEnv(overrides: Partial<Record<(typeof APNS_ENV_KEYS)[number], st
     // `key in overrides` distinguishes "caller explicitly passed undefined"
     // (unset the env var) from "caller didn't mention this key" (use default).
     const value = key in overrides ? overrides[key] : defaults[key];
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
   }
 }
 
@@ -111,7 +119,9 @@ async function insertSession(sessionId: string): Promise<void> {
 }
 
 async function insertTokens(sessionId: string, tokens: string[]): Promise<void> {
-  if (tokens.length === 0) return;
+  if (tokens.length === 0) {
+    return;
+  }
   await db.insert(activityPushTokens).values(
     tokens.map((token) => ({
       token,
@@ -137,7 +147,9 @@ function contentStateForToken(
   token: string,
 ): (LiveActivityContentState & Record<string, unknown>) | undefined {
   for (const [notification, tokens] of calls) {
-    if (!tokens.includes(token)) continue;
+    if (!tokens.includes(token)) {
+      continue;
+    }
     const aps = notification.aps as { 'content-state'?: LiveActivityContentState & Record<string, unknown> };
     return aps['content-state'];
   }

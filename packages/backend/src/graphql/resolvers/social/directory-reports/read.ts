@@ -63,8 +63,12 @@ export function viewerRoleFor(
     return 'creator';
   }
   const gymId = reportGymId(report);
-  if (report.routedTo.includes('gym_staff') && gymId != null && viewer.staffing.staffed.has(gymId)) return 'gym_staff';
-  if (viewer.isAdmin) return 'admin';
+  if (report.routedTo.includes('gym_staff') && gymId != null && viewer.staffing.staffed.has(gymId)) {
+    return 'gym_staff';
+  }
+  if (viewer.isAdmin) {
+    return 'admin';
+  }
   return null;
 }
 
@@ -88,7 +92,9 @@ export function viewerCanResolve(
   role: DirectoryReportViewerRole,
   viewer: ReportViewer,
 ): boolean {
-  if (!isOpenDirectoryReportStatus(report.status)) return false;
+  if (!isOpenDirectoryReportStatus(report.status)) {
+    return false;
+  }
   return viewerHasReportResolutionAccess(report, role, viewer);
 }
 
@@ -98,9 +104,15 @@ export function viewerHasReportResolutionAccess(
   role: DirectoryReportViewerRole,
   viewer: ReportViewer,
 ): boolean {
-  if (viewer.isAdmin) return true;
-  if (isInAdminQueue(report)) return false;
-  if (role === 'creator') return true;
+  if (viewer.isAdmin) {
+    return true;
+  }
+  if (isInAdminQueue(report)) {
+    return false;
+  }
+  if (role === 'creator') {
+    return true;
+  }
   const gymId = reportGymId(report);
   return role === 'gym_staff' && gymId != null && viewer.staffing.managed.has(gymId);
 }
@@ -135,8 +147,9 @@ export async function loadReportResolutionAuthority(
     (role === 'gym_staff' &&
       report.targetKind === 'board' &&
       (!board || board.deletedAt !== null || !(await canAccessResource('board', board.uuid, userId, executor))))
-  )
+  ) {
     return null;
+  }
   return { viewer, board, role };
 }
 
@@ -159,7 +172,9 @@ export async function presentReports(
   reports: readonly DirectoryReportRow[],
   viewer: ReportViewer,
 ): Promise<DirectoryReport[]> {
-  if (reports.length === 0) return [];
+  if (reports.length === 0) {
+    return [];
+  }
   const boardIds = reports
     .flatMap((report) => [report.boardId, report.duplicateOfBoardId])
     .filter((id): id is number => id != null);
@@ -198,7 +213,9 @@ export async function presentReports(
   const readable = new Map<number, boolean>();
   const mayRead = async (boardId: number): Promise<boolean> => {
     const cached = readable.get(boardId);
-    if (cached !== undefined) return cached;
+    if (cached !== undefined) {
+      return cached;
+    }
     const board = boards.get(boardId);
     const allowed =
       board !== undefined &&
@@ -214,12 +231,16 @@ export async function presentReports(
   for (const report of reports) {
     const board = report.boardId != null ? boards.get(report.boardId) : undefined;
     const role = viewerRoleFor(report, board, viewer);
-    if (!role) continue;
+    if (!role) {
+      continue;
+    }
     if (report.targetKind === 'board') {
       // A deleted board's reports stay readable to its creator and admins; staff
       // read a board report only while they can read the board.
       const boardReadable = report.boardId != null && (await mayRead(report.boardId));
-      if (!boardReadable && !viewer.isAdmin && board?.ownerId !== viewer.userId) continue;
+      if (!boardReadable && !viewer.isAdmin && board?.ownerId !== viewer.userId) {
+        continue;
+      }
     }
     const gym = (() => {
       const gymId = reportGymId(report);
@@ -252,7 +273,9 @@ export async function presentReports(
       // still render the row.
       notes: reportReporters.flatMap((row) => {
         const suggestedSetup = readSetupSnapshot(row.suggestedSetup);
-        if (!row.note && !suggestedSetup) return [];
+        if (!row.note && !suggestedSetup) {
+          return [];
+        }
         return [
           {
             note: row.note ?? '',
@@ -295,13 +318,17 @@ export async function boardReportsFor(
     .from(dbSchema.userBoards)
     .where(eq(dbSchema.userBoards.uuid, boardUuid))
     .limit(1);
-  if (!board) return [];
+  if (!board) {
+    return [];
+  }
   const reports = await db
     .select()
     .from(dbSchema.directoryReports)
     .where(and(eq(dbSchema.directoryReports.boardId, board.id), waitingOrRecent()))
     .orderBy(desc(dbSchema.directoryReports.createdAt), desc(dbSchema.directoryReports.id));
-  if (reports.length === 0) return [];
+  if (reports.length === 0) {
+    return [];
+  }
   const viewer = await loadReportViewer(
     userId,
     roles,
@@ -461,10 +488,14 @@ export async function loadBoardReportFlags(
 ): Promise<Map<number, BoardReportFlags>> {
   const flags = new Map<number, BoardReportFlags>();
   if (!viewerId) {
-    for (const board of boards) flags.set(board.id, { openReportCount: null, viewerHasOpenReport: null });
+    for (const board of boards) {
+      flags.set(board.id, { openReportCount: null, viewerHasOpenReport: null });
+    }
     return flags;
   }
-  if (boards.length === 0) return flags;
+  if (boards.length === 0) {
+    return flags;
+  }
   const reports = await db
     .select({
       boardId: dbSchema.directoryReports.boardId,

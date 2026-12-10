@@ -127,7 +127,9 @@ function captureWorkerHandler(): (event: SocialEvent) => Promise<void> {
 
   new NotificationWorker(stubBroker).start();
 
-  if (!handler) throw new Error('NotificationWorker did not register a consumer');
+  if (!handler) {
+    throw new Error('NotificationWorker did not register a consumer');
+  }
   return handler;
 }
 

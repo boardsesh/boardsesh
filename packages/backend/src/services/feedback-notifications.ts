@@ -97,7 +97,9 @@ export async function enqueueFeedbackReply(
         { deliveryId },
         { ...NOTIFICATION_PUSH_RETRIES, db: enqueueOn(transaction) },
       );
-      if (!jobId) throw new Error('PUSH_ENQUEUE_FAILED');
+      if (!jobId) {
+        throw new Error('PUSH_ENQUEUE_FAILED');
+      }
     }
   }
   return {

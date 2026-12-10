@@ -30,7 +30,9 @@ async function readAttributionResponse(response: Response): Promise<unknown> {
   try {
     while (true) {
       const chunk = await reader.read();
-      if (chunk.done) break;
+      if (chunk.done) {
+        break;
+      }
       totalBytes += chunk.value.byteLength;
       if (totalBytes > APPLE_ADS_RESPONSE_MAX_BYTES) {
         await reader.cancel();
@@ -73,7 +75,9 @@ export async function exchangeAppleAdsToken(token: string): Promise<AppleAdsAttr
       if (!response.ok) {
         // Do not read Apple's error body: it can contain sensitive request data.
         await response.body?.cancel();
-        if (response.status === 400) return appleAdsTerminalResult('INVALID_TOKEN');
+        if (response.status === 400) {
+          return appleAdsTerminalResult('INVALID_TOKEN');
+        }
         if (response.status === 404) {
           return { status: 'RETRYABLE', attribution: null, retryAfterSeconds: 5, retryReason: 'not_ready' };
         }

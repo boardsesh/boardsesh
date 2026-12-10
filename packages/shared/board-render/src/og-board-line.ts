@@ -25,10 +25,14 @@ export function describeBoardConfig(boardName: string, layoutId: number, sizeId:
   // A layout named after its own board ("Kilter Board", "MoonBoard 2024") would
   // read as a stutter next to the brand, so keep only what the brand does not
   // already say.
-  if (layoutName && !layoutName.toLowerCase().includes(boardName.toLowerCase())) parts.push(layoutName);
+  if (layoutName && !layoutName.toLowerCase().includes(boardName.toLowerCase())) {
+    parts.push(layoutName);
+  }
 
   const sizeName = safely(() => getProductSize(boardName as BoardName, sizeId)?.name);
-  if (sizeName) parts.push(sizeName);
+  if (sizeName) {
+    parts.push(sizeName);
+  }
 
   return parts.join(OG_CARD_BOARD_LINE_SEPARATOR);
 }

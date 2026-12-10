@@ -194,7 +194,9 @@ describe('execute — rate-limit retry (#2655)', () => {
       let isCurrent = true;
       const promise = execute(
         () => {
-          if (!isCurrent) throw new Error('Connection retired');
+          if (!isCurrent) {
+            throw new Error('Connection retired');
+          }
           return client;
         },
         { query: 'mutation Foo { ok }' },

@@ -75,7 +75,9 @@ export function getJobQueue(): PgBoss | null {
 }
 
 export function requireJobQueue(): PgBoss {
-  if (!boss) throw new Error('job queue is not running; call startJobQueue() first');
+  if (!boss) {
+    throw new Error('job queue is not running; call startJobQueue() first');
+  }
   return boss;
 }
 
@@ -87,7 +89,9 @@ export function requireJobQueue(): PgBoss {
 export const DEFAULT_PGBOSS_POOL_SIZE = 2;
 
 export async function startJobQueue(): Promise<PgBoss> {
-  if (boss) return boss;
+  if (boss) {
+    return boss;
+  }
 
   const instance = createJobQueueClient({
     connectionString: getConnectionConfig().connectionString,
@@ -115,7 +119,9 @@ export async function startJobQueue(): Promise<PgBoss> {
  * the pool once nothing can enqueue any more.
  */
 export async function stopJobQueueWorkers(): Promise<void> {
-  if (!boss) return;
+  if (!boss) {
+    return;
+  }
   // Graceful: let an in-flight job finish rather than orphaning it into the
   // supervisor's reclaim window on every deploy. `timeout` bounds that wait so a
   // wedged handler cannot hold the deploy open past Railway's drain window
@@ -126,7 +132,9 @@ export async function stopJobQueueWorkers(): Promise<void> {
 
 /** Stop the queue (workers too, if `stopJobQueueWorkers()` did not) and close its pool. */
 export async function stopJobQueue(): Promise<void> {
-  if (!boss) return;
+  if (!boss) {
+    return;
+  }
   const instance = boss;
   boss = null;
   // A no-op stop plus a pool close when the workers already stopped; otherwise

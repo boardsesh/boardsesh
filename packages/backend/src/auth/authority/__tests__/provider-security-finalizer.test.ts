@@ -120,7 +120,9 @@ describe('buffered provider mutation selected-authority finalize transaction', (
             SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep'
           ) AS sleeping`;
           observedSleep = state.sleeping;
-          if (!observedSleep) await new Promise((resolve) => setTimeout(resolve, 10));
+          if (!observedSleep) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
         }
         const reply = await pending;
         expect(observedSleep).toBe(true);
@@ -212,7 +214,9 @@ describe('buffered provider mutation selected-authority finalize transaction', (
         providerProof: null,
       });
       expect(prepared.outcome).toBe('prepared');
-      if (prepared.outcome !== 'prepared') throw new Error('Unlink preparation unavailable');
+      if (prepared.outcome !== 'prepared') {
+        throw new Error('Unlink preparation unavailable');
+      }
       const command = { ...intent, ...bound, ...proof, ...prepared, subject };
       expect(await finalizeProviderSecurityMutation(environment.database, runtime, command)).toEqual({
         outcome: 'committed',
@@ -270,7 +274,9 @@ describe('buffered provider mutation selected-authority finalize transaction', (
       // The requesting session survives: same id, same token, same sign-in time and expiry.
       const accepted = await admit(owner.credential);
       expect(accepted.status).toBe('admitted');
-      if (accepted.status !== 'admitted') throw new Error('Requesting session was denied');
+      if (accepted.status !== 'admitted') {
+        throw new Error('Requesting session was denied');
+      }
       expect(accepted.session).toMatchObject({
         userId: owner.userId,
         authSessionId: owner.sid,

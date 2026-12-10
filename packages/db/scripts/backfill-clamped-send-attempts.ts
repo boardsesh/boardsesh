@@ -153,7 +153,9 @@ type Snapshot = {
 /** Parses the PostHog export. Accepts JSONL or CSV with a header row. */
 function parseEvents(path: string): TickEvent[] {
   const raw = readFileSync(path, 'utf8').trim();
-  if (!raw) return [];
+  if (!raw) {
+    return [];
+  }
 
   const lines = raw.split('\n').filter((line) => line.trim().length > 0);
   const isJsonl = lines[0].trimStart().startsWith('{');
@@ -230,7 +232,9 @@ async function revert(snapshotPath: string) {
 }
 
 async function main() {
-  if (revertPath) return revert(revertPath);
+  if (revertPath) {
+    return revert(revertPath);
+  }
 
   if (!eventsPath) {
     console.error('Missing --events <file>. See the header of this script for the PostHog query.');
@@ -279,8 +283,11 @@ async function main() {
     for (const row of suspects) {
       const key = `${row.email}|${row.climbUuid}`;
       const bucket = byKey.get(key);
-      if (bucket) bucket.push(row);
-      else byKey.set(key, [row]);
+      if (bucket) {
+        bucket.push(row);
+      } else {
+        byKey.set(key, [row]);
+      }
     }
 
     const toleranceMs = toleranceMinutes * 60_000;
@@ -302,7 +309,9 @@ async function main() {
         unmatched += 1;
         continue;
       }
-      if (withinTolerance.length > 1) ambiguous += 1;
+      if (withinTolerance.length > 1) {
+        ambiguous += 1;
+      }
 
       // Greedy nearest match, one event to one row. Ambiguity is counted and
       // reported rather than silently resolved.

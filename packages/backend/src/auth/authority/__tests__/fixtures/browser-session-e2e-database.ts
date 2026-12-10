@@ -60,12 +60,16 @@ async function enforcedManifest(owner: PoolInstance): Promise<{ projectionId: st
       .select()
       .from(authEmailProjection)
       .where(eq(authEmailProjection.isCurrent, true));
-    if (current?.phase === 'enforced') return { projectionId: current.projectionId, writerEpoch: current.writerEpoch };
+    if (current?.phase === 'enforced') {
+      return { projectionId: current.projectionId, writerEpoch: current.writerEpoch };
+    }
     if (current?.phase === 'prepared') {
       await transaction.update(authEmailProjection).set({ phase: 'enforced' });
       return { projectionId: current.projectionId, writerEpoch: current.writerEpoch };
     }
-    if (current) throw new Error(`The current authority manifest is ${current.phase}; recreate the dev database.`);
+    if (current) {
+      throw new Error(`The current authority manifest is ${current.phase}; recreate the dev database.`);
+    }
     const prepared = await prepareProjectionUnderUsersTableLock(transaction as unknown as CurrentStoreTransaction, {
       projectionId: `${PROJECTION_ID_PREFIX}${randomUUID()}`,
     });

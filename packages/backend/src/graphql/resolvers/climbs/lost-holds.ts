@@ -91,10 +91,18 @@ export async function resolveClimbLostHolds(
 ): Promise<GraphQLLostHold[] | null> {
   // Fast paths only. Each one can withhold rows and none can produce any, so a
   // forged parent buys nothing: the authorization is in the query below.
-  if (climb.boardType !== 'spray') return null;
-  if (climb.missingHoldCount == null) return null;
-  if (climb.missingHoldCount === 0) return [];
-  if (!climb.uuid) return null;
+  if (climb.boardType !== 'spray') {
+    return null;
+  }
+  if (climb.missingHoldCount == null) {
+    return null;
+  }
+  if (climb.missingHoldCount === 0) {
+    return [];
+  }
+  if (!climb.uuid) {
+    return null;
+  }
 
   const installedVersion = alias(dbSchema.sprayWallVersions, 'installed_version');
   const removedVersion = alias(dbSchema.sprayWallVersions, 'removed_version');

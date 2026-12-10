@@ -50,7 +50,9 @@ function readCatalogSources(catalogDir: string): MoonBoardCatalogSource[] {
     .readdirSync(catalogDir)
     .filter((fileName) => fileName.toLowerCase().endsWith('.json'))
     .sort();
-  if (fileNames.length === 0) throw new Error(`No JSON catalog files found in ${catalogDir}`);
+  if (fileNames.length === 0) {
+    throw new Error(`No JSON catalog files found in ${catalogDir}`);
+  }
 
   return fileNames.map((fileName) => {
     const parsed: unknown = JSON.parse(fs.readFileSync(path.join(catalogDir, fileName), 'utf8'));
@@ -78,8 +80,9 @@ async function assertGradeRowsReady(transaction: ScriptTransaction): Promise<voi
   for (const difficultyId of MOONBOARD_8C_DIFFICULTY_IDS) {
     const row = rowsByDifficulty.get(difficultyId);
     const expectedName = EXPECTED_GRADE_NAMES.get(difficultyId);
-    if (row === undefined) problems.push(`difficulty ${difficultyId} is missing`);
-    else if (row.boulderName !== expectedName || row.isListed !== true) {
+    if (row === undefined) {
+      problems.push(`difficulty ${difficultyId} is missing`);
+    } else if (row.boulderName !== expectedName || row.isListed !== true) {
       problems.push(
         `difficulty ${difficultyId} expected ${expectedName}/listed, found ${row.boulderName ?? 'NULL'}/${String(row.isListed)}`,
       );
@@ -95,7 +98,9 @@ async function loadStoredRows(
   targets: readonly MoonBoardGradeRepairTarget[],
 ): Promise<MoonBoardStoredGradeRow[]> {
   const canonicalUuids = [...new Set(targets.map((target) => target.canonicalUuid))];
-  if (canonicalUuids.length === 0) return [];
+  if (canonicalUuids.length === 0) {
+    return [];
+  }
 
   return transaction
     .select({
@@ -168,9 +173,15 @@ async function applyGradeUpdate(transaction: ScriptTransaction, update: MoonBoar
 
 function filledColumns(update: MoonBoardGradeRepairUpdate): string {
   const columns: string[] = [];
-  if (update.fillDisplayDifficulty) columns.push('display_difficulty');
-  if (update.fillBenchmarkDifficulty) columns.push('benchmark_difficulty');
-  if (update.fillDifficultyAverage) columns.push('difficulty_average');
+  if (update.fillDisplayDifficulty) {
+    columns.push('display_difficulty');
+  }
+  if (update.fillBenchmarkDifficulty) {
+    columns.push('benchmark_difficulty');
+  }
+  if (update.fillDifficultyAverage) {
+    columns.push('difficulty_average');
+  }
   return columns.join(',');
 }
 
@@ -209,7 +220,9 @@ async function main(): Promise<void> {
         .join(', ')}`,
     );
   }
-  if (apply && candidates.length === 0) throw new Error('Catalog contains no 8C/8C+ configurations; refusing --apply');
+  if (apply && candidates.length === 0) {
+    throw new Error('Catalog contains no 8C/8C+ configurations; refusing --apply');
+  }
 
   const databaseUrl = getScriptDatabaseUrl();
   console.info(
@@ -219,8 +232,11 @@ async function main(): Promise<void> {
   const { db, close } = createScriptDb(databaseUrl);
   try {
     await db.transaction(async (transaction) => {
-      if (apply) await transaction.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`);
-      else await transaction.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`);
+      if (apply) {
+        await transaction.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`);
+      } else {
+        await transaction.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`);
+      }
       await transaction.execute(sql`SET LOCAL lock_timeout = '5s'`);
       await transaction.execute(sql`SET LOCAL statement_timeout = '2min'`);
       if (apply) {

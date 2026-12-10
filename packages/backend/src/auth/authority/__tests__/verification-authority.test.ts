@@ -44,13 +44,14 @@ const digest = (token: string) => createHash('sha256').update(`email-verificatio
 async function selectAuthority(to: IdentityAuthorityName) {
   await environment.database.transaction(async (transaction) => {
     const [manifest] = await transaction.select().from(authEmailProjection);
-    if (manifest.writerAuthority !== to)
+    if (manifest.writerAuthority !== to) {
       await switchIdentityAuthority(transaction, {
         projectionId,
         epoch: manifest.writerEpoch,
         from: manifest.writerAuthority,
         to,
       });
+    }
   });
 }
 async function fixture() {
@@ -86,7 +87,9 @@ async function resend(email: string) {
 }
 async function issue(email: string) {
   const reply = await resend(email);
-  if (reply.outcome !== 'accepted' || !reply.mailPlan) throw new Error('Owned verification receipt missing');
+  if (reply.outcome !== 'accepted' || !reply.mailPlan) {
+    throw new Error('Owned verification receipt missing');
+  }
   return reply.mailPlan;
 }
 function command(token: string, email?: string): VerifyEmailCommand {
@@ -174,7 +177,7 @@ describe('selected authority verification and resend', () => {
   afterAll(async () => environment?.close());
 
   for (const selected of ['current-store', 'better-auth'] as const) {
-    for (const mirror of ['on', 'off'] as const)
+    for (const mirror of ['on', 'off'] as const) {
       it(`${selected}, mirror ${mirror}: verifies UID receipts once with original clock, identity and generations`, async () => {
         const owner = await fixture();
         await selectAuthority(selected);
@@ -204,6 +207,7 @@ describe('selected authority verification and resend', () => {
         expect((await consume(mail.token)).outcome).toBe('invalid_token');
         await assertIdentityUnchanged(owner);
       });
+    }
 
     it(`${selected}: preserves legacy link bytes/deadline and existing verification timestamp`, async () => {
       const owner = await fixture();
@@ -253,26 +257,28 @@ describe('selected authority verification and resend', () => {
       expect(await verifiedAt(owner.userId)).toEqual((await tokenRow(mail.token)).consumedAt);
     });
 
-    for (const drift of ['address', 'purpose', 'generation'] as const)
+    for (const drift of ['address', 'purpose', 'generation'] as const) {
       it(`${selected}: refuses ${drift} drift without consuming the token`, async () => {
         const owner = await fixture();
         await selectAuthority(selected);
         const mail = await issue(owner.email);
-        if (drift === 'address')
+        if (drift === 'address') {
           await environment.database
             .update(users)
             .set({ email: `changed-${owner.email}` })
             .where(eq(users.id, owner.userId));
-        else if (drift === 'generation')
+        } else if (drift === 'generation') {
           await environment.database
             .update(authEmailVerificationTokens)
             .set({ subjectGeneration: 1 })
             .where(eq(authEmailVerificationTokens.tokenHash, digest(mail.token)));
+        }
         const presented = drift === 'purpose' ? mail.token.replace(/^ev1_/, 'pr1_') : mail.token;
         expect((await consume(presented)).outcome).toBe('invalid_token');
         expect((await tokenRow(mail.token)).consumedAt).toBeNull();
         expect(await verifiedAt(owner.userId)).toBeNull();
       });
+    }
 
     it(`${selected}: rolls back verification, receipt, terminal generation and command claim when mirror fails`, async () => {
       const owner = await fixture();
@@ -295,7 +301,7 @@ describe('selected authority verification and resend', () => {
       expect((await consumeEmailVerification(environment.database, authority, request)).outcome).toBe('verified');
     });
 
-    for (const operation of ['resend', 'consume'] as const)
+    for (const operation of ['resend', 'consume'] as const) {
       it(`${selected}: rejects an authority switch after selection before ${operation} can commit`, async () => {
         const owner = await fixture();
         await selectAuthority(selected);
@@ -321,5 +327,6 @@ describe('selected authority verification and resend', () => {
         expect((await verificationState(owner.userId)).generation).toBe(1);
         expect((await consume(mail.token)).outcome).toBe('verified');
       });
+    }
   }
 });

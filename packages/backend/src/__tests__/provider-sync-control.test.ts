@@ -179,7 +179,9 @@ describe('a board-wide job holding the donor it borrowed', () => {
       boardType: 'tension',
       candidateFilter: eq(auroraCredentials.userId, USER_ID),
     });
-    if (!donor) throw new Error('expected a donor');
+    if (!donor) {
+      throw new Error('expected a donor');
+    }
     return donor;
   };
   const holdBorrowed = (donor: Awaited<ReturnType<typeof borrow>>) =>
@@ -485,7 +487,9 @@ describe('reconciler step', () => {
         const [backend] = await transaction.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
         locked(backend.pid);
         await changeAllowed;
-        if (change === 'relink') await rotateLinkGeneration(transaction, { ...key, linked: true });
+        if (change === 'relink') {
+          await rotateLinkGeneration(transaction, { ...key, linked: true });
+        }
         await setPendingProviderSyncRun(transaction, { ...key, runId: replacement });
       });
       const blockingPid = await lockHeld;

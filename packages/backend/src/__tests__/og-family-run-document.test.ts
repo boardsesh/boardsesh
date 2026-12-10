@@ -10,7 +10,9 @@ vi.mock('../graphql/index', () => ({
     resolvers: {
       Query: {
         ping: () => {
-          if (errors.next) throw errors.next;
+          if (errors.next) {
+            throw errors.next;
+          }
           return 'pong';
         },
       },

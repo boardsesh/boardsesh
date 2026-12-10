@@ -18,7 +18,9 @@ function firmware({ ledCount = 300 }: { ledCount?: number } = {}) {
   const nl = { active: false, old: false, start: 0, delayMs: 0, dur: 60, mode: 1, tbri: 0 };
 
   function handleNightlight() {
-    if (now - lastTick < 100) return;
+    if (now - lastTick < 100) {
+      return;
+    }
     lastTick = now;
     if (stalledTicks > 0) {
       stalledTicks--;
@@ -32,7 +34,9 @@ function firmware({ ledCount = 300 }: { ledCount?: number } = {}) {
       }
       if ((now - nl.start) / nl.delayMs >= 1) {
         nl.active = false;
-        if (nl.mode === 0) wall.bri = nl.tbri;
+        if (nl.mode === 0) {
+          wall.bri = nl.tbri;
+        }
         nl.old = false;
       }
     } else if (nl.old) {
@@ -50,24 +54,40 @@ function firmware({ ledCount = 300 }: { ledCount?: number } = {}) {
   }
 
   function apply(command: Record<string, unknown>) {
-    if (typeof command.bri === 'number') wall.bri = command.bri;
-    if (command.on === true && wall.bri === 0) wall.bri = wall.briLast;
+    if (typeof command.bri === 'number') {
+      wall.bri = command.bri;
+    }
+    if (command.on === true && wall.bri === 0) {
+      wall.bri = wall.briLast;
+    }
     if (command.on === false && wall.bri > 0) {
       wall.briLast = wall.bri;
       wall.bri = 0;
     }
     const night = command.nl as Record<string, unknown> | undefined;
     if (night) {
-      if (typeof night.on === 'boolean') nl.active = night.on;
-      if (typeof night.dur === 'number') nl.dur = night.dur;
-      if (typeof night.mode === 'number') nl.mode = night.mode;
-      if (typeof night.tbri === 'number') nl.tbri = night.tbri;
+      if (typeof night.on === 'boolean') {
+        nl.active = night.on;
+      }
+      if (typeof night.dur === 'number') {
+        nl.dur = night.dur;
+      }
+      if (typeof night.mode === 'number') {
+        nl.mode = night.mode;
+      }
+      if (typeof night.tbri === 'number') {
+        nl.tbri = night.tbri;
+      }
     }
     // stateUpdated(): reaching the target brightness ends the nightlight, except
     // for a request with `udpn.nn` (CALL_MODE_NO_NOTIFY), which skips that check.
     const noNotify = (command.udpn as Record<string, unknown> | undefined)?.nn === true;
-    if (!noNotify && wall.bri === nl.tbri && nl.mode !== 3) nl.active = false;
-    if (wall.bri > 0) wall.briLast = wall.bri;
+    if (!noNotify && wall.bri === nl.tbri && nl.mode !== 3) {
+      nl.active = false;
+    }
+    if (wall.bri > 0) {
+      wall.briLast = wall.bri;
+    }
   }
 
   function state() {
@@ -89,8 +109,9 @@ function firmware({ ledCount = 300 }: { ledCount?: number } = {}) {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     // A request takes a few milliseconds, but the nightlight handler never runs inside it.
     now += 3;
-    if (url.endsWith('/json/info'))
+    if (url.endsWith('/json/info')) {
       return new Response(JSON.stringify({ name: 'Wall', ver: '16.0.1', leds: { count: info.ledCount } }));
+    }
     if (typeof init?.body === 'string') {
       apply(JSON.parse(init.body) as Record<string, unknown>);
       return new Response(JSON.stringify({ success: true }));

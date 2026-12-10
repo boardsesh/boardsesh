@@ -39,8 +39,9 @@ const stage = await mkdtemp(path.join(tmpdir(), 'boardsesh-mcp-package-'));
 try {
   const payload = path.join(stage, 'package');
   await mkdir(payload);
-  for (const filename of manifest.files)
+  for (const filename of manifest.files) {
     await cp(path.join(packageRoot, filename), path.join(payload, filename), { recursive: true });
+  }
   // The archive has no private workspace or build-time dependencies.
   delete manifest.devDependencies;
   delete manifest.scripts;

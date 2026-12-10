@@ -25,15 +25,33 @@ type FakeReqOptions = {
 function createFakeReq(options: FakeReqOptions): ProxyReq {
   const listeners: Record<string, Array<(arg?: unknown) => void>> = {};
   const headers: Record<string, string> = { host: 'ws.boardsesh.com' };
-  if (options.origin) headers.origin = options.origin;
-  if (options.contentType) headers['content-type'] = options.contentType;
-  if (options.contentEncoding) headers['content-encoding'] = options.contentEncoding;
-  if (options.forwardedFor) headers['x-forwarded-for'] = options.forwardedFor;
-  if (options.userAgent) headers['user-agent'] = options.userAgent;
-  if (options.country) headers['cf-ipcountry'] = options.country;
-  if (options.analyticsConsent) headers['x-boardsesh-analytics-consent'] = options.analyticsConsent;
-  if (options.cfConnectingIp) headers['cf-connecting-ip'] = options.cfConnectingIp;
-  if (options.originProof) headers['x-boardsesh-origin-proof'] = options.originProof;
+  if (options.origin) {
+    headers.origin = options.origin;
+  }
+  if (options.contentType) {
+    headers['content-type'] = options.contentType;
+  }
+  if (options.contentEncoding) {
+    headers['content-encoding'] = options.contentEncoding;
+  }
+  if (options.forwardedFor) {
+    headers['x-forwarded-for'] = options.forwardedFor;
+  }
+  if (options.userAgent) {
+    headers['user-agent'] = options.userAgent;
+  }
+  if (options.country) {
+    headers['cf-ipcountry'] = options.country;
+  }
+  if (options.analyticsConsent) {
+    headers['x-boardsesh-analytics-consent'] = options.analyticsConsent;
+  }
+  if (options.cfConnectingIp) {
+    headers['cf-connecting-ip'] = options.cfConnectingIp;
+  }
+  if (options.originProof) {
+    headers['x-boardsesh-origin-proof'] = options.originProof;
+  }
 
   const req = {
     method: options.method,
@@ -79,12 +97,17 @@ function createFakeRes(): FakeRes {
     }),
     writeHead: vi.fn((status: number, headerMap?: Record<string, string>) => {
       captured.status = status;
-      if (headerMap) Object.assign(captured.headers!, headerMap);
+      if (headerMap) {
+        Object.assign(captured.headers!, headerMap);
+      }
       captured.headersSent = true;
     }),
     end: vi.fn((chunk?: unknown) => {
-      if (typeof chunk === 'string') captured.body = chunk;
-      else if (chunk instanceof Uint8Array) captured.body = new TextDecoder().decode(chunk);
+      if (typeof chunk === 'string') {
+        captured.body = chunk;
+      } else if (chunk instanceof Uint8Array) {
+        captured.body = new TextDecoder().decode(chunk);
+      }
     }),
     get headersSent() {
       return captured.headersSent ?? false;

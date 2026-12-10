@@ -44,8 +44,9 @@ afterEach(() => {
 
 describe('CNC generator process isolation', () => {
   it('uses fixed shell-free arguments, stdin input, and a credential allowlist', async () => {
-    for (const key of ['DATABASE_URL', 'SMTP_PASSWORD', 'NEXTAUTH_SECRET', 'CNC_WORKER_SECRET'])
+    for (const key of ['DATABASE_URL', 'SMTP_PASSWORD', 'NEXTAUTH_SECRET', 'CNC_WORKER_SECRET']) {
       vi.stubEnv(key, 'excluded-secret');
+    }
     vi.stubEnv('FINGERPRINT_SECRET', 'durable-mark');
     vi.stubEnv('PRIVATE_AWS_SECRET_ACCESS_KEY', 'private-storage-key');
     vi.stubEnv('CNC_GENERATOR_PYTHON', '/venv/python');
@@ -62,8 +63,9 @@ describe('CNC generator process isolation', () => {
       FINGERPRINT_SECRET: 'durable-mark',
       PRIVATE_AWS_SECRET_ACCESS_KEY: 'private-storage-key',
     });
-    for (const key of ['DATABASE_URL', 'SMTP_PASSWORD', 'NEXTAUTH_SECRET', 'CNC_WORKER_SECRET'])
+    for (const key of ['DATABASE_URL', 'SMTP_PASSWORD', 'NEXTAUTH_SECRET', 'CNC_WORKER_SECRET']) {
       expect(options.env).not.toHaveProperty(key);
+    }
     reply({ result: { name: 'cncpack', protocolVersion: 1 } });
     await expect(result).resolves.toEqual({
       buildSha: BUILD_SHA,

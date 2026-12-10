@@ -42,7 +42,9 @@ function requestSignal(signal?: AbortSignal): AbortSignal {
 
 function retryAfterSeconds(response: Response): number | undefined {
   const header = response.headers?.get('retry-after');
-  if (!header) return undefined;
+  if (!header) {
+    return undefined;
+  }
   const seconds = /^\d+$/.test(header) ? Number(header) : Math.ceil((Date.parse(header) - Date.now()) / 1000);
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
 }
@@ -54,8 +56,12 @@ export async function isStravaAccessRevoked(accessToken: string, signal?: AbortS
     signal: requestSignal(signal),
   });
   await response.body?.cancel();
-  if (response.status === 401) return true;
-  if (!response.ok) throw new IntegrationHttpError('Strava authorization check failed', response.status);
+  if (response.status === 401) {
+    return true;
+  }
+  if (!response.ok) {
+    throw new IntegrationHttpError('Strava authorization check failed', response.status);
+  }
   return false;
 }
 

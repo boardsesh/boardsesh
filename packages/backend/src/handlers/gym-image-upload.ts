@@ -82,7 +82,9 @@ export type GymImageUploadConfig = {
  */
 export function extractAuthTokenFromHeader(req: IncomingMessage): string | null {
   const authHeader = req.headers.authorization;
-  if (!authHeader) return null;
+  if (!authHeader) {
+    return null;
+  }
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   return match ? match[1] : null;
 }
@@ -128,7 +130,9 @@ export function createGymImageUploadHandler(
   config: GymImageUploadConfig,
 ): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
   return async function handleGymImageUpload(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!applyCorsHeaders(req, res)) return;
+    if (!applyCorsHeaders(req, res)) {
+      return;
+    }
 
     // Validate authentication
     const token = extractAuthTokenFromHeader(req);
@@ -139,7 +143,9 @@ export function createGymImageUploadHandler(
     }
 
     const admission = await validateHttpAuthToken(token, res);
-    if (!admission.available) return;
+    if (!admission.available) {
+      return;
+    }
     const authResult = admission.auth;
     if (!authResult) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
@@ -183,7 +189,9 @@ export function createGymImageUploadHandler(
       let invalidMimeType = false;
 
       busboy.on('field', (name: string, value: string) => {
-        if (name === 'gymUuid') gymUuid = value;
+        if (name === 'gymUuid') {
+          gymUuid = value;
+        }
       });
 
       busboy.on('file', (name: string, stream: NodeJS.ReadableStream, info: { mimeType: string }) => {
@@ -335,7 +343,9 @@ export function createGymImageUploadHandler(
               .where(and(eq(dbSchema.gyms.uuid, uploadGymUuid), isNull(dbSchema.gyms.deletedAt)))
               .limit(1)
               .for('update');
-            if (!currentGym) throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
+            if (!currentGym) {
+              throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
+            }
             if (!(await userCanEditGym(currentGym, authenticatedUserId, transaction))) {
               throw new GraphQLError('You do not have permission to edit this gym', {
                 extensions: { code: 'FORBIDDEN' },
@@ -364,7 +374,9 @@ export function createGymImageUploadHandler(
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ success: true, [config.responseUrlKey]: storedUrl, gym: savedGym }));
         } catch (saveErr) {
-          if (storedUrl && !attachmentCommitted) await removeVersionedGymImage(gymUuid, config.kind, storedUrl);
+          if (storedUrl && !attachmentCommitted) {
+            await removeVersionedGymImage(gymUuid, config.kind, storedUrl);
+          }
           if (saveErr instanceof UndecodableImageError) {
             // Also covers UPLOAD_MAX_INPUT_PIXELS: log sharp's reason so a real
             // device format that starts failing shows up.

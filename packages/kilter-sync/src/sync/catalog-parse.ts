@@ -118,12 +118,16 @@ export function decodeGripsClimbConcat(
   while ((match = tokens.exec(climbConcat)) !== null) {
     // A gap between tokens means an encoding we don't understand. Stop and let
     // the full-consumption check below reject it rather than dropping holds.
-    if (match.index !== consumed) break;
+    if (match.index !== consumed) {
+      break;
+    }
     consumed = tokens.lastIndex;
 
     const holeId = Number(match[1]);
     const placementId = holeToPlacement.get(holeId);
-    if (placementId === undefined) return { ok: false, reason: 'unplaceable_hole', holeId };
+    if (placementId === undefined) {
+      return { ok: false, reason: 'unplaceable_hole', holeId };
+    }
 
     // s/e are 1-based on the wire; frames are 0-based everywhere below.
     const startFrame = match[3] === undefined ? 1 : Number(match[3]);
@@ -158,7 +162,9 @@ export function decodeGripsClimbConcat(
   // If the scan didn't consume the whole string, bail rather than silently
   // dropping holds — that would corrupt the fingerprint and light the wrong
   // holds on the wall.
-  if (consumed !== climbConcat.length) return { ok: false, reason: 'unparsable_concat', offset: consumed };
+  if (consumed !== climbConcat.length) {
+    return { ok: false, reason: 'unparsable_concat', offset: consumed };
+  }
 
   const holds: HoldTuple[] = [];
   const frameStrings: string[] = [];
@@ -170,13 +176,19 @@ export function decodeGripsClimbConcat(
       for (const placementId of clears) {
         // A placement re-lit on the same frame it would go out stays lit —
         // emitting the `x` too would be noise the Aurora catalog omits.
-        if (!sets?.has(placementId)) entries.push({ placementId, roleCode: null });
+        if (!sets?.has(placementId)) {
+          entries.push({ placementId, roleCode: null });
+        }
       }
     }
     if (sets) {
-      for (const [placementId, roleCode] of sets) entries.push({ placementId, roleCode });
+      for (const [placementId, roleCode] of sets) {
+        entries.push({ placementId, roleCode });
+      }
     }
-    if (totalFrames > 1) entries.sort((left, right) => left.placementId - right.placementId);
+    if (totalFrames > 1) {
+      entries.sort((left, right) => left.placementId - right.placementId);
+    }
 
     let frameString = '';
     for (const entry of entries) {
@@ -229,11 +241,17 @@ export function findUniqueDecodableLayout(
 ): UniqueDecodableLayout | null {
   let onlyHit: UniqueDecodableLayout | null = null;
   for (const [layoutId, holeToPlacement] of holeToPlacementByLayout) {
-    if (layoutId === sourceLayoutId) continue;
+    if (layoutId === sourceLayoutId) {
+      continue;
+    }
     const decoded = decodeGripsClimbConcat(climbConcat, holeToPlacement, frameCount);
-    if (!decoded.ok) continue;
+    if (!decoded.ok) {
+      continue;
+    }
     // A second decodable layout makes the target a coin flip — refuse instead.
-    if (onlyHit !== null) return null;
+    if (onlyHit !== null) {
+      return null;
+    }
     onlyHit = { layoutId, decoded };
   }
   return onlyHit;

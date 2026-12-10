@@ -65,7 +65,9 @@ function readMutationField(payload: unknown, mutationName: string): Record<strin
     throw new Error(`${mutationName} returned GraphQL errors or an invalid response`);
   }
   const field = payload.data[mutationName];
-  if (!isRecord(field)) throw new Error(`${mutationName} returned an invalid result`);
+  if (!isRecord(field)) {
+    throw new Error(`${mutationName} returned an invalid result`);
+  }
   return field;
 }
 

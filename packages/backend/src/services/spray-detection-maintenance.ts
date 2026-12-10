@@ -35,7 +35,9 @@ export async function reconcileSprayDetections(boss: PgBoss): Promise<void> {
     const invalid = !source || !sprayDetectionSourceIsCurrent(source);
     const job = await boss.getJobById(SPRAY_DETECTION_QUEUE, detection.jobId);
     const failed = !job || job.state === 'failed' || job.state === 'cancelled' || job.state === 'completed';
-    if (!expired && !invalid && !failed) continue;
+    if (!expired && !invalid && !failed) {
+      continue;
+    }
     await db
       .update(sprayWallDetections)
       .set({
@@ -47,7 +49,9 @@ export async function reconcileSprayDetections(boss: PgBoss): Promise<void> {
       .where(
         and(eq(sprayWallDetections.id, detection.id), inArray(sprayWallDetections.status, ['pending', 'running'])),
       );
-    if (job && (expired || invalid)) await boss.cancel(SPRAY_DETECTION_QUEUE, detection.jobId);
+    if (job && (expired || invalid)) {
+      await boss.cancel(SPRAY_DETECTION_QUEUE, detection.jobId);
+    }
   }
 }
 

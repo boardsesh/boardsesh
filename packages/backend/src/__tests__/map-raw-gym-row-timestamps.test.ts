@@ -12,8 +12,11 @@ describe('mapRawGymRow timestamps', () => {
   });
 
   afterAll(() => {
-    if (originalTz === undefined) delete process.env.TZ;
-    else process.env.TZ = originalTz;
+    if (originalTz === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = originalTz;
+    }
   });
 
   const baseRow = {

@@ -61,35 +61,41 @@ export function loadQuantumGeometryTables(sourcePath: string): QuantumGeometryTa
   const sourceText = readFileSync(sourcePath, 'utf8');
   const source = JSON.parse(sourceText) as QuantumGeometrySource;
   const sourceSha256 = createHash('sha256').update(sourceText).digest('hex');
-  if (!Array.isArray(source.models) || !Array.isArray(source.diodes) || !source.provenance)
+  if (!Array.isArray(source.models) || !Array.isArray(source.diodes) || !source.provenance) {
     throw new Error('Invalid Quantum geometry source');
+  }
   const models = {} as QuantumGeometryTables['models'];
   const holesByLayout = new Map<string, Map<number, HoldTuple>>();
   const leds: QuantumGeometryTables['leds'] = {};
   const canonicalByUuid = new Map<string, string>();
   const sourceDiodesByLayout = new Map<number, Map<string, QuantumSourceDiodeBinding>>();
   const sourceModels = new Map(source.models.map((model) => [model.model, model]));
-  if (sourceModels.size !== Object.keys(QUANTUM_MODELS).length)
+  if (sourceModels.size !== Object.keys(QUANTUM_MODELS).length) {
     throw new Error('Quantum source must contain exactly the supported models');
+  }
   for (const [modelName, model] of Object.entries(QUANTUM_MODELS) as [
     QuantumModelName,
     (typeof QUANTUM_MODELS)[QuantumModelName],
   ][]) {
     const sourceModel = sourceModels.get(modelName);
-    if (!sourceModel || sourceModel.columns !== model.columns || sourceModel.rows !== model.rows)
+    if (!sourceModel || sourceModel.columns !== model.columns || sourceModel.rows !== model.rows) {
       throw new Error(`Invalid Quantum ${modelName} model metadata`);
+    }
     const bounds = Object.fromEntries(
       ['edgeLeft', 'edgeRight', 'edgeBottom', 'edgeTop'].map((key) => [
         key,
         scaleQuantumGeometryCoordinate(sourceModel[key as 'edgeLeft' | 'edgeRight' | 'edgeBottom' | 'edgeTop']),
       ]),
     ) as Pick<QuantumGeometryMetadata, 'edgeLeft' | 'edgeRight' | 'edgeBottom' | 'edgeTop'>;
-    if (bounds.edgeLeft >= bounds.edgeRight || bounds.edgeBottom >= bounds.edgeTop)
+    if (bounds.edgeLeft >= bounds.edgeRight || bounds.edgeBottom >= bounds.edgeTop) {
       throw new Error(`Invalid Quantum ${modelName} source bounds`);
+    }
     const sourceDiodes = source.diodes
       .filter((diode) => diode.model === modelName)
       .sort((first, second) => first.placementId - second.placementId);
-    if (sourceDiodes.length === 0) throw new Error(`Missing Quantum ${modelName} diodes`);
+    if (sourceDiodes.length === 0) {
+      throw new Error(`Missing Quantum ${modelName} diodes`);
+    }
     const membership: Record<number, number> = {};
     const seenUuids = new Set<string>();
     const seenLeds = new Set<number>();
@@ -104,8 +110,9 @@ export function loadQuantumGeometryTables(sourcePath: string): QuantumGeometryTa
         diode.autocadId > 65_535 ||
         seenUuids.has(diode.diodeUuid) ||
         seenLeds.has(diode.autocadId)
-      )
+      ) {
         throw new Error(`Invalid or duplicate Quantum ${modelName} diode identity`);
+      }
       seenUuids.add(diode.diodeUuid);
       seenLeds.add(diode.autocadId);
       const id = getQuantumPlacementId(model.layoutId, diode.placementId);
@@ -117,8 +124,9 @@ export function loadQuantumGeometryTables(sourcePath: string): QuantumGeometryTa
         y < bounds.edgeBottom ||
         y > bounds.edgeTop ||
         !Number.isFinite(diode.z)
-      )
+      ) {
         throw new Error(`Quantum ${modelName} diode is outside source bounds`);
+      }
       const tuple: HoldTuple = [id, null, x, y];
       const canonical = JSON.stringify([
         diode.placementId,
@@ -130,8 +138,9 @@ export function loadQuantumGeometryTables(sourcePath: string): QuantumGeometryTa
         diode.holdType,
       ]);
       const uuidKey = `${model.layoutId}:${diode.diodeUuid}`;
-      if (canonicalByUuid.has(uuidKey) && canonicalByUuid.get(uuidKey) !== canonical)
+      if (canonicalByUuid.has(uuidKey) && canonicalByUuid.get(uuidKey) !== canonical) {
         throw new Error('Shared Quantum diode UUID changed across sizes');
+      }
       canonicalByUuid.set(uuidKey, canonical);
       const layoutSourceDiodes =
         sourceDiodesByLayout.get(model.layoutId) ?? new Map<string, QuantumSourceDiodeBinding>();
@@ -147,8 +156,9 @@ export function loadQuantumGeometryTables(sourcePath: string): QuantumGeometryTa
         z: diode.z,
       });
       const previous = layoutHoles.get(id);
-      if (previous && JSON.stringify(previous) !== JSON.stringify(tuple))
+      if (previous && JSON.stringify(previous) !== JSON.stringify(tuple)) {
         throw new Error('Shared Quantum placement changed across sizes');
+      }
       layoutHoles.set(id, tuple);
       membership[id] = diode.autocadId;
     }
@@ -157,8 +167,9 @@ export function loadQuantumGeometryTables(sourcePath: string): QuantumGeometryTa
   }
   for (const smaller of ['l', 'm'] as const) {
     const xlIds = new Set(source.diodes.filter((diode) => diode.model === 'xl').map((diode) => diode.diodeUuid));
-    if (source.diodes.some((diode) => diode.model === smaller && !xlIds.has(diode.diodeUuid)))
+    if (source.diodes.some((diode) => diode.model === smaller && !xlIds.has(diode.diodeUuid))) {
       throw new Error(`Quantum ${smaller} is not an XL subset`);
+    }
   }
   const holes = Object.fromEntries(
     [...holesByLayout]

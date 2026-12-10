@@ -40,7 +40,9 @@ export function createAdmissionReadDiagnostics(
   function closeWindow(windowKey: string, { outcome, errorCode }: AdmissionReadSample) {
     const closingWindow = openWindows.get(windowKey);
     openWindows.delete(windowKey);
-    if (!closingWindow || closingWindow.suppressedReads === 0) return;
+    if (!closingWindow || closingWindow.suppressedReads === 0) {
+      return;
+    }
     log('[auth-admission] more reads like the last one', {
       outcome,
       ...(errorCode ? { errorCode } : {}),

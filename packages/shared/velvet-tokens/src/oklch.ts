@@ -73,7 +73,9 @@ export function oklabToLinearSrgb([lightness, greenRed, blueYellow]: Oklab): Lin
 /** OKLab to OKLCH. A grey (no chroma) gets hue 0. */
 export function oklabToOklch([lightness, greenRed, blueYellow]: Oklab): Oklch {
   const chroma = Math.hypot(greenRed, blueYellow);
-  if (chroma < ACHROMATIC_CHROMA) return { lightness, chroma, hue: 0 };
+  if (chroma < ACHROMATIC_CHROMA) {
+    return { lightness, chroma, hue: 0 };
+  }
   const hue = (Math.atan2(blueYellow, greenRed) * 180) / Math.PI;
   return { lightness, chroma, hue: hue < 0 ? hue + 360 : hue };
 }
@@ -88,7 +90,9 @@ export function oklchToOklab({ lightness, chroma, hue }: Oklch): Oklab {
 function parseHexChannels(hex: string): LinearRgb | null {
   const digits = hex.trim().replace(/^#/, '');
   const full = digits.length === 3 ? digits.replace(/(.)/g, '$1$1') : digits;
-  if (!/^[0-9a-f]{6}$/i.test(full)) return null;
+  if (!/^[0-9a-f]{6}$/i.test(full)) {
+    return null;
+  }
   const packed = Number.parseInt(full, 16);
   return [((packed >> 16) & 255) / 255, ((packed >> 8) & 255) / 255, (packed & 255) / 255];
 }
@@ -96,7 +100,9 @@ function parseHexChannels(hex: string): LinearRgb | null {
 /** A hex colour in OKLCH, or `null` when it isn't `#RGB` / `#RRGGBB`. */
 export function hexToOklch(hex: string): Oklch | null {
   const channels = parseHexChannels(hex);
-  if (!channels) return null;
+  if (!channels) {
+    return null;
+  }
   const [red, green, blue] = channels;
   return oklabToOklch(
     linearSrgbToOklab([srgbChannelToLinear(red), srgbChannelToLinear(green), srgbChannelToLinear(blue)]),
@@ -125,13 +131,18 @@ function mapIntoSrgbGamut(color: Oklch): Oklch {
   const lightness = Math.min(1, Math.max(0, color.lightness));
   const chroma = Math.max(0, color.chroma);
   const candidate = { lightness, chroma, hue: color.hue };
-  if (isOklchInSrgbGamut(candidate)) return candidate;
+  if (isOklchInSrgbGamut(candidate)) {
+    return candidate;
+  }
   let inside = 0;
   let outside = chroma;
   while (outside - inside > GAMUT_CHROMA_PRECISION) {
     const middle = (inside + outside) / 2;
-    if (isOklchInSrgbGamut({ lightness, chroma: middle, hue: color.hue })) inside = middle;
-    else outside = middle;
+    if (isOklchInSrgbGamut({ lightness, chroma: middle, hue: color.hue })) {
+      inside = middle;
+    } else {
+      outside = middle;
+    }
   }
   return { lightness, chroma: inside, hue: color.hue };
 }

@@ -40,6 +40,8 @@ export async function applyWoodsRuleUpdates(
       })
       .where(and(eq(boardClimbs.boardType, 'woods'), isNull(boardClimbs.userId), or(...predicates)))
       .returning({ uuid: boardClimbs.uuid });
-    if (changed.length !== batch.length) throw new Error('Woods climbs changed during repair; transaction rolled back');
+    if (changed.length !== batch.length) {
+      throw new Error('Woods climbs changed during repair; transaction rolled back');
+    }
   }
 }

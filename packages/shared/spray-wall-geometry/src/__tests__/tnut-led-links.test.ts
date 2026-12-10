@@ -141,8 +141,11 @@ describe('durable T-nut LED roles', () => {
       const physical = (configuredLayout: TnutLayout) =>
         configuredLayout.ledPositions!.map(({ id, x, y, origin }) => ({ id, x, y, origin }));
       expect(physical(restored)).toEqual(physical(configured));
-      for (const led of restored.ledPositions!)
-        if (before.ledIds.includes(led.id)) expect(led.hole).toEqual(destination);
+      for (const led of restored.ledPositions!) {
+        if (before.ledIds.includes(led.id)) {
+          expect(led.hole).toEqual(destination);
+        }
+      }
     },
   );
 
@@ -177,7 +180,9 @@ describe('durable T-nut LED roles', () => {
       ledPositions: configured.ledPositions,
       wiring: configured.wiring,
     });
-    if (!result || result === 'capacity') throw new Error('Expected expansion');
+    if (!result || result === 'capacity') {
+      throw new Error('Expected expansion');
+    }
     expect(result.layout.tnutLeds).toEqual(configured.tnutLeds);
     expect(mapped(result.layout, 100).holds[0]).toMatchObject({
       ledIds: [idAt(configured, 0)],

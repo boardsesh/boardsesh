@@ -12,7 +12,9 @@ export async function readBoardPresenceClimbGrades(
   reader: Pick<typeof db, 'select'> = db,
 ): Promise<BoardPresenceClimbGrade[]> {
   const distinctUuids = [...new Set(requestedUuids)];
-  if (!distinctUuids.length) return [];
+  if (!distinctUuids.length) {
+    return [];
+  }
   const aliases = await reader
     .select({ aliasUuid: boardClimbAliases.aliasUuid, canonicalUuid: boardClimbAliases.canonicalUuid })
     .from(boardClimbAliases)
@@ -55,7 +57,9 @@ export async function readBoardPresenceClimbGrades(
   const rowsByUuid = new Map(rows.map((row) => [row.uuid, row]));
   return distinctUuids.flatMap((requestedUuid) => {
     const row = rowsByUuid.get(canonicalByAlias.get(requestedUuid) ?? requestedUuid);
-    if (!row) return [];
+    if (!row) {
+      return [];
+    }
     const boardseshDifficulty = row.universalGrade ?? row.localGrade;
     return [
       {

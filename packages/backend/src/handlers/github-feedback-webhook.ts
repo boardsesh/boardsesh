@@ -22,7 +22,9 @@ const issueEventSchema = z.object({
 });
 
 export function verifyFeedbackWebhook(body: string, signature: string | undefined, secret: string): boolean {
-  if (!signature || !/^sha256=[0-9a-f]{64}$/.test(signature)) return false;
+  if (!signature || !/^sha256=[0-9a-f]{64}$/.test(signature)) {
+    return false;
+  }
   const expected = createHmac('sha256', secret).update(body).digest();
   return timingSafeEqual(Buffer.from(signature.slice(7), 'hex'), expected);
 }
@@ -87,7 +89,9 @@ export async function handleGithubFeedbackWebhook(req: IncomingMessage, res: Ser
       },
       NOTIFICATION_PUSH_RETRIES,
     );
-    if (!jobId) throw new Error('GITHUB_WEBHOOK_ENQUEUE_FAILED');
+    if (!jobId) {
+      throw new Error('GITHUB_WEBHOOK_ENQUEUE_FAILED');
+    }
     sendJson(res, 202, { accepted: true });
   } catch (error) {
     logger.error('[feedback] GitHub webhook queue unavailable', {

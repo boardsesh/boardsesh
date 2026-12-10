@@ -327,8 +327,9 @@ describe('private RPC default credential database selection', () => {
       AUTH_IDENTITY_MIRROR: 'off',
       AUTH_CUTOFF_ENFORCEMENT: 'enforce',
       DEBUG_SQL: 'false',
-    }))
+    })) {
       vi.stubEnv(name, content);
+    }
     dependencies.database.mockReset().mockResolvedValue(defaultDatabase);
     dependencies.password.mockReset();
     dependencies.oauth.mockReset();
@@ -367,8 +368,9 @@ describe('private RPC default credential database selection', () => {
       it.each([false, true])('forwards the actual selected handle with injected=%s', async (injected) => {
         const command = route.command();
         const expectedReply = route.success(command);
-        if (route.name !== 'signout')
+        if (route.name !== 'signout') {
           dependencies[route.name].mockResolvedValue(route.result ? route.result(command) : expectedReply);
+        }
         const result = await invoke(route, command, injected ? { database: injectedDatabase } : {});
         expect(result.status).toBe(200);
         expect(result.body).toEqual(expectedReply);

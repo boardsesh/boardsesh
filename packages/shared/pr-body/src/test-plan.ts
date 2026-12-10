@@ -21,7 +21,9 @@ export type TestPlan = {
  */
 export function parseTestPlan(body: string | null | undefined): TestPlan | null {
   const lines = extractSection(body, TEST_PLAN_HEADING);
-  if (lines === null) return null;
+  if (lines === null) {
+    return null;
+  }
 
   const steps: string[] = [];
   // The section minus junk lines (trailers, link-only lines), for readers that
@@ -40,7 +42,9 @@ export function parseTestPlan(body: string | null | undefined): TestPlan | null 
     }
 
     const trimmed = line.trim();
-    if (trimmed.length === 0 || isJunkLine(trimmed)) continue;
+    if (trimmed.length === 0 || isJunkLine(trimmed)) {
+      continue;
+    }
     kept.push(line);
 
     // A list marker at column 0 starts a step; an indented one is a sub-bullet
@@ -50,7 +54,9 @@ export function parseTestPlan(body: string | null | undefined): TestPlan | null 
       const text = trimmed.replace(LIST_MARKER, '').trim();
       // The template ships `1.` with nothing after it; that's a placeholder,
       // not a step.
-      if (text.length > 0) steps.push(text);
+      if (text.length > 0) {
+        steps.push(text);
+      }
       continue;
     }
 

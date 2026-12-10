@@ -269,12 +269,24 @@ function escapeString(value: string): string {
 function assertBoardDataIsComplete(boardName: GeneratedBoardName, data: GeneratedBoardData): void {
   const missing: string[] = [];
 
-  if (data.sizes.length === 0) missing.push('product sizes');
-  if (data.layouts.length === 0) missing.push('layouts');
-  if (data.sets.length === 0) missing.push('set mappings');
-  if (data.imageFilenames.length === 0) missing.push('image filenames');
-  if (data.ledPlacements.length === 0) missing.push('LED placements');
-  if (data.holePlacements.length === 0) missing.push('hole placements');
+  if (data.sizes.length === 0) {
+    missing.push('product sizes');
+  }
+  if (data.layouts.length === 0) {
+    missing.push('layouts');
+  }
+  if (data.sets.length === 0) {
+    missing.push('set mappings');
+  }
+  if (data.imageFilenames.length === 0) {
+    missing.push('image filenames');
+  }
+  if (data.ledPlacements.length === 0) {
+    missing.push('LED placements');
+  }
+  if (data.holePlacements.length === 0) {
+    missing.push('hole placements');
+  }
 
   if (missing.length > 0) {
     throw new Error(

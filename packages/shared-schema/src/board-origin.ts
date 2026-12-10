@@ -23,7 +23,11 @@ export function boardOriginFor(
   board: { ownerId?: string | null; ownerDisplayName?: string | null },
   viewerUserId: string | null | undefined,
 ): BoardOrigin {
-  if (board.ownerId === SYSTEM_BOARD_OWNER_ID) return 'synced';
-  if (viewerUserId && board.ownerId === viewerUserId) return 'own';
+  if (board.ownerId === SYSTEM_BOARD_OWNER_ID) {
+    return 'synced';
+  }
+  if (viewerUserId && board.ownerId === viewerUserId) {
+    return 'own';
+  }
   return board.ownerId && board.ownerDisplayName ? 'climber' : 'hidden';
 }

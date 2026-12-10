@@ -35,7 +35,9 @@ export type ExportWorkout = {
 const lookup = (key: string): string | undefined => {
   let node: unknown = english;
   for (const segment of key.split('.')) {
-    if (typeof node !== 'object' || node === null) return undefined;
+    if (typeof node !== 'object' || node === null) {
+      return undefined;
+    }
     node = (node as Record<string, unknown>)[segment];
   }
   return typeof node === 'string' ? node : undefined;
@@ -81,7 +83,9 @@ export function buildExportWorkout(
     targetGrade: stage.targetGrade === undefined ? null : gradeLabel(stage.targetGrade),
   }));
   const title = workoutMainBlocksText(workoutHeadlineOfStages(stages), englishSessionT);
-  if (!title) return null;
+  if (!title) {
+    return null;
+  }
 
   const blocks = stages.map((stage) => {
     const name = workoutKindName(stage.kind, englishSessionT, stage.isCoolDown);
@@ -118,10 +122,14 @@ export async function loadExportWorkout(sessionId: string, userId: string): Prom
   const row =
     rows.find((candidate) => candidate.userId === userId) ??
     rows.find((candidate) => candidate.userId === session?.createdByUserId);
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
   const plan = parseSessionWorkoutPlan(row.plan);
   const tickMap = row.userId === userId ? parseSessionWorkoutTickMap(row.tickMap) : [];
-  if (!plan || !tickMap) return null;
+  if (!plan || !tickMap) {
+    return null;
+  }
 
   const ticks = await db
     .select({
@@ -136,21 +144,27 @@ export async function loadExportWorkout(sessionId: string, userId: string): Prom
     })
     .from(boardseshTicks)
     .where(and(eq(boardseshTicks.sessionId, sessionId), eq(boardseshTicks.userId, userId)));
-  if (ticks.length === 0) return null;
+  if (ticks.length === 0) {
+    return null;
+  }
 
   const derived = deriveWorkoutStages(
     plan,
     tickMap,
     ticks.map((tick) => ({ ...tick, status: tick.status as SessionWorkoutRepOutcome })),
   );
-  if (row.userId !== userId && derived.offPlan >= ticks.length) return null;
+  if (row.userId !== userId && derived.offPlan >= ticks.length) {
+    return null;
+  }
   const boardType = ticks[0].boardType ?? boardTypeFromPath(session?.boardPath ?? null);
   const gradeOf = (difficulty: number) => {
     const label = getGradeLabel(difficulty, boardType);
     return label ? vGrade(label) : null;
   };
   const workout = buildExportWorkout(derived, gradeOf);
-  if (!workout) return null;
+  if (!workout) {
+    return null;
+  }
   const blocks = buildCardWorkoutBlocks(
     derived,
     gradeOf,
@@ -160,7 +174,9 @@ export async function loadExportWorkout(sessionId: string, userId: string): Prom
   const tickPlaces = new Map<string, string>();
   for (const tick of ticks) {
     const place = workoutPlaceOfTick(derived, blocks, tick.uuid);
-    if (place) tickPlaces.set(tick.uuid, place);
+    if (place) {
+      tickPlaces.set(tick.uuid, place);
+    }
   }
   return { ...workout, blocks, tickPlaces };
 }

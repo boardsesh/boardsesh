@@ -50,7 +50,9 @@ export function useSaveClimb(boardName: BoardName | null) {
       const variables: SaveClimbMutationVariables = { input: toSaveClimbInput(editorBoardName, options) };
       const authEpoch = captureAuthEpoch?.();
       const queued = await saveClimbOffline?.(variables.input, { queryClient });
-      if (queued) return queued;
+      if (queued) {
+        return queued;
+      }
       const result = await executeWs<SaveClimbMutationResponse, SaveClimbMutationVariables>({
         query: SAVE_CLIMB_MUTATION,
         variables,
@@ -105,7 +107,9 @@ export function useSaveClimb(boardName: BoardName | null) {
     onError: (err) => {
       // Duplicate-publish rejections render a richer inline UX at the form
       // level, so suppress the generic toast and let the caller handle it.
-      if (isDuplicateClimbError(err)) return;
+      if (isDuplicateClimbError(err)) {
+        return;
+      }
       showError?.('saveClimbFailed');
     },
   });
@@ -141,7 +145,9 @@ export function useUpdateClimb() {
       };
       const authEpoch = captureAuthEpoch?.();
       const queued = await updateClimbOffline?.(variables.input, { queryClient });
-      if (queued) return queued;
+      if (queued) {
+        return queued;
+      }
       const result = await executeWs<UpdateClimbMutationResponse, UpdateClimbMutationVariables>({
         query: UPDATE_CLIMB_MUTATION,
         variables,

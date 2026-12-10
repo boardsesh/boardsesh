@@ -225,10 +225,11 @@ describe('setCurrentClimb coalescer', () => {
     executeMock.mockImplementation((_c, op) => {
       if (op.query === SET_CURRENT_CLIMB) {
         setCurrentCalls += 1;
-        if (setCurrentCalls === 1)
+        if (setCurrentCalls === 1) {
           return new Promise<void>((resolve) => {
             firstResolve = () => resolve();
           });
+        }
         return Promise.resolve();
       }
       return Promise.resolve();
@@ -258,10 +259,11 @@ describe('setCurrentClimb coalescer', () => {
     executeMock.mockImplementation((_c, op) => {
       if (op.query === SET_CURRENT_CLIMB) {
         setCurrentCalls += 1;
-        if (setCurrentCalls === 1)
+        if (setCurrentCalls === 1) {
           return new Promise<void>((resolve) => {
             firstResolve = () => resolve();
           });
+        }
         return Promise.resolve();
       }
       return Promise.resolve();
@@ -296,10 +298,11 @@ describe('setCurrentClimb coalescer', () => {
     executeMock.mockImplementation((_c, op) => {
       if (op.query === SET_CURRENT_CLIMB) {
         setCurrentCalls += 1;
-        if (setCurrentCalls === 1)
+        if (setCurrentCalls === 1) {
           return new Promise<void>((resolve) => {
             firstResolve = () => resolve();
           });
+        }
         return Promise.resolve();
       }
       return Promise.resolve();
@@ -328,12 +331,15 @@ describe('setCurrentClimb coalescer', () => {
     let firstResolve: (() => void) | undefined;
     let setCurrentCalls = 0;
     executeMock.mockImplementation((_c, op) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       return Promise.resolve();
     });
 
@@ -362,12 +368,15 @@ describe('setCurrentClimb coalescer', () => {
     let setCurrentCalls = 0;
     const lost = new Error('Must be in a session to perform this operation (connectionId: c2)');
     executeMock.mockImplementation((_c, op) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       return Promise.reject(lost);
     });
     const onBestEffortError = vi.fn();
@@ -393,12 +402,15 @@ describe('setCurrentClimb coalescer', () => {
     let firstResolve: (() => void) | undefined;
     let setCurrentCalls = 0;
     executeMock.mockImplementation((_c, op) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       return Promise.reject(new Error('Must be in a session to perform this operation (connectionId: c2)'));
     });
 
@@ -428,12 +440,15 @@ describe('setCurrentClimb coalescer', () => {
     let firstResolve: (() => void) | undefined;
     let setCurrentCalls = 0;
     executeMock.mockImplementation((_c, op) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       return Promise.reject(new Error('RATE_LIMITED'));
     });
     const onBestEffortError = vi.fn();
@@ -466,12 +481,15 @@ describe('setCurrentClimb coalescer', () => {
     let firstResolve: (() => void) | undefined;
     let setCurrentCalls = 0;
     executeMock.mockImplementation((_c, op) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       // The drained send sits in rate-limit back-off. While it does, the
       // FullSync triggered by A's own add lands: the server snapshot has no B.
       return new Promise<void>((_resolve, reject) =>
@@ -503,12 +521,15 @@ describe('setCurrentClimb coalescer', () => {
     let setCurrentCalls = 0;
     let removeDuringBackoff: (() => Promise<void>) | undefined;
     executeMock.mockImplementation((_c, op) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       return new Promise<void>((_resolve, reject) =>
         setTimeout(() => {
           localQueue = localQueue.filter((queueItem) => queueItem.uuid !== 'B');
@@ -542,12 +563,15 @@ describe('setCurrentClimb coalescer', () => {
     let setCurrentCalls = 0;
     let clearDuringBackoff: (() => Promise<void>) | undefined;
     executeMock.mockImplementation((_c, op) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       return new Promise<void>((_resolve, reject) =>
         setTimeout(() => {
           localQueue = [];
@@ -582,12 +606,15 @@ describe('setCurrentClimb coalescer', () => {
     let firstResolve: (() => void) | undefined;
     let setCurrentCalls = 0;
     executeMock.mockImplementation((_c, op) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       return new Promise<void>((_resolve, reject) =>
         setTimeout(() => {
           localQueue = [item('cur'), item('A')];
@@ -616,12 +643,15 @@ describe('setCurrentClimb coalescer', () => {
     let setCurrentCalls = 0;
     let clearDuringBackoff: (() => Promise<unknown>) | undefined;
     executeMock.mockImplementation((_c, op) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       return new Promise<void>((_resolve, reject) =>
         setTimeout(() => {
           localQueue = [];
@@ -653,12 +683,15 @@ describe('setCurrentClimb coalescer', () => {
     let firstResolve: (() => void) | undefined;
     let setCurrentCalls = 0;
     executeMock.mockImplementation((_c, op) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       return new Promise<void>((_resolve, reject) =>
         setTimeout(() => {
           localQueue = [item('X'), item('cur'), item('B')];
@@ -917,12 +950,15 @@ describe('removal ledger retraction (#4009)', () => {
     let firstResolve: (() => void) | undefined;
     let setCurrentCalls = 0;
     executeMock.mockImplementation((_c, op) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       return new Promise<void>((_resolve, reject) =>
         setTimeout(() => {
           // The burst head's own FullSync replaces the queue and wipes the

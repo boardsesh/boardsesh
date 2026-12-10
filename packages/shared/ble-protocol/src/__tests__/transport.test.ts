@@ -30,7 +30,9 @@ describe('BLE service/characteristic UUID constants', () => {
 describe('splitMessages', () => {
   it('splits a buffer larger than 20 bytes into chunks', () => {
     const buffer = new Uint8Array(50);
-    for (let byteIndex = 0; byteIndex < 50; byteIndex++) buffer[byteIndex] = byteIndex;
+    for (let byteIndex = 0; byteIndex < 50; byteIndex++) {
+      buffer[byteIndex] = byteIndex;
+    }
 
     const chunks = splitMessages(buffer);
     expect(chunks).toHaveLength(3); // ceil(50/20) = 3
@@ -61,7 +63,9 @@ describe('splitMessages', () => {
 
   it('preserves data content across chunks', () => {
     const buffer = new Uint8Array(25);
-    for (let byteIndex = 0; byteIndex < 25; byteIndex++) buffer[byteIndex] = byteIndex;
+    for (let byteIndex = 0; byteIndex < 25; byteIndex++) {
+      buffer[byteIndex] = byteIndex;
+    }
 
     const chunks = splitMessages(buffer);
     const reassembled = new Uint8Array(25);
@@ -77,7 +81,9 @@ describe('splitMessages', () => {
   // explicit size must only change segmentation, never the byte stream.
   it('splits by an explicit chunk size', () => {
     const buffer = new Uint8Array(500);
-    for (let byteIndex = 0; byteIndex < 500; byteIndex++) buffer[byteIndex] = byteIndex % 251;
+    for (let byteIndex = 0; byteIndex < 500; byteIndex++) {
+      buffer[byteIndex] = byteIndex % 251;
+    }
 
     const chunks = splitMessages(buffer, MAX_ATT_CHUNK_SIZE);
     expect(chunks).toHaveLength(3); // ceil(500/244)

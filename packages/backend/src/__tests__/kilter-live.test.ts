@@ -171,14 +171,19 @@ describe('Kilter history integration', () => {
       }
       const warn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
       const matched = await matchKilterWall(previousBoardId);
-      if (depth === 3 && listed) expect(matched).toMatchObject({ sourceKey, boardId: previousBoardId });
-      else expect(matched).toBeNull();
+      if (depth === 3 && listed) {
+        expect(matched).toMatchObject({ sourceKey, boardId: previousBoardId });
+      } else {
+        expect(matched).toBeNull();
+      }
       if (depth > 3) {
         expect(warn).toHaveBeenCalledExactlyOnceWith('[KilterLive] Unresolved wall exceeds merge lookup depth', {
           boardId: previousBoardId,
           maxDepth: 3,
         });
-      } else expect(warn).not.toHaveBeenCalled();
+      } else {
+        expect(warn).not.toHaveBeenCalled();
+      }
     },
   );
 
@@ -685,7 +690,9 @@ describe('subscription-driven polling', () => {
       setIds: '1,2',
     });
     vi.mocked(getStoredKilterAccessToken).mockImplementation(async (_database, userId) => {
-      if (userId === linkedUser) throw new KilterApiError('invalid_grant', 'Revoked grant', 400);
+      if (userId === linkedUser) {
+        throw new KilterApiError('invalid_grant', 'Revoked grant', 400);
+      }
       return 'alternate-token';
     });
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);

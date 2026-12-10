@@ -271,9 +271,13 @@ describe('maskDatabaseError issue grouping (#4737)', () => {
    */
   function fieldNodeFor(query: string): FieldNode {
     const [operation] = parse(query).definitions;
-    if (operation.kind !== Kind.OPERATION_DEFINITION) throw new Error('expected an operation');
+    if (operation.kind !== Kind.OPERATION_DEFINITION) {
+      throw new Error('expected an operation');
+    }
     const [selection] = operation.selectionSet.selections;
-    if (selection.kind !== Kind.FIELD) throw new Error('expected a field selection');
+    if (selection.kind !== Kind.FIELD) {
+      throw new Error('expected a field selection');
+    }
     return selection;
   }
 

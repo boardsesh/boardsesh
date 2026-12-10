@@ -38,17 +38,23 @@ function invalid(): never {
 }
 
 function record(input: unknown): EwallsRecord {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return invalid();
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return invalid();
+  }
   return input as EwallsRecord;
 }
 
 function nonempty(input: unknown): string {
-  if (typeof input !== 'string' || !input.trim()) return invalid();
+  if (typeof input !== 'string' || !input.trim()) {
+    return invalid();
+  }
   return input;
 }
 
 function list(input: unknown): unknown[] {
-  if (!Array.isArray(input)) return invalid();
+  if (!Array.isArray(input)) {
+    return invalid();
+  }
   return input;
 }
 
@@ -66,19 +72,27 @@ function changes<K extends string>(
 ): EwallsChanges<EwallsRecord & Readonly<Record<K, string>>> {
   let additions: unknown[];
   let removals: unknown[] = [];
-  if (collection === undefined) additions = [];
-  else if (Array.isArray(collection)) additions = collection;
-  else {
-    if (initial) return invalid();
+  if (collection === undefined) {
+    additions = [];
+  } else if (Array.isArray(collection)) {
+    additions = collection;
+  } else {
+    if (initial) {
+      return invalid();
+    }
     const group = record(collection);
-    if (!(addition in group) && !('deleted' in group)) return invalid();
+    if (!(addition in group) && !('deleted' in group)) {
+      return invalid();
+    }
     additions = group[addition] === undefined ? [] : list(group[addition]);
     removals = group.deleted === undefined ? [] : list(group.deleted);
   }
   const seen = new Set<string>();
   function parseRow(input: unknown) {
     const row = identified(input, key);
-    if (seen.has(row[key])) return invalid();
+    if (seen.has(row[key])) {
+      return invalid();
+    }
     seen.add(row[key]);
     return row;
   }
@@ -99,7 +113,9 @@ function diodes(body: EwallsRecord) {
 }
 
 function scopeParams(scope: EwallsScope) {
-  if (typeof scope.board !== 'string') return invalid();
+  if (typeof scope.board !== 'string') {
+    return invalid();
+  }
   return new URLSearchParams({ board: scope.board, forcedType: nonempty(scope.forcedType) });
 }
 
@@ -121,8 +137,9 @@ export class EwallsApiClient {
     if (
       ![this.timeoutMs, this.maxResponseBytes, this.maxTotalBytes].every((n) => Number.isSafeInteger(n) && n > 0) ||
       this.timeoutMs > 2_147_483_647
-    )
+    ) {
       invalid();
+    }
   }
 
   private async request(
@@ -132,13 +149,17 @@ export class EwallsApiClient {
     budget: { remaining: number },
     signal?: AbortSignal,
   ) {
-    if (bearer && !this.#token) throw new EwallsApiError('authentication');
+    if (bearer && !this.#token) {
+      throw new EwallsApiError('authentication');
+    }
     const timeout = AbortSignal.timeout(this.timeoutMs);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
     try {
       combined.throwIfAborted();
       const headers = new Headers(init.headers);
-      if (bearer) headers.set('Authorization', `Bearer ${this.#token}`);
+      if (bearer) {
+        headers.set('Authorization', `Bearer ${this.#token}`);
+      }
       const response = await this.fetcher(new URL(path, EWALLS_API_BASE_URL), {
         ...init,
         headers,
@@ -149,14 +170,17 @@ export class EwallsApiClient {
       const limit = Math.min(this.maxResponseBytes, budget.remaining);
       if (!response.ok || Number(response.headers.get('content-length')) > limit) {
         void response.body?.cancel().catch(() => {});
-        if (!response.ok)
+        if (!response.ok) {
           throw new EwallsApiError(
             response.status === 401 ? (bearer ? 'expired' : 'authentication') : 'http',
             response.status,
           );
+        }
         throw new EwallsApiError('limit');
       }
-      if (!response.body) return invalid();
+      if (!response.body) {
+        return invalid();
+      }
       const reader = response.body.getReader();
       const chunks: Uint8Array[] = [];
       let bytes = 0;
@@ -165,9 +189,13 @@ export class EwallsApiClient {
           combined.throwIfAborted();
           const chunk = await reader.read();
           combined.throwIfAborted();
-          if (chunk.done) break;
+          if (chunk.done) {
+            break;
+          }
           bytes += chunk.value.byteLength;
-          if (bytes > limit) throw new EwallsApiError('limit');
+          if (bytes > limit) {
+            throw new EwallsApiError('limit');
+          }
           chunks.push(chunk.value);
         }
       } catch (error) {
@@ -183,9 +211,15 @@ export class EwallsApiClient {
         return invalid();
       }
     } catch (error) {
-      if (signal?.aborted) throw new EwallsApiError('aborted');
-      if (timeout.aborted) throw new EwallsApiError('timeout');
-      if (error instanceof EwallsApiError) throw error;
+      if (signal?.aborted) {
+        throw new EwallsApiError('aborted');
+      }
+      if (timeout.aborted) {
+        throw new EwallsApiError('timeout');
+      }
+      if (error instanceof EwallsApiError) {
+        throw error;
+      }
       throw new EwallsApiError('transport');
     }
   }
@@ -240,25 +274,36 @@ export class EwallsApiClient {
         !Number.isSafeInteger(total) ||
         total < 0 ||
         total > MAX_PAGES * PAGE_SIZE
-      )
+      ) {
         return invalid();
+      }
       const checkpoint = nonempty(body.timestamp);
-      if (!first) first = { checkpoint, total, diodes: diodes(body), account: this.readAccount(body, true) };
-      if (first.total !== total || (body.initialSync && first.checkpoint !== checkpoint)) return invalid();
+      if (!first) {
+        first = { checkpoint, total, diodes: diodes(body), account: this.readAccount(body, true) };
+      }
+      if (first.total !== total || (body.initialSync && first.checkpoint !== checkpoint)) {
+        return invalid();
+      }
       for (const item of body.routes) {
         const row = identified(item, 'id');
-        if (routes.has(row.id)) return invalid();
+        if (routes.has(row.id)) {
+          return invalid();
+        }
         routes.set(row.id, row);
       }
       if (!body.hasMore) {
-        if (routes.size !== total) return invalid();
+        if (routes.size !== total) {
+          return invalid();
+        }
         // A route change can shift offset pages without changing the total count.
         const verification = await this.readDeltaBody(requestScope, first.checkpoint, budget, signal);
         nonempty(verification.timestamp);
         const { changed, deleted } = record(verification.routes);
         const changedRoutes = list(changed);
         const deletedRoutes = list(deleted);
-        if (changedRoutes.length || deletedRoutes.length) throw new EwallsApiError('unstable');
+        if (changedRoutes.length || deletedRoutes.length) {
+          throw new EwallsApiError('unstable');
+        }
         return {
           kind: 'bootstrap',
           scope: requestScope,
@@ -269,7 +314,9 @@ export class EwallsApiClient {
           account: first.account,
         };
       }
-      if (!body.routes.length || routes.size >= total) return invalid();
+      if (!body.routes.length || routes.size >= total) {
+        return invalid();
+      }
     }
     throw new EwallsApiError('limit');
   }
@@ -287,8 +334,9 @@ export class EwallsApiClient {
       (body.initialSync !== undefined && body.initialSync !== false) ||
       (body.hasMore !== undefined && body.hasMore !== false) ||
       body.totalCount !== undefined
-    )
+    ) {
       return invalid();
+    }
     return body;
   }
 

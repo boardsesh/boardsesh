@@ -141,8 +141,12 @@ export type QaLabelOutcome =
 function normalizePullRequest(payload: GitHubPullRequestPayload): QaPullRequest | null {
   const { number, title, html_url: htmlUrl, updated_at: updatedAt } = payload;
   const headSha = payload.head?.sha;
-  if (typeof number !== 'number' || typeof title !== 'string' || typeof htmlUrl !== 'string') return null;
-  if (typeof updatedAt !== 'string' || typeof headSha !== 'string') return null;
+  if (typeof number !== 'number' || typeof title !== 'string' || typeof htmlUrl !== 'string') {
+    return null;
+  }
+  if (typeof updatedAt !== 'string' || typeof headSha !== 'string') {
+    return null;
+  }
   return {
     number,
     title,
@@ -164,7 +168,9 @@ function normalizePullRequest(payload: GitHubPullRequestPayload): QaPullRequest 
 function normalizeLabels(payload: GitHubPullRequestPayload['labels']): QaLabel[] {
   const labels: QaLabel[] = [];
   for (const label of payload ?? []) {
-    if (typeof label?.name !== 'string' || label.name.length === 0) continue;
+    if (typeof label?.name !== 'string' || label.name.length === 0) {
+      continue;
+    }
     labels.push({ name: label.name, color: typeof label.color === 'string' ? label.color : 'ededed' });
   }
   return labels;
@@ -206,7 +212,9 @@ async function fetchOpenPullRequests(): Promise<QaPullRequest[]> {
   const pullRequests: QaPullRequest[] = [];
   for (const payload of collected) {
     const pullRequest = normalizePullRequest(payload);
-    if (pullRequest) pullRequests.push(pullRequest);
+    if (pullRequest) {
+      pullRequests.push(pullRequest);
+    }
   }
   return pullRequests;
 }
@@ -220,8 +228,12 @@ async function fetchOpenPullRequests(): Promise<QaPullRequest[]> {
  */
 export async function getOpenPullRequests(now: number = Date.now()): Promise<QaPullRequest[]> {
   const ttl = pullRequestCache?.isError ? ERROR_CACHE_TTL_MS : CACHE_TTL_MS;
-  if (pullRequestCache && now - pullRequestCache.at < ttl) return pullRequestCache.pullRequests;
-  if (inFlightPullRequests) return inFlightPullRequests;
+  if (pullRequestCache && now - pullRequestCache.at < ttl) {
+    return pullRequestCache.pullRequests;
+  }
+  if (inFlightPullRequests) {
+    return inFlightPullRequests;
+  }
 
   inFlightPullRequests = (async () => {
     try {
@@ -294,7 +306,9 @@ export async function getPullRequest(prNumber: number): Promise<FreshPullRequest
       undefined,
       await resolveGithubToken(),
     );
-    if (payload.state !== 'open') return { status: 'closed' };
+    if (payload.state !== 'open') {
+      return { status: 'closed' };
+    }
     const pullRequest = normalizePullRequest(payload);
     return pullRequest ? { status: 'open', pullRequest } : { status: 'unavailable' };
   } catch (error) {
@@ -312,7 +326,9 @@ export async function getPullRequest(prNumber: number): Promise<FreshPullRequest
  */
 export async function getHeadCommitDate(sha: string): Promise<string | null> {
   const cached = commitDateCache.get(sha);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
 
   try {
     const commit = await githubRequest<GitHubCommitPayload>(
@@ -321,10 +337,14 @@ export async function getHeadCommitDate(sha: string): Promise<string | null> {
       await resolveGithubToken(),
     );
     const committedAt = commit.commit?.committer?.date;
-    if (typeof committedAt !== 'string') return null;
+    if (typeof committedAt !== 'string') {
+      return null;
+    }
     if (commitDateCache.size >= COMMIT_DATE_CACHE_MAX) {
       const oldest = commitDateCache.keys().next();
-      if (!oldest.done) commitDateCache.delete(oldest.value);
+      if (!oldest.done) {
+        commitDateCache.delete(oldest.value);
+      }
     }
     commitDateCache.set(sha, committedAt);
     return committedAt;
@@ -352,7 +372,9 @@ export async function getHeadCommitDates(shas: readonly string[]): Promise<Map<s
     for (;;) {
       const sha = distinctShas[nextIndex];
       nextIndex += 1;
-      if (sha === undefined) return;
+      if (sha === undefined) {
+        return;
+      }
       committedAtBySha.set(sha, await getHeadCommitDate(sha));
     }
   };
@@ -429,7 +451,9 @@ function neutralizeMentions(text: string): string {
 
   for (const match of text.matchAll(MENTION_OR_ISSUE_TOKEN)) {
     const start = match.index;
-    if (start === undefined) continue;
+    if (start === undefined) {
+      continue;
+    }
     const end = start + match[0].length;
 
     const previousSpan = spans.at(-1);
@@ -443,7 +467,9 @@ function neutralizeMentions(text: string): string {
     }
   }
 
-  if (spans.length === 0) return text;
+  if (spans.length === 0) {
+    return text;
+  }
 
   let neutralized = '';
   let copiedUpTo = 0;
@@ -476,13 +502,17 @@ const ANONYMOUS_REPORTER = 'a Boardsesh user';
  */
 function safeDisplayName(displayName: string | null): string {
   const collapsed = (displayName ?? '').replace(/\s+/g, ' ').trim();
-  if (!collapsed) return ANONYMOUS_REPORTER;
+  if (!collapsed) {
+    return ANONYMOUS_REPORTER;
+  }
   // A name that IS an email/phone (accounts imported from Aurora often carry
   // the email as the name) would render as "[redacted email]" on a public
   // PR — ugly, and it still says "this person had no real name set". Use the
   // anonymous fallback instead of the redaction marker.
   const redacted = redactSensitiveText(collapsed);
-  if (redacted !== collapsed) return ANONYMOUS_REPORTER;
+  if (redacted !== collapsed) {
+    return ANONYMOUS_REPORTER;
+  }
   const neutralized = neutralizeMarkdown(redacted.slice(0, DISPLAY_NAME_MAX)).trim();
   return neutralized || ANONYMOUS_REPORTER;
 }
@@ -502,10 +532,14 @@ function shortSha(sha: string | null): string | null {
 type TestedRevision = 'current' | 'outdated' | 'unknown';
 
 function classifyTestedRevision(bundleCreatedAt: string | null, headCommittedAt: string | null): TestedRevision {
-  if (!bundleCreatedAt || !headCommittedAt) return 'unknown';
+  if (!bundleCreatedAt || !headCommittedAt) {
+    return 'unknown';
+  }
   const bundleTime = Date.parse(bundleCreatedAt);
   const headTime = Date.parse(headCommittedAt);
-  if (Number.isNaN(bundleTime) || Number.isNaN(headTime)) return 'unknown';
+  if (Number.isNaN(bundleTime) || Number.isNaN(headTime)) {
+    return 'unknown';
+  }
   return bundleTime < headTime ? 'outdated' : 'current';
 }
 
@@ -521,7 +555,9 @@ function formatDevice(payload: Pick<VerdictCommentPayload, 'deviceModel' | 'osVe
   const osRelease = payload.osVersion?.trim() || null;
   const osLabel = OS_LABELS[payload.platform] ?? payload.platform;
   const os = osRelease ? `${osLabel} ${osRelease}` : null;
-  if (model && os) return `${model} (${os})`;
+  if (model && os) {
+    return `${model} (${os})`;
+  }
   return model ?? os;
 }
 
@@ -543,7 +579,9 @@ function revisionAlert(
   headCommittedAt: string | null,
   headShortSha: string | null,
 ): string[] {
-  if (testedRevision === 'current') return [];
+  if (testedRevision === 'current') {
+    return [];
+  }
 
   const head = headShortSha ?? 'the current head';
   if (testedRevision === 'outdated') {
@@ -560,9 +598,14 @@ function revisionAlert(
   // could not read. Name each one that is actually missing rather than picking
   // whichever is checked first, so the note points at the thing to go look at.
   const missing: string[] = [];
-  if (!bundleCreatedAt) missing.push('the app reported no bundle publish time');
-  if (!headShortSha) missing.push("the PR's head commit is unknown");
-  else if (!headCommittedAt) missing.push(`no commit date for ${headShortSha}`);
+  if (!bundleCreatedAt) {
+    missing.push('the app reported no bundle publish time');
+  }
+  if (!headShortSha) {
+    missing.push("the PR's head commit is unknown");
+  } else if (!headCommittedAt) {
+    missing.push(`no commit date for ${headShortSha}`);
+  }
 
   return [
     '',
@@ -645,7 +688,9 @@ export function buildVerdictComment(payload: VerdictCommentPayload): string {
 }
 
 function warnMissingTokenOnce(): void {
-  if (hasWarnedMissingToken) return;
+  if (hasWarnedMissingToken) {
+    return;
+  }
   hasWarnedMissingToken = true;
   logger.warn('[qa] no GitHub App token available; verdicts are stored but not mirrored (see [github-app] above)');
 }

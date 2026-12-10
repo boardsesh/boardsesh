@@ -60,8 +60,12 @@ export const playlistSetters = async (
     // `logbookViewSource` (TypeScript does not carry the earlier guard over).
     const viewerUserId = ctx.isAuthenticated ? ctx.userId : null;
     const { smartType, userId } = parsedInput;
-    if (!smartType || !userId || isRecommendationType(smartType)) throw new Error('Playlist not found');
-    if (!(await canViewUserActivity(viewerUserId, userId))) throw new Error('Playlist not found');
+    if (!smartType || !userId || isRecommendationType(smartType)) {
+      throw new Error('Playlist not found');
+    }
+    if (!(await canViewUserActivity(viewerUserId, userId))) {
+      throw new Error('Playlist not found');
+    }
     source = logbookViewSource(smartType, { userId, boardName: parsedInput.boardName }, viewerUserId);
   }
 

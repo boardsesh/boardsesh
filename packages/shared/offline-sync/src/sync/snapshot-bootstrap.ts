@@ -547,7 +547,9 @@ export async function getBootstrapMetadataByScope(
   scopeKeys: readonly string[],
 ): Promise<ReadonlyMap<string, BootstrapScopeMetadata>> {
   const requestedScopes = new Set(scopeKeys);
-  if (requestedScopes.size === 0) return new Map();
+  if (requestedScopes.size === 0) {
+    return new Map();
+  }
 
   // Scope keys are not interpolated into SQL. Prefix filtering avoids a
   // variable-length IN clause (and SQLite's bind limit) for large board lists.
@@ -584,7 +586,9 @@ export async function getBootstrapMetadataByScope(
       climbsCheckpointScopeKey ??
       statsCheckpointScopeKey ??
       completeScopeKey;
-    if (!scopeKey || !requestedScopes.has(scopeKey)) continue;
+    if (!scopeKey || !requestedScopes.has(scopeKey)) {
+      continue;
+    }
 
     const existing = metadataByScope.get(scopeKey) ?? {
       attempts: 0,
@@ -596,9 +600,15 @@ export async function getBootstrapMetadataByScope(
       structuralFailures: 0,
       isTerminal: false,
     };
-    if (attemptsScopeKey) existing.attempts = parseBootstrapAttempts(row.value);
-    if (doneScopeKey) existing.isBootstrapDone = true;
-    if (fallbackScopeKey) existing.isPagedFallback = true;
+    if (attemptsScopeKey) {
+      existing.attempts = parseBootstrapAttempts(row.value);
+    }
+    if (doneScopeKey) {
+      existing.isBootstrapDone = true;
+    }
+    if (fallbackScopeKey) {
+      existing.isPagedFallback = true;
+    }
     if (retryScopeKey) {
       const retryState: BootstrapRetryState | null = parseBootstrapRetryState(row.value);
       if (retryState) {
@@ -607,8 +617,12 @@ export async function getBootstrapMetadataByScope(
         existing.isTerminal = isTerminal(retryState);
       }
     }
-    if (climbsCheckpointScopeKey || statsCheckpointScopeKey) existing.hasBoardCheckpoint = true;
-    if (completeScopeKey) existing.isScopeComplete = true;
+    if (climbsCheckpointScopeKey || statsCheckpointScopeKey) {
+      existing.hasBoardCheckpoint = true;
+    }
+    if (completeScopeKey) {
+      existing.isScopeComplete = true;
+    }
     metadataByScope.set(scopeKey, existing);
   }
 
@@ -794,7 +808,9 @@ async function tableWatermark(
      LIMIT 1`,
     params,
   );
-  if (!row) return EPOCH_WATERMARK;
+  if (!row) {
+    return EPOCH_WATERMARK;
+  }
   return { updatedAt: String(row.updated_at), syncSeq: String(row.sync_seq) };
 }
 
@@ -810,7 +826,9 @@ async function scopedWatermarks(
     ? ' AND bc.compatible_size_ids IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(bc.compatible_size_ids) WHERE value = ?)'
     : '';
   const statsParams: (string | number)[] = [scope.boardType, scope.boardType, scope.layoutId];
-  if (sizeScoped) statsParams.push(scope.sizeId);
+  if (sizeScoped) {
+    statsParams.push(scope.sizeId);
+  }
   const statsWatermark = await tableWatermark(
     db,
     'board_climb_stats',
@@ -847,9 +865,13 @@ async function reconcileScope(
     scope.boardType,
     scope.layoutId,
   ];
-  if (sizeScoped) statsParams.push(scope.sizeId);
+  if (sizeScoped) {
+    statsParams.push(scope.sizeId);
+  }
   statsParams.push(scope.boardType, scope.layoutId);
-  if (sizeScoped) statsParams.push(scope.sizeId);
+  if (sizeScoped) {
+    statsParams.push(scope.sizeId);
+  }
 
   await txn.runAsync(
     `DELETE FROM main.board_climb_stats AS main_stats
@@ -956,7 +978,9 @@ function statsKeysetSql(withUpperBound: boolean): string {
 
 function statsKeysetParams(boardType: string, from: StatsKey, upper?: StatsKey): (string | number)[] {
   const params: (string | number)[] = [boardType, from.climb_uuid, from.angle];
-  if (upper) params.push(upper.climb_uuid, upper.angle);
+  if (upper) {
+    params.push(upper.climb_uuid, upper.angle);
+  }
   return params;
 }
 
@@ -971,7 +995,9 @@ async function beginExclusiveWithRetry(db: SqlExecutor, sleep: (ms: number) => P
       await db.execAsync('BEGIN EXCLUSIVE');
       return;
     } catch (error) {
-      if (attempt >= IMPORT_LOCK_RETRY_DELAYS_MS.length || !isDatabaseLockedError(error)) throw error;
+      if (attempt >= IMPORT_LOCK_RETRY_DELAYS_MS.length || !isDatabaseLockedError(error)) {
+        throw error;
+      }
       await sleep(IMPORT_LOCK_RETRY_DELAYS_MS[attempt]);
     }
   }
@@ -1003,8 +1029,12 @@ async function importScopeBatched(
   const statsColumns = columns.board_climb_stats;
   assertSafeColumns(climbColumns);
   assertSafeColumns(statsColumns);
-  if (climbColumns.length === 0) throw new Error('snapshot bootstrap: no shared board_climbs columns');
-  if (statsColumns.length === 0) throw new Error('snapshot bootstrap: no shared board_climb_stats columns');
+  if (climbColumns.length === 0) {
+    throw new Error('snapshot bootstrap: no shared board_climbs columns');
+  }
+  if (statsColumns.length === 0) {
+    throw new Error('snapshot bootstrap: no shared board_climb_stats columns');
+  }
 
   // Stage the scope's climb UUIDs once, in autocommit. This pays the size-scoped
   // `json_each` membership parse ONE time instead of once per stats row, and
@@ -1027,7 +1057,9 @@ async function importScopeBatched(
   let batches = 0;
 
   const emitBatch = (): void => {
-    if (!options.onBatch) return;
+    if (!options.onBatch) {
+      return;
+    }
     try {
       options.onBatch({ rowsImported: climbsImported + statsImported, batches });
     } catch {
@@ -1081,7 +1113,9 @@ async function importScopeBatched(
       ...statsKeysetParams(scope.boardType, statsCursor),
       0,
     ]);
-    if (!remaining) break;
+    if (!remaining) {
+      break;
+    }
     const boundary = await txn.getFirstAsync<StatsKey>(probeSql, [
       ...statsKeysetParams(scope.boardType, statsCursor),
       options.batchRows - 1,
@@ -1101,7 +1135,9 @@ async function importScopeBatched(
     batches += 1;
     emitBatch();
 
-    if (!boundary) break;
+    if (!boundary) {
+      break;
+    }
     statsCursor = boundary;
   }
 
@@ -1140,7 +1176,9 @@ type VerifiedSnapshotMeta = {
 };
 
 function normalizeSnapshotTimestamp(rawTimestamp: unknown): string | null {
-  if (typeof rawTimestamp !== 'string') return null;
+  if (typeof rawTimestamp !== 'string') {
+    return null;
+  }
   const timestampMs = Date.parse(rawTimestamp);
   return Number.isFinite(timestampMs) ? new Date(timestampMs).toISOString() : null;
 }
@@ -1162,7 +1200,9 @@ async function readDeletionsReplayFrom(
      FROM ${alias}.snapshot_meta WHERE table_name = ?`,
     [DELETIONS_SNAPSHOT_META_TABLE],
   );
-  if (!meta) return null;
+  if (!meta) {
+    return null;
+  }
 
   const metaBuiltAt = normalizeSnapshotTimestamp(meta.built_at);
   const replayFrom = normalizeSnapshotTimestamp(meta.watermark_updated_at);
@@ -1250,7 +1290,9 @@ async function verifySnapshotMeta(
        FROM ${alias}.snapshot_meta WHERE table_name = ?`,
       [tableName],
     );
-    if (!meta) throw new Error(`snapshot bootstrap: snapshot_meta missing row for ${tableName}`);
+    if (!meta) {
+      throw new Error(`snapshot bootstrap: snapshot_meta missing row for ${tableName}`);
+    }
     if (
       !Number.isSafeInteger(meta.schema_version) ||
       meta.schema_version < 1 ||
@@ -1290,8 +1332,9 @@ async function verifySnapshotMeta(
     }
   }
 
-  if (!artifactBuiltAt || schemaVersion === null)
+  if (!artifactBuiltAt || schemaVersion === null) {
     throw new Error('snapshot bootstrap: snapshot_meta did not contain a built_at');
+  }
   return {
     builtAt: artifactBuiltAt,
     schemaVersion,
@@ -1453,14 +1496,18 @@ export async function bootstrapScopeFromSnapshot(params: {
         if (existingCheckpoints) {
           for (const tableName of SNAPSHOT_TABLES) {
             const localCheckpoint = existingCheckpoints[tableName];
-            if (!localCheckpoint) continue;
+            if (!localCheckpoint) {
+              continue;
+            }
             if (compareCheckpoints(watermarks[tableName], localCheckpoint) < 0) {
               throw new SnapshotWatermarkRegressionError(tableName, watermarks[tableName], localCheckpoint);
             }
           }
         }
 
-        if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) throw new SnapshotWipedError();
+        if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) {
+          throw new SnapshotWipedError();
+        }
 
         // The import can take seconds on a big layout; don't let a concurrent
         // write on the app's main connection fail it with SQLITE_BUSY.
@@ -1521,7 +1568,9 @@ export async function bootstrapScopeFromSnapshot(params: {
             // possible orderings are: this batch wins the lock and commits, and
             // the purge's own DELETE then removes what it wrote; or the purge
             // wins, and this read sees the latch and bails. Both are consistent.
-            if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) throw new SnapshotWipedError();
+            if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) {
+              throw new SnapshotWipedError();
+            }
             await body();
             await txn.execAsync('COMMIT');
           } finally {
@@ -1531,7 +1580,9 @@ export async function bootstrapScopeFromSnapshot(params: {
             // that threw is a failed import the caller settles, and the ROLLBACK
             // that follows is teardown rather than work this metric is sizing.
             const heldMs = Date.now() - heldFrom;
-            if (heldMs > importLockMaxMs) importLockMaxMs = heldMs;
+            if (heldMs > importLockMaxMs) {
+              importLockMaxMs = heldMs;
+            }
           }
         };
 
@@ -1609,7 +1660,9 @@ export async function bootstrapScopeFromSnapshot(params: {
   }
 
   // Unreachable null: the transaction either set watermarks or threw.
-  if (!watermarks) throw new Error('snapshot bootstrap: transaction completed without watermarks');
+  if (!watermarks) {
+    throw new Error('snapshot bootstrap: transaction completed without watermarks');
+  }
   const finalWatermarks: Record<SnapshotTableName, SyncCheckpoint> = watermarks;
   return {
     climbsWatermark: finalWatermarks.board_climbs,
@@ -1653,7 +1706,9 @@ function gradesScopeFilter(
     ? ' AND bc.compatible_size_ids IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(bc.compatible_size_ids) WHERE value = ?)'
     : '';
   const params: (string | number)[] = [scope.boardType, scope.boardType, scope.layoutId];
-  if (sizeScoped) params.push(scope.sizeId);
+  if (sizeScoped) {
+    params.push(scope.sizeId);
+  }
   return {
     sql: `${gradesTableRef}.board_type = ?
        AND EXISTS (
@@ -1721,8 +1776,9 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
     batchRows = SNAPSHOT_IMPORT_BATCH_ROWS,
     onBatch,
   } = params;
-  if (!Number.isSafeInteger(batchRows) || batchRows < 1)
+  if (!Number.isSafeInteger(batchRows) || batchRows < 1) {
     throw new Error('snapshot grades bootstrap: invalid batch size');
+  }
   const importFilter = gradesScopeFilter(scope, 'g', 'main');
   // Same scoping argument as bootstrapScopeFromSnapshot: the INSERT is filtered
   // through gradesScopeFilter(scope) and the only checkpoint stamped is this
@@ -1757,7 +1813,9 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
         canSupplement = params.snapshotSupplement?.artifactBuiltAt === snapshotMeta.builtAt;
         gradeColumns = await sharedColumns(txn, GRADES_TABLE, onSchemaDrift, snapshotMeta.schemaVersion, GRADES_ALIAS);
 
-        if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) throw new SnapshotWipedError();
+        if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) {
+          throw new SnapshotWipedError();
+        }
 
         await applyBusyTimeout(txn);
         // Select the watermark of the rows the batches below will import:
@@ -1807,7 +1865,9 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
           await beginExclusiveWithRetry(txn, sleep);
           const heldFrom = Date.now();
           try {
-            if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) throw new SnapshotWipedError();
+            if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) {
+              throw new SnapshotWipedError();
+            }
             await write();
             await txn.execAsync('COMMIT');
           } finally {
@@ -1815,8 +1875,9 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
           }
         };
         assertSafeColumns(gradeColumns);
-        if (gradeColumns.length === 0)
+        if (gradeColumns.length === 0) {
           throw new Error('snapshot grades bootstrap: no shared board_climb_grades columns');
+        }
         const columnList = gradeColumns.join(', ');
 
         let cursor: StatsKey = STATS_KEYSET_START;
@@ -1827,7 +1888,9 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
           const probe = `SELECT g.climb_uuid, g.angle FROM ${GRADES_ALIAS}.${GRADES_TABLE} g
             WHERE ${keyset} ORDER BY g.climb_uuid, g.angle LIMIT 1 OFFSET ?`;
           const remaining = await txn.getFirstAsync<StatsKey>(probe, [...keysetParams, 0]);
-          if (!remaining) break;
+          if (!remaining) {
+            break;
+          }
           const boundary = await txn.getFirstAsync<StatsKey>(probe, [...keysetParams, batchRows - 1]);
           await runExclusive(async () => {
             const inserted = await txn.runAsync(
@@ -1846,15 +1909,21 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
           } catch {
             /* Progress never fails an import. */
           }
-          if (!boundary) break;
+          if (!boundary) {
+            break;
+          }
           cursor = boundary;
         }
 
-        if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) throw new SnapshotWipedError();
+        if (isSigningOut() || hasPurgeLanded(startToken, purgeKey)) {
+          throw new SnapshotWipedError();
+        }
 
         // Stamp only after every batch committed. A partial import safely replays.
         await runExclusive(async () => {
-          if (!watermark) throw new Error('snapshot grades bootstrap: missing watermark');
+          if (!watermark) {
+            throw new Error('snapshot grades bootstrap: missing watermark');
+          }
           const checkpoint = params.replayFromEpoch
             ? canSupplement && params.snapshotSupplement
               ? snapshotSupplementCheckpoint(
@@ -1877,7 +1946,9 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
     await db.execAsync(`DETACH DATABASE ${GRADES_ALIAS}`).catch(() => {});
   }
 
-  if (!watermark) throw new Error('snapshot grades bootstrap: transaction completed without a watermark');
+  if (!watermark) {
+    throw new Error('snapshot grades bootstrap: transaction completed without a watermark');
+  }
   return {
     gradesWatermark: params.replayFromEpoch && !canSupplement ? EPOCH_WATERMARK : watermark,
     rowsImported,

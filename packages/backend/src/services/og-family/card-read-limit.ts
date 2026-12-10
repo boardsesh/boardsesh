@@ -29,7 +29,9 @@ export class CardReadsSaturatedError extends Error {
  * so a card that is already held costs nothing and is never shed.
  */
 export function runCardRead<T>(read: () => Promise<T>): Promise<T> {
-  if (cardReads.pending >= MAX_QUEUED_CARD_READS) return Promise.reject(new CardReadsSaturatedError());
+  if (cardReads.pending >= MAX_QUEUED_CARD_READS) {
+    return Promise.reject(new CardReadsSaturatedError());
+  }
   return cardReads.run(read);
 }
 
@@ -45,6 +47,8 @@ const photoReads = createSemaphore(PHOTO_READ_CONCURRENCY);
 
 /** Run a photo fetch and decode under its own cap, shedding with the same 503 as a card read. */
 export function runPhotoRead<T>(read: () => Promise<T>): Promise<T> {
-  if (photoReads.pending >= MAX_QUEUED_PHOTO_READS) return Promise.reject(new CardReadsSaturatedError());
+  if (photoReads.pending >= MAX_QUEUED_PHOTO_READS) {
+    return Promise.reject(new CardReadsSaturatedError());
+  }
   return photoReads.run(read);
 }

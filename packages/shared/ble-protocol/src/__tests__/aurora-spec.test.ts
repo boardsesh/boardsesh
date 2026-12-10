@@ -56,7 +56,9 @@ function parseFrames(packet: Uint8Array): { commandByte: number; payloadLength: 
   const frames: { commandByte: number; payloadLength: number }[] = [];
   let i = 0;
   while (i < bytes.length) {
-    if (bytes[i] !== 0x01) break; // not a valid frame start
+    if (bytes[i] !== 0x01) {
+      break;
+    } // not a valid frame start
     const payloadLen = bytes[i + 1];
     const cmdByte = bytes[i + 4]; // SOH(1)+LEN(1)+CHK(1)+STX(1) → index 4
     frames.push({ commandByte: cmdByte, payloadLength: payloadLen });
@@ -71,7 +73,9 @@ function decodeAllV2Leds(packet: Uint8Array): { position: number; colorByte: num
   const leds: { position: number; colorByte: number }[] = [];
   let i = 0;
   while (i < bytes.length) {
-    if (bytes[i] !== 0x01) break;
+    if (bytes[i] !== 0x01) {
+      break;
+    }
     const payloadLen = bytes[i + 1];
     const ledStart = i + 5;
     const ledEnd = i + 4 + payloadLen;
@@ -91,7 +95,9 @@ function decodeAllV3Leds(packet: Uint8Array): { position: number; color: number 
   const leds: { position: number; color: number }[] = [];
   let i = 0;
   while (i < bytes.length) {
-    if (bytes[i] !== 0x01) break;
+    if (bytes[i] !== 0x01) {
+      break;
+    }
     const payloadLen = bytes[i + 1];
     const ledStart = i + 5;
     const ledEnd = i + 4 + payloadLen;
@@ -364,7 +370,9 @@ describe('§8 Multi-Part Message Sequencing', () => {
     expect(parsed.length).toBeGreaterThan(1);
     expect(parsed[0].commandByte).toBe(82); // R = Start
     expect(parsed[parsed.length - 1].commandByte).toBe(83); // S = End
-    for (let i = 1; i < parsed.length - 1; i++) expect(parsed[i].commandByte).toBe(81); // Q
+    for (let i = 1; i < parsed.length - 1; i++) {
+      expect(parsed[i].commandByte).toBe(81);
+    } // Q
   });
 
   it('v2 single-frame uses P (80)', () => {
@@ -383,7 +391,9 @@ describe('§8 Multi-Part Message Sequencing', () => {
     expect(parsed.length).toBeGreaterThan(1);
     expect(parsed[0].commandByte).toBe(78); // N
     expect(parsed[parsed.length - 1].commandByte).toBe(79); // O
-    for (let i = 1; i < parsed.length - 1; i++) expect(parsed[i].commandByte).toBe(77); // M
+    for (let i = 1; i < parsed.length - 1; i++) {
+      expect(parsed[i].commandByte).toBe(77);
+    } // M
   });
 
   it('no frame payload exceeds 255 bytes', () => {
@@ -394,7 +404,9 @@ describe('§8 Multi-Part Message Sequencing', () => {
       frames += `p${i}r42`;
     }
     const parsed = parseFrames(getAuroraBluetoothPacket(frames, positions, 'kilter', 3).packet);
-    for (const frame of parsed) expect(frame.payloadLength).toBeLessThanOrEqual(255);
+    for (const frame of parsed) {
+      expect(frame.payloadLength).toBeLessThanOrEqual(255);
+    }
   });
 
   it('all LEDs survive multi-frame splitting (v3, no data loss)', () => {
@@ -607,7 +619,9 @@ describe('§9 BLE Transmission — splitMessages over a real packet', () => {
     const packet = getAuroraBluetoothPacket(frames, positions, 'kilter', 3).packet;
     const chunks = splitMessages(packet);
     expect(chunks.length).toBe(Math.ceil(packet.length / 20));
-    for (let i = 0; i < chunks.length - 1; i++) expect(chunks[i].length).toBe(20);
+    for (let i = 0; i < chunks.length - 1; i++) {
+      expect(chunks[i].length).toBe(20);
+    }
     const reassembled = new Uint8Array(packet.length);
     let offset = 0;
     for (const chunk of chunks) {

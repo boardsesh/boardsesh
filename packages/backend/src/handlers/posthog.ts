@@ -54,7 +54,9 @@ function readBody(req: IncomingMessage, limitBytes: number): Promise<Buffer | { 
  * `$raw_user_agent` in its event payload instead (#5653).
  */
 export async function handlePosthogProxy(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (!applyCorsHeaders(req, res)) return;
+  if (!applyCorsHeaders(req, res)) {
+    return;
+  }
 
   const rest = url.pathname.slice(PROXY_PATH_PREFIX.length);
   const isPublicConfigRequest = req.method === 'GET' && /^\/array\/phc_[A-Za-z0-9_-]+\/config\/?$/.test(rest);
@@ -94,7 +96,9 @@ export async function handlePosthogProxy(req: IncomingMessage, res: ServerRespon
     // Only our own zone's proof authenticates the visitor header, independent
     // of how many ingress hops the hosting provider adds to X-Forwarded-For.
     const visitorIp = resolvePosthogVisitorIp(req, url);
-    if (visitorIp) headers['X-Forwarded-For'] = visitorIp;
+    if (visitorIp) {
+      headers['X-Forwarded-For'] = visitorIp;
+    }
   }
   if (/^\/(flags|decide)\/?$/.test(rest) && body) {
     // Flag evaluation is functional without consent. Supply only a coarse
@@ -108,7 +112,9 @@ export async function handlePosthogProxy(req: IncomingMessage, res: ServerRespon
       }
       const decoded = contentEncoding === 'gzip' ? gunzipSync(body, { maxOutputLength: MAX_BODY_BYTES }) : body;
       const payload: unknown = JSON.parse(decoded.toString('utf8'));
-      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid flag payload');
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        throw new Error('Invalid flag payload');
+      }
       const flagPayload = payload as Record<string, unknown>;
       const properties = flagPayload.person_properties;
       const personProperties =

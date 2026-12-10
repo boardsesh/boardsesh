@@ -68,7 +68,9 @@ async function buildHeartbeatStateFor(
  * primitive.
  */
 async function acquireHeartbeatLock(instanceId: string): Promise<boolean> {
-  if (!redisClientManager.isRedisConnected()) return true;
+  if (!redisClientManager.isRedisConnected()) {
+    return true;
+  }
   try {
     const { publisher } = redisClientManager.getClients();
     const result = await publisher.set(HEARTBEAT_LOCK_KEY, instanceId, 'EX', HEARTBEAT_LOCK_TTL_SEC, 'NX');
@@ -98,9 +100,13 @@ async function processWithConcurrency<T>(items: T[], limit: number, worker: (ite
 }
 
 async function runHeartbeatTick(roomManager: RoomManagerLike, instanceId: string): Promise<void> {
-  if (!isApnsConfigured()) return;
+  if (!isApnsConfigured()) {
+    return;
+  }
 
-  if (!(await acquireHeartbeatLock(instanceId))) return;
+  if (!(await acquireHeartbeatLock(instanceId))) {
+    return;
+  }
 
   let sessions: string[];
   try {
@@ -110,15 +116,21 @@ async function runHeartbeatTick(roomManager: RoomManagerLike, instanceId: string
     return;
   }
 
-  if (sessions.length === 0) return;
+  if (sessions.length === 0) {
+    return;
+  }
 
   await processWithConcurrency(sessions, HEARTBEAT_CONCURRENCY, async (sessionId) => {
     // Skip sessions where a real queue event already has a debounce timer in
     // flight — the heartbeat is a backstop, not a primary update path.
-    if (hasPendingSend(sessionId)) return;
+    if (hasPendingSend(sessionId)) {
+      return;
+    }
     try {
       const state = await buildHeartbeatStateFor(sessionId, roomManager);
-      if (!state) return;
+      if (!state) {
+        return;
+      }
       // Pass source so the structured per-send log line attributes the push to
       // the heartbeat, not a real queue event.
       sendLiveActivityUpdate(sessionId, state, { source: 'heartbeat' });
@@ -134,8 +146,12 @@ async function runHeartbeatTick(roomManager: RoomManagerLike, instanceId: string
  * calls are no-ops until `stopApnsHeartbeat()` is called.
  */
 export function startApnsHeartbeat(roomManager: RoomManagerLike, instanceId: string): void {
-  if (heartbeatHandle !== null) return;
-  if (!isApnsConfigured()) return;
+  if (heartbeatHandle !== null) {
+    return;
+  }
+  if (!isApnsConfigured()) {
+    return;
+  }
 
   logger.info(`[APNs Heartbeat] Started (interval=${String(HEARTBEAT_INTERVAL_MS)}ms, instance=${instanceId})`);
 
@@ -145,11 +161,15 @@ export function startApnsHeartbeat(roomManager: RoomManagerLike, instanceId: str
     });
   }, HEARTBEAT_INTERVAL_MS);
 
-  if (typeof heartbeatHandle.unref === 'function') heartbeatHandle.unref();
+  if (typeof heartbeatHandle.unref === 'function') {
+    heartbeatHandle.unref();
+  }
 }
 
 export function stopApnsHeartbeat(): void {
-  if (heartbeatHandle === null) return;
+  if (heartbeatHandle === null) {
+    return;
+  }
   clearInterval(heartbeatHandle);
   heartbeatHandle = null;
   logger.info('[APNs Heartbeat] Stopped');

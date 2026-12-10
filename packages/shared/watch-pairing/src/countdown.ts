@@ -6,6 +6,8 @@
  */
 export function remainingSeconds(expiresAt: string, now: number = Date.now()): number {
   const expiresAtMs = Date.parse(expiresAt);
-  if (Number.isNaN(expiresAtMs)) return 0;
+  if (Number.isNaN(expiresAtMs)) {
+    return 0;
+  }
   return Math.max(0, Math.ceil((expiresAtMs - now) / 1000));
 }

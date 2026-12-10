@@ -63,7 +63,9 @@ async function resolveClimbBoardScopes(climbUuid: string): Promise<ClimbBoardSco
     .where(eq(dbSchema.boardClimbs.uuid, climbUuid))
     .limit(1);
 
-  if (direct.length > 0) return direct;
+  if (direct.length > 0) {
+    return direct;
+  }
 
   // Not a canonical row — check whether it's a non-canonical alias. We don't
   // know the board up front, so join straight from alias_uuid to the canonical
@@ -76,7 +78,9 @@ async function resolveClimbBoardScopes(climbUuid: string): Promise<ClimbBoardSco
     .innerJoin(dbSchema.boardClimbs, eq(dbSchema.boardClimbs.uuid, dbSchema.boardClimbAliases.canonicalUuid))
     .where(eq(dbSchema.boardClimbAliases.aliasUuid, climbUuid));
 
-  if (viaAlias.length > 0) return viaAlias;
+  if (viaAlias.length > 0) {
+    return viaAlias;
+  }
 
   logger.warn(
     'addClimbToPlaylist: climb uuid not found in board_climbs or board_climb_aliases; allowing add (fail-open)',
@@ -95,7 +99,9 @@ function climbFitsPlaylistBoard(
   climbScope: ClimbBoardScope,
   playlistScope: { boardType: string; layoutId: number | null },
 ): boolean {
-  if (climbScope.boardType !== playlistScope.boardType) return false;
+  if (climbScope.boardType !== playlistScope.boardType) {
+    return false;
+  }
   return playlistScope.layoutId === null || climbScope.layoutId === playlistScope.layoutId;
 }
 
@@ -199,7 +205,9 @@ export const playlistMutations = {
         })
         .returning();
 
-      if (!insertedPlaylist) return undefined;
+      if (!insertedPlaylist) {
+        return undefined;
+      }
 
       await tx.insert(dbSchema.playlistOwnership).values({
         playlistId: insertedPlaylist.id,
@@ -208,7 +216,7 @@ export const playlistMutations = {
         createdAt: now,
       });
 
-      if (validatedInput.privacy)
+      if (validatedInput.privacy) {
         await setContentPrivacy(
           tx,
           userId,
@@ -217,6 +225,7 @@ export const playlistMutations = {
           validatedInput.privacy.audience,
           validatedInput.privacy.privacyRevision,
         );
+      }
       return insertedPlaylist;
     });
 
@@ -286,13 +295,25 @@ export const playlistMutations = {
     // Normalize the empty-string "clear" signal to NULL so a cleared field is
     // stored as NULL, not '' (matches createPlaylist's `|| null`). `undefined`
     // still means "leave unchanged".
-    if (validatedInput.name !== undefined) updateData.name = validatedInput.name;
-    if (validatedInput.description !== undefined) updateData.description = validatedInput.description || null;
-    if (validatedInput.isPublic !== undefined) updateData.isPublic = validatedInput.isPublic;
-    if (validatedInput.color !== undefined) updateData.color = validatedInput.color || null;
-    if (validatedInput.icon !== undefined) updateData.icon = validatedInput.icon || null;
+    if (validatedInput.name !== undefined) {
+      updateData.name = validatedInput.name;
+    }
+    if (validatedInput.description !== undefined) {
+      updateData.description = validatedInput.description || null;
+    }
+    if (validatedInput.isPublic !== undefined) {
+      updateData.isPublic = validatedInput.isPublic;
+    }
+    if (validatedInput.color !== undefined) {
+      updateData.color = validatedInput.color || null;
+    }
+    if (validatedInput.icon !== undefined) {
+      updateData.icon = validatedInput.icon || null;
+    }
 
-    if (validatedInput.privacy) updateData.isPublic = validatedInput.privacy.audience === 'public';
+    if (validatedInput.privacy) {
+      updateData.isPublic = validatedInput.privacy.audience === 'public';
+    }
     const [updated] = await db.transaction(async (tx) => {
       const [currentOwner] = await tx
         .select({ userId: dbSchema.playlistOwnership.userId, isPublic: dbSchema.playlists.isPublic })
@@ -306,7 +327,9 @@ export const playlistMutations = {
           ),
         )
         .for('update');
-      if (!currentOwner) throw new Error('Playlist not found or access denied');
+      if (!currentOwner) {
+        throw new Error('Playlist not found or access denied');
+      }
       if (!validatedInput.privacy && validatedInput.isPublic === false && currentOwner.isPublic) {
         // An old client's Public -> Private switch withdraws explicit public
         // consent too. Keep restrictive policies and legacy collaborator access;
@@ -322,7 +345,7 @@ export const playlistMutations = {
             ),
           );
       }
-      if (validatedInput.privacy)
+      if (validatedInput.privacy) {
         await setContentPrivacy(
           tx,
           userId,
@@ -331,6 +354,7 @@ export const playlistMutations = {
           validatedInput.privacy.audience,
           validatedInput.privacy.privacyRevision,
         );
+      }
       return tx.update(dbSchema.playlists).set(updateData).where(eq(dbSchema.playlists.id, playlistId)).returning();
     });
 
@@ -444,7 +468,9 @@ export const playlistMutations = {
         .where(eq(dbSchema.playlists.id, target.id))
         .for('update');
       // Gone already (a Kilter REMOVE for this circuit landed first).
-      if (!current) return;
+      if (!current) {
+        return;
+      }
 
       await recordDeletedUpstreamPlaylist(tx, {
         userId,
@@ -620,7 +646,9 @@ export const playlistMutations = {
       { isolationLevel: 'read committed' },
     );
 
-    if (!wasAlreadyInPlaylist) await refreshGradeSummaryAfterClimbChange(playlistId);
+    if (!wasAlreadyInPlaylist) {
+      await refreshGradeSummaryAfterClimbChange(playlistId);
+    }
 
     return {
       id: playlistClimb.id.toString(),
@@ -1012,7 +1040,9 @@ export const playlistMutations = {
       .where(eq(dbSchema.playlists.uuid, validatedInput.playlistUuid))
       .limit(1);
 
-    if (!row) return true;
+    if (!row) {
+      return true;
+    }
 
     await db
       .delete(dbSchema.userPlaylistPins)

@@ -45,7 +45,9 @@ function isClimbQrMedium(medium: GymQrMedium): medium is ClimbQrMedium {
  */
 export function parseClimbQrLanding(searchParams: GymQrSearchParams): ClimbQrLanding | null {
   const landing = parseQrLanding(searchParams);
-  if (!landing || !isClimbQrMedium(landing.medium)) return null;
+  if (!landing || !isClimbQrMedium(landing.medium)) {
+    return null;
+  }
   return { medium: landing.medium };
 }
 

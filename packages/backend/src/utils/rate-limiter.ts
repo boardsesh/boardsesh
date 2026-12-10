@@ -84,7 +84,9 @@ export function checkFixedWindowRateLimit(key: string, maxRequests: number, wind
     rateLimitMap.set(key, created);
     return created;
   }
-  if (entry.count >= maxRequests) throw new RateLimitError(Math.ceil((resetAt - now) / 1000));
+  if (entry.count >= maxRequests) {
+    throw new RateLimitError(Math.ceil((resetAt - now) / 1000));
+  }
   entry.count++;
   return entry;
 }
@@ -125,7 +127,9 @@ export function getRateLimitStatus(connectionId: string): {
   resetAt: number | null;
 } | null {
   const entry = rateLimitMap.get(connectionId);
-  if (!entry) return null;
+  if (!entry) {
+    return null;
+  }
 
   const now = Date.now();
   if (now > entry.resetAt) {

@@ -50,7 +50,9 @@ export function getWoodsSerialPosition(holdId: number, size: WoodsBoardSize): nu
 
 /** Encode physical LED addresses; RGB is unsupported because firmware chooses role colors. */
 export function encodeWoodsPacket(lights: readonly BoardLight[], size: WoodsBoardSize): Uint8Array {
-  if (!WOODS_BOARD_SIZES.includes(size)) throw new RangeError('Unsupported Woods board size');
+  if (!WOODS_BOARD_SIZES.includes(size)) {
+    throw new RangeError('Unsupported Woods board size');
+  }
   const snapshot = snapshotLights(lights, WOODS_CAPABILITIES, MAX_LED_INDEX[size]);
   const pairs = snapshot.map((light) => `${light.index},${WIRE_ROLES[light.role!]}`).join(',');
   return Uint8Array.from(`${pairs},!`, (character) => character.charCodeAt(0));
@@ -63,7 +65,9 @@ export function encodeWoodsClear(): Uint8Array {
 /** Woods requires acknowledged writes even when the characteristic advertises both modes. */
 export function createWoodsProtocol(options: { size: WoodsBoardSize }): BoardBleProtocol {
   const size = options.size;
-  if (!WOODS_BOARD_SIZES.includes(size)) throw new RangeError('Unsupported Woods board size');
+  if (!WOODS_BOARD_SIZES.includes(size)) {
+    throw new RangeError('Unsupported Woods board size');
+  }
   return {
     id: 'woods',
     discovery: { serviceUuids: [WOODS_UART_SERVICE_UUID], namePrefixes: WOODS_DEVICE_NAME_PREFIXES },
@@ -79,7 +83,9 @@ export function createWoodsProtocol(options: { size: WoodsBoardSize }): BoardBle
             ),
           openOptions?.signal,
         );
-        if (!characteristic.writeWithResponse) throw new BleError('unsupported', 'Woods requires acknowledged writes');
+        if (!characteristic.writeWithResponse) {
+          throw new BleError('unsupported', 'Woods requires acknowledged writes');
+        }
         return createWriteSession(
           transport,
           {

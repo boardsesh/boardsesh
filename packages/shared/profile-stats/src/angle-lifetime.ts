@@ -36,7 +36,9 @@ export function groupEntriesByAngle<T extends LogbookEntry>(entries: readonly T[
     let section = sectionByAngle.get(entry.angle);
     if (!section) {
       const stats = statsByAngle.get(entry.angle);
-      if (!stats) continue;
+      if (!stats) {
+        continue;
+      }
       section = { angle: entry.angle, stats, entries: [] };
       sectionByAngle.set(entry.angle, section);
     }
@@ -56,7 +58,9 @@ export function deriveAngleLifetimeStats(entries: readonly LogbookEntry[]): Angl
     // Floor imported zero-try ticks at 1, matching how a single row displays.
     stats.totalTries += Math.max(1, entry.tries);
     stats.days.add(parseTickTime(entry.climbed_at).format('YYYY-MM-DD'));
-    if (entry.status === 'flash' || entry.status === 'send') stats.sendCount += 1;
+    if (entry.status === 'flash' || entry.status === 'send') {
+      stats.sendCount += 1;
+    }
   }
   return Array.from(byAngle.entries())
     .map(([angle, stats]) => ({

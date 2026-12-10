@@ -411,7 +411,9 @@ describe('sync-scheduler', () => {
     let drainCalls = 0;
     const drainQueue: DrainQueue = vi.fn(() => {
       drainCalls += 1;
-      if (drainCalls === 1) return drainGate.promise; // first run gated
+      if (drainCalls === 1) {
+        return drainGate.promise;
+      } // first run gated
       return Promise.resolve(); // follow-up succeeds
     });
 

@@ -76,7 +76,9 @@ export async function deleteFollowRequestNotifications(
  * without the lock both could see no row and both insert.
  */
 export async function writeFollowRequestNotification(requesterId: string, recipientId: string): Promise<string | null> {
-  if (requesterId === recipientId) return null;
+  if (requesterId === recipientId) {
+    return null;
+  }
   return db.transaction(async (transaction) => {
     await lockFollowRequestPair(transaction, requesterId, recipientId);
     const [pending] = await transaction
@@ -89,7 +91,9 @@ export async function writeFollowRequestNotification(requesterId: string, recipi
         ),
       )
       .limit(1);
-    if (!pending) return null;
+    if (!pending) {
+      return null;
+    }
     const [recent] = await transaction
       .select({ id: dbSchema.notifications.id, createdAt: dbSchema.notifications.createdAt })
       .from(dbSchema.notifications)
@@ -106,8 +110,9 @@ export async function writeFollowRequestNotification(requesterId: string, recipi
       recent &&
       (recent.createdAt.getTime() > Date.now() - FOLLOW_REQUEST_DEDUP_MINUTES * 60_000 ||
         recent.createdAt >= pending.createdAt)
-    )
+    ) {
       return null;
+    }
     await deleteFollowRequestNotifications(requesterId, recipientId, transaction);
     const uuid = crypto.randomUUID();
     // entityId is the requester, so each request is its own inbox row.

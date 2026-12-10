@@ -28,16 +28,22 @@ const brotliAsync = promisify(brotliCompress);
  * refused, `*` covers encodings not named). Brotli wins a tie.
  */
 export function negotiateResponseEncoding(acceptEncoding: string | null): ResponseEncoding | null {
-  if (!acceptEncoding) return null;
+  if (!acceptEncoding) {
+    return null;
+  }
   const weights = new Map<string, number>();
   for (const entry of acceptEncoding.split(',')) {
     const [rawName = '', ...params] = entry.split(';');
     const name = rawName.trim().toLowerCase();
-    if (!name) continue;
+    if (!name) {
+      continue;
+    }
     let weight = 1;
     for (const param of params) {
       const [key = '', rawWeight = ''] = param.split('=');
-      if (key.trim().toLowerCase() !== 'q') continue;
+      if (key.trim().toLowerCase() !== 'q') {
+        continue;
+      }
       const parsedWeight = Number(rawWeight.trim());
       weight = Number.isFinite(parsedWeight) ? parsedWeight : 0;
     }
@@ -46,7 +52,9 @@ export function negotiateResponseEncoding(acceptEncoding: string | null): Respon
   const wildcardWeight = weights.get('*') ?? 0;
   const brotliWeight = weights.get('br') ?? wildcardWeight;
   const gzipWeight = weights.get('gzip') ?? weights.get('x-gzip') ?? wildcardWeight;
-  if (brotliWeight <= 0 && gzipWeight <= 0) return null;
+  if (brotliWeight <= 0 && gzipWeight <= 0) {
+    return null;
+  }
   return brotliWeight >= gzipWeight ? 'br' : 'gzip';
 }
 
@@ -56,7 +64,9 @@ function isCompressibleContentType(contentType: string | null): boolean {
 }
 
 function compress(body: Uint8Array, encoding: ResponseEncoding): Promise<Buffer> {
-  if (encoding === 'gzip') return gzipAsync(body);
+  if (encoding === 'gzip') {
+    return gzipAsync(body);
+  }
   // Quality 5 costs about what gzip -6 does and comes out ~4% smaller on
   // climb-list JSON; the default (11) is meant for static assets.
   return brotliAsync(body, {
@@ -83,8 +93,12 @@ export function responseCompressionPlugin(): Plugin {
   return {
     async onResponse(payload) {
       const { request, response, fetchAPI } = payload;
-      if (!response.body || response.headers.has('content-encoding')) return;
-      if (!isCompressibleContentType(response.headers.get('content-type'))) return;
+      if (!response.body || response.headers.has('content-encoding')) {
+        return;
+      }
+      if (!isCompressibleContentType(response.headers.get('content-type'))) {
+        return;
+      }
 
       // Every JSON response here depends on Accept-Encoding, identity ones included.
       const headers = new fetchAPI.Headers(response.headers);

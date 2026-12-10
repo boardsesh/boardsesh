@@ -48,7 +48,9 @@ export async function fetchAuroraPins(board: AuroraBoardName, signal?: AbortSign
     return parsed as AuroraPinsResponse;
   } catch (error) {
     // The caller stopped: that is not a timeout, and must not be retried as one.
-    if (signal?.aborted) throw signal.reason;
+    if (signal?.aborted) {
+      throw signal.reason;
+    }
     if (isAuroraRequestError(error)) {
       throw error;
     }

@@ -85,11 +85,15 @@ export function deletedUpstreamPlaylistKeys(input: {
 }): Array<{ upstreamSource: UpstreamPlaylistSource; upstreamId: string }> {
   const keys = new Map<string, { upstreamSource: UpstreamPlaylistSource; upstreamId: string }>();
   const add = (upstreamSource: UpstreamPlaylistSource, upstreamId: string | null) => {
-    if (upstreamId) keys.set(`${upstreamSource}:${upstreamId}`, { upstreamSource, upstreamId });
+    if (upstreamId) {
+      keys.set(`${upstreamSource}:${upstreamId}`, { upstreamSource, upstreamId });
+    }
   };
   add('kilter', input.kilterId);
   add('aurora', input.auroraId);
-  if (input.boardType === KILTER_BOARD_TYPE) add('kilter', input.auroraId);
+  if (input.boardType === KILTER_BOARD_TYPE) {
+    add('kilter', input.auroraId);
+  }
   return Array.from(keys.values());
 }
 
@@ -108,7 +112,9 @@ export async function recordDeletedUpstreamPlaylist(
     boardType: input.boardType,
     ...key,
   }));
-  if (rows.length === 0) return;
+  if (rows.length === 0) {
+    return;
+  }
 
   await db
     .insert(userDeletedUpstreamPlaylists)
@@ -164,12 +170,16 @@ export async function selectDeletedUpstreamPlaylistIds(
 ): Promise<Set<string>> {
   const deleted = new Set<string>();
   // drizzle's inArray([]) emits invalid `IN ()` SQL that throws at the DB.
-  if (upstreamIds.length === 0) return deleted;
+  if (upstreamIds.length === 0) {
+    return deleted;
+  }
 
   for (let offset = 0; offset < upstreamIds.length; offset += DELETED_LOOKUP_CHUNK) {
     const chunk = upstreamIds.slice(offset, offset + DELETED_LOOKUP_CHUNK);
     const rows = await deletedUpstreamPlaylistIdsQuery(db, userId, upstreamSource, chunk);
-    for (const row of rows) deleted.add(row.upstreamId);
+    for (const row of rows) {
+      deleted.add(row.upstreamId);
+    }
   }
   return deleted;
 }

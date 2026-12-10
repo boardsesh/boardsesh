@@ -191,8 +191,11 @@ export function pickMajorityLayouts(counts: readonly PlaylistLayoutClimbCount[])
   const byPlaylist = new Map<bigint, PlaylistLayoutClimbCount[]>();
   for (const count of counts) {
     const layouts = byPlaylist.get(count.playlistId);
-    if (layouts) layouts.push(count);
-    else byPlaylist.set(count.playlistId, [count]);
+    if (layouts) {
+      layouts.push(count);
+    } else {
+      byPlaylist.set(count.playlistId, [count]);
+    }
   }
   const summaries: ComputedLayoutSummary[] = [];
   for (const [playlistId, layouts] of byPlaylist) {
@@ -202,7 +205,9 @@ export function pickMajorityLayouts(counts: readonly PlaylistLayoutClimbCount[])
         ? layout
         : best,
     );
-    if (largest.climbCount * 2 <= catalogClimbCount) continue;
+    if (largest.climbCount * 2 <= catalogClimbCount) {
+      continue;
+    }
     summaries.push({
       playlistId,
       boardType: largest.boardType,
@@ -353,7 +358,9 @@ async function writeSummaries(
   playlistIds: readonly bigint[],
   options: PlaylistGradeSummaryWriteOptions,
 ): Promise<PlaylistGradeSummaryWriteResult> {
-  if (playlistIds.length === 0) return { written: 0, deleted: 0, layoutWritten: 0, layoutDeleted: 0 };
+  if (playlistIds.length === 0) {
+    return { written: 0, deleted: 0, layoutWritten: 0, layoutDeleted: 0 };
+  }
   const ids = [...playlistIds];
   return db.transaction(async (tx) => {
     await lockPlaylists(tx, ids);
@@ -426,8 +433,12 @@ const FOREIGN_KEY_VIOLATION = '23503';
 export function isForeignKeyViolation(error: unknown): boolean {
   for (let current: unknown = error, depth = 0; current && typeof current === 'object' && depth < 10; depth += 1) {
     const record = current as { code?: unknown; message?: unknown; cause?: unknown };
-    if (record.code === FOREIGN_KEY_VIOLATION) return true;
-    if (typeof record.message === 'string' && record.message.includes('violates foreign key constraint')) return true;
+    if (record.code === FOREIGN_KEY_VIOLATION) {
+      return true;
+    }
+    if (typeof record.message === 'string' && record.message.includes('violates foreign key constraint')) {
+      return true;
+    }
     current = record.cause;
   }
   return false;
@@ -448,7 +459,9 @@ async function writeSummariesRetryingDeletedPlaylist(
   try {
     return await writeSummaries(db, playlistIds, options);
   } catch (error) {
-    if (!isForeignKeyViolation(error)) throw error;
+    if (!isForeignKeyViolation(error)) {
+      throw error;
+    }
     return writeSummaries(db, playlistIds, options);
   }
 }
@@ -511,7 +524,9 @@ export async function refreshAllPlaylistGradeSummaries(
   };
   let after: bigint | null = null;
   for (;;) {
-    if (!shouldContinue()) return result;
+    if (!shouldContinue()) {
+      return result;
+    }
     const ids = await nextChunk(db, after, chunkPlaylists);
     if (ids.length === 0) {
       result.completed = true;

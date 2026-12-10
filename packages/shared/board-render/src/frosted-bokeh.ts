@@ -21,10 +21,14 @@ export function getOgBokehInput(config: WasmRenderConfig): OgBokehInput {
   const points: BokehPoint[] = [];
   for (const token of firstFrame.split('p')) {
     const match = /^(\d+)r(\d+)$/.exec(token);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const hold = holdsById.get(Number(match[1]));
     const color = config.hold_state_map[Number(match[2])]?.color;
-    if (!hold || !color) continue;
+    if (!hold || !color) {
+      continue;
+    }
     const placed = config.mirrored ? (holdsById.get(hold.mirroredHoldId ?? -1) ?? hold) : hold;
     points.push({ x: placed.cx, y: placed.cy, color });
   }

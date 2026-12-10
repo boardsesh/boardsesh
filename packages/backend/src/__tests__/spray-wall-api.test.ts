@@ -77,7 +77,9 @@ vi.mock('../storage/s3', () => ({
   // uploaded answers null exactly like the real one does.
   copyObjectBetweenBuckets: vi.fn(
     async (_source: string, sourceKey: string, _destination: string, destinationKey: string) => {
-      if (!storedPhotoMetadata.has(sourceKey)) return null;
+      if (!storedPhotoMetadata.has(sourceKey)) {
+        return null;
+      }
       publicBucketObjects.set(destinationKey, sourceKey);
       return { key: destinationKey };
     },
@@ -6341,7 +6343,9 @@ describe('a wall keeps the visibility picked at creation through a resumed publi
           longitude: point?.longitude ?? null,
         })
         .returning({ uuid: gyms.uuid, id: gyms.id });
-      if (adminId != null) await db.insert(gymMembers).values({ gymId: gym.id, userId: adminId, role: 'admin' });
+      if (adminId != null) {
+        await db.insert(gymMembers).values({ gymId: gym.id, userId: adminId, role: 'admin' });
+      }
       return gym;
     }
 

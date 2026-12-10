@@ -20,7 +20,9 @@ type QueuePool = {
 const cleanups: Array<() => Promise<unknown>> = [];
 
 afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  for (const cleanup of cleanups.splice(0).reverse()) {
+    await cleanup();
+  }
 });
 
 async function openWorkerPool() {

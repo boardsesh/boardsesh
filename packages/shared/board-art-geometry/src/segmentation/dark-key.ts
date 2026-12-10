@@ -14,7 +14,9 @@ export function buildDarkKeyMask(
   channels: number,
   { groundCeiling = GROUND_CEILING, erodePx = 1 }: { groundCeiling?: number; erodePx?: number } = {},
 ): WhiteKeyMask {
-  if (channels !== 3 && channels !== 4) throw new Error(`buildDarkKeyMask expects 3 or 4 channels, got ${channels}`);
+  if (channels !== 3 && channels !== 4) {
+    throw new Error(`buildDarkKeyMask expects 3 or 4 channels, got ${channels}`);
+  }
   const inverted = Uint8Array.from(pixels, (channel, index) => (index % channels === 3 ? channel : 255 - channel));
   return buildWhiteKeyMask(inverted, width, height, channels, { groundFloor: 255 - groundCeiling, erodePx });
 }

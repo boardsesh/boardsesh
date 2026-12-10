@@ -39,17 +39,29 @@ function replayGarminFunction(source: string, label: string, name: string, scope
   const declaration = significant.findIndex(
     (token, index) => token.text === 'function' && significant[index + 1]?.text === name,
   );
-  if (declaration < 0) throw new Error(`Garmin recorded function absent: ${name}`);
+  if (declaration < 0) {
+    throw new Error(`Garmin recorded function absent: ${name}`);
+  }
   let opening = declaration;
-  while (significant[opening]?.text !== '{') opening += 1;
-  if (!significant[opening]) throw new Error('Garmin function opening absent');
+  while (significant[opening]?.text !== '{') {
+    opening += 1;
+  }
+  if (!significant[opening]) {
+    throw new Error('Garmin function opening absent');
+  }
   let depth = 1;
   let closing = opening;
   while (depth && significant[++closing]) {
-    if (significant[closing].text === '{') depth += 1;
-    if (significant[closing].text === '}') depth -= 1;
+    if (significant[closing].text === '{') {
+      depth += 1;
+    }
+    if (significant[closing].text === '}') {
+      depth -= 1;
+    }
   }
-  if (depth) throw new Error('Garmin function closing absent');
+  if (depth) {
+    throw new Error('Garmin function closing absent');
+  }
   const header = source.slice(significant[declaration + 1].start, significant[opening].start);
   const parameters = header
     .slice(header.indexOf('(') + 1, header.lastIndexOf(')'))

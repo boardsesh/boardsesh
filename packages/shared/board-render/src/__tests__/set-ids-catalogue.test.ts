@@ -42,7 +42,9 @@ function readFirmwareConstant(relativePath: string, symbol: string): number {
     throw new Error(`${relativePath} is gone; this test no longer guards the firmware it names`);
   }
   const declaration = new RegExp(String.raw`\b${symbol}\s*=\s*(\d+)`).exec(readFileSync(absolutePath, 'utf8'));
-  if (!declaration) throw new Error(`${symbol} is no longer declared in ${relativePath}`);
+  if (!declaration) {
+    throw new Error(`${symbol} is no longer declared in ${relativePath}`);
+  }
   return Number(declaration[1]);
 }
 

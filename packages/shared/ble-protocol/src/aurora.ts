@@ -103,7 +103,9 @@ export const getAuroraBluetoothPacket = (
   let skippedRoleCount = 0;
 
   frames.split('p').forEach((frame) => {
-    if (!frame) return;
+    if (!frame) {
+      return;
+    }
     const [placement, role] = frame.split('r');
     const placementId = Number(placement);
     const ledPosition = placementPositions[placementId];

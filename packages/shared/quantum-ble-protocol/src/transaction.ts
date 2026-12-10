@@ -20,7 +20,9 @@ export function quantumRostersEqual(
   first: readonly QuantumActivePlayer[],
   second: readonly QuantumActivePlayer[],
 ): boolean {
-  if (first.length !== second.length) return false;
+  if (first.length !== second.length) {
+    return false;
+  }
   const firstIdentities = first.map(playerIdentity).sort();
   const secondIdentities = second.map(playerIdentity).sort();
   return firstIdentities.every((identity, index) => identity === secondIdentities[index]);
@@ -38,7 +40,9 @@ function confirmsForeignLayers(
   for (const survivor of after) {
     const identity = playerIdentity(survivor);
     const index = remaining.findIndex((previous) => playerIdentity(previous) === identity);
-    if (index < 0) return false;
+    if (index < 0) {
+      return false;
+    }
     remaining.splice(index, 1);
   }
   const elapsedSeconds = Math.ceil(Math.max(0, elapsedMs) / 1000);
@@ -277,7 +281,9 @@ export class QuantumRosterTransactionMachine {
       const preflightAt = this.time.monotonicNow();
       this.assertExpectedRoster(before, request.expectedPlayers);
       const ownedPlayers = this.ownedPlayers(before, request.userId);
-      if (ownedPlayers.length === 0) return before;
+      if (ownedPlayers.length === 0) {
+        return before;
+      }
       if (ownedPlayers.length !== 1 || !quantumUuidsEqual(ownedPlayers[0].routeId, request.routeId)) {
         throw new QuantumRosterTransactionError(
           'target-route-changed',
@@ -319,7 +325,9 @@ export class QuantumRosterTransactionMachine {
   }): Promise<QuantumRosterSnapshot> {
     this.transition('mutating', operation);
     await this.writeAtomic(removalFrame, isEligible, beforeWrite);
-    if (operation === 'activate') await this.time.sleep(this.releaseBeforeActivationDelayMs);
+    if (operation === 'activate') {
+      await this.time.sleep(this.releaseBeforeActivationDelayMs);
+    }
     const after = await this.requestFreshRoster(operation, isEligible, QuantumCommand.TURN_OFF_BY_USER);
     if (
       this.ownedPlayers(after, userId).length !== 0 ||
@@ -369,7 +377,9 @@ export class QuantumRosterTransactionMachine {
     this.transition('refreshing', operation);
     const assertCurrent = () => {
       assertQuantumWriteEligible(isEligible);
-      if (mutationCommand === undefined) return;
+      if (mutationCommand === undefined) {
+        return;
+      }
       const failure = this.transport.getMutationFailure?.(mutationCommand);
       if (failure) {
         throw new QuantumRosterTransactionError(
@@ -391,9 +401,13 @@ export class QuantumRosterTransactionMachine {
       const readFrame = await this.transport.readState();
       assertCurrent();
       const roster = this.rosterFromFrame(readFrame);
-      if (roster) return this.acceptRoster(roster);
+      if (roster) {
+        return this.acceptRoster(roster);
+      }
     } catch (error) {
-      if (error instanceof QuantumRosterTransactionError) throw error;
+      if (error instanceof QuantumRosterTransactionError) {
+        throw error;
+      }
       readFailure = error;
     }
 
@@ -402,9 +416,13 @@ export class QuantumRosterTransactionMachine {
         const notification = await this.transport.waitForNotification(this.notificationTimeoutMs);
         assertCurrent();
         const roster = this.rosterFromFrame(notification);
-        if (roster) return this.acceptRoster(roster);
+        if (roster) {
+          return this.acceptRoster(roster);
+        }
       } catch (error) {
-        if (error instanceof QuantumRosterTransactionError) throw error;
+        if (error instanceof QuantumRosterTransactionError) {
+          throw error;
+        }
         readFailure = error;
       }
     }
@@ -415,7 +433,9 @@ export class QuantumRosterTransactionMachine {
   }
 
   private rosterFromFrame(frame: Uint8Array | undefined): QuantumActivePlayer[] | undefined {
-    if (!frame) return undefined;
+    if (!frame) {
+      return undefined;
+    }
     const broadcast = parseQuantumBroadcast(frame);
     if (broadcast?.type === 'controller-error') {
       throw new QuantumRosterTransactionError(

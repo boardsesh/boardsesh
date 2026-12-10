@@ -26,7 +26,9 @@ export const defaultBleScheduler: BleScheduler = {
 };
 
 export function throwIfAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) throw abortReason(signal);
+  if (signal?.aborted) {
+    throw abortReason(signal);
+  }
 }
 
 function abortReason(signal: AbortSignal): Error {
@@ -41,7 +43,9 @@ export function raceAbort<Result>(operation: Promise<Result>, signal: AbortSigna
       reject(abortReason(signal));
     };
     signal.addEventListener('abort', abort, { once: true });
-    if (signal.aborted) abort();
+    if (signal.aborted) {
+      abort();
+    }
     operation.then(
       (result) => {
         signal.removeEventListener('abort', abort);
@@ -65,17 +69,24 @@ export function bounded<Result>(
     let settled = false;
     let cancelTimeout = () => {};
     const finish = (outcome: { success: true; result: Result } | { success: false; error: unknown }) => {
-      if (settled) return;
+      if (settled) {
+        return;
+      }
       settled = true;
       cancelTimeout();
       signal.removeEventListener('abort', abort);
-      if (outcome.success) resolve(outcome.result);
-      else reject(outcome.error);
+      if (outcome.success) {
+        resolve(outcome.result);
+      } else {
+        reject(outcome.error);
+      }
     };
     const abort = () => finish({ success: false, error: abortReason(signal) });
     cancelTimeout = scheduler.setTimeout(() => finish({ success: false, error: new BleError('timeout') }), timeoutMs);
     signal.addEventListener('abort', abort, { once: true });
-    if (signal.aborted) abort();
+    if (signal.aborted) {
+      abort();
+    }
     operation.then(
       (result) => finish({ success: true, result }),
       (error: unknown) => finish({ success: false, error }),
@@ -99,17 +110,23 @@ export class BleSessionRuntime {
     this.unsubscribe = transport.onDisconnect((error) => {
       void this.disconnect(error).catch(() => undefined);
     });
-    if (this.signal.aborted) this.unsubscribe();
+    if (this.signal.aborted) {
+      this.unsubscribe();
+    }
   }
 
   run<Result>(operation: (signal: AbortSignal) => Promise<Result>, callerSignal?: AbortSignal): Promise<Result> {
-    if (this.signal.aborted) return Promise.reject(new BleError('disconnected'));
+    if (this.signal.aborted) {
+      return Promise.reject(new BleError('disconnected'));
+    }
     const controller = new AbortController();
     const abort = () => controller.abort(new BleError('cancelled'));
     const close = () => controller.abort(this.signal.reason);
     this.signal.addEventListener('abort', close, { once: true });
     callerSignal?.addEventListener('abort', abort, { once: true });
-    if (callerSignal?.aborted) abort();
+    if (callerSignal?.aborted) {
+      abort();
+    }
     const pending = this.tail.then(() => {
       throwIfAborted(controller.signal);
       return Promise.resolve().then(() => {
@@ -125,7 +142,9 @@ export class BleSessionRuntime {
   }
 
   disconnect(reason?: unknown): Promise<void> {
-    if (this.closing) return this.closing;
+    if (this.closing) {
+      return this.closing;
+    }
     // Assign first: abort callbacks can themselves call disconnect.
     this.closing = Promise.resolve().then(() => this.transport.disconnect());
     this.lifetime.abort(reason ?? new BleError('disconnected'));

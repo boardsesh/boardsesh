@@ -19,7 +19,9 @@ const Lang = {
 };
 
 function replayAll(recording: GarminRecording, path: string, names: readonly string[], scope: Scope) {
-  for (const name of names) scope[name] = garminFunction(recording, path, name, scope);
+  for (const name of names) {
+    scope[name] = garminFunction(recording, path, name, scope);
+  }
 }
 
 function endpoints(recording: GarminRecording) {
@@ -41,7 +43,9 @@ function endpoints(recording: GarminRecording) {
  * stands for an offline tick upload waiting behind the refresh.
  */
 export function createG2Watch(recording: GarminRecording) {
-  if (recording.name !== 'g2-reviewed') throw new Error('G2 watch replay needs the reviewed G2 recording');
+  if (recording.name !== 'g2-reviewed') {
+    throw new Error('G2 watch replay needs the reviewed G2 recording');
+  }
   const stored = new Map<string, unknown>();
   const effects: string[] = [];
   const authState: Scope = { VERSION: 2, MAX_COUNTER: 2147483646, Lang };
@@ -141,7 +145,9 @@ export function createG2Watch(recording: GarminRecording) {
     /** PairingView._submit's storage step, the watch request, then onPairResult. */
     async pair(code: string, post: WatchPost) {
       const attempt = call(tokenStore, 'beginPairing');
-      if (!attempt) throw new Error('G2 watch storage refused a pairing attempt');
+      if (!attempt) {
+        throw new Error('G2 watch storage refused a pairing attempt');
+      }
       const view: Scope = {
         _submitting: true,
         _attempt: attempt,
@@ -172,7 +178,9 @@ export function createG2Watch(recording: GarminRecording) {
       const waiting = Array.from({ length: queued }, (_unused, index) => queuedRequest(`tick-${index}`));
       const captured = call(tokenStore, 'snapshot');
       const pending = call(tokenStore, 'beginRotation', captured) as Scope | null;
-      if (!pending) throw new Error('G2 watch refused to begin a rotation');
+      if (!pending) {
+        throw new Error('G2 watch refused to begin a rotation');
+      }
       const flightScope: Scope = { _settled: false, _queue: waiting };
       replayAll(recording, 'net/BsClient.mc', ['finish'], flightScope);
       const flight = { finish: flightScope.finish };
@@ -191,7 +199,9 @@ export function createG2Watch(recording: GarminRecording) {
  * an adapter that records a clear; the queued request records resend/failure.
  */
 export function createPreG2Watch(recording: GarminRecording) {
-  if (recording.name !== 'main-before-g2') throw new Error('Pre-G2 watch replay needs the main-before-g2 recording');
+  if (recording.name !== 'main-before-g2') {
+    throw new Error('Pre-G2 watch replay needs the main-before-g2 recording');
+  }
   const stored = new Map<string, unknown>();
   const effects: string[] = [];
   const tokenStore: Scope = {
@@ -242,7 +252,9 @@ export function createPreG2Watch(recording: GarminRecording) {
     },
     async refresh(post: WatchPost, queued = 1) {
       const refreshToken = call(tokenStore, 'refreshToken');
-      if (typeof refreshToken !== 'string') throw new Error('Pre-G2 watch has no refresh token');
+      if (typeof refreshToken !== 'string') {
+        throw new Error('Pre-G2 watch has no refresh token');
+      }
       const client: Scope = {
         _refreshing: true,
         _retryQueue: Array.from({ length: queued }, (_unused, index) => ({

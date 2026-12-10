@@ -120,7 +120,9 @@ export type DownloadFractionResult = {
  * (`entry.bytes` already is the on-disk size) or predates `uncompressedBytes`.
  */
 function decodedSizeBytes(entry: DownloadFractionInput['entry']): number | null {
-  if (entry.contentEncoding !== 'gzip') return null;
+  if (entry.contentEncoding !== 'gzip') {
+    return null;
+  }
   const decoded = entry.uncompressedBytes;
   return typeof decoded === 'number' && decoded > 0 ? decoded : null;
 }
@@ -136,7 +138,9 @@ function decodedSizeBytes(entry: DownloadFractionInput['entry']): number | null 
  * denominator.
  */
 function isWireScaleTotal(entry: DownloadFractionInput['entry'], reportedTotalBytes: number): boolean {
-  if (entry.contentEncoding !== 'gzip') return false;
+  if (entry.contentEncoding !== 'gzip') {
+    return false;
+  }
   return reportedTotalBytes <= entry.bytes * WIRE_TOTAL_TOLERANCE;
 }
 
@@ -234,7 +238,9 @@ export function toWireProgress(
   fraction: number | null,
   wireBytes: number | null,
 ): { wireBytes: number | null; wireBytesDone: number | null } {
-  if (wireBytes === null || fraction === null) return { wireBytes, wireBytesDone: null };
+  if (wireBytes === null || fraction === null) {
+    return { wireBytes, wireBytesDone: null };
+  }
   return { wireBytes, wireBytesDone: Math.round(fraction * wireBytes) };
 }
 
@@ -306,7 +312,9 @@ export function createSnapshotProgressThrottle(options: { now: () => number }): 
   let lastMegabytes: number | null = null;
 
   function record(frame: SnapshotBootstrapProgress, at: number | null): SnapshotBootstrapProgress {
-    if (at !== null) lastEmittedAt = at;
+    if (at !== null) {
+      lastEmittedAt = at;
+    }
     lastFraction = frame.fraction;
     lastStage = frame.stage;
     lastPercent = toDisplayPercent(frame.fraction);
@@ -316,7 +324,9 @@ export function createSnapshotProgressThrottle(options: { now: () => number }): 
 
   return {
     offer(frame) {
-      if (cancelled) return null;
+      if (cancelled) {
+        return null;
+      }
       const at = now();
       const isStageChange = frame.stage !== lastStage;
       const isTerminal = frame.fraction === 1;

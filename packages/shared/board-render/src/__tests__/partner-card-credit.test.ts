@@ -34,7 +34,9 @@ afterEach(() => {
 
 function opaqueBackdrop(): Buffer {
   const pixels = Buffer.alloc(OG_IMAGE_WIDTH * OG_IMAGE_HEIGHT * 4);
-  for (let alphaIndex = 3; alphaIndex < pixels.length; alphaIndex += 4) pixels[alphaIndex] = 255;
+  for (let alphaIndex = 3; alphaIndex < pixels.length; alphaIndex += 4) {
+    pixels[alphaIndex] = 255;
+  }
   return pixels;
 }
 
@@ -57,7 +59,9 @@ const content = buildOgClimbCardContent({
   angle: 40,
   fontFamily: 'Noto Sans',
 });
-if (!content) throw new Error('fixture card has nothing to say');
+if (!content) {
+  throw new Error('fixture card has nothing to say');
+}
 
 const encodeCard = () =>
   encodeWatermarkedCard({ background: opaqueBackdrop(), art: boardArt(), content, format: 'png' });
@@ -84,7 +88,9 @@ describe('encodeWatermarkedCard credit check', () => {
   it('throws when the wordmark layer is drawn with no ink', async () => {
     editLayers = async (result) => {
       const wordmark = result.layers.at(-1);
-      if (!wordmark) throw new Error('no wordmark to blank');
+      if (!wordmark) {
+        throw new Error('no wordmark to blank');
+      }
       return {
         ...result,
         layers: [...result.layers.slice(0, -1), { ...wordmark, input: await blankLike(wordmark.input) }],
@@ -96,7 +102,9 @@ describe('encodeWatermarkedCard credit check', () => {
   it('throws when the wordmark is moved off its place', async () => {
     editLayers = (result) => {
       const wordmark = result.layers.at(-1);
-      if (!wordmark) throw new Error('no wordmark to move');
+      if (!wordmark) {
+        throw new Error('no wordmark to move');
+      }
       return { ...result, layers: [...result.layers.slice(0, -1), { ...wordmark, left: wordmark.left - 40 }] };
     };
     await expect(encodeCard()).rejects.toThrow(/not drawn whole/);
@@ -105,7 +113,9 @@ describe('encodeWatermarkedCard credit check', () => {
   it('throws when another layer is drawn over the wordmark', async () => {
     editLayers = (result) => {
       const [first] = result.layers;
-      if (!first) throw new Error('no layer to repeat');
+      if (!first) {
+        throw new Error('no layer to repeat');
+      }
       return { ...result, layers: [...result.layers, { ...first, top: 20 }] };
     };
     await expect(encodeCard()).rejects.toThrow(/no wordmark/);

@@ -16,8 +16,9 @@ async function queryInFreshProcess(privateLogger: boolean) {
     !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) ||
     target.pathname !== '/postgres' ||
     target.search
-  )
+  ) {
     throw new Error('Query logging proof requires its owned localhost fixture');
+  }
   return executeFile(
     process.execPath,
     [

@@ -2,7 +2,9 @@ const TARGET_ERROR = 'MoonBoard database tests require a local *_test database w
 
 /** Reject production-shaped targets before any test constructs a SQL client. */
 export function localMoonBoardTestDatabaseUrl(value: string | undefined): string | undefined {
-  if (!value) return undefined;
+  if (!value) {
+    return undefined;
+  }
   let parsed: URL;
   try {
     parsed = new URL(value);

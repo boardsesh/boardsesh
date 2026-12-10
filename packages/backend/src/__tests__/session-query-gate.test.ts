@@ -50,7 +50,9 @@ vi.mock('../services/privacy', () => ({
   visibleActivityUserIds: async (userIds: readonly (string | null | undefined)[]) =>
     new Set(userIds.filter((userId): userId is string => !!userId)),
   requireResourceAccess: async () => {
-    if (!privacyAccess.allowed) throw new Error('Not found');
+    if (!privacyAccess.allowed) {
+      throw new Error('Not found');
+    }
   },
 }));
 

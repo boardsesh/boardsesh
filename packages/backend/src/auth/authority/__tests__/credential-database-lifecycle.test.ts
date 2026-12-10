@@ -74,7 +74,9 @@ describe('private credential database connection ownership', () => {
     dependencies.createPool.mockReset().mockImplementation(() => ownedPool().pool);
     dependencies.createDatabase.mockReset().mockImplementation((pool: PoolInstance) => {
       const record = pools.find((candidate) => candidate.pool === pool);
-      if (!record) throw new Error('Unowned lifecycle pool');
+      if (!record) {
+        throw new Error('Unowned lifecycle pool');
+      }
       return record.database;
     });
     dependencies.qualify.mockReset().mockResolvedValue(receipt);
@@ -150,7 +152,9 @@ describe('private credential database connection ownership', () => {
     expect(dependencies.probe).not.toHaveBeenCalled();
   });
   afterEach(async () => {
-    for (const release of releasePending) release();
+    for (const release of releasePending) {
+      release();
+    }
     await Promise.allSettled(requests);
     await module?.closeCredentialDatabase();
     vi.unstubAllEnvs();

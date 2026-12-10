@@ -29,7 +29,9 @@ export async function matchKilterWall(
     .from(userBoards)
     .where(and(eq(userBoards.id, boardId), isNull(userBoards.deletedAt)))
     .limit(1);
-  if (!board || board.boardType !== 'kilter' || !board.isPublic) return null;
+  if (!board || board.boardType !== 'kilter' || !board.isPublic) {
+    return null;
+  }
   const sourceUuids = new Set([board.uuid]);
   let frontier = [board.uuid];
   for (let depth = 0; depth < 3 && frontier.length; depth++) {
@@ -38,7 +40,9 @@ export async function matchKilterWall(
       .from(userBoards)
       .where(inArray(userBoards.mergedIntoBoardUuid, frontier));
     frontier = ancestors.map((ancestor) => ancestor.uuid).filter((uuid) => !sourceUuids.has(uuid));
-    for (const uuid of frontier) sourceUuids.add(uuid);
+    for (const uuid of frontier) {
+      sourceUuids.add(uuid);
+    }
   }
   const mappings = await reader
     .select()
@@ -65,7 +69,9 @@ export async function matchKilterWall(
     .from(locationSyncGymSources)
     .where(eq(locationSyncGymSources.sourceKey, `kilter:${mapping.gymUuid}`))
     .limit(1);
-  if (!gymSource || gymSource.gymId !== board.gymId) return null;
+  if (!gymSource || gymSource.gymId !== board.gymId) {
+    return null;
+  }
   const normalizeSets = (setIds: string) =>
     setIds
       .split(',')
@@ -76,8 +82,9 @@ export async function matchKilterWall(
     mapping.layoutId !== board.layoutId ||
     mapping.sizeId !== board.sizeId ||
     normalizeSets(mapping.setIds) !== normalizeSets(board.setIds)
-  )
+  ) {
     return null;
+  }
   return {
     gymUuid: mapping.gymUuid,
     productLayoutUuid: mapping.productLayoutUuid,
@@ -93,7 +100,9 @@ export async function importKilterDisplays(
   displays: KilterLiveDisplay[],
   isCurrent: (reader?: Pick<typeof db, 'select'>) => Promise<boolean>,
 ): Promise<number> {
-  if (!displays.length || !(await isCurrent())) return 0;
+  if (!displays.length || !(await isCurrent())) {
+    return 0;
+  }
   const upstreamUuids = [...new Set(displays.map((display) => display.climbUuid))];
   const aliases = await db
     .select()
@@ -140,15 +149,21 @@ export async function importKilterDisplays(
   let insertedCount = 0;
   const warnedReasons = new Set<string>();
   const warnValidationFailure = (reason: string) => {
-    if (warnedReasons.has(reason)) return;
+    if (warnedReasons.has(reason)) {
+      return;
+    }
     warnedReasons.add(reason);
     logger.warn('[KilterLive] Import validation failed', { boardId: wall.boardId, sourceKey: wall.sourceKey, reason });
   };
   for (const display of displays) {
-    if (!(await isCurrent())) break;
+    if (!(await isCurrent())) {
+      break;
+    }
     const climbUuid = canonicalByAlias.get(display.climbUuid) ?? display.climbUuid;
     const climb = climbsByUuid.get(climbUuid);
-    if (!climb) continue;
+    if (!climb) {
+      continue;
+    }
     const inserted = await db.transaction(async (transaction) => {
       // Same board row lock as native reports and board merges. Revalidate public scope.
       const [board] = await transaction
@@ -163,7 +178,9 @@ export async function importKilterDisplays(
       }
       // Reuse the transaction connection for eligibility instead of acquiring
       // a second pool slot while holding this board's row lock.
-      if (!(await isCurrent(transaction))) return false;
+      if (!(await isCurrent(transaction))) {
+        return false;
+      }
       const currentWall = await matchKilterWall(wall.boardId, transaction);
       if (
         !currentWall ||
@@ -182,7 +199,9 @@ export async function importKilterDisplays(
           and(eq(boardClimbEvents.source, 'kilter'), eq(boardClimbEvents.externalOccurrenceKey, display.occurrenceKey)),
         )
         .limit(1);
-      if (existing) return false;
+      if (existing) {
+        return false;
+      }
       const seq = await reserveBoardPresenceSeq(transaction, wall.boardId, 1);
       const rows = await transaction
         .insert(boardClimbEvents)
@@ -205,9 +224,13 @@ export async function importKilterDisplays(
         .returning({ id: boardClimbEvents.id });
       return rows.length > 0;
     });
-    if (inserted) insertedCount++;
+    if (inserted) {
+      insertedCount++;
+    }
   }
-  if (!(await isCurrent())) return insertedCount;
+  if (!(await isCurrent())) {
+    return insertedCount;
+  }
   // Rebuild even on duplicate polls: a previous commit may have outlived Redis.
   const climbs = await readImportedRecentClimbs(wall.boardId);
   const publisher = redisClientManager.getClients().publisher;

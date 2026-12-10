@@ -73,8 +73,11 @@ async function createSession(kind: 'join' | 'discoverable' | 'http', slug: strin
   }
   const sessionId = randomUUID();
   sessionIds.push(sessionId);
-  if (kind === 'join') await ensureSessionRecordExists(sessionId, boardPath, ownerId);
-  else await createDiscoverableSession(sessionId, boardPath, ownerId, 59.299, 17.991);
+  if (kind === 'join') {
+    await ensureSessionRecordExists(sessionId, boardPath, ownerId);
+  } else {
+    await createDiscoverableSession(sessionId, boardPath, ownerId, 59.299, 17.991);
+  }
   return sessionId;
 }
 
@@ -93,7 +96,9 @@ async function waitForLock(pid: number): Promise<boolean> {
         sql`SELECT wait_event_type AS "waitType" FROM pg_stat_activity WHERE pid = ${pid}`,
       ),
     );
-    if (activity?.waitType === 'Lock') return true;
+    if (activity?.waitType === 'Lock') {
+      return true;
+    }
     await new Promise<void>((resolve) => setTimeout(resolve, 10));
   }
   return false;
@@ -142,7 +147,9 @@ describe('session writers serialize with identity merges', () => {
         await tick.done;
         const result = await settled;
         expect(result).not.toHaveProperty('error');
-        if (!('sessionId' in result)) throw new Error('Session did not start after the tick committed.');
+        if (!('sessionId' in result)) {
+          throw new Error('Session did not start after the tick committed.');
+        }
         const [session] = await db
           .select()
           .from(tables.boardSessions)
@@ -168,7 +175,9 @@ describe('session writers serialize with identity merges', () => {
       await tick.done;
       const result = await settled;
       expect(result).not.toHaveProperty('error');
-      if (!('sessionId' in result)) throw new Error('Multi-board session did not start after the tick committed.');
+      if (!('sessionId' in result)) {
+        throw new Error('Multi-board session did not start after the tick committed.');
+      }
       const links = await db
         .select()
         .from(tables.sessionBoards)

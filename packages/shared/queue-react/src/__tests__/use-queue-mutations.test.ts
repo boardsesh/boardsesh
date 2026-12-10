@@ -93,12 +93,15 @@ describe('useQueueMutations (React wrapper)', () => {
     let firstResolve: (() => void) | undefined;
     let setCurrentCalls = 0;
     executeMock.mockImplementation((_c: unknown, op: { query: string }) => {
-      if (op.query !== SET_CURRENT_CLIMB) return Promise.resolve();
+      if (op.query !== SET_CURRENT_CLIMB) {
+        return Promise.resolve();
+      }
       setCurrentCalls += 1;
-      if (setCurrentCalls === 1)
+      if (setCurrentCalls === 1) {
         return new Promise<void>((resolve) => {
           firstResolve = () => resolve();
         });
+      }
       return Promise.resolve();
     });
 

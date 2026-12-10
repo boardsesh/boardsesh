@@ -40,7 +40,9 @@ vi.mock('../../users/tester', async (importOriginal) => {
   return {
     ...actual,
     readTesterRole: async (userId: string) => {
-      if (testerRole.readFails) throw new Error('community_roles read failed');
+      if (testerRole.readFails) {
+        throw new Error('community_roles read failed');
+      }
       return actual.readTesterRole(userId);
     },
   };

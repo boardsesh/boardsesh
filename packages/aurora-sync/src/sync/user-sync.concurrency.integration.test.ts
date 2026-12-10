@@ -17,7 +17,9 @@ const LOCAL_DATABASE_HOSTS = new Set(['localhost', '127.0.0.1', 'postgres', '[::
 
 function localDatabaseUrl(): string | null {
   const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) return null;
+  if (!databaseUrl) {
+    return null;
+  }
 
   try {
     const hostname = new URL(databaseUrl).hostname.toLowerCase();
@@ -169,7 +171,9 @@ async function integrationSchemaSkipReason(client: IntegrationSqlClient): Promis
       ) AS missing_constraints
   `;
 
-  if (!readiness) return 'could not inspect the local PostgreSQL schema for issue #3950';
+  if (!readiness) {
+    return 'could not inspect the local PostgreSQL schema for issue #3950';
+  }
 
   const problems = [
     readiness.missing_relations.length > 0 ? `relations: ${readiness.missing_relations.join(', ')}` : null,
@@ -213,7 +217,9 @@ function createTransactionBarrier(participantCount: number, timeoutMs = 5_000): 
 
   return async () => {
     arrived += 1;
-    if (arrived === participantCount) release?.();
+    if (arrived === participantCount) {
+      release?.();
+    }
     await allArrived;
   };
 }
@@ -233,7 +239,9 @@ async function waitForBlockedCircuitSourceUpsert(
         AND wait_event_type = 'Lock'
         AND query ILIKE '%board_circuits%'
     `;
-    if ((activity?.blocked_count ?? 0) > 0) return;
+    if ((activity?.blocked_count ?? 0) > 0) {
+      return;
+    }
     await new Promise<void>((resolve) => setTimeout(resolve, 25));
   }
 
@@ -256,7 +264,9 @@ describeIntegration('Aurora circuit ownership arbitration concurrency (#3950)', 
     const schemaSkipReason = await integrationSchemaSkipReason(client);
     if (schemaSkipReason) {
       await client.end();
-      if (integrationRequired) throw new Error(schemaSkipReason);
+      if (integrationRequired) {
+        throw new Error(schemaSkipReason);
+      }
       testContext.skip(schemaSkipReason);
       return;
     }
@@ -450,7 +460,9 @@ describeIntegration('Aurora circuit ownership arbitration concurrency (#3950)', 
     const schemaSkipReason = await integrationSchemaSkipReason(client);
     if (schemaSkipReason) {
       await client.end();
-      if (integrationRequired) throw new Error(schemaSkipReason);
+      if (integrationRequired) {
+        throw new Error(schemaSkipReason);
+      }
       testContext.skip(schemaSkipReason);
       return;
     }
@@ -470,7 +482,9 @@ describeIntegration('Aurora circuit ownership arbitration concurrency (#3950)', 
         .onConflictDoNothing()
         .returning({ id: users.id });
       insertedUserId = insertedUsers[0]?.id;
-      if (!insertedUserId) throw new Error('Could not allocate isolated promotion user fixture');
+      if (!insertedUserId) {
+        throw new Error('Could not allocate isolated promotion user fixture');
+      }
 
       const candidateBase = 1_800_000_000 + (Number.parseInt(testTag.slice(0, 7), 16) % 100_000_000);
       for (let attempt = 0; attempt < 20 && auroraUserId === undefined; attempt += 1) {
@@ -509,7 +523,9 @@ describeIntegration('Aurora circuit ownership arbitration concurrency (#3950)', 
           auroraId: circuitUuid,
         })
         .returning({ id: playlists.id });
-      if (!playlist) throw new Error('Could not create promotion playlist fixture');
+      if (!playlist) {
+        throw new Error('Could not create promotion playlist fixture');
+      }
       insertedPlaylistId = playlist.id;
       ownsCircuitFixture = true;
       await db.insert(playlistOwnership).values({ playlistId: playlist.id, userId, role: 'viewer' });
@@ -544,7 +560,9 @@ describeIntegration('Aurora circuit ownership arbitration concurrency (#3950)', 
       if (auroraUserId !== undefined) {
         await db.delete(boardUsers).where(and(eq(boardUsers.boardType, 'tension'), eq(boardUsers.id, auroraUserId)));
       }
-      if (insertedUserId) await db.delete(users).where(eq(users.id, insertedUserId));
+      if (insertedUserId) {
+        await db.delete(users).where(eq(users.id, insertedUserId));
+      }
       await client.end();
     }
   }, 20_000);
@@ -564,7 +582,9 @@ describeIntegration('Aurora circuit ownership arbitration concurrency (#3950)', 
     const schemaSkipReason = await integrationSchemaSkipReason(client);
     if (schemaSkipReason) {
       await client.end();
-      if (integrationRequired) throw new Error(schemaSkipReason);
+      if (integrationRequired) {
+        throw new Error(schemaSkipReason);
+      }
       testContext.skip(schemaSkipReason);
       return;
     }
@@ -618,7 +638,9 @@ describeIntegration('Aurora circuit ownership arbitration concurrency (#3950)', 
           auroraId: circuitUuid,
         })
         .returning({ id: playlists.id });
-      if (!playlist) throw new Error('Could not create ambiguous playlist fixture');
+      if (!playlist) {
+        throw new Error('Could not create ambiguous playlist fixture');
+      }
       insertedPlaylistId = playlist.id;
       await db
         .insert(playlistOwnership)
@@ -655,14 +677,18 @@ describeIntegration('Aurora circuit ownership arbitration concurrency (#3950)', 
         .where(eq(playlistClimbs.playlistId, playlist.id));
       expect(storedClimbs).toEqual([{ climbUuid: originalClimbUuid }]);
     } finally {
-      if (insertedPlaylistId !== undefined) await db.delete(playlists).where(eq(playlists.id, insertedPlaylistId));
+      if (insertedPlaylistId !== undefined) {
+        await db.delete(playlists).where(eq(playlists.id, insertedPlaylistId));
+      }
       await db
         .delete(boardCircuits)
         .where(and(eq(boardCircuits.boardType, 'tension'), eq(boardCircuits.uuid, circuitUuid)));
       if (auroraUserId !== undefined) {
         await db.delete(boardUsers).where(and(eq(boardUsers.boardType, 'tension'), eq(boardUsers.id, auroraUserId)));
       }
-      if (insertedUserIds.length > 0) await db.delete(users).where(inArray(users.id, insertedUserIds));
+      if (insertedUserIds.length > 0) {
+        await db.delete(users).where(inArray(users.id, insertedUserIds));
+      }
       await client.end();
     }
   }, 20_000);

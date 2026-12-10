@@ -131,8 +131,12 @@ function isUsableDistinctId(id: unknown): id is string {
  * never carries them.
  */
 function sanitizeAnonymousIds(raw: unknown): { ids: string[]; dropped: number } {
-  if (raw === undefined) return { ids: [], dropped: 0 };
-  if (!Array.isArray(raw)) return { ids: [], dropped: 1 };
+  if (raw === undefined) {
+    return { ids: [], dropped: 0 };
+  }
+  if (!Array.isArray(raw)) {
+    return { ids: [], dropped: 1 };
+  }
   const ids = [...new Set(raw.filter(isUsableDistinctId))].slice(0, MAX_ANONYMOUS_IDS);
   return { ids, dropped: raw.length - ids.length };
 }
@@ -170,7 +174,9 @@ export async function enqueuePosthogPersonDeletion(
       for (const [pass, startAfter] of PASSES) {
         const job: PosthogPersonDeletionJob = { distinctId, reason, pass };
         const jobId = await boss.send(POSTHOG_PERSON_DELETION_QUEUE, job, { db: queueDb, startAfter });
-        if (!jobId) throw new Error('POSTHOG_PERSON_DELETION_NOT_QUEUED');
+        if (!jobId) {
+          throw new Error('POSTHOG_PERSON_DELETION_NOT_QUEUED');
+        }
       }
     });
     return true;
@@ -207,7 +213,9 @@ function readEnv(name: string): string | null {
 
 function readPrivateApiConfig(): PosthogPrivateApiConfig | null {
   const apiKey = readEnv(POSTHOG_ERASURE_API_KEY_ENV);
-  if (!apiKey) return null;
+  if (!apiKey) {
+    return null;
+  }
   return {
     apiKey,
     projectId: readEnv('POSTHOG_PROJECT_ID') ?? DEFAULT_POSTHOG_PROJECT_ID,
@@ -389,7 +397,9 @@ async function findAnonymousIds(context: RequestContext, distinctId: string, dat
     LOOKUP_REQUEST_TIMEOUT_MS,
   );
   if (!response.ok) {
-    if (isRetryableStatus(response.status)) throwRetryable(context, path, response.status);
+    if (isRetryableStatus(response.status)) {
+      throwRetryable(context, path, response.status);
+    }
     // Our query is wrong. Delete nothing: the delete would erase the `$identify`
     // events this lookup reads, and a fixed query could then never find the
     // split persons. Retry, then fail visibly, so the job can be replayed once
@@ -405,7 +415,9 @@ async function findAnonymousIds(context: RequestContext, distinctId: string, dat
   }
 
   const parsed = queryResponseSchema.safeParse(await response.json().catch(() => null));
-  if (!parsed.success) throwRetryable(context, path, response.status, 'answered the lookup with no result set');
+  if (!parsed.success) {
+    throwRetryable(context, path, response.status, 'answered the lookup with no result set');
+  }
 
   // Nothing skipped here can stop the account's own person from being erased:
   // the delete step always sends the account id.
@@ -414,7 +426,9 @@ async function findAnonymousIds(context: RequestContext, distinctId: string, dat
   let unusableIdentifiedAs = 0;
   let crowded = 0;
   for (const [anonId, identifiedAs] of parsed.data.results) {
-    if (typeof anonId !== 'string' || anonId === '' || anonId === distinctId) continue;
+    if (typeof anonId !== 'string' || anonId === '' || anonId === distinctId) {
+      continue;
+    }
     // No SDK mints one: someone sent it with the public key. An over-long id, a
     // NUL or half a surrogate pair would fail every later step of this erasure.
     if (!isUsableDistinctId(anonId)) {
@@ -428,16 +442,25 @@ async function findAnonymousIds(context: RequestContext, distinctId: string, dat
     }
     const others: string[] = [];
     for (const id of identifiedAsList) {
-      if (id === distinctId) continue;
+      if (id === distinctId) {
+        continue;
+      }
       // Account ids are UUIDs, so an id that fails the check is no account and
       // leaving it out of the account check never hides a shared phone.
-      if (isUsableDistinctId(id)) others.push(id);
-      else unusableIdentifiedAs += 1;
+      if (isUsableDistinctId(id)) {
+        others.push(id);
+      } else {
+        unusableIdentifiedAs += 1;
+      }
     }
     candidates.set(anonId, others);
   }
-  if (unusable > 0) logDroppedAnonymousIds(context, unusable, 'lookup');
-  if (unusableIdentifiedAs > 0) logDroppedAnonymousIds(context, unusableIdentifiedAs, 'identified_as');
+  if (unusable > 0) {
+    logDroppedAnonymousIds(context, unusable, 'lookup');
+  }
+  if (unusableIdentifiedAs > 0) {
+    logDroppedAnonymousIds(context, unusableIdentifiedAs, 'identified_as');
+  }
 
   // "Another account" is a live `users` row. The account being erased is never
   // in the set (its id is filtered out above, and on deletion its row is gone).
@@ -479,7 +502,9 @@ async function findAccountIds(database: Database, ids: string[]): Promise<Set<st
       .select({ id: dbSchema.users.id })
       .from(dbSchema.users)
       .where(inArray(dbSchema.users.id, ids.slice(start, start + ACCOUNT_LOOKUP_CHUNK_SIZE)));
-    for (const row of rows) accountIds.add(row.id);
+    for (const row of rows) {
+      accountIds.add(row.id);
+    }
   }
   return accountIds;
 }
@@ -537,7 +562,9 @@ export async function persistDiscoveredIds(
       stage: 'delete',
     };
     const jobId = await boss.send(POSTHOG_PERSON_DELETION_QUEUE, deleteStep, { db: queueDb });
-    if (!jobId) throw new Error('POSTHOG_PERSON_DELETION_DELETE_STEP_NOT_QUEUED');
+    if (!jobId) {
+      throw new Error('POSTHOG_PERSON_DELETION_DELETE_STEP_NOT_QUEUED');
+    }
   });
 }
 
@@ -554,7 +581,9 @@ function mergeAnonymousIds(persisted: string[], discovered: string[]): string[] 
  * cut to the longest id a job carries, absent when it is not a string.
  */
 function rawDistinctId(payload: unknown): string | undefined {
-  if (typeof payload !== 'object' || payload === null || !('distinctId' in payload)) return undefined;
+  if (typeof payload !== 'object' || payload === null || !('distinctId' in payload)) {
+    return undefined;
+  }
   const { distinctId } = payload;
   return typeof distinctId === 'string' ? distinctId.slice(0, MAX_DISTINCT_ID_LENGTH) : undefined;
 }
@@ -616,7 +645,9 @@ export async function deletePosthogPerson(
   const job: PosthogPersonDeletionJob =
     rawAnonymousIds === undefined ? fields : { ...fields, anonymousIds: sanitized.ids };
   const { distinctId, reason, pass } = job;
-  if (sanitized.dropped > 0) logDroppedAnonymousIds({ reason, pass, jobId }, sanitized.dropped, 'job');
+  if (sanitized.dropped > 0) {
+    logDroppedAnonymousIds({ reason, pass, jobId }, sanitized.dropped, 'job');
+  }
 
   const environment = getAnalyticsEnvironment();
   if (environment !== 'production') {
@@ -667,7 +698,9 @@ export async function deletePosthogPerson(
 
   const { status } = response;
   if (status < 200 || status >= 300) {
-    if (isRetryableStatus(status)) throwRetryable(context, path, status);
+    if (isRetryableStatus(status)) {
+      throwRetryable(context, path, status);
+    }
     logger.error('[PostHogErasure] PostHog rejected the person deletion request; not retrying', {
       event: 'posthog_person_deletion_rejected',
       reason,
@@ -680,7 +713,9 @@ export async function deletePosthogPerson(
 
   // Only the documented body proves the deletion was taken.
   const body = bulkDeleteResponseSchema.safeParse(await response.json().catch(() => null));
-  if (!body.success) throwRetryable(context, path, status, 'answered the delete without the documented body');
+  if (!body.success) {
+    throwRetryable(context, path, status, 'answered the delete without the documented body');
+  }
   const result = body.data;
   if (result.deletion_errors && result.deletion_errors.length > 0) {
     logger.warn('[PostHogErasure] PostHog reported an incomplete person deletion; will retry', {
@@ -738,7 +773,9 @@ const MAX_OUTPUT_ERROR_LENGTH = 1000;
  * stored as its class name alone.
  */
 function describeError(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
   // DrizzleQueryError never sets `name`, so it reads "Error".
   const name = error.name === 'Error' ? error.constructor.name : error.name;
   const { cause } = error;

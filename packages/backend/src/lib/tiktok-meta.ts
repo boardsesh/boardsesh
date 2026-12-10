@@ -30,8 +30,12 @@ const CIRCUIT_COOLDOWN_MS = 5 * 60 * 1000;
  */
 export function getTikTokCacheId(url: string): string | null {
   const videoId = getTikTokVideoId(url);
-  if (videoId) return videoId;
-  if (!isTikTokUrl(url)) return null;
+  if (videoId) {
+    return videoId;
+  }
+  if (!isTikTokUrl(url)) {
+    return null;
+  }
   return `s${createHash('sha1').update(url).digest('hex').slice(0, 16)}`;
 }
 
@@ -72,7 +76,9 @@ export function maintainTikTokMetaCache() {
 }
 
 async function fetchTikTokMetaUncached(url: string): Promise<TikTokMetaResult> {
-  if (!isTikTokUrl(url)) return { status: 'gone' };
+  if (!isTikTokUrl(url)) {
+    return { status: 'gone' };
+  }
 
   const oembedUrl = `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`;
 
@@ -92,8 +98,12 @@ async function fetchTikTokMetaUncached(url: string): Promise<TikTokMetaResult> {
 
   // 404 / 410 → the video is private or deleted. Other non-2xx → transient
   // (rate limit, edge hiccup) so we keep showing the cached thumbnail.
-  if (res.status === 404 || res.status === 410) return { status: 'gone' };
-  if (!res.ok) return { status: 'transient_error' };
+  if (res.status === 404 || res.status === 410) {
+    return { status: 'gone' };
+  }
+  if (!res.ok) {
+    return { status: 'transient_error' };
+  }
 
   let data: OEmbedResponse;
   try {
@@ -105,7 +115,9 @@ async function fetchTikTokMetaUncached(url: string): Promise<TikTokMetaResult> {
   // Some 200s come back without a thumbnail_url during edge / rate-limit
   // hiccups. Prefer transient_error over `gone` so we don't drop a real
   // beta video — `gone` only fires on explicit 404/410 above.
-  if (!data.thumbnail_url) return { status: 'transient_error' };
+  if (!data.thumbnail_url) {
+    return { status: 'transient_error' };
+  }
 
   return {
     status: 'ok',
@@ -116,14 +128,18 @@ async function fetchTikTokMetaUncached(url: string): Promise<TikTokMetaResult> {
 
 export async function fetchTikTokMeta(url: string): Promise<TikTokMetaResult> {
   const cached = metaCache.get(url);
-  if (cached) return cached;
+  if (cached) {
+    return cached;
+  }
 
   if (circuit.isOpen()) {
     return { status: 'transient_error' };
   }
 
   const existing = inflight.get(url);
-  if (existing) return existing;
+  if (existing) {
+    return existing;
+  }
 
   const promise = fetchTikTokMetaUncached(url)
     .then((result) => {

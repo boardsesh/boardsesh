@@ -98,10 +98,16 @@ export function methodDescription(
   characteristic: string | null,
   name: string | null | undefined,
 ): string {
-  if (characteristic) return '';
+  if (characteristic) {
+    return '';
+  }
   const trimmed = (method ?? '').trim();
-  if (!trimmed || DEFAULT_METHODS.has(trimmed.toLowerCase())) return '';
-  if (trimmed === (name ?? '').trim()) return '';
+  if (!trimmed || DEFAULT_METHODS.has(trimmed.toLowerCase())) {
+    return '';
+  }
+  if (trimmed === (name ?? '').trim()) {
+    return '';
+  }
   return trimmed;
 }
 

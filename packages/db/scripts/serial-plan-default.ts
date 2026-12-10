@@ -165,7 +165,9 @@ export async function readSerialPlanState(client: SerialPlanClient): Promise<Ser
 }
 
 export function isInsufficientPrivilege(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
   const { code } = error as { code?: unknown };
   return code === INSUFFICIENT_PRIVILEGE;
 }
@@ -173,7 +175,9 @@ export function isInsufficientPrivilege(error: unknown): boolean {
 function describeError(error: unknown): string {
   if (error && typeof error === 'object') {
     const { message } = error as { message?: unknown };
-    if (typeof message === 'string' && message.length > 0) return message;
+    if (typeof message === 'string' && message.length > 0) {
+      return message;
+    }
   }
   return 'unknown error';
 }
@@ -347,7 +351,9 @@ export async function runSerialPlanVerification(ports: SerialPlanVerificationPor
         } catch (error) {
           // postgres.js rejects the whole transaction after SQLSTATE 42501,
           // even when the statement-level helper returned `not-permitted`.
-          if (!isInsufficientPrivilege(error)) throw error;
+          if (!isInsufficientPrivilege(error)) {
+            throw error;
+          }
           ports.warn(`[serial-plan] ADMIN_DATABASE_URL does not own ${reading.databaseName}: ${describeError(error)}`);
           return reportSerialPlanFailure(ports, reading.databaseName);
         }

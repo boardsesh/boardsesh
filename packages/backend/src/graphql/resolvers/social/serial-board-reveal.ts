@@ -45,7 +45,9 @@ export async function serialBoardRequestCards(
   hiddenBoardUuids: readonly string[],
 ): Promise<Map<string, SerialBoardRequestCard>> {
   const cards = new Map<string, SerialBoardRequestCard>();
-  if (hiddenBoardUuids.length === 0) return cards;
+  if (hiddenBoardUuids.length === 0) {
+    return cards;
+  }
   const boards = dbSchema.userBoards;
   const grants = dbSchema.resourceGrants;
   // The owner's row is already joined as `users`; the viewer needs its own alias.
@@ -102,14 +104,18 @@ export async function serialBoardRequestCards(
       ),
     )
     .orderBy(boards.id);
-  if (rows.length === 0) return cards;
+  if (rows.length === 0) {
+    return cards;
+  }
 
   const named = await claimSerialReveals(
     viewerId,
     rows.map((row) => row.uuid),
   );
   for (const row of rows) {
-    if (!named.has(row.uuid)) continue;
+    if (!named.has(row.uuid)) {
+      continue;
+    }
     cards.set(row.uuid, {
       requested: row.requested,
       ownerDisplayName: row.ownerDisplayName,

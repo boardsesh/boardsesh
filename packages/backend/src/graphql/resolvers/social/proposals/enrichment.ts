@@ -138,7 +138,9 @@ export async function enrichProposal(
     if (v.value > 0) {
       weightedUpvotes += v.value * v.weight;
       upvoterCount += 1;
-    } else weightedDownvotes += Math.abs(v.value) * v.weight;
+    } else {
+      weightedDownvotes += Math.abs(v.value) * v.weight;
+    }
   }
 
   // Stats query — only needs the climb's angle, which we now have.
@@ -237,7 +239,9 @@ export async function batchEnrichProposals(
   proposals: (typeof dbSchema.climbProposals.$inferSelect)[],
   authenticatedUserId: string | null | undefined,
 ) {
-  if (proposals.length === 0) return [];
+  if (proposals.length === 0) {
+    return [];
+  }
 
   const proposalIds = proposals.map((p) => p.id);
   const uniqueProposerIds = [
@@ -288,7 +292,9 @@ export async function batchEnrichProposals(
     if (v.value > 0) {
       entry.weightedUpvotes += v.value * v.weight;
       entry.upvoterCount += 1;
-    } else entry.weightedDownvotes += Math.abs(v.value) * v.weight;
+    } else {
+      entry.weightedDownvotes += Math.abs(v.value) * v.weight;
+    }
   }
 
   // Query 2b: Batch comment counts for every proposal in one grouped query —
@@ -440,11 +446,17 @@ export async function batchEnrichProposals(
 
   function resolveThreshold(climbUuid: string, boardType: string): number {
     const climbVal = thresholdMap.get(`climb:${climbUuid}`);
-    if (climbVal) return parseInt(climbVal, 10) || 5;
+    if (climbVal) {
+      return parseInt(climbVal, 10) || 5;
+    }
     const boardVal = thresholdMap.get(`board:${boardType}`);
-    if (boardVal) return parseInt(boardVal, 10) || 5;
+    if (boardVal) {
+      return parseInt(boardVal, 10) || 5;
+    }
     const globalVal = thresholdMap.get(`global:`);
-    if (globalVal) return parseInt(globalVal, 10) || 5;
+    if (globalVal) {
+      return parseInt(globalVal, 10) || 5;
+    }
     return parseInt(DEFAULTS['approval_threshold'], 10) || 5;
   }
 

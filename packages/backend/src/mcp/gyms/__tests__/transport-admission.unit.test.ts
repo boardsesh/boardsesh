@@ -91,7 +91,9 @@ function startRequest(handler: ReturnType<typeof createGymMcpHandler>, address: 
     writeHead(status: number, additions: Record<string, string> = {}) {
       this.statusCode = status;
       this.headersSent = true;
-      for (const [name, header] of Object.entries(additions)) headers.set(name.toLowerCase(), header);
+      for (const [name, header] of Object.entries(additions)) {
+        headers.set(name.toLowerCase(), header);
+      }
     },
     end() {
       this.writableEnded = true;
@@ -339,7 +341,9 @@ describe('gym MCP authentication admission', () => {
     const pending = Array.from({ length: 4 }, () => startRequest(handler, '198.51.100.15', 'valid'));
     try {
       await vi.waitFor(() => expect(entered).toHaveBeenCalledTimes(4));
-      for (const active of pending) active.response.emit('close');
+      for (const active of pending) {
+        active.response.emit('close');
+      }
       expect((await request(handler, '203.0.113.15', 'valid')).status).toBe(429);
       expect(entered).toHaveBeenCalledTimes(4);
       finishTools.resolve();

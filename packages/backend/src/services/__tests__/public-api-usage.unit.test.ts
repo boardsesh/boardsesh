@@ -65,7 +65,9 @@ describe('gym MCP pending authentication usage counter', () => {
   });
 
   it('preserves the single anonymous MCP bucket even after dynamic app cardinality fills', () => {
-    for (let client = 0; client < 1100; client += 1) recordPublicApiRequest(`verified-client-${client}`, 'api', 200, 2);
+    for (let client = 0; client < 1100; client += 1) {
+      recordPublicApiRequest(`verified-client-${client}`, 'api', 200, 2);
+    }
     recordPublicApiRequest('verified-client-overflow', 'mcp', 429, 2);
     recordGymMcpPendingAuthAddressRefusal();
     recordPublicApiRequest(undefined, 'mcp', 429, 2);

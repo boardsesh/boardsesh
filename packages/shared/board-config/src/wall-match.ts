@@ -49,8 +49,12 @@ function setIdKey(setIds: string): string {
  * types differ: a Kilter and a MoonBoard are never the same wall.
  */
 export function classifyWallMatch(draft: WallSetup, candidate: WallSetup): WallMatchKind | null {
-  if (draft.boardType !== candidate.boardType) return null;
-  if (draft.layoutId !== candidate.layoutId || draft.sizeId !== candidate.sizeId) return 'LAYOUT_OR_SIZE_DIFFERS';
+  if (draft.boardType !== candidate.boardType) {
+    return null;
+  }
+  if (draft.layoutId !== candidate.layoutId || draft.sizeId !== candidate.sizeId) {
+    return 'LAYOUT_OR_SIZE_DIFFERS';
+  }
   return setIdKey(draft.setIds) === setIdKey(candidate.setIds) ? 'EXACT' : 'SETS_DIFFER';
 }
 
@@ -65,7 +69,9 @@ export function diffWallSetIds(
   draft: WallSetup,
   candidate: WallSetup,
 ): { missingSetIds: number[]; extraSetIds: number[] } {
-  if (classifyWallMatch(draft, candidate) !== 'SETS_DIFFER') return { missingSetIds: [], extraSetIds: [] };
+  if (classifyWallMatch(draft, candidate) !== 'SETS_DIFFER') {
+    return { missingSetIds: [], extraSetIds: [] };
+  }
   const draftSetIds = new Set(parseSetIds(draft.setIds));
   const wallSetIds = new Set(parseSetIds(candidate.setIds));
   const ascending = (first: number, second: number) => first - second;
@@ -115,20 +121,30 @@ export function compareWallCandidates(first: WallCandidateRankFields, second: Wa
   const kindRank = (candidate: WallCandidateRankFields) =>
     candidate.matchKind == null ? NO_MATCH_KIND_RANK : MATCH_KIND_RANK[candidate.matchKind];
   const byKind = kindRank(first) - kindRank(second);
-  if (byKind !== 0) return byKind;
+  if (byKind !== 0) {
+    return byKind;
+  }
 
   const bySource = SOURCE_RANK[first.source] - SOURCE_RANK[second.source];
-  if (bySource !== 0) return bySource;
+  if (bySource !== 0) {
+    return bySource;
+  }
 
   const firstDistance = first.gymDistanceMeters ?? Number.POSITIVE_INFINITY;
   const secondDistance = second.gymDistanceMeters ?? Number.POSITIVE_INFINITY;
-  if (firstDistance !== secondDistance) return firstDistance < secondDistance ? -1 : 1;
+  if (firstDistance !== secondDistance) {
+    return firstDistance < secondDistance ? -1 : 1;
+  }
 
   const firstCreated = createdAtMillis(first.createdAt);
   const secondCreated = createdAtMillis(second.createdAt);
-  if (firstCreated !== secondCreated) return firstCreated < secondCreated ? -1 : 1;
+  if (firstCreated !== secondCreated) {
+    return firstCreated < secondCreated ? -1 : 1;
+  }
 
-  if (first.uuid === second.uuid) return 0;
+  if (first.uuid === second.uuid) {
+    return 0;
+  }
   return first.uuid < second.uuid ? -1 : 1;
 }
 
@@ -163,7 +179,9 @@ export const SETUP_OMISSION_HINTS: readonly SetupOmissionHint[] = [
  */
 export function likelySetupOmissions(setup: Pick<WallSetup, 'boardType' | 'layoutId' | 'setIds'>): SetupOmissionHint[] {
   const chosenSetIds = new Set(parseSetIds(setup.setIds));
-  if (chosenSetIds.size === 0) return [];
+  if (chosenSetIds.size === 0) {
+    return [];
+  }
   return SETUP_OMISSION_HINTS.filter(
     (hint) => hint.boardType === setup.boardType && hint.layoutId === setup.layoutId && !chosenSetIds.has(hint.setId),
   );

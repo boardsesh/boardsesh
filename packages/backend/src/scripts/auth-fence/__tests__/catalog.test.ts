@@ -90,18 +90,20 @@ describe('auth-fence command line', () => {
     for (const unnamed of [
       ['--confirm-host', 'localhost'],
       ['--', '--confirm-host', 'localhost'],
-    ])
+    ]) {
       expect(() => parseOperatorArguments(unnamed, ['import'], [], ['import'])).toThrow('WRITE_COMMAND_REQUIRED');
+    }
     expect(
       parseOperatorArguments(['--', 'import', '--confirm-host', 'localhost'], ['import'], [], ['import']),
     ).toMatchObject({ command: 'import' });
   });
   it('refuses a plan hash outside apply and apply without one, before connecting', async () => {
     const environment = { AUTH_OPERATOR_DATABASE_URL: 'postgres://operator:synthetic@127.0.0.1:1/example' };
-    for (const command of ['plan', 'verify'])
+    for (const command of ['plan', 'verify']) {
       await expect(
         runAuthFence([command, '--confirm-host', '127.0.0.1', '--plan-sha256', 'a'.repeat(64)], environment),
       ).rejects.toThrow('INVALID_ARGUMENTS');
+    }
     await expect(runAuthFence(['apply', '--confirm-host', '127.0.0.1'], environment)).rejects.toThrow(
       'PLAN_SHA256_REQUIRED',
     );
@@ -156,7 +158,11 @@ describe('identity table coverage of packages/db/src/schema/auth', () => {
     const tables = new Set<string>();
     for (const file of readdirSync(folder).filter((name) => name.endsWith('.ts'))) {
       const module = (await import(new URL(file, folder).href)) as Record<string, unknown>;
-      for (const value of Object.values(module)) if (is(value, PgTable)) tables.add(getTableName(value));
+      for (const value of Object.values(module)) {
+        if (is(value, PgTable)) {
+          tables.add(getTableName(value));
+        }
+      }
     }
     // Positive control: the folder walk found the tables it must.
     expect([...tables]).toEqual(expect.arrayContaining(['users', 'user_credentials', 'auth_session', 'user_profiles']));
@@ -172,8 +178,9 @@ describe('identity table coverage of packages/db/src/schema/auth', () => {
     }
   });
   it('fences the board-account tables the web only reads', () => {
-    for (const name of ['aurora_credentials', 'user_board_mappings'])
+    for (const name of ['aurora_credentials', 'user_board_mappings']) {
       expect(protectedIdentityTable(name), name).toBe(true);
+    }
   });
   it('keeps the web off the MoonBoard import jobs, whose completion trigger deletes credentials', () => {
     expect(protectedIdentityTable('moonboard_import_jobs')).toBe(true);

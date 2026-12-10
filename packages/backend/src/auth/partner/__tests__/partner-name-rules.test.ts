@@ -12,11 +12,16 @@ import { PartnerRegistrationError, validatePartnerAppName, validatePartnerPublis
 
 function verdict(name: string, field: 'name' | 'publisherName' = 'name'): string {
   try {
-    if (field === 'name') validatePartnerAppName(name);
-    else validatePartnerPublisherName(name);
+    if (field === 'name') {
+      validatePartnerAppName(name);
+    } else {
+      validatePartnerPublisherName(name);
+    }
     return 'accepted';
   } catch (error) {
-    if (error instanceof PartnerRegistrationError) return error.reason;
+    if (error instanceof PartnerRegistrationError) {
+      return error.reason;
+    }
     throw error;
   }
 }
@@ -600,8 +605,11 @@ describe('digits and blank names', () => {
   it.each(['6oardsesh', '9rasshopper', 'Moon Climbin9', 'Kilt3r', 'Bo4rdsesh', 'Tensi0n', '2oods'])(
     'reads disguised digits as letters: %j',
     (name) => {
-      if (name === '2oods') expect(verdict(name)).toBe('accepted');
-      else expect(verdict(name)).toBe('name_reserved');
+      if (name === '2oods') {
+        expect(verdict(name)).toBe('accepted');
+      } else {
+        expect(verdict(name)).toBe('name_reserved');
+      }
     },
   );
 

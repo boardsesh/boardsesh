@@ -69,7 +69,9 @@ function postgresErrorCode(error: unknown): string | undefined {
   let current = error;
   for (let depth = 0; depth < 8 && current !== null && typeof current === 'object'; depth += 1) {
     const candidate = current as { code?: unknown; cause?: unknown };
-    if (typeof candidate.code === 'string') return candidate.code;
+    if (typeof candidate.code === 'string') {
+      return candidate.code;
+    }
     current = candidate.cause;
   }
   return undefined;
@@ -85,7 +87,9 @@ async function rollbackFixture(callback: (transaction: LocationSyncTransaction) 
       throw rollback;
     });
   } catch (error) {
-    if (error !== rollback) throw error;
+    if (error !== rollback) {
+      throw error;
+    }
   }
 }
 
@@ -200,7 +204,9 @@ describe.skipIf(integrationConfig.databaseUrl === null)('caller-owned location t
     const database = drizzle(createPool(), {
       logger: {
         logQuery(query: string) {
-          if (query.startsWith('insert into "user_boards"')) boardInsertObserved = true;
+          if (query.startsWith('insert into "user_boards"')) {
+            boardInsertObserved = true;
+          }
         },
       },
     });
@@ -210,7 +216,9 @@ describe.skipIf(integrationConfig.databaseUrl === null)('caller-owned location t
         await upsertPublicBoardLocations(transaction, []);
         await applyPublicBoardLocationsInTransaction(transaction, [first, second], {
           assertActive() {
-            if (boardInsertObserved) throw stopped;
+            if (boardInsertObserved) {
+              throw stopped;
+            }
           },
         });
       }),

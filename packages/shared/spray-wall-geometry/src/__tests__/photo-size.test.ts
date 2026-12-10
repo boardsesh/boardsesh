@@ -9,7 +9,9 @@ const ANDROID_MAX_BITMAP_BYTES = 100 * 1024 * 1024;
 function resized(width: number, height: number): { width: number; height: number } {
   const cap = sprayWallPhotoMaxLongSide(width, height);
   const long = Math.max(width, height);
-  if (long <= cap) return { width, height };
+  if (long <= cap) {
+    return { width, height };
+  }
   const scale = cap / long;
   return width >= height
     ? { width: cap, height: Math.round(height * scale) }

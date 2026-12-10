@@ -57,14 +57,20 @@ export class QuantumNotificationInbox {
     // Each characteristic event carries one value. UUIDs and trailers can
     // contain protocol markers, so never scan a payload for a second packet.
     const broadcast = parseQuantumBroadcast(value);
-    if (!broadcast) return;
+    if (!broadcast) {
+      return;
+    }
     this.sequence += 1;
     const record: QuantumNotificationRecord = { sequence: this.sequence, frame: value.slice(), broadcast };
     this.records.push(record);
-    if (this.records.length > MAX_BUFFERED_NOTIFICATIONS) this.records.shift();
+    if (this.records.length > MAX_BUFFERED_NOTIFICATIONS) {
+      this.records.shift();
+    }
     this.listeners.forEach((listener) => listener(broadcast));
     for (const waiter of this.waiters) {
-      if (record.sequence <= waiter.floor || !this.isRosterResponse(record)) continue;
+      if (record.sequence <= waiter.floor || !this.isRosterResponse(record)) {
+        continue;
+      }
       waiter.cancelTimeout();
       this.waiters.delete(waiter);
       waiter.resolve(record.frame.slice());
@@ -73,7 +79,9 @@ export class QuantumNotificationInbox {
 
   waitForRoster(timeoutMs: number): Promise<Uint8Array | undefined> {
     const buffered = this.records.find((record) => record.sequence > this.rosterFloor && this.isRosterResponse(record));
-    if (buffered) return Promise.resolve(buffered.frame.slice());
+    if (buffered) {
+      return Promise.resolve(buffered.frame.slice());
+    }
 
     return new Promise((resolve) => {
       const waiter: QuantumNotificationWaiter = {

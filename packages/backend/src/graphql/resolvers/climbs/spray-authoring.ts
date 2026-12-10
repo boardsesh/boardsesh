@@ -161,7 +161,9 @@ async function findVisibleSprayWall(
     )
     .limit(1);
 
-  if (!row || !(await viewerCanWriteSprayClimbs(row.wall, row.board, userId, presentedWallUuid, executor))) return null;
+  if (!row || !(await viewerCanWriteSprayClimbs(row.wall, row.board, userId, presentedWallUuid, executor))) {
+    return null;
+  }
 
   return {
     wallId: row.wall.id,
@@ -183,7 +185,9 @@ async function findVisibleSprayWall(
  * re-checks under the wall lock.
  */
 export function assertSprayTargetNotArchived(target: Pick<SprayClimbTarget, 'archivedAt'>): void {
-  if (target.archivedAt != null) throw sprayWallArchivedError();
+  if (target.archivedAt != null) {
+    throw sprayWallArchivedError();
+  }
 }
 
 /**
@@ -270,7 +274,9 @@ async function publishedVersionNumberFor(executor: DrizzleExecutor, wallId: numb
  */
 export function assertSprayClimbIsSingleFrame(framesCount: number | null | undefined, frames: string): void {
   const framesInString = frames.split(',').filter((frame) => frame.trim().length > 0).length;
-  if ((framesCount ?? 1) === 1 && framesInString <= 1) return;
+  if ((framesCount ?? 1) === 1 && framesInString <= 1) {
+    return;
+  }
   throw new GraphQLError('A spray wall climb is a single frame — it has no LEDs to animate a sequence on', {
     extensions: { code: SPRAY_CLIMB_CODES.multiFrame },
   });
@@ -291,7 +297,9 @@ export function assertSprayClimbIsSingleFrame(framesCount: number | null | undef
  * control should not have been offered at all.
  */
 export function assertSprayAngleMatchesWall(target: Pick<SprayClimbTarget, 'angle'>, angle: number): void {
-  if (angle === target.angle) return;
+  if (angle === target.angle) {
+    return;
+  }
   throw new GraphQLError(`This spray wall is set at ${target.angle}°, so its climbs cannot be at ${angle}°`, {
     extensions: { code: SPRAY_CLIMB_CODES.angleMismatch, wallAngle: target.angle },
   });
@@ -321,7 +329,9 @@ export async function assertSprayHoldsAreAlive(
   target: Pick<SprayClimbTarget, 'wallId' | 'publishedVersionNumber'>,
   holdIds: number[],
 ): Promise<void> {
-  if (holdIds.length === 0) return;
+  if (holdIds.length === 0) {
+    return;
+  }
 
   // Take the wall lock and RE-RESOLVE the published generation under it. The
   // `publishedVersionNumber` on `target` was read before the caller's transaction
@@ -375,7 +385,9 @@ export async function populateSprayClimbColumns(
   sprayTarget: SprayClimbTarget | null,
 ): Promise<void> {
   await populateDenormalizedColumns(tx, boardType, [climbUuid]);
-  if (!sprayTarget) return;
+  if (!sprayTarget) {
+    return;
+  }
 
   await tx
     .update(dbSchema.boardClimbs)

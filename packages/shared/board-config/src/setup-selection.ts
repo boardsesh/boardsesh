@@ -73,7 +73,9 @@ export type CurrentBoardSetup = {
  */
 export function initialSetupSelection(board: SetupSelectionBoard): SetupSelection | null {
   const boardName = toBoardName(board.boardType);
-  if (!boardName) return null;
+  if (!boardName) {
+    return null;
+  }
   return {
     boardName,
     layoutId: board.layoutId,
@@ -128,7 +130,9 @@ export function toggleSetupSet<Selection extends SetupCascade>(selection: Select
 
 /** Pick the angle of a board that doesn't tilt. A board that tilts keeps its selection as it is. */
 export function selectSetupAngle(selection: SetupSelection, angle: Angle): SetupSelection {
-  if (!selection.angleIsFixed) return selection;
+  if (!selection.angleIsFixed) {
+    return selection;
+  }
   return { ...selection, angle };
 }
 
@@ -195,7 +199,9 @@ export function setupSelectionOptions(
  */
 export function isOfferedSetupAngle(boardType: string, angle: number): boolean {
   const boardName = toBoardName(boardType);
-  if (!boardName) return false;
+  if (!boardName) {
+    return false;
+  }
   return (
     getBoardAngleOptions(boardName, false).includes(angle) || getBoardAngleOptions(boardName, true).includes(angle)
   );
@@ -215,9 +221,13 @@ export function isSetupSelectionComplete(selection: SetupCascade): boolean {
  * a board that doesn't tilt.
  */
 export function isSetupChanged(selection: SetupSelection, current: CurrentBoardSetup): boolean {
-  if (selection.layoutId !== current.layoutId || selection.sizeId !== current.sizeId) return true;
+  if (selection.layoutId !== current.layoutId || selection.sizeId !== current.sizeId) {
+    return true;
+  }
   const currentSetIds = listedSetIds(selection.boardName, current).join(',');
-  if (normaliseSetIds(selection.setIds.join(',')) !== normaliseSetIds(currentSetIds)) return true;
+  if (normaliseSetIds(selection.setIds.join(',')) !== normaliseSetIds(currentSetIds)) {
+    return true;
+  }
   return selection.angleIsFixed && selection.angle !== current.angle;
 }
 
@@ -226,7 +236,9 @@ export function isSetupChanged(selection: SetupSelection, current: CurrentBoardS
  * incomplete. Sets in canonical order; the angle only for a board that doesn't tilt.
  */
 export function toSuggestedSetup(selection: SetupSelection): BoardSetupInput | null {
-  if (selection.layoutId == null || selection.sizeId == null || selection.setIds.length === 0) return null;
+  if (selection.layoutId == null || selection.sizeId == null || selection.setIds.length === 0) {
+    return null;
+  }
   return {
     layoutId: selection.layoutId,
     sizeId: selection.sizeId,
@@ -254,7 +266,9 @@ export function findUnknownSetupField(
   setup: { layoutId: number | null; sizeId: number | null; setIds: readonly number[] },
 ): { field: UnknownSetupField; invalidSetIds: number[] } | null {
   const { layoutId, sizeId } = setup;
-  if (layoutId == null || sizeId == null) return null;
+  if (layoutId == null || sizeId == null) {
+    return null;
+  }
   if (!getBoardLayouts(boardName).some((layout) => layout.id === layoutId)) {
     return { field: 'layoutId', invalidSetIds: [] };
   }

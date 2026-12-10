@@ -167,7 +167,9 @@ describe('hold areas covering multiple mounting nuts', () => {
     const basis: TnutLayout = { ...wall(), pattern: 'grid', columns: 1, rows: 3, corners: DEFAULT_TNUT_CORNERS };
     basis.holes = generateTnutGrid({ ...basis, pattern: 'grid' });
     const striped = createLedStripes(basis, 'vertical', 6000);
-    if (striped === 'capacity') throw new Error('Expected stripe');
+    if (striped === 'capacity') {
+      throw new Error('Expected stripe');
+    }
     const large = { id: 20, cx: 100, cy: 300, r: 260 };
     const selected = striped.ledPositions!.map((led) => led.id);
     const linked = setSprayHoldLedSelection(striped, frame, [large], 20, selected);

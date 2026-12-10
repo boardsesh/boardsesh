@@ -35,10 +35,16 @@ void describe('resolved pool TLS policy', () => {
         } finally {
           await closeReadPool();
           await closePool();
-          if (previousPrimary === undefined) delete process.env.DATABASE_URL;
-          else process.env.DATABASE_URL = previousPrimary;
-          if (previousReplica === undefined) delete process.env.READ_REPLICA_URL;
-          else process.env.READ_REPLICA_URL = previousReplica;
+          if (previousPrimary === undefined) {
+            delete process.env.DATABASE_URL;
+          } else {
+            process.env.DATABASE_URL = previousPrimary;
+          }
+          if (previousReplica === undefined) {
+            delete process.env.READ_REPLICA_URL;
+          } else {
+            process.env.READ_REPLICA_URL = previousReplica;
+          }
         }
       });
     }
@@ -52,10 +58,16 @@ void describe('resolved pool TLS policy', () => {
       } finally {
         await closeReadPool();
         await closePool();
-        if (previousPrimary === undefined) delete process.env.DATABASE_URL;
-        else process.env.DATABASE_URL = previousPrimary;
-        if (previousReplica === undefined) delete process.env.READ_REPLICA_URL;
-        else process.env.READ_REPLICA_URL = previousReplica;
+        if (previousPrimary === undefined) {
+          delete process.env.DATABASE_URL;
+        } else {
+          process.env.DATABASE_URL = previousPrimary;
+        }
+        if (previousReplica === undefined) {
+          delete process.env.READ_REPLICA_URL;
+        } else {
+          process.env.READ_REPLICA_URL = previousReplica;
+        }
       }
     });
   }
@@ -100,7 +112,9 @@ void describe('database driver TLS handshakes', { timeout: 60_000 }, () => {
       // The shared data pools additionally enforce verification themselves.
       // PgBoss constructed outside the detector does not have that guard;
       // those callers must not set NODE_TLS_REJECT_UNAUTHORIZED=0 either.
-      if (poolKind === 'queue' && scenario === 'untrusted-bypass') continue;
+      if (poolKind === 'queue' && scenario === 'untrusted-bypass') {
+        continue;
+      }
       void it(`${poolKind} ${scenario}`, async () => {
         const certificateName = scenario === 'wrong-host' ? 'wrong.example' : 'localhost';
         const certificatePath = join(fixtureDirectory, `${certificateName}.pem`);
@@ -149,9 +163,14 @@ void describe('database driver TLS handshakes', { timeout: 60_000 }, () => {
             READ_REPLICA_URL: connectionString,
           };
           delete environment.NODE_TLS_REJECT_UNAUTHORIZED;
-          if (scenario === 'untrusted-bypass') environment.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-          if (scenario.startsWith('untrusted')) delete environment.NODE_EXTRA_CA_CERTS;
-          else environment.NODE_EXTRA_CA_CERTS = certificatePath;
+          if (scenario === 'untrusted-bypass') {
+            environment.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+          }
+          if (scenario.startsWith('untrusted')) {
+            delete environment.NODE_EXTRA_CA_CERTS;
+          } else {
+            environment.NODE_EXTRA_CA_CERTS = certificatePath;
+          }
           const { stdout } = await runFile(
             process.execPath,
             ['--dns-result-order=ipv4first', '--import', 'tsx', '--input-type=module', '-e', script],
@@ -171,7 +190,9 @@ void describe('database driver TLS handshakes', { timeout: 60_000 }, () => {
                 : 'ERR_TLS_CERT_ALTNAME_INVALID',
           );
         } finally {
-          for (const socket of sockets) socket.destroy();
+          for (const socket of sockets) {
+            socket.destroy();
+          }
           await new Promise<void>((resolve) => server.close(() => resolve()));
         }
       });

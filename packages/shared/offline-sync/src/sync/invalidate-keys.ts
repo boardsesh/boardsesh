@@ -228,11 +228,15 @@ export type BoardScopeKey = { boardType: string; layoutId: number };
 type QueryKeyHolder = { queryKey: readonly unknown[] };
 
 function boardOfKeyPart(part: unknown): BoardScopeKey | null {
-  if (!part || typeof part !== 'object' || Array.isArray(part)) return null;
+  if (!part || typeof part !== 'object' || Array.isArray(part)) {
+    return null;
+  }
   const record = part as Record<string, unknown>;
   const input = record.input && typeof record.input === 'object' ? (record.input as Record<string, unknown>) : record;
   const boardType = typeof input.boardName === 'string' ? input.boardName : input.boardType;
-  if (typeof boardType !== 'string' || typeof input.layoutId !== 'number') return null;
+  if (typeof boardType !== 'string' || typeof input.layoutId !== 'number') {
+    return null;
+  }
   return { boardType, layoutId: input.layoutId };
 }
 
@@ -248,7 +252,9 @@ export function queryKeyMatchesBoardScope(queryKey: readonly unknown[], scope: B
   }
   for (const part of queryKey) {
     const board = boardOfKeyPart(part);
-    if (board) return board.boardType === scope.boardType && board.layoutId === scope.layoutId;
+    if (board) {
+      return board.boardType === scope.boardType && board.layoutId === scope.layoutId;
+    }
   }
   return true;
 }
@@ -262,6 +268,8 @@ export function scopedInvalidateFilters(
   key: readonly string[],
   scope: BoardScopeKey | null | undefined,
 ): { queryKey: readonly unknown[]; predicate?: (query: QueryKeyHolder) => boolean } {
-  if (!scope || !BOARD_SCOPED_KEY_HEADS.has(key[0] ?? '')) return { queryKey: key };
+  if (!scope || !BOARD_SCOPED_KEY_HEADS.has(key[0] ?? '')) {
+    return { queryKey: key };
+  }
   return { queryKey: key, predicate: (query) => queryKeyMatchesBoardScope(query.queryKey, scope) };
 }

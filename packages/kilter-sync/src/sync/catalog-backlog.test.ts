@@ -45,7 +45,9 @@ function catalogClimb(overrides: Partial<KilterCatalogClimb> = {}): KilterCatalo
 /** Decode and assert it failed — the skip rows only exist for failures. */
 function failedDecode(climb: KilterCatalogClimb, remap: Map<number, number>) {
   const result = decodeGripsClimbConcat(climb.climbConcat, remap, climb.frameCount);
-  if (result.ok) throw new Error('expected this concat to fail decoding');
+  if (result.ok) {
+    throw new Error('expected this concat to fail decoding');
+  }
   return result;
 }
 

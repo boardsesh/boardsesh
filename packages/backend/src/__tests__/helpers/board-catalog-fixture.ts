@@ -42,7 +42,9 @@ export async function seedAuroraCatalogFixtures(configs: AuroraCatalogConfigFixt
       })
       .onConflictDoNothing()
       .returning({ boardType: dbSchema.boardProducts.boardType, id: dbSchema.boardProducts.id });
-    if (insertedProduct) insertedProducts.push(insertedProduct);
+    if (insertedProduct) {
+      insertedProducts.push(insertedProduct);
+    }
 
     const [insertedLayout] = await db
       .insert(dbSchema.boardLayouts)
@@ -55,7 +57,9 @@ export async function seedAuroraCatalogFixtures(configs: AuroraCatalogConfigFixt
       })
       .onConflictDoNothing()
       .returning({ boardType: dbSchema.boardLayouts.boardType, id: dbSchema.boardLayouts.id });
-    if (insertedLayout) insertedLayouts.push(insertedLayout);
+    if (insertedLayout) {
+      insertedLayouts.push(insertedLayout);
+    }
 
     const [insertedSize] = await db
       .insert(dbSchema.boardProductSizes)
@@ -68,7 +72,9 @@ export async function seedAuroraCatalogFixtures(configs: AuroraCatalogConfigFixt
       })
       .onConflictDoNothing()
       .returning({ boardType: dbSchema.boardProductSizes.boardType, id: dbSchema.boardProductSizes.id });
-    if (insertedSize) insertedSizes.push(insertedSize);
+    if (insertedSize) {
+      insertedSizes.push(insertedSize);
+    }
 
     for (const setId of config.setIds) {
       const [insertedSet] = await db
@@ -76,7 +82,9 @@ export async function seedAuroraCatalogFixtures(configs: AuroraCatalogConfigFixt
         .values({ boardType: config.boardType, id: setId, name: `Catalog validation test set ${setId}` })
         .onConflictDoNothing()
         .returning({ boardType: dbSchema.boardSets.boardType, id: dbSchema.boardSets.id });
-      if (insertedSet) insertedSets.push(insertedSet);
+      if (insertedSet) {
+        insertedSets.push(insertedSet);
+      }
     }
 
     const holeId = config.associationIdBase;
@@ -90,7 +98,9 @@ export async function seedAuroraCatalogFixtures(configs: AuroraCatalogConfigFixt
       })
       .onConflictDoNothing()
       .returning({ boardType: dbSchema.boardHoles.boardType, id: dbSchema.boardHoles.id });
-    if (insertedHole) insertedHoles.push(insertedHole);
+    if (insertedHole) {
+      insertedHoles.push(insertedHole);
+    }
 
     const placementSetIds = config.placementSetIds ?? config.setIds;
     for (const [placementIndex, setId] of placementSetIds.entries()) {
@@ -105,7 +115,9 @@ export async function seedAuroraCatalogFixtures(configs: AuroraCatalogConfigFixt
         })
         .onConflictDoNothing()
         .returning({ boardType: dbSchema.boardPlacements.boardType, id: dbSchema.boardPlacements.id });
-      if (insertedPlacement) insertedPlacements.push(insertedPlacement);
+      if (insertedPlacement) {
+        insertedPlacements.push(insertedPlacement);
+      }
     }
 
     for (const [setIndex, setId] of config.setIds.entries()) {
@@ -124,7 +136,9 @@ export async function seedAuroraCatalogFixtures(configs: AuroraCatalogConfigFixt
           boardType: dbSchema.boardProductSizesLayoutsSets.boardType,
           id: dbSchema.boardProductSizesLayoutsSets.id,
         });
-      if (insertedAssociation) insertedAssociations.push(insertedAssociation);
+      if (insertedAssociation) {
+        insertedAssociations.push(insertedAssociation);
+      }
     }
   }
 

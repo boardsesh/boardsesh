@@ -32,7 +32,9 @@ export function auroraLocationCredentials(
   const suffix = board.toUpperCase();
   const username = env[`AURORA_LOCATION_USERNAME_${suffix}`];
   const password = env[`AURORA_LOCATION_PASSWORD_${suffix}`];
-  if (!username || !password) return undefined;
+  if (!username || !password) {
+    return undefined;
+  }
   return { username, password };
 }
 
@@ -119,7 +121,9 @@ export async function createAuroraGymUserFetcher(args: {
     // `LoginResponse.token` is optional in the shared type (the API answers in
     // two shapes), but signIn normalises both before returning; treat a missing
     // token as a failed login rather than crawling unauthenticated.
-    if (!login.token) throw new Error('Aurora login returned no session token');
+    if (!login.token) {
+      throw new Error('Aurora login returned no session token');
+    }
     return login.token;
   };
 
@@ -150,7 +154,9 @@ export async function createAuroraGymUserFetcher(args: {
   // request count for the rest of a run that can no longer succeed.
   let sessionPermanentlyBroken = false;
   const refreshExpiredSession = async (): Promise<boolean> => {
-    if (sessionPermanentlyBroken) return false;
+    if (sessionPermanentlyBroken) {
+      return false;
+    }
     try {
       token = await signIn();
       args.log?.(`[aurora-locations] ${args.board}: session expired mid-crawl, signed in again`);
@@ -198,7 +204,9 @@ function pacedGymUserFetcher(args: {
     // Once the session is unrecoverable there is nothing left to try, so skip
     // straight to the default-config fallback rather than spending a request
     // per remaining gym.
-    if (args.isSessionBroken?.()) return undefined;
+    if (args.isSessionBroken?.()) {
+      return undefined;
+    }
     let sessionRefreshedForThisGym = false;
     // A successful re-auth must not consume the gym's last attempt: refreshing
     // on the final pass used to `continue` straight past the loop condition, so
@@ -208,13 +216,17 @@ function pacedGymUserFetcher(args: {
     for (let attempt = 1; attempt <= attemptBudget; attempt += 1) {
       signal?.throwIfAborted();
       const waitMs = nextRequestAtMs - Date.now();
-      if (waitMs > 0) await sleep(waitMs, signal);
+      if (waitMs > 0) {
+        await sleep(waitMs, signal);
+      }
       nextRequestAtMs = Date.now() + MIN_REQUEST_INTERVAL_MS;
 
       try {
         return await fetchAuroraGymUser(args.board, pin.id, args.getToken(), signal);
       } catch (error) {
-        if (signal?.aborted) throw signal.reason;
+        if (signal?.aborted) {
+          throw signal.reason;
+        }
         if (isExpiredSessionError(error) && !sessionRefreshedForThisGym) {
           sessionRefreshedForThisGym = true;
           if (await args.refreshExpiredSession()) {

@@ -104,7 +104,9 @@ beforeAll(async () => {
   await client.unsafe(schemaSql);
   const migrations = resolve('packages/db/drizzle');
   const migration = readdirSync(migrations).find((entry) => entry.endsWith('_auth_email_resolution_log.sql'));
-  if (!migration) throw new Error('Generated resolution migration missing.');
+  if (!migration) {
+    throw new Error('Generated resolution migration missing.');
+  }
   await client.unsafe(readFileSync(join(migrations, migration), 'utf8'));
   chmodSync(folder, 0o700);
 });
@@ -183,7 +185,9 @@ describe('private resolution workflow', () => {
       userId: randomUUID(),
       before: whitespace + `solo-${label}-${address}` + whitespace,
     }));
-    for (const row of standaloneRows) await client`INSERT INTO users(id,email) VALUES (${row.userId}, ${row.before})`;
+    for (const row of standaloneRows) {
+      await client`INSERT INTO users(id,email) VALUES (${row.userId}, ${row.before})`;
+    }
     const proposed = await plan({ ...decisions, groups: [], normalizeStandalone: true });
     expect(proposed.groups.length).toBe(trimWhitespaceCases.length);
     expect(
@@ -235,7 +239,9 @@ describe('private resolution workflow', () => {
       const snapshot = { id: identities[1], email: address };
       await applyResolutionPlan(drizzle(client), await plan());
       const issued = await drizzle(issuer).transaction(async (transaction) => {
-        if (!(await lockAccountEmailSnapshot(transaction, snapshot))) return false;
+        if (!(await lockAccountEmailSnapshot(transaction, snapshot))) {
+          return false;
+        }
         await transaction.execute(
           sql`INSERT INTO "verificationTokens" VALUES (${address}, 'synthetic-late-token', now() + interval '1 hour')`,
         );
@@ -395,7 +401,9 @@ describe('private resolution workflow', () => {
           WHERE locktype = 'advisory' AND NOT granted AND classid = 6975 AND objid = 2 AND objsubid = 2
             AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`;
         observedWait = waiting.count > 0;
-        if (!observedWait) await new Promise((resolveDelay) => setTimeout(resolveDelay, 10));
+        if (!observedWait) {
+          await new Promise((resolveDelay) => setTimeout(resolveDelay, 10));
+        }
       }
       expect(observedWait).toBe(true);
       commitSwitch();

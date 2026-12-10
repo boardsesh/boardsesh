@@ -26,7 +26,9 @@ function withoutFences(lines: readonly string[]): string[] {
       insideFence = !insideFence;
       continue;
     }
-    if (!insideFence) kept.push(line);
+    if (!insideFence) {
+      kept.push(line);
+    }
   }
   return kept;
 }
@@ -42,10 +44,14 @@ function candidateLines(body: string): string[] {
 
 /** Reads `Risk: N/5 — why` from the body. Null when no in-range score is present. */
 export function parseRisk(body: string | null | undefined): Risk | null {
-  if (!body) return null;
+  if (!body) {
+    return null;
+  }
   for (const line of candidateLines(body)) {
     const match = RISK_LINE.exec(line);
-    if (!match) continue;
+    if (!match) {
+      continue;
+    }
     const level = Number(match[1]) as RiskLevel;
     const reason = match[2]?.trim() ?? '';
     return { level, reason: reason.length > 0 ? reason : null };
@@ -59,10 +65,14 @@ export function parseRisk(body: string | null | undefined): Risk | null {
  * "missing".
  */
 export function findWrittenRiskScore(body: string | null | undefined): number | null {
-  if (!body) return null;
+  if (!body) {
+    return null;
+  }
   for (const line of candidateLines(body)) {
     const match = RISK_ANY_LINE.exec(line);
-    if (match) return Number(match[1]);
+    if (match) {
+      return Number(match[1]);
+    }
   }
   return null;
 }

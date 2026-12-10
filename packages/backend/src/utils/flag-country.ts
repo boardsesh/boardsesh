@@ -71,7 +71,9 @@ export function isTrustedCloudflareEdge(req: IncomingMessage): boolean {
  * a request that did not come through Cloudflare.
  */
 export function resolveEdgeVisitorIp(req: IncomingMessage): string | null {
-  if (!isTrustedCloudflareEdge(req)) return null;
+  if (!isTrustedCloudflareEdge(req)) {
+    return null;
+  }
   const connecting = req.headers['cf-connecting-ip'];
   const address = normalizeAddress(typeof connecting === 'string' ? connecting : undefined);
   return address && isPublicAddress(address) ? address : null;
@@ -103,13 +105,16 @@ export function resolveFlagCountry(req: IncomingMessage): string {
  * its visitor-location managed transform was enabled to overwrite caller input.
  */
 export function resolveEdgeRegionCode(req: IncomingMessage): string | undefined {
-  if (!isTrustedCloudflareEdge(req)) return undefined;
+  if (!isTrustedCloudflareEdge(req)) {
+    return undefined;
+  }
   if (
     process.env.BOARDSESH_TRUST_EDGE_REGION_HEADER !== 'true' ||
     req.headers.host !== 'ws.boardsesh.com' ||
     req.url?.split('?')[0] !== '/graphql'
-  )
+  ) {
     return undefined;
+  }
   const regionCode = req.headers[CONSENT_REGION_EDGE_HEADER_NAME];
   return typeof regionCode === 'string' && /^[A-Z0-9]{1,3}$/.test(regionCode) ? regionCode : undefined;
 }

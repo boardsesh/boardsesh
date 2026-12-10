@@ -107,7 +107,9 @@ async function waitForContenderToBlockOn(holderBackendPid: number, contender: Pr
           AND activity.wait_event = 'advisory'
           AND ${holderBackendPid} = ANY(pg_blocking_pids(activity.pid))
       `);
-      if (rowsOf<{ pid: number }>(result).length > 0) return;
+      if (rowsOf<{ pid: number }>(result).length > 0) {
+        return;
+      }
       await delay(LOCK_WAIT_POLL_INTERVAL_MS);
     }
   })();
@@ -125,7 +127,9 @@ async function waitForContenderToBlockOn(holderBackendPid: number, contender: Pr
     await Promise.race([observedWait, contenderSettledEarly, hangGuard]);
   } finally {
     stopPolling = true;
-    if (timeoutId) clearTimeout(timeoutId);
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
   }
 }
 
@@ -146,10 +150,14 @@ async function verifyContentionAndRelease(params: {
   }
 
   const operationResults = await Promise.allSettled([holder, contender]);
-  if (observationFailure) throw observationFailure.error;
+  if (observationFailure) {
+    throw observationFailure.error;
+  }
 
   const operationFailures = operationResults.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
-  if (operationFailures.length === 1) throw operationFailures[0];
+  if (operationFailures.length === 1) {
+    throw operationFailures[0];
+  }
   if (operationFailures.length > 1) {
     throw new AggregateError(operationFailures, 'The lock holder and contender both rejected');
   }
@@ -157,9 +165,15 @@ async function verifyContentionAndRelease(params: {
 
 /** Stable ordering for assertions; a native tick's NULL aurora_id sorts last. */
 function byAuroraId(left: string | null, right: string | null): number {
-  if (left === right) return 0;
-  if (left === null) return 1;
-  if (right === null) return -1;
+  if (left === right) {
+    return 0;
+  }
+  if (left === null) {
+    return 1;
+  }
+  if (right === null) {
+    return -1;
+  }
   return left < right ? -1 : 1;
 }
 

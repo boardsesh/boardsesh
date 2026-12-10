@@ -95,7 +95,9 @@ export async function withoutTokenInErrors<T>(work: () => Promise<T>): Promise<T
   try {
     return await work();
   } catch (error) {
-    if (error instanceof GraphQLError) throw error;
+    if (error instanceof GraphQLError) {
+      throw error;
+    }
     const code = getPostgresErrorCode(error);
     throw Object.assign(new Error(`Board share link query failed${code ? ` (${code})` : ''}`), code ? { code } : {});
   }
@@ -137,7 +139,9 @@ async function lockBoardForSharing(transaction: ShareTransaction, boardUuid: str
     .for('update');
   // Gone, or changed hands while this transaction waited: the caller's view of
   // who owns it is stale, so nothing here applies.
-  if (!board || board.ownerId !== ownerId) return null;
+  if (!board || board.ownerId !== ownerId) {
+    return null;
+  }
   const [policy] = await transaction
     .select({ audience: schema.resourcePrivacy.audience })
     .from(schema.resourcePrivacy)
@@ -176,10 +180,16 @@ export async function getOrCreateBoardShareLink(boardUuid: string, ownerId: stri
   return withoutTokenInErrors(() =>
     db.transaction(async (transaction) => {
       const board = await lockBoardForSharing(transaction, boardUuid, ownerId);
-      if (!board) notFound();
-      if (!board.shareable) return null;
+      if (!board) {
+        notFound();
+      }
+      if (!board.shareable) {
+        return null;
+      }
       const existing = await activeShareLinkRow(transaction, boardUuid);
-      if (existing) return toShareLink(board.slug, existing);
+      if (existing) {
+        return toShareLink(board.slug, existing);
+      }
       const [created] = await transaction
         .insert(schema.boardShareLinks)
         .values({ token: mintBoardShareToken(), boardUuid, createdBy: ownerId })
@@ -198,8 +208,12 @@ export async function resetBoardShareLink(boardUuid: string, ownerId: string): P
   return withoutTokenInErrors(() =>
     db.transaction(async (transaction) => {
       const board = await lockBoardForSharing(transaction, boardUuid, ownerId);
-      if (!board) notFound();
-      if (!board.shareable) return null;
+      if (!board) {
+        notFound();
+      }
+      if (!board.shareable) {
+        return null;
+      }
       await revokeBoardShareLinks(transaction, boardUuid);
       const [created] = await transaction
         .insert(schema.boardShareLinks)
@@ -237,7 +251,9 @@ export async function saveToYourBoards(
  * climber the owner removed. The owner opening their own link is a no-op.
  */
 export async function redeemBoardShareLink(token: string, userId: string): Promise<BoardShareLinkRedemption> {
-  if (!isBoardShareTokenShape(token)) notFound();
+  if (!isBoardShareTokenShape(token)) {
+    notFound();
+  }
   return withoutTokenInErrors(() =>
     db.transaction(async (transaction) => {
       // Unlocked read for the board and its owner, so the locks below can be taken
@@ -248,9 +264,13 @@ export async function redeemBoardShareLink(token: string, userId: string): Promi
         .innerJoin(schema.userBoards, eq(schema.userBoards.uuid, schema.boardShareLinks.boardUuid))
         .where(and(eq(schema.boardShareLinks.token, token), isNull(schema.boardShareLinks.revokedAt)))
         .limit(1);
-      if (!link) notFound();
+      if (!link) {
+        notFound();
+      }
       const board = await lockBoardForSharing(transaction, link.boardUuid, link.ownerId);
-      if (!board || !board.shareable) notFound();
+      if (!board || !board.shareable) {
+        notFound();
+      }
       // Asked again under the board lock: a reset that committed while this
       // transaction waited for it has revoked the token.
       const [stillActive] = await transaction
@@ -258,8 +278,12 @@ export async function redeemBoardShareLink(token: string, userId: string): Promi
         .from(schema.boardShareLinks)
         .where(and(eq(schema.boardShareLinks.token, token), isNull(schema.boardShareLinks.revokedAt)))
         .limit(1);
-      if (!stillActive) notFound();
-      if (board.ownerId === userId) return { boardUuid: board.uuid, slug: board.slug, granted: false };
+      if (!stillActive) {
+        notFound();
+      }
+      if (board.ownerId === userId) {
+        return { boardUuid: board.uuid, slug: board.slug, granted: false };
+      }
 
       const [grant] = await transaction
         .select({ status: schema.resourceGrants.status })
@@ -272,7 +296,9 @@ export async function redeemBoardShareLink(token: string, userId: string): Promi
           ),
         )
         .for('update');
-      if (grant?.status === 'revoked') notFound();
+      if (grant?.status === 'revoked') {
+        notFound();
+      }
       if (grant?.status === 'approved') {
         // Joining again puts the board back in Your boards if they had dropped it.
         await saveToYourBoards(transaction, userId, board.uuid);
@@ -289,7 +315,9 @@ export async function redeemBoardShareLink(token: string, userId: string): Promi
           setWhere: sql`${schema.resourceGrants.status} <> 'revoked'`,
         })
         .returning({ status: schema.resourceGrants.status });
-      if (written.length === 0) notFound();
+      if (written.length === 0) {
+        notFound();
+      }
       await saveToYourBoards(transaction, userId, board.uuid);
       return { boardUuid: board.uuid, slug: board.slug, granted: true };
     }),
@@ -301,7 +329,9 @@ export async function previewBoardShareLink(
   token: string,
   { includeBoardConfiguration = false }: { includeBoardConfiguration?: boolean } = {},
 ): Promise<{ name: string; boardType?: string; layoutId?: number; sizeId?: number; setIds?: string } | null> {
-  if (!isBoardShareTokenShape(token)) return null;
+  if (!isBoardShareTokenShape(token)) {
+    return null;
+  }
   const [row] = await withoutTokenInErrors(() =>
     db
       .select({
@@ -327,8 +357,12 @@ export async function previewBoardShareLink(
       )
       .limit(1),
   );
-  if (!row || row.boardType === 'spray' || !isShareLinkAudience(row.audience)) return null;
+  if (!row || row.boardType === 'spray' || !isShareLinkAudience(row.audience)) {
+    return null;
+  }
   const { name, boardType, layoutId, sizeId, setIds } = row;
-  if (!includeBoardConfiguration) return { name };
+  if (!includeBoardConfiguration) {
+    return { name };
+  }
   return boardType === 'quantum' ? { name, boardType, layoutId, sizeId, setIds } : { name, boardType };
 }

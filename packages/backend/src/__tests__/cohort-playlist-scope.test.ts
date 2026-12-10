@@ -70,7 +70,9 @@ async function playlistByKey(key: string) {
     .select()
     .from(dbSchema.playlists)
     .where(eq(dbSchema.playlists.generatedRecommendation, key));
-  if (!playlist) return null;
+  if (!playlist) {
+    return null;
+  }
   const climbs = await db
     .select({ climbUuid: dbSchema.playlistClimbs.climbUuid, angle: dbSchema.playlistClimbs.angle })
     .from(dbSchema.playlistClimbs)

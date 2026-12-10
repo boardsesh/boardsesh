@@ -45,7 +45,9 @@ export class OgFamilyNotFoundError extends Error {
 
 function isNotFoundError(error: GraphQLError): boolean {
   const code = error.extensions?.code;
-  if (typeof code === 'string' && OG_FAMILY_NOT_FOUND_CODES.has(code)) return true;
+  if (typeof code === 'string' && OG_FAMILY_NOT_FOUND_CODES.has(code)) {
+    return true;
+  }
   // The two refusals that have no code. Matched by type and never by message, so
   // a database failure can only ever reach the 500.
   return (
@@ -66,7 +68,9 @@ export async function runOgDocument<T>(
 ): Promise<T> {
   const result = await execute({ schema, document, variableValues, contextValue });
   if (result.errors && result.errors.length > 0) {
-    if (result.errors.every(isNotFoundError)) throw new OgFamilyNotFoundError();
+    if (result.errors.every(isNotFoundError)) {
+      throw new OgFamilyNotFoundError();
+    }
     throw result.errors[0];
   }
   return result.data as T;

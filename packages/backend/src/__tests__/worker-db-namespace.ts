@@ -14,7 +14,9 @@ type WorkerDatabaseNamespaceOptions = {
 export function createWorkerDatabaseNamespace({ checkoutRoot, ci, salt }: WorkerDatabaseNamespaceOptions): string {
   const explicitSalt = salt?.trim();
   // CI services are isolated already. Preserve their existing database names unless overridden.
-  if (ci && !explicitSalt) return '';
+  if (ci && !explicitSalt) {
+    return '';
+  }
   const namespaceSeed = explicitSalt ? `salt:${explicitSalt}` : `checkout:${checkoutRoot}`;
   return createHash('sha256').update(namespaceSeed).digest('hex').slice(0, 12);
 }
@@ -43,7 +45,9 @@ export function createWorkerDatabaseName({
   validateNamespace(namespace);
   const databaseName = `${prefix}_w${poolId}${namespace ? `_${namespace}` : ''}`;
   // PostgreSQL truncates longer identifiers, which would silently undo namespace isolation.
-  if (databaseName.length > 63) throw new Error('Backend test database name exceeds 63 characters');
+  if (databaseName.length > 63) {
+    throw new Error('Backend test database name exceeds 63 characters');
+  }
   return databaseName;
 }
 
@@ -58,7 +62,9 @@ export function selectWorkerDatabasesForCleanup(databaseNames: string[], namespa
   const namespacePattern = new RegExp(workerDatabaseCleanupPattern(namespace));
   return databaseNames.filter((databaseName) => {
     const match = namespacePattern.exec(databaseName);
-    if (!match || match[0] !== databaseName) return false;
+    if (!match || match[0] !== databaseName) {
+      return false;
+    }
     return Number.isSafeInteger(Number(match[1])) && databaseName.length <= 63;
   });
 }

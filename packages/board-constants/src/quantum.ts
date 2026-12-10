@@ -67,8 +67,9 @@ export const QUANTUM_LAYOUTS: Record<number, LayoutData> = {
 
 /** Shared physical hold identity, independent of a standard-family board size. */
 export function getQuantumPlacementId(layoutId: number, sourcePlacementId: number): number {
-  if (!Number.isSafeInteger(layoutId) || !Object.hasOwn(QUANTUM_LAYOUTS, layoutId))
+  if (!Number.isSafeInteger(layoutId) || !Object.hasOwn(QUANTUM_LAYOUTS, layoutId)) {
     throw new Error(`Unsupported Quantum layout ${layoutId}`);
+  }
   if (!Number.isSafeInteger(sourcePlacementId) || sourcePlacementId < 0 || sourcePlacementId >= 1_000_000) {
     throw new Error('Quantum source placement id must be between 0 and 999999');
   }

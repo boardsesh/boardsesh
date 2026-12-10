@@ -43,8 +43,12 @@ export function buildWoodsRuleCatalog(catalogs: WoodsCatalogFile[]): Map<string,
         throw new Error(`Woods problem ${problem.id} has a conflicting board size`);
       }
       const mapped = mapWoodsProblemToClimb(problem);
-      if (!mapped) continue;
-      if (mapped.compatibleSizeIds.length !== 1) throw new Error(`Unknown Woods size: ${problem.boardDimension}`);
+      if (!mapped) {
+        continue;
+      }
+      if (mapped.compatibleSizeIds.length !== 1) {
+        throw new Error(`Unknown Woods size: ${problem.boardDimension}`);
+      }
       const existing = byUuid.get(mapped.uuid);
       if (existing && JSON.stringify(existing.characteristics) !== JSON.stringify(mapped.characteristics)) {
         throw new Error(`Conflicting Woods rules for catalog UUID ${mapped.uuid}`);
@@ -66,7 +70,9 @@ export function planWoodsRuleRepair(catalog: ReadonlyMap<string, WoodsCatalogRul
   let matched = 0;
   let unmatched = 0;
   for (const climb of stored) {
-    if (climb.boardType !== 'woods' || climb.userId !== null) continue;
+    if (climb.boardType !== 'woods' || climb.userId !== null) {
+      continue;
+    }
     const source = catalog.get(climb.uuid);
     if (!source) {
       unmatched++;
@@ -80,7 +86,9 @@ export function planWoodsRuleRepair(catalog: ReadonlyMap<string, WoodsCatalogRul
       (token) => token !== CLIMB_CHARACTERISTICS.NO_MATCH && token !== CLIMB_CHARACTERISTICS.ANY_FEET,
     );
     const characteristics = [...retained, ...source.characteristics];
-    if (JSON.stringify(climb.characteristics) === JSON.stringify(characteristics)) continue;
+    if (JSON.stringify(climb.characteristics) === JSON.stringify(characteristics)) {
+      continue;
+    }
     updates.push({ ...source, characteristics, previousCharacteristics: climb.characteristics });
   }
   return { matched, unmatched, unchanged: matched - updates.length, updates };

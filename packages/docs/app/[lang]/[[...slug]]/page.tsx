@@ -12,13 +12,17 @@ export const dynamicParams = false;
 
 /** Descriptions are plain frontmatter text; show `identifiers` as code, not as backticks. */
 function inlineCode(text: string | undefined): ReactNode {
-  if (!text) return text;
+  if (!text) {
+    return text;
+  }
   return text.split(/`([^`]+)`/).map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : part));
 }
 /** The sidebar shortens some labels ("Overview", method badges); the previous/next
  * cards sit outside that context, so they show the full page title. */
 function footerItem(node: Item | undefined, lang: string) {
-  if (!node) return undefined;
+  if (!node) {
+    return undefined;
+  }
   const title = source.getNodePage(node, lang)?.data.title;
   return { name: title ?? node.name, url: node.url };
 }
@@ -28,7 +32,9 @@ export function generateStaticParams() {
 export default async function Page({ params }: { params: Promise<{ lang: string; slug?: string[] }> }) {
   const { lang, slug } = await params;
   const page = source.getPage(slug, lang);
-  if (!page) notFound();
+  if (!page) {
+    notFound();
+  }
   const MDX = page.data.body;
   const { previous, next } = findNeighbour(source.getPageTree(lang), page.url);
   return (
@@ -49,6 +55,8 @@ export default async function Page({ params }: { params: Promise<{ lang: string;
 export async function generateMetadata({ params }: { params: Promise<{ lang: string; slug?: string[] }> }) {
   const { lang, slug } = await params;
   const page = source.getPage(slug, lang);
-  if (!page) notFound();
+  if (!page) {
+    notFound();
+  }
   return pageMetadata({ lang, slugs: page.slugs, title: page.data.title, description: page.data.description }, source);
 }

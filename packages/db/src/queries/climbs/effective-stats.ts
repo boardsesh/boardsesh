@@ -83,7 +83,9 @@ export function resolveCrossAngleStats(
   params: Pick<BoardRouteParams, 'board_name'>,
   searchParams: Pick<ClimbSearchParams, 'crossAngleStats' | 'name'>,
 ): boolean {
-  if (searchParams.crossAngleStats === true) return true;
+  if (searchParams.crossAngleStats === true) {
+    return true;
+  }
   return getBoardCapabilities(params.board_name).angleBoundClimbs && hasNameQuery(searchParams);
 }
 
@@ -193,7 +195,9 @@ export type StatsColumnKey =
  */
 export function effectiveStatsColumn(columnKey: StatsColumnKey, crossAngle: boolean): SQL {
   const browsedColumn: PgColumn = boardClimbStats[columnKey];
-  if (!crossAngle) return sql`${browsedColumn}`;
+  if (!crossAngle) {
+    return sql`${browsedColumn}`;
+  }
   const setAngleColumn: PgColumn = boardClimbStatsAtSetAngle[columnKey];
   return sql`CASE WHEN ${browsedAngleRowExists} THEN ${browsedColumn} ELSE ${setAngleColumn} END`;
 }
@@ -207,7 +211,9 @@ export function effectiveStatsColumn(columnKey: StatsColumnKey, crossAngle: bool
  * search selected before.
  */
 export function resolvedStatsAngleSql(crossAngle: boolean): SQL<number | null> {
-  if (!crossAngle) return sql<number | null>`${boardClimbStats.angle}`;
+  if (!crossAngle) {
+    return sql<number | null>`${boardClimbStats.angle}`;
+  }
   return sql<
     number | null
   >`CASE WHEN ${browsedAngleRowExists} THEN ${boardClimbStats.angle} ELSE ${boardClimbStatsAtSetAngle.angle} END`;
@@ -222,7 +228,9 @@ export function resolvedStatsAngleSql(crossAngle: boolean): SQL<number | null> {
  * angle the stats came from, not to the angle the user is standing in front of.
  */
 export function gradeJoinAngleSql(browsedAngle: number, crossAngle: boolean): SQL<number> {
-  if (!crossAngle) return sql<number>`${browsedAngle}`;
+  if (!crossAngle) {
+    return sql<number>`${browsedAngle}`;
+  }
   return sql<number>`COALESCE(${boardClimbStats.angle}, ${boardClimbStatsAtSetAngle.angle}, ${browsedAngle})`;
 }
 

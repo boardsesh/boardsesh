@@ -203,7 +203,9 @@ async function loadHoleToPlacement(db: DrizzleDb, layoutId: number): Promise<Map
     .where(and(eq(boardPlacements.boardType, KILTER), eq(boardPlacements.layoutId, layoutId)));
   const map = new Map<number, number>();
   for (const row of rows) {
-    if (row.holeId != null) map.set(row.holeId, row.id);
+    if (row.holeId != null) {
+      map.set(row.holeId, row.id);
+    }
   }
   return map;
 }
@@ -276,7 +278,9 @@ export type IdentityRelistDecision = 'relist' | 'not_needed' | 'blocked_deleted_
  * exported for unit testing.
  */
 export function buildDeletedLowerUuidSet(deletedUuids: string[] | null | undefined): Set<string> | null {
-  if (!deletedUuids || deletedUuids.length === 0) return null;
+  if (!deletedUuids || deletedUuids.length === 0) {
+    return null;
+  }
   return new Set(deletedUuids.map((uuid) => uuid.toLowerCase()));
 }
 
@@ -302,12 +306,20 @@ export function decideIdentityRelist(
   deletedLowerUuids: ReadonlySet<string> | null,
 ): IdentityRelistDecision {
   // A draft is deliberately invisible; the catalog sync doesn't publish it.
-  if (canonicalMeta?.isDraft === true) return 'not_needed';
+  if (canonicalMeta?.isDraft === true) {
+    return 'not_needed';
+  }
   // Reuses the fold path's classifier: undefined (created this run), a
   // user-authored row, and an already-listed row all need nothing.
-  if (!shouldRelistFoldedCanonical(canonicalMeta)) return 'not_needed';
-  if (deletedLowerUuids === null) return 'blocked_no_deletion_list';
-  if (deletedLowerUuids.has(lowerUuid.toLowerCase())) return 'blocked_deleted_upstream';
+  if (!shouldRelistFoldedCanonical(canonicalMeta)) {
+    return 'not_needed';
+  }
+  if (deletedLowerUuids === null) {
+    return 'blocked_no_deletion_list';
+  }
+  if (deletedLowerUuids.has(lowerUuid.toLowerCase())) {
+    return 'blocked_deleted_upstream';
+  }
   return 'relist';
 }
 
@@ -328,9 +340,13 @@ const NOTIFY_MAX_CLIMB_AGE_DAYS = 30;
  * the behaviour before this gate existed. Pure + exported for unit testing.
  */
 export function shouldNotifyForNewCanonical(createdAt: string | null | undefined, now: Date): boolean {
-  if (!createdAt) return true;
+  if (!createdAt) {
+    return true;
+  }
   const createdMs = Date.parse(createdAt);
-  if (Number.isNaN(createdMs)) return true;
+  if (Number.isNaN(createdMs)) {
+    return true;
+  }
   return now.getTime() - createdMs <= NOTIFY_MAX_CLIMB_AGE_DAYS * 24 * 60 * 60 * 1000;
 }
 
@@ -419,11 +435,21 @@ export function foldCatalogStat(
     // Fingerprint-merged duplicate: fill only the fields the canonical hasn't
     // supplied yet, so a climb folded onto an aurora-origin canonical (no own
     // Grips row) still contributes a grade/quality instead of NULL.
-    if (accum.displayDifficulty == null) accum.displayDifficulty = incomingDisplayDifficulty;
-    if (accum.difficultyAverage == null) accum.difficultyAverage = incomingDifficultyAverage;
-    if (accum.qualityAverage == null) accum.qualityAverage = incomingQuality;
-    if (accum.faUsername == null) accum.faUsername = sanitizedFaUsername;
-    if (accum.faAt == null) accum.faAt = sanitizedFaAt;
+    if (accum.displayDifficulty == null) {
+      accum.displayDifficulty = incomingDisplayDifficulty;
+    }
+    if (accum.difficultyAverage == null) {
+      accum.difficultyAverage = incomingDifficultyAverage;
+    }
+    if (accum.qualityAverage == null) {
+      accum.qualityAverage = incomingQuality;
+    }
+    if (accum.faUsername == null) {
+      accum.faUsername = sanitizedFaUsername;
+    }
+    if (accum.faAt == null) {
+      accum.faAt = sanitizedFaAt;
+    }
   }
 }
 
@@ -524,7 +550,9 @@ export async function flushKilterLayoutBatch(
   newHoldRows: NewHoldRow[],
   aliasRows: NewAliasRow[],
 ): Promise<void> {
-  if (newClimbInserts.length === 0 && newHoldRows.length === 0 && aliasRows.length === 0) return;
+  if (newClimbInserts.length === 0 && newHoldRows.length === 0 && aliasRows.length === 0) {
+    return;
+  }
 
   await db.transaction(async (tx) => {
     if (newClimbInserts.length > 0) {
@@ -647,7 +675,9 @@ export function buildLayoutCatalogIndex(input: {
 /** lower(alias_uuid) of each self-alias row. Exported for unit tests. */
 export function buildSelfAliasLowerSet(aliasUuids: Iterable<string>): Set<string> {
   const lowered = new Set<string>();
-  for (const aliasUuid of aliasUuids) lowered.add(aliasUuid.toLowerCase());
+  for (const aliasUuid of aliasUuids) {
+    lowered.add(aliasUuid.toLowerCase());
+  }
   return lowered;
 }
 
@@ -792,7 +822,9 @@ export function stageCatalogClimb(
   if (existingUuid) {
     climbUuidToCanonical.set(lowerUuid, existingUuid);
     const resolvedByIdentity = openSkips.get(lowerUuid);
-    if (resolvedByIdentity) result.resolvedSkipUuids.push(resolvedByIdentity);
+    if (resolvedByIdentity) {
+      result.resolvedSkipUuids.push(resolvedByIdentity);
+    }
     // Self-heal the self-alias gap (~6k kilter climbs reached the catalog
     // via a path that never wrote one, leaving them invisible to deletion
     // reconciliation). Only write the missing ones so steady-state runs add
@@ -868,7 +900,9 @@ export function stageCatalogClimb(
   const { frames, holds } = decoded;
   const fingerprint = fingerprintFromHolds(holds);
   const resolvedByDecode = openSkips.get(lowerUuid);
-  if (resolvedByDecode) result.resolvedSkipUuids.push(resolvedByDecode);
+  if (resolvedByDecode) {
+    result.resolvedSkipUuids.push(resolvedByDecode);
+  }
 
   // 2. Fingerprint dedup — a new UUID whose holds match an existing (or
   //    already-seen-this-run) canonical becomes an alias, not a new row.
@@ -1067,7 +1101,9 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
       now: groupStartedAt,
     };
     for (const climb of climbs) {
-      if (!climb.isListed || climb.isDraft || climb.isDeleted) continue;
+      if (!climb.isListed || climb.isDraft || climb.isDeleted) {
+        continue;
+      }
       result.climbsSeen += 1;
       stageCatalogClimb(climb, context);
     }
@@ -1229,7 +1265,9 @@ function mergeGroupResult(into: GroupResult, from: GroupResult): void {
  * exported for unit testing.
  */
 export function canonicalForReroutedStats(climbLowerUuid: string, canonicalUuid: string | undefined): string | null {
-  if (!canonicalUuid) return null;
+  if (!canonicalUuid) {
+    return null;
+  }
   return canonicalUuid.toLowerCase() === climbLowerUuid ? canonicalUuid : null;
 }
 
@@ -1269,7 +1307,9 @@ type IngestRerouteCandidatesArgs = {
  */
 async function ingestRerouteCandidates(args: IngestRerouteCandidatesArgs): Promise<GroupResult> {
   const result = createGroupResult();
-  if (args.candidates.length === 0) return result;
+  if (args.candidates.length === 0) {
+    return result;
+  }
 
   const byTargetLayout = new Map<number, RerouteCandidate[]>();
   for (const candidate of args.candidates) {
@@ -1283,7 +1323,9 @@ async function ingestRerouteCandidates(args: IngestRerouteCandidatesArgs): Promi
     if (!holeToPlacement) {
       // Unreachable — the candidate's target came from this very map — but a
       // missing map must degrade to the backlog, never to a lost climb.
-      for (const candidate of layoutCandidates) pushRerouteFallbackSkip(result, candidate);
+      for (const candidate of layoutCandidates) {
+        pushRerouteFallbackSkip(result, candidate);
+      }
       continue;
     }
     try {
@@ -1301,11 +1343,15 @@ async function ingestRerouteCandidates(args: IngestRerouteCandidatesArgs): Promi
       });
       mergeGroupResult(result, layoutResult);
     } catch (error) {
-      if (mustStop(error, args.signal)) throw error;
+      if (mustStop(error, args.signal)) {
+        throw error;
+      }
       args.log(
         `[kilter-catalog] reroute onto layout ${targetLayoutId} failed (${error instanceof Error ? error.message : String(error)}); ${layoutCandidates.length} climb(s) stay in the backlog`,
       );
-      for (const candidate of layoutCandidates) pushRerouteFallbackSkip(result, candidate);
+      for (const candidate of layoutCandidates) {
+        pushRerouteFallbackSkip(result, candidate);
+      }
     }
   }
   return result;
@@ -1374,7 +1420,9 @@ async function ingestRerouteCandidatesForLayout(input: {
   for (const row of [...uuidRows, ...fingerprintRows]) {
     const lowerUuid = row.uuid.toLowerCase();
     if (row.layoutId === targetLayoutId) {
-      if (!targetRowsByLowerUuid.has(lowerUuid)) targetRowsByLowerUuid.set(lowerUuid, row);
+      if (!targetRowsByLowerUuid.has(lowerUuid)) {
+        targetRowsByLowerUuid.set(lowerUuid, row);
+      }
     } else {
       otherLayoutByLowerUuid.set(lowerUuid, row.layoutId);
     }
@@ -1434,7 +1482,9 @@ async function ingestRerouteCandidatesForLayout(input: {
       );
       continue;
     }
-    if (outcome === 'inserted' || outcome === 'folded') recoveredCount += 1;
+    if (outcome === 'inserted' || outcome === 'folded') {
+      recoveredCount += 1;
+    }
     stagedCandidates.push(candidate);
   }
 
@@ -1524,14 +1574,18 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
   const holeToPlacementByLayout = new Map<number, Map<number, number>>();
   const holeToPlacementFor = async (layoutId: number): Promise<Map<number, number>> => {
     const cached = holeToPlacementByLayout.get(layoutId);
-    if (cached) return cached;
+    if (cached) {
+      return cached;
+    }
     const loaded = await loadHoleToPlacement(args.db, layoutId);
     holeToPlacementByLayout.set(layoutId, loaded);
     return loaded;
   };
   for (const layout of allListedLayouts) {
     const layoutId = resolver.resolve(layout.productLayoutUuid, layout.productName);
-    if (layoutId !== null) await holeToPlacementFor(layoutId);
+    if (layoutId !== null) {
+      await holeToPlacementFor(layoutId);
+    }
   }
   const rerouteCandidates = new Map<string, RerouteCandidate>();
 
@@ -1578,13 +1632,17 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
   // In a savepoint, so a notification failure is logged and the flush's
   // catalog rows still commit; a lost fence or a stop still ends the run.
   const notify: NotifyNewCanonicals = async (transaction, newCanonicals) => {
-    if (newCanonicals.length === 0 || args.suppressNotifications) return;
+    if (newCanonicals.length === 0 || args.suppressNotifications) {
+      return;
+    }
     try {
       await transaction.transaction((savepoint) =>
         createSetterSyncNotifications(savepoint, newCanonicals, log, { runKey }),
       );
     } catch (error) {
-      if (mustStop(error, args.signal)) throw error;
+      if (mustStop(error, args.signal)) {
+        throw error;
+      }
       log(`[kilter-catalog] setter notifications failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
@@ -1609,7 +1667,9 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
     // treating it as an ordinary unavailable deletion list, so the runner
     // parks the catalog slot and the donor for it instead of moving on to
     // every layout request during the hold.
-    if (error instanceof KilterApiError && error.code === 'rate_limited') throw error;
+    if (error instanceof KilterApiError && error.code === 'rate_limited') {
+      throw error;
+    }
     deletedListError = error instanceof Error ? error.message : String(error);
   }
   const deletedLowerUuids = buildDeletedLowerUuidSet(deletedUuids);
@@ -1628,7 +1688,9 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
   try {
     curatedStats = await withToken(state, (token) => fetchCuratedClimbStats(token, state.signal));
   } catch (error) {
-    if (error instanceof KilterApiError && error.code === 'rate_limited') throw error;
+    if (error instanceof KilterApiError && error.code === 'rate_limited') {
+      throw error;
+    }
     log(
       `[kilter-catalog] no curated list this run (${error instanceof Error ? error.message : String(error)}) — Verified marks left as they are`,
     );
@@ -1645,7 +1707,9 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
         log,
       });
     } catch (error) {
-      if (mustStop(error, args.signal)) throw error;
+      if (mustStop(error, args.signal)) {
+        throw error;
+      }
       log(`[kilter-catalog] Verified marks failed: ${error instanceof Error ? error.message : String(error)}`);
       args.onStepError?.(error);
     }
@@ -1713,7 +1777,9 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
       log(`[kilter-catalog] recovered ${allResolvedSkipUuids.length} previously-unmapped climb(s)`);
     }
   } catch (error) {
-    if (mustStop(error, args.signal)) throw error;
+    if (mustStop(error, args.signal)) {
+      throw error;
+    }
     summary.skipsWriteFailed = true;
     log(
       `[kilter-catalog] SKIP BACKLOG WRITE FAILED — ${allSkips.length} unmapped climb(s) went unrecorded: ${error instanceof Error ? error.message : String(error)}`,
@@ -1743,7 +1809,9 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
       signal: args.signal,
     });
   } catch (error) {
-    if (mustStop(error, args.signal)) throw error;
+    if (mustStop(error, args.signal)) {
+      throw error;
+    }
     log(`[kilter-locations] failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 
@@ -1764,7 +1832,9 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
         transaction: args.transaction,
       });
     } catch (error) {
-      if (mustStop(error, args.signal)) throw error;
+      if (mustStop(error, args.signal)) {
+        throw error;
+      }
       log(`[kilter-catalog] deletion reconciliation failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }

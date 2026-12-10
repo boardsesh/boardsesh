@@ -67,7 +67,9 @@ describe('Strava credentials', () => {
     vi.stubEnv('AURORA_CREDENTIALS_SECRET', SHARED_SECRET);
     // Stub first so vi.unstubAllEnvs() restores a value from the developer's shell.
     vi.stubEnv(STRAVA_ENV_VAR_NAME, value ?? '');
-    if (value === undefined) delete process.env[STRAVA_ENV_VAR_NAME];
+    if (value === undefined) {
+      delete process.env[STRAVA_ENV_VAR_NAME];
+    }
     expect(() => getStravaCredentialsSecret()).toThrow('STRAVA_CREDENTIALS_SECRET environment variable is not set');
     expect(() => encryptStravaCredential('token')).toThrow('STRAVA_CREDENTIALS_SECRET');
     expect(() => decryptStravaCredential(encrypt('token'))).toThrow('STRAVA_CREDENTIALS_SECRET');
@@ -132,7 +134,9 @@ describe('Strava credentials', () => {
     vi.stubEnv('AURORA_CREDENTIALS_SECRET', SHARED_SECRET);
     vi.stubEnv(STRAVA_ENV_VAR_NAME, STRAVA_DEV_KEY);
     vi.stubEnv('NODE_ENV', nodeEnv ?? '');
-    if (nodeEnv === undefined) delete process.env.NODE_ENV;
+    if (nodeEnv === undefined) {
+      delete process.env.NODE_ENV;
+    }
     expect(() => encryptStravaCredential('token')).toThrow('public development value');
   });
 

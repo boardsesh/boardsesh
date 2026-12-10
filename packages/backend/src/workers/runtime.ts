@@ -95,7 +95,9 @@ export async function startWorker(
   const probe = async () => {
     try {
       await assertQueuePrimary(boss.getDb());
-      if (!(await boss.getQueue(handler.queue))) throw new Error('QUEUE_NOT_INITIALIZED');
+      if (!(await boss.getQueue(handler.queue))) {
+        throw new Error('QUEUE_NOT_INITIALIZED');
+      }
       const [backlog] = await database
         .select({ pending: count(), oldest: min(backgroundJobRuns.createdAt) })
         .from(backgroundJobRuns)
@@ -124,7 +126,9 @@ export async function startWorker(
     await assertQueuePrimary(boss.getDb());
     await assertWorkerPrivileges(boss.getDb());
     await probe();
-    if (!ready) throw new Error('WORKER_NOT_READY');
+    if (!ready) {
+      throw new Error('WORKER_NOT_READY');
+    }
     await new Promise<void>((resolve, reject) => {
       health.once('error', reject);
       health.listen(config.healthPort, '0.0.0.0', () => {
@@ -138,14 +142,20 @@ export async function startWorker(
       try {
         const jobs = await boss.fetch<BackgroundJobPayload>(handler.queue, { includeMetadata: true, batchSize: 1 });
         for (const job of jobs) {
-          if (stopping) break;
+          if (stopping) {
+            break;
+          }
           active++;
           // The same lease executeBackgroundJob aborts at: startedOn + expireInSeconds.
           jobLeaseEndsAt = performance.now() + (job.startedOn.getTime() + job.expireInSeconds * 1000 - Date.now());
           try {
             const outcome = await executeBackgroundJob(database, boss, job, handler, shutdown.signal);
-            if (outcome === 'succeeded') completed++;
-            if (outcome === 'failed') failed++;
+            if (outcome === 'succeeded') {
+              completed++;
+            }
+            if (outcome === 'failed') {
+              failed++;
+            }
           } finally {
             active--;
             jobLeaseEndsAt = undefined;
@@ -164,7 +174,9 @@ export async function startWorker(
     const pollTick = () => {
       polling = poll();
     };
-    if (!config.paused) pollTick();
+    if (!config.paused) {
+      pollTick();
+    }
     const tick = () => {
       monitoring = probe().finally(() => {
         if (!stopping) {
@@ -194,7 +206,9 @@ export async function startWorker(
   }
   return {
     async stop() {
-      if (stopping) return;
+      if (stopping) {
+        return;
+      }
       stopping = true;
       ready = false;
       stopStallWatch?.();

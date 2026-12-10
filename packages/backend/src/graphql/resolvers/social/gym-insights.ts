@@ -144,7 +144,9 @@ export const socialGymInsightsQueries = {
       };
       return { stats, activate: observation?.needsActivation ? scope : null };
     });
-    if (result.activate) await activateGymReachObservation(result.activate);
+    if (result.activate) {
+      await activateGymReachObservation(result.activate);
+    }
     return result.stats;
   },
 };

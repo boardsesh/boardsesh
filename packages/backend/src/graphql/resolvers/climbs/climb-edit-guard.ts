@@ -82,7 +82,9 @@ export async function lockClimbForEdit(
     .where(and(eq(dbSchema.boardClimbs.uuid, climbUuid), eq(dbSchema.boardClimbs.boardType, boardType)))
     .limit(1)
     .for('no key update');
-  if (!row) return null;
+  if (!row) {
+    return null;
+  }
 
   // The setter grade lives on the stats row at the climb's angle, not on the
   // climb. Only spray, where `updateClimb` writes it: the replayed-publish check
@@ -171,7 +173,9 @@ export function climbEditDecisionsAreStale(
   locked: ClimbEditState,
 ): boolean {
   const sameRules = (left: readonly string[] | null | undefined, right: readonly string[] | null | undefined) => {
-    if (left == null || right == null) return left == null && right == null;
+    if (left == null || right == null) {
+      return left == null && right == null;
+    }
     return left.length === right.length && left.every((token, index) => token === right[index]);
   };
   return (

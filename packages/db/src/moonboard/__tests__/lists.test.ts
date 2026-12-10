@@ -191,12 +191,16 @@ const sql = url
 const uuidOf = (problemId: number) => catalogClimbUuid({ id: problemId });
 
 before(async () => {
-  if (!sql) return;
+  if (!sql) {
+    return;
+  }
   await sql.unsafe(`CREATE SCHEMA "${schema}"`);
   await sql.unsafe(
     "CREATE TYPE tick_origin AS ENUM ('native','aurora_pull','kilter_pull','json_import','moonboard_import')",
   );
-  for (const table of [boardseshTicks, boardClimbs, boardClimbStats]) await createLooseTable(sql, table);
+  for (const table of [boardseshTicks, boardClimbs, boardClimbStats]) {
+    await createLooseTable(sql, table);
+  }
   await sql.unsafe(`
     CREATE UNIQUE INDEX ON boardsesh_ticks(uuid);
     CREATE UNIQUE INDEX ON board_climb_stats(board_type,climb_uuid,angle);
@@ -205,8 +209,9 @@ before(async () => {
     CREATE TABLE board_climb_aliases(board_type text,alias_uuid text,canonical_uuid text);
     CREATE TABLE completion(done boolean);
   `);
-  for (const table of [userFavorites, playlists, playlistClimbs, playlistOwnership])
+  for (const table of [userFavorites, playlists, playlistClimbs, playlistOwnership]) {
     await createStrictTable(sql, table);
+  }
   await applyGeneratedMigration(sql, schema, '_moonboard_oneoff_user_import');
   await applyGeneratedMigration(sql, schema, '_moonboard_list_receipts');
 });
@@ -222,7 +227,9 @@ async function catalogueClimb(problemId: number, layoutId: number, angles: numbe
 }
 
 beforeEach(async () => {
-  if (!sql) return;
+  if (!sql) {
+    return;
+  }
   await sql.unsafe(`TRUNCATE boardsesh_ticks,board_climbs,board_climb_stats,board_climb_aliases,completion,
     moonboard_logbook_entries,moonboard_list_receipts,moonboard_list_item_receipts,
     user_favorites,playlist_climbs,playlist_ownership,playlists,user_profiles,users RESTART IDENTITY CASCADE`);
@@ -234,7 +241,9 @@ beforeEach(async () => {
   await catalogueClimb(45, 2, [40]);
 });
 after(async () => {
-  if (!sql) return;
+  if (!sql) {
+    return;
+  }
   await sql.unsafe(`DROP SCHEMA "${schema}" CASCADE`);
   await sql.end();
 });

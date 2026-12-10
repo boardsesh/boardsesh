@@ -94,7 +94,9 @@ describe('buildBoardRenderProjections', () => {
     /** The first Kilter catalogue entry, resolved the way the projection resolves it. */
     const kilterBoardDetails = () => {
       const kilterEntry = listCatalogueEntries().find((entry) => entry.boardName === 'kilter');
-      if (!kilterEntry) throw new Error('no Kilter entry in the catalogue');
+      if (!kilterEntry) {
+        throw new Error('no Kilter entry in the catalogue');
+      }
       return getBoardDetailsForBoard({
         board_name: kilterEntry.boardName,
         layout_id: kilterEntry.layoutId,
@@ -166,7 +168,9 @@ describe('buildBoardRenderProjections', () => {
       const kilterDigest = () => buildBoardRenderProjections().kilter.configDigest;
       const baseline = kilterDigest();
       const kilterSize = getProductSize('kilter', 10);
-      if (!kilterSize) throw new Error('no Kilter size 10');
+      if (!kilterSize) {
+        throw new Error('no Kilter size 10');
+      }
       const originalBrand = BOARD_TYPE_LABELS.kilter;
       const originalSizeName = kilterSize.name;
       try {

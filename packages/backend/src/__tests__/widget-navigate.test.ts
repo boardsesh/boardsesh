@@ -83,11 +83,21 @@ vi.mock('../db/client', () => {
     // The auth lookup hits activity_push_tokens; the guard's membership lookup
     // hits board_session_participants. Route each to its own mock.
     chain.limit = vi.fn(async (_n: number) => {
-      if (table === activityPushTokens) return tokenLookupRows();
-      if (table === boardSessionParticipants) return participantRows();
-      if (table === boardSessions) return privacySessionRows();
-      if (table === resourceGrants) return resourceGrantRows();
-      if (table === resourcePrivacy) return resourcePrivacyRows();
+      if (table === activityPushTokens) {
+        return tokenLookupRows();
+      }
+      if (table === boardSessionParticipants) {
+        return participantRows();
+      }
+      if (table === boardSessions) {
+        return privacySessionRows();
+      }
+      if (table === resourceGrants) {
+        return resourceGrantRows();
+      }
+      if (table === resourcePrivacy) {
+        return resourcePrivacyRows();
+      }
       // No resource override or approved-follow relationship in these fixtures.
       return [];
     });
@@ -164,7 +174,9 @@ function makeRequest(opts: { method: string; body?: unknown; authHeader?: string
   emitter.method = opts.method;
   emitter.url = '/api/widget/navigate';
   emitter.headers = {};
-  if (opts.authHeader) emitter.headers['authorization'] = opts.authHeader;
+  if (opts.authHeader) {
+    emitter.headers['authorization'] = opts.authHeader;
+  }
   emitter.destroy = vi.fn();
 
   // Async-emit body bytes after listeners are attached
@@ -194,10 +206,14 @@ function makeResponse(): MockRes {
     headers: {},
     writeHead(status, headers) {
       this.statusCode = status;
-      if (headers) Object.assign(this.headers, headers);
+      if (headers) {
+        Object.assign(this.headers, headers);
+      }
     },
     end(body) {
-      if (body !== undefined) this.body = body;
+      if (body !== undefined) {
+        this.body = body;
+      }
     },
     setHeader(name, value) {
       this.headers[name] = value;
@@ -454,8 +470,11 @@ describe('handleWidgetNavigate', () => {
       process.env.QUEUE_NOW_SLOT_PERCENT = '100';
     });
     afterEach(() => {
-      if (previousPercent === undefined) delete process.env.QUEUE_NOW_SLOT_PERCENT;
-      else process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+      if (previousPercent === undefined) {
+        delete process.env.QUEUE_NOW_SLOT_PERCENT;
+      } else {
+        process.env.QUEUE_NOW_SLOT_PERCENT = previousPercent;
+      }
     });
 
     it('stops Previous at the start of the queue instead of wrapping to the last climb', async () => {

@@ -234,7 +234,9 @@ describe('followingClimbAscents through the schema', () => {
     const scalarFields = Object.values(itemType.getFields())
       .filter((field) => {
         let type = field.type;
-        while (isNonNullType(type) || isListType(type)) type = type.ofType;
+        while (isNonNullType(type) || isListType(type)) {
+          type = type.ofType;
+        }
         return isLeafType(type);
       })
       .map((field) => field.name);

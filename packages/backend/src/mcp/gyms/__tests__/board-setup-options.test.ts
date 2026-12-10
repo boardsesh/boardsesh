@@ -72,7 +72,9 @@ describe('gym MCP board setup catalogue', () => {
     ]);
     expect(options.sizes['quantum-9104']).toEqual([expect.objectContaining({ id: 9204, name: 'S Fitness' })]);
     expect(Object.keys(options.sets)).toHaveLength(4);
-    for (const holdSets of Object.values(options.sets)) expect(holdSets).toEqual([{ id: 1, name: 'Default' }]);
+    for (const holdSets of Object.values(options.sets)) {
+      expect(holdSets).toEqual([{ id: 1, name: 'Default' }]);
+    }
     expect(options.sizes).not.toHaveProperty('quantum-9105');
   });
 
@@ -86,8 +88,11 @@ describe('gym MCP board setup catalogue', () => {
   });
 
   it.each(['sizes', 'sets'])('refuses an incomplete %s catalogue instead of successful empty choices', (missing) => {
-    if (missing === 'sizes') vi.spyOn(boardCatalogue, 'getBoardSizesForLayoutId').mockReturnValue([]);
-    else vi.spyOn(boardCatalogue, 'getBoardSetsForLayoutAndSize').mockReturnValue([]);
+    if (missing === 'sizes') {
+      vi.spyOn(boardCatalogue, 'getBoardSizesForLayoutId').mockReturnValue([]);
+    } else {
+      vi.spyOn(boardCatalogue, 'getBoardSetsForLayoutAndSize').mockReturnValue([]);
+    }
     expect(() => getGymBoardSetupOptions('moonboard')).toThrow(
       expect.objectContaining({ extensions: { code: 'BOARD_SETUP_OPTIONS_UNAVAILABLE' } }),
     );

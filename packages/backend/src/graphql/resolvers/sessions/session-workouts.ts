@@ -121,7 +121,9 @@ async function fetchPlanClimbs(
   viewerUserId: string | null,
 ): Promise<Map<string, ClimbRow>> {
   const byPlanUuid = new Map<string, ClimbRow>();
-  if (climbUuids.length === 0) return byPlanUuid;
+  if (climbUuids.length === 0) {
+    return byPlanUuid;
+  }
   const aliasRows = await db
     .select({
       aliasUuid: dbSchema.boardClimbAliases.aliasUuid,
@@ -147,7 +149,9 @@ async function fetchPlanClimbs(
   const byUuid = new Map(climbRows.map((row) => [row.uuid, row]));
   for (const climbUuid of climbUuids) {
     const row = byUuid.get(canonicalByAlias.get(climbUuid) ?? climbUuid) ?? byUuid.get(climbUuid);
-    if (row) byPlanUuid.set(climbUuid, row);
+    if (row) {
+      byPlanUuid.set(climbUuid, row);
+    }
   }
   return byPlanUuid;
 }
@@ -157,7 +161,9 @@ async function fetchConsensusDifficulty(
   climbs: ReadonlyArray<{ boardType: string; climbUuid: string; angle: number }>,
 ): Promise<Map<string, number>> {
   const byKey = new Map<string, number>();
-  if (climbs.length === 0) return byKey;
+  if (climbs.length === 0) {
+    return byKey;
+  }
   const rows = await db
     .select({
       boardType: dbSchema.boardClimbStats.boardType,
@@ -173,7 +179,9 @@ async function fetchConsensusDifficulty(
       ),
     );
   for (const row of rows) {
-    if (row.displayDifficulty == null) continue;
+    if (row.displayDifficulty == null) {
+      continue;
+    }
     byKey.set(`${row.boardType}:${row.climbUuid}:${row.angle}`, Math.round(row.displayDifficulty));
   }
   return byKey;
@@ -187,13 +195,17 @@ function preserveRecordedRoundMetadata(
   recorded: SessionWorkoutPlan | null,
   incoming: SessionWorkoutPlan,
 ): SessionWorkoutPlan {
-  if (!recorded) return incoming;
+  if (!recorded) {
+    return incoming;
+  }
   const previousById = new Map(recorded.stages.map((stage) => [stage.id, stage]));
   const merged = {
     ...incoming,
     stages: incoming.stages.map((stage) => {
       const previous = previousById.get(stage.id);
-      if (previous?.pacing?.advanceOn !== 'round') return stage;
+      if (previous?.pacing?.advanceOn !== 'round') {
+        return stage;
+      }
       const positionsByUuid = new Map(previous.items.map((item) => [item.queueItemUuid, item.position]));
       return {
         ...stage,
@@ -210,7 +222,9 @@ function preserveRecordedRoundMetadata(
   // An incoming new visit still needs its own valid ordinal. Never invent a
   // position from queue order, or accept one colliding with a preserved visit.
   const parsed = parseSessionWorkoutPlan(merged);
-  if (!parsed) throw badInput('Invalid workout');
+  if (!parsed) {
+    throw badInput('Invalid workout');
+  }
   return parsed;
 }
 
@@ -244,9 +258,13 @@ export const sessionWorkoutMutations = {
       throw badInput('Invalid workout revision');
     }
     const plan = parseSessionWorkoutPlan({ version: 1, stages: input.stages });
-    if (!plan) throw badInput('Invalid workout');
+    if (!plan) {
+      throw badInput('Invalid workout');
+    }
     const tickMap = parseSessionWorkoutTickMap(input.ticks);
-    if (!tickMap) throw badInput('Invalid workout tick map');
+    if (!tickMap) {
+      throw badInput('Invalid workout tick map');
+    }
 
     // The primary throughout, so a session or join written a moment ago is seen.
     const [session] = await db
@@ -256,7 +274,9 @@ export const sessionWorkoutMutations = {
       .limit(1);
     // BAD_USER_INPUT rather than NOT_FOUND: the outbox reads it as permanent,
     // so a replay for a deleted session never blocks the writes behind it.
-    if (!session) throw badInput('Session not found');
+    if (!session) {
+      throw badInput('Session not found');
+    }
     if (session.createdByUserId !== userId && !(await isDurableSessionMember(userId, sessionId))) {
       throw new GraphQLError('Not a participant of this session', { extensions: { code: 'FORBIDDEN' } });
     }
@@ -274,7 +294,9 @@ export const sessionWorkoutMutations = {
         })
         .from(dbSchema.sessionWorkouts)
         .where(and(eq(dbSchema.sessionWorkouts.sessionId, sessionId), eq(dbSchema.sessionWorkouts.userId, userId)));
-      if (previous && previous.revision >= revision) return;
+      if (previous && previous.revision >= revision) {
+        return;
+      }
       const previousPlan = parseSessionWorkoutPlan(previous?.plan);
       const mergedPlan = preserveRecordedRoundMetadata(previousPlan, plan);
       // A restored phone initially holds only its own new tick log. Retain
@@ -329,7 +351,9 @@ export const sessionWorkoutMutations = {
       );
       const ownTickMap = planTickMap.filter((entry) => {
         const namedTick = namedTickByUuid.get(entry.tickUuid);
-        if (!namedTick) return keptPendingTickUuids.has(entry.tickUuid);
+        if (!namedTick) {
+          return keptPendingTickUuids.has(entry.tickUuid);
+        }
         return namedTick.userId === userId && namedTick.sessionId === sessionId;
       });
 
@@ -362,9 +386,13 @@ export const sessionWorkoutQueries = {
     { sessionId }: { sessionId: string },
     ctx?: ConnectionContext,
   ): Promise<SessionWorkout[]> => {
-    if (!sessionId || isDailySessionId(sessionId)) return [];
+    if (!sessionId || isDailySessionId(sessionId)) {
+      return [];
+    }
     const viewerUserId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
-    if (!(await canAccessResource('session', sessionId, viewerUserId))) return [];
+    if (!(await canAccessResource('session', sessionId, viewerUserId))) {
+      return [];
+    }
 
     const workoutRows = await db
       .select({
@@ -380,7 +408,9 @@ export const sessionWorkoutQueries = {
       .leftJoin(dbSchema.userProfiles, eq(dbSchema.userProfiles.userId, dbSchema.sessionWorkouts.userId))
       .where(eq(dbSchema.sessionWorkouts.sessionId, sessionId))
       .orderBy(asc(dbSchema.sessionWorkouts.createdAt), asc(dbSchema.sessionWorkouts.userId));
-    if (workoutRows.length === 0) return [];
+    if (workoutRows.length === 0) {
+      return [];
+    }
 
     // The owners' ticks in the session, each with this viewer's verdict on it.
     const ticks = alias(dbSchema.boardseshTicks, 't');
@@ -437,7 +467,9 @@ export const sessionWorkoutQueries = {
     // ticks in it.
     const ownersWithVisibleTick = new Set(tickRows.filter((tick) => tick.visible).map((tick) => tick.userId));
     const workouts = workoutRows.flatMap((row) => {
-      if (!visibleOwners.has(row.userId) || !ownersWithVisibleTick.has(row.userId)) return [];
+      if (!visibleOwners.has(row.userId) || !ownersWithVisibleTick.has(row.userId)) {
+        return [];
+      }
       const plan = parseSessionWorkoutPlan(row.plan);
       const tickMap = parseSessionWorkoutTickMap(row.tickMap);
       if (!plan || !tickMap) {
@@ -446,7 +478,9 @@ export const sessionWorkoutQueries = {
       }
       return [{ row, plan, tickMap }];
     });
-    if (workouts.length === 0) return [];
+    if (workouts.length === 0) {
+      return [];
+    }
 
     const tickByUuid = new Map(tickRows.map((row) => [row.uuid, row]));
     const sessionBoardType = session?.boardType ?? boardTypeFromPath(session?.boardPath ?? null);
@@ -487,11 +521,15 @@ export const sessionWorkoutQueries = {
         derived,
         (climb) => {
           const climbRow = climbByPlanUuid.get(climb.climbUuid);
-          if (climbRow) return climbRow.visible;
+          if (climbRow) {
+            return climbRow.visible;
+          }
           // No climb row: fail closed for everyone but the owner, unless the
           // owner's ticks say it is not a spray climb (an Aurora climb can
           // arrive after its ticks). The ticks' own rule still applies.
-          if (isOwner) return true;
+          if (isOwner) {
+            return true;
+          }
           return (
             climb.tickUuids.length > 0 &&
             climb.tickUuids.every((tickUuid) => tickByUuid.get(tickUuid)?.boardType !== 'spray')
@@ -591,7 +629,9 @@ export const sessionWorkoutQueries = {
       throw badInput(`At most ${MAX_SESSION_WORKOUT_HEADLINE_IDS} sessions per request`);
     }
     const requestedIds = Array.from(new Set(sessionIds.filter((id) => id && !isDailySessionId(id))));
-    if (requestedIds.length === 0) return [];
+    if (requestedIds.length === 0) {
+      return [];
+    }
     const viewerUserId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
 
     // The session access check (`canAccessResource`'s rule) sits in the WHERE.
@@ -613,7 +653,9 @@ export const sessionWorkoutQueries = {
         ),
       )
       .orderBy(asc(dbSchema.sessionWorkouts.createdAt), asc(dbSchema.sessionWorkouts.userId));
-    if (rows.length === 0) return [];
+    if (rows.length === 0) {
+      return [];
+    }
 
     const ticks = alias(dbSchema.boardseshTicks, 't');
     const sessionsWithRows = Array.from(new Set(rows.map((row) => row.sessionId)));
@@ -651,8 +693,12 @@ export const sessionWorkoutQueries = {
     );
 
     const headlines = rows.flatMap((row) => {
-      if (!visibleOwners.get(row.sessionId)?.has(row.userId)) return [];
-      if (!withVisibleTick.has(shownKey(row.sessionId, row.userId))) return [];
+      if (!visibleOwners.get(row.sessionId)?.has(row.userId)) {
+        return [];
+      }
+      if (!withVisibleTick.has(shownKey(row.sessionId, row.userId))) {
+        return [];
+      }
       const plan = parseSessionWorkoutPlan(row.plan);
       if (!plan) {
         logUnreadable(row.sessionId, row.userId);

@@ -94,7 +94,9 @@ describe('ordinary board privacy survives account deletion', () => {
         throw rollback;
       });
     } catch (error) {
-      if (error !== rollback) throw error;
+      if (error !== rollback) {
+        throw error;
+      }
     }
   });
 });

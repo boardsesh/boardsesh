@@ -48,7 +48,9 @@ export function ownerHoldsClaimOrHandoverColumn() {
  */
 export async function gymIdsRunByStaff(gymIds: readonly number[]): Promise<Set<number>> {
   const ids = [...new Set(gymIds)];
-  if (ids.length === 0) return new Set();
+  if (ids.length === 0) {
+    return new Set();
+  }
   const rows = await db
     .select({ id: dbSchema.gyms.id })
     .from(dbSchema.gyms)

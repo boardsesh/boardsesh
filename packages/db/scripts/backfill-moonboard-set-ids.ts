@@ -67,7 +67,9 @@ async function main() {
       );
 
       const uuids = batchRows.map((row) => row.uuid);
-      if (uuids.length === 0) break;
+      if (uuids.length === 0) {
+        break;
+      }
 
       await populateMoonBoardRequiredSetIds(db, uuids);
       processed += uuids.length;
@@ -76,7 +78,9 @@ async function main() {
       const pct = totalEligible > 0 ? ((processed / totalEligible) * 100).toFixed(1) : '100';
       console.info(`  ${processed.toLocaleString()} / ${totalEligible.toLocaleString()} (${pct}%)`);
 
-      if (uuids.length < batchSize) break;
+      if (uuids.length < batchSize) {
+        break;
+      }
     }
 
     // Data-quality report. A real climb should map to at least its base sets;

@@ -38,7 +38,9 @@ export const userDataExportFamily: BackgroundJobFamilyModule<z.infer<typeof payl
   singletonKey: userDataExportSingletonKey,
   async execute(context, request) {
     const startedAtMs = Date.now();
-    if (!isS3Configured('private')) throw new BackgroundJobError('EXPORT_STORAGE_UNAVAILABLE');
+    if (!isS3Configured('private')) {
+      throw new BackgroundJobError('EXPORT_STORAGE_UNAVAILABLE');
+    }
     try {
       await generateUserDataExport(context, request);
     } catch (error) {
@@ -52,12 +54,15 @@ export const userDataExportFamily: BackgroundJobFamilyModule<z.infer<typeof payl
       if (
         (error instanceof GraphQLError && error.extensions.code === 'UNAUTHENTICATED') ||
         (error instanceof Error && error.message === 'EXPORT_USER_MISSING')
-      )
+      ) {
         throw new BackgroundJobError('EXPORT_USER_MISSING', { retryable: false });
-      if (error instanceof Error && error.message === 'EXPORT_ARCHIVE_INVALID')
+      }
+      if (error instanceof Error && error.message === 'EXPORT_ARCHIVE_INVALID') {
         throw new BackgroundJobError('EXPORT_ARCHIVE_INVALID', { retryable: false });
-      if (error instanceof Error && error.message === 'EXPORT_TOO_LARGE')
+      }
+      if (error instanceof Error && error.message === 'EXPORT_TOO_LARGE') {
         throw new BackgroundJobError('EXPORT_TOO_LARGE', { retryable: false });
+      }
       throw error;
     }
   },

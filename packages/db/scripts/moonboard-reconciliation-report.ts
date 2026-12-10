@@ -46,8 +46,9 @@ export function planResidualGroups({ climbs, aliases }: ReconciliationSnapshot) 
       climb.isListed !== true ||
       climb.framesCount !== 1 ||
       !climb.fingerprint
-    )
+    ) {
       continue;
+    }
     const key = catalogFingerprintKey(climb.layoutId, climb.fingerprint);
     const bucket = candidates.get(key) ?? [];
     bucket.push(climb);
@@ -56,7 +57,9 @@ export function planResidualGroups({ climbs, aliases }: ReconciliationSnapshot) 
   const groups = [];
   for (const [key, members] of candidates) {
     const roots = members.filter((climb) => !aliases.has(climb.uuid) || aliases.get(climb.uuid) === climb.uuid);
-    if (roots.length < 2) continue;
+    if (roots.length < 2) {
+      continue;
+    }
     const rootUuids = new Set(roots.map((climb) => climb.uuid));
     const conflicts = members.filter((climb) => {
       const target = aliases.get(climb.uuid);
@@ -67,10 +70,16 @@ export function planResidualGroups({ climbs, aliases }: ReconciliationSnapshot) 
       Math.max(0, ...climb.stats.map((stat) => stat.upstream ?? 0));
     roots.sort((left, right) => {
       const countDifference = upstreamScore(right) - upstreamScore(left);
-      if (countDifference !== 0) return countDifference;
+      if (countDifference !== 0) {
+        return countDifference;
+      }
       if (left.createdAt !== right.createdAt) {
-        if (left.createdAt === null) return 1;
-        if (right.createdAt === null) return -1;
+        if (left.createdAt === null) {
+          return 1;
+        }
+        if (right.createdAt === null) {
+          return -1;
+        }
         return left.createdAt < right.createdAt ? -1 : 1;
       }
       return left.uuid < right.uuid ? -1 : left.uuid === right.uuid ? 0 : 1;
@@ -141,9 +150,13 @@ export function buildReconciliationReport(
   const projectedAliases = new Map(snapshot.aliases);
   const retired = new Set<string>();
   for (const group of groups) {
-    if (!group.eligible) continue;
+    if (!group.eligible) {
+      continue;
+    }
     for (const uuid of group.memberUuids) {
-      if (uuid === group.canonicalUuid) continue;
+      if (uuid === group.canonicalUuid) {
+        continue;
+      }
       projectedAliases.set(uuid, group.canonicalUuid);
       retired.add(uuid);
     }
@@ -160,16 +173,21 @@ export function buildReconciliationReport(
   );
   for (const { layoutId, problem } of ordered) {
     const mapped = catalogProblemToClimbs(problem, layoutId);
-    if (!mapped) continue;
+    if (!mapped) {
+      continue;
+    }
     const angles = ownedClimbAngles(mapped.stats.map((stat) => stat.angle));
     const classify = (matchIndex: typeof index, aliases: ReadonlyMap<string, string>) => {
       const match = resolveCatalogClimbUuid(mapped, matchIndex);
-      if (match.ambiguous) return 'ambiguous' as const;
+      if (match.ambiguous) {
+        return 'ambiguous' as const;
+      }
       if (
         !match.matched &&
         existingClimbUuidsForProblem({ problemId: problem.id, angles, existingClimbUuids: existingUuids }).length
-      )
+      ) {
         return 'drifted' as const;
+      }
       if (
         match.matched &&
         hijackedClimbUuidsForProblem({
@@ -179,14 +197,19 @@ export function buildReconciliationReport(
           existingClimbUuids: existingUuids,
           canonicalByAlias: aliases,
         }).length
-      )
+      ) {
         return 'hijacked' as const;
+      }
       return null;
     };
     const reason = classify(index, snapshot.aliases);
     const projectedReason = classify(projectedIndex, projectedAliases);
-    if (projectedReason) projectedCounts[projectedReason]++;
-    if (!reason) continue;
+    if (projectedReason) {
+      projectedCounts[projectedReason]++;
+    }
+    if (!reason) {
+      continue;
+    }
     counts[reason]++;
     const key = catalogFingerprintKey(layoutId, mapped.holdFingerprint);
     const ownedUuids = existingClimbUuidsForProblem({
