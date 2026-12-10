@@ -147,6 +147,18 @@ export type RegisteredSprayWall = {
    * rather than a guessed one.
    */
   share?: { slug: string; isPublic: boolean; isUnlisted: boolean } | null;
+  /**
+   * Where the wall is, from its `user_boards` row as the server showed it to
+   * this account: its gym (`null` is no gym, or a place its owner hid from this
+   * account) and its owner. A tick reads it to tell a wall at the session's gym
+   * from one in another building (#8510, `resolveTickBoardContext`).
+   *
+   * Optional because only the loader knows it. A draft, a stored offline copy or
+   * a payload whose `board` came back empty does not, which reads as "not
+   * known". The answer belongs to the account it was fetched for, so it goes
+   * when the account changes, like `viewerCanEdit`.
+   */
+  whereabouts?: { gymUuid?: string | null; ownerId?: string | null };
   /** `SprayWallVersion.number`: 1-based and dense per wall. */
   version: number;
   /** Immutable database row id; discarded version numbers may be reused. */
@@ -410,6 +422,8 @@ export function registerSprayWall(
   // a revalidation keeps what the same wall already had, and a wall nobody has
   // answered for yet reads as live with free holds.
   // `background` left out keeps the same wall's previous one, like the look.
+  // `whereabouts` left out keeps the same wall's previous one too: a stored
+  // offline copy or a draft does not know it, and the wall has not moved.
   // `art` left out keeps the previous art only while it is for this exact
   // version; anything else starts on the photo.
   wall: Omit<RegisteredSprayWall, 'layoutId' | 'registeredAtMs' | 'renderSettings' | 'viewerCanEdit' | 'archive'> & {
@@ -440,8 +454,11 @@ export function registerSprayWall(
   // registers and draws. But its `viewerCanEdit` is somebody else's answer, so
   // it is dropped, and the registration is stamped stale so the next ask goes
   // back to the server for this account instead of waiting out the window. Its
-  // archive answer is not carried either, for the same reason.
+  // archive answer and whereabouts are not carried either, for the same reason.
   const fetchedForAnotherViewer = viewerAccess !== undefined && viewerAccess.generation !== viewerGeneration;
+  const whereabouts = fetchedForAnotherViewer
+    ? undefined
+    : (wall.whereabouts ?? (sameWall ? previous?.whereabouts : undefined));
   const previousArchive = previous?.wallUuid === wall.wallUuid ? previous.archive : null;
   const nextArchive =
     (fetchedForAnotherViewer ? undefined : incomingArchive) ?? previousArchive ?? LIVE_SPRAY_WALL_ARCHIVE_STATE;
@@ -450,6 +467,7 @@ export function registerSprayWall(
     ...registration,
     renderSettings,
     background,
+    whereabouts,
     art,
     viewerCanEdit: viewerAccess?.canEdit === true && !fetchedForAnotherViewer,
     archive,
@@ -592,6 +610,16 @@ export function sprayWallUuidFor(boardName: string, layoutId: number): string | 
 }
 
 /**
+ * Where the wall a board config points at is (`RegisteredSprayWall.whereabouts`),
+ * or `undefined` for a catalogue board, a wall not registered yet and a
+ * registration that did not say.
+ */
+export function sprayWallWhereabouts(boardName: string, layoutId: number): RegisteredSprayWall['whereabouts'] {
+  if (boardName !== SPRAY_BOARD_NAME) return undefined;
+  return walls.get(layoutId)?.whereabouts;
+}
+
+/**
  * The archive and hold-lock state of the wall a board config points at, or
  * `null` for every catalogue board and for a wall that is not registered yet.
  *
@@ -715,10 +743,12 @@ export function resetSprayWallViewerAccess({ markStale = true }: { markStale?: b
     // that a request sent now would carry a token (`dropSprayWallViewerAccess`).
     // Who replaced an archived wall is only shown to a viewer who may see the
     // replacement: it goes with the account, and the re-read says it again.
-    // When it was archived is a fact about the wall, and stays.
+    // When it was archived is a fact about the wall, and stays. Its whereabouts
+    // are the account's view of its place, so they go too.
     walls.set(layoutId, {
       ...wall,
       viewerCanEdit: false,
+      whereabouts: undefined,
       archive: wall.archive.replacedByWallUuid == null ? wall.archive : { ...wall.archive, replacedByWallUuid: null },
       registeredAtMs: markStale ? 0 : wall.registeredAtMs,
     });

@@ -225,11 +225,33 @@ or owned configuration. Unknown climbs and mismatches still save, with no physic
 board. Queue items already carry climb identity; they do not need a physical board ID.
 The mobile logging form snapshots its opening context and omits physical-board
 configuration when the active wall cannot display the climb. A spray climb still
-sends its wall's uuid, the capability an unlisted wall's tick check asks for, and a
-tick on a board known to be neither the active board's model nor another wall at its
-gym (`resolveTickBoardContext` in `@boardsesh/play-view`) leaves `sessionId` off, so it
-stays out of that session's summary. Until the gym's roster has loaded, every tick
-keeps the session.
+sends its wall's uuid, the capability an unlisted wall's tick check asks for.
+
+A tick leaves `sessionId` off only when its board is known to be in another building
+(`resolveTickBoardContext` in `@boardsesh/play-view`), so it stays out of that
+session's summary and workout log. A board model is board name + layout. The tick
+keeps the session when its board is the active board's model or a wall the active
+board's gym lists. Otherwise it needs evidence of where its board is, from two
+sources: the spray wall's own record, and the climber's own and followed boards
+(`myBoards`). A record with a gym uuid is at that gym. A record with no gym is at no
+gym only when the climber owns it, because the server hides other people's places.
+A spray layout is one wall, so each of its records places the climb. A Kilter,
+Tension or MoonBoard model is many boards: a record at this gym places one in the
+room, but only the climber's own board somewhere else counts against it. The tick
+leaves the session when the active board's place is known and every record that
+places the model is somewhere else. One record at this gym keeps it, and so do no
+records at all.
+
+The gym's listing is never evidence against a wall. It leaves out unlisted walls,
+which most spray walls are, so a wall missing from it may be in the same room. Two
+boards at no gym may share a garage, so that pair keeps the session too. One case
+is a guess: a catalogue model the climber owns elsewhere is taken to be that board,
+even if this gym has an unlisted one the listing hides. A model the climber has no
+board of, or only follows at another gym, keeps the session.
+
+The form opens with this answer. If the answer is unknown at that moment and the
+evidence arrives while the form is open, it settles once, against the board the
+form opened on. Changing the active board later does not move it.
 
 The logbook editor's Board row offers None and compatible saved/recent boards.
 `tickBoardOptions` is owner-only, filters before pagination, and returns the current

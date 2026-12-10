@@ -507,6 +507,27 @@ describe('loadSprayWall', () => {
     expect(getSprayWall(LAYOUT_ID)?.share).toEqual({ slug: 'brewery-spray', isPublic: false, isUnlisted: true });
   });
 
+  // A tick reads where the wall is to tell a wall at the session's gym from one
+  // in another building (#8510).
+  it.each([
+    {
+      row: 'a board row',
+      board: { angle: 25, gymUuid: null, ownerId: 'owner-1' },
+      whereabouts: { gymUuid: null, ownerId: 'owner-1' },
+    },
+    { row: 'no board row', board: null, whereabouts: undefined },
+  ])('keeps where the wall is as the server showed it, from $row', async ({ board, whereabouts }) => {
+    const payload = renderDataPayload();
+    requestMock.mockResolvedValueOnce({ sprayWallByLayout: { uuid: WALL_UUID } }).mockResolvedValueOnce({
+      sprayWallRenderData: { ...payload.sprayWallRenderData, wall: { ...payload.sprayWallRenderData.wall, board } },
+    });
+
+    await loadSprayWall(fakeQueryClient(), LAYOUT_ID);
+
+    expect(getSprayWall(LAYOUT_ID)).not.toBeNull();
+    expect(getSprayWall(LAYOUT_ID)?.whereabouts).toEqual(whereabouts);
+  });
+
   it('withholds the share fields of a wall an admin hid, as if it were private', async () => {
     const payload = renderDataPayload();
     requestMock.mockResolvedValueOnce({ sprayWallByLayout: { uuid: WALL_UUID } }).mockResolvedValueOnce({

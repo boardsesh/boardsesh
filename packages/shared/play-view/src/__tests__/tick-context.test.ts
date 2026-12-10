@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveTickBoardContext } from '../tick-context';
+import { resolveTickBoardContext, type BoardPlaceRecord } from '../tick-context';
 
 const original = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20' };
 const homewall = { boardType: 'kilter', layoutId: 8, compatibleSizeIds: [17, 25] };
@@ -9,14 +9,14 @@ describe('resolveTickBoardContext', () => {
     expect(resolveTickBoardContext(homewall, original, original, 942)).toEqual({
       boardName: 'kilter',
       layoutId: 8,
-      joinsSession: false,
+      sessionPlace: 'unknown',
     });
   });
   it('does not turn a render fallback into a physical board', () => {
     expect(resolveTickBoardContext(homewall, { ...original, layoutId: 8, sizeId: 17 }, original, 942)).toEqual({
       boardName: 'kilter',
       layoutId: 8,
-      joinsSession: false,
+      sessionPlace: 'unknown',
     });
   });
   it('keeps a compatible wall and rejects same-layout size mismatches', () => {
@@ -24,24 +24,48 @@ describe('resolveTickBoardContext', () => {
     expect(resolveTickBoardContext(climb, original, original, 942)).toEqual({
       ...original,
       boardId: 942,
-      joinsSession: true,
+      sessionPlace: 'here',
     });
     expect(resolveTickBoardContext({ ...climb, compatibleSizeIds: [7] }, original, original, 942)).toEqual({
       boardName: 'kilter',
       layoutId: 1,
-      joinsSession: true,
+      sessionPlace: 'here',
     });
   });
   it('keeps the session when there is no active board to compare with', () => {
-    expect(resolveTickBoardContext(homewall, original, null, null)).toMatchObject({ joinsSession: true });
+    expect(resolveTickBoardContext(homewall, original, null, null)).toMatchObject({ sessionPlace: 'unknown' });
   });
 });
 
-// Where a tick from each kind of board lands (#8510). The climber stands at the
-// gym's Original; the Homewall and one spray wall share the room with it.
+// Where a tick from each kind of board lands (#8510). The climber stands at gym
+// A's Original. A tick leaves the session only when its board is KNOWN to be
+// somewhere else: the gym's listing leaves out its unlisted walls (most spray
+// walls), so a board missing from it may still be in this room.
 describe('resolveTickBoardContext by where the board is', () => {
-  const gymOriginal = { ...original, uuid: 'gym-original' };
-  const reachableConfigKeys = new Set(['kilter:8', 'spray:4400']);
+  const VIEWER = 'climber-1';
+  const gymOriginal = { ...original, uuid: 'gym-original', gymUuid: 'gym-a', ownerId: 'system' };
+  // The Homewall is the one other wall gym A lists to this climber.
+  const reachableConfigKeys = new Set(['kilter:8']);
+  // What the app holds for each board model: spray walls' own records, and the
+  // climber's own and followed boards.
+  const records = new Map<string, BoardPlaceRecord[]>([
+    ['spray:4200', [{ gymUuid: 'gym-b', ownerId: 'gym-b-owner' }]],
+    ['spray:4300', [{ gymUuid: 'gym-b', ownerId: 'gym-b-owner' }]],
+    ['spray:4400', [{ gymUuid: 'gym-a', ownerId: 'gym-a-setter' }]],
+    ['spray:4600', [{ gymUuid: null, ownerId: VIEWER }]],
+    ['spray:4700', [{ gymUuid: null, ownerId: 'friend' }]],
+    ['tension:9', [{ gymUuid: null, ownerId: VIEWER }]],
+    [
+      'tension:10',
+      [
+        { gymUuid: null, ownerId: VIEWER },
+        { gymUuid: 'gym-a', ownerId: 'gym-a-setter' },
+      ],
+    ],
+    ['moonboard:2', [{ gymUuid: undefined, ownerId: VIEWER }]],
+    ['kilter:12', [{ gymUuid: 'gym-b', ownerId: 'gym-b-owner' }]],
+  ]);
+  const boardRecordsFor = (boardName: string, layoutId: number) => records.get(`${boardName}:${layoutId}`) ?? [];
   // The registry knows these walls. The client cannot tell a listed wall from an
   // unlisted one, so it names the wall either way and the server decides
   // whether it needed the capability.
@@ -52,76 +76,127 @@ describe('resolveTickBoardContext by where the board is', () => {
   ]);
   const wallUuidFor = (boardName: string, layoutId: number) =>
     boardName === 'spray' ? wallUuids.get(layoutId) : undefined;
-  const options = { reachableConfigKeys, wallUuidFor };
+  const options = { reachableConfigKeys, boardRecordsFor, viewerUserId: VIEWER, wallUuidFor };
 
   it.each([
     {
       board: 'the active board',
       climb: { boardType: 'kilter', layoutId: 1, compatibleSizeIds: [10] },
-      expected: { ...original, boardUuid: 'gym-original', boardId: 942, joinsSession: true },
+      expected: { ...original, boardUuid: 'gym-original', boardId: 942, sessionPlace: 'here' },
     },
     {
-      board: 'another wall at this gym',
+      board: 'another wall the gym lists',
       climb: homewall,
-      expected: { boardName: 'kilter', layoutId: 8, joinsSession: true },
+      expected: { boardName: 'kilter', layoutId: 8, sessionPlace: 'here' },
     },
     {
-      board: 'a board in another building',
-      climb: { boardType: 'tension', layoutId: 9 },
-      expected: { boardName: 'tension', layoutId: 9, joinsSession: false },
-    },
-    {
-      board: 'a listed spray wall elsewhere',
-      climb: { boardType: 'spray', layoutId: 4200, compatibleSizeIds: [4200] },
-      expected: { boardName: 'spray', layoutId: 4200, boardUuid: 'listed-wall', joinsSession: false },
-    },
-    {
-      board: 'an unlisted spray wall elsewhere',
-      climb: { boardType: 'spray', layoutId: 4300, compatibleSizeIds: [4300] },
-      expected: { boardName: 'spray', layoutId: 4300, boardUuid: 'unlisted-wall', joinsSession: false },
-    },
-    {
-      board: 'a spray wall at this gym',
+      board: 'an unlisted spray wall at this gym, which the listing hides',
       climb: { boardType: 'spray', layoutId: 4400, compatibleSizeIds: [4400] },
-      expected: { boardName: 'spray', layoutId: 4400, boardUuid: 'gym-spray-wall', joinsSession: true },
+      expected: { boardName: 'spray', layoutId: 4400, boardUuid: 'gym-spray-wall', sessionPlace: 'here' },
+    },
+    {
+      board: 'a listed spray wall at another gym',
+      climb: { boardType: 'spray', layoutId: 4200, compatibleSizeIds: [4200] },
+      expected: { boardName: 'spray', layoutId: 4200, boardUuid: 'listed-wall', sessionPlace: 'elsewhere' },
+    },
+    {
+      board: 'an unlisted spray wall at another gym',
+      climb: { boardType: 'spray', layoutId: 4300, compatibleSizeIds: [4300] },
+      expected: { boardName: 'spray', layoutId: 4300, boardUuid: 'unlisted-wall', sessionPlace: 'elsewhere' },
+    },
+    {
+      board: 'the climber’s own spray wall at no gym',
+      climb: { boardType: 'spray', layoutId: 4600, compatibleSizeIds: [4600] },
+      expected: { boardName: 'spray', layoutId: 4600, sessionPlace: 'elsewhere' },
+    },
+    {
+      board: 'the climber’s own home board',
+      climb: { boardType: 'tension', layoutId: 9 },
+      expected: { boardName: 'tension', layoutId: 9, sessionPlace: 'elsewhere' },
+    },
+    // Someone else's wall with no gym shown may be at a private gym whose place
+    // its owner hid, so it proves nothing.
+    {
+      board: 'a friend’s spray wall whose place is hidden',
+      climb: { boardType: 'spray', layoutId: 4700, compatibleSizeIds: [4700] },
+      expected: { boardName: 'spray', layoutId: 4700, sessionPlace: 'unknown' },
+    },
+    {
+      board: 'a model the climber has at home and follows at this gym',
+      climb: { boardType: 'tension', layoutId: 10 },
+      expected: { boardName: 'tension', layoutId: 10, sessionPlace: 'here' },
+    },
+    // An unlisted Kilter, Tension or MoonBoard at this gym looks the same as one
+    // in another building when the climber has no board of that model.
+    // Another gym's board of a model is not the one the climber was on: this
+    // gym may have one the listing hides.
+    {
+      board: 'a model the climber only follows at another gym',
+      climb: { boardType: 'kilter', layoutId: 12 },
+      expected: { boardName: 'kilter', layoutId: 12, sessionPlace: 'unknown' },
+    },
+    {
+      board: 'a model the app has no record of',
+      climb: { boardType: 'tension', layoutId: 11 },
+      expected: { boardName: 'tension', layoutId: 11, sessionPlace: 'unknown' },
+    },
+    {
+      board: 'a board whose stored record predates its gym field',
+      climb: { boardType: 'moonboard', layoutId: 2 },
+      expected: { boardName: 'moonboard', layoutId: 2, sessionPlace: 'unknown' },
     },
   ])('a tick on $board', ({ climb, expected }) => {
     expect(resolveTickBoardContext(climb, original, gymOriginal, 942, options)).toEqual(expected);
+  });
+
+  it('believes "no gym" only on a board it knows is the climber’s own', () => {
+    const ownHomeBoard = { boardType: 'tension', layoutId: 9 };
+
+    expect(
+      resolveTickBoardContext(ownHomeBoard, original, gymOriginal, 942, { ...options, viewerUserId: null }),
+    ).toMatchObject({ sessionPlace: 'unknown' });
+  });
+
+  describe('when the active board is at no gym', () => {
+    const homeKilter = { ...original, uuid: 'home-kilter', gymUuid: null, ownerId: VIEWER };
+
+    it('keeps the session for another board at no gym: the two may share a garage', () => {
+      const ownSprayWall = { boardType: 'spray', layoutId: 4600, compatibleSizeIds: [4600] };
+
+      expect(resolveTickBoardContext(ownSprayWall, original, homeKilter, null, options)).toMatchObject({
+        sessionPlace: 'unknown',
+      });
+    });
+
+    it('drops it for a wall at a gym', () => {
+      const gymBWall = { boardType: 'spray', layoutId: 4300, compatibleSizeIds: [4300] };
+
+      expect(resolveTickBoardContext(gymBWall, original, homeKilter, null, options)).toMatchObject({
+        sessionPlace: 'elsewhere',
+      });
+    });
+
+    it('keeps it when the board it is on is somebody else’s, whose place may be hidden', () => {
+      const friendsKilter = { ...homeKilter, ownerId: 'friend' };
+      const gymBWall = { boardType: 'spray', layoutId: 4300, compatibleSizeIds: [4300] };
+
+      expect(resolveTickBoardContext(gymBWall, original, friendsKilter, null, options)).toMatchObject({
+        sessionPlace: 'unknown',
+      });
+    });
   });
 
   // Known limitation, not a goal: the registry is the only place the client
   // learns a wall's uuid, so a wall it has not loaded yet (offline, or a tick
   // saved before the fetch lands) cannot name itself, and an unlisted wall then
   // refuses the tick. The saver asks for the wall and re-reads it when it lands.
-  it('cannot name a spray wall the app has not loaded yet', () => {
+  it('cannot name or place a spray wall the app has not loaded yet', () => {
     const climb = { boardType: 'spray', layoutId: 4500, compatibleSizeIds: [4500] };
 
-    expect(resolveTickBoardContext(climb, original, gymOriginal, 942, options)).not.toHaveProperty('boardUuid');
-  });
-
-  // The roster is a network answer. Until it is in, a sibling wall cannot be told
-  // from another building, and a session dropped by mistake is gone for good.
-  describe('while the gym roster is not known', () => {
-    const unknownRoster = { reachableConfigKeys: null, wallUuidFor };
-
-    it('keeps the session on a tick from a wall at this gym', () => {
-      expect(resolveTickBoardContext(homewall, original, gymOriginal, 942, unknownRoster)).toMatchObject({
-        joinsSession: true,
-      });
-    });
-
-    it('keeps the session on any board it cannot rule out', () => {
-      const tensionClimb = { boardType: 'tension', layoutId: 9 };
-      expect(resolveTickBoardContext(tensionClimb, original, gymOriginal, 942, unknownRoster)).toMatchObject({
-        joinsSession: true,
-      });
-    });
-
-    it('drops it once the roster is known and the board is in another building', () => {
-      const tensionClimb = { boardType: 'tension', layoutId: 9 };
-      expect(resolveTickBoardContext(tensionClimb, original, gymOriginal, 942, options)).toMatchObject({
-        joinsSession: false,
-      });
+    expect(resolveTickBoardContext(climb, original, gymOriginal, 942, options)).toEqual({
+      boardName: 'spray',
+      layoutId: 4500,
+      sessionPlace: 'unknown',
     });
   });
 
@@ -135,7 +210,7 @@ describe('resolveTickBoardContext by where the board is', () => {
       sizeId: 4200,
       setIds: '1',
       boardUuid: 'active-spray',
-      joinsSession: true,
+      sessionPlace: 'here',
     });
   });
 });

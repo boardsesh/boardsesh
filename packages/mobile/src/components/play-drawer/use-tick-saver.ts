@@ -13,7 +13,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasGraphqlErrorCode } from '@boardsesh/offline-sync/error-classification';
-import { resolveTickBoardContext, clampAttempts, type TickStatus } from '@boardsesh/play-view';
+import { resolveTickBoardContext, clampAttempts, type BoardPlaceRecord, type TickStatus } from '@boardsesh/play-view';
 import {
   useOptionalBoardActions,
   useOptionalBoardLogbook,
@@ -23,10 +23,12 @@ import {
 } from '@boardsesh/board-react';
 import { toBoardName, type TickClimbIdentity } from '@boardsesh/board-config';
 import { SHARED_EVENTS, boardTypeProperty } from '@boardsesh/analytics';
+import type { UserBoard } from '@boardsesh/shared-schema';
 import { usePublicationAudience } from '../privacy/use-publication-audience';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
-import { useGymWallKeys } from '../../providers/queue/use-reachable-board-keys';
-import { sprayWallUuidFor } from '../../lib/spray/spray-wall-registry';
+import { useReachableBoardKeys } from '../../providers/queue/use-reachable-board-keys';
+import { useClimberBoards } from '../../hooks/use-climber-boards';
+import { sprayWallUuidFor, sprayWallWhereabouts } from '../../lib/spray/spray-wall-registry';
 import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
 import { extractGraphqlCode } from '../../lib/graphql/extract-error-message';
 import { QueueActionsContext } from '../../providers/queue/queue-contexts';
@@ -148,38 +150,51 @@ export function useTickSaver({
   // attribute a tick to.
   const getQueueSnapshot = useContext(QueueActionsContext)?.getQueueSnapshot;
 
-  const { data: activeBoard } = useActiveBoard();
-  // The other walls at the active board's gym: a tick on one of them still
-  // belongs to the session, a tick from another building does not. `null` until
-  // the roster is known, so a sibling wall is never mistaken for another building.
-  const gymWalls = useGymWallKeys(activeBoard);
-  const liveContext = resolveTickBoardContext(
-    climb,
-    { boardName, layoutId, sizeId, setIds },
-    activeBoard ? { ...activeBoard, boardName: activeBoard.boardType } : null,
-    boardPresenceEnabled ? boardPresenceBoardId : null,
-    { reachableConfigKeys: gymWalls.rosterKnown ? gymWalls.keys : null, wallUuidFor: sprayWallUuidFor },
-  );
-  // Ask for the climb's spray wall and re-render when it lands: until the
-  // registry holds it, the tick cannot name the wall an unlisted wall needs.
-  useSprayWallToken(liveContext.boardName, liveContext.layoutId);
+  const { data: liveActiveBoard } = useActiveBoard();
   // The selected wall is a snapshot of opening the form, not a live presence
   // binding that can move the ascent to another wall while someone types. With
   // no form (`active` left out) there is nothing to snapshot: each save takes
   // the wall as it is, so a board bound after the row appeared still counts.
-  const contextRef = useRef({ climbUuid, active, context: liveContext });
-  if (active === undefined || contextRef.current.climbUuid !== climbUuid || (active && !contextRef.current.active)) {
-    contextRef.current = { climbUuid, active, context: liveContext };
-  } else if (namesSprayWallItLacked(contextRef.current.context, liveContext)) {
-    // The climb's spray wall landed while the form was open. Its uuid is a fact
-    // about the climb's layout, not a wall the climber moved to, so it joins.
-    contextRef.current.context = { ...contextRef.current.context, boardUuid: liveContext.boardUuid };
-  }
-  contextRef.current.active = active;
-  const tickContext = contextRef.current.context;
-  // A climb from a board in another building was not climbed in this session, so
-  // its tick leaves the session (and the session's workout log) alone.
-  const tickSessionId = tickContext.joinsSession ? sessionId : null;
+  const formRef = useRef<OpenTickForm | null>(null);
+  const openForm = formRef.current;
+  const opensForm =
+    active === undefined || !openForm || openForm.climbUuid !== climbUuid || (active && !openForm.active);
+  const formActiveBoard = openForm && !opensForm ? openForm.activeBoard : (liveActiveBoard ?? null);
+  // What says where the climb's board is, against the board the form opened on:
+  // the walls its gym lists, and the climber's own and followed boards. A tick
+  // leaves the session only when that evidence puts its board in another
+  // building. The listing is never evidence against a wall: an unlisted one at
+  // this gym (most spray walls) is not in it.
+  const listedGymWallKeys = useReachableBoardKeys(formActiveBoard);
+  const { viewerUserId, boards: climberBoards } = useClimberBoards();
+  const liveContext = resolveTickBoardContext(
+    climb,
+    { boardName, layoutId, sizeId, setIds },
+    formActiveBoard ? { ...formActiveBoard, boardName: formActiveBoard.boardType } : null,
+    boardPresenceEnabled ? boardPresenceBoardId : null,
+    {
+      reachableConfigKeys: listedGymWallKeys,
+      boardRecordsFor: (recordBoardName, recordLayoutId) =>
+        boardRecordsOfModel(recordBoardName, recordLayoutId, climberBoards),
+      viewerUserId,
+      wallUuidFor: sprayWallUuidFor,
+    },
+  );
+  // Ask for the climb's spray wall and re-render when it lands: until the
+  // registry holds it, the tick cannot name the wall an unlisted wall needs, nor
+  // say where it is.
+  useSprayWallToken(liveContext.boardName, liveContext.layoutId);
+  formRef.current =
+    openForm && !opensForm
+      ? { ...openForm, active, context: settleOpenFormContext(openForm.context, liveContext) }
+      : { climbUuid, active, activeBoard: formActiveBoard, context: liveContext };
+  const tickContext = formRef.current.context;
+  // A climb from a board known to be in another building was not climbed in this
+  // session, so its tick leaves the session (and the session's workout log)
+  // alone. A board not known to be elsewhere keeps it: a tick saved without the
+  // session never joins it later.
+  const joinsSession = tickContext.sessionPlace !== 'elsewhere';
+  const tickSessionId = joinsSession ? sessionId : null;
   const saveTick = useSaveTick(toBoardName(tickContext.boardName));
 
   // Read through a ref so save's identity doesn't change on every connectivity
@@ -204,7 +219,7 @@ export function useTickSaver({
       // send picked at another angle in the form still saves, but counts for no
       // queue item, so it never moves the wall or lands in the workout's log.
       // A climb from another building is never the climb up on this wall.
-      const queueItemUuid = tickContext.joinsSession
+      const queueItemUuid = joinsSession
         ? attributeTickToQueueItem(
             { climbUuid, angle: fields.angle },
             fields.queueItem ?? getQueueSnapshot?.().currentClimbQueueItem ?? null,
@@ -341,6 +356,7 @@ export function useTickSaver({
       climbUuid,
       boardName,
       layoutId,
+      joinsSession,
       tickSessionId,
       tickContext,
       surface,
@@ -423,6 +439,57 @@ export function isFirstAscentTick(boardName: string | undefined, baseAscensionis
 }
 
 type TickBoardContext = ReturnType<typeof resolveTickBoardContext>;
+
+/** The form as it opened: the climb, the active board then, and the board context resolved against it. */
+type OpenTickForm = {
+  climbUuid: string;
+  active: boolean | undefined;
+  activeBoard: UserBoard | null;
+  context: TickBoardContext;
+};
+
+/**
+ * What an open form takes from a later render. Only facts about the climb's own
+ * board that arrived after it opened, never the active board or presence, which
+ * stay as the form opened: the spray wall's uuid, and where the board is when
+ * the form opened not knowing. `live` is resolved against the board the form
+ * opened on, so the answer is about that board. Once known it stays.
+ */
+function settleOpenFormContext(snapshot: TickBoardContext, live: TickBoardContext): TickBoardContext {
+  let settled = snapshot;
+  if (namesSprayWallItLacked(settled, live)) {
+    // The climb's spray wall landed while the form was open. Its uuid is a fact
+    // about the climb's layout, not a wall the climber moved to, so it joins.
+    settled = { ...settled, boardUuid: live.boardUuid };
+  }
+  if (
+    settled.sessionPlace === 'unknown' &&
+    live.sessionPlace !== 'unknown' &&
+    live.boardName === settled.boardName &&
+    live.layoutId === settled.layoutId
+  ) {
+    settled = { ...settled, sessionPlace: live.sessionPlace };
+  }
+  return settled;
+}
+
+/**
+ * The records the app holds for boards of one model, as evidence of where a
+ * tick's board is: the climber's own and followed boards of that model and, on
+ * a spray layout, the wall's own record from the registry.
+ */
+function boardRecordsOfModel(
+  boardName: string,
+  layoutId: number,
+  climberBoards: readonly UserBoard[],
+): BoardPlaceRecord[] {
+  const records: BoardPlaceRecord[] = climberBoards.filter(
+    (board) => board.boardType === boardName && board.layoutId === layoutId,
+  );
+  const wallWhereabouts = sprayWallWhereabouts(boardName, layoutId);
+  if (wallWhereabouts) records.push(wallWhereabouts);
+  return records;
+}
 
 /**
  * Whether the live context names a spray wall the snapshot lacked: same board

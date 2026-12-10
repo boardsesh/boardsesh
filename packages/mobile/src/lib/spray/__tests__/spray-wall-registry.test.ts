@@ -20,6 +20,7 @@ import {
   sprayWallViewerCanEdit,
   sprayWallUuidFor,
   sprayWallViewerGeneration,
+  sprayWallWhereabouts,
   subscribeToSprayWalls,
   unregisterSprayWall,
 } from '../spray-wall-registry';
@@ -542,5 +543,49 @@ describe('the wall uuid rides every spray write', () => {
     expect(sprayWallUuidFor('spray', LAYOUT_ID)).toBeUndefined();
     registerSprayWall(LAYOUT_ID, wall(1));
     expect(sprayWallUuidFor('kilter', LAYOUT_ID)).toBeUndefined();
+  });
+});
+
+// Where the wall is, for a tick's session check (#8510).
+describe('where the wall is', () => {
+  const AT_GYM_B = { gymUuid: 'gym-b', ownerId: 'gym-b-owner' };
+  const fetchedNow = () => ({ canEdit: false, generation: sprayWallViewerGeneration() });
+
+  it('is what the registration said, and nothing for a catalogue board', () => {
+    registerSprayWall(LAYOUT_ID, { ...wall(1), whereabouts: AT_GYM_B });
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toEqual(AT_GYM_B);
+    expect(sprayWallWhereabouts('kilter', LAYOUT_ID)).toBeUndefined();
+  });
+
+  it('is not known for an unregistered wall or a registration that did not say', () => {
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toBeUndefined();
+    registerSprayWall(LAYOUT_ID, wall(1));
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toBeUndefined();
+  });
+
+  it('survives a re-registration of the same wall that does not say, like a stored offline copy', () => {
+    registerSprayWall(LAYOUT_ID, { ...wall(1), whereabouts: AT_GYM_B });
+    registerSprayWall(LAYOUT_ID, wall(2));
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toEqual(AT_GYM_B);
+
+    registerSprayWall(LAYOUT_ID, { ...wall(2), wallUuid: 'reset-wall' });
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toBeUndefined();
+  });
+
+  // A missing gym reads as "at no gym" for the wall's owner, and that answer was
+  // projected for the account that fetched it.
+  it('goes with the account it was fetched for', () => {
+    registerSprayWall(LAYOUT_ID, { ...wall(1), whereabouts: AT_GYM_B, viewerAccess: fetchedNow() });
+    resetSprayWallViewerAccess();
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toBeUndefined();
+
+    const fetchedUnder = sprayWallViewerGeneration();
+    resetSprayWallViewerAccess();
+    registerSprayWall(LAYOUT_ID, {
+      ...wall(1),
+      whereabouts: AT_GYM_B,
+      viewerAccess: { canEdit: false, generation: fetchedUnder },
+    });
+    expect(sprayWallWhereabouts('spray', LAYOUT_ID)).toBeUndefined();
   });
 });

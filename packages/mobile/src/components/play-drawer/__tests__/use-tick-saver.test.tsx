@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { logbookClimbAngleKey, type LogbookEntry, type SaveTickOptions } from '@boardsesh/board-react';
@@ -48,9 +48,16 @@ const saveMock = vi.hoisted(() => {
 
 const boardState = vi.hoisted(() => ({ current: null as unknown }));
 const presenceState = vi.hoisted(() => ({ enabled: false, boardId: null as number | null }));
-const activeBoardState = vi.hoisted(() => ({
-  current: null as { uuid?: string; boardType: string; layoutId: number; sizeId: number; setIds: string } | null,
-}));
+type TestBoard = {
+  uuid?: string;
+  boardType: string;
+  layoutId: number;
+  sizeId: number;
+  setIds: string;
+  gymUuid?: string | null;
+  ownerId?: string | null;
+};
+const activeBoardState = vi.hoisted(() => ({ current: null as TestBoard | null }));
 const connectivityState = vi.hoisted(() => ({ isOffline: false }));
 const localPendingState = vi.hoisted(() => ({ count: 0, boardNames: [] as string[] }));
 const settingsState = vi.hoisted(() => ({ restTimerMode: 'afterTick' as 'afterTick' | 'onTheMinute' }));
@@ -84,11 +91,20 @@ vi.mock('../../../providers/board-presence-provider', () => ({
 vi.mock('../../../lib/graphql/use-active-board', () => ({
   useActiveBoard: () => ({ data: activeBoardState.current }),
 }));
-// The other walls at the active board's gym, as `configKey`s, and whether that
-// roster has loaded.
-const gymWallsState = vi.hoisted(() => ({ keys: new Set<string>() as ReadonlySet<string>, rosterKnown: true }));
+// The other walls each gym lists, as `configKey`s, by gym uuid: the saver asks
+// for the roster of the board the form opened on.
+const listedWallsState = vi.hoisted(() => ({ byGym: new Map<string, ReadonlySet<string>>() }));
 vi.mock('../../../providers/queue/use-reachable-board-keys', () => ({
-  useGymWallKeys: () => ({ keys: gymWallsState.keys, rosterKnown: gymWallsState.rosterKnown }),
+  useReachableBoardKeys: (board: { gymUuid?: string | null } | null | undefined) =>
+    listedWallsState.byGym.get(board?.gymUuid ?? '') ?? new Set<string>(),
+}));
+// The signed-in climber and their own and followed boards.
+const climberBoardsState = vi.hoisted(() => ({
+  viewerUserId: 'climber-1' as string | null,
+  boards: [] as Array<{ uuid: string; boardType: string; layoutId: number; gymUuid: string | null; ownerId: string }>,
+}));
+vi.mock('../../../hooks/use-climber-boards', () => ({
+  useClimberBoards: () => ({ viewerUserId: climberBoardsState.viewerUserId, boards: climberBoardsState.boards }),
 }));
 vi.mock('../../../lib/session-timer/tick-events', () => ({
   noteSessionTimerTick: vi.fn(() => {
@@ -228,10 +244,11 @@ const SPRAY_SAVER_INPUT: Partial<UseTickSaverInput> = {
   setIds: '1',
 };
 
-/** Registers that spray wall, as its fetch landing would. */
-function registerTestSprayWall() {
+/** Registers that spray wall, as its fetch landing would, saying where it is when given. */
+function registerTestSprayWall(whereabouts?: { gymUuid: string | null; ownerId: string | null }) {
   registerSprayWall(4300, {
     wallUuid: 'unlisted-wall',
+    ...(whereabouts ? { whereabouts } : {}),
     angle: 25,
     version: 1,
     versionId: 1,
@@ -265,8 +282,9 @@ beforeEach(() => {
   presenceState.enabled = false;
   presenceState.boardId = null;
   activeBoardState.current = null;
-  gymWallsState.keys = new Set();
-  gymWallsState.rosterKnown = true;
+  listedWallsState.byGym = new Map();
+  climberBoardsState.viewerUserId = 'climber-1';
+  climberBoardsState.boards = [];
   clearSprayWallRegistry();
   connectivityState.isOffline = false;
   localPendingState.count = 0;
@@ -443,20 +461,69 @@ describe('useTickSaver board', () => {
   });
 });
 
-// #8510: a tick belongs to the session only when it was climbed where the
-// session is held: on the active board, or on another wall at its gym.
+// #8510: a tick leaves the session only when its board is KNOWN to be in another
+// building. The climber stands at gym A's Original, which lists one other wall
+// (the Homewall). Gym A's unlisted walls are missing from that listing, so a
+// board missing from it proves nothing.
 describe('useTickSaver session', () => {
+  const VIEWER = 'climber-1';
+  const GYM_A_ORIGINAL: TestBoard = {
+    uuid: 'wall-1',
+    boardType: 'kilter',
+    layoutId: 1,
+    sizeId: 10,
+    setIds: '1,20',
+    gymUuid: 'gym-a',
+    ownerId: 'system',
+  };
+  const GYM_B_ORIGINAL: TestBoard = { ...GYM_A_ORIGINAL, uuid: 'wall-b', gymUuid: 'gym-b' };
+  const OWN_HOME_TENSION = { uuid: 'home-tension', boardType: 'tension', layoutId: 9, gymUuid: null, ownerId: VIEWER };
+  const HOME_TENSION_CLIMB = { boardType: 'tension', layoutId: 9 };
+
   beforeEach(() => {
-    activeBoardState.current = { uuid: 'wall-1', boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20' };
-    gymWallsState.keys = new Set(['kilter:8']);
+    activeBoardState.current = GYM_A_ORIGINAL;
+    listedWallsState.byGym = new Map([['gym-a', new Set(['kilter:8'])]]);
+    climberBoardsState.boards = [OWN_HOME_TENSION];
   });
 
   it.each([
-    { board: 'the active board', climb: { boardType: 'kilter', layoutId: 1 }, sessionId: 'session-1' },
-    { board: 'another wall at this gym', climb: { boardType: 'kilter', layoutId: 8 }, sessionId: 'session-1' },
-    { board: 'a board in another building', climb: { boardType: 'tension', layoutId: 9 }, sessionId: undefined },
-    { board: 'a spray wall elsewhere', climb: { boardType: 'spray', layoutId: 4300 }, sessionId: undefined },
-  ])('a tick on $board carries session $sessionId', ({ climb, sessionId }) => {
+    { board: 'the active board', climb: { boardType: 'kilter', layoutId: 1 }, wall: null, sessionId: 'session-1' },
+    {
+      board: 'another wall the gym lists',
+      climb: { boardType: 'kilter', layoutId: 8 },
+      wall: null,
+      sessionId: 'session-1',
+    },
+    {
+      board: 'an unlisted spray wall at this gym',
+      climb: SPRAY_SAVER_INPUT.climb,
+      wall: { gymUuid: 'gym-a', ownerId: 'gym-a-setter' },
+      sessionId: 'session-1',
+    },
+    { board: 'the climber’s own home board', climb: HOME_TENSION_CLIMB, wall: null, sessionId: undefined },
+    {
+      board: 'a spray wall at another gym',
+      climb: SPRAY_SAVER_INPUT.climb,
+      wall: { gymUuid: 'gym-b', ownerId: 'gym-b-owner' },
+      sessionId: undefined,
+    },
+    {
+      board: 'the climber’s own spray wall at no gym',
+      climb: SPRAY_SAVER_INPUT.climb,
+      wall: { gymUuid: null, ownerId: VIEWER },
+      sessionId: undefined,
+    },
+    // Not known to be elsewhere: an unlisted Kilter, Tension or MoonBoard at this
+    // gym looks just like one in another building.
+    {
+      board: 'a model the climber has no board of',
+      climb: { boardType: 'moonboard', layoutId: 2 },
+      wall: null,
+      sessionId: 'session-1',
+    },
+    { board: 'a spray wall not loaded yet', climb: SPRAY_SAVER_INPUT.climb, wall: null, sessionId: 'session-1' },
+  ])('a tick on $board carries session $sessionId', ({ climb, wall, sessionId }) => {
+    if (wall) registerTestSprayWall(wall);
     const { result } = renderSaver({ climb });
 
     result.current.save(fields());
@@ -466,7 +533,7 @@ describe('useTickSaver session', () => {
 
   it('hands the rest timer no queue item for a tick from another building', () => {
     queueSnapshot.current = { uuid: 'queue-7', climb: { uuid: CLIMB_UUID, angle: ANGLE } };
-    const { result } = renderSaver({ climb: { boardType: 'tension', layoutId: 9 } }, { withQueue: true });
+    const { result } = renderSaver({ climb: HOME_TENSION_CLIMB }, { withQueue: true });
 
     result.current.save(fields());
 
@@ -479,42 +546,93 @@ describe('useTickSaver session', () => {
     );
   });
 
-  // The roster is a network answer with no offline copy. Until it is in, a
-  // sibling wall cannot be told from another building, and a session dropped by
-  // mistake is gone for good on the server.
-  describe('while the gym roster is loading', () => {
-    beforeEach(() => {
-      gymWallsState.keys = new Set();
-      gymWallsState.rosterKnown = false;
-    });
-
-    it('keeps the session on a tick from a wall at this gym', () => {
-      const { result } = renderSaver({ climb: { boardType: 'kilter', layoutId: 8 } });
-
-      result.current.save(fields());
-
-      expect(sentInput().sessionId).toBe('session-1');
-    });
-
-    it('drops it once the roster is known and the board is in another building', () => {
-      gymWallsState.keys = new Set(['kilter:8']);
-      gymWallsState.rosterKnown = true;
-      const { result } = renderSaver({ climb: { boardType: 'tension', layoutId: 9 } });
-
-      result.current.save(fields());
-
-      expect(sentInput()).not.toHaveProperty('sessionId');
-    });
-  });
-
   it('keeps a tick from another building out of the session’s workout log too', () => {
     queueSnapshot.current = { uuid: 'queue-7', climb: { uuid: CLIMB_UUID, angle: ANGLE } };
-    const { result } = renderSaver({ climb: { boardType: 'tension', layoutId: 9 } }, { withQueue: true });
+    const { result } = renderSaver({ climb: HOME_TENSION_CLIMB }, { withQueue: true });
 
     result.current.save(fields());
 
     expect(sentInput()).not.toHaveProperty('sessionId');
     expect(noteWorkoutRunTick).not.toHaveBeenCalled();
+  });
+
+  // The sheet can open before the roster, the climber's boards or the spray
+  // wall have loaded. It keeps the session until they say where the board is,
+  // then settles once, against the board the sheet opened on.
+  describe('when what places the board lands after the sheet opened', () => {
+    beforeEach(() => {
+      listedWallsState.byGym = new Map();
+      climberBoardsState.boards = [];
+      setSprayWallLoader(vi.fn(async () => {}));
+    });
+    afterEach(() => {
+      setSprayWallLoader(null);
+    });
+
+    function openSheet(overrides: Partial<UseTickSaverInput>) {
+      const input = { ...SAVER_INPUT, ...overrides, active: true };
+      return { input, ...renderSaver(input) };
+    }
+
+    it('drops the session at save once the spray wall lands at another gym', () => {
+      const { result } = openSheet(SPRAY_SAVER_INPUT);
+
+      act(() => registerTestSprayWall({ gymUuid: 'gym-b', ownerId: 'gym-b-owner' }));
+      result.current.save(fields({ angle: 25 }));
+
+      expect(sentInput()).not.toHaveProperty('sessionId');
+      expect(sentInput()).toMatchObject({ boardUuid: 'unlisted-wall' });
+    });
+
+    it('drops it once the climber’s boards land with that model at home', () => {
+      const { input, result, rerender } = openSheet({ climb: HOME_TENSION_CLIMB });
+
+      climberBoardsState.boards = [OWN_HOME_TENSION];
+      rerender(input);
+      result.current.save(fields());
+
+      expect(sentInput()).not.toHaveProperty('sessionId');
+    });
+
+    it('keeps it once the roster lists the board, whatever lands after', () => {
+      const { input, result, rerender } = openSheet({ climb: { boardType: 'kilter', layoutId: 8 } });
+
+      listedWallsState.byGym = new Map([['gym-a', new Set(['kilter:8'])]]);
+      rerender(input);
+      // A later refetch drops the wall from the listing, and the climber's boards
+      // land with a Kilter Homewall at home: the sheet already knows.
+      listedWallsState.byGym = new Map();
+      climberBoardsState.boards = [{ ...OWN_HOME_TENSION, uuid: 'home-homewall', boardType: 'kilter', layoutId: 8 }];
+      rerender(input);
+      result.current.save(fields());
+
+      expect(sentInput().sessionId).toBe('session-1');
+    });
+
+    it('settles against the board the sheet opened on, not one picked while it is open', () => {
+      const { input, result, rerender } = openSheet(SPRAY_SAVER_INPUT);
+
+      activeBoardState.current = GYM_B_ORIGINAL;
+      rerender(input);
+      act(() => registerTestSprayWall({ gymUuid: 'gym-b', ownerId: 'gym-b-owner' }));
+      result.current.save(fields({ angle: 25 }));
+
+      expect(sentInput()).not.toHaveProperty('sessionId');
+    });
+
+    it.each([
+      { verdict: 'another gym', wall: { gymUuid: 'gym-b', ownerId: 'gym-b-owner' }, sessionId: undefined },
+      { verdict: 'this gym', wall: { gymUuid: 'gym-a', ownerId: 'gym-a-setter' }, sessionId: 'session-1' },
+    ])('keeps its verdict ($verdict) when the active board changes after it settled', ({ wall, sessionId }) => {
+      const { input, result, rerender } = openSheet(SPRAY_SAVER_INPUT);
+
+      act(() => registerTestSprayWall(wall));
+      activeBoardState.current = GYM_B_ORIGINAL;
+      rerender(input);
+      result.current.save(fields({ angle: 25 }));
+
+      expect(sentInput().sessionId).toBe(sessionId);
+    });
   });
 });
 

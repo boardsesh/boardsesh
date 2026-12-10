@@ -348,6 +348,11 @@ export function registerRenderData(
             isUnlisted: renderData.wall.board.isUnlisted,
           }
         : null,
+    // Where the wall is, for a tick's session check. Left out with no board row,
+    // which reads as "not known" rather than "at no gym".
+    ...(renderData.wall.board
+      ? { whereabouts: { gymUuid: renderData.wall.board.gymUuid, ownerId: renderData.wall.board.ownerId } }
+      : {}),
     version: renderData.versionNumber,
     versionId,
     photoWidth: dimensions.width,
