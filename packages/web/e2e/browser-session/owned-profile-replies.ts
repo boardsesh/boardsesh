@@ -5,9 +5,11 @@ import type { OwnedProfileStatus } from './owned-profile-holds';
 import { APP_ORIGIN, WS_HOST } from './stack';
 import {
   OWNED_PROFILE_REQUEST_BYTES,
+  isOwnedProfilePurpose,
   profileRequestFingerprint,
   profileRequestSubject,
   type ProfileSubject,
+  type OwnedProfilePurpose,
 } from './owned-profile-identity';
 
 export interface OwnedProfileReplies {
@@ -122,10 +124,14 @@ export async function armOwnedProfileReplies(
   page: Page,
   control: OwnedControllerControl,
   subject: ProfileSubject,
+  purpose: OwnedProfilePurpose,
 ): Promise<OwnedProfileReplies> {
+  if (!isOwnedProfilePurpose(purpose)) {
+    throw new Error('Invalid Owned Profile purpose.');
+  }
   const { id, key } = await control<{ id: string; key: string }>('/owned-profile-holds', {
     method: 'POST',
-    body: JSON.stringify(subject),
+    body: JSON.stringify({ ...subject, purpose }),
   });
   const endpoint = `/owned-profile-holds/${id}`;
   const graphqlUrl = `https://${WS_HOST}/graphql`;
@@ -207,6 +213,8 @@ export async function armOwnedProfileReplies(
       return;
     }
     const admitted = documentOpen && !sealed && request.frame() === page.mainFrame();
+    const permittedControlOutside =
+      purpose === 'no-switch-control' && committed && documentOpen && sealed && request.frame() === page.mainFrame();
     // Own identity and body tracking BEFORE control registration can yield.
     if (admitted) {
       if (originals.has(request) || originals.size >= 64) {
@@ -237,7 +245,7 @@ export async function armOwnedProfileReplies(
           observedSubject?.userId === subject.userId &&
           observedSubject.sessionId === subject.sessionId;
         if (!admitted) {
-          if (selected && !delivered) {
+          if (selected && !delivered && !permittedControlOutside) {
             fail('unowned-selected-browser-request');
           }
           return;

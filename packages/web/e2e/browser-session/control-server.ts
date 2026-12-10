@@ -9,6 +9,7 @@ import { isHarnessRetryKind, recordHarnessRetry } from './harness-retries';
 import type { CapturedMail } from './mail-sink';
 import { OwnedControllerHolds } from './owned-response-holds';
 import { OwnedProfileHolds } from './owned-profile-holds';
+import { isOwnedProfilePurpose } from './owned-profile-identity';
 
 /**
  * How a spec, which runs in a Playwright worker, reaches the things only the
@@ -242,19 +243,20 @@ export async function startControlServer(
       } else if (request.method === 'POST' && url.pathname === '/owned-controller-holds') {
         sendJson(response, 200, ownedControllerHolds.arm());
       } else if (request.method === 'POST' && url.pathname === '/owned-profile-holds') {
-        const { userId, sessionId } = await readProfileControl(request);
+        const { userId, sessionId, purpose } = await readProfileControl(request);
         if (
           typeof userId !== 'string' ||
           !userId ||
           userId.length > 1024 ||
           typeof sessionId !== 'string' ||
           !sessionId ||
-          sessionId.length > 1024
+          sessionId.length > 1024 ||
+          !isOwnedProfilePurpose(purpose)
         ) {
           sendJson(response, 400, { error: 'invalid Profile selector' });
           return;
         }
-        const group = ownedProfileHolds.arm({ userId, sessionId });
+        const group = ownedProfileHolds.arm({ userId, sessionId }, purpose);
         sendJson(response, group ? 200 : 409, group ?? { error: 'overlapping Profile selector' });
       } else if (request.method === 'GET' && /^\/owned-profile-holds\/[^/]+$/.test(url.pathname)) {
         const snapshot = ownedProfileHolds.status(url.pathname.split('/')[2] ?? '');

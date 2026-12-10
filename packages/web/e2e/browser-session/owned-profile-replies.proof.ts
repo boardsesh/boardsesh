@@ -20,6 +20,7 @@ import {
 } from './owned-profile-replies';
 import { withOwnedProfileProofResources } from './owned-profile-proof-resources';
 import { ServerSet } from './servers';
+import { prepareAppPage } from './app-page-preparation';
 import { APP_HOST, APP_ORIGIN, WS_HOST } from './stack';
 
 const QUERY = 'query GetProfile { profile { id email displayName avatarUrl isTester createdAt favoriteCount } }';
@@ -343,7 +344,7 @@ const test = base.extend<{
         earlyOriginal: async (outsideStream = false) => {
           const group = await control<{ id: string; key: string }>('/owned-profile-holds', {
             method: 'POST',
-            body: JSON.stringify(subject),
+            body: JSON.stringify({ ...subject, purpose: 'cross-account-switch' }),
           });
           const body = encodedBody('early');
           const fingerprint = profileRequestFingerprint(
@@ -477,11 +478,190 @@ async function start(page: Page, name: string, kind = 'target', badHeader = fals
 const result = (page: Page, name: string) =>
   page.evaluate((name) => (window as unknown as BrowserProof).ownedResults[name], name);
 
+test('a never-navigated App page owns its first direct Profile document and exact original reply', async ({
+  loopback,
+}, testInfo) => {
+  const page = await loopback.page.context().newPage();
+  let mainNavigations = 0;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      mainNavigations += 1;
+    }
+  });
+  expect(page.url()).toBe('about:blank');
+  await prepareAppPage(page);
+  expect(page.url()).toBe('about:blank');
+  expect(mainNavigations).toBe(0);
+  expect(loopback.evidence.requests).toBe(0);
+  const held = await armOwnedProfileReplies(page, loopback.control, loopback.subject, 'cross-account-switch');
+  const failures: unknown[] = [];
+  try {
+    held.commitReload(await page.goto(`${APP_ORIGIN}/profile`, { waitUntil: 'commit' }));
+    await start(page, 'first');
+    await expect.poll(held.profileReady).toBe(true);
+    expect(held.count()).toBe(1);
+    expect(mainNavigations).toBe(1);
+    await held.release();
+    await held.delivered();
+    expect(await result(page, 'first')).toEqual({ status: 200, body: REPLY });
+    expect(loopback.evidence.requests).toBe(1);
+    await testInfo.attach('first-profile-document', {
+      contentType: 'application/json',
+      body: JSON.stringify({
+        preparedWithoutNavigation: true,
+        mainNavigations,
+        originalCount: held.count(),
+        delivered: true,
+      }),
+    });
+  } catch (failure) {
+    failures.push(failure);
+  } finally {
+    await disposeOwnedProfileReplies([held], failures);
+  }
+});
+
+test('protected arm refuses missing or invalid purpose without allocating a group', async ({ loopback }) => {
+  for (const purpose of [undefined, '', 'control', null]) {
+    await expect(
+      loopback.control('/owned-profile-holds', {
+        method: 'POST',
+        body: JSON.stringify({ ...loopback.subject, purpose }),
+      }),
+    ).rejects.toThrow('status 400');
+    expect(loopback.holds.size).toBe(0);
+  }
+});
+
+for (const purpose of ['no-switch-control', 'cross-account-switch'] as const) {
+  test(`late OTHER cannot replace pending admitted verification: ${purpose}`, async ({ loopback }, testInfo) => {
+    let groupId: string | undefined;
+    let verificationStarted = false;
+    let finishVerification: () => void = () => undefined;
+    const verification = new Promise<void>((resolve) => {
+      finishVerification = resolve;
+    });
+    const control: OwnedControllerControl = async <Result>(path: string, init?: RequestInit) => {
+      if (path.endsWith('/verify')) {
+        verificationStarted = true;
+        await verification;
+      }
+      const response = await loopback.control<Result>(path, init);
+      if (path === '/owned-profile-holds') {
+        groupId = (response as { id: string }).id;
+      }
+      return response;
+    };
+    const held = await armOwnedProfileReplies(loopback.page, control, loopback.subject, purpose);
+    await withOwnedProfileProofResources(async (own) => {
+      own(async () => {
+        finishVerification();
+        if (purpose === 'no-switch-control') {
+          await held.dispose();
+        } else {
+          await expect(held.dispose()).rejects.toThrow();
+        }
+      });
+      held.commitReload(await loopback.page.reload({ waitUntil: 'commit' }));
+      await start(loopback.page, 'target');
+      await expect.poll(held.profileReady).toBe(true);
+      await held.release();
+      expect(await result(loopback.page, 'target')).toEqual({ status: 200, body: REPLY });
+      await expect.poll(() => verificationStarted).toBe(true);
+      let deliverySettled = false;
+      const delivery = held.delivered();
+      void delivery.then(
+        () => {
+          deliverySettled = true;
+        },
+        () => {
+          deliverySettled = true;
+        },
+      );
+      await start(loopback.page, 'late', 'peer-error');
+      expect(await result(loopback.page, 'late')).toEqual({ status: 503, body: REPLY });
+      const pending = groupId ? loopback.holds.status(groupId) : undefined;
+      expect(pending).toMatchObject({ registered: 1, paired: 1, wireFinished: 1, verified: 0, arrivals: 2 });
+      expect(held.count()).toBe(1);
+      if (purpose === 'no-switch-control') {
+        expect(pending?.failure).toBeNull();
+        expect(deliverySettled).toBe(false);
+        finishVerification();
+        await delivery;
+        expect(groupId ? loopback.holds.status(groupId) : undefined).toMatchObject({
+          state: 'delivered',
+          registered: 1,
+          paired: 1,
+          verified: 1,
+          wireFinished: 1,
+        });
+      } else {
+        expect(pending?.failure).toBe('unregistered-late-request');
+        await expect(delivery).rejects.toThrow();
+      }
+      await testInfo.attach('purpose-pending-original-verification', {
+        contentType: 'application/json',
+        body: JSON.stringify({ purpose, pending, originalCount: held.count() }),
+      });
+    });
+  });
+
+  test(`late duplicate remains a failure before original terminal delivery: ${purpose}`, async ({ loopback }) => {
+    let groupId: string | undefined;
+    const control: OwnedControllerControl = async <Result>(path: string, init?: RequestInit) => {
+      const response = await loopback.control<Result>(path, init);
+      if (path === '/owned-profile-holds') {
+        groupId = (response as { id: string }).id;
+      }
+      return response;
+    };
+    const held = await armOwnedProfileReplies(loopback.page, control, loopback.subject, purpose);
+    await withOwnedProfileProofResources(async (own) => {
+      own(async () => {
+        await expect(held.dispose()).rejects.toThrow();
+      });
+      held.commitReload(await loopback.page.reload({ waitUntil: 'commit' }));
+      await start(loopback.page, 'target');
+      await expect.poll(held.profileReady).toBe(true);
+      await held.release();
+      expect(await result(loopback.page, 'target')).toEqual({ status: 200, body: REPLY });
+      await start(loopback.page, 'duplicate');
+      await expect
+        .poll(() => (groupId ? loopback.holds.status(groupId)?.failure : undefined))
+        .toBe('duplicate-fingerprint');
+      await expect(held.delivered()).rejects.toThrow();
+      expect(held.count()).toBe(1);
+    });
+  });
+
+  test(`an admitted canceled peer cannot satisfy terminal delivery: ${purpose}`, async ({ loopback }) => {
+    const held = await armOwnedProfileReplies(loopback.page, loopback.control, loopback.subject, purpose);
+    await withOwnedProfileProofResources(async (own) => {
+      own(async () => {
+        await expect(held.dispose()).rejects.toThrow();
+      });
+      held.commitReload(await loopback.page.reload({ waitUntil: 'commit' }));
+      await start(loopback.page, 'target');
+      await expect.poll(held.profileReady).toBe(true);
+      await start(loopback.page, 'peer', 'stream');
+      await expect.poll(() => loopback.evidence.requests).toBe(2);
+      await held.release();
+      expect(await result(loopback.page, 'target')).toEqual({ status: 200, body: REPLY });
+      await loopback.page.evaluate(() => {
+        (window as unknown as BrowserProof).ownedAborts.peer!.abort();
+      });
+      expect(await result(loopback.page, 'peer')).toEqual({ aborted: true });
+      await expect(held.delivered()).rejects.toThrow();
+      expect(held.count()).toBe(2);
+    });
+  });
+}
+
 test('one original browser Profile keeps encoded bytes, cookies and auth, with complete upstream-END readiness', async ({
   loopback,
 }) => {
   const { page, subject, control } = loopback;
-  const held = await armOwnedProfileReplies(page, control, subject);
+  const held = await armOwnedProfileReplies(page, control, subject, 'cross-account-switch');
   let original: Request | undefined;
   let finished = false;
   page.on('request', (request) => {
@@ -537,7 +717,7 @@ test('registration race is joined, non200 sibling bytes survive, and later docum
     }
     return loopback.control<Result>(path, init);
   };
-  const held = await armOwnedProfileReplies(loopback.page, control, loopback.subject);
+  const held = await armOwnedProfileReplies(loopback.page, control, loopback.subject, 'cross-account-switch');
   const failures: unknown[] = [];
   try {
     held.commitReload(await loopback.page.reload({ waitUntil: 'commit' }));
@@ -574,7 +754,7 @@ test('existing initial Profile supplies the stable selector and history never gr
   await start(loopback.page, 'baseline');
   await result(loopback.page, 'baseline');
   expect(await observed.finish()).toEqual(loopback.subject);
-  const held = await armOwnedProfileReplies(loopback.page, loopback.control, loopback.subject);
+  const held = await armOwnedProfileReplies(loopback.page, loopback.control, loopback.subject, 'cross-account-switch');
   const failures: unknown[] = [];
   try {
     held.commitReload(await loopback.page.goto(`${APP_ORIGIN}/redirect`, { waitUntil: 'commit' }));
@@ -600,7 +780,7 @@ test('fresh-context original browser CORS policies survive accepted, denied-orig
   expect(await result(loopback.page, 'baseline')).toEqual({ status: 200, body: REPLY });
   expect(loopback.evidence.preflights).toBe(1);
   const page = await loopback.openPage();
-  const held = await armOwnedProfileReplies(page, loopback.control, loopback.subject);
+  const held = await armOwnedProfileReplies(page, loopback.control, loopback.subject, 'cross-account-switch');
   const failures: unknown[] = [];
   try {
     held.commitReload(await page.reload({ waitUntil: 'commit' }));
@@ -615,7 +795,7 @@ test('fresh-context original browser CORS policies survive accepted, denied-orig
     await disposeOwnedProfileReplies([held], failures);
   }
   const deniedPage = await loopback.openPage();
-  const denied = await armOwnedProfileReplies(deniedPage, loopback.control, loopback.subject);
+  const denied = await armOwnedProfileReplies(deniedPage, loopback.control, loopback.subject, 'cross-account-switch');
   try {
     denied.commitReload(await deniedPage.reload({ waitUntil: 'commit' }));
     loopback.denyNext();
@@ -631,7 +811,7 @@ test('fresh-context original browser CORS policies survive accepted, denied-orig
   await start(badBaseline, 'bad', 'target', true);
   expect(await result(badBaseline, 'bad')).toEqual({ aborted: true });
   const badPage = await loopback.openPage();
-  const bad = await armOwnedProfileReplies(badPage, loopback.control, loopback.subject);
+  const bad = await armOwnedProfileReplies(badPage, loopback.control, loopback.subject, 'cross-account-switch');
   try {
     bad.commitReload(await badPage.reload({ waitUntil: 'commit' }));
     await start(badPage, 'bad', 'target', true);
@@ -664,7 +844,7 @@ test('fresh-context original browser CORS policies survive accepted, denied-orig
 });
 
 test('forged selector claims cannot replace actual upstream authentication', async ({ loopback }) => {
-  const held = await armOwnedProfileReplies(loopback.page, loopback.control, loopback.subject);
+  const held = await armOwnedProfileReplies(loopback.page, loopback.control, loopback.subject, 'cross-account-switch');
   held.commitReload(await loopback.page.reload({ waitUntil: 'commit' }));
   await loopback.forgeNext(loopback.page);
   await start(loopback.page, 'forged');
@@ -737,7 +917,7 @@ test('early upstream200+END emits no headers until the original upload fingerpri
 });
 
 test('abort/reset cannot become successful original delivery and all owned resources close', async ({ loopback }) => {
-  const held = await armOwnedProfileReplies(loopback.page, loopback.control, loopback.subject);
+  const held = await armOwnedProfileReplies(loopback.page, loopback.control, loopback.subject, 'cross-account-switch');
   held.commitReload(await loopback.page.reload({ waitUntil: 'commit' }));
   await start(loopback.page, 'reset', 'reset');
   await expect
@@ -814,7 +994,7 @@ for (const finalOrigin of ['missing', 'wrong'] as const) {
         return headers;
       };
     });
-    const held = await armOwnedProfileReplies(loopback.page, control, loopback.subject);
+    const held = await armOwnedProfileReplies(loopback.page, control, loopback.subject, 'cross-account-switch');
     await withOwnedProfileProofResources(async (own) => {
       own(async () => {
         await expect(held.dispose()).rejects.toThrow();
@@ -865,7 +1045,7 @@ test('disposal stops a stalled selected outside response and keeps the caller co
     }
   };
   loopback.page.on('response', onResponse);
-  const held = await armOwnedProfileReplies(loopback.page, control, loopback.subject);
+  const held = await armOwnedProfileReplies(loopback.page, control, loopback.subject, 'cross-account-switch');
   await withOwnedProfileProofResources(async (own) => {
     own(async () => {
       loopback.page.off('response', onResponse);
@@ -935,7 +1115,7 @@ test('outside gzip buffered prefix and streamed suffix preserve exact encoded by
     }
   };
   loopback.page.on('response', onResponse);
-  const held = await armOwnedProfileReplies(loopback.page, loopback.control, loopback.subject);
+  const held = await armOwnedProfileReplies(loopback.page, loopback.control, loopback.subject, 'cross-account-switch');
   await withOwnedProfileProofResources(async (own) => {
     own(async () => {
       loopback.page.off('response', onResponse);

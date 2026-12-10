@@ -2,6 +2,10 @@ import { createHmac } from 'node:crypto';
 import { APP_ORIGIN, WS_HOST } from './stack';
 
 export const OWNED_PROFILE_REQUEST_BYTES = 1024 * 1024;
+export type OwnedProfilePurpose = 'no-switch-control' | 'cross-account-switch';
+export function isOwnedProfilePurpose(purpose: unknown): purpose is OwnedProfilePurpose {
+  return purpose === 'no-switch-control' || purpose === 'cross-account-switch';
+}
 export interface ProfileSubject {
   userId: string;
   sessionId: string;
