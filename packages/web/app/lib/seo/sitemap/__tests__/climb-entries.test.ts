@@ -191,7 +191,7 @@ describe('isResolvableGroup', () => {
   });
 
   it('holds runtime-only Quantum climbs out of the legacy www shard', () => {
-    expect(isResolvableGroup({ boardType: 'quantum', layoutId: 9101, sizeId: 9201, setIds: [1] })).toBe(false);
+    expect(isResolvableGroup({ boardType: 'quantum', layoutId: 9101, sizeId: 9201, setIds: [1] })).toBe(true);
   });
 });
 

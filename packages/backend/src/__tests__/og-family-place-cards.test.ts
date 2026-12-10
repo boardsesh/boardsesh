@@ -48,9 +48,15 @@ describe('every board type has a card', () => {
     expect(pickGymBoardConfig(['spray'], [{ boardType: 'spray', angle: 40 }])).toBeNull();
   });
 
-  it('draws no catalogue art before a board has a static renderer', () => {
-    expect(pickGymBoardConfig(['quantum'], [{ boardType: 'quantum', angle: 40 }])).toBeNull();
-    expect(isRenderableConfig({ boardName: 'quantum', layoutId: 9101, sizeId: 9201, setIds: '1' })).toBe(false);
+  it('draws released Quantum art and refuses the unreleased Belay configuration', () => {
+    expect(pickGymBoardConfig(['quantum'], [{ boardType: 'quantum', angle: 40 }])?.config).toEqual({
+      boardName: 'quantum',
+      layoutId: 9101,
+      sizeId: 9201,
+      setIds: '1',
+    });
+    expect(isRenderableConfig({ boardName: 'quantum', layoutId: 9101, sizeId: 9201, setIds: '1' })).toBe(true);
+    expect(isRenderableConfig({ boardName: 'quantum', layoutId: 9105, sizeId: 9205, setIds: '1' })).toBe(false);
   });
 
   it('prefers Kilter over an alphabetically earlier type', () => {

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, not, or } from 'drizzle-orm';
 import {
   STATIC_BOARD_RENDER_NAMES,
   getDefaultRenderBoard,
@@ -11,6 +11,7 @@ import {
 import { toFlatFrames, type BoardName } from '@boardsesh/board-constants';
 import { isValidFramesString, resolveRenderMirrored } from '@boardsesh/board-render';
 import { boardClimbAliases, boardClimbStats, boardClimbs, boardseshTicks, userBoards } from '@boardsesh/db/schema';
+import { unavailableCatalogClimbCondition } from '@boardsesh/db/queries';
 import { db, type Database } from '../../db/client';
 import { fetchOwnerBoards, toTickBoardCandidate } from '../../graphql/resolvers/shared/render-board';
 import {
@@ -37,7 +38,8 @@ import type { PartnerCardText, PartnerClimbArt, PartnerImagePreset, PartnerRende
  * (packages/web/app/lib/data/queries.ts):
  *   - not a draft, including the climber's own;
  *   - not on a spray wall, or any board with no static render;
- *   - still in the catalogue, after `board_climb_aliases` resolves a merge;
+ *   - available under the board's supplier-withdrawal and Quantum model-release
+ *     rules, after `board_climb_aliases` resolves a merge;
  *   - with holds the renderer can read.
  * Unlisted and community-hidden climbs are drawn, as `/api/v1` serves them.
  * Anything else is `not_renderable`.
@@ -143,7 +145,7 @@ async function readClimbs(
   const rows = await executor
     .select(climbRenderColumns)
     .from(boardClimbs)
-    .where(inArray(boardClimbs.uuid, [...new Set(climbUuids)]));
+    .where(and(inArray(boardClimbs.uuid, [...new Set(climbUuids)]), not(unavailableCatalogClimbCondition())));
   return new Map(rows.map((row) => [row.uuid, row]));
 }
 

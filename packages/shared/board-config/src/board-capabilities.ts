@@ -375,8 +375,7 @@ const QUANTUM_CAPABILITIES: BoardCapabilities = {
   isConfigReleased: isReleasedQuantumBoardConfig,
   catalogSource: 'bundled',
   angleOptionsSource: 'catalog',
-  // TODO(#7918): enable once public Quantum climb and collection routes are ready.
-  publicClimbLinks: false,
+  publicClimbLinks: true,
   crowdGrade: true,
   angleBoundClimbs: false,
   climbCreation: true,
@@ -389,7 +388,7 @@ const QUANTUM_CAPABILITIES: BoardCapabilities = {
   // test pins both to QUANTUM_MAX_PLAYERS / QUANTUM_MAX_DIODE_IDS in ble-protocol.
   maxActiveWallClimbs: 4,
   maxLightsPerWallClimb: 92,
-  staticBoardRender: false,
+  staticBoardRender: true,
   withdrawnCatalogClimbs: 'hidden',
 };
 
@@ -431,8 +430,7 @@ export const STATIC_BOARD_RENDER_NAMES = SUPPORTED_BOARDS.filter(supportsStaticB
   ...BoardName[],
 ];
 
-/** Public link support follows the same unknown-board fallback as capabilities.
- * Quantum is temporarily excluded until its public routes ship (#7918). */
+/** Public link support follows the same unknown-board fallback as capabilities. */
 export function supportsPublicClimbLinks(boardName: string | undefined): boolean {
   return getBoardCapabilities(boardName).publicClimbLinks;
 }

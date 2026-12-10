@@ -31,6 +31,7 @@ vi.mock('next/navigation', () => ({
 
 import type { BoardName } from '@/app/lib/types';
 import { AURORA_BOARDS, SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
+import { QUANTUM_MODELS, QUANTUM_RELEASED_MODELS } from '@boardsesh/board-constants/quantum';
 import { getAllLayouts, getSetsForLayoutAndSize, getSizesForLayoutId } from '@boardsesh/board-constants/product-sizes';
 import {
   PERMANENT_SIZE_SLUG_ALIASES,
@@ -553,15 +554,32 @@ describe('Woods board URL segments', () => {
 });
 
 describe('Quantum public route boundary', () => {
-  it('rejects runtime-only Quantum geometry in legacy www routes', async () => {
+  it.each(QUANTUM_RELEASED_MODELS)('resolves released %s geometry without database fallback', async (modelName) => {
+    const model = QUANTUM_MODELS[modelName];
     await expect(
       parseBoardRouteParamsWithSlugs({
         board_name: 'quantum',
-        layout_id: '9101',
-        size_id: '9201',
+        layout_id: String(model.layoutId),
+        size_id: String(model.sizeId),
         set_ids: '1',
         angle: '40',
       }),
-    ).rejects.toThrow(/notFound\(\)/);
+    ).resolves.toMatchObject({
+      board_name: 'quantum',
+      layout_id: model.layoutId,
+      size_id: model.sizeId,
+      set_ids: [1],
+      angle: 40,
+    });
+  });
+
+  it.each([
+    { layout_id: '9105', size_id: '9205', set_ids: '1' },
+    { layout_id: '9101', size_id: '9204', set_ids: '1' },
+    { layout_id: '9101', size_id: '9201', set_ids: '2' },
+  ])('refuses unreleased or mismatched Quantum configuration %j', async (config) => {
+    await expect(parseBoardRouteParamsWithSlugs({ board_name: 'quantum', angle: '40', ...config })).rejects.toThrow(
+      /notFound\(\)/,
+    );
   });
 });

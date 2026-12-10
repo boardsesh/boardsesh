@@ -250,9 +250,19 @@ crop and projected positions. See the [artwork provenance and calibration record
 the common renderer and shader pipeline. The [geometry and atlas record](../rendering/board-art-geometry.md#dark-photographic-art)
 includes the simulator-only validation from [#8272](https://github.com/boardsesh/boardsesh/pull/8272).
 
-Public sharing remains capability-gated until server rendering supports the board.
-[#7918](https://github.com/boardsesh/boardsesh/issues/7918) tracks public climb pages,
-Open Graph images, and links. Issue-linked TODOs mark the temporary guards.
+Published climbs on the four released configurations support ordinary public
+sharing. The canonical climb page server-renders the climb's text and board
+preview, with translated pages, app links and Open Graph images through the
+existing public routes. Static previews use the same pinned placement geometry,
+calibrated projection and Aura silhouettes as mobile. Their canvas stays under
+the server rendering budget, while the original artwork is resampled during
+composition. Web assets preserve the approved mobile artwork bytes and enter
+the existing backend image build and render-version digest.
+
+Belay, mismatched model/size pairs and unknown hold sets are refused. Anonymous
+climb reads exclude drafts and withdrawn supplier routes. Quantum eligibility is
+rechecked on every request, including cached content and alias links, while preserving the existing link-only behavior of published unlisted authored
+climbs. No personal eWalls collections enter the public catalogue.
 
 ## Layer control and presence
 

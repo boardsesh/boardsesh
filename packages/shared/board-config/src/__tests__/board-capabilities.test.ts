@@ -112,7 +112,7 @@ const EXPECTED: Record<string, BoardCapabilities> = {
     isConfigReleased: expect.any(Function),
     catalogSource: 'bundled',
     angleOptionsSource: 'catalog',
-    publicClimbLinks: false,
+    publicClimbLinks: true,
     crowdGrade: true,
     angleBoundClimbs: false,
     climbCreation: true,
@@ -123,7 +123,7 @@ const EXPECTED: Record<string, BoardCapabilities> = {
     benchmarkTerm: 'benchmark',
     maxActiveWallClimbs: 4,
     maxLightsPerWallClimb: 92,
-    staticBoardRender: false,
+    staticBoardRender: true,
     withdrawnCatalogClimbs: 'hidden',
   },
 };
@@ -192,20 +192,20 @@ describe('getBoardCapabilities', () => {
 
   it('derives the static renderer allowlist from the same total table', () => {
     expect(STATIC_BOARD_RENDER_NAMES).toContain('woods');
-    expect(STATIC_BOARD_RENDER_NAMES).not.toContain('quantum');
+    expect(STATIC_BOARD_RENDER_NAMES).toContain('quantum');
     expect(supportsStaticBoardRender('Kilter')).toBe(true);
-    expect(supportsStaticBoardRender('quantum')).toBe(false);
+    expect(supportsStaticBoardRender('quantum')).toBe(true);
     expect(supportsStaticBoardRender('not-a-board')).toBe(false);
   });
 });
 
 describe('public climb links', () => {
   it.each(SUPPORTED_BOARDS)('keeps the public link contract for %s', (boardName) => {
-    expect(supportsPublicClimbLinks(boardName)).toBe(boardName !== 'quantum');
+    expect(supportsPublicClimbLinks(boardName)).toBe(true);
   });
   it('keeps the established unknown-board fallback', () => {
     expect(supportsPublicClimbLinks(undefined)).toBe(true);
-    expect(supportsPublicClimbLinks('QUANTUM')).toBe(false);
+    expect(supportsPublicClimbLinks('QUANTUM')).toBe(true);
   });
 });
 

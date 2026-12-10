@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { getQuantumBundledGeometry } from '@boardsesh/board-constants/quantum';
 import * as schema from '@boardsesh/db/schema';
 import { db, type Database } from '../db/client';
 import {
@@ -17,6 +19,10 @@ const KILTER_FRAMES = 'p1113r15p1131r15p1144r15p1165r15p1178r15p1198r12p1200r12p
 const TENSION_FRAMES = 'p561r6p685r8p699r6p704r5p711r7p712r8p722r6p724r6';
 const MOONBOARD_FRAMES = 'p50r42p82r43p107r43p139r43p159r43p194r44';
 const WOODS_FRAMES = 'p6r3p97r2p336r2p394r2p560r2p616r4p679r4p732r1p844r1';
+const QUANTUM_FRAMES = getQuantumBundledGeometry(9101, 9201)!
+  .placements.slice(0, 3)
+  .map((placement, index) => `p${placement.placementId}r${[12, 13, 14][index]}`)
+  .join('');
 
 let climberId: string;
 let otherClimberId: string;
@@ -80,6 +86,30 @@ function inputsOf(resolution: TickImageResolution | undefined): TickImageInputs 
 async function resolveOne(tickId: string, preset: 'thumbnail' | 'board' | 'card' = 'board') {
   const [resolution] = await resolveTickImages(climberId, [tickId], preset);
   return resolution;
+}
+
+async function insertQuantumClimb(
+  overrides: Partial<
+    Pick<typeof schema.boardClimbs.$inferInsert, 'isListed' | 'isBoardseshAuthored' | 'userId' | 'layoutId'>
+  > = {},
+): Promise<string> {
+  const uuid = randomUUID();
+  await db.insert(schema.boardClimbs).values({
+    uuid,
+    boardType: 'quantum',
+    layoutId: 9101,
+    name: 'Quantum supplier climb',
+    frames: QUANTUM_FRAMES,
+    compatibleSizeIds: [9201],
+    requiredSetIds: [1],
+    isDraft: false,
+    isListed: true,
+    isBoardseshAuthored: false,
+    userId: null,
+    controllerRouteUuid: randomUUID(),
+    ...overrides,
+  });
+  return uuid;
 }
 
 /** A Woods board the climber owns, at the given size (1 is the 8x10, 2 the 12x12). */
@@ -361,6 +391,75 @@ describe('isClimbStillRenderable', () => {
       grade: '6a/V3',
       angle: 40,
     });
+  });
+});
+
+describe('partner image catalogue availability', () => {
+  it.each([false, null])(
+    'withholds a withdrawn Quantum supplier climb with isListed=%s, through aliases too',
+    async (isListed) => {
+      const climbUuid = await insertQuantumClimb();
+      const aliasUuid = randomUUID();
+      await db.insert(schema.boardClimbAliases).values({
+        boardType: 'quantum',
+        aliasUuid,
+        canonicalUuid: climbUuid,
+        source: 'test',
+      });
+      const directTick = await insertTick({ climbUuid, boardType: 'quantum' });
+      const aliasTick = await insertTick({ climbUuid: aliasUuid, boardType: 'quantum' });
+      expect(inputsOf(await resolveOne(directTick)).climbUuid).toBe(climbUuid);
+      expect(inputsOf(await resolveOne(aliasTick)).climbUuid).toBe(climbUuid);
+      expect(await loadRenderableClimb(aliasUuid, { boardType: 'quantum' })).not.toBeNull();
+
+      // Withdraw without redacting the stored holds: eligibility, not missing art,
+      // must prevent both new URLs and existing canonical/alias URLs being served.
+      await db.update(schema.boardClimbs).set({ isListed }).where(eq(schema.boardClimbs.uuid, climbUuid));
+      expect(await resolveTickImages(climberId, [directTick, aliasTick], 'board')).toEqual([
+        { tickId: directTick, unavailable: 'not_renderable' },
+        { tickId: aliasTick, unavailable: 'not_renderable' },
+      ]);
+      for (const uuid of [climbUuid, aliasUuid]) {
+        expect(await loadRenderableClimb(uuid, { boardType: 'quantum' })).toBeNull();
+        expect(await isClimbStillRenderable(uuid)).toBe(false);
+      }
+    },
+  );
+
+  it('refuses an unreleased Quantum model on the live image URL re-check', async () => {
+    const climbUuid = await insertQuantumClimb({ layoutId: 9105 });
+    expect(await loadRenderableClimb(climbUuid, { boardType: 'quantum' })).toBeNull();
+    expect(await isClimbStillRenderable(climbUuid)).toBe(false);
+  });
+
+  it.each([
+    { isBoardseshAuthored: true, userId: null },
+    { isBoardseshAuthored: false, userId: 'owner' },
+  ])('keeps unlisted Quantum authored climbs readable (%j)', async (ownership) => {
+    const climbUuid = await insertQuantumClimb({
+      isListed: false,
+      ...ownership,
+      userId: ownership.userId === null ? null : climberId,
+    });
+    const tick = await insertTick({ climbUuid, boardType: 'quantum' });
+    expect(inputsOf(await resolveOne(tick)).climbUuid).toBe(climbUuid);
+    expect(await loadRenderableClimb(climbUuid, { boardType: 'quantum' })).not.toBeNull();
+  });
+
+  it.each(['kilter', 'moonboard'] as const)('keeps withdrawn %s supplier climbs readable', async (boardType) => {
+    const climbUuid = climbs[boardType];
+    await db
+      .update(schema.boardClimbs)
+      .set({
+        isListed: false,
+        isBoardseshAuthored: false,
+        userId: null,
+        controllerRouteUuid: randomUUID(),
+      })
+      .where(eq(schema.boardClimbs.uuid, climbUuid));
+    const tick = await insertTick({ climbUuid, boardType });
+    expect(inputsOf(await resolveOne(tick)).climbUuid).toBe(climbUuid);
+    expect(await loadRenderableClimb(climbUuid, { boardType })).not.toBeNull();
   });
 });
 

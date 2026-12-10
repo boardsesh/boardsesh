@@ -43,6 +43,9 @@ const EXPECTED_LAYOUTS = [
   { boardName: 'grasshopper', layoutId: 1, sizeId: 4, physicalWidth: 136, physicalHeight: 144 },
   { boardName: 'soill', layoutId: 1, sizeId: 2, physicalWidth: 144, physicalHeight: 160 },
   { boardName: 'woods', layoutId: 1, sizeId: 2, physicalWidth: 33, physicalHeight: 31 },
+  // Quantum extents are fixed source-coordinate units, not measured hardware dimensions.
+  { boardName: 'quantum', layoutId: 9101, sizeId: 9201, physicalWidth: 94544, physicalHeight: 94545 },
+  { boardName: 'quantum', layoutId: 9104, sizeId: 9204, physicalWidth: 94545, physicalHeight: 94545 },
 ] as const satisfies readonly ExpectedLayout[];
 
 const PUBLIC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../public');
@@ -52,13 +55,13 @@ const catalogBoards = SUPPORTED_BOARDS.filter(
 const sha256 = (contents: Buffer): string => createHash('sha256').update(contents).digest('hex');
 
 describe('board gallery catalog', () => {
-  it('covers every real catalog layout exactly once across eight brands', () => {
+  it('covers every real catalog layout exactly once across nine brands', () => {
     const catalogKeys = catalogBoards.flatMap((boardName) =>
       getBoardLayouts(boardName).map((layout) => `${boardName}/${layout.id}`),
     );
     const expectedKeys = EXPECTED_LAYOUTS.map(({ boardName, layoutId }) => `${boardName}/${layoutId}`);
-    expect(catalogBoards).toHaveLength(8);
-    expect(expectedKeys).toHaveLength(17);
+    expect(catalogBoards).toHaveLength(9);
+    expect(expectedKeys).toHaveLength(19);
     expect([...catalogKeys].sort()).toEqual([...expectedKeys].sort());
     expect(new Set(expectedKeys).size).toBe(expectedKeys.length);
   });
@@ -139,10 +142,10 @@ describe('generated native board art', () => {
     }
   });
 
-  it('publishes all 17 unique images in gallery order at the selected physical sizes', () => {
+  it('publishes all 19 unique images in gallery order at the selected physical sizes', () => {
     expect(manifest.renderer).toBe('composeBoardBaseBuffer');
-    expect(manifest.layouts).toHaveLength(17);
-    expect(new Set(manifest.layouts.map((layout) => layout.src)).size).toBe(17);
+    expect(manifest.layouts).toHaveLength(19);
+    expect(new Set(manifest.layouts.map((layout) => layout.src)).size).toBe(19);
     expect(manifest.layouts.map(({ boardName, layoutId, sizeId }) => `${boardName}/${layoutId}:${sizeId}`)).toEqual(
       EXPECTED_LAYOUTS.map(({ boardName, layoutId, sizeId }) => `${boardName}/${layoutId}:${sizeId}`),
     );

@@ -5,6 +5,13 @@ import {
   type QuantumModelName,
 } from '@boardsesh/board-constants/quantum';
 
+/** Released no-information preview, shared by public card and thumbnail callers. */
+export const QUANTUM_DEFAULT_PREVIEW_CONFIG = {
+  layout_id: QUANTUM_MODELS.xl.layoutId,
+  size_id: QUANTUM_MODELS.xl.sizeId,
+  set_ids: [QUANTUM_SET_ID],
+};
+
 /**
  * Fixed placement geometry bundled from the approved, pinned snapshot.
  *

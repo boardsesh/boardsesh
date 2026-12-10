@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { LAYOUTS, getSetsForLayoutAndSize, getSizesForLayoutId } from '@boardsesh/board-constants/catalog-metadata';
 import { supportsStaticBoardRender } from '@boardsesh/board-config';
+import { isBoardConfigReleased } from '@boardsesh/board-config/visibility';
 import { MOONBOARD_LAYOUTS, MOONBOARD_SETS, type MoonBoardLayoutKey } from '@boardsesh/board-config/moonboard-metadata';
 import { WOODS_LAYOUTS, WOODS_SETS, WOODS_SIZES } from '@boardsesh/board-config/woods-metadata';
 import { getBoardImageDetailsForBoard, type BoardImageDetails } from '@/app/lib/board-image-details';
@@ -33,6 +34,7 @@ function everyListableBoard(): BoardImageDetails[] {
     Object.keys(LAYOUTS[boardName] ?? {}).flatMap((layoutKey) =>
       getSizesForLayoutId(boardName, Number(layoutKey))
         .filter((size) => getSetsForLayoutAndSize(boardName, Number(layoutKey), size.id).length > 0)
+        .filter((size) => isBoardConfigReleased(boardName, { layoutId: Number(layoutKey), sizeId: size.id }))
         .map((size) => catalogueBoard(boardName, Number(layoutKey), size.id)),
     ),
   );
@@ -115,8 +117,10 @@ describe('board configuration search name', () => {
     // App-only configurations and runtime spray layouts have no static board lists.
     expect(boards.length).toBeGreaterThan(40);
     expect(new Set(boards.map((board) => board.board_name))).toEqual(
-      new Set(['kilter', 'tension', 'decoy', 'touchstone', 'grasshopper', 'soill', 'moonboard', 'woods']),
+      new Set(['kilter', 'tension', 'decoy', 'touchstone', 'grasshopper', 'soill', 'moonboard', 'woods', 'quantum']),
     );
+    expect(boards.filter((board) => board.board_name === 'quantum')).toHaveLength(4);
+    expect(boards.some((board) => board.board_name === 'quantum' && board.layout_id === 9105)).toBe(false);
     expect(sharedNames).toEqual([]);
   });
 });

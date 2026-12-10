@@ -12,6 +12,7 @@ import {
   WOODS_SETS,
   WOODS_SIZES,
 } from '@boardsesh/board-config';
+import { isBoardConfigReleased } from '@boardsesh/board-config/visibility';
 import { getBackgroundRelPaths } from './background';
 import { getBoardDetailsForBoard } from './board-details';
 import { OG_CARD_BOARD_BOX, OG_CARD_COLUMN_LEFT, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from './headers';
@@ -113,6 +114,7 @@ export function listCatalogueEntries(): CatalogueEntry[] {
         const setIds = getSetsForLayoutAndSize(boardName, layout.id, size.id)
           .map((set) => set.id)
           .sort((left, right) => left - right);
+        if (!isBoardConfigReleased(boardName, { layoutId: layout.id, sizeId: size.id, setIds })) continue;
         entries.push({ boardName, layoutId: layout.id, sizeId: size.id, setIds });
       }
     }

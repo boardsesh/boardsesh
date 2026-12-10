@@ -6,6 +6,12 @@ The owner-approved heading is “Your board, on Boardsesh”, translated in all 
 
 The page keeps server-rendered headings, its descriptive lead, localized crawlable gym and spray-wall links, canonical/social/language metadata, app-store buttons and one global logbook-guide link. Route metadata reuses the existing translated “Supported boards” label, so browser and share titles name Boardsesh once while the visible heading retains the owner-approved wording. Image alternatives pair the compact caption with one brand name. Repeated lighting, controller and import paragraphs are removed. The homepage hero and About page are outside this change. The private board-request form is a separate change (#7909, under #7847).
 
+With the Quantum rollout enabled, two further gallery images show the released Standard
+layout on XL and the separate S Fitness layout. Belay remains unavailable. Their
+480px previews use the same approved source artwork as the public climb renderer;
+the original 17 gallery entries stay unchanged. Quantum's recorded extents are
+fixed source-coordinate units, not measured hardware dimensions or angle limits.
+
 ## Native artwork and physical sizes
 
 The generator calls the existing `composeBoardBaseBuffer` pipeline against the same catalog/background layers used by native board rendering. It adds no climb overlay and creates no synthetic artwork. Woods uses its existing dark artwork; other brands keep their original layers. Each output is a 480px-wide WebP with its complete aspect ratio, displayed with `object-fit: contain` and declared intrinsic dimensions. The spray image is the existing 1752 × 2047 photo.

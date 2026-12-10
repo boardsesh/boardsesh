@@ -411,8 +411,8 @@ describe('useClimbActions gating', () => {
     expect(ids({ climb, boardConfig: woodsBoard, isAuthenticated: false })).not.toContain('openInApp');
   });
 
-  it('hides share when the public view cannot resolve runtime Quantum geometry', () => {
-    expect(ids({ climb, boardConfig: quantumBoard, isAuthenticated: false })).not.toContain('share');
+  it('offers public sharing for released Quantum geometry', () => {
+    expect(ids({ climb, boardConfig: quantumBoard, isAuthenticated: false })).toContain('share');
   });
 
   it('adds owner-only "Edit" only when the climb is editable by the current user', () => {

@@ -2,7 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import React from 'react';
 import { getBoardDiscovery } from '@/app/lib/server-board-discovery';
 import type { Gym } from '@boardsesh/shared-schema';
-import { QUANTUM_MODELS, QUANTUM_RELEASED_MODELS, QUANTUM_SET_ID } from '@boardsesh/board-constants/quantum';
+import {
+  getQuantumBundledGeometry,
+  QUANTUM_MODELS,
+  QUANTUM_RELEASED_MODELS,
+  QUANTUM_SET_ID,
+} from '@boardsesh/board-constants/quantum';
 import { APP_URL } from '@/app/lib/app-origin';
 import GymPopularClimbPreview from '@/app/components/gym-entity/gym-popular-climb-preview';
 
@@ -277,7 +282,7 @@ function quantumBoard(model: keyof typeof QUANTUM_MODELS) {
   };
 }
 
-it.each([false, true])('hands released Quantum boards off to the app when rollout is %s', async (enabled) => {
+it.each([false, true])('shows released Quantum public links only when rollout is %s', async (enabled) => {
   visibility.enabled = enabled;
   const slug = `rollout-${enabled}`;
   const released = QUANTUM_RELEASED_MODELS.map(quantumBoard);
@@ -287,17 +292,17 @@ it.each([false, true])('hands released Quantum boards off to the app when rollou
   const hrefs = linkHrefs(await renderPage(slug));
   const appOrigin = APP_URL.replace(/\/+$/, '');
   for (const board of released) {
-    expect(hrefs.includes(`${appOrigin}/b/${board.slug}`)).toBe(enabled);
-    expect(hrefs.includes(`${appOrigin}/b/${board.slug}/${board.angle}/list`)).toBe(enabled);
-    expect(hrefs).not.toContain(`/b/${board.slug}`);
-    expect(hrefs).not.toContain(`/b/${board.slug}/${board.angle}/list`);
+    expect(hrefs.includes(`${appOrigin}/b/${board.slug}`)).toBe(false);
+    expect(hrefs.includes(`${appOrigin}/b/${board.slug}/${board.angle}/list`)).toBe(false);
+    expect(hrefs.includes(`/b/${board.slug}`)).toBe(enabled);
+    expect(hrefs.includes(`/b/${board.slug}/${board.angle}/list`)).toBe(enabled);
   }
   expect(hrefs.some((href) => /quantum-(belay|mismatched)-wall/.test(href))).toBe(false);
   expect(hrefs).toContain('/b/kilter-wall');
   expect(hrefs).toContain('/b/kilter-wall/40/list');
 });
 
-it('selects a renderable popular climb when an app-only board comes first', async () => {
+it('selects a renderable Quantum popular climb when its board comes first', async () => {
   visibility.enabled = true;
   const slug = 'popular-climb';
   const quantum = quantumBoard('s');
@@ -312,11 +317,44 @@ it('selects a renderable popular climb when an app-only board comes first', asyn
     currentClimb: null,
     popularClimb: { uuid: 'popular', name: 'Local favourite', frames: 'p1r15', angle: 40 },
   };
+  const geometry = getQuantumBundledGeometry(quantum.layoutId, quantum.sizeId);
+  const placement = geometry?.placements[0];
+  if (!placement) throw new Error('Missing released Quantum placement');
   vi.mocked(getBoardDiscovery).mockResolvedValue([
-    { ...quantum, ...discoveryDetails },
+    {
+      ...quantum,
+      ...discoveryDetails,
+      popularClimb: { ...discoveryDetails.popularClimb, frames: `p${placement.placementId}r12` },
+    },
     { ...kilterBoard, ...discoveryDetails },
   ]);
 
+  const previews = allElements(await renderPage(slug)).filter((element) => element.type === GymPopularClimbPreview);
+  expect(previews).toHaveLength(1);
+  expect(previews[0].props).toMatchObject({ board: { uuid: quantum.uuid } });
+});
+
+it.each([
+  { name: 'Belay', board: quantumBoard('belay') },
+  { name: 'mismatched geometry', board: { ...quantumBoard('s'), layoutId: QUANTUM_MODELS.xl.layoutId } },
+])('skips unavailable $name when choosing the popular climb', async ({ board }) => {
+  visibility.enabled = true;
+  const slug = 'unavailable-popular-climb';
+  const venue = gym(slug);
+  respondWith({ gym: venue, boards: [board, kilterBoard] });
+  const discoveryDetails = {
+    gymUuid: venue.uuid,
+    gymName: venue.name,
+    gymSlug: slug,
+    locationName: null,
+    uniqueClimbers: 12,
+    currentClimb: null,
+    popularClimb: { uuid: 'popular', name: 'Local favourite', frames: 'p1r15', angle: 40 },
+  };
+  vi.mocked(getBoardDiscovery).mockResolvedValue([
+    { ...board, ...discoveryDetails },
+    { ...kilterBoard, ...discoveryDetails },
+  ]);
   const previews = allElements(await renderPage(slug)).filter((element) => element.type === GymPopularClimbPreview);
   expect(previews).toHaveLength(1);
   expect(previews[0].props).toMatchObject({ board: { uuid: kilterBoard.uuid } });

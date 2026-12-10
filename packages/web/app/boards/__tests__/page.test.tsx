@@ -8,6 +8,7 @@ import { resolveStaticAssetUrl } from '@/app/lib/static-asset-url';
 import { buildCanonicalClimbListUrl } from '@/app/lib/url-utils';
 import { parseBoardRouteParamsWithSlugs } from '@/app/lib/url-utils.server';
 import manifest from '../board-gallery-manifest.json';
+import { isBoardTypeVisible } from '@boardsesh/board-config/visibility';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/app/lib/db/db', () => ({
@@ -61,6 +62,9 @@ describe('supported boards public entry', () => {
       const document = await renderPage();
       expect(document.querySelector('#quantum h2')?.textContent).toBe('Quantum Board');
       expect(document.querySelector('#quantum a[href="/gyms?boardType=quantum"]')).toBeTruthy();
+      expect(document.querySelectorAll('#quantum img')).toHaveLength(2);
+      expect(document.querySelectorAll('#quantum figcaption a[href$="/list"]')).toHaveLength(2);
+      expect(document.querySelector('#quantum')?.textContent).not.toContain('Belay');
     } finally {
       rollout.enabled = false;
     }
@@ -91,9 +95,12 @@ describe('supported boards public entry', () => {
     ]);
     expect(document.querySelector('#moonboard figcaption a')?.textContent).toBe('Browse Mini 2025 climbs');
     expect(document.querySelector('#spray figcaption a')).toBeNull();
-    expect(document.querySelectorAll('figcaption a[href$="/list"]')).toHaveLength(manifest.layouts.length);
+    const visibleLayouts = manifest.layouts.filter((layout) =>
+      isBoardTypeVisible(layout.boardName, { 'quantum-board': rollout.enabled }),
+    );
+    expect(document.querySelectorAll('figcaption a[href$="/list"]')).toHaveLength(visibleLayouts.length);
 
-    for (const image of manifest.layouts) {
+    for (const image of visibleLayouts) {
       const figure = document.querySelector(`img[src="${resolveStaticAssetUrl(image.src)}"]`)?.closest('figure');
       const href = figure?.querySelector('figcaption a')?.getAttribute('href');
       expect(href, image.layoutName).toBeTruthy();
