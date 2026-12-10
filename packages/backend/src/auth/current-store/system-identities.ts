@@ -103,9 +103,9 @@ export async function ensureReservedSystemIdentity(
   const { id: userId, email, name } = identities[kind];
   const key = normalizeAccountEmail(email);
   const manifest = await lockEnforcedProjection(transaction, authority);
-  // Concurrent callers for this identity, and a registration naming its
-  // address, queue here rather than one of them finding the fixed-owner key
-  // busy: the gate no longer serializes them, and that key is never waited for.
+  // Serialize creation for this identity and registrations naming its address.
+  // The email queue does not guarantee the separate fixed-owner key is free;
+  // a busy key still rejects immediately without waiting or replaying.
   await lockEmailKeyForCreation(transaction, key);
   await lockFixedSystemOwnerTransaction(transaction);
   // The identity's own row first, before its cutoff and reservation: section 4's
