@@ -190,8 +190,16 @@ describe('isResolvableGroup', () => {
     expect(isResolvableGroup({ ...KILTER_GROUP, layoutId: 999_999 })).toBe(false);
   });
 
-  it('holds runtime-only Quantum climbs out of the legacy www shard', () => {
+  it('resolves a released Quantum setup (XL) to a readable URL', () => {
     expect(isResolvableGroup({ boardType: 'quantum', layoutId: 9101, sizeId: 9201, setIds: [1] })).toBe(true);
+  });
+
+  it('drops a Quantum setup the release rule refuses, because its pages 404', () => {
+    // The Belay Board has not shipped: `parseBoardRouteParamsWithSlugs` answers
+    // notFound() for it, so a sitemap URL would submit a 404 to Google.
+    expect(isResolvableGroup({ boardType: 'quantum', layoutId: 9105, sizeId: 9205, setIds: [1] })).toBe(false);
+    // A released size still needs exactly the one Quantum hold set.
+    expect(isResolvableGroup({ boardType: 'quantum', layoutId: 9101, sizeId: 9201, setIds: [1, 2] })).toBe(false);
   });
 });
 

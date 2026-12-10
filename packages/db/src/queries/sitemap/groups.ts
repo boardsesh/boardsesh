@@ -1,4 +1,5 @@
 import { supportsStaticBoardRender, toBoardName } from '@boardsesh/board-config';
+import { isBoardConfigReleased } from '@boardsesh/board-config/visibility';
 import type { PopularBoardConfig } from '@boardsesh/shared-schema';
 import { tryBuildReadableClimbViewPath } from '@boardsesh/play-view/readable-url-utils';
 import { isIndexableClimbConfig } from './indexable-boards';
@@ -146,6 +147,11 @@ const PROBE_UUID = '00000000000000000000000000000000';
  * The probe stays, and it is what still drops Kilter layout 5 ("Kilter Spire"):
  * an orphaned layout with no size associations, so it has no readable URL at any
  * tuple. 69 tier-2 climbs, documented rather than fixed.
+ *
+ * Before the probe, the board's release rule (`isBoardConfigReleased`): the
+ * board page answers notFound() for a setup that has not shipped, so its URLs
+ * would be 404s submitted to Google. Only Quantum has a rule today, which keeps
+ * the Belay Board out; every other board passes it unchanged.
  */
 export function isResolvableGroup(group: ClimbConfigGroup): boolean {
   // Spray never passes the probe and never can: `boardHasDeepConfigRoute` does
@@ -157,13 +163,15 @@ export function isResolvableGroup(group: ClimbConfigGroup): boolean {
 
   const boardName = toBoardName(group.boardType);
   if (!boardName || !supportsStaticBoardRender(boardName)) return false;
+  const { layoutId, sizeId, setIds } = group;
+  if (!isBoardConfigReleased(boardName, { layoutId, sizeId, setIds })) return false;
 
   return (
     tryBuildReadableClimbViewPath({
       boardName: group.boardType,
-      layoutId: group.layoutId,
-      sizeId: group.sizeId,
-      setIds: group.setIds.join(','),
+      layoutId,
+      sizeId,
+      setIds: setIds.join(','),
       angle: 0,
       climbUuid: PROBE_UUID,
       climbName: 'probe',
