@@ -46,6 +46,15 @@ export default function GymFollowButton(props: GymFollowButtonProps) {
   if (Runtime) {
     return <Runtime {...props} initialToggle />;
   }
+  const resolveFollowLabel = () => {
+    if (failed) {
+      return t('actions.retry');
+    }
+    if (props.isFollowedByMe) {
+      return t('follow.following');
+    }
+    return t('follow.follow');
+  };
   return (
     <Button
       variant={props.isFollowedByMe ? 'outlined' : 'contained'}
@@ -53,7 +62,7 @@ export default function GymFollowButton(props: GymFollowButtonProps) {
       onClick={activate}
       sx={{ minWidth: 90, textTransform: 'none' }}
     >
-      {failed ? t('actions.retry') : props.isFollowedByMe ? t('follow.following') : t('follow.follow')}
+      {resolveFollowLabel()}
     </Button>
   );
 }

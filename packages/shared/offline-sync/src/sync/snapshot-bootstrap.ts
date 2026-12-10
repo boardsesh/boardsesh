@@ -1531,22 +1531,32 @@ export async function bootstrapScopeFromSnapshot(params: {
       // the caller dispatches on (SnapshotSchemaStaleError vs SnapshotWipedError
       // vs a counted failure). The `.catch` covers the already-open case.
       try {
-        const stampedWatermarks: Record<SnapshotTableName, SyncCheckpoint> = params.replayFromEpoch
-          ? params.snapshotSupplementViewerId
-            ? {
+        const resolveStampedWatermarks = (
+          verifiedWatermarks: Record<SnapshotTableName, SyncCheckpoint>,
+        ): Record<SnapshotTableName, SyncCheckpoint> => {
+          if (params.replayFromEpoch) {
+            if (params.snapshotSupplementViewerId) {
+              return {
                 board_climbs: snapshotSupplementCheckpoint(
-                  watermarks.board_climbs,
-                  watermarks.board_climbs,
+                  verifiedWatermarks.board_climbs,
+                  verifiedWatermarks.board_climbs,
                   params.snapshotSupplementViewerId,
                 ),
                 board_climb_stats: snapshotSupplementCheckpoint(
-                  watermarks.board_climb_stats,
-                  watermarks.board_climbs,
+                  verifiedWatermarks.board_climb_stats,
+                  verifiedWatermarks.board_climbs,
                   params.snapshotSupplementViewerId,
                 ),
-              }
-            : { board_climbs: EPOCH_WATERMARK, board_climb_stats: EPOCH_WATERMARK }
-          : watermarks;
+              };
+            }
+            return {
+              board_climbs: EPOCH_WATERMARK,
+              board_climb_stats: EPOCH_WATERMARK,
+            };
+          }
+          return verifiedWatermarks;
+        };
+        const stampedWatermarks: Record<SnapshotTableName, SyncCheckpoint> = resolveStampedWatermarks(watermarks);
 
         /** One short exclusive transaction: take the lock, re-check, write, let go. */
         const runExclusive = async (body: () => Promise<void>): Promise<void> => {
@@ -1924,15 +1934,20 @@ export async function bootstrapScopeGradesFromSnapshot(params: {
           if (!watermark) {
             throw new Error('snapshot grades bootstrap: missing watermark');
           }
-          const checkpoint = params.replayFromEpoch
-            ? canSupplement && params.snapshotSupplement
-              ? snapshotSupplementCheckpoint(
-                  watermark,
+          const resolveCheckpoint = (verifiedWatermark: SyncCheckpoint) => {
+            if (params.replayFromEpoch) {
+              if (canSupplement && params.snapshotSupplement) {
+                return snapshotSupplementCheckpoint(
+                  verifiedWatermark,
                   params.snapshotSupplement.climbWatermark,
                   params.snapshotSupplement.viewerUserId,
-                )
-              : EPOCH_WATERMARK
-            : watermark;
+                );
+              }
+              return EPOCH_WATERMARK;
+            }
+            return verifiedWatermark;
+          };
+          const checkpoint = resolveCheckpoint(watermark);
           await setCheckpoint(txn, getCheckpointKey(GRADES_TABLE, scopeKey), checkpoint);
           await markSchemaRefreshComplete(txn, GRADES_TABLE, scopeKey, checkpoint);
         });

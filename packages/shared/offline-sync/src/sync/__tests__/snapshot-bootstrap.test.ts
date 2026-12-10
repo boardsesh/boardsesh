@@ -306,7 +306,15 @@ function compareCursor(a: Cursor, b: Cursor): number {
   }
   const as = BigInt(a.syncSeq);
   const bs = BigInt(b.syncSeq);
-  return as < bs ? -1 : as > bs ? 1 : 0;
+  if (as < bs) {
+    return -1;
+  } else {
+    if (as > bs) {
+      return 1;
+    } else {
+      return 0;
+    }
+  }
 }
 
 /**

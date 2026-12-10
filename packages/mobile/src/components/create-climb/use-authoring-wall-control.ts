@@ -98,17 +98,25 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
     }
   }, [ensureCanSetActive, prepareClimb, commitClimb]);
 
-  const pressAction: PlayDrawerLightbulbPressAction = explicitSlots
-    ? connected
-      ? 'openControls'
-      : 'connect'
-    : bluetooth?.isConnected
-      ? 'disconnect'
-      : board.boardName === 'spray'
-        ? bluetooth?.virtualWallHeld
-          ? 'releaseWall'
-          : 'takeWall'
-        : 'connect';
+  const resolvePressAction = (): PlayDrawerLightbulbPressAction => {
+    if (explicitSlots) {
+      if (connected) {
+        return 'openControls' as const;
+      }
+      return 'connect' as const;
+    }
+    if (bluetooth?.isConnected) {
+      return 'disconnect' as const;
+    }
+    if (board.boardName === 'spray') {
+      if (bluetooth?.virtualWallHeld) {
+        return 'releaseWall' as const;
+      }
+      return 'takeWall' as const;
+    }
+    return 'connect' as const;
+  };
+  const pressAction: PlayDrawerLightbulbPressAction = resolvePressAction();
   const labels = useLightbulbLabels(pressAction);
   const onPress = useCallback(() => {
     if (!available || pending) {

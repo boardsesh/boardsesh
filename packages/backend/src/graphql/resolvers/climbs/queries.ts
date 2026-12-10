@@ -89,7 +89,17 @@ export function holdHeatmapCacheKey(
 ): string {
   const relevant = Object.entries(input)
     .filter(([field, value]) => !HOLD_HEATMAP_IGNORED_FIELDS.has(field) && value !== undefined && value !== null)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+    .sort(([left], [right]) => {
+      if (left < right) {
+        return -1;
+      } else {
+        if (left > right) {
+          return 1;
+        } else {
+          return 0;
+        }
+      }
+    });
   const digest = createHash('sha1')
     .update(JSON.stringify(relevant))
     .update(userId ?? '')

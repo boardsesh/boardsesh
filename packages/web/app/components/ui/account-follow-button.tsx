@@ -94,13 +94,19 @@ export function AccountFollowButton({
   ) {
     return fallback;
   }
-  const label = current?.requestPending
-    ? t('privacy.cancelRequest')
-    : current?.isFollowing
-      ? tCommon('follow.following')
-      : current?.isPrivate
-        ? t('privacy.requestFollow')
-        : tCommon('follow.follow');
+  const resolveLabel = () => {
+    if (current?.requestPending) {
+      return t('privacy.cancelRequest');
+    }
+    if (current?.isFollowing) {
+      return tCommon('follow.following');
+    }
+    if (current?.isPrivate) {
+      return t('privacy.requestFollow');
+    }
+    return tCommon('follow.follow');
+  };
+  const label = resolveLabel();
   return (
     <Stack spacing={1}>
       <MuiButton

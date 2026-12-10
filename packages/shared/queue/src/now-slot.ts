@@ -502,12 +502,16 @@ export function clampNowSlotPayload<TItem extends NowSlotQueueItem>(
   const capped = capHistory(state);
   const firstUpNext = upNextStart(capped.queue, capped.currentClimbQueueItem, capped.historyCount);
   const upNextOverflow = capped.queue.length - firstUpNext - MAX_SYNCED_QUEUE_ITEMS;
-  const queue =
-    capped.trimmedCount === 0 && upNextOverflow <= 0
-      ? (state.queue as TItem[])
-      : upNextOverflow > 0
-        ? capped.queue.slice(0, capped.queue.length - upNextOverflow)
-        : capped.queue;
+  const resolveQueue = () => {
+    if (capped.trimmedCount === 0 && upNextOverflow <= 0) {
+      return state.queue as TItem[];
+    }
+    if (upNextOverflow > 0) {
+      return capped.queue.slice(0, capped.queue.length - upNextOverflow);
+    }
+    return capped.queue;
+  };
+  const queue = resolveQueue();
   return { queue, currentClimbQueueItem: capped.currentClimbQueueItem, historyCount: capped.historyCount };
 }
 

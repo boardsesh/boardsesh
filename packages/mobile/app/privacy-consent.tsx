@@ -37,10 +37,16 @@ function PrivacyConsentScreen() {
     }
     setBusy(true);
     // Choice is synchronous; network synchronization never holds the route open.
-    void decideAnalyticsConsent(
-      analytics,
-      Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web',
-    )
+    const resolveChoose = () => {
+      if (Platform.OS === 'ios') {
+        return 'ios' as const;
+      }
+      if (Platform.OS === 'android') {
+        return 'android' as const;
+      }
+      return 'web' as const;
+    };
+    void decideAnalyticsConsent(analytics, resolveChoose())
       .then(async () => {
         await applyPosthogConsent();
         if (analytics === 'granted') {

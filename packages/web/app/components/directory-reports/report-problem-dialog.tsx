@@ -153,7 +153,16 @@ export default function ReportProblemDialog({
   const [sent, setSent] = useState<SentState | null>(null);
   const [failure, setFailure] = useState<'offline' | 'error' | null>(null);
 
-  const targetKey = target ? (target.kind === 'board' ? `board:${target.board.uuid}` : `gym:${target.gym.uuid}`) : null;
+  const resolveTargetKey = () => {
+    if (target) {
+      if (target.kind === 'board') {
+        return `board:${target.board.uuid}`;
+      }
+      return `gym:${target.gym.uuid}`;
+    }
+    return null;
+  };
+  const targetKey = resolveTargetKey();
   const setupBoard = target ? setupFieldsBoard(target, draft.reason, setupSuggestionsEnabled) : null;
 
   // One dialog serves every row on the gym page: start clean for each target.
@@ -242,13 +251,22 @@ export default function ReportProblemDialog({
     }
   };
 
-  const subtitle = target
-    ? target.kind === 'board'
-      ? target.gym
-        ? t('report.boardAtGym', { board: target.board.name, gym: target.gym.name })
-        : target.board.name
-      : target.gym.name
-    : null;
+  const resolveSubtitle = () => {
+    if (target) {
+      if (target.kind === 'board') {
+        if (target.gym) {
+          return t('report.boardAtGym', {
+            board: target.board.name,
+            gym: target.gym.name,
+          });
+        }
+        return target.board.name;
+      }
+      return target.gym.name;
+    }
+    return null;
+  };
+  const subtitle = resolveSubtitle();
 
   let body: React.ReactNode;
   if (!target) {
@@ -576,6 +594,93 @@ function GymDuplicatePicker({
   // Never offer the gym as its own duplicate.
   const candidates = (data ?? []).filter((candidate) => candidate.uuid !== gym.uuid);
 
+  const renderReportCandidates = () => {
+    if (isFetching && candidates.length === 0) {
+      return (
+        <Box
+          sx={{
+            textAlign: 'center',
+            py: 1,
+          }}
+        >
+          <CircularProgress size={20} aria-label={t('report.loading')} />
+        </Box>
+      );
+    }
+    if (candidates.length === 0) {
+      return (
+        <Typography variant="body2" color="text.secondary">
+          {t('report.noMatches')}
+        </Typography>
+      );
+    }
+    return (
+      <Stack spacing={1}>
+        {candidates.map((candidate) => {
+          const isSelected = selectedUuid === candidate.uuid;
+          return (
+            <Card
+              key={candidate.uuid}
+              variant="outlined"
+              sx={{
+                borderRadius: `${themeTokens.borderRadius.md}px`,
+                borderColor: isSelected ? themeTokens.colors.primary : undefined,
+                borderWidth: isSelected ? 2 : 1,
+              }}
+            >
+              <CardActionArea
+                onClick={() => onSelect(isSelected ? null : candidate.uuid)}
+                aria-pressed={isSelected}
+                sx={{
+                  p: 1.5,
+                  minHeight: 44,
+                }}
+              >
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1,
+                  }}
+                >
+                  <Typography
+                    variant="subtitle2"
+                    sx={{
+                      fontWeight: themeTokens.typography.fontWeight.semibold,
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {candidate.name}
+                  </Typography>
+                  {isSelected && (
+                    <CheckCircleOutlined
+                      color="primary"
+                      sx={{
+                        fontSize: 20,
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
+                </Box>
+                {candidate.address && (
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {candidate.address}
+                  </Typography>
+                )}
+              </CardActionArea>
+            </Card>
+          );
+        })}
+      </Stack>
+    );
+  };
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <TextField
@@ -589,53 +694,7 @@ function GymDuplicatePicker({
         size="small"
         placeholder={t('report.gymSearchPlaceholder')}
       />
-      {isFetching && candidates.length === 0 ? (
-        <Box sx={{ textAlign: 'center', py: 1 }}>
-          <CircularProgress size={20} aria-label={t('report.loading')} />
-        </Box>
-      ) : candidates.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
-          {t('report.noMatches')}
-        </Typography>
-      ) : (
-        <Stack spacing={1}>
-          {candidates.map((candidate) => {
-            const isSelected = selectedUuid === candidate.uuid;
-            return (
-              <Card
-                key={candidate.uuid}
-                variant="outlined"
-                sx={{
-                  borderRadius: `${themeTokens.borderRadius.md}px`,
-                  borderColor: isSelected ? themeTokens.colors.primary : undefined,
-                  borderWidth: isSelected ? 2 : 1,
-                }}
-              >
-                <CardActionArea
-                  onClick={() => onSelect(isSelected ? null : candidate.uuid)}
-                  aria-pressed={isSelected}
-                  sx={{ p: 1.5, minHeight: 44 }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-                    <Typography
-                      variant="subtitle2"
-                      sx={{ fontWeight: themeTokens.typography.fontWeight.semibold, overflowWrap: 'anywhere' }}
-                    >
-                      {candidate.name}
-                    </Typography>
-                    {isSelected && <CheckCircleOutlined color="primary" sx={{ fontSize: 20, flexShrink: 0 }} />}
-                  </Box>
-                  {candidate.address && (
-                    <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-                      {candidate.address}
-                    </Typography>
-                  )}
-                </CardActionArea>
-              </Card>
-            );
-          })}
-        </Stack>
-      )}
+      {renderReportCandidates()}
     </Box>
   );
 }

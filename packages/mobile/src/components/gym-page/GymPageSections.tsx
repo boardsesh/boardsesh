@@ -98,13 +98,10 @@ export const GymPageTopBlock = memo(function GymPageTopBlock({
   const pillLabel = usePillLabel(model.pill);
   const line = useRunByLine(model.runByLine, gym.name);
   const address = gym.address?.trim() || null;
-  return (
-    <View style={styles.top}>
-      <Text variant="title1" emphasized accessibilityRole="header">
-        {gym.name}
-      </Text>
-      {address ? (
-        canOpenAddress ? (
+  const resolveGymPageTopBlock = () => {
+    if (address) {
+      if (canOpenAddress) {
+        return (
           <PressableSurface
             onPress={actions.onOpenAddress}
             feedback="opacity"
@@ -117,12 +114,22 @@ export const GymPageTopBlock = memo(function GymPageTopBlock({
               {address}
             </Text>
           </PressableSurface>
-        ) : (
-          <Text variant="subheadline" tone="secondary" style={styles.addressPlain}>
-            {address}
-          </Text>
-        )
-      ) : null}
+        );
+      }
+      return (
+        <Text variant="subheadline" tone="secondary" style={styles.addressPlain}>
+          {address}
+        </Text>
+      );
+    }
+    return null;
+  };
+  return (
+    <View style={styles.top}>
+      <Text variant="title1" emphasized accessibilityRole="header">
+        {gym.name}
+      </Text>
+      {resolveGymPageTopBlock()}
       <View style={styles.runBy}>
         <StatusPill label={pillLabel} tone={model.pillTone} testID="gym-page-run-by-pill" />
         {line ? (
@@ -498,54 +505,65 @@ export const GymClaimCardBlock = memo(function GymClaimCardBlock({
 }) {
   const { t } = useTranslation('boards');
   const { systemColors } = useTheme();
-  return (
-    <View style={[styles.gutter, styles.sectionEnd]} testID="gym-page-claim-card">
-      <Card>
-        {card === 'denied' || card === 'deniedClosed' ? (
-          <View style={styles.claim} testID="gym-page-claim-denied">
-            <View style={styles.pending}>
-              <Icon name="info" size={20} color={systemColors.secondaryLabel} />
-              <Text variant="subheadline" tone="secondary" style={styles.pendingText}>
-                {/* One card for a denial, an expiry and a revert. Without Try again
-                    (the gym can't be claimed now), the copy doesn't offer it either. */}
-                {card === 'denied'
-                  ? t('mobile.gymPage.claimDenied', { gym: gymName })
-                  : t('mobile.gymPage.claimDeniedClosed', { gym: gymName })}
-              </Text>
-            </View>
-            {card === 'denied' ? (
-              <Button
-                title={t('mobile.gymPage.claimRetry')}
-                variant="tonal"
-                onPress={actions.onClaim}
-                style={styles.claimButton}
-              />
-            ) : null}
-          </View>
-        ) : card === 'pending' ? (
+  const resolveGymClaimCardBlock = () => {
+    if (card === 'denied' || card === 'deniedClosed') {
+      return (
+        <View style={styles.claim} testID="gym-page-claim-denied">
           <View style={styles.pending}>
-            <Icon name="clock" size={20} color={systemColors.secondaryLabel} />
+            <Icon name="info" size={20} color={systemColors.secondaryLabel} />
             <Text variant="subheadline" tone="secondary" style={styles.pendingText}>
-              {t('mobile.gymPage.claimPending')}
+              {/* One card for a denial, an expiry and a revert. Without Try again
+                    (the gym can't be claimed now), the copy doesn't offer it either. */}
+              {card === 'denied'
+                ? t('mobile.gymPage.claimDenied', {
+                    gym: gymName,
+                  })
+                : t('mobile.gymPage.claimDeniedClosed', {
+                    gym: gymName,
+                  })}
             </Text>
           </View>
-        ) : (
-          <View style={styles.claim}>
-            <Text variant="headline" accessibilityRole="header">
-              {t('mobile.gymPage.claimTitle')}
-            </Text>
-            <Text variant="subheadline" tone="secondary">
-              {t('mobile.gymPage.claimBody')}
-            </Text>
+          {card === 'denied' ? (
             <Button
-              title={card === 'signIn' ? t('mobile.gymPage.claimCtaSignedOut') : t('mobile.gymPage.claimCta')}
+              title={t('mobile.gymPage.claimRetry')}
               variant="tonal"
-              onPress={card === 'signIn' ? actions.onSignIn : actions.onClaim}
+              onPress={actions.onClaim}
               style={styles.claimButton}
             />
-          </View>
-        )}
-      </Card>
+          ) : null}
+        </View>
+      );
+    }
+    if (card === 'pending') {
+      return (
+        <View style={styles.pending}>
+          <Icon name="clock" size={20} color={systemColors.secondaryLabel} />
+          <Text variant="subheadline" tone="secondary" style={styles.pendingText}>
+            {t('mobile.gymPage.claimPending')}
+          </Text>
+        </View>
+      );
+    }
+    return (
+      <View style={styles.claim}>
+        <Text variant="headline" accessibilityRole="header">
+          {t('mobile.gymPage.claimTitle')}
+        </Text>
+        <Text variant="subheadline" tone="secondary">
+          {t('mobile.gymPage.claimBody')}
+        </Text>
+        <Button
+          title={card === 'signIn' ? t('mobile.gymPage.claimCtaSignedOut') : t('mobile.gymPage.claimCta')}
+          variant="tonal"
+          onPress={card === 'signIn' ? actions.onSignIn : actions.onClaim}
+          style={styles.claimButton}
+        />
+      </View>
+    );
+  };
+  return (
+    <View style={[styles.gutter, styles.sectionEnd]} testID="gym-page-claim-card">
+      <Card>{resolveGymClaimCardBlock()}</Card>
     </View>
   );
 });

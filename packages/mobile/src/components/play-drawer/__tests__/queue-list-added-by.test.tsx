@@ -171,16 +171,20 @@ vi.mock('../../../providers/party-profile-provider', async () => {
   return {
     usePartyProfile: () => {
       const snapshot = React.useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
+      const resolveAuthenticatedUserId = () => {
+        if (snapshot.authenticatedUserId === undefined) {
+          if (snapshot.profile) {
+            return 'account-me' as const;
+          }
+          return null;
+        }
+        return snapshot.authenticatedUserId;
+      };
       return {
         profile: snapshot.profile,
         isLoading: snapshot.isLoading ?? false,
         isAuthenticated: snapshot.isAuthenticated ?? !!snapshot.profile,
-        authenticatedUserId:
-          snapshot.authenticatedUserId === undefined
-            ? snapshot.profile
-              ? 'account-me'
-              : null
-            : snapshot.authenticatedUserId,
+        authenticatedUserId: resolveAuthenticatedUserId(),
       };
     },
   };

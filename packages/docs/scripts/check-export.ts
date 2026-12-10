@@ -30,13 +30,17 @@ for (const icon of manifest.icons) {
 async function htmlFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   const nested = await Promise.all(
-    entries.map(async (entry) =>
-      entry.isDirectory() && entry.name !== '_next'
-        ? htmlFiles(join(directory, entry.name))
-        : entry.isFile() && entry.name.endsWith('.html')
-          ? [join(directory, entry.name)]
-          : [],
-    ),
+    entries.map(async (entry) => {
+      if (entry.isDirectory() && entry.name !== '_next') {
+        return htmlFiles(join(directory, entry.name));
+      } else {
+        if (entry.isFile() && entry.name.endsWith('.html')) {
+          return [join(directory, entry.name)];
+        } else {
+          return [];
+        }
+      }
+    }),
   );
   return nested.flat();
 }
@@ -112,7 +116,19 @@ try {
     assert.ok(compressed <= 384 * 1024, `${lang} search index is ${compressed} gzip bytes, over 384 KiB`);
     assert.ok(searchSizes[lang] <= 2 * 1024 * 1024, `${lang} search index exceeds 2 MiB uncompressed`);
     globalThis.fetch = async () => new Response(searchIndex, { headers: { 'Content-Type': 'application/json' } });
-    const query = lang === 'zh-CN' ? '帮助' : lang === 'de' ? 'Driving' : lang === 'en' ? 'driving' : 'Boardsesh';
+    const resolveQuery = () => {
+      if (lang === 'zh-CN') {
+        return '帮助' as const;
+      }
+      if (lang === 'de') {
+        return 'Driving' as const;
+      }
+      if (lang === 'en') {
+        return 'driving' as const;
+      }
+      return 'Boardsesh' as const;
+    };
+    const query = resolveQuery();
     const results = await staticClient({ from: `${DOCS_ORIGIN}/api/search/${lang}`, locale: lang }).search(query);
     assert.ok(
       results.some((result) => result.url.startsWith(`/${lang}`)),

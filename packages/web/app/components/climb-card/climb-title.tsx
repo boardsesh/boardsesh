@@ -314,14 +314,23 @@ const ClimbTitle: React.FC<ClimbTitleProps> = React.memo(
     }
     const largeGradeElement = displayDifficulty && largeGradeContent;
 
-    const setterText = climb.is_draft
-      ? t('card.title.draftBy', { setter: climb.setter_username })
-      : climb.ascensionist_count
-        ? t('card.title.setByWithSends', {
-            setter: climb.setter_username,
-            sends: formatSends(climb.ascensionist_count, t),
-          })
-        : t('card.title.setBy', { setter: climb.setter_username });
+    const resolveSetterText = () => {
+      if (climb.is_draft) {
+        return t('card.title.draftBy', {
+          setter: climb.setter_username,
+        });
+      }
+      if (climb.ascensionist_count) {
+        return t('card.title.setByWithSends', {
+          setter: climb.setter_username,
+          sends: formatSends(climb.ascensionist_count, t),
+        });
+      }
+      return t('card.title.setBy', {
+        setter: climb.setter_username,
+      });
+    };
+    const setterText = resolveSetterText();
 
     const setterElement = showSetterInfo && climb.setter_username && (
       <Typography variant="body2" component="span" color="text.secondary" sx={setterSx}>

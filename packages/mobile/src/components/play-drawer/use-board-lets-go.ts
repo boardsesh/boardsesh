@@ -133,21 +133,26 @@ export function useBoardLetsGo({
       linkStartRef.current = { ...previous, linked: false };
       return;
     }
-    linkStartRef.current = {
-      linked,
-      boardId,
-      sessionId,
-      viewerUserId,
-      signedIn,
-      seq:
+    const resolveSeq = () => {
+      if (
         linked &&
         (!previous.linked ||
           previous.boardId !== boardId ||
           previous.sessionId !== sessionId ||
           previous.viewerUserId !== viewerUserId ||
           previous.signedIn !== signedIn)
-          ? connectionProgressSeq
-          : previous.seq,
+      ) {
+        return connectionProgressSeq;
+      }
+      return previous.seq;
+    };
+    linkStartRef.current = {
+      linked,
+      boardId,
+      sessionId,
+      viewerUserId,
+      signedIn,
+      seq: resolveSeq(),
     };
   }, [linked, boardId, sessionId, viewerUserId, signedIn, connectionProgressSeq]);
   const driveStartedAt = drive?.startedAt ?? null;
@@ -244,6 +249,15 @@ export function useBoardLetsGo({
     const ended = exitDriveMode('link_dropped', { holdReport: true });
     const { connectionProgressSeq: dropSeq, boardId: droppedOn } = latestRef.current;
     const start = startSeqRef.current;
+    const resolveDriveStartSeq = () => {
+      if (ended) {
+        if (start?.startedAt === ended.startedAt) {
+          return start.seq;
+        }
+        return dropSeq;
+      }
+      return linkStartRef.current.seq;
+    };
     lostRef.current = {
       droppedAt: Date.now(),
       boardId: droppedOn,
@@ -251,7 +265,7 @@ export function useBoardLetsGo({
       viewerUserId: latestRef.current.viewerUserId,
       signedIn: latestRef.current.signedIn,
       // An unseen drive only trusts post-drop changes; idle links use their own start.
-      driveStartSeq: ended ? (start?.startedAt === ended.startedAt ? start.seq : dropSeq) : linkStartRef.current.seq,
+      driveStartSeq: resolveDriveStartSeq(),
       dropSeq,
       takenByPeer: end.takenByPeer,
       endedDrive: ended !== null,

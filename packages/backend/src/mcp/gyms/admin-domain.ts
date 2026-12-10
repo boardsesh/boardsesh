@@ -313,73 +313,100 @@ export async function inspectGymDuplicates(gymUuids: string[], context: Connecti
         .groupBy(tables.gymClaims.gymId, tables.gymClaims.status);
       return {
         asOf: new Date().toISOString(),
-        gyms: gyms.map((gym) => ({
-          gymUuid: gym.uuid,
-          name: gym.name,
-          slug: gym.slug,
-          address: gym.address,
-          latitude: gym.latitude,
-          longitude: gym.longitude,
-          ownership: gym.ownerId === SYSTEM_OWNER ? 'system' : 'user',
-          ownerId: gym.ownerId,
-          ownerDisplayName: ownerDisplayName(gym.ownerId),
-          isPublic: gym.isPublic,
-          isListed: gym.isListed,
-          deletedAt: gym.deletedAt?.toISOString() ?? null,
-          mergedIntoGymUuid: gyms.find((candidate) => candidate.id === gym.mergedIntoGymId)?.uuid ?? null,
-          isMerged: gym.mergedIntoGymId !== null,
-          stateHash: gymRepairStateHash(gym),
-          claims: claims
-            .filter((claim) => claim.gymId === gym.id)
-            .map(({ status, count: claimCount }) => ({ status, count: claimCount })),
-          boards: boards
-            .filter((board) => board.gymId === gym.id)
-            .map((board) => {
-              const policy = policies.find((candidate) => candidate.resourceId === board.uuid);
-              return {
-                boardUuid: board.uuid,
-                name: board.name,
-                slug: board.slug,
-                boardType: board.boardType,
-                layoutId: board.layoutId,
-                sizeId: board.sizeId,
-                setIds: board.setIds,
-                angle: board.angle,
-                isAngleAdjustable: board.isAngleAdjustable,
-                ownership: board.ownerId === SYSTEM_OWNER ? 'system' : 'user',
-                ownerId: board.ownerId,
-                ownerDisplayName: ownerDisplayName(board.ownerId),
-                isPublic: board.isPublic,
-                isUnlisted: board.isUnlisted,
-                hideLocation: board.hideLocation,
-                audience: policy?.audience ?? (board.isUnlisted ? 'unlisted' : board.isPublic ? 'public' : 'only_me'),
-                locationAudience: policy?.locationAudience ?? (board.hideLocation ? 'only_me' : 'public'),
-                hasSerialNumber: Boolean(board.serialNumber),
-                deletedAt: board.deletedAt?.toISOString() ?? null,
-                mergedIntoBoardUuid: board.mergedIntoBoardUuid,
-                stateHash: boardRepairStateHash(board, policy),
-                climbEvents: events.find((entry) => entry.boardId === board.id)?.count ?? 0,
-                ticks: ticks.find((entry) => entry.boardId === board.id)?.count ?? 0,
-                followers: follows.find((entry) => entry.boardUuid === board.uuid)?.count ?? 0,
-              };
-            }),
-        })),
-        distances: gyms.flatMap((first, index) =>
-          gyms.slice(index + 1).map((second) => ({
-            firstGymUuid: first.uuid,
-            secondGymUuid: second.uuid,
-            meters:
-              first.latitude !== null &&
-              first.longitude !== null &&
-              second.latitude !== null &&
-              second.longitude !== null
-                ? distanceMeters(
-                    { latitude: first.latitude, longitude: first.longitude },
-                    { latitude: second.latitude, longitude: second.longitude },
-                  )
-                : null,
-          })),
-        ),
+        gyms: gyms.map((gym) => {
+          return {
+            gymUuid: gym.uuid,
+            name: gym.name,
+            slug: gym.slug,
+            address: gym.address,
+            latitude: gym.latitude,
+            longitude: gym.longitude,
+            ownership: gym.ownerId === SYSTEM_OWNER ? 'system' : 'user',
+            ownerId: gym.ownerId,
+            ownerDisplayName: ownerDisplayName(gym.ownerId),
+            isPublic: gym.isPublic,
+            isListed: gym.isListed,
+            deletedAt: gym.deletedAt?.toISOString() ?? null,
+            mergedIntoGymUuid: gyms.find((candidate) => candidate.id === gym.mergedIntoGymId)?.uuid ?? null,
+            isMerged: gym.mergedIntoGymId !== null,
+            stateHash: gymRepairStateHash(gym),
+            claims: claims
+              .filter((claim) => claim.gymId === gym.id)
+              .map(({ status, count: claimCount }) => ({
+                status,
+                count: claimCount,
+              })),
+            boards: boards
+              .filter((board) => board.gymId === gym.id)
+              .map((board) => {
+                const policy = policies.find((candidate) => candidate.resourceId === board.uuid);
+                const resolveAudience = () => {
+                  if (board.isUnlisted) {
+                    return 'unlisted' as const;
+                  }
+                  if (board.isPublic) {
+                    return 'public' as const;
+                  }
+                  return 'only_me' as const;
+                };
+                return {
+                  boardUuid: board.uuid,
+                  name: board.name,
+                  slug: board.slug,
+                  boardType: board.boardType,
+                  layoutId: board.layoutId,
+                  sizeId: board.sizeId,
+                  setIds: board.setIds,
+                  angle: board.angle,
+                  isAngleAdjustable: board.isAngleAdjustable,
+                  ownership: board.ownerId === SYSTEM_OWNER ? 'system' : 'user',
+                  ownerId: board.ownerId,
+                  ownerDisplayName: ownerDisplayName(board.ownerId),
+                  isPublic: board.isPublic,
+                  isUnlisted: board.isUnlisted,
+                  hideLocation: board.hideLocation,
+                  audience: policy?.audience ?? resolveAudience(),
+                  locationAudience: policy?.locationAudience ?? (board.hideLocation ? 'only_me' : 'public'),
+                  hasSerialNumber: Boolean(board.serialNumber),
+                  deletedAt: board.deletedAt?.toISOString() ?? null,
+                  mergedIntoBoardUuid: board.mergedIntoBoardUuid,
+                  stateHash: boardRepairStateHash(board, policy),
+                  climbEvents: events.find((entry) => entry.boardId === board.id)?.count ?? 0,
+                  ticks: ticks.find((entry) => entry.boardId === board.id)?.count ?? 0,
+                  followers: follows.find((entry) => entry.boardUuid === board.uuid)?.count ?? 0,
+                };
+              }),
+          };
+        }),
+        distances: gyms.flatMap((first, index) => {
+          return gyms.slice(index + 1).map((second) => {
+            const resolveMeters = () => {
+              if (
+                first.latitude !== null &&
+                first.longitude !== null &&
+                second.latitude !== null &&
+                second.longitude !== null
+              ) {
+                return distanceMeters(
+                  {
+                    latitude: first.latitude,
+                    longitude: first.longitude,
+                  },
+                  {
+                    latitude: second.latitude,
+                    longitude: second.longitude,
+                  },
+                );
+              }
+              return null;
+            };
+            return {
+              firstGymUuid: first.uuid,
+              secondGymUuid: second.uuid,
+              meters: resolveMeters(),
+            };
+          });
+        }),
         guidance:
           'Configuration equality and nearby coordinates are candidates, not proof of one physical wall. Correct stale setups separately. Merge gym listings before merging their boards. Serial numbers are optional.',
       };

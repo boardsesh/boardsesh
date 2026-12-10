@@ -152,7 +152,16 @@ export async function readBansInForce(
   const bans = new Map<string, AdminPartnerDeveloperBan>();
   for (const { emailDigest, bannedAt, ...row } of rows) {
     const byAccount = ownerIds.includes(row.bannedUserId);
-    const ownerId = byAccount ? row.bannedUserId : emailDigest ? ownerByDigest.get(emailDigest) : undefined;
+    const resolveOwnerId = () => {
+      if (byAccount) {
+        return row.bannedUserId;
+      }
+      if (emailDigest) {
+        return ownerByDigest.get(emailDigest);
+      }
+      return undefined;
+    };
+    const ownerId = resolveOwnerId();
     if (!ownerId || (bans.get(ownerId) && !byAccount)) {
       continue;
     }

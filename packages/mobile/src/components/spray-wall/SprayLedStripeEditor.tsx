@@ -306,6 +306,27 @@ export function SprayLedStripeEditor({
         }}
       />
     );
+  const resolveMode = () => {
+    if (busy || !mode) {
+      return 'pan' as const;
+    }
+    if (mode === 'move') {
+      return 'move' as const;
+    }
+    if (mode === 'add' && target === 'stripes') {
+      return 'draw' as const;
+    }
+    return 'tap' as const;
+  };
+  const resolveDragPoints = () => {
+    if (mode === 'move') {
+      if (target === 'stripes') {
+        return endpointPoints;
+      }
+      return leds;
+    }
+    return undefined;
+  };
   return (
     <View style={{ gap: spacing[3] }}>
       <Text>{target === 'stripes' ? t('sprayLedSetup.stripeEditorHint') : t('sprayLedSetup.stripeLedHint')}</Text>
@@ -344,8 +365,7 @@ export function SprayLedStripeEditor({
         canvas={{
           source,
           photoUri,
-          mode:
-            busy || !mode ? 'pan' : mode === 'move' ? 'move' : mode === 'add' && target === 'stripes' ? 'draw' : 'tap',
+          mode: resolveMode(),
           onTap: tap,
           onMove: move,
           onTrace: (points) => {
@@ -356,26 +376,37 @@ export function SprayLedStripeEditor({
             void changeTopology(addLedStripe(layout, points[0], points[points.length - 1], defaultCount));
           },
           ignoreTapsOutsidePhoto: mode === 'add',
-          dragPoints: mode === 'move' ? (target === 'stripes' ? endpointPoints : leds) : undefined,
+          dragPoints: resolveDragPoints(),
           draftColor: brandColors.primary,
           onInteractionChange,
-          renderOverlay: (renderWidth, renderHeight, zoom, panX, panY, liveDrag) => (
-            <SpraySetupOverlay
-              holes={endpointPoints}
-              compactHoles
-              leds={leds}
-              selected={selected?.ledIds ?? []}
-              selectedHoles={pendingStart ? [pendingStart] : selected ? [selected.start, selected.end] : []}
-              stripeSegments={segments}
-              liveDrag={liveDrag}
-              liveDragTarget={target === 'stripes' ? 'holes' : 'leds'}
-              width={renderWidth}
-              height={renderHeight}
-              zoom={zoom}
-              panX={panX}
-              panY={panY}
-            />
-          ),
+          renderOverlay: (renderWidth, renderHeight, zoom, panX, panY, liveDrag) => {
+            const resolveSelectedHoles = () => {
+              if (pendingStart) {
+                return [pendingStart];
+              }
+              if (selected) {
+                return [selected.start, selected.end];
+              }
+              return [];
+            };
+            return (
+              <SpraySetupOverlay
+                holes={endpointPoints}
+                compactHoles
+                leds={leds}
+                selected={selected?.ledIds ?? []}
+                selectedHoles={resolveSelectedHoles()}
+                stripeSegments={segments}
+                liveDrag={liveDrag}
+                liveDragTarget={target === 'stripes' ? 'holes' : 'leds'}
+                width={renderWidth}
+                height={renderHeight}
+                zoom={zoom}
+                panX={panX}
+                panY={panY}
+              />
+            );
+          },
         }}
       />
       <Text variant="footnote" accessibilityLiveRegion="polite">

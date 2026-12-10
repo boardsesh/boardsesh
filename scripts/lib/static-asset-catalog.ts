@@ -140,9 +140,17 @@ export function buildStaticAssetManifest(repoRoot: string): StaticAssetManifest 
 }
 
 function sortedManifestEntries(manifest: StaticAssetManifest): [string, StaticAssetRecord][] {
-  return Object.entries(manifest).sort(([leftPath], [rightPath]) =>
-    leftPath < rightPath ? -1 : leftPath > rightPath ? 1 : 0,
-  );
+  return Object.entries(manifest).sort(([leftPath], [rightPath]) => {
+    if (leftPath < rightPath) {
+      return -1;
+    } else {
+      if (leftPath > rightPath) {
+        return 1;
+      } else {
+        return 0;
+      }
+    }
+  });
 }
 
 export function renderStaticAssetJson(manifest: StaticAssetManifest): string {

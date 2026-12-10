@@ -133,13 +133,19 @@ async function authorize(cookies: string[], url?: URL): Promise<{ landing: strin
   expect(reply.headers['set-cookie']).toBeUndefined();
   const location = reply.headers.location ?? '';
   // A consent already given is remembered: authorize then goes straight to the app.
-  const landing = location.startsWith(`${CONSENT_PAGE}?`)
-    ? 'consent'
-    : location.startsWith(`${SIGN_IN_PAGE}?`)
-      ? 'sign-in'
-      : location.startsWith(`${app.redirectUri}?`)
-        ? 'app'
-        : String(reply.status);
+  const resolveLanding = () => {
+    if (location.startsWith(`${CONSENT_PAGE}?`)) {
+      return 'consent' as const;
+    }
+    if (location.startsWith(`${SIGN_IN_PAGE}?`)) {
+      return 'sign-in' as const;
+    }
+    if (location.startsWith(`${app.redirectUri}?`)) {
+      return 'app' as const;
+    }
+    return String(reply.status);
+  };
+  const landing = resolveLanding();
   return { landing, location, status: reply.status };
 }
 

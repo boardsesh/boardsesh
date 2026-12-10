@@ -84,7 +84,17 @@ export const StationaryBoardCarousel = React.memo(function StationaryBoardCarous
   const swapFrame = useWallSwap(pager, centerPage, revealMode === 'swap', boardTransition);
   const mirrorsSwap = revealMode === 'swap';
   useAnimatedReaction(
-    () => (swapFrameMirror ? (mirrorsSwap ? swapFrame.value : null) : undefined),
+    () => {
+      if (swapFrameMirror) {
+        if (mirrorsSwap) {
+          return swapFrame.value;
+        } else {
+          return null;
+        }
+      } else {
+        return undefined;
+      }
+    },
     (frame) => {
       if (swapFrameMirror && frame !== undefined) {
         swapFrameMirror.value = frame;
@@ -168,12 +178,16 @@ export const StationaryBoardCarousel = React.memo(function StationaryBoardCarous
     if (!mounted.current || readiness.current.generation !== generation) {
       return;
     }
-    const state =
-      readiness.current.art === 'failed'
-        ? 'failed'
-        : readiness.current.art === 'ready' && readiness.current.gpu
-          ? 'ready'
-          : 'loading';
+    const resolveState = () => {
+      if (readiness.current.art === 'failed') {
+        return 'failed' as const;
+      }
+      if (readiness.current.art === 'ready' && readiness.current.gpu) {
+        return 'ready' as const;
+      }
+      return 'loading' as const;
+    };
+    const state = resolveState();
     onCurrentArtReadinessChange?.(state);
     runOnUI((nextState: BoardArtReadiness) => {
       'worklet';

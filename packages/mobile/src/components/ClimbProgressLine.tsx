@@ -60,14 +60,23 @@ export const ClimbProgressView = memo(function ClimbProgressView({
     if (!progress) {
       return null;
     }
-    const outcome =
-      progress.outcome.kind === 'attempt'
-        ? t('mobile.climbRow.progress.tries', { count: progress.outcome.tries })
-        : progress.outcome.sendCount > 1
-          ? t('mobile.climbRow.progress.sentTimes', { count: progress.outcome.sendCount })
-          : progress.outcome.kind === 'flash'
-            ? t('mobile.climbRow.progress.flashed')
-            : t('mobile.climbRow.progress.sent');
+    const resolveOutcome = () => {
+      if (progress.outcome.kind === 'attempt') {
+        return t('mobile.climbRow.progress.tries', {
+          count: progress.outcome.tries,
+        });
+      }
+      if (progress.outcome.sendCount > 1) {
+        return t('mobile.climbRow.progress.sentTimes', {
+          count: progress.outcome.sendCount,
+        });
+      }
+      if (progress.outcome.kind === 'flash') {
+        return t('mobile.climbRow.progress.flashed');
+      }
+      return t('mobile.climbRow.progress.sent');
+    };
+    const outcome = resolveOutcome();
     const directions =
       supportsMirroring && showDirectionStatuses
         ? [
@@ -79,12 +88,21 @@ export const ClimbProgressView = memo(function ClimbProgressView({
     if (progress.latestClimbedAtMs !== null) {
       // Read only when progress/locale/text size changes: no timer per row.
       const bucket = describeClimbProgressRecency(progress.latestClimbedAtMs, nowMs());
-      recency =
-        bucket.kind === 'today'
-          ? t('mobile.climbRow.progress.today')
-          : bucket.kind === 'days'
-            ? t('mobile.climbRow.progress.daysAgo', { count: bucket.count })
-            : new Date(bucket.ms).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' });
+      const resolveWording = () => {
+        if (bucket.kind === 'today') {
+          return t('mobile.climbRow.progress.today');
+        }
+        if (bucket.kind === 'days') {
+          return t('mobile.climbRow.progress.daysAgo', {
+            count: bucket.count,
+          });
+        }
+        return new Date(bucket.ms).toLocaleDateString(i18n.language, {
+          month: 'short',
+          day: 'numeric',
+        });
+      };
+      recency = resolveWording();
     }
     const directionLabels = directions.map(({ label, status }) =>
       t('mobile.climbRow.directionStatus', {

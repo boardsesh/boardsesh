@@ -267,11 +267,16 @@ export async function getSessionFeed(
     // Home's selected-board feed also needs logs outside listed sessions.
     // Keep the unscoped Everyone feed from aggregating daily logs globally.
     const shouldIncludeDailyHighlights = includeDailyHighlights && (participantFilterEnabled || boardIdFilter !== null);
-    const eligibleUsersCte = userId
-      ? sql`eligible_users AS (SELECT ${userId}::text AS user_id),`
-      : followingOnly
-        ? sql`eligible_users AS (SELECT following_id AS user_id FROM user_follows WHERE follower_id = ${viewerUserId}),`
-        : sql``;
+    const resolveEligibleUsersCte = () => {
+      if (userId) {
+        return sql`eligible_users AS (SELECT ${userId}::text AS user_id),`;
+      }
+      if (followingOnly) {
+        return sql`eligible_users AS (SELECT following_id AS user_id FROM user_follows WHERE follower_id = ${viewerUserId}),`;
+      }
+      return sql``;
+    };
+    const eligibleUsersCte = resolveEligibleUsersCte();
     const eligibleSessionsCte = participantFilterEnabled
       ? sql`
         eligible_sessions AS (
@@ -523,7 +528,16 @@ export async function getSessionFeed(
   const rows = rowsFromResult<SessionFeedRow>(sessionRows);
 
   const hasMore = rows.length > limit;
-  const resultRows = pagination ? pagination.selectRows(rows) : hasMore ? rows.slice(0, limit) : rows;
+  const resolveResultRows = () => {
+    if (pagination) {
+      return pagination.selectRows(rows);
+    }
+    if (hasMore) {
+      return rows.slice(0, limit);
+    }
+    return rows;
+  };
+  const resultRows = resolveResultRows();
 
   // Batch enrichment keeps session cards to a fixed number of follow-up
   // queries instead of scanning ticks once per feed row.
@@ -625,14 +639,16 @@ export async function getSessionFeed(
         : (gradeDistMap.get(row.session_id) ?? []);
       const sessionMeta = metaMap.get(row.session_id) ?? null;
       const boardTypes = isDailyHighlight ? (row.daily_board_types ?? []) : (boardTypesMap.get(row.session_id) ?? []);
-      const hardestSend = isDailyHighlight
-        ? // The highlight is only a *send* when something was sent. On a day spent
-          // projecting it is the hardest attempt, which anchors the card's votes and
-          // comments but must not be reported as an ascent.
-          row.highlight_is_send
-          ? (dailyHardestSendMap.get(row.highlight_tick_uuid ?? '') ?? null)
-          : null
-        : (hardestSendMap.get(row.session_id) ?? null);
+      const resolveHardestSend = () => {
+        if (isDailyHighlight) {
+          if (row.highlight_is_send) {
+            return dailyHardestSendMap.get(row.highlight_tick_uuid ?? '') ?? null;
+          }
+          return null;
+        }
+        return hardestSendMap.get(row.session_id) ?? null;
+      };
+      const hardestSend = resolveHardestSend();
       const featuredBeta = featuredBetaMap.get(row.session_id) ?? null;
       // Board members may see an actor's default identity, while notes and
       // clips still follow that tick's ordinary author/item permissions.
@@ -663,6 +679,31 @@ export async function getSessionFeed(
       const lastTime = new Date(row.session_last_tick).getTime();
       const durationMinutes = Math.round((lastTime - firstTime) / 60000) || null;
 
+      const resolveHardestSend2 = () => {
+        if (
+          hardestSend &&
+          namedOnBoard(hardestSend.userId) &&
+          (hardestMemberIdentity || hardestTickReadable || hardestCoMemberSend)
+        ) {
+          if (hardestTickReadable) {
+            return hardestSend;
+          }
+          return {
+            ...hardestSend,
+            comment: null,
+          };
+        }
+        return null;
+      };
+      const candidateOwnerUserId = isDailyHighlight ? row.daily_user_id : sessionMeta?.ownerUserId;
+      let visibleOwnerUserId: string | null = null;
+      if (
+        candidateOwnerUserId &&
+        namedOnBoard(candidateOwnerUserId) &&
+        (memberNames(candidateOwnerUserId) || (await canViewActivityIdentity(candidateOwnerUserId, viewerUserId)))
+      ) {
+        visibleOwnerUserId = candidateOwnerUserId;
+      }
       return {
         sessionId:
           isDailyHighlight && boardIdFilter !== null && !participantFilterEnabled
@@ -670,17 +711,7 @@ export async function getSessionFeed(
             : row.session_id,
         sessionType: isDailyHighlight ? 'daily_highlight' : 'party',
         sessionName: isDailyHighlight ? null : sessionMeta?.name || null,
-        ownerUserId:
-          namedOnBoard(isDailyHighlight ? row.daily_user_id : sessionMeta?.ownerUserId) &&
-          (memberNames(isDailyHighlight ? row.daily_user_id : sessionMeta?.ownerUserId) ||
-            (await canViewActivityIdentity(
-              (isDailyHighlight ? row.daily_user_id : sessionMeta?.ownerUserId)!,
-              viewerUserId,
-            )))
-            ? isDailyHighlight
-              ? row.daily_user_id
-              : sessionMeta?.ownerUserId
-            : null,
+        ownerUserId: visibleOwnerUserId,
         participants: (
           await Promise.all(
             participants.map(async (participant) =>
@@ -698,14 +729,7 @@ export async function getSessionFeed(
         gradeDistribution,
         boardTypes,
         hardestGrade: hardestSend?.difficultyName ?? (gradeDistribution.length > 0 ? gradeDistribution[0].grade : null),
-        hardestSend:
-          hardestSend &&
-          namedOnBoard(hardestSend.userId) &&
-          (hardestMemberIdentity || hardestTickReadable || hardestCoMemberSend)
-            ? hardestTickReadable
-              ? hardestSend
-              : { ...hardestSend, comment: null }
-            : null,
+        hardestSend: resolveHardestSend2(),
         featuredBeta:
           featuredBeta && namedOnBoard(featuredBeta.tick.userId) && featuredTickReadable ? featuredBeta : null,
         socialEntityType: isDailyHighlight ? 'tick' : 'session',
@@ -1205,13 +1229,16 @@ export const sessionFeedQueries = {
       anonymousOnBoardUserIdsByBoard(boardDailyRows, viewerUserId),
       visibleActivityUserIdsByBoard(boardDailyRows, viewerUserId),
     ]);
-    const anonymous = aggregateOnly
-      ? new Set<string>()
-      : dailySession?.boardId != null
-        ? boardDailyAnonymous[0]
-        : dailySession
-          ? new Set<string>()
-          : await sessionAnonymousUserIds([...userIds, ownerUserId], viewerUserId, sessionId);
+    let anonymous: ReadonlySet<string>;
+    if (aggregateOnly) {
+      anonymous = new Set<string>();
+    } else if (dailySession?.boardId != null) {
+      anonymous = boardDailyAnonymous[0];
+    } else if (dailySession) {
+      anonymous = new Set<string>();
+    } else {
+      anonymous = await sessionAnonymousUserIds([...userIds, ownerUserId], viewerUserId, sessionId);
+    }
     const anonymousId = (userId: string) => sessionParticipantId(sessionId, userId);
     const [healthKitWorkout] =
       viewerUserId && !dailySession
@@ -1227,21 +1254,27 @@ export const sessionFeedQueries = {
             .limit(1)
         : [];
 
+    let visibleOwnerUserId: string | null = null;
+    if (!aggregateOnly && ownerUserId && !anonymous.has(ownerUserId)) {
+      let ownerIdentityIsVisible: boolean | undefined;
+      if (dailySession) {
+        if (dailySession.boardId != null) {
+          ownerIdentityIsVisible = boardDailyVisible[0]?.has(ownerUserId);
+        } else {
+          ownerIdentityIsVisible = await canViewActivityIdentity(ownerUserId, viewerUserId);
+        }
+      } else {
+        ownerIdentityIsVisible = (await sessionVisibleUserIds([ownerUserId], viewerUserId, sessionId)).has(ownerUserId);
+      }
+      if (ownerIdentityIsVisible) {
+        visibleOwnerUserId = ownerUserId;
+      }
+    }
     return {
       sessionId,
       sessionType: dailySession ? 'daily_highlight' : 'party',
       sessionName,
-      ownerUserId:
-        !aggregateOnly &&
-        ownerUserId &&
-        !anonymous.has(ownerUserId) &&
-        (dailySession
-          ? dailySession.boardId != null
-            ? boardDailyVisible[0]?.has(ownerUserId)
-            : await canViewActivityIdentity(ownerUserId, viewerUserId)
-          : (await sessionVisibleUserIds([ownerUserId], viewerUserId, sessionId)).has(ownerUserId))
-          ? ownerUserId
-          : null,
+      ownerUserId: visibleOwnerUserId,
       participants: aggregateOnly
         ? []
         : participants.map((participant) =>
@@ -1264,13 +1297,26 @@ export const sessionFeedQueries = {
       notes,
       ticks: ticks
         .filter((tick) => readableTickIds.has(tick.uuid))
-        .map((tick) =>
-          anonymous.has(tick.userId)
-            ? { ...tick, userId: anonymousId(tick.userId), comment: null, betaLinks: [] }
-            : noteReadableTickIds.has(tick.uuid)
-              ? tick
-              : { ...tick, comment: null, betaLinks: [] },
-        ),
+        .map((tick) => {
+          if (anonymous.has(tick.userId)) {
+            return {
+              ...tick,
+              userId: anonymousId(tick.userId),
+              comment: null,
+              betaLinks: [],
+            };
+          } else {
+            if (noteReadableTickIds.has(tick.uuid)) {
+              return tick;
+            } else {
+              return {
+                ...tick,
+                comment: null,
+                betaLinks: [],
+              };
+            }
+          }
+        }),
       upvotes: voteData ? Number(voteData.upvotes) : 0,
       downvotes: voteData ? Number(voteData.downvotes) : 0,
       voteScore: voteData ? Number(voteData.score) : 0,

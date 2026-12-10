@@ -337,6 +337,24 @@ async function start(input: Record<string, unknown>) {
   }
   providers.registerRedirect(origin);
   const database = ownedAppRouterDatabase(String(input.databaseUrl));
+  const resolveCURRENT_STORE_AUTH_BACKEND_ORIGIN = () => {
+    if (publicationPasswordBackend) {
+      return String(publicationPasswordBackend.origin);
+    }
+    if (webOAuthIdentity) {
+      return String(webOAuthIdentity.origin);
+    }
+    return '' as const;
+  };
+  const resolveCURRENT_STORE_AUTH_RPC_SECRET = () => {
+    if (publicationPasswordBackend) {
+      return String(publicationPasswordBackend.secret);
+    }
+    if (webOAuthIdentity) {
+      return String(webOAuthIdentity.secret);
+    }
+    return '' as const;
+  };
   Object.assign(process.env, {
     NODE_ENV: 'test',
     NEXTAUTH_URL: origin,
@@ -353,16 +371,8 @@ async function start(input: Record<string, unknown>) {
     DEBUG_SQL: 'false',
     CURRENT_STORE_WEB_AUTH_MODE: publicationPasswordBackend ? 'backend-staging' : 'legacy',
     CURRENT_STORE_WEB_OAUTH_MODE: webOAuthIdentity ? 'backend-staging' : 'legacy',
-    CURRENT_STORE_AUTH_BACKEND_ORIGIN: publicationPasswordBackend
-      ? String(publicationPasswordBackend.origin)
-      : webOAuthIdentity
-        ? String(webOAuthIdentity.origin)
-        : '',
-    CURRENT_STORE_AUTH_RPC_SECRET: publicationPasswordBackend
-      ? String(publicationPasswordBackend.secret)
-      : webOAuthIdentity
-        ? String(webOAuthIdentity.secret)
-        : '',
+    CURRENT_STORE_AUTH_BACKEND_ORIGIN: resolveCURRENT_STORE_AUTH_BACKEND_ORIGIN(),
+    CURRENT_STORE_AUTH_RPC_SECRET: resolveCURRENT_STORE_AUTH_RPC_SECRET(),
     ...(publicationPasswordBackend
       ? {
           CURRENT_STORE_SET_PASSWORD_MODE: 'backend-staging',

@@ -146,53 +146,74 @@ export const PlayerButtonsPreview = memo(function PlayerButtonsPreview({
   const glyph = (name: IconName, size: number) => (
     <Icon maxFontSizeMultiplier={1} name={name} size={size} color={actionColor} />
   );
+  const resolveBar = () => {
+    if (layout.showPreviousNext) {
+      return glyph('skip.previous', BIG_ICON);
+    }
+    if (layout.innerLeadingSlot) {
+      return glyph(BUTTON_ICONS[layout.innerLeadingSlot], BIG_ICON);
+    }
+    return null;
+  };
+  const resolveBar2 = () => {
+    if (layout.showPreviousNext) {
+      return glyph('skip.next', BIG_ICON);
+    }
+    if (layout.innerTrailingSlot) {
+      return glyph(BUTTON_ICONS[layout.innerTrailingSlot], BIG_ICON);
+    }
+    return null;
+  };
+  const resolveBar3 = () => {
+    if (layout.trailingSlot === 'lightbulb') {
+      return <Icon maxFontSizeMultiplier={1} name="lightbulb" size={BIG_ICON} color={brandColors.primary} />;
+    }
+    if (layout.trailingSlot) {
+      return glyph(BUTTON_ICONS[layout.trailingSlot], BIG_ICON);
+    }
+    return null;
+  };
   const bar = (
     <View style={styles.bar}>
       <View style={styles.bigRow}>
         <View style={styles.bigSlot}>
           {layout.leadingSlot ? glyph(BUTTON_ICONS[layout.leadingSlot], BIG_ICON) : null}
         </View>
-        <View style={styles.bigSlot}>
-          {layout.showPreviousNext
-            ? glyph('skip.previous', BIG_ICON)
-            : layout.innerLeadingSlot
-              ? glyph(BUTTON_ICONS[layout.innerLeadingSlot], BIG_ICON)
-              : null}
-        </View>
+        <View style={styles.bigSlot}>{resolveBar()}</View>
         <View style={styles.bigSlot}>
           <Icon maxFontSizeMultiplier={1} name="tick.fill" size={32} color={actionColor} />
         </View>
-        <View style={styles.bigSlot}>
-          {layout.showPreviousNext
-            ? glyph('skip.next', BIG_ICON)
-            : layout.innerTrailingSlot
-              ? glyph(BUTTON_ICONS[layout.innerTrailingSlot], BIG_ICON)
-              : null}
-        </View>
-        <View style={styles.bigSlot}>
-          {layout.trailingSlot === 'lightbulb' ? (
-            <Icon maxFontSizeMultiplier={1} name="lightbulb" size={BIG_ICON} color={brandColors.primary} />
-          ) : layout.trailingSlot ? (
-            glyph(BUTTON_ICONS[layout.trailingSlot], BIG_ICON)
-          ) : null}
-        </View>
+        <View style={styles.bigSlot}>{resolveBar2()}</View>
+        <View style={styles.bigSlot}>{resolveBar3()}</View>
       </View>
       {/* The second row: the wall button as the full-width capsule it is, or with
           the bulb chosen, the other buttons small on either side. It folds away
           with no wall to light. */}
       {smallRow.length > 0 ? (
         <View style={styles.smallRow}>
-          {smallRow.map((item, index) =>
-            item === 'wallControl' ? (
-              <View key={item} style={[styles.wallControl, { backgroundColor: systemColors.tertiaryFill }]}>
-                <Icon maxFontSizeMultiplier={1} name="lightbulb" size={SMALL_ICON - 4} color={brandColors.primary} />
-              </View>
-            ) : item === 'spacer' ? (
-              <View key={`spacer-${index}`} style={styles.spacer} />
-            ) : (
-              <View key={item}>{glyph(BUTTON_ICONS[item], SMALL_ICON)}</View>
-            ),
-          )}
+          {smallRow.map((item, index) => {
+            if (item === 'wallControl') {
+              return (
+                <View
+                  key={item}
+                  style={[
+                    styles.wallControl,
+                    {
+                      backgroundColor: systemColors.tertiaryFill,
+                    },
+                  ]}
+                >
+                  <Icon maxFontSizeMultiplier={1} name="lightbulb" size={SMALL_ICON - 4} color={brandColors.primary} />
+                </View>
+              );
+            } else {
+              if (item === 'spacer') {
+                return <View key={`spacer-${index}`} style={styles.spacer} />;
+              } else {
+                return <View key={item}>{glyph(BUTTON_ICONS[item], SMALL_ICON)}</View>;
+              }
+            }
+          })}
         </View>
       ) : null}
     </View>

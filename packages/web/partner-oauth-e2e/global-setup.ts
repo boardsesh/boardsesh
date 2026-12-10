@@ -475,6 +475,8 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
 
     const callbackServer = await startCallbackServer();
     callbacks = callbackServer;
+    let transportCount = 0;
+    let transportErrorCount = 0;
     edge = await startEdge({
       key: certificate.key,
       cert: certificate.cert,
@@ -486,6 +488,27 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
       },
       // www's Sentry tunnel and the backend's PostHog proxy forward to the real services.
       refusedPathPrefixes: { [WWW_HOST]: ['/monitoring'], [API_HOST]: ['/api/posthog'], [WS_HOST]: ['/api/posthog'] },
+      onTransport: (observation) => {
+        // Ordinary assets cannot flood the useful authorize/CONNECT stages.
+        if (
+          observation.path === 'other' &&
+          (observation.event === 'http-received' || observation.event === 'upstream-response')
+        ) {
+          return;
+        }
+        // Keep an independent error budget so late resets survive a busy run.
+        const isError = observation.errorCode !== undefined || observation.hadError === true;
+        const limit = 4096;
+        const count = isError ? transportErrorCount++ : transportCount++;
+        if (count < limit) {
+          console.info('[partner-oauth-edge]', JSON.stringify(observation));
+        } else if (count === limit) {
+          console.info(
+            '[partner-oauth-edge]',
+            JSON.stringify({ event: 'diagnostics-truncated', kind: isError ? 'errors' : 'stages', limit }),
+          );
+        }
+      },
     });
 
     await waitUntil(

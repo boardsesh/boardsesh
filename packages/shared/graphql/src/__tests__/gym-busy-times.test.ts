@@ -48,13 +48,24 @@ describe('busy times display', () => {
     const displayedTie = gymBusyTimesModel(
       {
         ...empty,
-        weekdays: weekdays.map((entry, index) =>
-          index === 0
-            ? { ...entry, recordedClimbers: 14, eligibleDates: 13 }
-            : index === 1
-              ? { ...entry, recordedClimbers: 13 }
-              : entry,
-        ),
+        weekdays: weekdays.map((entry, index) => {
+          if (index === 0) {
+            return {
+              ...entry,
+              recordedClimbers: 14,
+              eligibleDates: 13,
+            };
+          } else {
+            if (index === 1) {
+              return {
+                ...entry,
+                recordedClimbers: 13,
+              };
+            } else {
+              return entry;
+            }
+          }
+        }),
       },
       'America/New_York',
       'en-US',

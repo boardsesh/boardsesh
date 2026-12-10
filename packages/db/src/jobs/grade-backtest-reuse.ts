@@ -57,9 +57,17 @@ export function gradeModelCodeHash(
   const hash = createHash('sha256');
   const files = listSourceFiles(sourceDirectory)
     .map((filePath) => ({ filePath, relativePath: relative(sourceDirectory, filePath).split(sep).join('/') }))
-    .sort((left, right) =>
-      left.relativePath < right.relativePath ? -1 : left.relativePath > right.relativePath ? 1 : 0,
-    );
+    .sort((left, right) => {
+      if (left.relativePath < right.relativePath) {
+        return -1;
+      } else {
+        if (left.relativePath > right.relativePath) {
+          return 1;
+        } else {
+          return 0;
+        }
+      }
+    });
   for (const { filePath, relativePath } of files) {
     hash.update(relativePath);
     hash.update('\0');

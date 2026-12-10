@@ -354,12 +354,16 @@ export function recoveryCommandFailure(operation: string, error: unknown): Error
     ) {
       details.push(`exit ${failure.status}`);
     }
-    const stderr =
-      typeof failure.stderr === 'string'
-        ? failure.stderr
-        : Buffer.isBuffer(failure.stderr)
-          ? failure.stderr.toString('utf8')
-          : '';
+    const resolveStderr = () => {
+      if (typeof failure.stderr === 'string') {
+        return failure.stderr;
+      }
+      if (Buffer.isBuffer(failure.stderr)) {
+        return failure.stderr.toString('utf8');
+      }
+      return '' as const;
+    };
+    const stderr = resolveStderr();
     const http = stderr.match(/\bHTTP[ :]+([1-5]\d{2})\b/i)?.[1];
     if (http) {
       details.push(`HTTP ${http}`);

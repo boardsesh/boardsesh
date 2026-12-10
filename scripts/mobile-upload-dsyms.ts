@@ -175,10 +175,13 @@ export function resolveSentryCli(mobileDirInput: string): string {
     typeof sentryCliModule === 'object' && sentryCliModule !== null && 'SentryCli' in sentryCliModule
       ? sentryCliModule.SentryCli
       : sentryCliModule;
-  const getPath =
-    cliApi !== null && (typeof cliApi === 'object' || typeof cliApi === 'function') && 'getPath' in cliApi
-      ? cliApi.getPath
-      : undefined;
+  const resolveGetPath = () => {
+    if (cliApi !== null && (typeof cliApi === 'object' || typeof cliApi === 'function') && 'getPath' in cliApi) {
+      return cliApi.getPath;
+    }
+    return undefined;
+  };
+  const getPath = resolveGetPath();
   if (typeof getPath !== 'function') {
     throw new Error('The installed @sentry/cli does not expose getPath(); cannot locate the sentry-cli binary.');
   }

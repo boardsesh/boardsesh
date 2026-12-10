@@ -271,7 +271,16 @@ type StateName = keyof typeof STATES;
 /** The boards whose art a state paints, so the story is ready only once all of it has. */
 function artKeys(state: SelectorState): string[] {
   const { content } = state.top;
-  const topItems = content.kind === 'at_gym' ? content.rows : content.kind === 'hero' ? [content.board] : [];
+  const resolveTopItems = () => {
+    if (content.kind === 'at_gym') {
+      return content.rows;
+    }
+    if (content.kind === 'hero') {
+      return [content.board];
+    }
+    return [];
+  };
+  const topItems = resolveTopItems();
   // A spray wall with no photo on disk draws the camera glyph, which never reports.
   const painted = [...topItems, ...state.yourBoards].filter((item) => item.boardName !== 'spray');
   return [
@@ -350,9 +359,9 @@ function SelectorStory({ onReady, onError, stateName }: StoryRenderControls & { 
   const onDisplayed = useStoryArtReadiness(expectedKeys, onReady);
   const observer = useMemo(() => ({ onDisplayed, onError }), [onDisplayed, onError]);
   const mapAction = { label: t('mobile.discovery.nearbyMap'), onPress: noop };
-  const nearbySection = (
-    <ShelfSection title={t('mobile.discovery.nearbyTitle')} action={state.firstRun ? undefined : mapAction}>
-      {state.nearby === 'results' ? (
+  const resolveNearbySection = () => {
+    if (state.nearby === 'results') {
+      return (
         <BoardCarouselView
           Card={StoryCard}
           items={NEARBY_BOARDS}
@@ -360,19 +369,28 @@ function SelectorStory({ onReady, onError, stateName }: StoryRenderControls & { 
           menuCapabilities={NEARBY_MENU}
           onMenuAction={noop}
         />
-      ) : state.nearby === 'searching' ? (
+      );
+    }
+    if (state.nearby === 'searching') {
+      return (
         <NearbyReservedSlot searching quiet>
           {null}
         </NearbyReservedSlot>
-      ) : (
-        <NearbyQuietStatus
-          state="none_nearby"
-          allShownAbove={false}
-          onRetryNearby={noop}
-          onOpenSettings={noop}
-          onFindGymOnMap={noop}
-        />
-      )}
+      );
+    }
+    return (
+      <NearbyQuietStatus
+        state="none_nearby"
+        allShownAbove={false}
+        onRetryNearby={noop}
+        onOpenSettings={noop}
+        onFindGymOnMap={noop}
+      />
+    );
+  };
+  const nearbySection = (
+    <ShelfSection title={t('mobile.discovery.nearbyTitle')} action={state.firstRun ? undefined : mapAction}>
+      {resolveNearbySection()}
     </ShelfSection>
   );
   return (

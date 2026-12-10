@@ -74,14 +74,19 @@ function writeUser(record: Record<string, unknown>, creating: boolean): Record<s
   if (typeof record.emailVerified !== 'boolean') {
     throw new Error('AUTHORITY_INVALID_VERIFICATION_BOOLEAN');
   }
+  const resolveEmailVerified = () => {
+    if (record.emailVerified) {
+      if (creating) {
+        return new Date();
+      }
+      return sql`coalesce(${users.emailVerified}, CURRENT_TIMESTAMP)`;
+    }
+    return null;
+  };
   return {
     ...record,
     // An already verified user's original timestamp must never be refreshed by BA.
-    emailVerified: record.emailVerified
-      ? creating
-        ? new Date()
-        : sql`coalesce(${users.emailVerified}, CURRENT_TIMESTAMP)`
-      : null,
+    emailVerified: resolveEmailVerified(),
   };
 }
 

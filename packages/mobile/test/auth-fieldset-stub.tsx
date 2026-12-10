@@ -21,6 +21,15 @@ export function AuthFieldset({ fields, onSubmit }: AuthFieldsetProps) {
     <View>
       {fields.map((field, index) => {
         const isLast = index === lastIndex;
+        const renderFieldFeedback = () => {
+          if (field.error) {
+            return <Text accessibilityLiveRegion="polite">{field.error}</Text>;
+          }
+          if (field.hint) {
+            return <Text>{field.hint}</Text>;
+          }
+          return null;
+        };
         return (
           <View key={field.key}>
             <RNTextInput
@@ -43,11 +52,7 @@ export function AuthFieldset({ fields, onSubmit }: AuthFieldsetProps) {
                 }
               }}
             />
-            {field.error ? (
-              <Text accessibilityLiveRegion="polite">{field.error}</Text>
-            ) : field.hint ? (
-              <Text>{field.hint}</Text>
-            ) : null}
+            {renderFieldFeedback()}
           </View>
         );
       })}

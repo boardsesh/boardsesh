@@ -203,22 +203,32 @@ describe('Toast', () => {
         colorScheme === 'dark'
           ? { success: '#34D399', error: '#F87171', warning: '#FBBF24', info: '#A78BFA' }
           : { success: '#047857', error: '#C81E1E', warning: '#B45309', info: '#6D28D9' };
-      const expectedLabel =
-        uiVariant === 'material'
-          ? colorScheme === 'dark'
-            ? '#EDEDED'
-            : '#1A1A1A'
-          : colorScheme === 'dark'
-            ? '#F5F2FB'
-            : '#16111F';
-      const expectedSurface =
-        uiVariant === 'material'
-          ? colorScheme === 'dark'
-            ? '#1E1E1E'
-            : '#FFFFFF'
-          : colorScheme === 'dark'
-            ? '#181225'
-            : '#FFFFFF';
+      const resolveExpectedLabel = () => {
+        if (uiVariant === 'material') {
+          if (colorScheme === 'dark') {
+            return '#EDEDED' as const;
+          }
+          return '#1A1A1A' as const;
+        }
+        if (colorScheme === 'dark') {
+          return '#F5F2FB' as const;
+        }
+        return '#16111F' as const;
+      };
+      const expectedLabel = resolveExpectedLabel();
+      const resolveExpectedSurface = () => {
+        if (uiVariant === 'material') {
+          if (colorScheme === 'dark') {
+            return '#1E1E1E' as const;
+          }
+          return '#FFFFFF' as const;
+        }
+        if (colorScheme === 'dark') {
+          return '#181225' as const;
+        }
+        return '#FFFFFF' as const;
+      };
+      const expectedSurface = resolveExpectedSurface();
       const tintAlpha = colorScheme === 'dark' ? 0.24 : 0.15;
       const cases = [
         { variant: 'success' as const, icon: 'success' },

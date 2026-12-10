@@ -65,7 +65,16 @@ export function buildTutorialCuts(
     chosen: readonly TutorialChapter[],
     overview = false,
   ): TutorialCut => {
-    const introFrames = kind === 'chapter' ? 45 : kind === 'overview' ? 90 : 135;
+    const resolveIntroFrames = () => {
+      if (kind === 'chapter') {
+        return 45 as const;
+      }
+      if (kind === 'overview') {
+        return 90 as const;
+      }
+      return 135 as const;
+    };
+    const introFrames = resolveIntroFrames();
     const outroFrames = introFrames;
     let cursor = introFrames;
     const beats: TutorialTimedBeat[] = [];
@@ -102,7 +111,16 @@ export function buildTutorialCuts(
   }
   for (const cut of cuts) {
     const seconds = cut.totalFrames / TUTORIAL_FPS;
-    const limits = cut.kind === 'master' ? episode.master : cut.kind === 'overview' ? episode.overview : null;
+    const resolveLimits = () => {
+      if (cut.kind === 'master') {
+        return episode.master;
+      }
+      if (cut.kind === 'overview') {
+        return episode.overview;
+      }
+      return null;
+    };
+    const limits = resolveLimits();
     if (limits && (seconds < limits.minSeconds || seconds > limits.maxSeconds)) {
       throw new Error(
         `${cut.id} is ${seconds.toFixed(1)} seconds; ${episode.id} requires ${limits.minSeconds}–${limits.maxSeconds}. Shorten the named recordings or revise the chapter selection.`,

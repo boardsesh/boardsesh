@@ -2549,12 +2549,16 @@ async function writeConfigReport(
       continue;
     }
     const holdStats = stats.get(placement.id);
-    const stroke =
-      holdStats !== undefined && holdStats.areaRecovery < MIN_AREA_RECOVERY
-        ? REPORT_STROKE_CHOPPED
-        : holdStats !== undefined && holdStats.pulledBack
-          ? REPORT_STROKE_PULLED_BACK
-          : REPORT_STROKE_TRACED;
+    const resolveStroke = () => {
+      if (holdStats !== undefined && holdStats.areaRecovery < MIN_AREA_RECOVERY) {
+        return REPORT_STROKE_CHOPPED;
+      }
+      if (holdStats !== undefined && holdStats.pulledBack) {
+        return REPORT_STROKE_PULLED_BACK;
+      }
+      return REPORT_STROKE_TRACED;
+    };
+    const stroke = resolveStroke();
     const centreX = Math.round(placement.cx);
     const centreY = Math.round(placement.cy);
     const points: string[] = [];
@@ -3889,13 +3893,17 @@ async function main(): Promise<number> {
   const entries = listCatalogueEntries()
     .filter((entry) => boardFilter === null || entry.boardName === boardFilter)
     .filter((entry) => configFilter === null || `${entry.layoutId}-${entry.sizeId}` === configFilter)
-    .sort((left, right) =>
-      left.boardName === right.boardName
-        ? left.layoutId - right.layoutId || left.sizeId - right.sizeId
-        : left.boardName < right.boardName
-          ? -1
-          : 1,
-    );
+    .sort((left, right) => {
+      if (left.boardName === right.boardName) {
+        return left.layoutId - right.layoutId || left.sizeId - right.sizeId;
+      } else {
+        if (left.boardName < right.boardName) {
+          return -1;
+        } else {
+          return 1;
+        }
+      }
+    });
 
   if (entries.length === 0) {
     console.error(`[board-art-geometry] no catalogue entries matched ${boardFilter ?? ''} ${configFilter ?? ''}`);

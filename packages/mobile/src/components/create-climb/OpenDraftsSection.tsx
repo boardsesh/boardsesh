@@ -89,35 +89,47 @@ export function OpenDraftsSection({ board, onLoadDraft }: OpenDraftsSectionProps
 
   const summary = drafts.length > 0 ? t('draftsDrawer.count', { count: drafts.length }) : null;
 
+  const renderDraftLoadState = () => {
+    if (isLoading) {
+      return (
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+    if (isError) {
+      return (
+        <View style={styles.centered}>
+          <Text variant="subheadline" color={systemColors.secondaryLabel}>
+            {t('draftsDrawer.loadError')}
+          </Text>
+        </View>
+      );
+    }
+    if (drafts.length === 0) {
+      return (
+        <View style={styles.centered}>
+          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyText}>
+            {t('draftsDrawer.empty.title')}
+          </Text>
+        </View>
+      );
+    }
+    return (
+      <View>
+        {drafts.map((climb) => (
+          <DraftRow key={climb.uuid} climb={climb} onPress={onLoadDraft} onDelete={handleDelete} />
+        ))}
+      </View>
+    );
+  };
   return (
     <CollapsibleSection
       title={t('mobile.create.drafts.sectionTitle')}
       summary={summary}
       onExpandedChange={setSectionOpen}
     >
-      {isLoading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" />
-        </View>
-      ) : isError ? (
-        <View style={styles.centered}>
-          <Text variant="subheadline" color={systemColors.secondaryLabel}>
-            {t('draftsDrawer.loadError')}
-          </Text>
-        </View>
-      ) : drafts.length === 0 ? (
-        <View style={styles.centered}>
-          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyText}>
-            {t('draftsDrawer.empty.title')}
-          </Text>
-        </View>
-      ) : (
-        <View>
-          {drafts.map((climb) => (
-            <DraftRow key={climb.uuid} climb={climb} onPress={onLoadDraft} onDelete={handleDelete} />
-          ))}
-        </View>
-      )}
+      {renderDraftLoadState()}
     </CollapsibleSection>
   );
 }

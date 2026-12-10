@@ -242,17 +242,22 @@ vi.mock('../../../../../src/lib/smart-playlists', async (importOriginal) => {
   return {
     ...actual,
     // The real parser: the screen must not send a made-up source to PostHog.
-    smartPlaylistByType: () =>
-      presetMock.known
-        ? presetMock.type === 'CREATED_CLIMBS'
-          ? actual.smartPlaylistByType('CREATED_CLIMBS')
-          : {
-              type: presetMock.type,
-              titleI18nKey: 'library.smart.likedClimbs.title',
-              color: '#f00',
-              icon: 'favorite',
-            }
-        : null,
+    smartPlaylistByType: () => {
+      if (presetMock.known) {
+        if (presetMock.type === 'CREATED_CLIMBS') {
+          return actual.smartPlaylistByType('CREATED_CLIMBS');
+        } else {
+          return {
+            type: presetMock.type,
+            titleI18nKey: 'library.smart.likedClimbs.title',
+            color: '#f00',
+            icon: 'favorite',
+          };
+        }
+      } else {
+        return null;
+      }
+    },
   };
 });
 vi.mock('../../../../../src/lib/graphql/hooks', () => ({ useProfile: () => ({ data: { id: 'u-1' } }) }));

@@ -262,7 +262,16 @@ function metadataFreshnessMs(headers: Headers, now: number): number {
   ) {
     return 0;
   }
-  const lifetimeName = directives.has('s-maxage') ? 's-maxage' : directives.has('max-age') ? 'max-age' : undefined;
+  const resolveLifetimeName = () => {
+    if (directives.has('s-maxage')) {
+      return 's-maxage' as const;
+    }
+    if (directives.has('max-age')) {
+      return 'max-age' as const;
+    }
+    return undefined;
+  };
+  const lifetimeName = resolveLifetimeName();
   const lifetime = lifetimeName ? directives.get(lifetimeName) : undefined;
   const age = Number(headers.get('age') ?? '0');
   if (!Number.isFinite(age) || age < 0) {

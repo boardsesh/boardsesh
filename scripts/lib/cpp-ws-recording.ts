@@ -341,7 +341,16 @@ export function createCppWsRecording(options: Options) {
           }
           let frame: WireFrame;
           try {
-            const bytes = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+            const resolveBytes = () => {
+              if (Array.isArray(raw)) {
+                return Buffer.concat(raw);
+              }
+              if (Buffer.isBuffer(raw)) {
+                return raw;
+              }
+              return Buffer.from(raw);
+            };
+            const bytes = resolveBytes();
             const parsed: unknown = JSON.parse(bytes.toString('utf8'));
             if (
               !parsed ||
@@ -397,14 +406,16 @@ export function createCppWsRecording(options: Options) {
               presenceReceived = true;
               diagnostic('presence', 'snapshot-accepted');
             } else if (frame.type === 'next') {
-              diagnostic(
-                'presence',
-                !joined || joined.id !== scope.sessionId
-                  ? 'join-id'
-                  : joined.isPublic !== false
-                    ? 'join-private'
-                    : 'join-board-path',
-              );
+              const resolveInitialJoinFailure = () => {
+                if (!joined || joined.id !== scope.sessionId) {
+                  return 'join-id' as const;
+                }
+                if (joined.isPublic !== false) {
+                  return 'join-private' as const;
+                }
+                return 'join-board-path' as const;
+              };
+              diagnostic('presence', resolveInitialJoinFailure());
             }
             if (frame.type === 'error' || payload?.errors || (frame.type === 'complete' && !presenceReceived)) {
               clearTimeout(timer);
@@ -436,14 +447,16 @@ export function createCppWsRecording(options: Options) {
                   typeof joined.boardPath !== 'string' ||
                   !pathMatches(joined.boardPath, owner.board!)))
             ) {
-              diagnostic(
-                'operation',
-                !joined || joined.id !== scope.sessionId
-                  ? 'join-id'
-                  : joined.isPublic !== false
-                    ? 'join-private'
-                    : 'join-board-path',
-              );
+              const resolveRejoinFailure = () => {
+                if (!joined || joined.id !== scope.sessionId) {
+                  return 'join-id' as const;
+                }
+                if (joined.isPublic !== false) {
+                  return 'join-private' as const;
+                }
+                return 'join-board-path' as const;
+              };
+              diagnostic('operation', resolveRejoinFailure());
               listener.sink({
                 id: listener.localId,
                 type: 'error',
@@ -526,12 +539,16 @@ export function createCppWsRecording(options: Options) {
         canonicalCampaignDocument(operation.query) === canonicalCampaignDocument(NATIVE_IOS_QUEUE_UPDATES);
       const variables = operation.variables ?? {};
       const scope = options.scope();
-      const allowedKeys =
-        name === 'JoinSession'
-          ? minimalJoin
-            ? ['sessionId', 'boardPath']
-            : ['sessionId', 'boardPath', 'username', 'avatarUrl']
-          : ['sessionId'];
+      const resolveAllowedKeys = () => {
+        if (name === 'JoinSession') {
+          if (minimalJoin) {
+            return ['sessionId', 'boardPath'];
+          }
+          return ['sessionId', 'boardPath', 'username', 'avatarUrl'];
+        }
+        return ['sessionId'];
+      };
+      const allowedKeys = resolveAllowedKeys();
       if (!scope) {
         throw fail('operation', 'scope');
       }

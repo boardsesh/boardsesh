@@ -529,41 +529,18 @@ export function InlinePlaylistPicker({
     [sortedPlaylists, members, handleToggle, brandColors, t],
   );
 
-  return (
-    <View style={[styles.container, layout === 'fill' && styles.fill, maxHeight != null ? { maxHeight } : null]}>
-      <View style={styles.header} onLayout={onHeaderLayout}>
-        {onBack ? (
-          <PressableSurface
-            onPress={onBack}
-            accessibilityRole="button"
-            accessibilityLabel={tc('actions.back')}
-            hitSlop={8}
-            style={styles.backButton}
-          >
-            <Icon name="chevron.left" size={20} color={systemColors.label} />
-          </PressableSurface>
-        ) : (
-          <Icon name="playlist" size={20} color={systemColors.accent} />
-        )}
-        <Text variant="headline" style={styles.headerTitle} numberOfLines={1}>
-          {t('actions.playlist.popover.title')}
-        </Text>
-        {isAuthenticated && !createOpen ? (
-          <PressableSurface
-            onPress={handleOpenCreate}
-            accessibilityRole="button"
-            accessibilityLabel={t('actions.playlist.popover.createNew')}
-            hitSlop={8}
-            style={[styles.createButton, { backgroundColor: systemColors.fill }]}
-          >
-            <Icon name="plus" size={18} color={systemColors.accent} />
-          </PressableSurface>
-        ) : null}
-      </View>
-
-      {createOpen ? (
+  const renderPlaylistPickerMode = () => {
+    if (createOpen) {
+      return (
         <ScrollView
-          style={[layout === 'fill' && styles.fill, scrollMaxHeight != null ? { maxHeight: scrollMaxHeight } : null]}
+          style={[
+            layout === 'fill' && styles.fill,
+            scrollMaxHeight != null
+              ? {
+                  maxHeight: scrollMaxHeight,
+                }
+              : null,
+          ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           bounces={false}
@@ -594,10 +571,15 @@ export function InlinePlaylistPicker({
                     key={swatch}
                     onPress={() => setColor(selected ? undefined : swatch)}
                     accessibilityRole="button"
-                    accessibilityState={{ selected }}
+                    accessibilityState={{
+                      selected,
+                    }}
                     style={[
                       styles.swatch,
-                      { backgroundColor: swatch, borderColor: systemColors.separator },
+                      {
+                        backgroundColor: swatch,
+                        borderColor: systemColors.separator,
+                      },
                       selected && styles.swatchSelected,
                     ]}
                   >
@@ -614,11 +596,20 @@ export function InlinePlaylistPicker({
                     key={preset}
                     onPress={() => setIcon(selected ? undefined : preset)}
                     accessibilityRole="button"
-                    accessibilityState={{ selected }}
+                    accessibilityState={{
+                      selected,
+                    }}
                     style={[
                       styles.emojiChip,
-                      { backgroundColor: systemColors.fill },
-                      selected && [styles.emojiChipSelected, { borderColor: brandColors.primary }],
+                      {
+                        backgroundColor: systemColors.fill,
+                      },
+                      selected && [
+                        styles.emojiChipSelected,
+                        {
+                          borderColor: brandColors.primary,
+                        },
+                      ],
                     ]}
                   >
                     <Text style={styles.emoji} allowFontScaling={false}>
@@ -659,9 +650,19 @@ export function InlinePlaylistPicker({
             </View>
           </View>
         </ScrollView>
-      ) : !isAuthenticated ? (
+      );
+    }
+    if (!isAuthenticated) {
+      return (
         <ScrollView
-          style={[layout === 'fill' && styles.fill, scrollMaxHeight != null ? { maxHeight: scrollMaxHeight } : null]}
+          style={[
+            layout === 'fill' && styles.fill,
+            scrollMaxHeight != null
+              ? {
+                  maxHeight: scrollMaxHeight,
+                }
+              : null,
+          ]}
           contentContainerStyle={styles.message}
           showsVerticalScrollIndicator={false}
           bounces={false}
@@ -670,39 +671,85 @@ export function InlinePlaylistPicker({
             {t('actions.playlist.popover.signInBlurb')}
           </Text>
         </ScrollView>
-      ) : isLoading && sortedPlaylists.length === 0 ? (
+      );
+    }
+    if (isLoading && sortedPlaylists.length === 0) {
+      return (
         // Spinner only before the user's playlists are cached at all; once they're
         // available we render immediately and checkmarks fill in.
         <View style={styles.message}>
           <ActivityIndicator />
         </View>
-      ) : (
-        // Virtualized (FlatList in the overlay, BottomSheetFlatList in a sheet) — a
-        // toggle-failure line rides in the header, the empty state in ListEmpty.
-        <ListComponent
-          data={sortedPlaylists}
-          keyExtractor={playlistKey}
-          renderItem={renderPlaylistRow}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          bounces={false}
-          style={[layout === 'fill' && styles.fill, scrollMaxHeight != null ? { maxHeight: scrollMaxHeight } : null]}
-          ListHeaderComponent={
-            error ? (
-              <Text variant="footnote" color={systemColors.error} style={styles.errorText}>
-                {error}
-              </Text>
-            ) : undefined
-          }
-          ListEmptyComponent={
-            <View style={styles.message}>
-              <Text variant="subheadline" color={systemColors.secondaryLabel}>
-                {t('actions.playlist.popover.empty')}
-              </Text>
-            </View>
-          }
-        />
-      )}
+      );
+    }
+    return (
+      // Virtualized (FlatList in the overlay, BottomSheetFlatList in a sheet) — a
+      // toggle-failure line rides in the header, the empty state in ListEmpty.
+      <ListComponent
+        data={sortedPlaylists}
+        keyExtractor={playlistKey}
+        renderItem={renderPlaylistRow}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        style={[
+          layout === 'fill' && styles.fill,
+          scrollMaxHeight != null
+            ? {
+                maxHeight: scrollMaxHeight,
+              }
+            : null,
+        ]}
+        ListHeaderComponent={
+          error ? (
+            <Text variant="footnote" color={systemColors.error} style={styles.errorText}>
+              {error}
+            </Text>
+          ) : undefined
+        }
+        ListEmptyComponent={
+          <View style={styles.message}>
+            <Text variant="subheadline" color={systemColors.secondaryLabel}>
+              {t('actions.playlist.popover.empty')}
+            </Text>
+          </View>
+        }
+      />
+    );
+  };
+  return (
+    <View style={[styles.container, layout === 'fill' && styles.fill, maxHeight != null ? { maxHeight } : null]}>
+      <View style={styles.header} onLayout={onHeaderLayout}>
+        {onBack ? (
+          <PressableSurface
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel={tc('actions.back')}
+            hitSlop={8}
+            style={styles.backButton}
+          >
+            <Icon name="chevron.left" size={20} color={systemColors.label} />
+          </PressableSurface>
+        ) : (
+          <Icon name="playlist" size={20} color={systemColors.accent} />
+        )}
+        <Text variant="headline" style={styles.headerTitle} numberOfLines={1}>
+          {t('actions.playlist.popover.title')}
+        </Text>
+        {isAuthenticated && !createOpen ? (
+          <PressableSurface
+            onPress={handleOpenCreate}
+            accessibilityRole="button"
+            accessibilityLabel={t('actions.playlist.popover.createNew')}
+            hitSlop={8}
+            style={[styles.createButton, { backgroundColor: systemColors.fill }]}
+          >
+            <Icon name="plus" size={18} color={systemColors.accent} />
+          </PressableSurface>
+        ) : null}
+      </View>
+
+      {renderPlaylistPickerMode()}
     </View>
   );
 }

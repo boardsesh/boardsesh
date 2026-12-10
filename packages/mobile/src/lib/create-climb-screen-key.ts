@@ -31,8 +31,16 @@ export function createClimbScreenKey(
   board: CreateClimbKeyBoard,
   forkFrames?: string,
 ): string {
-  const authoringIdentity =
-    editClimbUuid && editClimbUuid !== 'new' ? `edit:${editClimbUuid}` : forkFrames ? 'fork' : 'new';
+  const resolveAuthoringIdentity = () => {
+    if (editClimbUuid && editClimbUuid !== 'new') {
+      return `edit:${editClimbUuid}`;
+    }
+    if (forkFrames) {
+      return 'fork' as const;
+    }
+    return 'new' as const;
+  };
+  const authoringIdentity = resolveAuthoringIdentity();
   const spray = sprayAuthoringIdentityToken(board.boardName, board.layoutId);
   return `${authoringIdentity}:${board.boardName}:${board.layoutId}:${board.sizeId}${spray}:${board.setIds}`;
 }

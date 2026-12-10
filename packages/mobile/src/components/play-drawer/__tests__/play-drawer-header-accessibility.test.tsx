@@ -64,12 +64,17 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) =>
-      options && 'setter' in options
-        ? `${key}:${String(options.setter)}`
-        : options && 'angle' in options
-          ? `${key}:${String(options.angle)}`
-          : key,
+    t: (key: string, options?: Record<string, unknown>) => {
+      if (options && 'setter' in options) {
+        return `${key}:${String(options.setter)}`;
+      } else {
+        if (options && 'angle' in options) {
+          return `${key}:${String(options.angle)}`;
+        } else {
+          return key;
+        }
+      }
+    },
   }),
 }));
 vi.mock('@boardsesh/board-constants/grade-colors', () => ({

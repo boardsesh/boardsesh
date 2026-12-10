@@ -93,20 +93,24 @@ export async function renderStoreCreatives(options: StoreCreativeOptions): Promi
       : captures.map(({ buffer }) => buffer);
   const assets = [];
   for (const placement of ['header', 'search-results'] as const) {
-    const buffer =
-      placement === 'header'
-        ? page
-          ? await frameStoreHeader(headerCaptures, { sprayPhoto })
-          : await frameStoreHeader(
-              fanCaptures.map(({ buffer }) => buffer),
-              { slots: FAN_HEADER_SLOTS },
-            )
-        : await frameShowcaseComposition(
-            captures.map(({ buffer }) => buffer),
-            caption,
-            'store-boards',
-            { placement },
-          );
+    let buffer: Buffer;
+    if (placement === 'header') {
+      if (page) {
+        buffer = await frameStoreHeader(headerCaptures, { sprayPhoto });
+      } else {
+        buffer = await frameStoreHeader(
+          fanCaptures.map(({ buffer }) => buffer),
+          { slots: FAN_HEADER_SLOTS },
+        );
+      }
+    } else {
+      buffer = await frameShowcaseComposition(
+        captures.map(({ buffer }) => buffer),
+        caption,
+        'store-boards',
+        { placement },
+      );
+    }
     assets.push({ placement, buffer, file: `${placement}.png`, ...STORE_CREATIVE_PLACEMENTS[placement] });
   }
   // Complete both renders before publishing either, so a bad localized caption leaves old exports intact.
@@ -114,6 +118,15 @@ export async function renderStoreCreatives(options: StoreCreativeOptions): Promi
   for (const asset of assets) {
     writeFileSync(join(output, asset.file), asset.buffer);
   }
+  const resolveSourceOrder = () => {
+    if (!page) {
+      return [...DEFAULT_HEADER_SOURCES];
+    }
+    if (variant === 'spray') {
+      return [captures[1].name, captures[0].name, captures[2].name];
+    }
+    return sourceNames;
+  };
   writeFileSync(
     join(output, 'creative-assets.json'),
     `${JSON.stringify(
@@ -125,11 +138,7 @@ export async function renderStoreCreatives(options: StoreCreativeOptions): Promi
         cppManifestSha256: page ? sha256Screenshot(readFileSync(CPP_MANIFEST_PATH)) : undefined,
         header: {
           textless: true,
-          sourceOrder: !page
-            ? [...DEFAULT_HEADER_SOURCES]
-            : variant === 'spray'
-              ? [captures[1].name, captures[0].name, captures[2].name]
-              : sourceNames,
+          sourceOrder: resolveSourceOrder(),
           slots: page ? TRIO_HEADER_SLOTS : FAN_HEADER_SLOTS,
           background: '#110A20',
           glow: '#7C3AED',

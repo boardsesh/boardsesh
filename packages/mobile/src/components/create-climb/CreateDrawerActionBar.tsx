@@ -181,6 +181,15 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
     onSelectBrush(role);
   };
 
+  const resolveAccessibilityValueText = () => {
+    if (heatmapActive) {
+      if (selectedBrush === 'OFF') {
+        return t('mobile.create.brush.erase');
+      }
+      return roleLabels[selectedBrush];
+    }
+    return undefined;
+  };
   return (
     <View style={[drawerActionBarStyles.container, { borderTopColor: systemColors.separator }]}>
       <View style={styles.brushRow}>
@@ -280,13 +289,7 @@ export const CreateDrawerActionBar = memo(function CreateDrawerActionBar({
             checked={heatmapActive}
             accessibilityLabel={t('mobile.heatmap.toggle')}
             // The heat follows the brush, so the brush is what it is showing.
-            accessibilityValueText={
-              heatmapActive
-                ? selectedBrush === 'OFF'
-                  ? t('mobile.create.brush.erase')
-                  : roleLabels[selectedBrush]
-                : undefined
-            }
+            accessibilityValueText={resolveAccessibilityValueText()}
           />
         ) : null}
         {/* Not a play glyph: this pushes the climb into the queue, which lights

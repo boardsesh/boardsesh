@@ -83,15 +83,21 @@ async function originalGroups(timeZone = 'UTC') {
       byGroup.set(groupId, { groupId, occurredAt: climb.occurredAt, climbCount: 1 });
     }
   }
-  return [...byGroup.values()].sort((left, right) =>
-    left.occurredAt !== right.occurredAt
-      ? left.occurredAt < right.occurredAt
-        ? 1
-        : -1
-      : left.groupId < right.groupId
-        ? 1
-        : -1,
-  );
+  return [...byGroup.values()].sort((left, right) => {
+    if (left.occurredAt !== right.occurredAt) {
+      if (left.occurredAt < right.occurredAt) {
+        return 1;
+      } else {
+        return -1;
+      }
+    } else {
+      if (left.groupId < right.groupId) {
+        return 1;
+      } else {
+        return -1;
+      }
+    }
+  });
 }
 
 function summarise(rows: CrewClimbCandidateRow[]) {

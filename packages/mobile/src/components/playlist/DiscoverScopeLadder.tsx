@@ -82,12 +82,23 @@ export const DiscoverScopeLadder = memo(function DiscoverScopeLadder({
     }
     const names = row.layoutIds.map(layoutName);
     const layouts = joinLayoutNames(names, row.moreLayouts > 0, joinNames);
-    const subtitle =
-      row.moreLayouts > 0
-        ? t('library.ladder.otherLayoutsMore', { layouts, count: row.moreLayouts })
-        : names.length > 0
-          ? t('library.ladder.otherLayouts', { layouts })
-          : t('library.ladder.otherLayoutsAny', { brand: brandLabel });
+    const resolveSubtitle = () => {
+      if (row.moreLayouts > 0) {
+        return t('library.ladder.otherLayoutsMore', {
+          layouts,
+          count: row.moreLayouts,
+        });
+      }
+      if (names.length > 0) {
+        return t('library.ladder.otherLayouts', {
+          layouts,
+        });
+      }
+      return t('library.ladder.otherLayoutsAny', {
+        brand: brandLabel,
+      });
+    };
+    const subtitle = resolveSubtitle();
     return (
       <ArtRow
         key="brand"

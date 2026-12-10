@@ -432,15 +432,27 @@ function RestLine({ rest, nextItem }: { rest: WorkoutRunnerRest; nextItem: Climb
   const { systemColors } = useTheme();
   const display = useRestTimerDisplay();
   const nextName = nextItem?.climb.name ?? null;
-  const caption = rest.nextRep
-    ? t('mobile.workoutRunner.thenRep', { number: rest.nextRep.number, total: rest.nextRep.total })
-    : rest.staysOnClimb
-      ? t('mobile.workoutRunner.thenTryAgain')
-      : !rest.drivesWall
-        ? t('mobile.restTimer.autoAdvanceBlocked')
-        : nextName
-          ? t('mobile.workoutRunner.thenNext', { name: nextName })
-          : null;
+  const resolveCaption = () => {
+    if (rest.nextRep) {
+      return t('mobile.workoutRunner.thenRep', {
+        number: rest.nextRep.number,
+        total: rest.nextRep.total,
+      });
+    }
+    if (rest.staysOnClimb) {
+      return t('mobile.workoutRunner.thenTryAgain');
+    }
+    if (!rest.drivesWall) {
+      return t('mobile.restTimer.autoAdvanceBlocked');
+    }
+    if (nextName) {
+      return t('mobile.workoutRunner.thenNext', {
+        name: nextName,
+      });
+    }
+    return null;
+  };
+  const caption = resolveCaption();
   const label = restLabel(rest, t);
   const spokenParts = [label, restTimerClockAccessibilityLabel(display, t)];
   if (caption) {

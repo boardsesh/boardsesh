@@ -120,12 +120,16 @@ export function RestTimerAutoAdvanceSettingView({
 }) {
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
-  const blockedReason =
-    driverBlockedReason !== null && !followsCrewClock
-      ? t('mobile.restTimer.autoAdvanceBlocked')
-      : hasRestLength(targetSeconds)
-        ? null
-        : t('mobile.restTimer.autoAdvanceNeedsLength');
+  const resolveBlockedReason = () => {
+    if (driverBlockedReason !== null && !followsCrewClock) {
+      return t('mobile.restTimer.autoAdvanceBlocked');
+    }
+    if (hasRestLength(targetSeconds)) {
+      return null;
+    }
+    return t('mobile.restTimer.autoAdvanceNeedsLength');
+  };
+  const blockedReason = resolveBlockedReason();
   const crewDescription = followsCrewClock ? restTimerCrewAutoAdvanceDescription(role, pacerDisplayName, t) : null;
 
   return (

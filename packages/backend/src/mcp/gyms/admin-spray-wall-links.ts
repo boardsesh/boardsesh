@@ -151,6 +151,15 @@ export async function inspectSprayWallGymLinks(
             const board = boards.find((candidate) => candidate.uuid === boardUuid)!;
             const policy = policies.find((candidate) => candidate.resourceId === board.uuid);
             const owner = owners.find((candidate) => candidate.id === board.ownerId);
+            const resolveAudience = () => {
+              if (board.isUnlisted) {
+                return 'unlisted' as const;
+              }
+              if (board.isPublic) {
+                return 'public' as const;
+              }
+              return 'only_me' as const;
+            };
             return {
               boardUuid: board.uuid,
               name: board.name,
@@ -166,7 +175,7 @@ export async function inspectSprayWallGymLinks(
               isUnlisted: board.isUnlisted,
               hideLocation: board.hideLocation,
               hasPrivacyOverride: !!policy,
-              audience: policy?.audience ?? (board.isUnlisted ? 'unlisted' : board.isPublic ? 'public' : 'only_me'),
+              audience: policy?.audience ?? resolveAudience(),
               locationAudience: policy?.locationAudience ?? (board.hideLocation ? 'only_me' : 'public'),
               legacyGymMemberAccess: legacyGymMemberAccess(board, policy),
               gymUuid: linkedGyms.find((candidate) => candidate.id === board.gymId)?.uuid ?? null,

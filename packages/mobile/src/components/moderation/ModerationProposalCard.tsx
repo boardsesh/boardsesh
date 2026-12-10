@@ -137,13 +137,18 @@ export const ModerationProposalCard = memo(function ModerationProposalCard({
       // the hide warning nor a red button.
       const unhidesTheClimb = isApprove && isUnhideProposal(proposal);
       const hidesTheClimb = isApprove && proposal.type === 'hide' && !unhidesTheClimb;
+      const resolveMessage = () => {
+        if (hidesTheClimb) {
+          return t('mobile.moderation.confirm.approve.hideMessage');
+        }
+        if (unhidesTheClimb) {
+          return t('mobile.moderation.confirm.approve.unhideMessage');
+        }
+        return t(isApprove ? 'mobile.moderation.confirm.approve.message' : 'mobile.moderation.confirm.reject.message');
+      };
       const confirmed = await confirm({
         title: t(isApprove ? 'mobile.moderation.confirm.approve.title' : 'mobile.moderation.confirm.reject.title'),
-        message: hidesTheClimb
-          ? t('mobile.moderation.confirm.approve.hideMessage')
-          : unhidesTheClimb
-            ? t('mobile.moderation.confirm.approve.unhideMessage')
-            : t(isApprove ? 'mobile.moderation.confirm.approve.message' : 'mobile.moderation.confirm.reject.message'),
+        message: resolveMessage(),
         confirmLabel: t('mobile.moderation.confirm.confirm'),
         cancelLabel: tCommon('actions.cancel'),
         // Approving a hide takes a climb off everyone's lists, and a rejection

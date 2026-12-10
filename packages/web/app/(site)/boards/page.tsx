@@ -81,19 +81,9 @@ export default async function SupportedBoardsPage() {
               </Box>
             );
           });
-          return (
-            <Box
-              component="li"
-              id={board}
-              key={board}
-              className={styles.panel}
-              data-board={board}
-              data-layouts={multipleLayouts ? 'multiple' : 'single'}
-            >
-              <Typography component="h2" variant="h5" id={headingId} className={styles.heading}>
-                {board === 'spray' ? t('sprayLabel') : boardLabel}
-              </Typography>
-              {board === 'spray' ? (
+          const renderBoardFigure = () => {
+            if (board === 'spray') {
+              return (
                 <Box component="figure" className={styles.figure}>
                   <Box className={styles.stage}>
                     <img
@@ -109,19 +99,53 @@ export default async function SupportedBoardsPage() {
                     {t('sprayGalleryCaption')}
                   </Typography>
                 </Box>
-              ) : multipleLayouts ? (
+              );
+            }
+            if (multipleLayouts) {
+              return (
                 <BoardLayoutRail
                   labelledBy={headingId}
-                  previousLabel={t('previousLayouts', { board: boardLabel })}
-                  nextLabel={t('nextLayouts', { board: boardLabel })}
+                  previousLabel={t('previousLayouts', {
+                    board: boardLabel,
+                  })}
+                  nextLabel={t('nextLayouts', {
+                    board: boardLabel,
+                  })}
                 >
                   {figures}
                 </BoardLayoutRail>
-              ) : figures.length > 0 ? (
-                <Box component="ul" role="list" sx={{ listStyle: 'none', p: 0, m: 0 }}>
+              );
+            }
+            if (figures.length > 0) {
+              return (
+                <Box
+                  component="ul"
+                  role="list"
+                  sx={{
+                    listStyle: 'none',
+                    p: 0,
+                    m: 0,
+                  }}
+                >
                   {figures}
                 </Box>
-              ) : null}
+              );
+            }
+            return null;
+          };
+          return (
+            <Box
+              component="li"
+              id={board}
+              key={board}
+              className={styles.panel}
+              data-board={board}
+              data-layouts={multipleLayouts ? 'multiple' : 'single'}
+            >
+              <Typography component="h2" variant="h5" id={headingId} className={styles.heading}>
+                {board === 'spray' ? t('sprayLabel') : boardLabel}
+              </Typography>
+              {renderBoardFigure()}
               <Box>
                 <BoardAppGuideLink board={board} />
               </Box>

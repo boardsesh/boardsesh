@@ -79,21 +79,42 @@ function BoardLinkPromptComponent({ viewerIsOwner, hasNoSends }: BoardLinkPrompt
 
   // Static `t()` literals only — the linter hard-fails on `t(variable)` and the
   // orphan checker only sees literals, so each branch spells its own keys out.
-  const title = isMoonBoard
-    ? t('mobile.boardLink.moonboardTitle')
-    : linkable
-      ? t('mobile.boardLink.title', { boardName })
-      : t('mobile.boardLink.titleGeneric');
-  const body = isMoonBoard
-    ? t('mobile.boardLink.moonboardBody')
-    : linkable
-      ? t('mobile.boardLink.body', { boardName })
-      : t('mobile.boardLink.bodyGeneric');
-  const cta = isMoonBoard
-    ? t('mobile.boardLink.moonboardCta')
-    : linkable
-      ? t('mobile.boardLink.cta', { boardName })
-      : t('mobile.boardLink.ctaGeneric');
+  const resolveTitle = () => {
+    if (isMoonBoard) {
+      return t('mobile.boardLink.moonboardTitle');
+    }
+    if (linkable) {
+      return t('mobile.boardLink.title', {
+        boardName,
+      });
+    }
+    return t('mobile.boardLink.titleGeneric');
+  };
+  const title = resolveTitle();
+  const resolveBody = () => {
+    if (isMoonBoard) {
+      return t('mobile.boardLink.moonboardBody');
+    }
+    if (linkable) {
+      return t('mobile.boardLink.body', {
+        boardName,
+      });
+    }
+    return t('mobile.boardLink.bodyGeneric');
+  };
+  const body = resolveBody();
+  const resolveCta = () => {
+    if (isMoonBoard) {
+      return t('mobile.boardLink.moonboardCta');
+    }
+    if (linkable) {
+      return t('mobile.boardLink.cta', {
+        boardName,
+      });
+    }
+    return t('mobile.boardLink.ctaGeneric');
+  };
+  const cta = resolveCta();
 
   return (
     <View style={[styles.card, { backgroundColor: systemColors.secondaryBackground }]}>

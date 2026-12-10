@@ -208,7 +208,15 @@ export function useSprayLedPreviewForSettings(
         },
         'lit',
       );
-      return !completed ? 'unavailable' : restoredSingle ? 'single' : 'unit';
+      if (!completed) {
+        return 'unavailable';
+      } else {
+        if (restoredSingle) {
+          return 'single';
+        } else {
+          return 'unit';
+        }
+      }
     },
     [run],
   );

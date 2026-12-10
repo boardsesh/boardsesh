@@ -18,8 +18,23 @@ vi.mock('react-native', () => ({
 vi.mock('expo-router', () => ({ useFocusEffect: () => {} }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { count?: number; grade?: string }) =>
-      options?.count != null ? `${key}:${options.count}` : options?.grade != null ? `${key}:${options.grade}` : key,
+    t: (
+      key: string,
+      options?: {
+        count?: number;
+        grade?: string;
+      },
+    ) => {
+      if (options?.count != null) {
+        return `${key}:${options.count}`;
+      } else {
+        if (options?.grade != null) {
+          return `${key}:${options.grade}`;
+        } else {
+          return key;
+        }
+      }
+    },
     i18n: { language: 'en-US' },
   }),
 }));

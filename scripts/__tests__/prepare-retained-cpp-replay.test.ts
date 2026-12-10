@@ -510,14 +510,19 @@ describe('original native replay provenance', () => {
     if (kind === 'producer after pin') {
       source.client.isAncestor = (ancestor) => ancestor !== producerSha;
     }
-    const changed =
-      kind === 'manifest'
-        ? 'app-stores/apple/custom-product-pages.json'
-        : kind === 'caption'
-          ? 'app-stores/presentation/en-US.json'
-          : kind === 'workflow'
-            ? '.github/workflows/mobile-screenshots-ios.yml'
-            : undefined;
+    const resolveChanged = () => {
+      if (kind === 'manifest') {
+        return 'app-stores/apple/custom-product-pages.json' as const;
+      }
+      if (kind === 'caption') {
+        return 'app-stores/presentation/en-US.json' as const;
+      }
+      if (kind === 'workflow') {
+        return '.github/workflows/mobile-screenshots-ios.yml' as const;
+      }
+      return undefined;
+    };
+    const changed = resolveChanged();
     const original = source.client.source.bind(source.client);
     source.client.source = (commit, path) =>
       commit === pin && path === changed

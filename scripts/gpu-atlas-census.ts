@@ -157,11 +157,20 @@ function main() {
   });
   const failed = rows.filter((row) => 'error' in row).length;
   const complete = entries.length === CATALOGUE_CONFIGURATION_COUNT;
+  const resolveMode = () => {
+    if (configsOnly) {
+      return 'configs-only' as const;
+    }
+    if (baseline) {
+      return 'baseline' as const;
+    }
+    return 'candidate' as const;
+  };
   writeFileSync(
     resolve(outputDirectory, 'census.json'),
     `${JSON.stringify(
       {
-        mode: configsOnly ? 'configs-only' : baseline ? 'baseline' : 'candidate',
+        mode: resolveMode(),
         entries: rows.length,
         expectedEntries: CATALOGUE_CONFIGURATION_COUNT,
         failed,

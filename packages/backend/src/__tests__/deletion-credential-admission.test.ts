@@ -457,11 +457,16 @@ async function connect(url: string, token: string | null) {
   const frames: { type: string; id?: string; payload?: unknown }[] = [];
   const closed = new Promise<number>((resolve) => socket.once('close', (code) => resolve(code)));
   socket.on('message', (message) => {
-    const buffer = Array.isArray(message)
-      ? Buffer.concat(message)
-      : Buffer.isBuffer(message)
-        ? message
-        : Buffer.from(message);
+    const resolveBuffer = () => {
+      if (Array.isArray(message)) {
+        return Buffer.concat(message);
+      }
+      if (Buffer.isBuffer(message)) {
+        return message;
+      }
+      return Buffer.from(message);
+    };
+    const buffer = resolveBuffer();
     frames.push(JSON.parse(buffer.toString('utf8')) as (typeof frames)[number]);
   });
   await bounded(

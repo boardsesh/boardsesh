@@ -758,19 +758,30 @@ describe('global-admin duplicate inspection and repair', () => {
     const additional = await db
       .insert(tables.userBoards)
       .values(
-        Array.from({ length: 4 }, (_, index) => ({
-          uuid: randomUUID(),
-          slug: randomUUID(),
-          name: `Duplicate wall ${index}`,
-          ownerId,
-          gymId: duplicateGym.id,
-          boardType: 'moonboard',
-          layoutId: index === 0 ? 2 : 5,
-          sizeId: 1,
-          setIds: index === 0 ? '2,3,4' : index === 1 ? '17,18,19,21,22,23' : fullSets,
-          isPublic: true,
-          hideLocation: false,
-        })),
+        Array.from({ length: 4 }, (_, index) => {
+          const resolveSetIds = () => {
+            if (index === 0) {
+              return '2,3,4' as const;
+            }
+            if (index === 1) {
+              return '17,18,19,21,22,23' as const;
+            }
+            return fullSets;
+          };
+          return {
+            uuid: randomUUID(),
+            slug: randomUUID(),
+            name: `Duplicate wall ${index}`,
+            ownerId,
+            gymId: duplicateGym.id,
+            boardType: 'moonboard',
+            layoutId: index === 0 ? 2 : 5,
+            sizeId: 1,
+            setIds: resolveSetIds(),
+            isPublic: true,
+            hideLocation: false,
+          };
+        }),
       )
       .returning();
     const seedProblemUuid = randomUUID();

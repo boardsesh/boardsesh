@@ -127,7 +127,15 @@ export type SwapLookState = WallSwapState & {
 
 function clampUnit(value: number): number {
   'worklet';
-  return value > 0 ? (value < 1 ? value : 1) : 0;
+  if (value > 0) {
+    if (value < 1) {
+      return value;
+    } else {
+      return 1;
+    }
+  } else {
+    return 0;
+  }
 }
 
 /** The tuning a flick run's commit swaps with: the same swap scaled to `runSwapMs`. */
@@ -305,7 +313,16 @@ export function swapLookDriver(options: SwapLookDriverOptions): BoardTransitionD
 
     // Arrival codes, by page. A climb arriving on the right of the one being
     // left comes in from the right edge; a calm one is a flick run's.
-    const calmSwap = reset ? false : commits ? run : previous.calmSwap;
+    const resolveCalmSwap = () => {
+      if (reset) {
+        return false as const;
+      }
+      if (commits) {
+        return run;
+      }
+      return previous.calmSwap;
+    };
+    const calmSwap = resolveCalmSwap();
     const calm = calmRuns && (calmDrag || (calmSwap && state.swapping));
     const entering = (state.dir > 0 ? ARRIVES_FROM_RIGHT : ARRIVES_FROM_LEFT) + (calm ? ARRIVES_CALM : 0);
     const outgoingArrives = arrivalCode(flagFor(previous, state.from), state.outgoing, false, entering);

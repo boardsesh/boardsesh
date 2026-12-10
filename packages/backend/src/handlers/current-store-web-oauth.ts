@@ -59,12 +59,16 @@ export async function handleCurrentStoreWebOAuth(
     sendJson(response, 401, { error: 'unauthorized' });
     return;
   }
-  const operation =
-    request.url === WEB_OAUTH_COMMAND_PATHS.intent
-      ? 'intent'
-      : request.url === WEB_OAUTH_COMMAND_PATHS.resolve
-        ? 'resolve'
-        : undefined;
+  const resolveOperation = () => {
+    if (request.url === WEB_OAUTH_COMMAND_PATHS.intent) {
+      return 'intent' as const;
+    }
+    if (request.url === WEB_OAUTH_COMMAND_PATHS.resolve) {
+      return 'resolve' as const;
+    }
+    return undefined;
+  };
+  const operation = resolveOperation();
   if (!operation) {
     sendJson(response, 404, { error: 'disabled' });
     return;

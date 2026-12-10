@@ -181,14 +181,16 @@ void describe('database driver TLS handshakes', { timeout: 60_000 }, () => {
             },
           );
           const outcome = JSON.parse(stdout.trim()) as { code: string };
-          assert.equal(
-            outcome.code,
-            scenario === 'trusted'
-              ? '28000'
-              : scenario.startsWith('untrusted')
-                ? 'DEPTH_ZERO_SELF_SIGNED_CERT'
-                : 'ERR_TLS_CERT_ALTNAME_INVALID',
-          );
+          const resolveExpectedTlsError = () => {
+            if (scenario === 'trusted') {
+              return '28000' as const;
+            }
+            if (scenario.startsWith('untrusted')) {
+              return 'DEPTH_ZERO_SELF_SIGNED_CERT' as const;
+            }
+            return 'ERR_TLS_CERT_ALTNAME_INVALID' as const;
+          };
+          assert.equal(outcome.code, resolveExpectedTlsError());
         } finally {
           for (const socket of sockets) {
             socket.destroy();

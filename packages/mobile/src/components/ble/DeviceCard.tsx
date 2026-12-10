@@ -34,7 +34,16 @@ function RssiIndicator({ strength }: { strength: RssiStrength }) {
   const inactiveColor = systemColors.fill;
 
   const barHeights = [8, 13, 18];
-  const activeBars = strength === 'strong' ? 3 : strength === 'good' ? 2 : 1;
+  const resolveActiveBars = () => {
+    if (strength === 'strong') {
+      return 3 as const;
+    }
+    if (strength === 'good') {
+      return 2 as const;
+    }
+    return 1 as const;
+  };
+  const activeBars = resolveActiveBars();
 
   return (
     <View style={styles.rssiContainer}>

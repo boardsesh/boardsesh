@@ -161,7 +161,16 @@ export function parsePreviewBases(payload: unknown): PreviewBases | null {
   }
   const record = bases as Record<string, unknown>;
   const { version, mainSha, trainSha, sourceBaseRef, sourceBaseSha, releaseTag, releaseSha, releaseRuntime } = record;
-  const keys = version === 1 ? LEGACY_PREVIEW_BASE_KEYS : version === 3 ? RELEASE_PREVIEW_BASE_KEYS : PREVIEW_BASE_KEYS;
+  const resolveKeys = () => {
+    if (version === 1) {
+      return LEGACY_PREVIEW_BASE_KEYS;
+    }
+    if (version === 3) {
+      return RELEASE_PREVIEW_BASE_KEYS;
+    }
+    return PREVIEW_BASE_KEYS;
+  };
+  const keys = resolveKeys();
   if (
     Object.keys(record).length !== keys.length ||
     !keys.every((key) => Object.hasOwn(record, key)) ||

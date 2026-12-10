@@ -216,6 +216,30 @@ export function WledBluetoothInstaller({
   const hotspotMessage = isHotspotError(snapshot.error)
     ? hotspotErrorText[snapshot.error as keyof typeof hotspotErrorText]
     : null;
+  const resolveReady = () => {
+    if (snapshot.release?.channel === 'beta') {
+      return t('sprayLed.installer.betaReady');
+    }
+    if (snapshot.release) {
+      return t('sprayLed.installer.ready');
+    }
+    if (snapshot.needsDownload) {
+      return t('sprayLed.installer.hotspot.recovered');
+    }
+    return t('sprayLed.installer.unqualified');
+  };
+  const resolveFailed = () => {
+    if (snapshot.error === 'checksum') {
+      return t('sprayLed.installer.checksumFailed');
+    }
+    if (snapshot.error === 'preservation') {
+      return t('sprayLed.installer.preservationFailed');
+    }
+    if (hotspotMode) {
+      return t('sprayLed.installer.hotspot.failed');
+    }
+    return t('sprayLed.installer.failed');
+  };
   const status = {
     idle: hotspotMode ? t('sprayLed.installer.hotspot.hint') : t('sprayLed.installer.hint'),
     inspecting: t('sprayLed.installer.inspecting'),
@@ -223,15 +247,7 @@ export function WledBluetoothInstaller({
       ? t('sprayLed.installer.hotspot.locked', { ssid: hotspot.ssid })
       : t('sprayLed.installer.locked'),
     backingUp: t('sprayLed.installer.backingUp'),
-    ready:
-      snapshot.release?.channel === 'beta'
-        ? t('sprayLed.installer.betaReady')
-        : snapshot.release
-          ? t('sprayLed.installer.ready')
-          : // Recovered over the hotspot before any download: the offer needs the internet first.
-            snapshot.needsDownload
-            ? t('sprayLed.installer.hotspot.recovered')
-            : t('sprayLed.installer.unqualified'),
+    ready: resolveReady(),
     downloading: hotspotMode ? t('sprayLed.installer.hotspot.downloading') : t('sprayLed.installer.downloading'),
     connecting: t('sprayLed.installer.hotspot.connecting'),
     uploading:
@@ -246,15 +262,7 @@ export function WledBluetoothInstaller({
       (snapshot.error === 'protection'
         ? t('sprayLed.installer.protectionFailed')
         : t('sprayLed.installer.interrupted')),
-    failed:
-      hotspotMessage ??
-      (snapshot.error === 'checksum'
-        ? t('sprayLed.installer.checksumFailed')
-        : snapshot.error === 'preservation'
-          ? t('sprayLed.installer.preservationFailed')
-          : hotspotMode
-            ? t('sprayLed.installer.hotspot.failed')
-            : t('sprayLed.installer.failed')),
+    failed: hotspotMessage ?? resolveFailed(),
   }[snapshot.stage];
   const idleOrDone = !busy && !['ready', 'interrupted'].includes(snapshot.stage);
   const suggestedName = controllerName(wallName ?? '') || controllerName(snapshot.identity?.name ?? '');
@@ -269,10 +277,13 @@ export function WledBluetoothInstaller({
       ir: t('sprayLed.installer.features.ir'),
       espnow: t('sprayLed.installer.features.espnow'),
     })[feature] ?? feature;
-  const droppedFeatures =
-    snapshot.stage === 'ready' && snapshot.backup && snapshot.release && snapshot.identity
-      ? droppedFeaturesInUse(snapshot.backup.config, sourceProfileFor(snapshot.release, snapshot.identity))
-      : [];
+  const resolveDroppedFeatures = () => {
+    if (snapshot.stage === 'ready' && snapshot.backup && snapshot.release && snapshot.identity) {
+      return droppedFeaturesInUse(snapshot.backup.config, sourceProfileFor(snapshot.release, snapshot.identity));
+    }
+    return [];
+  };
+  const droppedFeatures = resolveDroppedFeatures();
   const droppedNames = droppedFeatures.map(featureName).join(', ');
   const ledOutput =
     snapshot.stage === 'ready' && snapshot.backup && requiredLedCount
@@ -282,6 +293,52 @@ export function WledBluetoothInstaller({
     hotspotMode && snapshot.backup && snapshot.identity
       ? blocksHotspotUpdate(snapshot.backup.config, snapshot.identity.version)
       : false;
+  const renderHotspotCredentialsForm = () => {
+    if (hotspotMode && idleOrDone && snapshot.stage !== 'complete' && !web) {
+      return (
+        <>
+          <SectionLabel>{t('sprayLed.installer.hotspot.ssid')}</SectionLabel>
+          <BuilderTextInput
+            value={hotspot.ssid}
+            onChangeText={(ssid) =>
+              setHotspot({
+                ...hotspot,
+                ssid,
+              })
+            }
+            accessibilityLabel={t('sprayLed.installer.hotspot.ssid')}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={32}
+            editable={!disabled}
+          />
+          <SectionLabel>{t('sprayLed.installer.hotspot.passwordLabel')}</SectionLabel>
+          <BuilderTextInput
+            value={hotspot.passphrase}
+            onChangeText={(passphrase) =>
+              setHotspot({
+                ...hotspot,
+                passphrase,
+              })
+            }
+            accessibilityLabel={t('sprayLed.installer.hotspot.passwordLabel')}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            maxLength={63}
+            editable={!disabled}
+          />
+          <SwitchRow
+            label={t('sprayLed.installer.confirmBeta')}
+            value={betaConfirmed}
+            onValueChange={setBetaConfirmed}
+            disabled={disabled}
+          />
+        </>
+      );
+    }
+    return null;
+  };
   return (
     <View style={{ gap: spacing[2] }}>
       <Text variant="headline">{t('sprayLed.installer.title')}</Text>
@@ -309,37 +366,7 @@ export function WledBluetoothInstaller({
       >
         {web ? t('sprayLed.installer.nativeOnly') : status}
       </Text>
-      {hotspotMode && idleOrDone && snapshot.stage !== 'complete' && !web ? (
-        <>
-          <SectionLabel>{t('sprayLed.installer.hotspot.ssid')}</SectionLabel>
-          <BuilderTextInput
-            value={hotspot.ssid}
-            onChangeText={(ssid) => setHotspot({ ...hotspot, ssid })}
-            accessibilityLabel={t('sprayLed.installer.hotspot.ssid')}
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={32}
-            editable={!disabled}
-          />
-          <SectionLabel>{t('sprayLed.installer.hotspot.passwordLabel')}</SectionLabel>
-          <BuilderTextInput
-            value={hotspot.passphrase}
-            onChangeText={(passphrase) => setHotspot({ ...hotspot, passphrase })}
-            accessibilityLabel={t('sprayLed.installer.hotspot.passwordLabel')}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            maxLength={63}
-            editable={!disabled}
-          />
-          <SwitchRow
-            label={t('sprayLed.installer.confirmBeta')}
-            value={betaConfirmed}
-            onValueChange={setBetaConfirmed}
-            disabled={disabled}
-          />
-        </>
-      ) : null}
+      {renderHotspotCredentialsForm()}
       {snapshot.stage === 'complete' && droppedAtInstall.length ? (
         <Text variant="footnote" color={systemColors.secondaryLabel}>
           {t('sprayLed.installer.droppedFeaturesDone', { features: droppedAtInstall.map(featureName).join(', ') })}

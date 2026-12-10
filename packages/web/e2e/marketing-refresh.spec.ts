@@ -167,10 +167,19 @@ for (const width of [1440, 390]) {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect(overflow, route).toBeLessThanOrEqual(1);
       await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(14, 14, 14)');
-      await expect(page.locator('h1')).toHaveCSS(
-        'font-size',
-        route === '/' ? (width === 390 ? '40px' : '64px') : width === 390 ? '32px' : '40px',
-      );
+      const resolveExpectedHeadingSize = () => {
+        if (route === '/') {
+          if (width === 390) {
+            return '40px' as const;
+          }
+          return '64px' as const;
+        }
+        if (width === 390) {
+          return '32px' as const;
+        }
+        return '40px' as const;
+      };
+      await expect(page.locator('h1')).toHaveCSS('font-size', resolveExpectedHeadingSize());
     }
   });
 }

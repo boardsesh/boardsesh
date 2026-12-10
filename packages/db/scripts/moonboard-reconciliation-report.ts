@@ -82,7 +82,15 @@ export function planResidualGroups({ climbs, aliases }: ReconciliationSnapshot) 
         }
         return left.createdAt < right.createdAt ? -1 : 1;
       }
-      return left.uuid < right.uuid ? -1 : left.uuid === right.uuid ? 0 : 1;
+      if (left.uuid < right.uuid) {
+        return -1;
+      } else {
+        if (left.uuid === right.uuid) {
+          return 0;
+        } else {
+          return 1;
+        }
+      }
     });
     const statsByAngle = new Map<number, { name: string | null; upstream: number }[]>();
     for (const root of roots) {
@@ -118,7 +126,17 @@ export function planResidualGroups({ climbs, aliases }: ReconciliationSnapshot) 
         }),
     });
   }
-  return groups.sort((left, right) => (left.key < right.key ? -1 : left.key === right.key ? 0 : 1));
+  return groups.sort((left, right) => {
+    if (left.key < right.key) {
+      return -1;
+    } else {
+      if (left.key === right.key) {
+        return 0;
+      } else {
+        return 1;
+      }
+    }
+  });
 }
 
 export function holdDifferences(stored: readonly Hold[], current: readonly Hold[]) {
@@ -242,6 +260,18 @@ export function buildReconciliationReport(
         redirect: snapshot.aliases.get(uuid) ?? null,
         terminalUuid: terminalCanonicalUuid(uuid, snapshot.aliases) ?? null,
       }));
+    const resolveStatus = () => {
+      if (previousParseError) {
+        return 'unparseable-previous-moves' as const;
+      }
+      if (previousFingerprint === null) {
+        return 'no-previous-holds' as const;
+      }
+      if (previousFingerprint === mapped.holdFingerprint) {
+        return 'unchanged-holds' as const;
+      }
+      return 'changed-holds' as const;
+    };
     skipped.push({
       problemId: problem.id,
       name: problem.name,
@@ -268,13 +298,7 @@ export function buildReconciliationReport(
       ].sort(),
       currentHolds: mapped.holds,
       history: {
-        status: previousParseError
-          ? 'unparseable-previous-moves'
-          : previousFingerprint === null
-            ? 'no-previous-holds'
-            : previousFingerprint === mapped.holdFingerprint
-              ? 'unchanged-holds'
-              : 'changed-holds',
+        status: resolveStatus(),
         rawMovesChanged: olderProblem ? olderProblem.moves !== problem.moves : null,
         previousMoves: olderProblem?.moves ?? null,
         currentMoves: problem.moves,

@@ -67,15 +67,22 @@ export default function GymDiscussion({ gymUuid, title, summary, hasComments }: 
       observer.disconnect();
     };
   }, [activate, hasComments]);
-  const content = (
-    <>
-      {Runtime ? (
-        <Runtime gymUuid={gymUuid} title={title} />
-      ) : hasComments ? (
+  const renderDiscussion = () => {
+    if (Runtime) {
+      return <Runtime gymUuid={gymUuid} title={title} />;
+    }
+    if (hasComments) {
+      return (
         <Typography component="h2" variant="h6">
           {title}
         </Typography>
-      ) : null}
+      );
+    }
+    return null;
+  };
+  const content = (
+    <>
+      {renderDiscussion()}
       {failed && <Button onClick={activate}>{t('actions.retry')}</Button>}
     </>
   );

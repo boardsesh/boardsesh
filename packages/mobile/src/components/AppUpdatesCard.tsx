@@ -60,16 +60,16 @@ export function AppUpdatesCard({
           }
           inFlight.current = false;
           setBusy(false);
-          showToast(
-            t(
-              outcome === 'early-updates-next-launch'
-                ? 'qa.pick.earlyUpdatesNextLaunch'
-                : channel === 'staging'
-                  ? 'qa.pick.stagingNextLaunch'
-                  : 'qa.pick.productionNextLaunch',
-            ),
-            'info',
-          );
+          const resolveChannelPickMessage = () => {
+            if (outcome === 'early-updates-next-launch') {
+              return t('qa.pick.earlyUpdatesNextLaunch');
+            }
+            if (channel === 'staging') {
+              return t('qa.pick.stagingNextLaunch');
+            }
+            return t('qa.pick.productionNextLaunch');
+          };
+          showToast(resolveChannelPickMessage(), 'info');
         })
         .catch((error: unknown) => {
           inFlight.current = false;

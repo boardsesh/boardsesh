@@ -411,12 +411,22 @@ describe('OTA migration main rollback', () => {
     'closes an unread upload body and preserves the winner after an early 412 %s conflict',
     async (mismatch) => {
       const source = object('source update');
-      const winner =
-        mismatch === 'size'
-          ? object('x')
-          : mismatch === 'content'
-            ? object('different update')
-            : { ...object('source update'), metadata: { ...object('source update').metadata, CacheControl: 'public' } };
+      const resolveWinner = () => {
+        if (mismatch === 'size') {
+          return object('x');
+        }
+        if (mismatch === 'content') {
+          return object('different update');
+        }
+        return {
+          ...object('source update'),
+          metadata: {
+            ...object('source update').metadata,
+            CacheControl: 'public',
+          },
+        };
+      };
+      const winner = resolveWinner();
       storage.buckets.get(R2)!.set('new-runtime/bundle', source);
       storage.returnBeforeDrain = true;
       storage.earlyPutWinner = winner;

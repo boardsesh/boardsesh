@@ -112,7 +112,16 @@ export function WledBluetoothController({
     try {
       const completed = await (on ? lightAll() : clear());
       if (!operation.signal.aborted) {
-        setStatus(completed ? (on ? 'lit' : 'off') : 'failed');
+        const resolveLightingResultStatus = () => {
+          if (completed) {
+            if (on) {
+              return 'lit' as const;
+            }
+            return 'off' as const;
+          }
+          return 'failed' as const;
+        };
+        setStatus(resolveLightingResultStatus());
       }
     } finally {
       if (request.current === operation) {
@@ -120,6 +129,15 @@ export function WledBluetoothController({
       }
     }
   }
+  const renderLightingStatus = () => {
+    if (status === 'lit') {
+      return <Text variant="footnote">{t('sprayLed.lit')}</Text>;
+    }
+    if (status === 'off') {
+      return <Text variant="footnote">{t('sprayLed.off')}</Text>;
+    }
+    return null;
+  };
   return (
     <View>
       <Text variant="footnote">{t('sprayLed.bluetooth.hint')}</Text>
@@ -165,11 +183,7 @@ export function WledBluetoothController({
           />
         </>
       ) : null}
-      {status === 'lit' ? (
-        <Text variant="footnote">{t('sprayLed.lit')}</Text>
-      ) : status === 'off' ? (
-        <Text variant="footnote">{t('sprayLed.off')}</Text>
-      ) : null}
+      {renderLightingStatus()}
     </View>
   );
 }

@@ -115,43 +115,63 @@ describe('trusted workflow and artifact provenance', () => {
   });
 });
 
-const jobInput = (runId: number, name: string, steps: string[] = [], overrides: Record<string, unknown> = {}) => ({
-  id:
-    runId * 100 +
-    [
-      'resolve',
-      'prepare',
-      'qualify',
-      'tick',
-      'smokes',
-      'boot',
-      'live-store-runtimes',
-      'notify',
-      'live-store-runtimes / resolve',
-    ].indexOf(name),
-  run_id: runId,
-  run_attempt: 1,
-  head_sha: headSha,
-  run_url: `https://api.github.com/repos/${repository}/actions/runs/${runId}`,
-  name,
-  status: 'completed',
-  conclusion: steps.length === 0 ? 'skipped' : name === 'resolve' ? 'success' : 'failure',
-  steps: steps.map((name, index) => ({
+const jobInput = (runId: number, name: string, steps: string[] = [], overrides: Record<string, unknown> = {}) => {
+  const resolveConclusion = () => {
+    if (steps.length === 0) {
+      return 'skipped' as const;
+    }
+    if (name === 'resolve') {
+      return 'success' as const;
+    }
+    return 'failure' as const;
+  };
+  return {
+    id:
+      runId * 100 +
+      [
+        'resolve',
+        'prepare',
+        'qualify',
+        'tick',
+        'smokes',
+        'boot',
+        'live-store-runtimes',
+        'notify',
+        'live-store-runtimes / resolve',
+      ].indexOf(name),
+    run_id: runId,
+    run_attempt: 1,
+    head_sha: headSha,
+    run_url: `https://api.github.com/repos/${repository}/actions/runs/${runId}`,
     name,
-    number: index + 1,
     status: 'completed',
-    conclusion: [
-      'Freeze the exact archived bytes',
-      'Record blocking QA verdict',
-      'Judge and apply at most one timed step',
-    ].includes(name)
-      ? 'skipped'
-      : name.startsWith('Restore trusted checkpoint') || name === 'Retain final checkpoint even when QA fails'
-        ? 'failure'
-        : 'success',
-  })),
-  ...overrides,
-});
+    conclusion: resolveConclusion(),
+    steps: steps.map((name, index) => {
+      const resolveConclusion2 = () => {
+        if (
+          [
+            'Freeze the exact archived bytes',
+            'Record blocking QA verdict',
+            'Judge and apply at most one timed step',
+          ].includes(name)
+        ) {
+          return 'skipped' as const;
+        }
+        if (name.startsWith('Restore trusted checkpoint') || name === 'Retain final checkpoint even when QA fails') {
+          return 'failure' as const;
+        }
+        return 'success' as const;
+      };
+      return {
+        name,
+        number: index + 1,
+        status: 'completed',
+        conclusion: resolveConclusion2(),
+      };
+    }),
+    ...overrides,
+  };
+};
 
 function failedJobs(runId: number, command = 'tick') {
   return ['resolve', 'prepare', 'qualify', 'tick', 'smokes', 'boot'].map((name) => {

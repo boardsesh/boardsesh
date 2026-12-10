@@ -54,7 +54,16 @@ function syntheticRender(width: number, height: number): Buffer {
     pixels[index * 4] = (index * 7) % 256;
     pixels[index * 4 + 1] = (index * 13) % 256;
     pixels[index * 4 + 2] = (index * 29) % 256;
-    pixels[index * 4 + 3] = index % 3 === 0 ? 255 : index % 3 === 1 ? 0 : (index * 31) % 256;
+    const resolveFixtureChannel = () => {
+      if (index % 3 === 0) {
+        return 255 as const;
+      }
+      if (index % 3 === 1) {
+        return 0 as const;
+      }
+      return (index * 31) % 256;
+    };
+    pixels[index * 4 + 3] = resolveFixtureChannel();
   }
   return pixels;
 }

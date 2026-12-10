@@ -146,7 +146,16 @@ export const ArtRow = memo(function ArtRow({
     return { rowStyle: row, targetStyle: elementAccessory ? paddedTarget : row };
   }, [elementAccessory, listSpacing, selected, selectedFill]);
   // A row in a choice says "not selected" too; any other row says nothing.
-  const accessibilityState = selected ? SELECTED_STATE : accessory === 'checkmark' ? UNSELECTED_STATE : undefined;
+  const resolveAccessibilityState = () => {
+    if (selected) {
+      return SELECTED_STATE;
+    }
+    if (accessory === 'checkmark') {
+      return UNSELECTED_STATE;
+    }
+    return undefined;
+  };
+  const accessibilityState = resolveAccessibilityState();
   const hasLongPress = onLongPress !== undefined;
   const accessibilityActions = useMemo(() => {
     const longPress: AccessibilityActionInfo[] =
@@ -179,6 +188,19 @@ export const ArtRow = memo(function ArtRow({
     </Text>
   );
 
+  const renderRowAccessory = () => {
+    if (accessory === 'chevron') {
+      return <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />;
+    }
+    if (accessory === 'checkmark') {
+      return (
+        <View style={selected ? undefined : HIDDEN_CHECKMARK}>
+          <Icon name="check.small" size={17} color={selection.checkmark} />
+        </View>
+      );
+    }
+    return null;
+  };
   const content = (
     <>
       <View style={artSlotStyles[artSize]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -206,13 +228,7 @@ export const ArtRow = memo(function ArtRow({
           (subtitle ?? null)
         )}
       </View>
-      {accessory === 'chevron' ? (
-        <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
-      ) : accessory === 'checkmark' ? (
-        <View style={selected ? undefined : HIDDEN_CHECKMARK}>
-          <Icon name="check.small" size={17} color={selection.checkmark} />
-        </View>
-      ) : null}
+      {renderRowAccessory()}
     </>
   );
 

@@ -342,7 +342,16 @@ describe('actual recording transport', () => {
       const realFetch = globalThis.fetch;
       const error = Object.assign(new Error('secret-password-and-url'), { code: 'ECONNRESET' });
       vi.stubGlobal('fetch', async (url: string | URL | Request, options?: RequestInit) => {
-        if ((typeof url === 'string' ? url : url instanceof URL ? url.href : url.url).startsWith(origin)) {
+        const resolveRequestUrl = () => {
+          if (typeof url === 'string') {
+            return url;
+          }
+          if (url instanceof URL) {
+            return url.href;
+          }
+          return url.url;
+        };
+        if (resolveRequestUrl().startsWith(origin)) {
           if (phase !== 'body-error') {
             throw error;
           }
@@ -407,7 +416,16 @@ describe('actual recording transport', () => {
     });
     let upstreamCalls = 0;
     vi.stubGlobal('fetch', async (url: string | URL | Request, options?: RequestInit) => {
-      if ((typeof url === 'string' ? url : url instanceof URL ? url.href : url.url).startsWith(origin)) {
+      const resolveRecordedRequestUrl = () => {
+        if (typeof url === 'string') {
+          return url;
+        }
+        if (url instanceof URL) {
+          return url.href;
+        }
+        return url.url;
+      };
+      if (resolveRecordedRequestUrl().startsWith(origin)) {
         upstreamCalls += 1;
         entered!();
         await pending;

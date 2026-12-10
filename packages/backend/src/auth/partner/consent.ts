@@ -419,12 +419,16 @@ export function partnerConsentGuard(
           matcher: (context) => CONSENT_PATHS.has(context.path ?? ''),
           handler: createAuthMiddleware(async (context) => {
             const origin = context.request?.headers.get('origin') ?? context.headers?.get('origin');
-            const refusal =
-              origin !== configuration.webOrigin
-                ? CROSS_SITE
-                : bridgedSession(context.context.session)
-                  ? null
-                  : LOGIN_REQUIRED;
+            const resolveHandler = () => {
+              if (origin !== configuration.webOrigin) {
+                return CROSS_SITE;
+              }
+              if (bridgedSession(context.context.session)) {
+                return null;
+              }
+              return LOGIN_REQUIRED;
+            };
+            const refusal = resolveHandler();
             if (refusal) {
               return context.json(refusal.body, { status: refusal.status, headers: NO_STORE });
             }

@@ -467,15 +467,20 @@ function verifyTransferClaims(encodedPayload: string): {
   }
 
   const receipt = parseAccountCreationReceipt(payload.accountCreation);
-  const accountCreation =
-    receipt?.userId === payload.userId &&
-    receipt.provider === payload.provider &&
-    typeof payload.authSessionId === 'string' &&
-    payload.authSessionId.length > 0 &&
-    typeof payload.attemptId === 'string' &&
-    /^[0-9a-f]{32}$/.test(payload.attemptId)
-      ? receipt
-      : undefined;
+  const resolveAccountCreation = () => {
+    if (
+      receipt?.userId === payload.userId &&
+      receipt.provider === payload.provider &&
+      typeof payload.authSessionId === 'string' &&
+      payload.authSessionId.length > 0 &&
+      typeof payload.attemptId === 'string' &&
+      /^[0-9a-f]{32}$/.test(payload.attemptId)
+    ) {
+      return receipt;
+    }
+    return undefined;
+  };
+  const accountCreation = resolveAccountCreation();
   const generation = payload.gen ?? 0;
   if (typeof generation !== 'number' || !Number.isSafeInteger(generation) || generation < 0) {
     return null;
@@ -1865,11 +1870,16 @@ export async function handleNativeAuthRefresh(req: IncomingMessage, res: ServerR
   // one proxy to a shared IP bucket. A new digest must first be classified by a
   // non-locking lookup: arbitrary missing secrets cannot fill client capacity.
   const bucketKey = `refresh:${tokenHash}`;
-  const existingBuckets = refreshRateLimitMap.has(bucketKey)
-    ? refreshRateLimitMap
-    : invalidRefreshRateLimitMap.has(bucketKey)
-      ? invalidRefreshRateLimitMap
-      : undefined;
+  const resolveExistingBuckets = () => {
+    if (refreshRateLimitMap.has(bucketKey)) {
+      return refreshRateLimitMap;
+    }
+    if (invalidRefreshRateLimitMap.has(bucketKey)) {
+      return invalidRefreshRateLimitMap;
+    }
+    return undefined;
+  };
+  const existingBuckets = resolveExistingBuckets();
   if (existingBuckets && respondRefreshRateLimit(res, checkAuthRateLimit(bucketKey, existingBuckets))) {
     return;
   }
@@ -2265,10 +2275,13 @@ export async function handleWatchPair(req: IncomingMessage, res: ServerResponse)
     const { publisher } = redisClientManager.getClients();
     const pendingContents = await publisher.get(`${WATCH_PAIR_CODE_REDIS_PREFIX}${normalized}`);
     const capability = pendingContents ? parseWatchPairCapability(pendingContents) : null;
-    const legacyUserId =
-      pendingContents && !pendingContents.startsWith('{') && !staged && pendingContents.length <= 256
-        ? pendingContents
-        : null;
+    const resolveLegacyUserId = () => {
+      if (pendingContents && !pendingContents.startsWith('{') && !staged && pendingContents.length <= 256) {
+        return pendingContents;
+      }
+      return null;
+    };
+    const legacyUserId = resolveLegacyUserId();
     const pendingUserId = capability?.userId ?? legacyUserId;
     if (!pendingContents || !pendingUserId || !(await isHumanSubjectActive(pendingUserId))) {
       sendJson(res, 401, { error: 'Invalid or expired pairing code' });

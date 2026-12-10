@@ -1551,9 +1551,16 @@ describe('custom product page captures', () => {
               coverage.scenes.status.boardId,
             );
             const finalRoute = new URL(registry[finalScene].route, 'https://capture.invalid');
-            expect(finalRoute.pathname).toBe(
-              target === 'spray' ? '/boards/spray/holds' : ipad ? '/wall-display' : '/climbs',
-            );
+            const resolveExpectedEntryPath = () => {
+              if (target === 'spray') {
+                return '/boards/spray/holds' as const;
+              }
+              if (ipad) {
+                return '/wall-display' as const;
+              }
+              return '/climbs' as const;
+            };
+            expect(finalRoute.pathname).toBe(resolveExpectedEntryPath());
             if (target === 'spray') {
               expect(finalRoute.searchParams.get('wallUuid')).toBe(coverage.scenes.island.boardId);
             }
@@ -1567,7 +1574,16 @@ describe('custom product page captures', () => {
             if ((target === 'kilter' || target === 'tension') && !ipad) {
               expect(captures).not.toContain('08-island.png');
             } else {
-              expect(captures).toContain(target === 'spray' ? '08-holds.png' : ipad ? '08-kiosk.png' : '08-island.png');
+              const resolveExpectedScreenshotName = () => {
+                if (target === 'spray') {
+                  return '08-holds.png' as const;
+                }
+                if (ipad) {
+                  return '08-kiosk.png' as const;
+                }
+                return '08-island.png' as const;
+              };
+              expect(captures).toContain(resolveExpectedScreenshotName());
             }
             checkedDocuments += 1;
           }
@@ -2124,9 +2140,16 @@ describe('custom product page captures', () => {
           );
           expect(joinTap).toBeGreaterThan(-1);
           expect(queueCommand).toBeGreaterThan(joinTap);
-          expect(steps.slice(joinTap + 2, queueCommand)).toEqual(
-            device.name.startsWith('iPad') ? (target === 'spray' ? expectedHandoff : manufacturerHandoff) : [],
-          );
+          const resolveExpectedHandoff = () => {
+            if (device.name.startsWith('iPad')) {
+              if (target === 'spray') {
+                return expectedHandoff;
+              }
+              return manufacturerHandoff;
+            }
+            return [];
+          };
+          expect(steps.slice(joinTap + 2, queueCommand)).toEqual(resolveExpectedHandoff());
           expect(steps[queueCommand + 1]).toMatchObject({
             retry: { maxRetries: 3, commands: [{}, { assertTrue: '${output.cppAcknowledged == output.cppSequence}' }] },
           });

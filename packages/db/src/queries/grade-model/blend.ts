@@ -256,12 +256,16 @@ export function computePosteriorGrade(
   // A projected angle that somehow did NOT come out of the prior regime has no
   // business publishing at all; `buildProjectedAngleObservations` drops any such
   // observation by checking for this tier.
-  const confidence =
-    target.projectedAngle === true && priorDriven
-      ? CONFIDENCE.crossAngleEstimate
-      : contentDriven
-        ? CONFIDENCE.provisional
-        : assignTier(target.ascensionistCount, postSd);
+  const resolveConfidence = () => {
+    if (target.projectedAngle === true && priorDriven) {
+      return CONFIDENCE.crossAngleEstimate;
+    }
+    if (contentDriven) {
+      return CONFIDENCE.provisional;
+    }
+    return assignTier(target.ascensionistCount, postSd);
+  };
+  const confidence = resolveConfidence();
   const offsetEntry = coefficients.boardOffset[target.boardType];
   const isUniversalBoard = (UNIVERSAL_BOARDS as readonly string[]).includes(target.boardType);
   const universalGrade = isUniversalBoard && offsetEntry ? localGrade + offsetEntry.offset : null;

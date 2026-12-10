@@ -467,12 +467,16 @@ export function resolveMiniPlayerControls({
       trailing,
     };
   }
-  const trailing: ('lightbulb' | 'log')[] =
-    slotCount <= 1
-      ? [singleSlotShowsBulb && bulbShown ? 'lightbulb' : 'log']
-      : bulbShown
-        ? ['lightbulb', 'log']
-        : ['log'];
+  const resolveTrailing = (): ('lightbulb' | 'log')[] => {
+    if (slotCount <= 1) {
+      return [singleSlotShowsBulb && bulbShown ? 'lightbulb' : 'log'];
+    }
+    if (bulbShown) {
+      return ['lightbulb', 'log'];
+    }
+    return ['log'];
+  };
+  const trailing: ('lightbulb' | 'log')[] = resolveTrailing();
   const more = offersMore && slotCount > trailing.length;
   const room = Math.max(0, slotCount - trailing.length - (more ? 1 : 0));
   const canClaim = (buttonId: MiniPlayerButtonId) =>

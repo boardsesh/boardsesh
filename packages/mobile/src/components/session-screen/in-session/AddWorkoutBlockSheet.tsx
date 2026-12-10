@@ -317,16 +317,22 @@ export const AddWorkoutBlockSheet = memo(function AddWorkoutBlockSheet({
     />
   );
 
-  const previewStateMessage =
-    items.length > 0
-      ? null
-      : status === 'loading'
-        ? t('mobile.session.preWorkoutPreviewGenerating')
-        : status === 'error'
-          ? t('mobile.session.preWorkoutPreviewError')
-          : status === 'ready'
-            ? t('mobile.session.addBlockPreviewEmpty')
-            : null;
+  const resolvePreviewStateMessage = () => {
+    if (items.length > 0) {
+      return null;
+    }
+    if (status === 'loading') {
+      return t('mobile.session.preWorkoutPreviewGenerating');
+    }
+    if (status === 'error') {
+      return t('mobile.session.preWorkoutPreviewError');
+    }
+    if (status === 'ready') {
+      return t('mobile.session.addBlockPreviewEmpty');
+    }
+    return null;
+  };
+  const previewStateMessage = resolvePreviewStateMessage();
 
   // Board context for the preview rows (thumbnails + grade colours).
   const previewBoard = useMemo<QueueItemRowBoard | null>(() => {

@@ -124,7 +124,16 @@ describe('visible session leaf flow contracts', () => {
       vi.stubGlobal(
         'fetch',
         vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-          const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+          const resolveUrl = () => {
+            if (typeof input === 'string') {
+              return input;
+            }
+            if (input instanceof URL) {
+              return input.href;
+            }
+            return input.url;
+          };
+          const url = new URL(resolveUrl());
           if (url.pathname.endsWith('/url')) {
             if (!active && !closed) {
               throw new Error('Record navigation occurred before the expected summary closed');
@@ -145,14 +154,19 @@ describe('visible session leaf flow contracts', () => {
             if (control === 'close' && !summary) {
               throw new Error('Close was queried before the summary appeared');
             }
-            const visible =
-              control === 'active' || control === 'end'
-                ? active
-                : control === 'confirmation' || control === 'confirm'
-                  ? confirmation
-                  : control === 'summary' || control === 'close'
-                    ? summary
-                    : !active && !summary;
+            const resolveVisible = () => {
+              if (control === 'active' || control === 'end') {
+                return active;
+              }
+              if (control === 'confirmation' || control === 'confirm') {
+                return confirmation;
+              }
+              if (control === 'summary' || control === 'close') {
+                return summary;
+              }
+              return !active && !summary;
+            };
+            const visible = resolveVisible();
             return Response.json({ value: visible ? [{ ELEMENT: control }] : [] });
           }
           const control = url.pathname.match(/\/element\/([^/]+)\/click$/)?.[1];
@@ -250,7 +264,16 @@ it('fails closed when Close leaves the exact history panel present', async () =>
   vi.stubGlobal(
     'fetch',
     vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      const resolveUrl2 = () => {
+        if (typeof input === 'string') {
+          return input;
+        }
+        if (input instanceof URL) {
+          return input.href;
+        }
+        return input.url;
+      };
+      const url = new URL(resolveUrl2());
       if (url.pathname.endsWith('/elements')) {
         const requestBody = init?.body;
         if (typeof requestBody !== 'string') {

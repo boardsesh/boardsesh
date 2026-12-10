@@ -124,7 +124,16 @@ export const generatePyramidPlan = (options: PyramidOptions, grades: GeneratorGr
   for (let step = 0; step < stepCount; step++) {
     const distanceFromPeak = Math.floor(Math.abs(step - center));
     const grade = getPyramidGrade(options.targetGrade, distanceFromPeak, grades);
-    const section = distanceFromPeak === 0 ? 'peak' : step < center ? 'increasing' : 'decreasing';
+    const resolveSection = () => {
+      if (distanceFromPeak === 0) {
+        return 'peak' as const;
+      }
+      if (step < center) {
+        return 'increasing' as const;
+      }
+      return 'decreasing' as const;
+    };
+    const section = resolveSection();
     firstIndexOfStep.push(currentIndex);
 
     for (let climb = 0; climb < climbsPerStep; climb++) {
@@ -161,17 +170,30 @@ export const generateLadderPlan = (options: LadderOptions, grades: GeneratorGrad
   for (let position = 0; position < stepCount; position++) {
     // Steps are built easiest first; a descending ladder walks them in reverse.
     const step = descending ? stepCount - 1 - position : position;
-    const grade =
-      step === stepCount - 1
-        ? options.targetGrade
-        : targetIndex >= 0
-          ? grades[Math.min(targetIndex, startIndex + step)].difficulty_id
-          : options.targetGrade - (stepCount - step - 1);
+    const resolveGrade = () => {
+      if (step === stepCount - 1) {
+        return options.targetGrade;
+      }
+      if (targetIndex >= 0) {
+        return grades[Math.min(targetIndex, startIndex + step)].difficulty_id;
+      }
+      return options.targetGrade - (stepCount - step - 1);
+    };
+    const grade = resolveGrade();
 
     for (let climb = 0; climb < climbsPerStep; climb++) {
+      const resolveSection2 = () => {
+        if (step === stepCount - 1) {
+          return 'peak' as const;
+        }
+        if (descending) {
+          return 'decreasing' as const;
+        }
+        return 'increasing' as const;
+      };
       slots.push({
         grade,
-        section: step === stepCount - 1 ? 'peak' : descending ? 'decreasing' : 'increasing',
+        section: resolveSection2(),
         index: currentIndex++,
       });
     }

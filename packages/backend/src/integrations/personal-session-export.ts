@@ -333,22 +333,27 @@ export function composeSessionCard(params: {
     }),
   );
 
-  const art =
-    featuredLap &&
-    featuredFacts?.frames &&
-    renderBoard &&
-    featuredFacts.frames.length <= MAX_CARD_FRAMES_LENGTH &&
-    /^(p\d+r\d+)+$/.test(featuredFacts.frames)
-      ? {
-          boardName: featuredLap.boardType,
-          layoutId: renderBoard.layoutId,
-          sizeId: renderBoard.sizeId,
-          setIds: renderBoard.setIds.slice(0, 16),
-          angle: featuredLap.angle ?? 0,
-          frames: featuredFacts.frames,
-          mirrored: featuredFacts.isMirror,
-        }
-      : null;
+  const resolveArt = () => {
+    if (
+      featuredLap &&
+      featuredFacts?.frames &&
+      renderBoard &&
+      featuredFacts.frames.length <= MAX_CARD_FRAMES_LENGTH &&
+      /^(p\d+r\d+)+$/.test(featuredFacts.frames)
+    ) {
+      return {
+        boardName: featuredLap.boardType,
+        layoutId: renderBoard.layoutId,
+        sizeId: renderBoard.sizeId,
+        setIds: renderBoard.setIds.slice(0, 16),
+        angle: featuredLap.angle ?? 0,
+        frames: featuredFacts.frames,
+        mirrored: featuredFacts.isMirror,
+      };
+    }
+    return null;
+  };
+  const art = resolveArt();
 
   const workoutTickUuids = workout ? new Set(workout.tickPlaces.keys()) : new Set<string>();
   const freeSendLaps = record.laps.filter((lap) => isSendStatus(lap.status) && !workoutTickUuids.has(lap.tickUuid));

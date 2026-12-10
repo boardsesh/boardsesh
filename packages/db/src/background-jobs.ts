@@ -10,14 +10,17 @@ export function jobQueueTransactionAdapter(database: Parameters<typeof fromDrizz
     executeSql: (statement, parameters) =>
       drizzleAdapter.executeSql(
         statement,
-        parameters?.map((parameter) =>
-          parameter !== null &&
-          typeof parameter === 'object' &&
-          !Array.isArray(parameter) &&
-          !(parameter instanceof Date)
-            ? JSON.stringify(parameter)
-            : parameter,
-        ),
+        parameters?.map((parameter) => {
+          if (
+            parameter !== null &&
+            typeof parameter === 'object' &&
+            !Array.isArray(parameter) &&
+            !(parameter instanceof Date)
+          ) {
+            return JSON.stringify(parameter);
+          }
+          return parameter;
+        }),
       ),
   };
 }

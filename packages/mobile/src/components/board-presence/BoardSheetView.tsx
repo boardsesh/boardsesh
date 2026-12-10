@@ -12,15 +12,19 @@ export const BoardSheetView = forwardRef<
   const { sheet, sheetSurface } = useTheme();
   const iosBackgroundStyle = useIosSheetBackgroundStyle();
   const surfaceMode = useEffectiveSurfaceMode();
-  const backgroundStyle = useMemo(
-    () =>
-      Platform.OS === 'ios'
-        ? iosBackgroundStyle
-        : surfaceMode === 'glass' || surfaceMode === 'blur'
-          ? undefined
-          : { backgroundColor: sheetSurface },
-    [iosBackgroundStyle, surfaceMode, sheetSurface],
-  );
+  const backgroundStyle = useMemo(() => {
+    if (Platform.OS === 'ios') {
+      return iosBackgroundStyle;
+    } else {
+      if (surfaceMode === 'glass' || surfaceMode === 'blur') {
+        return undefined;
+      } else {
+        return {
+          backgroundColor: sheetSurface,
+        };
+      }
+    }
+  }, [iosBackgroundStyle, surfaceMode, sheetSurface]);
 
   return (
     <BottomSheetModal

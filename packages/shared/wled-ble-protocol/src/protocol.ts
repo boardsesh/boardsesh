@@ -100,16 +100,16 @@ export function decodeUtf8(bytes: Uint8Array): string {
   let decoded = '';
   for (let offset = 0; offset < bytes.length;) {
     const first = bytes[offset++];
-    const width =
-      first < 0x80
-        ? 1
-        : first >= 0xc2 && first <= 0xdf
-          ? 2
-          : first >= 0xe0 && first <= 0xef
-            ? 3
-            : first >= 0xf0 && first <= 0xf4
-              ? 4
-              : 0;
+    let width = 0;
+    if (first < 0x80) {
+      width = 1;
+    } else if (first >= 0xc2 && first <= 0xdf) {
+      width = 2;
+    } else if (first >= 0xe0 && first <= 0xef) {
+      width = 3;
+    } else if (first >= 0xf0 && first <= 0xf4) {
+      width = 4;
+    }
     if (!width || offset + width - 1 > bytes.length) {
       throw new WledBleProtocolError('invalid-utf8');
     }

@@ -559,7 +559,16 @@ export function importComparisonPage(page: ComparisonPageId, json: Json, options
       reader.error(`${path}.body`, `has ${countSentences(body)} sentences (cap 1)`);
     }
     // null: no capture fits this step, and none is borrowed.
-    const screenshot = entry.screenshot === null ? null : typeof entry.screenshot === 'string' ? entry.screenshot : '';
+    const resolveScreenshot = () => {
+      if (entry.screenshot === null) {
+        return null;
+      }
+      if (typeof entry.screenshot === 'string') {
+        return entry.screenshot;
+      }
+      return '' as const;
+    };
+    const screenshot = resolveScreenshot();
     if (screenshot !== null && ![...GUIDE_SHOTS, 'board'].includes(screenshot)) {
       reader.error(
         `${path}.screenshot`,

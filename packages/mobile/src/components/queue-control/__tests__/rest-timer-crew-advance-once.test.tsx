@@ -264,8 +264,16 @@ function reduce(clock: ServerClock | null, input: SessionRestCadenceInput, setBy
       if (clock === null) {
         return false;
       }
-      const anchorMs =
-        input.anchor === 'NOW' ? now - (input.elapsedMs ?? 0) : input.anchor === 'CLEAR' ? null : clock.anchorMs;
+      const resolveAnchorMs = () => {
+        if (input.anchor === 'NOW') {
+          return now - (input.elapsedMs ?? 0);
+        }
+        if (input.anchor === 'CLEAR') {
+          return null;
+        }
+        return clock.anchorMs;
+      };
+      const anchorMs = resolveAnchorMs();
       return { ...clock, ...configFrom(input, setBy), anchorMs };
     }
     case 'TICK': {

@@ -19,11 +19,15 @@ export function climbGradeForSearch(grade: string): string {
 /** Layout names frequently already contain the board brand. */
 export function climbBoardForSearch(boardType: string, layoutName?: string | null): string {
   const board = boardTypeLabel(boardType);
-  return layoutName
-    ? layoutName.toLocaleLowerCase().includes(board.toLocaleLowerCase())
-      ? layoutName
-      : `${board} ${layoutName}`
-    : board;
+  if (layoutName) {
+    if (layoutName.toLocaleLowerCase().includes(board.toLocaleLowerCase())) {
+      return layoutName;
+    } else {
+      return `${board} ${layoutName}`;
+    }
+  } else {
+    return board;
+  }
 }
 
 type BoardConfigNames = Pick<

@@ -65,7 +65,8 @@ function verifiedCreationProof(
   session: { userId: string; authSessionId: string | undefined },
 ) {
   const attempt = verifyNativeOAuthAttempt(request.cookies.get(NATIVE_OAUTH_ATTEMPT_COOKIE)?.value);
-  return attempt &&
+  if (
+    attempt &&
     attempt.attemptId === request.nextUrl.searchParams.get('attemptId') &&
     attempt.provider === request.nextUrl.searchParams.get('provider') &&
     proof?.provider === attempt.provider &&
@@ -73,13 +74,15 @@ function verifiedCreationProof(
     proof.accountCreation.userId === session.userId &&
     proof.signedInAt > attempt.startedAt &&
     proof.signedInAt <= Date.now()
-    ? {
-        accountCreation: proof.accountCreation,
-        authSessionId: proof.authSessionId,
-        provider: proof.provider,
-        attemptId: attempt.attemptId,
-      }
-    : {};
+  ) {
+    return {
+      accountCreation: proof.accountCreation,
+      authSessionId: proof.authSessionId,
+      provider: proof.provider,
+      attemptId: attempt.attemptId,
+    };
+  }
+  return {};
 }
 
 const transferRedirect = (transferToken: string, nextPath: string) =>

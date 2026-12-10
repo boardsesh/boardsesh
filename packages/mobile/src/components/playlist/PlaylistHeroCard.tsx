@@ -114,6 +114,24 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
     onPlay?.();
   }, [onPlay]);
 
+  const resolvePlaylistHeroCard = () => {
+    if (covers.length === 0) {
+      return fallback;
+    }
+    if (slotWidth > 0) {
+      return (
+        <PlaylistCoverTriptych
+          renders={covers}
+          slotWidth={slotWidth}
+          slotHeight={HERO_RENDER_HEIGHT}
+          gap={HERO_RENDER_GAP}
+          ground={colors.ground}
+          fallback={fallback}
+        />
+      );
+    }
+    return null;
+  };
   return (
     <View style={styles.block} testID="discover-hero">
       <PressableSurface
@@ -128,18 +146,7 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
           accessible={false}
           importantForAccessibility="no-hide-descendants"
         >
-          {covers.length === 0 ? (
-            fallback
-          ) : slotWidth > 0 ? (
-            <PlaylistCoverTriptych
-              renders={covers}
-              slotWidth={slotWidth}
-              slotHeight={HERO_RENDER_HEIGHT}
-              gap={HERO_RENDER_GAP}
-              ground={colors.ground}
-              fallback={fallback}
-            />
-          ) : null}
+          {resolvePlaylistHeroCard()}
         </View>
       </PressableSurface>
       <View style={styles.textRow}>

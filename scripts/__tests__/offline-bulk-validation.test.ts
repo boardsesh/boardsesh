@@ -17,32 +17,43 @@ function fixture(): BulkValidationInput {
     runtimeVersion: `${platform}-fixture-runtime`,
     bundle: { kind: 'ota' as const, id: `${platform}-fixture-bundle` },
   }));
-  const requests: BulkValidationRequest[] = releases.flatMap((release) =>
-    (['automatic', 'deliberate'] as const).flatMap((cohort) =>
-      Array.from({ length: 299 }, (_, index) => ({
-        requestId: `${release.platform}-${cohort}-${index}`,
-        batchId: `${release.platform}-${cohort}-batch-${index}`,
-        personKey: `${release.platform}-${cohort}-person-${index}`,
-        releaseId: release.id,
-        requestedScopeCount: 1,
-        scopeKey: index === 0 ? 'kilter:1:5' : 'tension:1:1',
-        boardType: index === 0 ? 'kilter' : 'tension',
-        trigger:
-          cohort === 'deliberate'
-            ? ('download-all' as const)
-            : index % 2 === 0
-              ? ('auto-download-all' as const)
-              : ('adopt-auto' as const),
-        requestedAt: '2027-01-02T00:00:00Z',
-        startedAt: '2027-01-02T00:01:00Z',
-        startedReleaseId: release.id,
-        completedAt: '2027-01-02T00:02:00Z',
-        completedReleaseId: release.id,
-        outcome: 'completed' as const,
-        restartCount: 0,
-      })),
-    ),
-  );
+  const requests: BulkValidationRequest[] = releases.flatMap((release) => {
+    return (['automatic', 'deliberate'] as const).flatMap((cohort) => {
+      return Array.from(
+        {
+          length: 299,
+        },
+        (_, index) => {
+          const resolveTrigger = () => {
+            if (cohort === 'deliberate') {
+              return 'download-all' as const;
+            }
+            if (index % 2 === 0) {
+              return 'auto-download-all' as const;
+            }
+            return 'adopt-auto' as const;
+          };
+          return {
+            requestId: `${release.platform}-${cohort}-${index}`,
+            batchId: `${release.platform}-${cohort}-batch-${index}`,
+            personKey: `${release.platform}-${cohort}-person-${index}`,
+            releaseId: release.id,
+            requestedScopeCount: 1,
+            scopeKey: index === 0 ? 'kilter:1:5' : 'tension:1:1',
+            boardType: index === 0 ? 'kilter' : 'tension',
+            trigger: resolveTrigger(),
+            requestedAt: '2027-01-02T00:00:00Z',
+            startedAt: '2027-01-02T00:01:00Z',
+            startedReleaseId: release.id,
+            completedAt: '2027-01-02T00:02:00Z',
+            completedReleaseId: release.id,
+            outcome: 'completed' as const,
+            restartCount: 0,
+          };
+        },
+      );
+    });
+  });
   for (const platform of ['ios', 'android']) {
     const first = requests.find((request) => request.requestId === `${platform}-automatic-0`);
     if (!first) {

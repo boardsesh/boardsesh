@@ -897,7 +897,16 @@ export default function PlaylistDetail() {
     }
     return emptyKind ? { icon: 'filter', title: emptyMessage } : undefined;
   }, [climbsFailed, emptyKind, emptyMessage, t]);
-  const emptyIcon = climbsFailed ? 'error' : emptyKind ? 'filter' : undefined;
+  const resolveEmptyIcon = () => {
+    if (climbsFailed) {
+      return 'error' as const;
+    }
+    if (emptyKind) {
+      return 'filter' as const;
+    }
+    return undefined;
+  };
+  const emptyIcon = resolveEmptyIcon();
 
   // The filter chrome under the hero. A playlist with no climbs at all has
   // nothing to filter, so it shows none.

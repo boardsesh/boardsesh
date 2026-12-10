@@ -33,7 +33,16 @@ export function cmdlineToolsDownload(platform: NodeJS.Platform = process.platfor
   url: string;
   archiveName: string;
 } {
-  const host = platform === 'darwin' ? 'mac' : platform === 'linux' ? 'linux' : null;
+  const resolveHost = () => {
+    if (platform === 'darwin') {
+      return 'mac' as const;
+    }
+    if (platform === 'linux') {
+      return 'linux' as const;
+    }
+    return null;
+  };
+  const host = resolveHost();
   if (!host) {
     throw new Error('Android SDK bootstrap supports macOS and Linux hosts');
   }

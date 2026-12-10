@@ -139,13 +139,18 @@ export function Button({
     ...(fills.height ? { maxHeight: Infinity } : {}),
   };
 
+  const resolveWeight = () => {
+    if (boldText) {
+      if (buttonLabelWeight(nativeStyle) === 'semibold') {
+        return 'bold' as const;
+      }
+      return 'medium' as const;
+    }
+    return buttonLabelWeight(nativeStyle);
+  };
   const labelFont = font({
     textStyle: TEXT_STYLE[size],
-    weight: boldText
-      ? buttonLabelWeight(nativeStyle) === 'semibold'
-        ? 'bold'
-        : 'medium'
-      : buttonLabelWeight(nativeStyle),
+    weight: resolveWeight(),
   });
   const modifiers: ModifierConfig[] = [
     styleModifier,
@@ -175,7 +180,16 @@ export function Button({
   // The spinner follows the content colour, except destructive (whose content is
   // role-red) — there we tint it the brand error colour so it never vanishes.
   const spinnerColor = isDestructive ? brandColors.error : contentColor;
-  const buttonRole = isDestructive ? 'destructive' : role === 'cancel' ? 'cancel' : undefined;
+  const resolveButtonRole = () => {
+    if (isDestructive) {
+      return 'destructive' as const;
+    }
+    if (role === 'cancel') {
+      return 'cancel' as const;
+    }
+    return undefined;
+  };
+  const buttonRole = resolveButtonRole();
 
   // `ignoreSafeArea="keyboard"`: every Host is its own UIHostingController,
   // and by default SwiftUI insets its content for any part of the keyboard
@@ -189,6 +203,20 @@ export function Button({
   // safe-area inset and keeps it, so its label draws below its own frame once
   // it scrolls back. Seen on a button in the Climbs list header that mounted
   // while the list was scrolled, on an iPhone SE simulator.
+  const renderLeadingAccessory = () => {
+    if (loading) {
+      return <ProgressView modifiers={[tint(spinnerColor)]} />;
+    }
+    if (icon) {
+      return (
+        // The label's own font, so the symbol is sized by the button's size
+        // and Dynamic Type, as a SwiftUI Label is. Without one, @expo/ui
+        // draws every symbol at a fixed 24pt.
+        <Image systemName={iconMap[icon].ios} modifiers={[labelFont]} />
+      );
+    }
+    return null;
+  };
   return (
     <Host
       matchContents={buttonMatchContents(style)}
@@ -202,14 +230,7 @@ export function Button({
             `.buttonStyle()` paints its background around — see buttonFillAxes.
             The copy on the Button itself only keeps the tap target honest. */}
         <HStack spacing={6} modifiers={fills.width || fills.height ? [frame(fillFrame)] : undefined}>
-          {loading ? (
-            <ProgressView modifiers={[tint(spinnerColor)]} />
-          ) : icon ? (
-            // The label's own font, so the symbol is sized by the button's size
-            // and Dynamic Type, as a SwiftUI Label is. Without one, @expo/ui
-            // draws every symbol at a fixed 24pt.
-            <Image systemName={iconMap[icon].ios} modifiers={[labelFont]} />
-          ) : null}
+          {renderLeadingAccessory()}
           <Text>{title}</Text>
         </HStack>
       </SwiftUIButton>

@@ -222,7 +222,16 @@ async function insertGrade(
 
 const byRank = (left: SeedClimb, right: SeedClimb) => {
   const rank = (climb: SeedClimb) => (climb.ascents == null ? -1 : climb.ascents);
-  return rank(right) - rank(left) || (left.uuid < right.uuid ? 1 : left.uuid > right.uuid ? -1 : 0);
+  const resolveByRank = () => {
+    if (left.uuid < right.uuid) {
+      return 1 as const;
+    }
+    if (left.uuid > right.uuid) {
+      return -1;
+    }
+    return 0 as const;
+  };
+  return rank(right) - rank(left) || resolveByRank();
 };
 
 /** The order the full query defines: most ascents first, zero next, no count last, ties by uuid descending. */
@@ -459,12 +468,21 @@ describe('searchClimbsLocal: the ranked walk on boards with their own rules', ()
     const db = await openDatabase();
     const climbs: SeedClimb[] = [];
     for (let index = 0; index < 60; index++) {
+      const resolveSetIds = () => {
+        if (index % 4 === 0) {
+          return null;
+        }
+        if (index % 4 === 1) {
+          return [3];
+        }
+        return [1, 2];
+      };
       climbs.push({
         uuid: `moon-${String(index).padStart(2, '0')}`,
         boardType: 'moonboard',
         ascents: 100 + (index % 9),
         sizeIds: null,
-        setIds: index % 4 === 0 ? null : index % 4 === 1 ? [3] : [1, 2],
+        setIds: resolveSetIds(),
       });
     }
     for (let index = 0; index < 400; index++) {
@@ -703,9 +721,21 @@ describe('searchClimbsLocal: the ranked walk is bounded and index-served', () =>
     const first = await searchOn(recorder, makeInput({ page: 40 }));
     expect(first.captured.find(isEdgeProbe)?.binds).toEqual(['kilter', 40, 20_525]);
     expect(first.uuids[0]).toBe(rankUuid(800));
-    const sent = first.captured.map((query) =>
-      isEdgeProbe(query) ? 'edge' : isWalkRead(query) ? 'walk' : isLayoutCount(query) ? 'count' : 'other',
-    );
+    const sent = first.captured.map((query) => {
+      if (isEdgeProbe(query)) {
+        return 'edge';
+      } else {
+        if (isWalkRead(query)) {
+          return 'walk';
+        } else {
+          if (isLayoutCount(query)) {
+            return 'count';
+          } else {
+            return 'other';
+          }
+        }
+      }
+    });
     expect(sent.filter((kind) => kind !== 'other')).toEqual(['edge', 'walk', 'count']);
 
     // Once it has landed, the same page is held to an eighth of the layout.

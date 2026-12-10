@@ -171,10 +171,16 @@ export class EwallsApiClient {
       if (!response.ok || Number(response.headers.get('content-length')) > limit) {
         void response.body?.cancel().catch(() => {});
         if (!response.ok) {
-          throw new EwallsApiError(
-            response.status === 401 ? (bearer ? 'expired' : 'authentication') : 'http',
-            response.status,
-          );
+          const resolveApiErrorKind = () => {
+            if (response.status === 401) {
+              if (bearer) {
+                return 'expired' as const;
+              }
+              return 'authentication' as const;
+            }
+            return 'http' as const;
+          };
+          throw new EwallsApiError(resolveApiErrorKind(), response.status);
         }
         throw new EwallsApiError('limit');
       }

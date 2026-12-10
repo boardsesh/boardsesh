@@ -269,39 +269,82 @@ export function PlaylistSearchScreen() {
   const offline = useOfflineQueryState(playlistsSearch.query);
   const waiting = typing && (searchIsDebouncing || playlistsSearch.isLoading || mixesSearch.isLoading);
   const searchFailed = playlistsSearch.hasError || mixesSearch.hasError;
-  const listState: PlaylistSearchListState = !typing
-    ? fieldFocused && recentRows.length > 0
-      ? { kind: 'recents' }
-      : { kind: 'browse' }
-    : !searchIsDebouncing && offline.isBlocked && offline.reason && resultRows.length === 0
-      ? { kind: 'offline', reason: offline.reason }
-      : waiting
-        ? { kind: 'loading' }
-        : searchFailed && resultRows.length === 0
-          ? { kind: 'error' }
-          : resultRows.length === 0
-            ? { kind: 'empty' }
-            : { kind: 'results' };
-  const rows =
-    listState.kind === 'browse'
-      ? browseRows
-      : listState.kind === 'recents'
-        ? recentRows
-        : listState.kind === 'results'
-          ? resultRows
-          : EMPTY_ROWS;
+  const resolveListState = (): PlaylistSearchListState => {
+    if (!typing) {
+      if (fieldFocused && recentRows.length > 0) {
+        return {
+          kind: 'recents',
+        };
+      }
+      return {
+        kind: 'browse',
+      };
+    }
+    if (!searchIsDebouncing && offline.isBlocked && offline.reason && resultRows.length === 0) {
+      return {
+        kind: 'offline',
+        reason: offline.reason,
+      };
+    }
+    if (waiting) {
+      return {
+        kind: 'loading',
+      };
+    }
+    if (searchFailed && resultRows.length === 0) {
+      return {
+        kind: 'error',
+      };
+    }
+    if (resultRows.length === 0) {
+      return {
+        kind: 'empty',
+      };
+    }
+    return {
+      kind: 'results',
+    };
+  };
+  const listState: PlaylistSearchListState = resolveListState();
+  const resolveRows = () => {
+    if (listState.kind === 'browse') {
+      return browseRows;
+    }
+    if (listState.kind === 'recents') {
+      return recentRows;
+    }
+    if (listState.kind === 'results') {
+      return resultRows;
+    }
+    return EMPTY_ROWS;
+  };
+  const rows = resolveRows();
 
   // The chip decides which search pages: Boardsesh mixes page their own list, Climbers never page.
-  const pagedSearch = filter === 'mixes' ? mixesSearch : filter === 'climbers' ? null : playlistsSearch;
+  const resolvePagedSearch = () => {
+    if (filter === 'mixes') {
+      return mixesSearch;
+    }
+    if (filter === 'climbers') {
+      return null;
+    }
+    return playlistsSearch;
+  };
+  const pagedSearch = resolvePagedSearch();
   const showResults = listState.kind === 'results';
-  const footer: PlaylistSearchFooter =
-    !showResults || !pagedSearch
-      ? null
-      : pagedSearch.hasLoadMoreError
-        ? 'loadMoreError'
-        : pagedSearch.isLoadingMore
-          ? 'loadingMore'
-          : null;
+  const resolveFooter = (): PlaylistSearchFooter => {
+    if (!showResults || !pagedSearch) {
+      return null;
+    }
+    if (pagedSearch.hasLoadMoreError) {
+      return 'loadMoreError' as const;
+    }
+    if (pagedSearch.isLoadingMore) {
+      return 'loadingMore' as const;
+    }
+    return null;
+  };
+  const footer: PlaylistSearchFooter = resolveFooter();
   const loadMore = pagedSearch?.loadMore;
   const retryLoadMore = pagedSearch?.retryLoadMore;
   const handleEndReached = useCallback(() => {

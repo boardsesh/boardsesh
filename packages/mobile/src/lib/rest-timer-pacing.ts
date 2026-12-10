@@ -315,14 +315,19 @@ export function resolveStageRestPacing({
         }
       : undefined;
   const closesRound = round !== undefined && round.climbIndex === round.climbCount - 1;
-  const restSeconds =
-    rounds && round
-      ? closesRound
-        ? round.index + 1 < round.count
-          ? rounds.restBetweenRoundsSeconds
-          : 0
-        : stagePacing.restSeconds
-      : stageRestSeconds(stagePacing, closesSet);
+  const resolveRestSeconds = () => {
+    if (rounds && round) {
+      if (closesRound) {
+        if (round.index + 1 < round.count) {
+          return rounds.restBetweenRoundsSeconds;
+        }
+        return 0 as const;
+      }
+      return stagePacing.restSeconds;
+    }
+    return stageRestSeconds(stagePacing, closesSet);
+  };
+  const restSeconds = resolveRestSeconds();
   return {
     sessionId,
     stageId: stage.id,

@@ -933,7 +933,16 @@ class SimServer {
     let targetIndex: number;
     if (this.percent === 100) {
       const line = historyLine(before);
-      targetIndex = currentIndex >= 0 ? currentIndex + direction : direction === 1 ? line : line - 1;
+      const resolveNavigationIndex = () => {
+        if (currentIndex >= 0) {
+          return currentIndex + direction;
+        }
+        if (direction === 1) {
+          return line;
+        }
+        return line - 1;
+      };
+      targetIndex = resolveNavigationIndex();
       if (targetIndex < 0 || targetIndex >= queue.length) {
         return;
       } // out_of_bounds
@@ -1141,7 +1150,16 @@ const oldPhoneOperations: Operation<LegacyJsClient>[] = [
       // Add to queue appends; Play next goes after the current climb, or to 0
       // with nothing current (playNextInsertPosition).
       const currentIndex = legacyCurrentIndex(phone);
-      const position = crew.random.next() < 0.5 ? undefined : currentIndex === -1 ? 0 : currentIndex + 1;
+      const resolvePosition = () => {
+        if (crew.random.next() < 0.5) {
+          return undefined;
+        }
+        if (currentIndex === -1) {
+          return 0 as const;
+        }
+        return currentIndex + 1;
+      };
+      const position = resolvePosition();
       phone.dispatchLocal({ type: 'DELTA_ADD_QUEUE_ITEM', payload: { item, position } });
       if (!crew.server.addQueueItem(item, position, phone.clientId)) {
         phone.resync(crew.server.view());

@@ -362,6 +362,15 @@ function CropResizeHandle({ offset, label, ...gestureProps }: CropGestureProps &
   const isCorner = handle === 'topLeft' || handle === 'topRight' || handle === 'bottomRight' || handle === 'bottomLeft';
   const isVerticalEdge = handle === 'left' || handle === 'right';
 
+  const resolveStyle = () => {
+    if (isCorner) {
+      return styles.cornerKnob;
+    }
+    if (isVerticalEdge) {
+      return styles.edgeBarVertical;
+    }
+    return styles.edgeBarHorizontal;
+  };
   return (
     <GestureDetector gesture={pan}>
       <Animated.View
@@ -370,9 +379,7 @@ function CropResizeHandle({ offset, label, ...gestureProps }: CropGestureProps &
         accessibilityRole="adjustable"
         accessibilityLabel={label}
       >
-        <View
-          style={isCorner ? styles.cornerKnob : isVerticalEdge ? styles.edgeBarVertical : styles.edgeBarHorizontal}
-        />
+        <View style={resolveStyle()} />
       </Animated.View>
     </GestureDetector>
   );

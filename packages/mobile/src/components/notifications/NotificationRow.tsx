@@ -130,6 +130,39 @@ function ActivityNotificationRow({
 
   const climbRender = useNotificationClimbRender(notification);
 
+  const renderNotificationIdentity = () => {
+    if (climbRender) {
+      return <NotificationClimbThumbnail render={climbRender} actor={actors[0]} />;
+    }
+    if (notification.type === 'spray_wall_detection_completed') {
+      return (
+        <View style={styles.avatarSlot}>
+          <Icon name={notificationIconName(notification.type)} size={32} color={brandColors.primary} />
+        </View>
+      );
+    }
+    return (
+      <View style={styles.avatarSlot}>
+        {showAvatarGroup ? (
+          <AvatarGroup participants={participants} size={GROUP_AVATAR_SIZE} max={3} />
+        ) : (
+          <Avatar uri={actors[0]?.avatarUrl} name={actors[0]?.displayName} size={AVATAR_SIZE} />
+        )}
+        {/* Type glyph, tucked at the avatar's trailing-bottom corner so the row
+              reads "who" first and "what kind" second, like web's avatar fallback. */}
+        <View
+          style={[
+            styles.typeGlyph,
+            {
+              backgroundColor: systemColors.secondaryBackground,
+            },
+          ]}
+        >
+          <Icon name={notificationIconName(notification.type)} size={12} color={systemColors.secondaryLabel} />
+        </View>
+      </View>
+    );
+  };
   return (
     <PressableSurface
       onPress={handlePress}
@@ -144,26 +177,7 @@ function ActivityNotificationRow({
         },
       ]}
     >
-      {climbRender ? (
-        <NotificationClimbThumbnail render={climbRender} actor={actors[0]} />
-      ) : notification.type === 'spray_wall_detection_completed' ? (
-        <View style={styles.avatarSlot}>
-          <Icon name={notificationIconName(notification.type)} size={32} color={brandColors.primary} />
-        </View>
-      ) : (
-        <View style={styles.avatarSlot}>
-          {showAvatarGroup ? (
-            <AvatarGroup participants={participants} size={GROUP_AVATAR_SIZE} max={3} />
-          ) : (
-            <Avatar uri={actors[0]?.avatarUrl} name={actors[0]?.displayName} size={AVATAR_SIZE} />
-          )}
-          {/* Type glyph, tucked at the avatar's trailing-bottom corner so the row
-              reads "who" first and "what kind" second, like web's avatar fallback. */}
-          <View style={[styles.typeGlyph, { backgroundColor: systemColors.secondaryBackground }]}>
-            <Icon name={notificationIconName(notification.type)} size={12} color={systemColors.secondaryLabel} />
-          </View>
-        </View>
-      )}
+      {renderNotificationIdentity()}
 
       <View style={styles.copy}>
         <Text variant="subheadline" numberOfLines={2} style={isRead ? undefined : styles.unreadBody}>

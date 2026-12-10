@@ -43,8 +43,17 @@ export function parseMigrationOptions(arguments_: readonly string[]): { mode: Mi
   if (modes.length > 1 || flags.filter((flag) => flag === '--reverse').length > 1) {
     throw new Error('Choose exactly one migration mode and at most one --reverse flag');
   }
+  const resolveMode = () => {
+    if (modes[0] === '--apply') {
+      return 'apply' as const;
+    }
+    if (modes[0] === '--verify-only') {
+      return 'verify-only' as const;
+    }
+    return 'dry-run' as const;
+  };
   return {
-    mode: modes[0] === '--apply' ? 'apply' : modes[0] === '--verify-only' ? 'verify-only' : 'dry-run',
+    mode: resolveMode(),
     reverse: flags.includes('--reverse'),
   };
 }

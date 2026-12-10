@@ -35,6 +35,15 @@ describe('Duo startup observation', () => {
     const calls: string[] = [];
     const run: typeof command = (program, args, timeoutMs) => {
       calls.push(`${program} ${args.join(' ')}`);
+      const resolveStdout = () => {
+        if (args.includes('lstart=,comm=')) {
+          return 'Tue Nov 17 10:05:38 2026 /System/SpringBoard' as const;
+        }
+        if (args.includes('eww')) {
+          return 'SECRET=never-retain SIMULATOR_UDID=C898E3E4-5033-4085-B886-963EE2D0C478' as const;
+        }
+        return '' as const;
+      };
       return {
         status: 0,
         rawStatus: 0,
@@ -43,11 +52,7 @@ describe('Duo startup observation', () => {
         errorCode: null,
         signal: null,
         stderr: '',
-        stdout: args.includes('lstart=,comm=')
-          ? 'Tue Nov 17 10:05:38 2026 /System/SpringBoard'
-          : args.includes('eww')
-            ? 'SECRET=never-retain SIMULATOR_UDID=C898E3E4-5033-4085-B886-963EE2D0C478'
-            : '',
+        stdout: resolveStdout(),
       };
     };
     expect(sampleTargets(parseProcessRows(''), 10, new Set(), new Set())).toEqual([]);

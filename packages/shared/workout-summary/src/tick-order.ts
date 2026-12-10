@@ -17,11 +17,17 @@ export function ticksInTimeOrder<Tick extends { uuid: string; climbedAt: string 
 ): Tick[] {
   return ticks
     .map((tick, index) => ({ tick, index, millis: toMillis(tick.climbedAt) }))
-    .sort(
-      (left, right) =>
-        left.millis - right.millis ||
-        (left.tick.uuid < right.tick.uuid ? -1 : left.tick.uuid > right.tick.uuid ? 1 : 0) ||
-        left.index - right.index,
-    )
+    .sort((left, right) => {
+      const resolveTickUuidOrder = () => {
+        if (left.tick.uuid < right.tick.uuid) {
+          return -1;
+        }
+        if (left.tick.uuid > right.tick.uuid) {
+          return 1 as const;
+        }
+        return 0 as const;
+      };
+      return left.millis - right.millis || resolveTickUuidOrder() || left.index - right.index;
+    })
     .map(({ tick }) => tick);
 }

@@ -1309,7 +1309,16 @@ export function calloutSlots(count: number, meanBoxY = 540): number[] {
   if (count <= 0) {
     return [];
   }
-  const base = count === 1 ? [540] : count === 2 ? [420, 660] : [360, 540, 720].slice(0, count);
+  const resolveBase = () => {
+    if (count === 1) {
+      return [540];
+    }
+    if (count === 2) {
+      return [420, 660];
+    }
+    return [360, 540, 720].slice(0, count);
+  };
+  const base = resolveBase();
   const shift = Math.max(0, Math.min(180, meanBoxY - 540));
   return base.map((slot) => slot + shift);
 }
@@ -1530,7 +1539,16 @@ export function layoutPortraitPills(
   boxes.forEach((box, index) => {
     const preferred = index % 2 === 0 ? 'left' : 'right';
     const other = preferred === 'left' ? 'right' : 'left';
-    const side = clear(index, preferred) ? preferred : clear(index, other) ? other : null;
+    const resolveSide = () => {
+      if (clear(index, preferred)) {
+        return preferred;
+      }
+      if (clear(index, other)) {
+        return other;
+      }
+      return null;
+    };
+    const side = resolveSide();
     if (!side && !roomy('left') && !roomy('right')) {
       placed.push({ side: dropSide(box), y: within(bottomOfAll + 64 + minGap * dropOrder(index)), exit: 'bottom' });
       return;
@@ -1974,12 +1992,16 @@ export function stillFramesForScene(
   callouts: ReadonlyArray<Readonly<{ name: string; enter: number; leave: number }>> = [],
 ): StillFrame[] {
   // The last frame before anything leaves: the loop closer, the pile-up's exit, or the callouts' retract.
-  const settledFromEnd =
-    scene.id === 'outro'
-      ? SHOWCASE_CHOREO.loopCloserFrames
-      : scene.id === 'boards'
-        ? SHOWCASE_PILEUP.exitFromEnd
-        : SHOWCASE_CHOREO.settleEndFromEnd;
+  const resolveSettledFromEnd = () => {
+    if (scene.id === 'outro') {
+      return SHOWCASE_CHOREO.loopCloserFrames;
+    }
+    if (scene.id === 'boards') {
+      return SHOWCASE_PILEUP.exitFromEnd;
+    }
+    return SHOWCASE_CHOREO.settleEndFromEnd;
+  };
+  const settledFromEnd = resolveSettledFromEnd();
   const settled = scene.endFrame - settledFromEnd - 2;
   const frames: StillFrame[] = [
     { frame: settled, label: 'settled' },

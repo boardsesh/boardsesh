@@ -6,8 +6,17 @@ export function orderBoardsForPartnerWorkout<Board extends { boardType: string; 
   if (!preferred) {
     return [...boards];
   }
-  const rank = (board: Board) =>
-    board.boardType !== preferred.type ? 2 : preferred.angle === undefined || board.angle === preferred.angle ? 0 : 1;
+  const rank = (board: Board) => {
+    if (board.boardType !== preferred.type) {
+      return 2;
+    } else {
+      if (preferred.angle === undefined || board.angle === preferred.angle) {
+        return 0;
+      } else {
+        return 1;
+      }
+    }
+  };
   return boards
     .map((board, index) => ({ board, index }))
     .sort((left, right) => rank(left.board) - rank(right.board) || left.index - right.index)

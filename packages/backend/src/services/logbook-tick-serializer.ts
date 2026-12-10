@@ -229,6 +229,15 @@ export function serializeLogbookTick(tick: LogbookFeedTick, metadata: LogbookCli
     ? climb?.layoutName?.trim() || BOARD_TYPE_LABELS[tick.boardType] || tick.boardType
     : WITHHELD_LAYOUT_NAME;
 
+  const resolveName = () => {
+    if (namesVisible) {
+      if (climb?.name?.trim()) {
+        return climb.name;
+      }
+      return null;
+    }
+    return null;
+  };
   return TickSchema.parse({
     id: tick.uuid,
     climbedAt: utcTimestamp(tick.climbedAt),
@@ -243,7 +252,7 @@ export function serializeLogbookTick(tick: LogbookFeedTick, metadata: LogbookCli
     sessionId: metadata.tickSessionIds?.get(tick.uuid) ?? null,
     climb: {
       id: tick.canonicalClimbUuid,
-      name: namesVisible ? (climb?.name?.trim() ? climb.name : null) : null,
+      name: resolveName(),
       board: { type: tick.boardType, layout },
       grade: logbookGrade(tick.boardType, communityDifficulty),
       boardseshGrade: null,

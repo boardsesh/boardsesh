@@ -159,14 +159,19 @@ export function Button({
     spinnerColor = isDestructive ? brandColors.error : (colors.contentColor ?? accentColor);
   }
 
-  const Comp =
-    variant === 'tonal'
-      ? FilledTonalButton
-      : variant === 'outlined'
-        ? OutlinedButton
-        : variant === 'text'
-          ? TextButton
-          : ComposeButton;
+  const resolveComp = () => {
+    if (variant === 'tonal') {
+      return FilledTonalButton;
+    }
+    if (variant === 'outlined') {
+      return OutlinedButton;
+    }
+    if (variant === 'text') {
+      return TextButton;
+    }
+    return ComposeButton;
+  };
+  const Comp = resolveComp();
 
   const fills = buttonFillAxes(style);
   const pinnedHeight = pinnedButtonHeight(style);
@@ -188,6 +193,32 @@ export function Button({
     ...(minHeight != null ? [defaultMinSize({ minHeight })] : []),
   ];
 
+  const renderLeadingAccessory = () => {
+    if (loading) {
+      return (
+        <CircularProgressIndicator
+          color={spinnerColor}
+          strokeWidth={2}
+          // Padding must come before size: `.size().padding()` shrinks the
+          // indicator into the padded remainder of its own fixed box
+          // (drawing it small and off-centre), while `.padding().size()`
+          // draws it full-size with the padding as true outer margin —
+          // matching how the sibling `Icon` (size PROP + external padding)
+          // renders.
+          modifiers={[padding(0, 0, 8, 0), size(config.iconSize, config.iconSize)]}
+        />
+      );
+    }
+    if (iconSource) {
+      return (
+        // Sized by modifier after the padding, as the spinner above is: the
+        // `size` prop lands before the padding, so the 8dp end margin came
+        // out of the glyph's own 16dp box and drew it at half size.
+        <Icon source={iconSource} modifiers={[padding(0, 0, 8, 0), size(config.iconSize, config.iconSize)]} />
+      );
+    }
+    return null;
+  };
   return (
     <ComposeHost matchContents={buttonMatchContents(style)} style={style} testID={testID}>
       <Comp
@@ -203,24 +234,7 @@ export function Button({
         modifiers={composeModifiers}
       >
         <Row verticalAlignment="center">
-          {loading ? (
-            <CircularProgressIndicator
-              color={spinnerColor}
-              strokeWidth={2}
-              // Padding must come before size: `.size().padding()` shrinks the
-              // indicator into the padded remainder of its own fixed box
-              // (drawing it small and off-centre), while `.padding().size()`
-              // draws it full-size with the padding as true outer margin —
-              // matching how the sibling `Icon` (size PROP + external padding)
-              // renders.
-              modifiers={[padding(0, 0, 8, 0), size(config.iconSize, config.iconSize)]}
-            />
-          ) : iconSource ? (
-            // Sized by modifier after the padding, as the spinner above is: the
-            // `size` prop lands before the padding, so the 8dp end margin came
-            // out of the glyph's own 16dp box and drew it at half size.
-            <Icon source={iconSource} modifiers={[padding(0, 0, 8, 0), size(config.iconSize, config.iconSize)]} />
-          ) : null}
+          {renderLeadingAccessory()}
           <Text style={labelStyle}>{title}</Text>
         </Row>
       </Comp>

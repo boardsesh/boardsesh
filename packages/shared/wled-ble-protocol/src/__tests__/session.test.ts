@@ -54,14 +54,29 @@ function fixture() {
         handleRequest(request);
         return;
       }
-      respond(
-        request.id,
-        request.op === 'getInfo'
-          ? { name: 'Wall', ver: '16.0.1', leds: { count: 16 } }
-          : request.op === 'getState'
-            ? { on: true, seg: segments.map((id) => ({ id })) }
-            : { success: true },
-      );
+      const resolveRequestCharacteristic = () => {
+        if (request.op === 'getInfo') {
+          return {
+            name: 'Wall',
+            ver: '16.0.1',
+            leds: {
+              count: 16,
+            },
+          };
+        }
+        if (request.op === 'getState') {
+          return {
+            on: true,
+            seg: segments.map((id) => ({
+              id,
+            })),
+          };
+        }
+        return {
+          success: true,
+        };
+      };
+      respond(request.id, resolveRequestCharacteristic());
     },
   };
   const responseCharacteristic: BleCharacteristic = {

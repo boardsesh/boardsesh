@@ -287,7 +287,16 @@ describe('independent physical case boundaries', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        const resolveUrl = () => {
+          if (typeof input === 'string') {
+            return input;
+          }
+          if (input instanceof URL) {
+            return input.href;
+          }
+          return input.url;
+        };
+        const url = resolveUrl();
         if (new URL(url).pathname !== '/session/readiness-test/elements' || init?.method !== 'POST') {
           throw new Error('Unexpected readiness request');
         }

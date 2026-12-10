@@ -146,7 +146,16 @@ export function fromStoredPinnedChips(stored: readonly unknown[]): PinnableChipK
   if (!savedBeforeBenchmarksPin) {
     return withRecent;
   }
-  const anchor = withRecent.includes('grade') ? 'grade' : withRecent.includes('recent') ? 'recent' : null;
+  const resolveAnchor = () => {
+    if (withRecent.includes('grade')) {
+      return 'grade' as const;
+    }
+    if (withRecent.includes('recent')) {
+      return 'recent' as const;
+    }
+    return null;
+  };
+  const anchor = resolveAnchor();
   if (anchor === null) {
     return ['benchmarks', ...withRecent];
   }

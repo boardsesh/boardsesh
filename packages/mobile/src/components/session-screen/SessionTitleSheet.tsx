@@ -83,19 +83,22 @@ export function SessionTitleSheet({ visible, sessionId, currentName, onClose }: 
     );
   }, [sessionId, name, updateSession, queryClient, onClose]);
 
+  const resolveErrorMessage = () => {
+    if (updateSession.isError) {
+      if (updateSession.error instanceof Error && updateSession.error.message.includes('creator')) {
+        return t('mobile.session.renameNotAllowed');
+      }
+      return t('mobile.session.renameError');
+    }
+    return null;
+  };
   return (
     <SessionTitleSheetView
       visible={visible}
       name={name}
       isPending={updateSession.isPending}
       saveDisabled={!sessionId}
-      errorMessage={
-        updateSession.isError
-          ? updateSession.error instanceof Error && updateSession.error.message.includes('creator')
-            ? t('mobile.session.renameNotAllowed')
-            : t('mobile.session.renameError')
-          : null
-      }
+      errorMessage={resolveErrorMessage()}
       onChangeName={handleChange}
       onSave={handleSave}
       onClose={onClose}

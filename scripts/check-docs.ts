@@ -295,11 +295,16 @@ export function checkDocumentation({ cwd, files }: { cwd: string; files: readonl
         const [filename, topic] = retainedNativeGuide;
         pathname = path.posix.join('docs', topic, filename);
       }
-      const resolved = !pathname
-        ? absoluteSource
-        : reference.repositoryRelative || pathname.startsWith('/')
-          ? path.resolve(cwd, pathname.replace(/^\//, ''))
-          : path.resolve(path.dirname(absoluteSource), pathname);
+      const resolveReferencePath = () => {
+        if (!pathname) {
+          return absoluteSource;
+        }
+        if (reference.repositoryRelative || pathname.startsWith('/')) {
+          return path.resolve(cwd, pathname.replace(/^\//, ''));
+        }
+        return path.resolve(path.dirname(absoluteSource), pathname);
+      };
+      const resolved = resolveReferencePath();
       const relative = path.relative(cwd, resolved);
       const line = contents.slice(0, offset).split('\n').length;
       const key = `${line}:${resolved}#${anchor ?? ''}`;

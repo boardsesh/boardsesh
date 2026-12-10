@@ -120,7 +120,16 @@ export const PlaylistCoverArt = memo(function PlaylistCoverArt({
     [size, cornerRadius],
   );
 
-  const emoji = spineEmoji ? (mixKind ? PLAYLIST_MIX_IDENTITIES[mixKind].emoji : resolvePlaylistEmojiIcon(icon)) : null;
+  const resolveEmoji = () => {
+    if (spineEmoji) {
+      if (mixKind) {
+        return PLAYLIST_MIX_IDENTITIES[mixKind].emoji;
+      }
+      return resolvePlaylistEmojiIcon(icon);
+    }
+    return null;
+  };
+  const emoji = resolveEmoji();
   const spineNode =
     spine == null ? null : (
       <View style={[styles.spine, { width: spine, backgroundColor: colors.spine }]}>

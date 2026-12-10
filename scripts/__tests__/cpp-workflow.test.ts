@@ -27,6 +27,13 @@ const workflow = parse(readFileSync('.github/workflows/mobile-screenshots-ios.ym
   concurrency: { group: string };
 };
 const directories: string[] = [];
+// Resolve the runner-compatible Bash before the discovery fixture replaces PATH.
+// macOS's /bin/bash predates mapfile; local runs can select modern Bash via PATH.
+const bashLookup = spawnSync('bash', ['-c', 'printf "%s" "$BASH"'], { encoding: 'utf8' });
+if (bashLookup.status !== 0 || !bashLookup.stdout) {
+  throw new Error(`Workflow Bash is unavailable: ${bashLookup.stderr}`);
+}
+const workflowBash = bashLookup.stdout;
 afterEach(() => directories.splice(0).forEach((directory) => rmSync(directory, { recursive: true, force: true })));
 
 function compute(overrides: NodeJS.ProcessEnv = {}) {
@@ -158,7 +165,7 @@ describe('CPP workflow isolation and matrix', () => {
     mkdirSync(binaries);
     mkdirSync(recordings);
     for (const name of ['find', 'sort', 'jq', 'mkdir']) {
-      const binary = spawnSync('/bin/bash', ['-c', `command -v ${name}`], { encoding: 'utf8' });
+      const binary = spawnSync(workflowBash, ['-c', `command -v ${name}`], { encoding: 'utf8' });
       if (binary.status !== 0) {
         throw new Error(`Required discovery test dependency missing: ${name}`);
       }
@@ -195,8 +202,8 @@ describe('CPP workflow isolation and matrix', () => {
       GITHUB_STEP_SUMMARY: join(directory, 'summary'),
       CPP_TEST_CALLS: callsFile,
     };
-    expect(spawnSync('/bin/bash', ['-c', 'command -v rg'], { env }).status).toBe(1);
-    const result = spawnSync('/bin/bash', ['-c', script], { encoding: 'utf8', env });
+    expect(spawnSync(workflowBash, ['-c', 'command -v rg'], { env }).status).toBe(1);
+    const result = spawnSync(workflowBash, ['-c', script], { encoding: 'utf8', env });
     if (count !== 4) {
       expect(result.status).not.toBe(0);
       expect(result.stdout).toContain('Recorded CPP artifacts do not cover every requested shard.');

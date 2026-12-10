@@ -233,6 +233,141 @@ export function DevServerSwitcherScreen() {
     return Array.from(grouped.entries());
   }, [bundlers]);
 
+  const renderBundlerDiscoveryState = () => {
+    if (savedTargetsQuery.isLoading) {
+      return (
+        <View style={styles.centered}>
+          <ActivityIndicator />
+        </View>
+      );
+    }
+    if (tailscaleHosts.length === 0 && savedTargets.length === 0) {
+      return (
+        <View
+          style={[
+            styles.errorContainer,
+            {
+              marginHorizontal: spacing[4],
+            },
+          ]}
+        >
+          {/* i18n-ignore-next-line */}
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            No hosts embedded or saved. Add a Tailnet/LAN host or an http://host:port URL.
+          </Text>
+        </View>
+      );
+    }
+    if (bundlersQuery.isLoading) {
+      return (
+        <View style={styles.centered}>
+          <ActivityIndicator />
+        </View>
+      );
+    }
+    if (bundlersQuery.isError) {
+      return (
+        <View
+          style={[
+            styles.errorContainer,
+            {
+              marginHorizontal: spacing[4],
+            },
+          ]}
+        >
+          {/* i18n-ignore-next-line */}
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            {bundlersQuery.error instanceof Error ? bundlersQuery.error.message : 'Failed to probe bundlers'}
+          </Text>
+          <PressableSurface
+            onPress={() => {
+              hapticLight();
+              void bundlersQuery.refetch();
+            }}
+            style={[
+              styles.retryButton,
+              {
+                backgroundColor: systemColors.tertiaryBackground,
+                borderRadius: borderRadius.md,
+              },
+            ]}
+          >
+            <Icon name="refresh" size={16} color={systemColors.label} />
+            {/* i18n-ignore-next-line */}
+            <Text variant="footnote" color={systemColors.label}>
+              Retry
+            </Text>
+          </PressableSurface>
+        </View>
+      );
+    }
+    if (bundlers.length === 0) {
+      return (
+        <View
+          style={[
+            styles.errorContainer,
+            {
+              marginHorizontal: spacing[4],
+            },
+          ]}
+        >
+          {/* i18n-ignore-next-line */}
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            No Metro bundlers responded on ports 8081–8099. Start one with `vp run dev:mobile`.
+          </Text>
+        </View>
+      );
+    }
+    return bundlersByHost.map(([host, hostBundlers]) => (
+      <View key={host}>
+        <SectionHeader title={host} />
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: systemColors.secondaryBackground,
+              borderRadius: borderRadius.lg,
+              marginHorizontal: spacing[4],
+            },
+          ]}
+        >
+          {hostBundlers.map((bundler, index) => {
+            const isThisSwitching = switchingUrl === bundler.url;
+            const isDisabled = isSwitching && !isThisSwitching;
+            const trailing = (
+              <View style={styles.rowActions}>
+                <PressableSurface
+                  accessibilityRole="button"
+                  // i18n-ignore-next-line
+                  accessibilityLabel="Server info"
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    handleShowInfo(bundler);
+                  }}
+                  style={styles.iconButton}
+                >
+                  <Icon name="info" size={20} color={systemColors.secondaryLabel} />
+                </PressableSurface>
+                {isThisSwitching ? <ActivityIndicator size="small" /> : null}
+              </View>
+            );
+            return (
+              <ListRow
+                key={bundler.url}
+                title={formatBundlerTitle(bundler)}
+                subtitle={formatBundlerSubtitle(bundler)}
+                trailing={trailing}
+                onPress={isDisabled ? undefined : () => handleSwitchBundler(bundler)}
+                haptic={false}
+                showSeparator={index < hostBundlers.length - 1}
+                style={isDisabled ? styles.disabledRow : undefined}
+              />
+            );
+          })}
+        </View>
+      </View>
+    ));
+  };
   return (
     <>
       <ScrollView
@@ -292,106 +427,7 @@ export function DevServerSwitcherScreen() {
           />
         </View>
 
-        {savedTargetsQuery.isLoading ? (
-          <View style={styles.centered}>
-            <ActivityIndicator />
-          </View>
-        ) : tailscaleHosts.length === 0 && savedTargets.length === 0 ? (
-          <View style={[styles.errorContainer, { marginHorizontal: spacing[4] }]}>
-            {/* i18n-ignore-next-line */}
-            <Text variant="footnote" color={systemColors.secondaryLabel}>
-              No hosts embedded or saved. Add a Tailnet/LAN host or an http://host:port URL.
-            </Text>
-          </View>
-        ) : bundlersQuery.isLoading ? (
-          <View style={styles.centered}>
-            <ActivityIndicator />
-          </View>
-        ) : bundlersQuery.isError ? (
-          <View style={[styles.errorContainer, { marginHorizontal: spacing[4] }]}>
-            {/* i18n-ignore-next-line */}
-            <Text variant="footnote" color={systemColors.secondaryLabel}>
-              {bundlersQuery.error instanceof Error ? bundlersQuery.error.message : 'Failed to probe bundlers'}
-            </Text>
-            <PressableSurface
-              onPress={() => {
-                hapticLight();
-                void bundlersQuery.refetch();
-              }}
-              style={[
-                styles.retryButton,
-                {
-                  backgroundColor: systemColors.tertiaryBackground,
-                  borderRadius: borderRadius.md,
-                },
-              ]}
-            >
-              <Icon name="refresh" size={16} color={systemColors.label} />
-              {/* i18n-ignore-next-line */}
-              <Text variant="footnote" color={systemColors.label}>
-                Retry
-              </Text>
-            </PressableSurface>
-          </View>
-        ) : bundlers.length === 0 ? (
-          <View style={[styles.errorContainer, { marginHorizontal: spacing[4] }]}>
-            {/* i18n-ignore-next-line */}
-            <Text variant="footnote" color={systemColors.secondaryLabel}>
-              No Metro bundlers responded on ports 8081–8099. Start one with `vp run dev:mobile`.
-            </Text>
-          </View>
-        ) : (
-          bundlersByHost.map(([host, hostBundlers]) => (
-            <View key={host}>
-              <SectionHeader title={host} />
-              <View
-                style={[
-                  styles.card,
-                  {
-                    backgroundColor: systemColors.secondaryBackground,
-                    borderRadius: borderRadius.lg,
-                    marginHorizontal: spacing[4],
-                  },
-                ]}
-              >
-                {hostBundlers.map((bundler, index) => {
-                  const isThisSwitching = switchingUrl === bundler.url;
-                  const isDisabled = isSwitching && !isThisSwitching;
-                  const trailing = (
-                    <View style={styles.rowActions}>
-                      <PressableSurface
-                        accessibilityRole="button"
-                        // i18n-ignore-next-line
-                        accessibilityLabel="Server info"
-                        onPress={(event) => {
-                          event.stopPropagation();
-                          handleShowInfo(bundler);
-                        }}
-                        style={styles.iconButton}
-                      >
-                        <Icon name="info" size={20} color={systemColors.secondaryLabel} />
-                      </PressableSurface>
-                      {isThisSwitching ? <ActivityIndicator size="small" /> : null}
-                    </View>
-                  );
-
-                  return (
-                    <ListRow
-                      key={bundler.url}
-                      title={formatBundlerTitle(bundler)}
-                      subtitle={formatBundlerSubtitle(bundler)}
-                      trailing={trailing}
-                      onPress={isDisabled ? undefined : () => handleSwitchBundler(bundler)}
-                      haptic={false}
-                      showSeparator={index < hostBundlers.length - 1}
-                      style={isDisabled ? styles.disabledRow : undefined}
-                    />
-                  );
-                })}
-              </View>
-            </View>
-          ))
-        )}
+        {renderBundlerDiscoveryState()}
 
         {savedTargets.length > 0 ? (
           <>

@@ -136,7 +136,16 @@ function mockClimb(board: StoryBoardConfig): Climb {
             : nearest,
         );
       used.add(hold.id);
-      return `p${hold.id}r${code(index < 2 ? 'STARTING' : index === targets.length - 1 ? 'FINISH' : 'HAND')}`;
+      const resolveFrames = () => {
+        if (index < 2) {
+          return 'STARTING' as const;
+        }
+        if (index === targets.length - 1) {
+          return 'FINISH' as const;
+        }
+        return 'HAND' as const;
+      };
+      return `p${hold.id}r${code(resolveFrames())}`;
     })
     .join('');
   return {

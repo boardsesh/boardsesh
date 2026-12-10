@@ -65,6 +65,15 @@ function CompactLanguageSwitcherInner({
     }
   };
   const menuProps = { anchorEl: anchorEl!, current, publishedLocales, onClose: close, onSelect: select };
+  const renderLanguageMenu = () => {
+    if (anchorEl) {
+      if (openedWithFallback || !Menu) {
+        return <CompactLanguageMenuFallback {...menuProps} />;
+      }
+      return <Menu {...menuProps} />;
+    }
+    return null;
+  };
   return (
     <Box sx={{ position: 'relative' }}>
       <Button
@@ -80,13 +89,7 @@ function CompactLanguageSwitcherInner({
           {LOCALE_LABELS[current]}
         </Box>
       </Button>
-      {anchorEl ? (
-        openedWithFallback || !Menu ? (
-          <CompactLanguageMenuFallback {...menuProps} />
-        ) : (
-          <Menu {...menuProps} />
-        )
-      ) : null}
+      {renderLanguageMenu()}
     </Box>
   );
 }

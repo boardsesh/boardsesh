@@ -153,29 +153,58 @@ export function WallStatusCapsuleView({
       : leadingFits;
   const showFace = namedOther && hasSenderIdentity && faceFits;
 
-  const a11yLabel = history
-    ? senderName
-      ? t('mobile.boardPresence.stripHistoryA11yLabelWithSender', {
+  const resolveA11yLabel = () => {
+    if (history) {
+      if (senderName) {
+        return t('mobile.boardPresence.stripHistoryA11yLabelWithSender', {
           name,
           grade: formattedGrade ?? '',
           age: history.ageLabel,
           sender: senderName,
-        })
-      : t('mobile.boardPresence.stripHistoryA11yLabel', { name, grade: formattedGrade ?? '', age: history.ageLabel })
-    : senderName
-      ? t('mobile.boardPresence.stripA11yLabelWithSender', { name, grade: formattedGrade ?? '', sender: senderName })
-      : t('mobile.boardPresence.stripA11yLabel', { name, grade: formattedGrade ?? '' });
+        });
+      }
+      return t('mobile.boardPresence.stripHistoryA11yLabel', {
+        name,
+        grade: formattedGrade ?? '',
+        age: history.ageLabel,
+      });
+    }
+    if (senderName) {
+      return t('mobile.boardPresence.stripA11yLabelWithSender', {
+        name,
+        grade: formattedGrade ?? '',
+        sender: senderName,
+      });
+    }
+    return t('mobile.boardPresence.stripA11yLabel', {
+      name,
+      grade: formattedGrade ?? '',
+    });
+  };
+  const a11yLabel = resolveA11yLabel();
 
   // Announce peer-driven changes the user didn't initiate (debounced + de-duped on
   // the climb's uuid so a re-render doesn't re-announce the same climb). Done
   // explicitly rather than via accessibilityLiveRegion, because the capsule remounts
   // on each climb change (keyed Animated.View) — a fresh node has no "content
   // change" for a live region to catch.
-  const announceLabel = history
-    ? null
-    : senderName
-      ? t('mobile.boardPresence.stripAnnounceWithSender', { name, grade: formattedGrade ?? '', sender: senderName })
-      : t('mobile.boardPresence.stripAnnounce', { name, grade: formattedGrade ?? '' });
+  const resolveAnnounceLabel = () => {
+    if (history) {
+      return null;
+    }
+    if (senderName) {
+      return t('mobile.boardPresence.stripAnnounceWithSender', {
+        name,
+        grade: formattedGrade ?? '',
+        sender: senderName,
+      });
+    }
+    return t('mobile.boardPresence.stripAnnounce', {
+      name,
+      grade: formattedGrade ?? '',
+    });
+  };
+  const announceLabel = resolveAnnounceLabel();
   const climbUuid = climb.climbUuid;
   // De-dupe on the announced TEXT, not the uuid: a re-render with an unchanged label
   // shouldn't re-announce, but a locale switch (same climb, new label) should.
@@ -228,6 +257,15 @@ export function WallStatusCapsuleView({
   const climbLabelAvatar = showFace ? avatar : null;
 
   if (isMaterial) {
+    const resolveStyle = () => {
+      if (showThumbnail) {
+        return styles.appBarRowWithThumbnail;
+      }
+      if (showFace) {
+        return styles.appBarRowWithFace;
+      }
+      return null;
+    };
     capsule = (
       <Animated.View
         key={climbUuid}
@@ -247,10 +285,7 @@ export function WallStatusCapsuleView({
           accessibilityHint={accessibilityHint}
           accessibilityActions={accessibilityActions}
           onAccessibilityAction={handleAccessibilityAction}
-          style={[
-            styles.appBarRow,
-            showThumbnail ? styles.appBarRowWithThumbnail : showFace ? styles.appBarRowWithFace : null,
-          ]}
+          style={[styles.appBarRow, resolveStyle()]}
         >
           <HeaderCapsuleClimbLabel
             skin="material"

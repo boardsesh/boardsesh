@@ -43,12 +43,16 @@ export function defaultDataDir(environment: NodeJS.ProcessEnv = process.env): st
 }
 
 function openBrowser(url: string): void {
-  const [command, args] =
-    process.platform === 'darwin'
-      ? (['open', [url]] as const)
-      : process.platform === 'win32'
-        ? (['rundll32.exe', ['url.dll,FileProtocolHandler', url]] as const)
-        : (['xdg-open', [url]] as const);
+  const resolveBrowserCommand = () => {
+    if (process.platform === 'darwin') {
+      return ['open', [url]] as const;
+    }
+    if (process.platform === 'win32') {
+      return ['rundll32.exe', ['url.dll,FileProtocolHandler', url]] as const;
+    }
+    return ['xdg-open', [url]] as const;
+  };
+  const [command, args] = resolveBrowserCommand();
   const child = spawn(command, [...args], { stdio: 'ignore', detached: true, shell: false });
   child.on('error', () => process.stderr.write('Could not open a browser. Open the printed URL yourself.\n'));
   child.unref();

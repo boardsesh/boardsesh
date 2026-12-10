@@ -122,12 +122,16 @@ describe('bounded genuine CPP thumbnail downloads', () => {
     'rejects %s without issuing a recording receipt',
     async (failure) => {
       const bytes = await png();
-      const body =
-        failure === 'stream oversize'
-          ? new Uint8Array(2 * 1024 * 1024 + 1)
-          : failure === 'empty'
-            ? new Uint8Array()
-            : Uint8Array.from(failure === 'truncated' ? bytes.subarray(0, 20) : bytes);
+      const resolveBody = () => {
+        if (failure === 'stream oversize') {
+          return new Uint8Array(2 * 1024 * 1024 + 1);
+        }
+        if (failure === 'empty') {
+          return new Uint8Array();
+        }
+        return Uint8Array.from(failure === 'truncated' ? bytes.subarray(0, 20) : bytes);
+      };
+      const body = resolveBody();
       const headers: Record<string, string> = { 'content-type': failure === 'wrong MIME' ? 'image/jpeg' : 'image/png' };
       if (failure === 'declared oversize') {
         headers['content-length'] = String(2 * 1024 * 1024 + 1);

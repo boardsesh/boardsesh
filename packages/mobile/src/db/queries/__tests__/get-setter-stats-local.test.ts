@@ -33,6 +33,24 @@ type ClimbFixture = {
 };
 
 async function insertClimb(db: TestSqliteDb, fixture: ClimbFixture): Promise<void> {
+  const serializeCompatibleSizeIds = () => {
+    if (fixture.compatibleSizeIds === undefined) {
+      return '[5]' as const;
+    }
+    if (fixture.compatibleSizeIds === null) {
+      return null;
+    }
+    return JSON.stringify(fixture.compatibleSizeIds);
+  };
+  const serializeRequiredSetIds = () => {
+    if (fixture.requiredSetIds === undefined) {
+      return null;
+    }
+    if (fixture.requiredSetIds === null) {
+      return null;
+    }
+    return JSON.stringify(fixture.requiredSetIds);
+  };
   await db.runAsync(
     `INSERT INTO board_climbs
       (uuid, board_type, layout_id, name, is_listed, is_draft, is_hidden,
@@ -46,16 +64,8 @@ async function insertClimb(db: TestSqliteDb, fixture: ClimbFixture): Promise<voi
       fixture.isListed ?? 1,
       fixture.isDraft ?? 0,
       fixture.isHidden === undefined ? 0 : fixture.isHidden,
-      fixture.compatibleSizeIds === undefined
-        ? '[5]'
-        : fixture.compatibleSizeIds === null
-          ? null
-          : JSON.stringify(fixture.compatibleSizeIds),
-      fixture.requiredSetIds === undefined
-        ? null
-        : fixture.requiredSetIds === null
-          ? null
-          : JSON.stringify(fixture.requiredSetIds),
+      serializeCompatibleSizeIds(),
+      serializeRequiredSetIds(),
       fixture.setterUsername ?? 'setter',
       fixture.angle ?? null,
       '2026-01-01T00:00:00Z',

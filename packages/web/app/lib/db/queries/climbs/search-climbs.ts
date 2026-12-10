@@ -219,11 +219,16 @@ export async function cachedSearchClimbs(
   // Keyed on the board, not on `explicitlyCacheable`: the front door is the only
   // cacheable MoonBoard or Woods caller today, and if a second one appears it
   // inherits the *shorter* TTL — erring toward freshness rather than away from it.
-  const revalidate = isLiveSearchDataBoard
-    ? CACHE_DURATION_LIVE_DATA_FRONT_DOOR
-    : isDefaultSearch
-      ? CACHE_DURATION_DEFAULT_SEARCH
-      : CACHE_DURATION_FILTERED_SEARCH;
+  const resolveRevalidate = () => {
+    if (isLiveSearchDataBoard) {
+      return CACHE_DURATION_LIVE_DATA_FRONT_DOOR;
+    }
+    if (isDefaultSearch) {
+      return CACHE_DURATION_DEFAULT_SEARCH;
+    }
+    return CACHE_DURATION_FILTERED_SEARCH;
+  };
+  const revalidate = resolveRevalidate();
   return _getCachedFn(params.board_name, revalidate)(
     params.board_name,
     params.layout_id,

@@ -42,14 +42,19 @@ export function isAttributionValidationError(error: unknown): boolean {
   if (Array.isArray(error)) {
     return error.some((entry: unknown) => isAttributionValidationError(entry));
   }
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === 'string'
-        ? error
-        : typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
-          ? error.message
-          : '';
+  const resolveMessage = () => {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+      return error.message;
+    }
+    return '' as const;
+  };
+  const message = resolveMessage();
   return (
     message.includes('currentChangedBy') && /cannot query field|graphql_validation_failed|is not defined/i.test(message)
   );

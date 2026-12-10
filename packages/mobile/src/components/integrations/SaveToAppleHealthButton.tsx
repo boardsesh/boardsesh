@@ -50,11 +50,16 @@ export function SaveToAppleHealthButton({ summary, exportContext = {} }: SaveToA
 
   if (saveState === 'saving' || saveState === 'saved' || saveState === 'savedWithoutEnergy') {
     const isSaving = saveState === 'saving';
-    const title = isSaving
-      ? t('summary.savingToAppleHealth')
-      : saveState === 'savedWithoutEnergy'
-        ? t('summary.savedToAppleHealthWithoutCalories')
-        : t('summary.savedToAppleHealth');
+    const resolveTitle = () => {
+      if (isSaving) {
+        return t('summary.savingToAppleHealth');
+      }
+      if (saveState === 'savedWithoutEnergy') {
+        return t('summary.savedToAppleHealthWithoutCalories');
+      }
+      return t('summary.savedToAppleHealth');
+    };
+    const title = resolveTitle();
     return (
       <View
         style={styles.row}

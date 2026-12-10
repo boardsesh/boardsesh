@@ -121,6 +121,44 @@ const RestCardBody = memo(function RestCardBody({
     : null;
   const nextName = model.caption?.kind === 'nextClimb' ? model.caption.item.climb.name : null;
 
+  const resolveRestCardBody = () => {
+    if (model.action === 'skipRest') {
+      return (
+        // Tonal and told it sits on glass, as the end-of-list card's second
+        // button: a bordered capsule that reads as tappable on the opaque card.
+        <Button
+          title={t('mobile.workoutRunner.skipRest')}
+          accessibilityLabel={
+            nextName
+              ? t('mobile.workoutRunner.skipRestAccessibilityLabel', {
+                  name: nextName,
+                })
+              : t('mobile.workoutRunner.skipRest')
+          }
+          variant="tonal"
+          size="small"
+          over="glass"
+          onPress={onSkipRest}
+          testID="workout-rest-card-skip"
+          style={styles.action}
+        />
+      );
+    }
+    if (model.action === 'goNow') {
+      return (
+        <Button
+          title={t('mobile.workoutRunner.goNow')}
+          variant="tonal"
+          size="small"
+          over="glass"
+          onPress={onGoNow}
+          testID="workout-rest-card-go-now"
+          style={styles.action}
+        />
+      );
+    }
+    return null;
+  };
   return (
     <View pointerEvents="box-none" style={styles.region} testID="workout-rest-card">
       <Animated.View
@@ -128,34 +166,7 @@ const RestCardBody = memo(function RestCardBody({
         style={[styles.card, ...cardSurface]}
       >
         <RestCardSummary heading={heading} caption={caption} />
-        {model.action === 'skipRest' ? (
-          // Tonal and told it sits on glass, as the end-of-list card's second
-          // button: a bordered capsule that reads as tappable on the opaque card.
-          <Button
-            title={t('mobile.workoutRunner.skipRest')}
-            accessibilityLabel={
-              nextName
-                ? t('mobile.workoutRunner.skipRestAccessibilityLabel', { name: nextName })
-                : t('mobile.workoutRunner.skipRest')
-            }
-            variant="tonal"
-            size="small"
-            over="glass"
-            onPress={onSkipRest}
-            testID="workout-rest-card-skip"
-            style={styles.action}
-          />
-        ) : model.action === 'goNow' ? (
-          <Button
-            title={t('mobile.workoutRunner.goNow')}
-            variant="tonal"
-            size="small"
-            over="glass"
-            onPress={onGoNow}
-            testID="workout-rest-card-go-now"
-            style={styles.action}
-          />
-        ) : null}
+        {resolveRestCardBody()}
       </Animated.View>
     </View>
   );

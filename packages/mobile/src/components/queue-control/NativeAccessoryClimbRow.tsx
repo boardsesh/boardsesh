@@ -457,21 +457,33 @@ export function NativeAccessoryClimbRow({
       ) : null}
     </>
   );
-  const trailingSlots = !wideLayout
-    ? PHONE_TRAILING_SLOTS
-    : controls.wallDisplay
-      ? bulbAvailable
-        ? WIDE_TRAILING_SLOTS_WALL
-        : WIDE_TRAILING_SLOTS_WALL_NO_BULB
-      : bulbAvailable
-        ? WIDE_TRAILING_SLOTS
-        : WIDE_TRAILING_SLOTS_NO_BULB;
-  const slotShown = (slot: TrailingControlSlot) =>
-    slot === 'more'
-      ? controls.more && climbBoard !== null
-      : slot === 'wallDisplay'
-        ? controls.wallDisplay
-        : controls.trailing.includes(slot);
+  const resolveTrailingSlots = () => {
+    if (!wideLayout) {
+      return PHONE_TRAILING_SLOTS;
+    }
+    if (controls.wallDisplay) {
+      if (bulbAvailable) {
+        return WIDE_TRAILING_SLOTS_WALL;
+      }
+      return WIDE_TRAILING_SLOTS_WALL_NO_BULB;
+    }
+    if (bulbAvailable) {
+      return WIDE_TRAILING_SLOTS;
+    }
+    return WIDE_TRAILING_SLOTS_NO_BULB;
+  };
+  const trailingSlots = resolveTrailingSlots();
+  const slotShown = (slot: TrailingControlSlot) => {
+    if (slot === 'more') {
+      return controls.more && climbBoard !== null;
+    } else {
+      if (slot === 'wallDisplay') {
+        return controls.wallDisplay;
+      } else {
+        return controls.trailing.includes(slot);
+      }
+    }
+  };
   // What ⋯ stands in for is everything the bar is not drawing, ⛶ included.
   const menuShownButtons = useMemo<readonly MiniPlayerButtonId[]>(
     () => (controls.wallDisplay ? [...controls.leading, 'wallDisplay'] : controls.leading),
@@ -554,57 +566,63 @@ export function NativeAccessoryClimbRow({
             },
           ]}
         >
-          {trailingSlots.map((slot) => (
-            <View
-              key={`trailing-${slot}`}
-              pointerEvents="box-none"
-              collapsable={false}
-              accessible={false}
-              style={[styles.controlSlot, { width: glassSize.inline, height: rowHeight }]}
-            >
-              {!slotShown(slot) ? null : slot === 'more' ? (
-                climbBoard ? (
-                  <MiniPlayerActionsMenu
-                    climb={climb}
-                    climbBoard={climbBoard}
-                    queueItemUuid={queueItemUuid}
-                    isAuthenticated={isAuthenticated}
-                    shownButtons={menuShownButtons}
-                    isAvailable={isAvailable}
-                    angleClimbUuid={angleClimbUuid}
-                    bluetoothConnected={bluetoothConnected}
-                    size={glassSize.inline}
-                  />
-                ) : null
-              ) : slot === 'wallDisplay' ? (
-                <MiniPlayerWallDisplayButton size={glassSize.inline} />
-              ) : slot === 'lightbulb' ? (
-                // Beside a player with the bulb chosen, the bulb is that
-                // player's board control (#7000): its model, its tap and its hold.
-                paneMode === 'mirror' && paneWallControl ? (
-                  <PaneWallControlBulb control={paneWallControl} size={glassSize.inline} iconSize={22} solidGlyphs />
-                ) : pick && pickBulb ? (
-                  // The last pick (owner decision A): unlit, the bulb puts it
-                  // on the board through the player's wall button path.
-                  <PickBulbSlot
-                    pick={pick}
-                    bulb={pickBulb}
-                    size={glassSize.inline}
-                    iconSize={22}
-                    solidGlyphs
-                    enableLongPress
-                    placement={platterPlacement}
-                    litBulb={
-                      <BoardControlIndicator
-                        size={glassSize.inline}
-                        iconSize={22}
-                        enableLongPress
-                        solidGlyphs
-                        placement={platterPlacement}
-                      />
-                    }
-                  />
-                ) : (
+          {trailingSlots.map((slot) => {
+            const renderAccessorySlot = () => {
+              if (!slotShown(slot)) {
+                return null;
+              }
+              if (slot === 'more') {
+                if (climbBoard) {
+                  return (
+                    <MiniPlayerActionsMenu
+                      climb={climb}
+                      climbBoard={climbBoard}
+                      queueItemUuid={queueItemUuid}
+                      isAuthenticated={isAuthenticated}
+                      shownButtons={menuShownButtons}
+                      isAvailable={isAvailable}
+                      angleClimbUuid={angleClimbUuid}
+                      bluetoothConnected={bluetoothConnected}
+                      size={glassSize.inline}
+                    />
+                  );
+                }
+                return null;
+              }
+              if (slot === 'wallDisplay') {
+                return <MiniPlayerWallDisplayButton size={glassSize.inline} />;
+              }
+              if (slot === 'lightbulb') {
+                if (paneMode === 'mirror' && paneWallControl) {
+                  return (
+                    <PaneWallControlBulb control={paneWallControl} size={glassSize.inline} iconSize={22} solidGlyphs />
+                  );
+                }
+                if (pick && pickBulb) {
+                  return (
+                    // The last pick (owner decision A): unlit, the bulb puts it
+                    // on the board through the player's wall button path.
+                    <PickBulbSlot
+                      pick={pick}
+                      bulb={pickBulb}
+                      size={glassSize.inline}
+                      iconSize={22}
+                      solidGlyphs
+                      enableLongPress
+                      placement={platterPlacement}
+                      litBulb={
+                        <BoardControlIndicator
+                          size={glassSize.inline}
+                          iconSize={22}
+                          enableLongPress
+                          solidGlyphs
+                          placement={platterPlacement}
+                        />
+                      }
+                    />
+                  );
+                }
+                return (
                   <BoardControlIndicator
                     size={glassSize.inline}
                     iconSize={22}
@@ -612,8 +630,9 @@ export function NativeAccessoryClimbRow({
                     solidGlyphs
                     placement={platterPlacement}
                   />
-                )
-              ) : (
+                );
+              }
+              return (
                 <LogAscentToolbarButton
                   queueItemUuid={queueItemUuid}
                   // A pick logs the flip the bar draws (its own, from the
@@ -626,9 +645,26 @@ export function NativeAccessoryClimbRow({
                   appearance={wideLayout ? 'hero' : 'plain'}
                   placement={platterPlacement}
                 />
-              )}
-            </View>
-          ))}
+              );
+            };
+            return (
+              <View
+                key={`trailing-${slot}`}
+                pointerEvents="box-none"
+                collapsable={false}
+                accessible={false}
+                style={[
+                  styles.controlSlot,
+                  {
+                    width: glassSize.inline,
+                    height: rowHeight,
+                  },
+                ]}
+              >
+                {renderAccessorySlot()}
+              </View>
+            );
+          })}
         </View>
       </View>
     </View>

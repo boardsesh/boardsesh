@@ -203,6 +203,15 @@ function SetupLoader({ wallUuid }: { wallUuid: string }) {
   if (loaded) {
     return <SetupWizard wallUuid={wallUuid} loaded={loaded} />;
   }
+  const resolveSetupLoadMessage = () => {
+    if (failure === 'access') {
+      return t('sprayLedSetup.unavailable');
+    }
+    if (failure) {
+      return t('sprayLedSetup.loadFailed');
+    }
+    return t('sprayLedSetup.loading');
+  };
   return (
     <View
       style={[
@@ -215,13 +224,7 @@ function SetupLoader({ wallUuid }: { wallUuid: string }) {
         },
       ]}
     >
-      <Text>
-        {failure === 'access'
-          ? t('sprayLedSetup.unavailable')
-          : failure
-            ? t('sprayLedSetup.loadFailed')
-            : t('sprayLedSetup.loading')}
-      </Text>
+      <Text>{resolveSetupLoadMessage()}</Text>
       {failure === 'load' ? (
         <Button title={t('sprayLedSetup.retry')} onPress={() => setAttempt((previous) => previous + 1)} />
       ) : null}
@@ -290,12 +293,16 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   const cableHistory = useSprayCableHistory(layout, changeLayout);
   const hasUpperLayer = layout.ledPlacement === 'below' || layout.ledPlacement === 'alternating';
   const [ledCardContentHeights, setLedCardContentHeights] = useState<Partial<Record<SprayLedPlacement, number>>>({});
-  const ledPlacements: SprayLedPlacement[] =
-    layout.pattern === 'custom'
-      ? ['center', 'sides', 'below']
-      : layout.pattern === 'offset'
-        ? ['center', 'sides', 'below', 'stripe', 'alternating']
-        : ['center', 'sides', 'below', 'stripe'];
+  const resolveLedPlacements = (): SprayLedPlacement[] => {
+    if (layout.pattern === 'custom') {
+      return ['center', 'sides', 'below'];
+    }
+    if (layout.pattern === 'offset') {
+      return ['center', 'sides', 'below', 'stripe', 'alternating'];
+    }
+    return ['center', 'sides', 'below', 'stripe'];
+  };
+  const ledPlacements: SprayLedPlacement[] = resolveLedPlacements();
   const supportedLedPlacement = layout.ledPlacement !== undefined && ledPlacements.includes(layout.ledPlacement);
   const ledCardContentHeight = Math.max(0, ...ledPlacements.map((placement) => ledCardContentHeights[placement] ?? 0));
   useEffect(() => {
@@ -588,7 +595,16 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
     }
     Keyboard.dismiss();
     if (step === 'pattern') {
-      setStep(layout.pattern === 'offset' ? 'offset' : layout.pattern === 'grid' ? 'align' : 'holes');
+      const resolvePatternSetupStep = () => {
+        if (layout.pattern === 'offset') {
+          return 'offset' as const;
+        }
+        if (layout.pattern === 'grid') {
+          return 'align' as const;
+        }
+        return 'holes' as const;
+      };
+      setStep(resolvePatternSetupStep());
       return;
     }
     if (step === 'offset') {
@@ -911,41 +927,105 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
     ),
     [source, photoUri],
   );
-  const title =
-    step === 'pattern'
-      ? t('sprayLedSetup.patternTitle')
-      : step === 'offset'
-        ? t('sprayLedSetup.offsetTitle')
-        : step === 'align'
-          ? t('sprayLedSetup.alignTitle')
-          : step === 'holes'
-            ? t('sprayLedSetup.editTitle')
-            : step === 'led'
-              ? t('sprayLedSetup.ledTitle')
-              : step === 'stripeConfig'
-                ? t('sprayLedSetup.stripeConfigTitle')
-                : step === 'ledPositions'
-                  ? layout.ledPlacement === 'stripe'
-                    ? t('sprayLedSetup.stripeEditorTitle')
-                    : t('sprayLedSetup.ledPositionsTitle')
-                  : step === 'cablePattern'
-                    ? t('sprayLedSetup.cablePatternTitle')
-                    : step === 'cableStart'
-                      ? t('sprayLedSetup.cableStartTitle')
-                      : step === 'initialSkip'
-                        ? t('sprayLedSetup.initialSkipTitle')
-                        : step === 'lighting'
-                          ? t('sprayLedSetup.lightingTitle')
-                          : step === 'holdLeds'
-                            ? hasUpperLayer
-                              ? t('sprayLedSetup.holdLedsBelowTitle')
-                              : t('sprayLedSetup.holdLedsTitle')
-                            : step === 'holdAboveLeds'
-                              ? t('sprayLedSetup.holdLedsAboveTitle')
-                              : step === 'skips'
-                                ? t('sprayLedSetup.skipsTitle')
-                                : t('sprayLedSetup.wiringTitle');
+  const resolveTitle = () => {
+    if (step === 'pattern') {
+      return t('sprayLedSetup.patternTitle');
+    }
+    if (step === 'offset') {
+      return t('sprayLedSetup.offsetTitle');
+    }
+    if (step === 'align') {
+      return t('sprayLedSetup.alignTitle');
+    }
+    if (step === 'holes') {
+      return t('sprayLedSetup.editTitle');
+    }
+    if (step === 'led') {
+      return t('sprayLedSetup.ledTitle');
+    }
+    if (step === 'stripeConfig') {
+      return t('sprayLedSetup.stripeConfigTitle');
+    }
+    if (step === 'ledPositions') {
+      if (layout.ledPlacement === 'stripe') {
+        return t('sprayLedSetup.stripeEditorTitle');
+      }
+      return t('sprayLedSetup.ledPositionsTitle');
+    }
+    if (step === 'cablePattern') {
+      return t('sprayLedSetup.cablePatternTitle');
+    }
+    if (step === 'cableStart') {
+      return t('sprayLedSetup.cableStartTitle');
+    }
+    if (step === 'initialSkip') {
+      return t('sprayLedSetup.initialSkipTitle');
+    }
+    if (step === 'lighting') {
+      return t('sprayLedSetup.lightingTitle');
+    }
+    if (step === 'holdLeds') {
+      if (hasUpperLayer) {
+        return t('sprayLedSetup.holdLedsBelowTitle');
+      }
+      return t('sprayLedSetup.holdLedsTitle');
+    }
+    if (step === 'holdAboveLeds') {
+      return t('sprayLedSetup.holdLedsAboveTitle');
+    }
+    if (step === 'skips') {
+      return t('sprayLedSetup.skipsTitle');
+    }
+    return t('sprayLedSetup.wiringTitle');
+  };
+  const title = resolveTitle();
 
+  const resolveLayoutAlignmentHint = () => {
+    if (layout.rows === 1 && layout.columns === 1) {
+      return t('sprayLedSetup.singlePointHint');
+    }
+    if (layout.rows === 1) {
+      if (layout.pattern === 'offset') {
+        return t('sprayLedSetup.singleOffsetRowHint');
+      }
+      return t('sprayLedSetup.singleRowHint');
+    }
+    if (layout.columns === 1) {
+      return t('sprayLedSetup.singleColumnHint');
+    }
+    if (layout.pattern === 'offset') {
+      return t('sprayLedSetup.offsetAlignHint');
+    }
+    return t('sprayLedSetup.gridHint');
+  };
+  const resolveMode = () => {
+    if (mode === 'move') {
+      return 'move' as const;
+    }
+    if (mode) {
+      return 'tap' as const;
+    }
+    return 'pan' as const;
+  };
+  const renderLedMapStep = () => {
+    if ((step === 'ledPositions' && layout.ledPlacement !== 'stripe') || step === 'wiring' || step === 'skips') {
+      return (
+        <SprayLedMapEditor
+          key={step}
+          kind={step === 'ledPositions' ? 'positions' : step}
+          cableHistory={cableHistory}
+          layout={layout}
+          wallUuid={wallUuid}
+          onChange={changeLayout}
+          source={source}
+          photoUri={photoUri}
+          width={viewportWidth}
+          onInteractionChange={setDragging}
+        />
+      );
+    }
+    return null;
+  };
   return (
     <ScrollView
       ref={scrollRef}
@@ -969,45 +1049,53 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
           <>
             <Text>{t('sprayLedSetup.patternHint')}</Text>
             <View style={[styles.row, { gap: spacing[2] }]}>
-              {(['grid', 'offset', 'custom'] as const).map((pattern) => (
-                <PatternCard
-                  key={pattern}
-                  pattern={pattern}
-                  label={
-                    pattern === 'grid'
-                      ? t('sprayLedSetup.grid')
-                      : pattern === 'offset'
-                        ? t('sprayLedSetup.offset')
-                        : t('sprayLedSetup.custom')
+              {(['grid', 'offset', 'custom'] as const).map((pattern) => {
+                const resolveLabel = () => {
+                  if (pattern === 'grid') {
+                    return t('sprayLedSetup.grid');
                   }
-                  selected={layout.pattern === pattern}
-                  onPress={() => {
-                    if (pattern !== layout.pattern) {
-                      const basis = pendingPattern.current ?? { layout, gridSignature: generatedSignature.current };
-                      const restored = pattern === basis.layout.pattern ? basis : null;
-                      pendingPattern.current = restored ? null : basis;
-                      // Browsing a pattern is reversible until its holes or LEDs
-                      // are committed. Restore manual holes and links together.
-                      const draft = restored?.layout ?? {
-                        ...layout,
-                        pattern,
-                        columns: Math.min(pattern === 'offset' ? 99 : 50, layout.columns),
-                        holes: [],
-                        ledPlacement:
-                          layout.ledPlacement === 'alternating' ||
-                          (pattern === 'custom' && layout.ledPlacement === 'stripe')
-                            ? undefined
-                            : layout.ledPlacement,
-                      };
-                      changeLayout(draft);
-                      setRowsText(String(draft.rows));
-                      setColumnsText(String(draft.columns));
-                      setHistory([]);
-                      generatedSignature.current = restored?.gridSignature ?? null;
-                    }
-                  }}
-                />
-              ))}
+                  if (pattern === 'offset') {
+                    return t('sprayLedSetup.offset');
+                  }
+                  return t('sprayLedSetup.custom');
+                };
+                return (
+                  <PatternCard
+                    key={pattern}
+                    pattern={pattern}
+                    label={resolveLabel()}
+                    selected={layout.pattern === pattern}
+                    onPress={() => {
+                      if (pattern !== layout.pattern) {
+                        const basis = pendingPattern.current ?? {
+                          layout,
+                          gridSignature: generatedSignature.current,
+                        };
+                        const restored = pattern === basis.layout.pattern ? basis : null;
+                        pendingPattern.current = restored ? null : basis;
+                        // Browsing a pattern is reversible until its holes or LEDs
+                        // are committed. Restore manual holes and links together.
+                        const draft = restored?.layout ?? {
+                          ...layout,
+                          pattern,
+                          columns: Math.min(pattern === 'offset' ? 99 : 50, layout.columns),
+                          holes: [],
+                          ledPlacement:
+                            layout.ledPlacement === 'alternating' ||
+                            (pattern === 'custom' && layout.ledPlacement === 'stripe')
+                              ? undefined
+                              : layout.ledPlacement,
+                        };
+                        changeLayout(draft);
+                        setRowsText(String(draft.rows));
+                        setColumnsText(String(draft.columns));
+                        setHistory([]);
+                        generatedSignature.current = restored?.gridSignature ?? null;
+                      }
+                    }}
+                  />
+                );
+              })}
             </View>
             <Text variant="footnote" color={systemColors.secondaryLabel}>
               {t('sprayLedSetup.localHint')}
@@ -1036,19 +1124,7 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
         ) : null}
         {step === 'align' ? (
           <>
-            <Text>
-              {layout.rows === 1 && layout.columns === 1
-                ? t('sprayLedSetup.singlePointHint')
-                : layout.rows === 1
-                  ? layout.pattern === 'offset'
-                    ? t('sprayLedSetup.singleOffsetRowHint')
-                    : t('sprayLedSetup.singleRowHint')
-                  : layout.columns === 1
-                    ? t('sprayLedSetup.singleColumnHint')
-                    : layout.pattern === 'offset'
-                      ? t('sprayLedSetup.offsetAlignHint')
-                      : t('sprayLedSetup.gridHint')}
-            </Text>
+            <Text>{resolveLayoutAlignmentHint()}</Text>
             <View style={[styles.stage, { width: viewportWidth, alignSelf: 'center' }]}>
               <SprayCornerMarker
                 photo={photo}
@@ -1130,7 +1206,7 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
               canvas={{
                 source,
                 photoUri,
-                mode: mode === 'move' ? 'move' : mode ? 'tap' : 'pan',
+                mode: resolveMode(),
                 onTap: tapHole,
                 ignoreTapsOutsidePhoto: mode === 'add',
                 onMove: moveHole,
@@ -1169,34 +1245,58 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
             <Text>{t('sprayLedSetup.ledHint')}</Text>
             {expansionTooLarge ? <Text color={brandColors.error}>{t('sprayLedSetup.expandLedsCapacity')}</Text> : null}
             <View style={[styles.ledGrid, { margin: -spacing[1] }]}>
-              {ledPlacements.map((placement) => (
-                <View key={placement} style={[styles.ledCell, { padding: spacing[1] }]}>
-                  <ChoiceCard
-                    label={
-                      placement === 'center'
-                        ? t('sprayLedSetup.ledCenter')
-                        : placement === 'sides'
-                          ? t('sprayLedSetup.ledSides')
-                          : placement === 'below'
-                            ? t('sprayLedSetup.ledBelow')
-                            : placement === 'stripe'
-                              ? t('sprayLedSetup.ledStripe')
-                              : t('sprayLedSetup.ledAlternating')
-                    }
-                    selected={layout.ledPlacement === placement}
-                    disabled={saving}
-                    onPress={() => changeLayout({ ledPlacement: placement })}
-                    minimumHeight={ledCardContentHeight ? ledCardContentHeight + spacing[2] * 2 + 4 : undefined}
-                    onMeasureContent={(height) =>
-                      setLedCardContentHeights((previous) =>
-                        previous[placement] === height ? previous : { ...previous, [placement]: height },
-                      )
-                    }
+              {ledPlacements.map((placement) => {
+                const resolveLabel2 = () => {
+                  if (placement === 'center') {
+                    return t('sprayLedSetup.ledCenter');
+                  }
+                  if (placement === 'sides') {
+                    return t('sprayLedSetup.ledSides');
+                  }
+                  if (placement === 'below') {
+                    return t('sprayLedSetup.ledBelow');
+                  }
+                  if (placement === 'stripe') {
+                    return t('sprayLedSetup.ledStripe');
+                  }
+                  return t('sprayLedSetup.ledAlternating');
+                };
+                return (
+                  <View
+                    key={placement}
+                    style={[
+                      styles.ledCell,
+                      {
+                        padding: spacing[1],
+                      },
+                    ]}
                   >
-                    <LedPlacementThumbnail placement={placement} firstRowOffset={layout.firstRowOffset} />
-                  </ChoiceCard>
-                </View>
-              ))}
+                    <ChoiceCard
+                      label={resolveLabel2()}
+                      selected={layout.ledPlacement === placement}
+                      disabled={saving}
+                      onPress={() =>
+                        changeLayout({
+                          ledPlacement: placement,
+                        })
+                      }
+                      minimumHeight={ledCardContentHeight ? ledCardContentHeight + spacing[2] * 2 + 4 : undefined}
+                      onMeasureContent={(height) =>
+                        setLedCardContentHeights((previous) =>
+                          previous[placement] === height
+                            ? previous
+                            : {
+                                ...previous,
+                                [placement]: height,
+                              },
+                        )
+                      }
+                    >
+                      <LedPlacementThumbnail placement={placement} firstRowOffset={layout.firstRowOffset} />
+                    </ChoiceCard>
+                  </View>
+                );
+              })}
             </View>
             {layout.pattern === 'offset' && layout.ledPlacement === 'alternating' ? (
               <Text variant="footnote">{t('sprayLedSetup.ledAlternatingHint')}</Text>
@@ -1258,40 +1358,32 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
             onInteractionChange={setDragging}
           />
         ) : null}
-        {(step === 'ledPositions' && layout.ledPlacement !== 'stripe') || step === 'wiring' || step === 'skips' ? (
-          <SprayLedMapEditor
-            key={step}
-            kind={step === 'ledPositions' ? 'positions' : step}
-            cableHistory={cableHistory}
-            layout={layout}
-            wallUuid={wallUuid}
-            onChange={changeLayout}
-            source={source}
-            photoUri={photoUri}
-            width={viewportWidth}
-            onInteractionChange={setDragging}
-          />
-        ) : null}
+        {renderLedMapStep()}
         {step === 'cablePattern' ? (
           <>
             <Text>{t('sprayLedSetup.cablePatternHint')}</Text>
             <View style={[styles.row, { gap: spacing[2] }]}>
-              {(['horizontal', 'vertical', 'custom'] as const).map((axis) => (
-                <ChoiceCard
-                  key={axis}
-                  label={
-                    axis === 'horizontal'
-                      ? t('sprayLedSetup.horizontal')
-                      : axis === 'vertical'
-                        ? t('sprayLedSetup.vertical')
-                        : t('sprayLedSetup.customCable')
+              {(['horizontal', 'vertical', 'custom'] as const).map((axis) => {
+                const resolveLabel3 = () => {
+                  if (axis === 'horizontal') {
+                    return t('sprayLedSetup.horizontal');
                   }
-                  selected={direction === axis}
-                  onPress={() => setDirection(axis)}
-                >
-                  <CablePatternThumbnail direction={axis} />
-                </ChoiceCard>
-              ))}
+                  if (axis === 'vertical') {
+                    return t('sprayLedSetup.vertical');
+                  }
+                  return t('sprayLedSetup.customCable');
+                };
+                return (
+                  <ChoiceCard
+                    key={axis}
+                    label={resolveLabel3()}
+                    selected={direction === axis}
+                    onPress={() => setDirection(axis)}
+                  >
+                    <CablePatternThumbnail direction={axis} />
+                  </ChoiceCard>
+                );
+              })}
             </View>
           </>
         ) : null}
@@ -1299,22 +1391,28 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
           <>
             <Text>{t('sprayLedSetup.cableStartHint')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3] }}>
-              {(['tl', 'tr', 'bl', 'br'] as const).map((corner) => (
-                <Button
-                  key={corner}
-                  title={
-                    corner === 'tl'
-                      ? t('sprayLedSetup.topLeft')
-                      : corner === 'tr'
-                        ? t('sprayLedSetup.topRight')
-                        : corner === 'bl'
-                          ? t('sprayLedSetup.bottomLeft')
-                          : t('sprayLedSetup.bottomRight')
+              {(['tl', 'tr', 'bl', 'br'] as const).map((corner) => {
+                const resolveTitle2 = () => {
+                  if (corner === 'tl') {
+                    return t('sprayLedSetup.topLeft');
                   }
-                  variant={startCorner === corner ? 'filled' : 'outlined'}
-                  onPress={() => setStartCorner(corner)}
-                />
-              ))}
+                  if (corner === 'tr') {
+                    return t('sprayLedSetup.topRight');
+                  }
+                  if (corner === 'bl') {
+                    return t('sprayLedSetup.bottomLeft');
+                  }
+                  return t('sprayLedSetup.bottomRight');
+                };
+                return (
+                  <Button
+                    key={corner}
+                    title={resolveTitle2()}
+                    variant={startCorner === corner ? 'filled' : 'outlined'}
+                    onPress={() => setStartCorner(corner)}
+                  />
+                );
+              })}
             </View>
           </>
         ) : null}

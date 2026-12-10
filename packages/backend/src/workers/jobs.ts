@@ -404,6 +404,23 @@ export async function executeBackgroundJob(
               },
             });
     }
+    const resolveLocationBatchWriter = () => {
+      if (
+        workerRole === 'routine-provider' &&
+        (familyName === 'aurora-shared-sync' ||
+          (familyName === 'moonboard-locations-sync' &&
+            Boolean(systemUserEnvironment.MOONBOARD_USERNAME?.trim()) &&
+            Boolean(systemUserEnvironment.MOONBOARD_PASSWORD)))
+      ) {
+        return createLocationBatchWriter({
+          runId,
+          attemptToken: token,
+          signal,
+          environment: systemUserEnvironment,
+        });
+      }
+      return undefined;
+    };
     await family.execute(
       {
         runId,
@@ -412,14 +429,7 @@ export async function executeBackgroundJob(
         expiresAt: job.startedOn.getTime() + job.expireInSeconds * 1000,
         database,
         systemUserAuthority,
-        locationBatchWriter:
-          workerRole === 'routine-provider' &&
-          (familyName === 'aurora-shared-sync' ||
-            (familyName === 'moonboard-locations-sync' &&
-              Boolean(systemUserEnvironment.MOONBOARD_USERNAME?.trim()) &&
-              Boolean(systemUserEnvironment.MOONBOARD_PASSWORD)))
-            ? createLocationBatchWriter({ runId, attemptToken: token, signal, environment: systemUserEnvironment })
-            : undefined,
+        locationBatchWriter: resolveLocationBatchWriter(),
         enqueue: (transaction, input) => enqueueBackgroundJobOn(transaction, boss, input),
         transaction: (callback) =>
           withBackgroundJobAttempt(database, runId, token, async (transaction) => {

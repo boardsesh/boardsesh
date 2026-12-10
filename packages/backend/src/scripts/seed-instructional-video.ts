@@ -483,6 +483,15 @@ async function main(): Promise<void> {
       .from(schema.userBoards)
       .where(eq(schema.userBoards.uuid, board.uuid));
     for (const [index, climb] of climbs.entries()) {
+      const resolveStatus = () => {
+        if (index % 5 === 0) {
+          return 'attempt' as const;
+        }
+        if (index % 3 === 0) {
+          return 'flash' as const;
+        }
+        return 'send' as const;
+      };
       await db
         .insert(schema.boardseshTicks)
         .values({
@@ -491,7 +500,7 @@ async function main(): Promise<void> {
           boardType: board.boardType,
           climbUuid: climb.uuid,
           angle: board.angle,
-          status: index % 5 === 0 ? 'attempt' : index % 3 === 0 ? 'flash' : 'send',
+          status: resolveStatus(),
           attemptCount: index % 3 === 0 ? 1 : 3,
           quality: 4,
           difficulty: Math.round(climb.difficulty ?? 14) + (index % 2),

@@ -168,60 +168,71 @@ vi.mock('../../../../src/components/you/CommentSheet', () => ({
 const climbsRefetch = vi.hoisted(() => vi.fn());
 const updatePlaylistMock = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
-vi.mock('@boardsesh/playlists-react', async (importOriginal) => ({
-  // The real key builder: the screen invalidates one view by it.
-  playlistClimbsQueryKeyFor: (await importOriginal<typeof import('@boardsesh/playlists-react')>())
-    .playlistClimbsQueryKeyFor,
-  usePlaylistClimbs: ({ view }: { view?: PlaylistClimbViewInput }) => {
-    playlistMocks.views.push(view);
-    const page: TestPlaylistPage = playlistMocks.pageFor?.(view) ?? {
-      climbs: playlistMocks.allClimbs,
-      totalCount: playlistMocks.allClimbs.length,
-      unfilteredCount: null,
-    };
-    return {
-      query: {
-        isLoading: false,
-        isSuccess: !page.error,
-        status: page.error ? 'error' : 'success',
-        isError: !!page.error,
-        isFetchNextPageError: false,
-        isFetching: !!page.fetching,
-        fetchStatus: page.paused ? 'paused' : page.fetching ? 'fetching' : 'idle',
-        isPlaceholderData: !!page.placeholder,
-        data: page.error
-          ? undefined
-          : {
-              pages: [
-                {
-                  climbs: page.climbs,
-                  totalCount: page.totalCount,
-                  unfilteredCount: page.unfilteredCount,
-                  hasMore: false,
-                },
-              ],
-            },
-        isFetchingNextPage: false,
-        hasNextPage: !!page.hasNextPage,
-        fetchNextPage: playlistMocks.fetchNextPage,
-        refetch: climbsRefetch,
-      },
-      allClimbs: page.error ? [] : page.climbs,
-    };
-  },
-  usePlaylistMutations: () => ({
-    updatePlaylist: updatePlaylistMock,
-    deletePlaylist: vi.fn(),
-    pinPlaylist: vi.fn(),
-    unpinPlaylist: vi.fn(),
-    followPlaylist: vi.fn(),
-    unfollowPlaylist: vi.fn(),
-  }),
-  usePlaylistItemMutations: () => ({
-    reorderPlaylistClimb: playlistMocks.reorderClimb,
-    removeClimbFromPlaylist: playlistMocks.removeClimb,
-  }),
-}));
+vi.mock('@boardsesh/playlists-react', async (importOriginal) => {
+  return {
+    // The real key builder: the screen invalidates one view by it.
+    playlistClimbsQueryKeyFor: (await importOriginal<typeof import('@boardsesh/playlists-react')>())
+      .playlistClimbsQueryKeyFor,
+    usePlaylistClimbs: ({ view }: { view?: PlaylistClimbViewInput }) => {
+      playlistMocks.views.push(view);
+      const page: TestPlaylistPage = playlistMocks.pageFor?.(view) ?? {
+        climbs: playlistMocks.allClimbs,
+        totalCount: playlistMocks.allClimbs.length,
+        unfilteredCount: null,
+      };
+      const resolveFetchStatus = () => {
+        if (page.paused) {
+          return 'paused' as const;
+        }
+        if (page.fetching) {
+          return 'fetching' as const;
+        }
+        return 'idle' as const;
+      };
+      return {
+        query: {
+          isLoading: false,
+          isSuccess: !page.error,
+          status: page.error ? 'error' : 'success',
+          isError: !!page.error,
+          isFetchNextPageError: false,
+          isFetching: !!page.fetching,
+          fetchStatus: resolveFetchStatus(),
+          isPlaceholderData: !!page.placeholder,
+          data: page.error
+            ? undefined
+            : {
+                pages: [
+                  {
+                    climbs: page.climbs,
+                    totalCount: page.totalCount,
+                    unfilteredCount: page.unfilteredCount,
+                    hasMore: false,
+                  },
+                ],
+              },
+          isFetchingNextPage: false,
+          hasNextPage: !!page.hasNextPage,
+          fetchNextPage: playlistMocks.fetchNextPage,
+          refetch: climbsRefetch,
+        },
+        allClimbs: page.error ? [] : page.climbs,
+      };
+    },
+    usePlaylistMutations: () => ({
+      updatePlaylist: updatePlaylistMock,
+      deletePlaylist: vi.fn(),
+      pinPlaylist: vi.fn(),
+      unpinPlaylist: vi.fn(),
+      followPlaylist: vi.fn(),
+      unfollowPlaylist: vi.fn(),
+    }),
+    usePlaylistItemMutations: () => ({
+      reorderPlaylistClimb: playlistMocks.reorderClimb,
+      removeClimbFromPlaylist: playlistMocks.removeClimb,
+    }),
+  };
+});
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 const routerNavigate = vi.hoisted(() => vi.fn());
@@ -1436,12 +1447,30 @@ describe('PlaylistDetail sort and filters', () => {
     filterSession.initialSelection = selectionWith({ sort: { sortBy: 'difficulty', sortOrder: 'asc' } });
     const STALE_ROWS = [makeClimb('removed-climb', 'tension', 9, 40), ...PLAIN_ROWS];
     let refetched = false;
-    playlistMocks.pageFor = (view) =>
-      view?.sortBy === 'difficulty'
-        ? { climbs: SORTED_ROWS, totalCount: 2, unfilteredCount: null }
-        : refetched
-          ? { climbs: PLAIN_ROWS, totalCount: 2, unfilteredCount: null }
-          : { climbs: STALE_ROWS, totalCount: 3, unfilteredCount: null, fetching: true };
+    playlistMocks.pageFor = (view) => {
+      if (view?.sortBy === 'difficulty') {
+        return {
+          climbs: SORTED_ROWS,
+          totalCount: 2,
+          unfilteredCount: null,
+        };
+      } else {
+        if (refetched) {
+          return {
+            climbs: PLAIN_ROWS,
+            totalCount: 2,
+            unfilteredCount: null,
+          };
+        } else {
+          return {
+            climbs: STALE_ROWS,
+            totalCount: 3,
+            unfilteredCount: null,
+            fetching: true,
+          };
+        }
+      }
+    };
     const { container, rerender, queryClient } = await renderPlaylist();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
@@ -1471,12 +1500,30 @@ describe('PlaylistDetail sort and filters', () => {
     const plainForty = [...sortedForty].reverse();
     filterSession.initialSelection = selectionWith({ sort: { sortBy: 'difficulty', sortOrder: 'asc' } });
     let pagesLoaded = 1;
-    playlistMocks.pageFor = (view) =>
-      view?.sortBy === 'difficulty'
-        ? { climbs: sortedForty, totalCount: 40, unfilteredCount: null }
-        : pagesLoaded === 1
-          ? { climbs: plainTwenty, totalCount: 40, unfilteredCount: null, hasNextPage: true }
-          : { climbs: plainForty, totalCount: 40, unfilteredCount: null };
+    playlistMocks.pageFor = (view) => {
+      if (view?.sortBy === 'difficulty') {
+        return {
+          climbs: sortedForty,
+          totalCount: 40,
+          unfilteredCount: null,
+        };
+      } else {
+        if (pagesLoaded === 1) {
+          return {
+            climbs: plainTwenty,
+            totalCount: 40,
+            unfilteredCount: null,
+            hasNextPage: true,
+          };
+        } else {
+          return {
+            climbs: plainForty,
+            totalCount: 40,
+            unfilteredCount: null,
+          };
+        }
+      }
+    };
     const { container, rerender, queryClient } = await renderPlaylist();
 
     fireEvent.click(container.querySelector('[data-owner-edit="true"]') as HTMLButtonElement);

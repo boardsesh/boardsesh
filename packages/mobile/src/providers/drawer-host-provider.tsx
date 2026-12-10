@@ -649,13 +649,21 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
       }
       // Pull `boardConfig` out so it doesn't reach the open target.
       const { boardConfig: override, ...requestedOptions } = options ?? {};
-      const openOptions =
-        !requestedOptions.previewQueueItem &&
-        !requestedOptions.committedExternally &&
-        !requestedOptions.reopensCurrent &&
-        !isDrivingWall()
-          ? { ...requestedOptions, previewQueueItem: climbToQueueItem(climb) }
-          : requestedOptions;
+      const resolveOpenOptions = () => {
+        if (
+          !requestedOptions.previewQueueItem &&
+          !requestedOptions.committedExternally &&
+          !requestedOptions.reopensCurrent &&
+          !isDrivingWall()
+        ) {
+          return {
+            ...requestedOptions,
+            previewQueueItem: climbToQueueItem(climb),
+          };
+        }
+        return requestedOptions;
+      };
+      const openOptions = resolveOpenOptions();
       if (replayFrameRef.current != null) {
         cancelAnimationFrame(replayFrameRef.current);
         replayFrameRef.current = null;

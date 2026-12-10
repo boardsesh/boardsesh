@@ -36,10 +36,22 @@ export function sprayBackgroundGate(input: {
   if (quality.verdict === 'FAIL' || status === 'REFUSED') {
     return { kind: 'locked', reason: quality.reason === 'no-pins' ? 'no-pins' : 'retake' };
   }
+  const resolveStatus = () => {
+    if (status === 'READY') {
+      return 'ready' as const;
+    }
+    if (status === 'PENDING') {
+      return 'pending' as const;
+    }
+    if (status === 'FAILED') {
+      return 'failed' as const;
+    }
+    return 'none' as const;
+  };
   return {
     kind: 'open',
     soft: quality.verdict === 'SOFT',
-    status: status === 'READY' ? 'ready' : status === 'PENDING' ? 'pending' : status === 'FAILED' ? 'failed' : 'none',
+    status: resolveStatus(),
   };
 }
 

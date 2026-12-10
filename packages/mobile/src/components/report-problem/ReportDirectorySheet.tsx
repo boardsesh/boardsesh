@@ -564,34 +564,59 @@ export function ReportDirectorySheet({
   ]);
 
   const gymName = gym?.name ?? board?.gymName ?? '';
-  const subject =
-    target.kind === 'gym'
-      ? target.gym.name
-      : board && gymName
-        ? t('report.boardAtGym', { board: board.name, gym: gymName })
-        : (board?.name ?? null);
+  const resolveSubject = () => {
+    if (target.kind === 'gym') {
+      return target.gym.name;
+    }
+    if (board && gymName) {
+      return t('report.boardAtGym', {
+        board: board.name,
+        gym: gymName,
+      });
+    }
+    return board?.name ?? null;
+  };
+  const subject = resolveSubject();
 
-  const audience: ReportAudience | null = board
-    ? boardReportAudience({
+  const resolveAudience = (): ReportAudience | null => {
+    if (board) {
+      return boardReportAudience({
         board,
         reason: (reason as BoardReportReason | null) ?? null,
         viewerUserId,
         gymListingState: gym?.listingState ?? null,
-      })
-    : gym
-      ? gymReportAudience((reason as GymReportReason | null) ?? null, gym.listingState)
-      : null;
+      });
+    }
+    if (gym) {
+      return gymReportAudience((reason as GymReportReason | null) ?? null, gym.listingState);
+    }
+    return null;
+  };
+  const audience: ReportAudience | null = resolveAudience();
   // A changed setup says what will happen to it instead of who will see it,
   // and says nothing while the board's gym is unknown (still loading, or its
   // read failed): the routing line would name the wrong reader.
   const setupPreview = setupChanged ? setupSuggestionLine({ boardGymUuid, gymListingState }) : null;
-  const audienceLine = setupChanged
-    ? setupPreview
-      ? setupPreviewLine(setupPreview, gymName, t)
-      : null
-    : audience
-      ? reportAudienceLine(audience, { name: board?.ownerDisplayName ?? '', gym: gymName }, t)
-      : null;
+  const resolveAudienceLine = () => {
+    if (setupChanged) {
+      if (setupPreview) {
+        return setupPreviewLine(setupPreview, gymName, t);
+      }
+      return null;
+    }
+    if (audience) {
+      return reportAudienceLine(
+        audience,
+        {
+          name: board?.ownerDisplayName ?? '',
+          gym: gymName,
+        },
+        t,
+      );
+    }
+    return null;
+  };
+  const audienceLine = resolveAudienceLine();
 
   // "Climb it now" once the board is in hand; a spinner while it is read again;
   // nothing when it couldn't be read.
@@ -622,15 +647,16 @@ export function ReportDirectorySheet({
     const setupDone = setupDoneCopy(result);
     if (setupDone?.kind === 'applied') {
       // The board's own setup once it is here; what was sent until then.
-      const setup =
-        (readyBoard
-          ? formatBoardSetupSummary(readyBoard)
-          : board && sentSetup
-            ? formatSetupSummary(board.boardType, sentSetup)
-            : null) ??
-        readyBoard?.name ??
-        board?.name ??
-        '';
+      const resolveSetup = () => {
+        if (readyBoard) {
+          return formatBoardSetupSummary(readyBoard);
+        }
+        if (board && sentSetup) {
+          return formatSetupSummary(board.boardType, sentSetup);
+        }
+        return null;
+      };
+      const setup = resolveSetup() ?? readyBoard?.name ?? board?.name ?? '';
       const appliedGym = readyBoard?.gymName ?? gymName;
       doneTitle = t('mobile.setupSuggestion.appliedTitle');
       doneMessage = appliedGym
@@ -641,12 +667,18 @@ export function ReportDirectorySheet({
       doneMessage = setupReviewLine(setupDone.reason, gymName, t);
     } else {
       const done = reportDoneCopy(result);
-      doneMessage =
-        done.kind === 'already_reported'
-          ? t('report.alreadyReported')
-          : done.kind === 'joined'
-            ? t('report.joined', { count: done.count })
-            : t('report.sent');
+      const resolveReportSubmissionMessage = () => {
+        if (done.kind === 'already_reported') {
+          return t('report.alreadyReported');
+        }
+        if (done.kind === 'joined') {
+          return t('report.joined', {
+            count: done.count,
+          });
+        }
+        return t('report.sent');
+      };
+      doneMessage = resolveReportSubmissionMessage();
     }
   }
 
@@ -655,6 +687,15 @@ export function ReportDirectorySheet({
   const remaining = noteRequired ? Math.max(0, OTHER_REASON_NOTE_MIN_LENGTH - trimmedLength) : 0;
   let detail: ReactNode = null;
   if (reason !== null) {
+    const resolvePlaceholder = () => {
+      if (noteRequired) {
+        return t('report.noteRequiredPlaceholder');
+      }
+      if (reason === 'wrong_setup' && !showSetupFields) {
+        return t('report.notePlaceholder');
+      }
+      return t('report.noteLabel');
+    };
     detail = (
       <View style={styles.detail}>
         {showSetupFields && selection ? (
@@ -685,13 +726,7 @@ export function ReportDirectorySheet({
           submitBehavior="newline"
           value={note}
           onChangeText={changeNote}
-          placeholder={
-            noteRequired
-              ? t('report.noteRequiredPlaceholder')
-              : reason === 'wrong_setup' && !showSetupFields
-                ? t('report.notePlaceholder')
-                : t('report.noteLabel')
-          }
+          placeholder={resolvePlaceholder()}
           accessibilityLabel={noteRequired ? t('report.noteRequiredLabel') : t('report.noteLabel')}
         />
         {remaining > 0 ? (

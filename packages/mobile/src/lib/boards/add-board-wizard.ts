@@ -85,7 +85,10 @@ export function parseWizardEntry(value: unknown): AddBoardWizardEntry {
 
 /** Read a `path` route param defensively: null when the builder wasn't opened from the wizard. */
 export function parseWizardPath(value: unknown): AddBoardWizardPath | null {
-  return value === 'gym' || value === 'home' || value === 'spray' || value === 'friend' ? value : null;
+  if (value === 'gym' || value === 'home' || value === 'spray' || value === 'friend') {
+    return value;
+  }
+  return null;
 }
 
 /** Read a `trail` route param: the counted steps before this one, in order. Unknown names are dropped. */

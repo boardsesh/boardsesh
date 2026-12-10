@@ -1195,21 +1195,33 @@ export function QuantumBluetoothProvider({
 
   const playerResolutionCurrent = playerResolution?.scope === selectionIdentity;
   const player = playerResolutionCurrent ? playerResolution.player : null;
-  const driverStatus = playerResolutionCurrent
-    ? player
-      ? 'available'
-      : sessionId
-        ? 'peer'
-        : 'unavailable'
-    : 'checking';
+  const resolveDriverStatus = () => {
+    if (playerResolutionCurrent) {
+      if (player) {
+        return 'available' as const;
+      }
+      if (sessionId) {
+        return 'peer' as const;
+      }
+      return 'unavailable' as const;
+    }
+    return 'checking' as const;
+  };
+  const driverStatus = resolveDriverStatus();
   const currentLink = activeConnectionIdentityRef.current === selectionIdentity;
-  const currentStatus = selectedModelId
-    ? currentLink
-      ? status
-      : status === 'connecting' && connectPromiseRef.current
-        ? 'connecting'
-        : 'disconnected'
-    : 'inactive';
+  const resolveCurrentStatus = () => {
+    if (selectedModelId) {
+      if (currentLink) {
+        return status;
+      }
+      if (status === 'connecting' && connectPromiseRef.current) {
+        return 'connecting' as const;
+      }
+      return 'disconnected' as const;
+    }
+    return 'inactive' as const;
+  };
+  const currentStatus = resolveCurrentStatus();
   const state = useMemo<QuantumBluetoothState>(
     () => ({
       status: currentStatus,

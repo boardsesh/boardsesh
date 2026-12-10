@@ -23,6 +23,7 @@ import {
   projectPoint,
   spring,
   searchPhonePose,
+  storeSearchDefaultPhonePose,
   searchPhoneMotionPose,
   searchWordTiming,
 } from './anim.mjs';
@@ -293,7 +294,16 @@ function boardSlots(present) {
   const slots = new Map();
   if (data.format === '16x9') {
     if (count <= 3) {
-      const offsets = count === 1 ? [0] : count === 2 ? [-190, 190] : [-380, 0, 380];
+      const resolveOffsets = () => {
+        if (count === 1) {
+          return [0];
+        }
+        if (count === 2) {
+          return [-190, 190];
+        }
+        return [-380, 0, 380];
+      };
+      const offsets = resolveOffsets();
       present.forEach((takeId, index) => {
         const middle = count !== 2 && index === (count - 1) / 2;
         slots.set(takeId, { cx: 960 + offsets[index], cy: middle ? 700 : 730, scale: 0.78, rx: 0, ry: 0, rz: 0 });
@@ -317,15 +327,25 @@ function boardSlots(present) {
   }
   // 9:16: a fan for up to three, then two overlapping rows.
   if (count <= 3) {
-    const poses =
-      count === 1
-        ? [data.poses.BOARDS_MID]
-        : count === 2
-          ? [
-              { ...data.poses.BOARDS_LEFT, cx: 360 },
-              { ...data.poses.BOARDS_RIGHT, cx: 720 },
-            ]
-          : [data.poses.BOARDS_LEFT, data.poses.BOARDS_MID, data.poses.BOARDS_RIGHT];
+    const resolvePoses = () => {
+      if (count === 1) {
+        return [data.poses.BOARDS_MID];
+      }
+      if (count === 2) {
+        return [
+          {
+            ...data.poses.BOARDS_LEFT,
+            cx: 360,
+          },
+          {
+            ...data.poses.BOARDS_RIGHT,
+            cx: 720,
+          },
+        ];
+      }
+      return [data.poses.BOARDS_LEFT, data.poses.BOARDS_MID, data.poses.BOARDS_RIGHT];
+    };
+    const poses = resolvePoses();
     present.forEach((takeId, index) => slots.set(takeId, { ...poses[index] }));
     return slots;
   }
@@ -806,21 +826,12 @@ function paintSearchScene(entry, frame, loopFrame = null) {
   phones.forEach((phone, index) => {
     const take = data.takes[phone.takeId];
     const count = phones.length;
-    const single = count === 1;
-    const centre = single ? 1420 : 1390 + (index - (count - 1) / 2) * 240;
     const slot = phone.nativeLockScreen
       ? data.storeSearch.nativeLockScreenPose
       : searchPhonePose(
           phone.takeId,
           count,
-          {
-            cx: centre,
-            cy: single ? (scene.id === 'lock-screen' ? 925 : 910) : 820,
-            scale: single ? 1.6 : index === Math.floor(count / 2) ? 1.12 : 0.92,
-            rx: 0,
-            ry: 0,
-            rz: 0,
-          },
+          storeSearchDefaultPhonePose(scene, index, count),
           data.storeSearch.crewPhonePose,
         );
     const pose = closing
@@ -1084,7 +1095,16 @@ function renderBoards(frame, boardPoses) {
     }
     // The trio's labels are up from the first frame; a newcomer's follows it in.
     const arrival = data.boards.arrivalFrames[arrivalIndex] + 10;
-    const amount = !inScene ? closerAmount : neat ? 1 : easeOut(progress(local, arrival, 12));
+    const resolveAmount = () => {
+      if (!inScene) {
+        return closerAmount;
+      }
+      if (neat) {
+        return 1;
+      }
+      return easeOut(progress(local, arrival, 12));
+    };
+    const amount = resolveAmount();
     const leaving = inScene ? out : 0;
     setVars(label, {
       lx: pose.cx,

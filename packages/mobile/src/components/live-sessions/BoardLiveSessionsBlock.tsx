@@ -92,6 +92,15 @@ const BoardLiveSessionRow = memo(function BoardLiveSessionRow({
     .join(', ');
   const handlePress = useCallback(() => onPress(card), [onPress, card]);
 
+  const resolveParticipants = () => {
+    if (card.participants.length > 0) {
+      return card.participants;
+    }
+    if (card.host) {
+      return [card.host];
+    }
+    return [];
+  };
   return (
     <PressableSurface
       testID="board-live-session-row"
@@ -103,7 +112,7 @@ const BoardLiveSessionRow = memo(function BoardLiveSessionRow({
       style={[styles.row, { backgroundColor: colors.surface }]}
     >
       <AvatarGroup
-        participants={card.participants.length > 0 ? card.participants : card.host ? [card.host] : []}
+        participants={resolveParticipants()}
         total={Math.max(card.participantCount, card.participants.length)}
         size={ROW_AVATAR_SIZE}
         max={3}
@@ -170,16 +179,22 @@ function BoardLiveSessionsBlockComponent({
 
   // Once per sheet open (the panel unmounts on dismiss), with settled data.
   const viewedRef = useRef(false);
-  const settledState =
-    query.data !== undefined
-      ? hasRows
-        ? 'loaded'
-        : 'empty'
-      : offline.isBlocked
-        ? offline.reason === 'offline' || offline.reason === 'offline_mode'
-          ? 'offline'
-          : 'error'
-        : null;
+  const resolveSettledState = () => {
+    if (query.data !== undefined) {
+      if (hasRows) {
+        return 'loaded' as const;
+      }
+      return 'empty' as const;
+    }
+    if (offline.isBlocked) {
+      if (offline.reason === 'offline' || offline.reason === 'offline_mode') {
+        return 'offline' as const;
+      }
+      return 'error' as const;
+    }
+    return null;
+  };
+  const settledState = resolveSettledState();
   const cardCount = cards.length;
   useEffect(() => {
     if (settledState == null || viewedRef.current) {

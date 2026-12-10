@@ -108,7 +108,16 @@ describe('authorized multiwall campaign preparation', () => {
       ),
     );
     const download = vi.fn<typeof fetch>(async (request) => {
-      const url = typeof request === 'string' ? request : request instanceof URL ? request.href : request.url;
+      const resolveUrl = () => {
+        if (typeof request === 'string') {
+          return request;
+        }
+        if (request instanceof URL) {
+          return request.href;
+        }
+        return request.url;
+      };
+      const url = resolveUrl();
       const wallIndex = authorizedWalls.findIndex(({ wallUuid }) => url.includes(wallUuid));
       if (wallIndex < 0) {
         throw new Error('Unexpected photograph URL');
@@ -221,9 +230,16 @@ describe('authorized multiwall campaign preparation', () => {
         ),
       );
       const download = vi.fn<typeof fetch>(async (request) => {
-        const url = new URL(
-          typeof request === 'string' ? request : request instanceof URL ? request.href : request.url,
-        );
+        const resolveUrl2 = () => {
+          if (typeof request === 'string') {
+            return request;
+          }
+          if (request instanceof URL) {
+            return request.href;
+          }
+          return request.url;
+        };
+        const url = new URL(resolveUrl2());
         const kind = url.pathname.split('/').at(-1)!.replace('.jpg', '');
         const bytes = photographs[kind === 'wall' ? 'current' : kind];
         if (!bytes) {
@@ -330,7 +346,16 @@ describe('authorized multiwall campaign preparation', () => {
         .jpeg()
         .toBuffer();
       const download = vi.fn<typeof fetch>(async (request) => {
-        const url = typeof request === 'string' ? request : request instanceof URL ? request.href : request.url;
+        const resolveUrl3 = () => {
+          if (typeof request === 'string') {
+            return request;
+          }
+          if (request instanceof URL) {
+            return request.href;
+          }
+          return request.url;
+        };
+        const url = resolveUrl3();
         return new Response(new Uint8Array(url.includes('historical') ? old : current), { status: 200 });
       });
       const original = readFileSync(join(input, `graphql/${operationName}.json`));

@@ -713,11 +713,20 @@ async function settleAttempt(
       .from(oauthClientWebhooks)
       .where(eq(oauthClientWebhooks.clientId, delivery.clientId))
       .for('update');
+    const resolveStatus = () => {
+      if (action === 'delivered') {
+        return 'delivered' as const;
+      }
+      if (retry) {
+        return 'retrying' as const;
+      }
+      return 'failed' as const;
+    };
     const settled = await transaction
       .update(webhookDeliveries)
       .set({
         attempts,
-        status: action === 'delivered' ? 'delivered' : retry ? 'retrying' : 'failed',
+        status: resolveStatus(),
         lastStatusCode: status,
         lastError: outcome.kind === 'response' ? null : outcome.kind,
         lastElapsedMs: Math.round(outcome.elapsedMs),
@@ -977,12 +986,16 @@ export async function reconcilePartnerWebhookJobs(
         job?.state === 'failed' ? (job.data.recoveryAttempt ?? job.retryCount) + 1 : 0,
       );
       const plannedAt = delivery.nextAttemptAt?.getTime() ?? 0;
-      const startAt =
-        plannedAt > nowMs
-          ? plannedAt
-          : recoveryAttempt === 0
-            ? nowMs
-            : nowMs + retryDelaySeconds(recoveryAttempt, Math.random()) * 1000;
+      const resolveStartAt = () => {
+        if (plannedAt > nowMs) {
+          return plannedAt;
+        }
+        if (recoveryAttempt === 0) {
+          return nowMs;
+        }
+        return nowMs + retryDelaySeconds(recoveryAttempt, Math.random()) * 1000;
+      };
+      const startAt = resolveStartAt();
       if (job) {
         await boss.deleteJob(PARTNER_WEBHOOK_DELIVERY_QUEUE, currentJobId, { db: adapter });
       }

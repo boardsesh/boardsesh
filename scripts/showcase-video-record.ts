@@ -2117,8 +2117,16 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     const needsIosApp = args.platform === 'ios' || Boolean(credentials.secondary);
     // --app-path, else the cached dev-client, else build one (~30 min, once).
     const cachedApp = resolve(MOBILE_DIR, '.app-cache', 'Boardsesh.app');
-    const requestedApp =
-      args.appPath && args.platform === 'ios' ? resolve(args.appPath) : existsSync(cachedApp) ? cachedApp : null;
+    const resolveRequestedApp = () => {
+      if (args.appPath && args.platform === 'ios') {
+        return resolve(args.appPath);
+      }
+      if (existsSync(cachedApp)) {
+        return cachedApp;
+      }
+      return null;
+    };
+    const requestedApp = resolveRequestedApp();
     let appPath = '';
     if (needsIosApp) {
       if (requestedApp) {

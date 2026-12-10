@@ -500,12 +500,16 @@ export function GymStep({ onPickGym, onAddGym, initialBoardType = null, stepLabe
   // gym name typed above works without it.
   const showLocationPrompt = center === null && nameQuery.trim().length < MIN_NAME_LENGTH;
 
-  const sectionLabel =
-    search.center === null
-      ? t('mobile.findWall.gyms')
-      : viewCenter === null
-        ? t('mobile.gyms.title')
-        : t('mobile.gymStep.inThisArea');
+  const resolveSectionLabel = () => {
+    if (search.center === null) {
+      return t('mobile.findWall.gyms');
+    }
+    if (viewCenter === null) {
+      return t('mobile.gyms.title');
+    }
+    return t('mobile.gymStep.inThisArea');
+  };
+  const sectionLabel = resolveSectionLabel();
   const rows = useMemo(
     () =>
       buildGymPickRows({

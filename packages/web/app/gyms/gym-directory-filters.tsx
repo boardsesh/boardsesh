@@ -83,6 +83,12 @@ export default function GymDirectoryFilters({
         {FILTERABLE_BOARD_TYPES.filter((boardType) => isBoardTypeVisible(boardType, visibilityFlags)).map(
           (boardType) => {
             const selected = query.boardTypes.includes(boardType);
+            const resolveLabel = () => {
+              if (facetCounts && (boardType === 'kilter' || boardType === 'moonboard' || boardType === 'tension')) {
+                return `${boardTypeLabel(boardType)} · ${new Intl.NumberFormat(locale).format(facetCounts[boardType])}`;
+              }
+              return boardTypeLabel(boardType);
+            };
             return (
               <Chip
                 key={boardType}
@@ -94,11 +100,7 @@ export default function GymDirectoryFilters({
                 // for the tonal ground.
                 aria-current={selected ? 'true' : undefined}
                 icon={selected ? <SelectedCheck /> : undefined}
-                label={
-                  facetCounts && (boardType === 'kilter' || boardType === 'moonboard' || boardType === 'tension')
-                    ? `${boardTypeLabel(boardType)} · ${new Intl.NumberFormat(locale).format(facetCounts[boardType])}`
-                    : boardTypeLabel(boardType)
-                }
+                label={resolveLabel()}
                 variant="outlined"
                 sx={filterChipSx({ selected })}
               />

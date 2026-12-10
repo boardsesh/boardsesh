@@ -79,7 +79,16 @@ const DAY_MS = 86_400_000;
 async function access(presented: PresentedWebSession) {
   const { status, body } = await post(WEB_SESSION_COMMAND_PATHS.access, command('access', { presented }));
   const reply = webSessionAccessReplySchema.parse(body);
-  expect(status).toBe(reply.outcome === 'active' ? 200 : reply.outcome === 'unauthenticated' ? 401 : 503);
+  const resolveAdmissionStatus = () => {
+    if (reply.outcome === 'active') {
+      return 200 as const;
+    }
+    if (reply.outcome === 'unauthenticated') {
+      return 401 as const;
+    }
+    return 503 as const;
+  };
+  expect(status).toBe(resolveAdmissionStatus());
   return reply;
 }
 

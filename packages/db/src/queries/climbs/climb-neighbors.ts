@@ -185,11 +185,18 @@ export class ClimbNeighborIndex {
         jaccard,
       });
     }
-    neighbors.sort(
-      (left, right) =>
-        right.jaccard - left.jaccard ||
-        (left.neighborUuid < right.neighborUuid ? -1 : left.neighborUuid > right.neighborUuid ? 1 : 0),
-    );
+    neighbors.sort((left, right) => {
+      const resolveNeighborUuidOrder = () => {
+        if (left.neighborUuid < right.neighborUuid) {
+          return -1;
+        }
+        if (left.neighborUuid > right.neighborUuid) {
+          return 1 as const;
+        }
+        return 0 as const;
+      };
+      return right.jaccard - left.jaccard || resolveNeighborUuidOrder();
+    });
     return neighbors;
   }
 }

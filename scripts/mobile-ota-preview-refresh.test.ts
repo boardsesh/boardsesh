@@ -533,9 +533,17 @@ function fakeApi(options: {
   const api = {
     openPulls: vi.fn(async () => options.pulls ?? [pull(7)]),
     pullFiles: vi.fn(async (number: number) => options.files?.[number] ?? ['packages/mobile/app/index.tsx']),
-    branchHead: vi.fn(async (branch: string) =>
-      branch === 'main' ? MAIN_NEW : options.trainHead === undefined ? TRAIN_NEW : options.trainHead,
-    ),
+    branchHead: vi.fn(async (branch: string) => {
+      if (branch === 'main') {
+        return MAIN_NEW;
+      } else {
+        if (options.trainHead === undefined) {
+          return TRAIN_NEW;
+        } else {
+          return options.trainHead;
+        }
+      }
+    }),
     latestPreview: vi.fn(async (number: number) => options.records?.[number] ?? found()),
     hasLivePreview: vi.fn(async (number: number) => options.live?.[number] ?? false),
     snapshots: vi.fn(
@@ -722,10 +730,16 @@ describe('createGitHubRefreshApi', () => {
       ['/deployments/302/statuses?per_page=1', status('failure')],
     ]);
     const fetchImpl = vi.fn(async (url: string | URL | Request, _init?: RequestInit) => {
-      const path = (typeof url === 'string' ? url : url instanceof URL ? url.href : url.url).replace(
-        'https://api.github.com/repos/boardsesh/boardsesh',
-        '',
-      );
+      const resolvePath = () => {
+        if (typeof url === 'string') {
+          return url;
+        }
+        if (url instanceof URL) {
+          return url.href;
+        }
+        return url.url;
+      };
+      const path = resolvePath().replace('https://api.github.com/repos/boardsesh/boardsesh', '');
       return routes.has(path) ? jsonResponse(routes.get(path)) : jsonResponse({}, 404);
     });
     const api = createGitHubRefreshApi({ token: 't', repository: 'boardsesh/boardsesh', fetchImpl });

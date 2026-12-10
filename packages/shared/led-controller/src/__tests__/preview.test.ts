@@ -9,8 +9,17 @@ function fixture() {
     if (init?.method === 'POST') {
       return json({ success: true });
     }
+    const resolveFetchController = () => {
+      if (typeof url === 'string') {
+        return url;
+      }
+      if (url instanceof URL) {
+        return url.href;
+      }
+      return url.url;
+    };
     return json(
-      (typeof url === 'string' ? url : url instanceof URL ? url.href : url.url).endsWith('/info')
+      resolveFetchController().endsWith('/info')
         ? { name: 'Wall', ver: '0.15', leds: { count: 1000 } }
         : { seg: [{ id: 0 }, { id: 3 }] },
     );

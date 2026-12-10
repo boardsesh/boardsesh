@@ -12,7 +12,16 @@ import { readMobileReleaseContext } from './release-context';
 
 export function useMobileReleaseStatus(): { releaseContext: ReleaseContext | null; isPending: boolean } {
   const runningRelease = readMobileReleaseContext();
-  const platform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+  const resolvePlatform = () => {
+    if (Platform.OS === 'ios') {
+      return 'ios' as const;
+    }
+    if (Platform.OS === 'android') {
+      return 'android' as const;
+    }
+    return 'web' as const;
+  };
+  const platform = resolvePlatform();
   const enabled = Boolean(
     Updates.isEnabled &&
     !runningRelease.isEmbeddedLaunch &&

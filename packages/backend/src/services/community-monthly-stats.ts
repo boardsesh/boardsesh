@@ -454,11 +454,21 @@ export async function computeCommunityMonthlyStats({
         climbersWhoLogged: sends?.climbersWhoLogged ?? 0,
         newAccounts: accountsByMonth.get(month) ?? 0,
       },
-      topGyms: monthRows.flatMap(({ rank, gymName, gymSlug, climbers, gymClimbsLit, boards }) =>
-        rank === null || gymName === null || climbers === null || gymClimbsLit === null || boards === null
-          ? []
-          : [{ rank, gymName, gymSlug, climbers, climbsLit: gymClimbsLit, boards }],
-      ),
+      topGyms: monthRows.flatMap(({ rank, gymName, gymSlug, climbers, gymClimbsLit, boards }) => {
+        if (rank === null || gymName === null || climbers === null || gymClimbsLit === null || boards === null) {
+          return [];
+        }
+        return [
+          {
+            rank,
+            gymName,
+            gymSlug,
+            climbers,
+            climbsLit: gymClimbsLit,
+            boards,
+          },
+        ];
+      }),
       topClimbers: climberRows
         .filter((row) => row.month === month)
         .map(({ rank, climberName, sends: sendCount, flashes, sendDays }) => ({

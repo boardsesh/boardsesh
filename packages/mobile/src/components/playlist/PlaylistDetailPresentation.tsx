@@ -520,21 +520,26 @@ export function PlaylistDetailPresentation({
   // Shared list state visuals. The first-page load renders skeleton rows (a far
   // better "shape of what's coming" cue than a bare spinner). Empty + footer are
   // shared; the empty body is variant-aware below.
-  const listEmptyComponent =
-    unavailableContent != null ? (
-      <>{unavailableContent}</>
-    ) : isLoading ? (
-      <View style={styles.skeletonList}>{loadingRows}</View>
-    ) : isMaterial ? (
-      <MaterialEmptyState
-        icon={emptyState?.icon ?? emptyIcon}
-        title={emptyState?.title ?? emptyMessage}
-        supporting={emptyState?.supporting}
-        action={emptyAction}
-        titleColor={systemColors.label}
-        supportingColor={systemColors.secondaryLabel}
-      />
-    ) : (
+  const resolveListEmptyComponent = () => {
+    if (unavailableContent != null) {
+      return <>{unavailableContent}</>;
+    }
+    if (isLoading) {
+      return <View style={styles.skeletonList}>{loadingRows}</View>;
+    }
+    if (isMaterial) {
+      return (
+        <MaterialEmptyState
+          icon={emptyState?.icon ?? emptyIcon}
+          title={emptyState?.title ?? emptyMessage}
+          supporting={emptyState?.supporting}
+          action={emptyAction}
+          titleColor={systemColors.label}
+          supportingColor={systemColors.secondaryLabel}
+        />
+      );
+    }
+    return (
       <View style={styles.stateContainer}>
         <Icon name={emptyIcon} size={44} color={systemColors.tertiaryLabel} />
         <Text variant="subheadline" style={styles.emptyText}>
@@ -552,14 +557,23 @@ export function PlaylistDetailPresentation({
         ) : null}
       </View>
     );
+  };
+  const listEmptyComponent = resolveListEmptyComponent();
 
-  const listFooterComponent = isFetchingNextPage ? (
-    <View style={styles.footer}>
-      <ActivityIndicator size="small" />
-    </View>
-  ) : !hasNextPage && footerSlot ? (
-    <>{footerSlot}</>
-  ) : null;
+  const resolveListFooterComponent = () => {
+    if (isFetchingNextPage) {
+      return (
+        <View style={styles.footer}>
+          <ActivityIndicator size="small" />
+        </View>
+      );
+    }
+    if (!hasNextPage && footerSlot) {
+      return <>{footerSlot}</>;
+    }
+    return null;
+  };
+  const listFooterComponent = resolveListFooterComponent();
 
   // The filter bar, measured so the header knows when it has scrolled away.
   const filterBarNode = filterBar ? <View onLayout={handleFilterBarLayout}>{filterBar}</View> : null;
@@ -572,10 +586,13 @@ export function PlaylistDetailPresentation({
   // action outranks a comment thread. Same four conditions the destructive
   // bulk control uses, plus "the host actually handed us a handler" (withheld
   // when there is no active board, since the board-scoped fetch would be empty).
-  const addToQueueNode =
-    onQueueAll && climbs.length > 0 && !boardBanner && !editMode ? (
-      <PlaylistAddToQueueRow onQueue={onQueueAll} pendingPlacement={pendingQueueAll} count={addToQueueCount} />
-    ) : null;
+  const resolveAddToQueueNode = () => {
+    if (onQueueAll && climbs.length > 0 && !boardBanner && !editMode) {
+      return <PlaylistAddToQueueRow onQueue={onQueueAll} pendingPlacement={pendingQueueAll} count={addToQueueCount} />;
+    }
+    return null;
+  };
+  const addToQueueNode = resolveAddToQueueNode();
 
   // The cover, then the title, the creator and the muted line under it: the
   // same pieces in both variants (direction B of the round-3 covers).

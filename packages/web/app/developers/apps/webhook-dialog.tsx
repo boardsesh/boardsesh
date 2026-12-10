@@ -191,7 +191,16 @@ export default function WebhookDialog({
           setSecret({ identity, text: credentials.secret });
         }
       }
-      setNotice(action === 'test' ? (verifying ? 'verify' : 'test') : 'saved');
+      const resolveRun = () => {
+        if (action === 'test') {
+          if (verifying) {
+            return 'verify' as const;
+          }
+          return 'test' as const;
+        }
+        return 'saved' as const;
+      };
+      setNotice(resolveRun());
     } catch (error) {
       if (generation.current !== operationGeneration || currentIdentity.current !== identity) {
         return;
@@ -225,6 +234,30 @@ export default function WebhookDialog({
   };
   const locked = working || Boolean(visibleSecret);
 
+  const renderVerificationNotice = (loadedWebhook: LoadedWebhook) => {
+    if (verifying) {
+      return <Alert severity="info">{t('webhooks.verificationPending')}</Alert>;
+    }
+    if (loadedWebhook.settings?.disabledReason) {
+      return (
+        <Alert severity="warning">
+          {loadedWebhook.settings.disabledReason === 'endpoint_gone'
+            ? t('webhooks.endpointGone')
+            : t('webhooks.failuresDisabled')}
+        </Alert>
+      );
+    }
+    return null;
+  };
+  const resolveWebhookNotice = () => {
+    if (notice === 'test') {
+      return t('webhooks.testQueued');
+    }
+    if (notice === 'verify') {
+      return t('webhooks.verificationQueued');
+    }
+    return t('webhooks.saved');
+  };
   return (
     <>
       <Dialog
@@ -244,15 +277,7 @@ export default function WebhookDialog({
             {!current && problem ? <Button onClick={() => void load()}>{t('webhooks.retry')}</Button> : null}
             {current ? (
               <>
-                {verifying ? (
-                  <Alert severity="info">{t('webhooks.verificationPending')}</Alert>
-                ) : current.settings?.disabledReason ? (
-                  <Alert severity="warning">
-                    {current.settings.disabledReason === 'endpoint_gone'
-                      ? t('webhooks.endpointGone')
-                      : t('webhooks.failuresDisabled')}
-                  </Alert>
-                ) : null}
+                {renderVerificationNotice(current)}
                 <TextField
                   label={t('webhooks.url')}
                   helperText={t('webhooks.urlHelp')}
@@ -297,15 +322,7 @@ export default function WebhookDialog({
                 >
                   {working ? t('webhooks.saving') : t('webhooks.save')}
                 </Button>
-                {notice ? (
-                  <Alert severity="success">
-                    {notice === 'test'
-                      ? t('webhooks.testQueued')
-                      : notice === 'verify'
-                        ? t('webhooks.verificationQueued')
-                        : t('webhooks.saved')}
-                  </Alert>
-                ) : null}
+                {notice ? <Alert severity="success">{resolveWebhookNotice()}</Alert> : null}
                 {visibleSecret ? (
                   <>
                     <Alert severity="warning">{t('webhooks.secretOnce')}</Alert>

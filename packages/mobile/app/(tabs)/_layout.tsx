@@ -113,7 +113,16 @@ export default function TabLayout() {
   // never minimizes; the horizontal iPhone bar keeps minimize-on-scroll.
   const verticalTabBar = useVerticalTabBar();
   const climbsSearchTab = useClimbsTabBarSearch();
-  const tabBarMinimizeBehavior = liquidGlassTabBar ? (verticalTabBar ? 'never' : 'onScrollDown') : undefined;
+  const resolveTabBarMinimizeBehavior = () => {
+    if (liquidGlassTabBar) {
+      if (verticalTabBar) {
+        return 'never' as const;
+      }
+      return 'onScrollDown' as const;
+    }
+    return undefined;
+  };
+  const tabBarMinimizeBehavior = resolveTabBarMinimizeBehavior();
   const { width: windowWidth } = useWindowDimensions();
   const segments = useSegments();
   // The wall-redundancy rule below: while the full-screen Wall display covers the

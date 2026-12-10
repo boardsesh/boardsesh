@@ -31,11 +31,32 @@ function wrapper({ children }: { children: ReactNode }) {
 describe('Aurora presence grades', () => {
   beforeEach(() => {
     http.request.mockReset();
-    http.request.mockImplementation(async (_query: string, variables: { angle: number }) => ({
-      boardPresenceClimbGrades: [
-        { uuid: 'climb', difficulty: variables.angle === 0 ? '6a' : variables.angle === 20 ? '6b' : '7a' },
-      ],
-    }));
+    http.request.mockImplementation(
+      async (
+        _query: string,
+        variables: {
+          angle: number;
+        },
+      ) => {
+        const resolveDifficulty = () => {
+          if (variables.angle === 0) {
+            return '6a' as const;
+          }
+          if (variables.angle === 20) {
+            return '6b' as const;
+          }
+          return '7a' as const;
+        };
+        return {
+          boardPresenceClimbGrades: [
+            {
+              uuid: 'climb',
+              difficulty: resolveDifficulty(),
+            },
+          ],
+        };
+      },
+    );
   });
 
   it('uses the selected angle for grade reads, including zero, without changing source history', async () => {

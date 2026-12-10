@@ -359,7 +359,16 @@ function stubProviders(options: { gyms: boolean }) {
     <input name="form_key" value="form-key">
   </form>`;
   const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const resolveUrl = () => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      if (input instanceof URL) {
+        return input.toString();
+      }
+      return input.url;
+    };
+    const url = resolveUrl();
     const { pathname, searchParams } = new URL(url);
     if (pathname === '/api/v1/users/current-user') {
       return json({ id: QUANTUM_ACCOUNT });
@@ -395,8 +404,16 @@ function stubProviders(options: { gyms: boolean }) {
         diodes: routes.length ? diodes.map(({ diodeUuid, autocadId }) => ({ id: diodeUuid, autocadId })) : [],
       });
     }
-    const body =
-      typeof init?.body === 'string' ? init.body : init?.body instanceof URLSearchParams ? init.body.toString() : '';
+    const resolveBody = () => {
+      if (typeof init?.body === 'string') {
+        return init.body;
+      }
+      if (init?.body instanceof URLSearchParams) {
+        return init.body.toString();
+      }
+      return '' as const;
+    };
+    const body = resolveBody();
     // Aurora
     if (pathname === '/sessions') {
       return json({ session: { token: 'aurora-session-token', user_id: 4242 } });

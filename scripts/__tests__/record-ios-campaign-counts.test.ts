@@ -381,12 +381,36 @@ describe('bounded public count extension with immutable private owner evidence',
       if (failure === 'http-error') {
         graphqlStatus = 503;
       }
-      responseOverride =
-        failure === 'graphql-error'
-          ? { data: { searchClimbs: { totalCount: 100 } }, errors: [{ message: 'failed' }] }
-          : failure === 'extra-field'
-            ? { data: { searchClimbs: { totalCount: 100, climbs: [] } } }
-            : { error: 'failed' };
+      const resolveCountResponse = () => {
+        if (failure === 'graphql-error') {
+          return {
+            data: {
+              searchClimbs: {
+                totalCount: 100,
+              },
+            },
+            errors: [
+              {
+                message: 'failed',
+              },
+            ],
+          };
+        }
+        if (failure === 'extra-field') {
+          return {
+            data: {
+              searchClimbs: {
+                totalCount: 100,
+                climbs: [],
+              },
+            },
+          };
+        }
+        return {
+          error: 'failed',
+        };
+      };
+      responseOverride = resolveCountResponse();
       await expect(refresh()).rejects.toThrow();
       expect(existsSync(join(outputDirectory, 'export'))).toBe(false);
     },

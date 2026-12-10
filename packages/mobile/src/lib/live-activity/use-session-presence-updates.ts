@@ -49,7 +49,16 @@ function optionShape(options: SessionUpdate['options']): Record<string, string> 
         return [field, 'missing'];
       }
       const fieldContent = options[field];
-      return [field, fieldContent === null ? 'null' : Array.isArray(fieldContent) ? 'array' : typeof fieldContent];
+      const resolvePresenceFieldType = () => {
+        if (fieldContent === null) {
+          return 'null' as const;
+        }
+        if (Array.isArray(fieldContent)) {
+          return 'array' as const;
+        }
+        return typeof fieldContent;
+      };
+      return [field, resolvePresenceFieldType()];
     }),
   );
 }

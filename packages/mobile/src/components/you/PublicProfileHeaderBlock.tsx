@@ -144,17 +144,21 @@ function FollowButton({
   // Following at rest reads as middle-emphasis: M3 → tonal, HIG → outlined capsule.
   const followingVariant = selectByVariant(variant, { liquidGlass: 'outlined', material: 'tonal' } as const);
 
+  const resolveTitle = () => {
+    if (pendingRequest) {
+      return tSettings('privacy.cancelRequest');
+    }
+    if (privateRequest) {
+      return tSettings('privacy.requestFollow');
+    }
+    if (isFollowedByMe) {
+      return t('mobile.social.following');
+    }
+    return t('mobile.social.followAction');
+  };
   return (
     <Button
-      title={
-        pendingRequest
-          ? tSettings('privacy.cancelRequest')
-          : privateRequest
-            ? tSettings('privacy.requestFollow')
-            : isFollowedByMe
-              ? t('mobile.social.following')
-              : t('mobile.social.followAction')
-      }
+      title={resolveTitle()}
       accessibilityLabel={
         isFollowedByMe
           ? t('mobile.social.unfollowUser', { name: displayName })

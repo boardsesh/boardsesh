@@ -267,12 +267,15 @@ function isI18nDestructureCall(initializer: ts.Expression): NsContext | undefine
   if (ts.isConditionalExpression(inner)) {
     const explicitContext = isI18nDestructureCall(inner.whenTrue);
     const fallbackContext = isI18nDestructureCall(inner.whenFalse);
-    return explicitContext &&
+    if (
+      explicitContext &&
       fallbackContext &&
       explicitContext.primary === fallbackContext.primary &&
       explicitContext.bound.join(',') === fallbackContext.bound.join(',')
-      ? explicitContext
-      : undefined;
+    ) {
+      return explicitContext;
+    }
+    return undefined;
   }
   if (!ts.isCallExpression(inner)) {
     return undefined;
@@ -299,11 +302,16 @@ function tFunctionParamContext(parameter: ts.ParameterDeclaration): NsContext | 
     return undefined;
   }
   const typeName = typeNode.typeName;
-  const name = ts.isIdentifier(typeName)
-    ? typeName.text
-    : ts.isQualifiedName(typeName) && ts.isIdentifier(typeName.right)
-      ? typeName.right.text
-      : undefined;
+  const resolveName = () => {
+    if (ts.isIdentifier(typeName)) {
+      return typeName.text;
+    }
+    if (ts.isQualifiedName(typeName) && ts.isIdentifier(typeName.right)) {
+      return typeName.right.text;
+    }
+    return undefined;
+  };
+  const name = resolveName();
   if (name !== 'TFunction') {
     return undefined;
   }

@@ -376,12 +376,15 @@ export default function PlaylistDetailContent({
       allClimbs.flatMap((climb) => {
         const initial = initialByUuid.get(climb.uuid);
         const crop = thumbnailCropsByClimb?.[climb.uuid];
-        return crop &&
+        if (
+          crop &&
           initial?.frames === climb.frames &&
           initial.boardType === climb.boardType &&
           initial.layoutId === climb.layoutId
-          ? [[climb.uuid, crop]]
-          : [];
+        ) {
+          return [[climb.uuid, crop]];
+        }
+        return [];
       }),
     );
   }, [allClimbs, initialClimbs, thumbnailCropsByClimb]);

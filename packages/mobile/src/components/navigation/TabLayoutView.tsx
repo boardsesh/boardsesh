@@ -102,6 +102,15 @@ export function TabLayoutView({
   // for `Tabs.Screen`, and a Fragment wrapper makes it ignore their `options`
   // (titles/icons/badge/lazy). The NativeTabs path uses its own Trigger API below
   // and does not consume this.
+  const resolveTabBarBadge = () => {
+    if (showRecordBadge) {
+      if (hasLiveSession) {
+        return TAB_BADGE_LIVE;
+      }
+      return TAB_BADGE_CONNECTED;
+    }
+    return undefined;
+  };
   const tabScreens = [
     <Tabs.Screen
       key="home"
@@ -117,7 +126,7 @@ export function TabLayoutView({
         // State marker, not display text — MaterialTabBar's badge is a color dot
         // with no text and branches its dot color on this value. Both ends of that
         // contract go through src/components/navigation/tab-badge.
-        tabBarBadge: showRecordBadge ? (hasLiveSession ? TAB_BADGE_LIVE : TAB_BADGE_CONNECTED) : undefined,
+        tabBarBadge: resolveTabBarBadge(),
         // Android can stall the first lazy mount of this nested stack,
         // leaving the Record tab blank until another tab forces a remount.
         lazy: eagerMountRecord ? false : undefined,

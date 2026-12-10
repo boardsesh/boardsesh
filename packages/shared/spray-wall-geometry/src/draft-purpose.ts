@@ -50,7 +50,8 @@ export function classifySprayDraft(draft: SprayVersionPhoto, published: SprayVer
   if (!published) {
     return 'initial';
   }
-  return draft.photoIdentity != null &&
+  if (
+    draft.photoIdentity != null &&
     draft.photoIdentity.length > 0 &&
     draft.photoIdentity === published.photoIdentity &&
     draft.width != null &&
@@ -65,6 +66,8 @@ export function classifySprayDraft(draft: SprayVersionPhoto, published: SprayVer
     validMapping(published) &&
     sameSprayGeometry(draft.anchors, published.anchors) &&
     sameSprayGeometry(draft.homography, published.homography)
-    ? 'hold-edit'
-    : 'reset';
+  ) {
+    return 'hold-edit';
+  }
+  return 'reset';
 }

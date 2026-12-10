@@ -137,6 +137,18 @@ export default function GymPlaceSearch({
     );
   };
 
+  const resolvePlaceSearchHint = () => {
+    if (status === 'loading') {
+      return t('places.loading');
+    }
+    if (status === 'error') {
+      return directory?.placeError ?? t('places.error');
+    }
+    if (status === 'ready' && suggestions.length === 0) {
+      return directory?.placeEmpty ?? t('places.empty');
+    }
+    return directory?.placeHint ?? t('places.hint');
+  };
   return (
     <Box
       component="form"
@@ -189,13 +201,7 @@ export default function GymPlaceSearch({
           )}
         />
         <Typography variant="caption" color="text.secondary" aria-live="polite" sx={{ display: 'block', mt: 0.5 }}>
-          {status === 'loading'
-            ? t('places.loading')
-            : status === 'error'
-              ? (directory?.placeError ?? t('places.error'))
-              : status === 'ready' && suggestions.length === 0
-                ? (directory?.placeEmpty ?? t('places.empty'))
-                : (directory?.placeHint ?? t('places.hint'))}
+          {resolvePlaceSearchHint()}
         </Typography>
         <MuiLink href="https://www.geonames.org/" target="_blank" rel="noreferrer" variant="caption">
           {t('places.attribution')}

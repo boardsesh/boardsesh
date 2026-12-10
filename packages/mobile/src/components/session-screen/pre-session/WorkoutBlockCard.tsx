@@ -214,12 +214,22 @@ export const WorkoutBlockCardView = memo(function WorkoutBlockCardView({
   const typeName = workoutStageName(blockType(block), t);
 
   const summary = useMemo(() => {
-    const warmUpRamp: WarmUpRamp | null =
-      warmUpTargetGrade != null
-        ? { direction: 'up', grade: warmUpTargetGrade }
-        : coolDownFromGrade != null
-          ? { direction: 'down', grade: coolDownFromGrade }
-          : null;
+    const resolveWarmUpRamp = (): WarmUpRamp | null => {
+      if (warmUpTargetGrade != null) {
+        return {
+          direction: 'up',
+          grade: warmUpTargetGrade,
+        };
+      }
+      if (coolDownFromGrade != null) {
+        return {
+          direction: 'down',
+          grade: coolDownFromGrade,
+        };
+      }
+      return null;
+    };
+    const warmUpRamp: WarmUpRamp | null = resolveWarmUpRamp();
     return blockSummary(
       block,
       (difficultyId) => formatGradeByDifficultyId(difficultyId, boardName) ?? String(difficultyId),

@@ -88,14 +88,34 @@ export function gymBusyTimesModel(report: GymBusyTimes, timeZone: string, locale
     const recordedCount = number.format(entry.recordedClimbers);
     const averageText =
       state === 'missing' || state === 'insufficient' ? t('gymBusyTimes.unavailable') : average.format(rounded);
-    const detail =
-      state === 'missing'
-        ? t('gymBusyTimes.noDates', { label })
-        : state === 'insufficient'
-          ? t('gymBusyTimes.missingDetail', { label, dates: dateCount })
-          : isHour
-            ? t('gymBusyTimes.hourDetail', { label, average: averageText, total: recordedCount, dates: dateCount })
-            : t('gymBusyTimes.dayDetail', { label, average: averageText, total: recordedCount, dates: dateCount });
+    const resolveDetail = () => {
+      if (state === 'missing') {
+        return t('gymBusyTimes.noDates', {
+          label,
+        });
+      }
+      if (state === 'insufficient') {
+        return t('gymBusyTimes.missingDetail', {
+          label,
+          dates: dateCount,
+        });
+      }
+      if (isHour) {
+        return t('gymBusyTimes.hourDetail', {
+          label,
+          average: averageText,
+          total: recordedCount,
+          dates: dateCount,
+        });
+      }
+      return t('gymBusyTimes.dayDetail', {
+        label,
+        average: averageText,
+        total: recordedCount,
+        dates: dateCount,
+      });
+    };
+    const detail = resolveDetail();
     const limited = incomplete ? t('gymBusyTimes.timingLimited') : '';
     return {
       key: isHour ? (entry.dayOfWeek - 1) * HOURS_PER_DAY + entry.hour : entry.dayOfWeek,
@@ -144,17 +164,22 @@ export function gymBusyTimesModel(report: GymBusyTimes, timeZone: string, locale
       })
     : t('gymBusyTimes.coveredNone');
 
+  const resolveStatus = () => {
+    if (report.status === 'zoneRequired') {
+      return t('gymBusyTimes.zoneRequired');
+    }
+    if (report.status === 'calendarUnavailable') {
+      return t('gymBusyTimes.calendarUnavailable');
+    }
+    if (report.status === 'historyUnavailable') {
+      return t('gymBusyTimes.historyUnavailable');
+    }
+    return '' as const;
+  };
   return {
     ranges,
     coverage: selectedCoverage,
-    status:
-      report.status === 'zoneRequired'
-        ? t('gymBusyTimes.zoneRequired')
-        : report.status === 'calendarUnavailable'
-          ? t('gymBusyTimes.calendarUnavailable')
-          : report.status === 'historyUnavailable'
-            ? t('gymBusyTimes.historyUnavailable')
-            : '',
+    status: resolveStatus(),
     dailyNotice: dailyInsufficient ? t('gymBusyTimes.dailyInsufficient') : '',
     hourlyNotice: hourlyInsufficient ? t('gymBusyTimes.hourlyInsufficient') : '',
     daySource,

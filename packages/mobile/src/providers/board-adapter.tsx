@@ -120,12 +120,16 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
     showToast(t('createClimbForm.alerts.saveFailedFallback'), 'error');
   };
 
-  const adapter = useMemo<BoardAdapter>(
-    () => ({
+  const adapter = useMemo<BoardAdapter>(() => {
+    return {
       isAuthenticated,
       isAuthLoading: isLoading,
       executeHttp: (query, variables) => offlineAwareRequest(query, variables),
-      executeWs: ({ query, variables }) => execute(getWsClient, { query, variables }),
+      executeWs: ({ query, variables }) =>
+        execute(getWsClient, {
+          query,
+          variables,
+        }),
       afterClimbWrite: mirrorWrittenClimb,
       saveClimbOffline: !offlineEnabled
         ? undefined
@@ -143,7 +147,9 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
                 graphqlFetch,
                 () => getSetting('syncEnabledBoards'),
                 () => drainMutationQueue(db, queryClient, graphqlFetch),
-                { snapshotSource },
+                {
+                  snapshotSource,
+                },
               );
             }
             return saved;
@@ -164,7 +170,9 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
                 graphqlFetch,
                 () => getSetting('syncEnabledBoards'),
                 () => drainMutationQueue(db, queryClient, graphqlFetch),
-                { snapshotSource },
+                {
+                  snapshotSource,
+                },
               );
             }
             return saved;
@@ -219,7 +227,6 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
                 snapshotSource,
               });
             };
-
             const tickUuid = randomUUID();
             // Stamp the id EVERY delivery path will carry, before the first
             // write. The server's saveTick dedupes on SaveTickInput.uuid and
@@ -267,6 +274,15 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
               // different fixes. The reported error object and the `kind` tag are
               // the ORIGINAL ones on purpose, so the existing 90-day Sentry trend
               // stays comparable and does not fork on this change.
+              const resolveFallbackErrorMessage = () => {
+                if (fallbackError === null) {
+                  return null;
+                }
+                if (fallbackError instanceof Error) {
+                  return fallbackError.message;
+                }
+                return String(fallbackError);
+              };
               reportHandledError(error, {
                 tags: {
                   source: 'offline-sync',
@@ -277,12 +293,7 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
                 },
                 extra: {
                   errorMessage: error instanceof Error ? error.message : String(error),
-                  fallbackErrorMessage:
-                    fallbackError === null
-                      ? null
-                      : fallbackError instanceof Error
-                        ? fallbackError.message
-                        : String(fallbackError),
+                  fallbackErrorMessage: resolveFallbackErrorMessage(),
                 },
               });
               // Exactly one per failed local write, on both exits.
@@ -308,19 +319,23 @@ export function BoardAdapterWrapper({ children }: { children: ReactNode }) {
             // Wake the "waiting to sync" badge immediately: its query caches with
             // staleTime Infinity and the drainer (its usual invalidator) no-ops
             // while offline — without this, an offline tick looks lost.
-            void queryClient.invalidateQueries({ queryKey: ['localTicks', variables.input.climbUuid] });
-            void queryClient.invalidateQueries({ queryKey: ['localTicks', 'list'] });
+            void queryClient.invalidateQueries({
+              queryKey: ['localTicks', variables.input.climbUuid],
+            });
+            void queryClient.invalidateQueries({
+              queryKey: ['localTicks', 'list'],
+            });
             // Home's This week card and projects shelf read the same rows; offline, nothing drains to refresh them.
-            void queryClient.invalidateQueries({ queryKey: ['localTicks', 'activity'] });
+            void queryClient.invalidateQueries({
+              queryKey: ['localTicks', 'activity'],
+            });
             startSyncCycle();
-
             return toSavedTickShape(variables.input, tickUuid);
           },
       // Mobile has no IndexedDB tick-draft store, so onTickSaved is omitted.
       showError: (reason) => showErrorRef.current?.(reason),
-    }),
-    [isAuthenticated, isLoading, offlineEnabled, snapshotSource],
-  );
+    };
+  }, [isAuthenticated, isLoading, offlineEnabled, snapshotSource]);
 
   return <BoardAdapterProvider value={adapter}>{children}</BoardAdapterProvider>;
 }

@@ -216,7 +216,19 @@ describe('getBoardRenderData', () => {
 
       expect(render.holdsData).toHaveLength(count);
       expect(render.holdsData.map(({ id }) => id)).toEqual(geometry.placements.map(({ placementId }) => placementId));
-      const model = sizeId === 9204 ? 's-fitness' : sizeId === 9203 ? 'm' : sizeId === 9202 ? 'l' : 'xl';
+      const resolveModel = () => {
+        if (sizeId === 9204) {
+          return 's-fitness' as const;
+        }
+        if (sizeId === 9203) {
+          return 'm' as const;
+        }
+        if (sizeId === 9202) {
+          return 'l' as const;
+        }
+        return 'xl' as const;
+      };
+      const model = resolveModel();
       const canvasScale = Math.min(1, 1536 / boardWidth, 2304 / boardHeight);
       expect(render.backgroundImageKeys).toEqual([`quantum/quantum-${model}.webp`]);
       expect(getBoardRenderDimensions(config)).toEqual({

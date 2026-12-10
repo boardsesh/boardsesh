@@ -119,6 +119,15 @@ export async function buildSessionPayload(
     sessionId,
   );
 
+  const resolveCreatedByUserId = () => {
+    if (createdByUserId && visible.has(createdByUserId)) {
+      if (inputs.createdByUserId !== undefined) {
+        return inputs.createdByUserId;
+      }
+      return sessionData?.createdByUserId ?? null;
+    }
+    return null;
+  };
   return {
     id: sessionId,
     // `|| null` (not `??`) on the nullable-string fallback keeps parity with
@@ -169,11 +178,6 @@ export async function buildSessionPayload(
     // `??` (not `||`): the creator id is an opaque UUID, so there is no
     // empty-string-means-absent convention to honour here the way `name` /
     // `goal` have one.
-    createdByUserId:
-      createdByUserId && visible.has(createdByUserId)
-        ? inputs.createdByUserId !== undefined
-          ? inputs.createdByUserId
-          : (sessionData?.createdByUserId ?? null)
-        : null,
+    createdByUserId: resolveCreatedByUserId(),
   };
 }

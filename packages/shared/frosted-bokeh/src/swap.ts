@@ -45,7 +45,15 @@ export const BOKEH_ABRUPT_STEP = 0.5;
 const TAU = Math.PI * 2;
 
 function clampUnit(value: number): number {
-  return value > 0 ? (value < 1 ? value : 1) : 0;
+  if (value > 0) {
+    if (value < 1) {
+      return value;
+    } else {
+      return 1;
+    }
+  } else {
+    return 0;
+  }
 }
 
 function smooth(value: number): number {

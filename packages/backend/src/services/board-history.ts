@@ -59,6 +59,15 @@ export function historyRowToClimb(row: HistoryRow): BoardPresenceClimb {
   const sentAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(timestamp)
     ? `${timestamp}Z`
     : (parsePostgresUtcTimestamp(row.confirmedAt) ?? row.confirmedAt);
+  const resolveSource = () => {
+    if (row.source === 'aurora') {
+      return 'aurora' as const;
+    }
+    if (imported) {
+      return 'kilter' as const;
+    }
+    return 'boardsesh' as const;
+  };
   return {
     climbUuid: row.climbUuid,
     name: row.name,
@@ -67,7 +76,7 @@ export function historyRowToClimb(row: HistoryRow): BoardPresenceClimb {
     frames: row.frames,
     angle: row.angle,
     setter: row.setter,
-    source: row.source === 'aurora' ? 'aurora' : imported ? 'kilter' : 'boardsesh',
+    source: resolveSource(),
     seq: Number(row.seq),
     sentAt,
     sentByUserId: imported ? null : row.userId,

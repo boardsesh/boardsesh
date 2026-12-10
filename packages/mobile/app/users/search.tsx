@@ -95,8 +95,26 @@ export default function ClimberSearchScreen() {
   const showInitialSpinner =
     !showOffline && !showHint && (searchIsDebouncing || (search.isPending && people.length === 0));
   const showError = !showOffline && !showHint && !searchIsDebouncing && search.isError && people.length === 0;
-  const visiblePeople = showInitialSpinner || showHint || showError || showOffline ? EMPTY_PEOPLE : people;
+  const resolveVisiblePeople = () => {
+    if (showInitialSpinner || showHint || showError || showOffline) {
+      return EMPTY_PEOPLE;
+    }
+    return people;
+  };
+  const visiblePeople = resolveVisiblePeople();
 
+  const resolveListEmptyComponent = () => {
+    if (showOffline && offline.reason) {
+      return <OfflineState reason={offline.reason} onRetry={() => void search.refetch()} />;
+    }
+    if (showInitialSpinner) {
+      return <ClimberSearchLoadingState />;
+    }
+    if (showError) {
+      return <ClimberSearchErrorState onRetry={() => void search.refetch()} />;
+    }
+    return <ClimberSearchEmptyState query={trimmedSearchQuery} />;
+  };
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       {/* A push over the tabs (the root stack), so it takes the NATIVE header
@@ -133,17 +151,7 @@ export default function ClimberSearchScreen() {
           contentContainerStyle={{ paddingBottom }}
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.5}
-          ListEmptyComponent={
-            showOffline && offline.reason ? (
-              <OfflineState reason={offline.reason} onRetry={() => void search.refetch()} />
-            ) : showInitialSpinner ? (
-              <ClimberSearchLoadingState />
-            ) : showError ? (
-              <ClimberSearchErrorState onRetry={() => void search.refetch()} />
-            ) : (
-              <ClimberSearchEmptyState query={trimmedSearchQuery} />
-            )
-          }
+          ListEmptyComponent={resolveListEmptyComponent()}
           ListFooterComponent={
             search.isFetchingNextPage ? (
               <View style={styles.footer}>

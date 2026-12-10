@@ -155,11 +155,26 @@ export function SessionSummaryView({
   // zero): the syncing note stands in for them until the ticks land.
   const isSaving = isWorkout && pendingTicks > 0;
   const headline = isWorkout ? t('mobile.workoutRunner.done') : heroHeadline(isParty, totalSends, t);
-  const featured = isWorkout
-    ? workoutFeatured(summary, workout, t)
-    : hasSends
-      ? { value: totalSends, label: t('summary.featuredSendsLabel', { count: totalSends }) }
-      : { value: totalAttempts, label: t('summary.featuredAttemptsLabel', { count: totalAttempts }) };
+  const resolveFeatured = () => {
+    if (isWorkout) {
+      return workoutFeatured(summary, workout, t);
+    }
+    if (hasSends) {
+      return {
+        value: totalSends,
+        label: t('summary.featuredSendsLabel', {
+          count: totalSends,
+        }),
+      };
+    }
+    return {
+      value: totalAttempts,
+      label: t('summary.featuredAttemptsLabel', {
+        count: totalAttempts,
+      }),
+    };
+  };
+  const featured = resolveFeatured();
 
   const hardest = summary.hardestClimb ?? null;
   // Resolve sizeId/setIds (and boardName) from boardType + layoutId, the same
@@ -212,6 +227,39 @@ export function SessionSummaryView({
     </Animated.View>
   );
 
+  const renderSessionAchievement = () => {
+    if (hardest) {
+      return (
+        <Card>
+          <View style={styles.hardestRow}>
+            {thumbnail}
+            <View style={styles.hardestInfo}>
+              <Text variant="caption1" color={systemColors.secondaryLabel}>
+                {t('summary.hardestSendTitle')}
+              </Text>
+              <Text variant="title2" color={gradeBadgeColor(hardest.grade)} style={styles.hardestGrade}>
+                {formatGrade(hardest.grade, hardest.boardType) ?? hardest.grade}
+              </Text>
+              <Text variant="body" numberOfLines={1}>
+                {hardest.climbName}
+              </Text>
+            </View>
+          </View>
+        </Card>
+      );
+    }
+    if (!hasSends) {
+      return (
+        <Card style={styles.effortCard}>
+          <Text variant="caption1" color={systemColors.secondaryLabel}>
+            {t('summary.effortTitle')}
+          </Text>
+          <Text variant="body">{t('summary.effortBody')}</Text>
+        </Card>
+      );
+    }
+    return null;
+  };
   return (
     <ScrollView
       ref={scrollViewRef}
@@ -259,31 +307,7 @@ export function SessionSummaryView({
           {offlineNudge}
 
           {/* Hardest send — a real achievement card with a board thumbnail */}
-          {hardest ? (
-            <Card>
-              <View style={styles.hardestRow}>
-                {thumbnail}
-                <View style={styles.hardestInfo}>
-                  <Text variant="caption1" color={systemColors.secondaryLabel}>
-                    {t('summary.hardestSendTitle')}
-                  </Text>
-                  <Text variant="title2" color={gradeBadgeColor(hardest.grade)} style={styles.hardestGrade}>
-                    {formatGrade(hardest.grade, hardest.boardType) ?? hardest.grade}
-                  </Text>
-                  <Text variant="body" numberOfLines={1}>
-                    {hardest.climbName}
-                  </Text>
-                </View>
-              </View>
-            </Card>
-          ) : !hasSends ? (
-            <Card style={styles.effortCard}>
-              <Text variant="caption1" color={systemColors.secondaryLabel}>
-                {t('summary.effortTitle')}
-              </Text>
-              <Text variant="body">{t('summary.effortBody')}</Text>
-            </Card>
-          ) : null}
+          {renderSessionAchievement()}
 
           {tiles}
         </>

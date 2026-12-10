@@ -401,6 +401,181 @@ export function GymBoardAssociation({
     );
   }
 
+  const renderGymBoards = () => {
+    if (boards === null) {
+      return (
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'center',
+            py: 4,
+          }}
+        >
+          <CircularProgress />
+        </Box>
+      );
+    }
+    if (loadError) {
+      return (
+        <Box
+          sx={{
+            py: 2,
+          }}
+        >
+          <Typography variant="body2" color="error">
+            {t('manage.boards.loadError')}
+          </Typography>
+          <Button onClick={() => void fetchBoards()}>{tGyms('create.retry')}</Button>
+        </Box>
+      );
+    }
+    if (boards.length === 0) {
+      return (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{
+            py: 2,
+          }}
+        >
+          {t('manage.boards.empty')}
+        </Typography>
+      );
+    }
+    return (
+      <List disablePadding>
+        {orderedBoards.map((board) => (
+          <ListItem
+            key={board.uuid}
+            divider
+            disableGutters
+            secondaryAction={
+              // Not red: the board stays with whoever added it, and staff can
+              // put it back.
+              board.canRemoveFromGym === true ? (
+                <Button
+                  size="small"
+                  startIcon={<LinkOffOutlined />}
+                  onClick={() => setRemoveTarget(board)}
+                  disabled={actionPending}
+                  loading={removingBoardUuid === board.uuid}
+                  sx={{
+                    textTransform: 'none',
+                  }}
+                >
+                  {tBoards('gymBoards.remove')}
+                </Button>
+              ) : null
+            }
+          >
+            <ListItemText
+              primary={
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <Typography
+                    component="span"
+                    sx={{
+                      fontWeight: themeTokens.typography.fontWeight.semibold,
+                    }}
+                  >
+                    {board.name}
+                  </Typography>
+                  <VisibilityChip board={board} />
+                  {hasOpenReports(board) && (
+                    <>
+                      <Chip size="small" color="warning" label={tBoards('reportReview.statusPill')} />
+                      <Button
+                        size="small"
+                        startIcon={<FlagOutlined />}
+                        onClick={() => setReviewTarget(board)}
+                        disabled={actionPending}
+                        sx={{
+                          textTransform: 'none',
+                        }}
+                      >
+                        {tBoards('reportReview.review')}
+                      </Button>
+                    </>
+                  )}
+                  {board.canEdit && (
+                    <Button
+                      size="small"
+                      startIcon={<EditOutlined />}
+                      onClick={() => setEditingBoardUuid(board.uuid)}
+                      disabled={actionPending}
+                      sx={{
+                        textTransform: 'none',
+                      }}
+                    >
+                      {tBoards('boardEntity.actions.edit')}
+                    </Button>
+                  )}
+                  {/* In the wrapping title row, not beside Remove from gym: two
+                         actions in the fixed-width secondary slot would run over
+                         the board's name on a phone. */}
+                  <BoardPosterAction board={board} />
+                  {allowDelete && board.canDelete === true && (
+                    <Button
+                      size="small"
+                      color="error"
+                      startIcon={<DeleteOutlined />}
+                      onClick={() => setDeleteTarget(board)}
+                      disabled={actionPending}
+                      loading={deletingBoardUuid === board.uuid}
+                      sx={{
+                        textTransform: 'none',
+                      }}
+                    >
+                      {tBoards('boardEntity.actions.delete')}
+                    </Button>
+                  )}
+                </Box>
+              }
+              secondary={
+                <>
+                  <Box
+                    component="span"
+                    sx={{
+                      display: 'block',
+                    }}
+                  >
+                    {`${boardTypeLabel(board.boardType)} · ${board.angle}°`}
+                  </Box>
+                  <Box
+                    component="span"
+                    sx={{
+                      display: 'block',
+                    }}
+                  >
+                    {boardOriginLabel(board, viewerUserId, tBoards)}
+                  </Box>
+                  {/* A synced board with no action for this viewer: say who can. */}
+                  {boardOriginFor(board, viewerUserId) === 'synced' &&
+                    board.canRemoveFromGym !== true &&
+                    board.canDelete !== true && (
+                      <Box
+                        component="span"
+                        sx={{
+                          display: 'block',
+                        }}
+                      >
+                        {t('manage.boards.askAdminToDelete')}
+                      </Box>
+                    )}
+                </>
+              }
+            />
+          </ListItem>
+        ))}
+      </List>
+    );
+  };
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, mb: 1 }}>
@@ -438,119 +613,7 @@ export function GymBoardAssociation({
         </Typography>
       )}
 
-      {boards === null ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress />
-        </Box>
-      ) : loadError ? (
-        <Box sx={{ py: 2 }}>
-          <Typography variant="body2" color="error">
-            {t('manage.boards.loadError')}
-          </Typography>
-          <Button onClick={() => void fetchBoards()}>{tGyms('create.retry')}</Button>
-        </Box>
-      ) : boards.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-          {t('manage.boards.empty')}
-        </Typography>
-      ) : (
-        <List disablePadding>
-          {orderedBoards.map((board) => (
-            <ListItem
-              key={board.uuid}
-              divider
-              disableGutters
-              secondaryAction={
-                // Not red: the board stays with whoever added it, and staff can
-                // put it back.
-                board.canRemoveFromGym === true ? (
-                  <Button
-                    size="small"
-                    startIcon={<LinkOffOutlined />}
-                    onClick={() => setRemoveTarget(board)}
-                    disabled={actionPending}
-                    loading={removingBoardUuid === board.uuid}
-                    sx={{ textTransform: 'none' }}
-                  >
-                    {tBoards('gymBoards.remove')}
-                  </Button>
-                ) : null
-              }
-            >
-              <ListItemText
-                primary={
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                    <Typography component="span" sx={{ fontWeight: themeTokens.typography.fontWeight.semibold }}>
-                      {board.name}
-                    </Typography>
-                    <VisibilityChip board={board} />
-                    {hasOpenReports(board) && (
-                      <>
-                        <Chip size="small" color="warning" label={tBoards('reportReview.statusPill')} />
-                        <Button
-                          size="small"
-                          startIcon={<FlagOutlined />}
-                          onClick={() => setReviewTarget(board)}
-                          disabled={actionPending}
-                          sx={{ textTransform: 'none' }}
-                        >
-                          {tBoards('reportReview.review')}
-                        </Button>
-                      </>
-                    )}
-                    {board.canEdit && (
-                      <Button
-                        size="small"
-                        startIcon={<EditOutlined />}
-                        onClick={() => setEditingBoardUuid(board.uuid)}
-                        disabled={actionPending}
-                        sx={{ textTransform: 'none' }}
-                      >
-                        {tBoards('boardEntity.actions.edit')}
-                      </Button>
-                    )}
-                    {/* In the wrapping title row, not beside Remove from gym: two
-                        actions in the fixed-width secondary slot would run over
-                        the board's name on a phone. */}
-                    <BoardPosterAction board={board} />
-                    {allowDelete && board.canDelete === true && (
-                      <Button
-                        size="small"
-                        color="error"
-                        startIcon={<DeleteOutlined />}
-                        onClick={() => setDeleteTarget(board)}
-                        disabled={actionPending}
-                        loading={deletingBoardUuid === board.uuid}
-                        sx={{ textTransform: 'none' }}
-                      >
-                        {tBoards('boardEntity.actions.delete')}
-                      </Button>
-                    )}
-                  </Box>
-                }
-                secondary={
-                  <>
-                    <Box component="span" sx={{ display: 'block' }}>
-                      {`${boardTypeLabel(board.boardType)} · ${board.angle}°`}
-                    </Box>
-                    <Box component="span" sx={{ display: 'block' }}>
-                      {boardOriginLabel(board, viewerUserId, tBoards)}
-                    </Box>
-                    {/* A synced board with no action for this viewer: say who can. */}
-                    {boardOriginFor(board, viewerUserId) === 'synced' &&
-                      board.canRemoveFromGym !== true &&
-                      board.canDelete !== true && (
-                        <Box component="span" sx={{ display: 'block' }}>
-                          {t('manage.boards.askAdminToDelete')}
-                        </Box>
-                      )}
-                  </>
-                }
-              />
-            </ListItem>
-          ))}
-        </List>
-      )}
+      {renderGymBoards()}
 
       {gym.canEdit && (
         <StrayBoardsSection
@@ -752,6 +815,67 @@ function AddBoardDialog({ open, gymUuid, viewerUserId, linkedBoardUuids, onClose
     }
   };
 
+  const renderBoardCandidates = () => {
+    if (candidates === null) {
+      return (
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            py: 2,
+          }}
+        >
+          <CircularProgress size={18} />
+          <Typography variant="body2" color="text.secondary">
+            {t('manage.boards.addDialog.loading')}
+          </Typography>
+        </Box>
+      );
+    }
+    if (candidates.length === 0 && !loadError && !hasMore) {
+      return (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{
+            py: 2,
+          }}
+        >
+          {t('manage.boards.addDialog.empty')}
+        </Typography>
+      );
+    }
+    return (
+      <List disablePadding>
+        {candidates.map((board) => (
+          <ListItem
+            key={board.uuid}
+            disableGutters
+            secondaryAction={
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={linkingUuid !== null}
+                onClick={() => handleLinkClick(board.uuid)}
+                sx={{
+                  textTransform: 'none',
+                }}
+              >
+                {linkingUuid === board.uuid ? (
+                  <CircularProgress size={16} color="inherit" />
+                ) : (
+                  t('manage.boards.addDialog.link')
+                )}
+              </Button>
+            }
+          >
+            <ListItemText primary={board.name} secondary={`${boardTypeLabel(board.boardType)} · ${board.angle}°`} />
+          </ListItem>
+        ))}
+      </List>
+    );
+  };
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle>{t('manage.boards.addDialog.title')}</DialogTitle>
@@ -767,44 +891,7 @@ function AddBoardDialog({ open, gymUuid, viewerUserId, linkedBoardUuids, onClose
             </Button>
           </Box>
         )}
-        {candidates === null ? (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 2 }}>
-            <CircularProgress size={18} />
-            <Typography variant="body2" color="text.secondary">
-              {t('manage.boards.addDialog.loading')}
-            </Typography>
-          </Box>
-        ) : candidates.length === 0 && !loadError && !hasMore ? (
-          <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-            {t('manage.boards.addDialog.empty')}
-          </Typography>
-        ) : (
-          <List disablePadding>
-            {candidates.map((board) => (
-              <ListItem
-                key={board.uuid}
-                disableGutters
-                secondaryAction={
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    disabled={linkingUuid !== null}
-                    onClick={() => handleLinkClick(board.uuid)}
-                    sx={{ textTransform: 'none' }}
-                  >
-                    {linkingUuid === board.uuid ? (
-                      <CircularProgress size={16} color="inherit" />
-                    ) : (
-                      t('manage.boards.addDialog.link')
-                    )}
-                  </Button>
-                }
-              >
-                <ListItemText primary={board.name} secondary={`${boardTypeLabel(board.boardType)} · ${board.angle}°`} />
-              </ListItem>
-            ))}
-          </List>
-        )}
+        {renderBoardCandidates()}
         {hasMore && !loadError && (
           <Button disabled={loadingMore} onClick={() => void fetchPage(nextOffset, true, requestVersionRef.current)}>
             {loadingMore ? <CircularProgress size={16} /> : tGyms('create.loadMore')}

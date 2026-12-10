@@ -194,8 +194,8 @@ export function selectCppHeroClimbs(
   if (sources.length > 3) {
     throw new Error('CPP hero selection is bounded to one three-board trio');
   }
-  const choices = sources.map(({ board, climbs, requireBenchmark }) =>
-    climbs.slice(0, 10).flatMap((climb): CppHeroClimb[] => {
+  const choices = sources.map(({ board, climbs, requireBenchmark }) => {
+    return climbs.slice(0, 10).flatMap((climb): CppHeroClimb[] => {
       if (
         !isCppClimbId(climb.uuid) ||
         !climb.name?.trim() ||
@@ -216,20 +216,35 @@ export function selectCppHeroClimbs(
       ) {
         return [];
       }
+      const resolveChoices = () => {
+        if (
+          benchmark !== undefined &&
+          Number.isFinite(benchmark) &&
+          benchmark > 0 &&
+          climb.statsAngle === board.angle
+        ) {
+          return {
+            benchmarkDifficulty: benchmark,
+          };
+        }
+        return {};
+      };
       return [
         {
           boardId: board.uuid,
           climbId: climb.uuid,
           readyText: climb.name,
           gradeLabel: formatGrade(climb.difficulty, 'v-grade', board.boardType) ?? '',
-          ...(climb.statsAngle != null ? { statsAngle: climb.statsAngle } : {}),
-          ...(benchmark !== undefined && Number.isFinite(benchmark) && benchmark > 0 && climb.statsAngle === board.angle
-            ? { benchmarkDifficulty: benchmark }
+          ...(climb.statsAngle != null
+            ? {
+                statsAngle: climb.statsAngle,
+              }
             : {}),
+          ...resolveChoices(),
         },
       ];
-    }),
-  );
+    });
+  });
   let best: CppHeroClimb[] | undefined;
   let bestScore = -1;
   const visit = (selected: CppHeroClimb[], names: Set<string>, grades: Set<string>) => {
@@ -471,12 +486,15 @@ function namedSessionBoardPath(board: BootstrapBoard): string | undefined {
   }
   const path = `/b/${board.slug}/${board.angle}`;
   const parsed = parseNamedBoardPath(path);
-  return parsed &&
+  if (
+    parsed &&
     path.split('/').filter(Boolean).length === 3 &&
     parsed.slug === board.slug &&
     parsed.angle === board.angle
-    ? path
-    : undefined;
+  ) {
+    return path;
+  }
+  return undefined;
 }
 
 async function verifyNamedSessionBoard(
@@ -590,7 +608,16 @@ function describeSessionBinding(
   expected: string,
   reason: string,
 ): string {
-  const lifecycle = status === 'active' || status === 'ended' ? status : status === null ? 'missing' : 'unknown';
+  const resolveLifecycle = () => {
+    if (status === 'active' || status === 'ended') {
+      return status;
+    }
+    if (status === null) {
+      return 'missing' as const;
+    }
+    return 'unknown' as const;
+  };
+  const lifecycle = resolveLifecycle();
   return `reason=${reason}, lifecycle=${lifecycle}, permanent=${session ? String(session.isPermanent === true) : 'not_returned'}, expected=${diagnosticSessionPath(expected)}, actual=${diagnosticSessionPath(session?.boardPath)}`;
 }
 
@@ -1384,13 +1411,16 @@ export async function bootstrapCppScenario(options: BootstrapOptions): Promise<B
     }
     if (!ascent) {
       const demoTick = options.checkpoint.demoTicks?.[options.target];
-      blockers.push(
-        demoTick
-          ? `${options.target}: checkpointed demo attempt ${demoTick} has no guaranteed rendered representative in the first grouped family page; existing records and UUID retained`
-          : logbook.primaryEntries.length > 0
-            ? `${options.target}: primary logbook entries exist but have no guaranteed rendered representative in the first grouped family page; existing records preserved and no demo attempt added`
-            : `${options.target}: primary configuration has no genuine rendered logbook representative in the first grouped family page; --apply --seed-demo-content can create an explicitly private example attempt`,
-      );
+      const resolveMissingDemoWarning = () => {
+        if (demoTick) {
+          return `${options.target}: checkpointed demo attempt ${demoTick} has no guaranteed rendered representative in the first grouped family page; existing records and UUID retained`;
+        }
+        if (logbook.primaryEntries.length > 0) {
+          return `${options.target}: primary logbook entries exist but have no guaranteed rendered representative in the first grouped family page; existing records preserved and no demo attempt added`;
+        }
+        return `${options.target}: primary configuration has no genuine rendered logbook representative in the first grouped family page; --apply --seed-demo-content can create an explicitly private example attempt`;
+      };
+      blockers.push(resolveMissingDemoWarning());
     }
     const boardPath = namedSessionBoardPath(primary)!;
     let sessionId = options.checkpoint.sessions[options.target];
@@ -1811,7 +1841,16 @@ export async function createTransport(
             socket.send(JSON.stringify({ type: 'connection_init', payload: { authToken: jwt } })),
           );
           socket.on('message', (raw) => {
-            const bytes = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+            const resolveBytes = () => {
+              if (Array.isArray(raw)) {
+                return Buffer.concat(raw);
+              }
+              if (Buffer.isBuffer(raw)) {
+                return raw;
+              }
+              return Buffer.from(raw);
+            };
+            const bytes = resolveBytes();
             const message = JSON.parse(bytes.toString('utf8')) as {
               id?: string;
               type: string;

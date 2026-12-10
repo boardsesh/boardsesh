@@ -553,7 +553,16 @@ export function useCarouselGesture({
       // of ten scripted swipes sprang back.
       const travel = event.translationX - dragOrigin.value;
       const commitDirection = carouselCommitDirection(travel, velocity, SWIPE_THRESHOLD);
-      const direction = commitDirection === 'next' ? 1 : commitDirection === 'previous' ? -1 : 0;
+      const resolveDirection = () => {
+        if (commitDirection === 'next') {
+          return 1 as const;
+        }
+        if (commitDirection === 'previous') {
+          return -1;
+        }
+        return 0 as const;
+      };
+      const direction = resolveDirection();
       // Only the release right after the touch that cancelled it carries it on.
       const cancelled = cancelledRelease.value;
       cancelledRelease.value = null;
