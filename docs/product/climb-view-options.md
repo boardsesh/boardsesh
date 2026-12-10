@@ -326,10 +326,10 @@ flat amber fallback; the label still says what the next press does.
   inside the full-width button's 255 pt label room on a 375 pt phone and the tablet pane's 200 pt. The bulb view's gap
   between three side buttons leaves about 97 pt, where a long label shrinks to 80% and then cuts, as Put on board
   already does there in Spanish, French, German and Italian. It keeps the wall button's place with no
-  Bluetooth or no lights here: the second row with the wall button chosen, the gap between the side buttons with the
-  bulb chosen (the first row's bulb taps the same switch, and stays lit while this phone holds the link, as it does
-  for a preview's Put on board), the first row beside a MiniPlayer. A signed-out reader gets none. Once the switch lands, the label cross-fades over 150 ms (`timing.fast`) to what the new board offers and the
-  bulb comes back; Reduce Motion swaps at once.
+  Bluetooth or no lights here: the second row, full width, with either board control chosen. With the bulb chosen the
+  first row's bulb stands down for that climb and the bar reads as with the wall button chosen, so one action has one
+  control (the owner's pick, 2026-12-10). Beside Fell / Sent or a MiniPlayer it takes the first row. A signed-out reader gets none. Once the switch lands, the label cross-fades over 150 ms (`timing.fast`) to what the new board offers and, with
+  the bulb chosen, the bulb comes back; Reduce Motion swaps at once.
 - **A tap while the busy-wall question is up does nothing**: Put mine up is the one answer
   (`resolveWallControlAction`'s `confirmArmed`).
   When the preview belongs to another board at the gym, **Put mine up** commits the preview and follows

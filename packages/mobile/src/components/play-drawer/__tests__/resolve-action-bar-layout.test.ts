@@ -535,13 +535,23 @@ describe('resolveActionBarLayout: Switch to {board}', () => {
     }
   });
 
-  it('takes the gap between the side buttons with the bulb chosen, like a preview’s Put on the wall', () => {
-    expect(resolveActionBarLayout({ ...MIRROR, ...BULB, ...SWITCH }).secondaryRow).toEqual([
+  it('stands the bulb down with the bulb chosen: the bar reads as with the wall button chosen', () => {
+    for (const board of [MIRROR, MEMBER]) {
+      const switching = resolveActionBarLayout({ ...board, ...BULB, ...SWITCH });
+      const wallButtonChosen = resolveActionBarLayout({ ...board, ...SWITCH });
+      expect(switching.secondaryRow).toEqual(['wallControl']);
+      expect(switching.trailingSlot).not.toBe('lightbulb');
+      expect(switching).toEqual(wallButtonChosen);
+    }
+  });
+
+  it('leaves a preview’s Put on the wall in the gap beside the bulb', () => {
+    expect(resolveActionBarLayout({ ...MIRROR, ...BULB, commitButton: 'putOnWall' }).secondaryRow).toEqual([
       'favorite',
       'wallControl',
       'queue',
     ]);
-    expect(resolveActionBarLayout({ ...MEMBER, ...BULB, ...SWITCH }).secondaryRow).toEqual(['queue', 'wallControl']);
+    expect(resolveActionBarLayout({ ...MIRROR, ...BULB, commitButton: 'putOnWall' }).trailingSlot).toBe('lightbulb');
   });
 
   it('keeps its row with the bulb chosen and nothing to light here, where the bulb row folds', () => {

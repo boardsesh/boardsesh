@@ -69,9 +69,10 @@ export type ActionBarLayoutInput = {
    * The climb on screen is drawn on a board the climber isn't at, and the
    * board control says Switch to {board} (#8510, `state === 'switch_board'`).
    * It keeps the wall button's place whether or not there is a wall to light
-   * here: the second row with the wall button chosen, the gap between the side
-   * buttons with the bulb chosen, the first row beside Fell / Sent or a
-   * MiniPlayer. Omitted reads as false.
+   * here: the second row, full width, with either board control chosen (with
+   * the bulb chosen the first row's bulb stands down, so one action has one
+   * control), the first row beside Fell / Sent or a MiniPlayer. Omitted reads
+   * as false.
    */
   boardSwitch?: boolean;
   /**
@@ -228,7 +229,10 @@ export function resolveActionBarLayout({
 
   // The bulb takes the trailing position. Everything not already in the top
   // row may use its second row, split evenly around the preview's wall button.
-  const bulbRow = bulbMode && controlShown;
+  // Switch to {board} stands the bulb down: the bar reads as with the wall
+  // button chosen, the switch full width in the second row, so one action has
+  // one control (#8510).
+  const bulbRow = bulbMode && controlShown && !boardSwitch;
   if (bulbRow) trailingSlot = 'lightbulb';
   const sideButtons = bulbRow
     ? placed.filter(
@@ -245,7 +249,7 @@ export function resolveActionBarLayout({
     secondaryRow = 'workoutOutcome';
   } else if (bulbRow) {
     // Always there on a board with lights, so the board never jumps; a preview's
-    // Put on the wall, or Switch to {board}, takes the gap between the two sides.
+    // Put on the wall takes the gap between the two sides.
     secondaryRow = [...leftSide, wallButtonAsks ? 'wallControl' : 'spacer', ...rightSide];
   } else if (wallButtonAsks) {
     // Put on the wall is one of the wall button's states, so a preview moves
@@ -271,7 +275,7 @@ export function resolveActionBarLayout({
     innerLeadingSlot = null;
     innerTrailingSlot = null;
     trailingSlot = null;
-  } else if (bulbMode ? controlShown : secondaryRow === 'workoutOutcome' && showLightbulb) {
+  } else if (bulbMode ? bulbRow : secondaryRow === 'workoutOutcome' && showLightbulb) {
     // The bulb chosen; or Fell / Sent where the wall button has no wall to
     // light. The busy-wall question needs neither: Put mine up has the bulb.
     trailingSlot = 'lightbulb';
