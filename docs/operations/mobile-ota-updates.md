@@ -3589,7 +3589,10 @@ above — no per-tester build. Workflow: `.github/workflows/mobile-ota-preview.y
   PR head. Native boot checks select the pinned main candidate per platform;
   all published variants retain their source and verified manifest receipts.
   Retained v1 receipts remain readable. The receipt resolver allows 60 minutes
-  for two sequential preview exports.
+  for two sequential preview exports. While the newest validated PR preview is
+  unfinished, older attempts cannot supply or refuse its boot proof. A newer
+  trusted dispatch can still supply recovery proof through the same receipt and
+  deployment checks; an unrelated active dispatch does not delay a valid PR preview.
 - **An identical export is skipped, and the publish says so.** Xprem refuses to create an update whose
   bundle matches the latest update on that branch/runtime/platform (`There is no change in the update for android, ignored` /
   `No changes found in the update, nothing to deploy`) and `eoas` exits **0** either way. Ordinarily

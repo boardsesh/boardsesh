@@ -325,7 +325,13 @@ export async function resolvePreviewReceipt(
       .filter((entry, index, runs) => runs.findIndex((other) => other.id === entry.id) === index)
       .sort((left, right) => Number(right.id) - Number(left.id));
     for (const run of matchingRuns) {
-      if (run.status !== 'completed') continue;
+      if (run.status !== 'completed') {
+        // A newer pinned PR attempt must finish before older evidence can fail or prove this boot.
+        if (run.event === 'pull_request') {
+          break;
+        }
+        continue;
+      }
       if (run.event === 'pull_request' && run.conclusion !== 'success')
         throw new Error(
           `Pinned preview run ${String(run.id)} completed with ${String(run.conclusion)}; no boot proof can be made.`,
