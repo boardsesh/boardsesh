@@ -240,7 +240,6 @@ export const MiniPlayerActionsMenu = memo(function MiniPlayerActionsMenu({
   const rows = useMemo<MiniPlayerMenuRow[]>(() => {
     const climbRows = buildPlayDrawerMenuRows(items, {
       hidden,
-      boardMismatch: false,
       isActiveClimb,
       groups: MINI_PLAYER_MENU_GROUPS,
     }).map((row) => (row.id === 'viewOptions' ? { ...row, label: climbViewTitle } : row));

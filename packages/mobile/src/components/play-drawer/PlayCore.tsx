@@ -40,6 +40,7 @@ import type { ClimbQueueItem, PlaylistSuggestionSource } from '@boardsesh/queue'
 import { boardSupportsMirroring } from '@boardsesh/play-view';
 import { BoardPresenceClientContext } from '@boardsesh/board-presence-react';
 import {
+  formatBoardKindLabel,
   formatRenderBoardLabel,
   isClimbBoardAvailable,
   resolveClimbRenderBoard,
@@ -131,7 +132,6 @@ import { formatBusyWallCaption } from './busy-wall-question-text';
 import { useBusyWallQuestion } from './use-busy-wall-question';
 import { claimJoinedBrowseNotice, claimSoloBrowseNotice } from './joined-browse-notice';
 import { previewNeedsAngleReanchor, reanchorPreviewAtAngle } from './preview-angle-anchor';
-import { SwitchBoardOverlay } from './SwitchBoardOverlay';
 import { DeferredSections } from './DeferredSections';
 import { EmptyState } from '../EmptyState';
 import { useRoutePlayerHandoff } from './use-route-player-handoff';
@@ -213,6 +213,7 @@ import { isWallPresenceTrusted, usePresenceFresh } from '../../lib/board-presenc
 import { resolvePlayerAngle } from './player-angle';
 import { activeBoardIsMoonboard } from '../../hooks/use-active-board-is-moonboard';
 import { isMoonboardBoardName, supportsPublicClimbLinks } from '@boardsesh/board-config';
+import { formatActiveBoardLabel } from '../../lib/boards/active-board-label';
 import { LostHoldsBanner } from './LostHoldsBanner';
 import { useLostHoldRemix } from './use-lost-hold-remix';
 import { getBoardRenderData } from '../../lib/board-details';
@@ -232,6 +233,7 @@ import {
   resolveBoardSheetStatus,
   resolveWallControl,
   type WallControlState,
+  type WallSwitchBoard,
 } from './wall-control';
 import { useWallControl, type DriveStartOutcome } from './use-wall-control';
 import { useDriveLightingMode, useDriveModePhase, useDrivingStoppedForLink } from './drive-mode-store';
@@ -294,11 +296,6 @@ const DEFAULT_SECTION_HEADER_HEIGHT = 52;
 // How long the session must stay solo before an armed browse latch lets go.
 export { SHARED_BROWSE_LATCH_RELEASE_MS } from './shared-browse-latch';
 
-/** A typical switch-board card at the default text size, until the real one is measured. */
-const SWITCH_BOARD_CARD_HEIGHT_ESTIMATE = 184;
-/** Room kept above and below the card inside the controls region. */
-const SWITCH_BOARD_CARD_MARGIN = spacing[2];
-
 /**
  * Full-screen "now playing" player (Spotify-style track view). Rendered as the
  * content of the `app/play.tsx` modal route (`presentation: 'transparentModal'`):
@@ -350,7 +347,7 @@ export function PlayCore({
   onOpenQueue,
   boardMismatch = false,
   reachableBoardKeys,
-  mismatchBoardLabel,
+  resolveSwitchBoard,
   onSwitchBoard,
   dismissPlayerAndWait,
   openTarget,
@@ -376,6 +373,7 @@ export function PlayCore({
   // The copy-name toast strings live in the `climbs` namespace, with the rest
   // of the climb actions' copy.
   const { t: tClimbs } = useTranslation('climbs');
+  const { t: tBoards } = useTranslation('boards');
   const insets = useSafeAreaInsets();
   // Clear of iPhone Duo's side status bar on the route; none in the pane. 0 on a
   // portrait iPhone. See playContentSideInsets.
@@ -623,13 +621,6 @@ export function PlayCore({
   const tabletopFoldTop = useTabletopFoldTop();
   const tabletop = !isPane && tabletopFoldTop !== null;
   const controlsAbove = controlsPosition === 'above' && !tabletop;
-  // The switch-board card's height, so the controls region can hold all of it
-  // (see `controlsRegion`). Starts from a typical card and follows the measured one.
-  const [switchBoardCardHeight, setSwitchBoardCardHeight] = useState(SWITCH_BOARD_CARD_HEIGHT_ESTIMATE);
-  const handleSwitchBoardCardHeight = useCallback((height: number) => {
-    const measured = Math.ceil(height);
-    setSwitchBoardCardHeight((previous) => (Math.abs(previous - measured) > 1 ? measured : previous));
-  }, []);
 
   const pendingDisplayItem = drawerPreviewItem ?? currentClimbQueueItem;
   const isBoardConfigVisible = useIsBoardConfigVisible();
@@ -675,7 +666,7 @@ export function PlayCore({
   // `boardType`/`layoutId` — and drawing them against the active board's
   // placements matches none of their hold ids, so the renderer drops every hold
   // and paints a veil over bare board art. Draw each climb on ITS board instead,
-  // at its own angle, and let the mismatch raise the switch-board gate below.
+  // at its own angle; a board elsewhere gets Switch to {board} below (#8510).
   // A spray climb that does not say its angle is drawn at its wall's, which is
   // only known once the wall registers, and the tick logs the drawn angle.
   const displayedClimbSprayToken = useSprayWallToken(displayedClimb?.boardType, displayedClimb?.layoutId);
@@ -794,15 +785,15 @@ export function PlayCore({
   // Only `'incompatible'` raises it — never `'upsized'`, which is the same board
   // name and layout on a bigger wall (and a MoonBoard climb wanting a set this
   // wall hasn't got). There is no other board to switch TO in that case: the
-  // host matches owned boards by name + layout, so the scrim's one button would
+  // host matches owned boards by name + layout, so Switch to {board} would
   // "switch" to the board the climber is already on and never clear. Playlist
   // rows already draw those on the upsized board without a prompt; so do we.
   const climbBoardMismatch = renderBoardResolution?.fit === 'incompatible';
   // ...but on another board at the gym the climber is standing in, which is a
   // walk rather than a wall. Queue navigation already treats those as targets
   // rather than skipping them, so a swipe lands here routinely now — and meeting
-  // a lock scrim that says "switch boards to queue it" for a climb they queued on
-  // purpose, twenty metres from the board that draws it, is the wrong answer.
+  // a switch for a climb they queued on purpose, twenty metres from the board
+  // that draws it, is the wrong answer: Put on {board} walks them there.
   // The same predicate the queue provider navigates by. Without it here, the
   // drawer's peek, "N left" and canNext are computed from a DIFFERENT rule than
   // the swipe they describe — and with a reachable climb as the only thing left,
@@ -822,22 +813,54 @@ export function PlayCore({
   // Reachability reads the board the climb is DRAWN on, which is the opener's
   // board for an override and the climb's own for a discovered mismatch. Asking
   // only about the discovered case left a logbook tick on the gym's other board
-  // behind the lock card instead of Put on {board} (#8510).
+  // asking for a switch instead of offering Put on {board} (#8510).
   const climbBoardReachable =
     climbOnOtherBoard &&
     reachableBoardKeys != null &&
     reachableBoardKeys.has(configKey({ boardName: renderBoardConfig.boardName, layoutId: renderBoardConfig.layoutId }));
-  // Only the genuinely-elsewhere case blocks. Everything gated on this — the
-  // a11y trap, the preview relay, the auto-activate — keeps its old meaning,
-  // because a reachable climb is one the controls underneath can still act on.
+  // The climb is drawn on a board the climber isn't at and can't walk to from
+  // here: "elsewhere". The wall button says Switch to {board} (#8510) and every
+  // other control stays live; what reads this keeps a wall that can't draw the
+  // climb from acting on it: the preview relay, the commit bar, Fell / Sent.
   const showBoardMismatch = climbOnOtherBoard && !climbBoardReachable;
-  const switchBoardLabel = climbBoardMismatch ? formatRenderBoardLabel(renderBoardConfig) : mismatchBoardLabel;
   // The host resolves an explicit override on its own; when the mismatch came
   // from the climb there is no override to read, so hand it the board we
-  // resolved so "Switch board" lands on the CLIMB's board.
+  // resolved so Switch to {board} lands on the CLIMB's board. The label asks
+  // the same resolver the tap runs, so the two never name different boards.
+  const switchBoardConfig = climbBoardMismatch ? renderBoardConfig : undefined;
+  const previewItemUuidRef = useRef(drawerPreviewItem?.uuid ?? null);
+  previewItemUuidRef.current = drawerPreviewItem?.uuid ?? null;
+  // The preview Switch to {board} was tapped on, and the board it was tapped
+  // from. The switch lands on the new board's remembered angle, and the angle
+  // effect below reads this so that angle change keeps the climb on screen,
+  // driving or not. Only an angle that comes with a change of board is the
+  // switch's. The hold ends on any change of board (the effect after the angle
+  // effect) and when the switch fails: a switch to a board at the same angle
+  // changes no angle, and the climber's own angle change after it must still go
+  // back to the wall's climb.
+  const activeBoardKey = getQueueBoardKey({
+    board_name: boardConfig.boardName,
+    layout_id: boardConfig.layoutId,
+    size_id: boardConfig.sizeId,
+    set_ids: boardConfig.setIds,
+  });
+  const activeBoardKeyRef = useRef(activeBoardKey);
+  activeBoardKeyRef.current = activeBoardKey;
+  const switchHoldRef = useRef<{ previewUuid: string | null; fromBoardKey: string } | null>(null);
   const handleSwitchBoard = useCallback(() => {
-    onSwitchBoard?.(climbBoardMismatch ? renderBoardConfig : undefined);
-  }, [onSwitchBoard, climbBoardMismatch, renderBoardConfig]);
+    switchHoldRef.current = { previewUuid: previewItemUuidRef.current, fromBoardKey: activeBoardKeyRef.current };
+    const outcome = onSwitchBoard?.(switchBoardConfig);
+    if (!outcome) return;
+    // A failed switch moved nothing, so it keeps nothing. A second tap while it
+    // was in flight only answered 'noop', so any hold left is this switch's;
+    // 'noop' itself keeps it for the switch in flight, whose board change ends it.
+    const releaseHold = () => {
+      switchHoldRef.current = null;
+    };
+    void outcome.then((result) => {
+      if (result === 'failed') releaseHold();
+    }, releaseHold);
+  }, [onSwitchBoard, switchBoardConfig]);
 
   // Everything the DISPLAYED climb is drawn from reads the resolved board. The
   // selected board's own angle stays behind `activeAngle`: the angle pill and
@@ -921,8 +944,8 @@ export function PlayCore({
   // resolves to 'noop' — reported honestly rather than claiming a 'relay' that
   // could only early-return. `showBoardMismatch` is excluded for the same reason the
   // commit bar excludes it (resolveCommitBarModel): committing a climb from a
-  // board the climber isn't on must not reach the wall. That was previously safe
-  // only because the SwitchBoardOverlay scrim happens to cover the bulb.
+  // board the climber isn't on must not reach the wall. The wall button offers
+  // Switch to {board} there instead (#8510).
   const canRelayToHolder = isPreview && !showBoardMismatch;
   const {
     lit: lightbulbActive,
@@ -1013,7 +1036,11 @@ export function PlayCore({
       playerGymBoards,
     ],
   );
-  const climbGymBoardName = climbGymBoard ? gymBoardButtonName(climbGymBoard, playerGymBoards) : null;
+  // A spray wall is named in the climber's language ("Spraywall"), as every
+  // board list names it: on Put on {board} here, and on Switch to {board} and
+  // the caption below.
+  const sprayKindLabel = tBoards('mobile.boardDetail.spray.kind');
+  const climbGymBoardName = climbGymBoard ? gymBoardButtonName(climbGymBoard, playerGymBoards, sprayKindLabel) : null;
   const presenceBinding = useContext(BoardPresenceClientContext);
   const wallControlTarget = showBoardMismatch
     ? null
@@ -1165,9 +1192,9 @@ export function PlayCore({
     viewOnly: isPreview,
     // A climb from another board is suppressed for a harder reason: its hold ids
     // address a different wall, so writing them lights the WRONG holds on the
-    // connected board. The scrim hides the play controls, but a party peer's
-    // playback event starts the engine with no local tap, so the guard belongs
-    // here rather than on the button (#5099). Frames only — the crew still
+    // connected board. The play controls stay live (#8510), and a party peer's
+    // playback event starts the engine with no local tap either, so the guard
+    // belongs here rather than on a button (#5099). Frames only — the crew still
     // hears the playback, it is this wall that cannot show it.
     suppressWallWrites: climbOnOtherBoard,
   });
@@ -1289,8 +1316,6 @@ export function PlayCore({
   // THAT wall, so a crewmate who lit something while the player was closed is
   // still asked about. Only for the preview it came with.
   const latchSeedRef = useRef<{ itemUuid: string; start: PickLatchStart } | null>(null);
-  const previewItemUuidRef = useRef(drawerPreviewItem?.uuid ?? null);
-  previewItemUuidRef.current = drawerPreviewItem?.uuid ?? null;
   const browseLatchActiveRef = useRef(browseLatchActive);
   browseLatchActiveRef.current = browseLatchActive;
   useEffect(() => {
@@ -1359,11 +1384,10 @@ export function PlayCore({
     // activation button — the old banner's contract.
     previewPinned: isPreview,
     isAnonymous,
-    // An opener's board at this gym keeps the preview's commit, as a climb the
-    // player found there does: Put on {board} puts the climb up before the
-    // move, and a crew on that board gets it relayed. Left raw, the move lit
-    // the queue head instead, and a crew-held board left a dead button.
-    boardMismatch: boardMismatch && !climbBoardReachable,
+    // Elsewhere, not merely another board: a climb on a board at this gym (an
+    // opener's override included) keeps Put on {board} and the busy-wall
+    // question, and the wall button's Switch to {board} answers the rest.
+    boardMismatch: showBoardMismatch,
     displayedClimbUuid: displayedClimbUuid ?? null,
     committedHeadUuid: currentClimbQueueItem?.climb.uuid ?? null,
     wallClimbUuid,
@@ -1563,6 +1587,56 @@ export function PlayCore({
         : null,
     [wallSelfProfile],
   );
+  // Switch to {board} (#8510): where the switch goes and what it says, from the
+  // host's one rule, the one the tap runs (`onSwitchBoard`). Signed out there
+  // is no board of one's own to switch, so no switch.
+  const switchTarget = useMemo(
+    () =>
+      showBoardMismatch && !isAnonymous && resolveSwitchBoard
+        ? resolveSwitchBoard(switchBoardConfig, { sprayKindLabel })
+        : null,
+    [showBoardMismatch, isAnonymous, resolveSwitchBoard, switchBoardConfig, sprayKindLabel],
+  );
+  const activeBoardName = formatActiveBoardLabel(activeBoardForNavigation, { includeAngle: false, sprayKindLabel });
+  const activeBoardType = activeBoardForNavigation?.boardType ?? null;
+  const wallSwitchBoard = useMemo<WallSwitchBoard | null>(
+    () =>
+      switchTarget
+        ? {
+            via: switchTarget.via,
+            name: switchTarget.name,
+            brand: formatBoardKindLabel(renderBoardConfig.boardName, sprayKindLabel),
+            activeName: activeBoardName,
+            activeBrand: activeBoardType ? formatBoardKindLabel(activeBoardType, sprayKindLabel) : null,
+          }
+        : null,
+    [switchTarget, renderBoardConfig.boardName, sprayKindLabel, activeBoardName, activeBoardType],
+  );
+  // The climb's board as the player names it while it is elsewhere (#8510):
+  // as Switch to {board} names it, else the climb's board model.
+  const elsewhereBoardName =
+    showBoardMismatch && !isAnonymous
+      ? (switchTarget?.name ?? formatRenderBoardLabel(renderBoardConfig, sprayKindLabel))
+      : null;
+  // The top bar's caption for such a climb: that board, and the board the
+  // climber is on. Beside the art, never on it.
+  const otherBoardCaptionInput = useMemo(
+    () => (elsewhereBoardName !== null ? { boardName: elsewhereBoardName, activeName: activeBoardName } : null),
+    [elsewhereBoardName, activeBoardName],
+  );
+  // Log names the board the tick goes in while that board is elsewhere. A
+  // climb on another board at this gym reads as it always has.
+  const tickBoardValue =
+    elsewhereBoardName !== null ? t('playView.wallState.otherBoardClimb', { board: elsewhereBoardName }) : null;
+  // The tick sheet's subtitle ("Spraywall · 40°") for a tick opened on the
+  // climb on screen while its board is elsewhere. Every other tick, a same-gym
+  // board's included, keeps the crowd's grade.
+  const tickBoardLabel =
+    elsewhereBoardName !== null && tickTarget?.climb.uuid === displayedClimbUuid ? elsewhereBoardName : null;
+  // Said once on landing or swiping onto the climb, as a screen reader reads the caption.
+  const otherBoardSpokenLine = otherBoardCaptionInput
+    ? spokenCaption(formatBrowseCaption({ kind: 'otherBoard', ...otherBoardCaptionInput }, t) ?? '')
+    : null;
   const wallControl = useMemo(
     () =>
       resolveWallControl({
@@ -1572,12 +1646,14 @@ export function PlayCore({
         localConnected: wallLinked,
         pending: lightbulbPending,
         displayedLit,
-        // The switch-board overlay, another board's climb, or a board with no
-        // lights: the connected wall can't light what's on screen.
+        // Another board's climb, or a board with no lights: the connected wall
+        // can't light what's on screen.
         offWall: climbOnOtherBoard || !playerBoardHasLights,
         // ...unless another board at this gym draws it: then Put on {board} (#7076).
         gymBoardName: climbGymBoardName,
         crewGymBoard: climbOnCrewGymBoard,
+        // ...or it is drawn on a board elsewhere: then Switch to {board} (#8510).
+        switchBoard: wallSwitchBoard,
         wallHeldLocally,
         // On the wall per presence with no link (QA #147).
         displayedIsWallClimb: wallClimb.uuid !== null && displayedClimbUuid === wallClimb.uuid,
@@ -1620,6 +1696,7 @@ export function PlayCore({
       climbOnOtherBoard,
       climbGymBoardName,
       climbOnCrewGymBoard,
+      wallSwitchBoard,
       playerBoardHasLights,
       wallHeldLocally,
       wallClimb.uuid,
@@ -1670,12 +1747,15 @@ export function PlayCore({
         buttons: playerButtons.buttons,
         previousNext: playerButtons.previousNext,
         boardControl: playerButtons.boardControl,
+        // Switch to {board} keeps the wall button's place, wall or no wall here.
+        boardSwitch: wallControlState === 'switch_board',
         miniPlayerMirrors,
       }),
     [
       supportsMirroring,
       isAnonymous,
       commitButton,
+      wallControlState,
       workoutOutcome,
       hasBluetooth,
       playerHasWall,
@@ -1780,6 +1860,9 @@ export function PlayCore({
     pillState: wallPillState,
     climbName: displayedClimb?.name ?? null,
     previewFirstDue: previewFirstTip.announcementDue,
+    climbUuid: displayedClimbUuid ?? null,
+    otherBoardLine: otherBoardSpokenLine,
+    activeBoardName,
   });
 
   // Something silently changed what a swipe does, so say so to a screen reader,
@@ -1892,6 +1975,7 @@ export function PlayCore({
     wallDriven: lightbulbActive,
     holdsLink: phoneLinked,
     wallPresenceTrusted,
+    otherBoard: otherBoardCaptionInput,
   });
   const browseCaption = formatBrowseCaption(
     displayedLit && browseCaptionModel?.kind === 'preview' ? null : browseCaptionModel,
@@ -1909,10 +1993,33 @@ export function PlayCore({
   useEffect(() => {
     setDrawerPreviewIsWallClimb(false);
     const policy = angleBrowsePolicyRef.current;
+    // A board switch's angle, not one the climber picked: the climb they
+    // switched for stays (#8510). By then it is on the active board, so the
+    // foreign-board rule no longer covers it.
+    const switchHold = switchHoldRef.current;
+    switchHoldRef.current = null;
+    if (
+      switchHold !== null &&
+      switchHold.previewUuid !== null &&
+      switchHold.previewUuid === previewItemUuidRef.current &&
+      switchHold.fromBoardKey !== activeBoardKeyRef.current
+    ) {
+      return;
+    }
     if (policy.isAnonymous || policy.previewOnOtherBoard || !policy.drivingLive) return;
     setDrawerPreviewItem(null);
     setDrawerPreviewSuggestionSource(null);
   }, [activeAngle, setDrawerPreviewItem, setDrawerPreviewSuggestionSource]);
+  // Any change of board ends the switch's hold on the climb, angle or not.
+  // Keyed on the drawer's board, never the active board's uuid: the host clears
+  // its override a commit after the board changes, and the drawer's board takes
+  // the new board and its angle together then, so the effect above has read the
+  // hold first when both change. A switch to a board at the same angle never
+  // runs that effect, so this is what keeps the climber's next angle change
+  // from keeping the climb.
+  useEffect(() => {
+    switchHoldRef.current = null;
+  }, [activeBoardKey]);
 
   // Re-anchor the pinned preview at the live angle. Only fetches while the
   // preview's baked-in grade actually belongs to a different angle, and the patch
@@ -2032,20 +2139,16 @@ export function PlayCore({
       noteSignpostStep,
     ],
   );
+  // Another board's climb goes through the queue's cross-board prompt (Add
+  // anyway, Switch, Cancel) like any add (#8510), not a silent refusal.
   const handlePlayNext = useCallback(() => {
     const snapshot = getQueueSnapshot();
-    if (
-      !displayedClimb ||
-      isAnonymous ||
-      showBoardMismatch ||
-      displayedClimb.uuid === snapshot.currentClimbQueueItem?.climb.uuid
-    )
-      return;
+    if (!displayedClimb || isAnonymous || displayedClimb.uuid === snapshot.currentClimbQueueItem?.climb.uuid) return;
     void playNext({
       item: { uuid: randomUUID(), climb: displayedClimb },
       queueItemUuid: resolveQueuedSlotUuid(snapshot.queue, displayedQueueSlotUuid),
     });
-  }, [displayedClimb, isAnonymous, showBoardMismatch, getQueueSnapshot, playNext, displayedQueueSlotUuid]);
+  }, [displayedClimb, isAnonymous, getQueueSnapshot, playNext, displayedQueueSlotUuid]);
 
   // `Queue Sheet Opened`: the action bar's queue button and the ⋯ menu's row.
   // Both also say what the player showed and how full Up next was (Then-signposts).
@@ -2398,13 +2501,17 @@ export function PlayCore({
   // beside the board art and never over it (`use-board-lets-go.ts`).
   const letsGo = useLetsGo();
   const letsGoCaption = letsGo ? formatLetsGo(letsGo, t, { short: true }) : null;
-  // Line 2's order: the busy wall, the board letting go, a crewmate's put-up, the preview note
-  // ("Preview · Up next: 4 waiting", in place of "not on the wall"), the browse
-  // caption, then on the climber's own climb "Up next first · 4 climbs".
+  // Line 2's order: the busy wall, the board letting go, a crewmate's put-up,
+  // another board's climb ("Spraywall climb · you're on Kilter", #8510), the
+  // preview note ("Preview · Up next: 4 waiting", in place of "not on the
+  // wall"), the browse caption, then on the climber's own climb "Up next first
+  // · 4 climbs".
+  const otherBoardCaption = browseCaptionModel?.kind === 'otherBoard' ? browseCaption : null;
   const topBarCaption = busyWall.model
     ? formatBusyWallCaption(busyWall.model, t)
     : (letsGoCaption ??
       crewPutUpCaption ??
+      otherBoardCaption ??
       thenSignposts.previewNote ??
       browseCaption ??
       thenSignposts.upNextFirstCaption);
@@ -2417,6 +2524,7 @@ export function PlayCore({
     busyWallUp: busyWall.model != null,
     letsGoCaption,
     crewPutUpCaption,
+    otherBoardCaption,
   });
   const { markPreviewNoteShown } = thenSignposts;
   useEffect(() => {
@@ -2462,6 +2570,8 @@ export function PlayCore({
       openSheet: openBoardSheet,
       lightAgain: handleLightAgain,
       moveToBoard: handleMoveToGymBoard,
+      // Switch to {board} (#8510): the host's switch, the climb left on screen.
+      switchBoard: handleSwitchBoard,
       drive: startDriving,
       keepLighting: handleKeepLighting,
     }),
@@ -2474,6 +2584,7 @@ export function PlayCore({
       openBoardSheet,
       handleLightAgain,
       handleMoveToGymBoard,
+      handleSwitchBoard,
       startDriving,
       handleKeepLighting,
     ],
@@ -2817,8 +2928,8 @@ export function PlayCore({
   });
   // Wall Control Shown: only while the control that asks is drawn: the wall
   // button, or for a connect the bulb (the player's, or the MiniPlayer's
-  // standing in for it).
-  const wallControlDrawn = !isAnonymous && !showBoardMismatch && isWallControlDrawn(actionBarLayout, wallControlState);
+  // standing in for it). Switch to {board} counts (#8510).
+  const wallControlDrawn = !isAnonymous && isWallControlDrawn(actionBarLayout, wallControlState);
   // The one handler behind every view of the board control: the tap, the
   // hold, and the three events, once each whichever view was used.
   const wallControlHandlers = useWallControl({
@@ -3153,8 +3264,7 @@ export function PlayCore({
     climbUuid: displayedClimbUuid ?? null,
     boardName,
     layoutId,
-    visible:
-      !miniPlayerMirrors && !showBoardMismatch && !routeHasOpenWork && !anySheetVisible && boardRenderData !== null,
+    visible: !miniPlayerMirrors && !routeHasOpenWork && !anySheetVisible && boardRenderData !== null,
   });
   const handleDrawerAngleChange = useCallback(
     (nextAngle: number) => {
@@ -3196,26 +3306,11 @@ export function PlayCore({
     [displayedClimb, boardName, layoutId, angle, handleOpenFullLogbook],
   );
 
-  // Controls region — gated by the switch-board overlay when the displayed
-  // climb is on a board the user isn't currently on. Board art + swipe stay
-  // interactive for viewing. The controls are wrapped so assistive tech can't
-  // reach them while gated (on BOTH platforms — the scrim's
-  // accessibilityViewIsModal is iOS-only); the overlay itself stays a sibling so
-  // its "Switch board" action remains focusable.
-  //
-  // It sits under the board, or between the header and the board when the
-  // climber chose Above the board (#6229). The block moves whole, so the scrim
-  // and its card still cover every control. Above the board the bar leads and
-  // the playback slider follows, so the slider stays next to the board.
-  //
-  // The card is taller than the controls (more so with the small row switched
-  // off), and a card that spilled out of the region would sit under whichever
-  // sibling comes next (the board above the fold, the first section below it),
-  // which then takes the taps meant for Switch board. So while the card is up
-  // the region is at least as tall as the card. Above the board the region also
-  // sits over its later siblings, in case a font change outgrows the last
-  // measurement for a frame.
-  const showSwitchBoardCard = showBoardMismatch && onSwitchBoard != null;
+  // The controls region sits under the board, or between the header and the
+  // board when the climber chose Above the board (#6229); it moves whole. Above
+  // the board the bar leads and the playback slider follows, so the slider
+  // stays next to the board. A climb drawn on a board elsewhere locks nothing
+  // here (#8510): the wall button says Switch to {board} and the rest stays live.
   const playbackControls = playback.isAnimatable ? (
     <PlaybackControls
       frameIndex={playback.frameIndex}
@@ -3284,6 +3379,7 @@ export function PlayCore({
       // The busy-wall question's Put mine up.
       onCommit={busyWall.put}
       ascentCount={ascentCount}
+      tickBoardValue={tickBoardValue}
       onPrevClick={handlePrevButton}
       onNextClick={handleNextPress}
       onMirror={handleMirror}
@@ -3310,30 +3406,9 @@ export function PlayCore({
     </View>
   );
   const controlsRegion = (
-    <View
-      testID="play-drawer-controls-region"
-      onLayout={actionsVisibility.onLayout}
-      style={[
-        styles.controlsRegion,
-        controlsAbove && styles.controlsRegionAbove,
-        showSwitchBoardCard && { minHeight: switchBoardCardHeight + SWITCH_BOARD_CARD_MARGIN * 2 },
-      ]}
-    >
-      <View
-        accessibilityElementsHidden={showBoardMismatch}
-        importantForAccessibility={showBoardMismatch ? 'no-hide-descendants' : 'auto'}
-      >
-        {controlsAbove ? measuredActionBar : playbackControls}
-        {controlsAbove ? playbackControls : measuredActionBar}
-      </View>
-
-      {showSwitchBoardCard ? (
-        <SwitchBoardOverlay
-          boardLabel={switchBoardLabel ?? ''}
-          onSwitchBoard={handleSwitchBoard}
-          onCardHeight={handleSwitchBoardCardHeight}
-        />
-      ) : null}
+    <View testID="play-drawer-controls-region" onLayout={actionsVisibility.onLayout}>
+      {controlsAbove ? measuredActionBar : playbackControls}
+      {controlsAbove ? playbackControls : measuredActionBar}
     </View>
   );
 
@@ -3462,7 +3537,6 @@ export function PlayCore({
                                         isAuthenticated={isAuthenticated}
                                         analyticsContext={actionsAnalytics}
                                         hidden={actionBarLayout.hidden}
-                                        boardMismatch={showBoardMismatch}
                                         isFavorited={isFavorited}
                                         isMirrored={isMirrored}
                                         onToggleFavorite={handleToggleFavoriteFromMenu}
@@ -3620,8 +3694,8 @@ export function PlayCore({
                             )}
                             {/* A timed block's rest and "Workout done" (#6291), for the
                             climb on the wall. The rest card leaves the board live;
-                            both wait while the end-of-list card or the switch-board
-                            gate owns the board. */}
+                            both wait while the end-of-list card owns the board, or
+                            while the climb on screen is drawn on a board elsewhere. */}
                             <WorkoutRunnerOverlay
                               sessionId={sessionId}
                               run={workoutRun}
@@ -3756,6 +3830,7 @@ export function PlayCore({
           playlistTarget={playlistTarget}
           reportTarget={reportTarget}
           tickTarget={tickTarget}
+          tickBoardLabel={tickBoardLabel}
           isMirrored={isMirrored}
           boardseshActive={boardseshActive}
           sessionId={sessionId}
@@ -3832,14 +3907,5 @@ const styles = StyleSheet.create({
   menuPlaceholder: {
     width: MENU_ANCHOR_SIZE,
     height: MENU_ANCHOR_SIZE,
-  },
-  // Anchors the switch-board overlay so its scrim covers exactly the playback +
-  // action controls, leaving the board art and header above it interactive.
-  controlsRegion: {
-    position: 'relative',
-  },
-  // Over the lost-holds banner and the board, its later siblings.
-  controlsRegionAbove: {
-    zIndex: 1,
   },
 });

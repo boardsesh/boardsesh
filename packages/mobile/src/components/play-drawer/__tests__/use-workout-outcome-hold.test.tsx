@@ -219,7 +219,7 @@ describe('useWorkoutOutcomeHold', () => {
     expect(result.current).toBeNull();
   });
 
-  it('ends a hold when the switch-board gate comes up or the climber signs out', () => {
+  it('ends a hold when the climb turns out to be on a board elsewhere or the climber signs out', () => {
     const { result, rerender } = renderHold();
     rerender(afterTheBeat);
 

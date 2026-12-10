@@ -1,8 +1,9 @@
 // Where the player's switch goes for a climb on another board (#8510).
 //
-// The lock card's Switch board button asks this today; the wall button's
-// switch state will ask it next. Both must land on the same board and name it
-// the same way, so the rule lives here and not inline in the drawer host.
+// The wall button's Switch to {board} state names its target from this, and
+// the drawer host's switch handler goes where it says. Both must land on the
+// same board and name it the same way, so the rule lives here and not inline
+// in the drawer host.
 
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { BoardVisibilityConfig } from '@boardsesh/board-config/visibility';
@@ -36,7 +37,15 @@ export type SwitchBoardTargetInput = {
   ownedBoards: ReadonlyArray<UserBoard> | null | undefined;
   /** Whether this build lists the climb's board at all (launch flags). */
   isBoardVisible: (config: BoardVisibilityConfig) => boolean;
+  /**
+   * A spray wall's name in the climber's language ("Spraywall"), for `name`.
+   * Without it a spray wall reads as `formatBoardDisplayName`'s English.
+   */
+  sprayKindLabel?: string;
 };
+
+/** The words `name` needs from the caller's catalogue. */
+export type SwitchBoardLabels = Pick<SwitchBoardTargetInput, 'sprayKindLabel'>;
 
 /**
  * Size and hold sets are the same as the active board's. Angle is left out:
@@ -69,13 +78,14 @@ export function resolveSwitchBoardTarget({
   gymBoards,
   ownedBoards,
   isBoardVisible,
+  sprayKindLabel,
 }: SwitchBoardTargetInput): SwitchBoardTarget | null {
   if (!climbBoard || !isBoardVisible(climbBoard)) return null;
 
   const gymBoard = findGymBoardForClimb(climbBoard, activeBoard?.uuid, gymBoards);
-  if (gymBoard) return { via: 'gym', board: gymBoard, name: gymBoardButtonName(gymBoard, gymBoards) };
+  if (gymBoard) return { via: 'gym', board: gymBoard, name: gymBoardButtonName(gymBoard, gymBoards, sprayKindLabel) };
 
-  const climbBoardLabel = formatRenderBoardLabel(climbBoard);
+  const climbBoardLabel = formatRenderBoardLabel(climbBoard, sprayKindLabel);
   const ownedBoard = ownedBoards?.find((board) =>
     boardLooselyMatches({ boardName: board.boardType, layoutId: board.layoutId }, climbBoard),
   );

@@ -13,6 +13,8 @@ type BoardLabelOptions = {
    *  angle is surfaced separately (the Material board switcher — the angle rides
    *  its own filter chip), to avoid showing it twice. */
   includeAngle?: boolean;
+  /** A spray wall with no name of its own, in the reader's language ("Spraywall"). */
+  sprayKindLabel?: string;
 };
 
 /** Hebrew, Arabic, Syriac, Thaana, NKo and their presentation forms. */
@@ -32,7 +34,7 @@ function isolateDirection(name: string): string {
 
 export function formatActiveBoardLabel(
   activeBoard: BoardLabelFields | null | undefined,
-  { includeAngle = true }: BoardLabelOptions = {},
+  { includeAngle = true, sprayKindLabel }: BoardLabelOptions = {},
 ): string | null {
   if (!activeBoard) return null;
 
@@ -42,7 +44,9 @@ export function formatActiveBoardLabel(
   const labelParts = hasCustomName
     ? [isolateDirection(customName), angleLabel]
     : [
-        formatBoardDisplayName(activeBoard.boardType),
+        sprayKindLabel && activeBoard.boardType === 'spray'
+          ? sprayKindLabel
+          : formatBoardDisplayName(activeBoard.boardType),
         activeBoard.sizeName ?? activeBoard.layoutName ?? null,
         angleLabel,
       ];

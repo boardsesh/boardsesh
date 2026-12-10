@@ -384,10 +384,9 @@ switches, listed in the climber's order. View options opens the **View options**
 as a managed `ModalSheet` mounted inside the player, above `/play`. ⋯ is a native menu
 (SwiftUI `Menu` on iOS, Compose dropdown on Android, Paper menu on web) in the top row:
 `[⌄] ━━━ [rest timer][⋯]`, in the route and the tablet-shell pane alike. The top
-row sits outside the commit bar and the switch-board scrim, so ⋯ (and View options)
-stays in reach while browsing in commit mode and on another board's climb. On another
-board's climb every ⋯ row that writes is disabled; Share, View options and Open in
-Aurora app stay live. The sheet's bulk actions remain outside the list scroll. On iOS with the Apple variant, the header controls and
+row sits outside the commit bar, so ⋯ (and View options) stays in reach while browsing in
+commit mode. On another board's climb every ⋯ row is live (#8510): writes go to that
+climb's board, and Play next and Queue meet the queue's cross-board prompt. The sheet's bulk actions remain outside the list scroll. On iOS with the Apple variant, the header controls and
 list leave their backgrounds unset so the native sheet material stays visible around
 the inset switch group. Only the grouped rows use an opaque semantic content surface;
 Material, Reduce Transparency, Android and web keep their grouped content background.
@@ -900,7 +899,7 @@ callback invoked _after_ the player already disappeared still returns `aborted` 
 the action guard is set before the first asynchronous boundary.
 
 `handleSwitchBoardFromDrawer` in `drawer-host-provider.tsx` does the same
-`router.dismiss()` → `router.push('/boards')` when the play drawer's board-mismatch overlay
+`router.dismiss()` → `router.push('/boards')` when the player's Switch to {board} (#8510)
 routes to the board picker — but copy the shape, not the code: it is **ungated**, so in a
 pane (the JS tablet shell or the iPhone Duo's split, where there is no `/play` route) it pops
 whatever is focused instead. The gated

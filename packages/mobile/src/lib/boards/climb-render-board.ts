@@ -190,17 +190,29 @@ export function isClimbBoardAvailable(
 }
 
 /**
- * How to name a board in the switch-board prompt.
+ * A board's family as climbers say it: the brand ("Kilter", "MoonBoard"), or
+ * for a spray wall the word in the climber's language ("Spraywall", passed in
+ * from the `boards` catalogue's `mobile.boardDetail.spray.kind`).
+ * `formatBoardDisplayName` spells brands, which don't translate, and says
+ * "Spray wall" in English without one.
+ */
+export function formatBoardKindLabel(boardName: string, sprayKindLabel?: string): string {
+  if (sprayKindLabel && toBoardName(boardName) === 'spray') return sprayKindLabel;
+  return formatBoardDisplayName(boardName);
+}
+
+/**
+ * How to name a climb's board when no saved board names it: the player's
+ * "{board} climb" caption and the tick sheet's subtitle (#8510).
  *
  * The brand alone ("Kilter") cannot tell the #5099 case apart — Homewall and
  * Original are both Kilter — so prefer the layout's own catalogue name when it
  * already carries the brand ("Kilter Board Homewall"). Layout names that don't
  * ("Original Layout" on Tension) would read as a different product, so those
- * keep the brand. No new strings either way: this is the `{{board}}` value the
- * existing `session.boardMismatch.*` copy interpolates.
+ * keep the brand. A spray wall is named by its kind (`formatBoardKindLabel`).
  */
-export function formatRenderBoardLabel(boardConfig: BoardConfig): string {
-  const brand = formatBoardDisplayName(boardConfig.boardName);
+export function formatRenderBoardLabel(boardConfig: BoardConfig, sprayKindLabel?: string): string {
+  const brand = formatBoardKindLabel(boardConfig.boardName, sprayKindLabel);
   const boardName = toBoardName(boardConfig.boardName);
   const layoutName = boardName ? getLayoutName(boardName, boardConfig.layoutId) : '';
   return layoutName.toLowerCase().includes(brand.toLowerCase()) ? layoutName : brand;

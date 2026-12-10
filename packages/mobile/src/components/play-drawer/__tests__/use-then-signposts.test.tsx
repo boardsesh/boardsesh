@@ -258,6 +258,10 @@ describe('line 2 for the note', () => {
       'the board letting go mid-drive',
       { busyWallUp: false, letsGoCaption: 'Sam took the board', crewPutUpCaption: null },
     ],
+    [
+      "another board's climb (#8510)",
+      { busyWallUp: false, crewPutUpCaption: null, otherBoardCaption: "Spray wall climb · you're on Kilter" },
+    ],
   ])('gives line 2 to %s', (_case, outranking) => {
     expect(resolvePreviewNoteOnLine({ previewNote: note, ...outranking })).toBeNull();
   });

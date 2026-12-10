@@ -1,9 +1,4 @@
 {
-  "boardMismatch": {
-    "title": "Cambia a {{board}} para escalar este bloque",
-    "subtitle": "Este es un bloque de {{board}}. Cambia de plafón para ponerlo en cola.",
-    "cta": "Cambiar de plafón"
-  },
   "metadata": {
     "detail": {
       "notFoundTitle": "Sesión no encontrada",
@@ -998,7 +993,9 @@
         "previewFirstAnnounce": "Vista previa, no está en el plafón. Poner en el plafón enciende el bloque."
       },
       "backToCurrentNamed": "Volver a tu bloque: {{name}}",
-      "backToWallNamed": "Volver al bloque del plafón: {{name}}"
+      "backToWallNamed": "Volver al bloque del plafón: {{name}}",
+      "otherBoardClimb": "Bloque de {{board}}",
+      "otherBoardClimbYoureOn": "Bloque de {{board}} · estás en {{active}}"
     },
     "wallControl": {
       "connectHint": "Conecta tu plafón y enciende este bloque",
@@ -1045,7 +1042,12 @@
       "windowStartedMinute": "Estás al mando del plafón. Termina un minuto después del último bloque encendido. Encender cada bloque lo mantiene.",
       "windowStartedMinutes_other": "Estás al mando del plafón. Termina {{count}} minutos después del último bloque encendido. Encender cada bloque lo mantiene.",
       "sheetStatusPreview": "Vista previa · no está en el plafón",
-      "sheetStatusDriving": "Estás al mando del plafón. Cada bloque que elijas se enciende."
+      "sheetStatusDriving": "Estás al mando del plafón. Cada bloque que elijas se enciende.",
+      "switchToBoard": "Cambiar a {{board}}",
+      "switchBoard": "Cambiar de plafón",
+      "youAreOn": "Estás en {{board}}",
+      "switchBoardHint": "Cambia a {{board}}. Este bloque sigue abierto.",
+      "switchBoardPickerHint": "Abre tus plafones"
     },
     "setActive": "Activar",
     "paneEmpty": {

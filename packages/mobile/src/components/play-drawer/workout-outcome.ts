@@ -36,7 +36,7 @@ export type WorkoutOutcomeGate = {
   committedQueueItemUuid: string | null;
   /** Signed in with an account a tick can be logged to. */
   signedIn: boolean;
-  /** The climb is on a board the climber isn't at (the switch-board gate is up). */
+  /** The climb is on a board elsewhere (the wall button says Switch to {board}). */
   boardMismatch: boolean;
   /** A draft: only its setter sees it, and it isn't a workout climb. */
   isDraft: boolean;

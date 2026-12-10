@@ -591,8 +591,8 @@ agree on these points:
   the live display; nothing above it re-renders per second.
 - **Over the board.** The player reads the same hook for the climb on the wall
   (`WorkoutRunnerOverlay`, mounted only with a run, so a crewmate without it sees nothing; a
-  preview, the end-of-list card or the switch-board gate hides it until the climber is back on
-  the climb on the wall). A solo swipe is not a preview: it moves the wall, so the rest ends as on
+  preview, the end-of-list card or a climb on a board elsewhere hides it until the climber is
+  back on the climb on the wall). A solo swipe is not a preview: it moves the wall, so the rest ends as on
   Next (a tick or send stage's new climb rests from its own first log), and swiping back finds no
   rest and no card until the next go. In a crew a swipe is a preview, and the card comes back on
   the way back. While a timed

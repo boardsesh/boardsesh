@@ -111,6 +111,7 @@ function props(open: boolean): PlayCoreSheetHostsProps {
     handleTickBarDismiss: noAction,
     handleCloseBleControl: noAction,
     wallClearedTarget: null,
+    tickBoardLabel: null,
   };
 }
 
@@ -212,6 +213,14 @@ describe('PlayCoreSheetHosts lifetime and ownership', () => {
     angleChange(45);
     expect(onAngleChange).toHaveBeenCalledWith(45);
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  // #8510: a tick on a climb drawn on another board says which board it goes to.
+  it('hands the tick sheet the board it logs to, and none on the board the climber is on', () => {
+    const { rerender } = render(<PlayCoreSheetHosts {...props(true)} tickBoardLabel="Spray wall" />);
+    expect(recorded.props.get('tick')?.boardLabel).toBe('Spray wall');
+    rerender(<PlayCoreSheetHosts {...props(true)} tickBoardLabel={null} />);
+    expect(recorded.props.get('tick')?.boardLabel).toBeNull();
   });
 
   // ⋯ → Add to playlist opens THIS host, inside the player, so the picker

@@ -8,8 +8,8 @@ export type PickBoard = {
   renderBoard: BoardConfig | null;
   /**
    * The pick was opened on another board model than the active one (a logbook
-   * row's own board): the player raises its switch-board scrim, as for an
-   * explicit board override.
+   * row's own board): the player treats it as for an explicit board override,
+   * and says Switch to {board} when that board isn't at this gym.
    */
   boardMismatch: boolean;
   /** The pick's climb belongs to another board model than the one it is drawn against. */

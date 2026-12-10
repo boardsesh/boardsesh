@@ -531,6 +531,182 @@ describe('resolveWallControl: a climb on another board at this gym', () => {
   });
 });
 
+// #8510: a climb drawn on a board the climber isn't at. The wall button says
+// Switch to {board}: no face, no swipe, no hold, and the tap switches boards
+// whatever this wall's link is doing. A bulb still shows this phone's link.
+describe('resolveWallControl: a climb on a board elsewhere', () => {
+  const SPRAY: Partial<WallControlInput> = {
+    offWall: true,
+    switchBoard: {
+      via: 'owned',
+      name: 'Spraywall',
+      brand: 'Spraywall',
+      activeName: 'Kilter Homewall',
+      activeBrand: 'Kilter',
+    },
+  };
+  const SWITCH = {
+    state: 'switch_board',
+    holder: null,
+    holderFace: null,
+    holderName: null,
+    tapAction: 'switch_board',
+    swipeAction: null,
+    tapDrive: null,
+    tapKeepLighting: null,
+    longPress: null,
+    labelKey: 'switchToBoard',
+    a11yValueKey: 'youAreOn',
+    a11yHintKey: 'switchBoardHint',
+    bulbValueKey: 'youAreOn',
+    selected: false,
+    driving: false,
+    lightWindow: false,
+    gymBoardName: null,
+  };
+
+  it.each([
+    ['no board linked', {}],
+    ['this phone holds a lit climb, driving', { ...MINE, displayedLit: true, driveMode: 'live' as const }],
+    ['a crewmate holds this wall', SAMS],
+    ['a preview', { commitButton: 'putOnWall' as const }],
+    ['every keep-lighting switch on', { keepLighting: '60' as const, swipeToDriveEnabled: true, alwaysDrive: true }],
+  ])('offers Switch to {board} and nothing else: %s', (_scenario, overrides) => {
+    expect(resolveWallControl({ ...FREE, ...overrides, ...SPRAY })).toMatchObject(SWITCH);
+  });
+
+  // The first row's bulb and the iPad pane's draw `look`: it shows this
+  // phone's link as it is, the way a preview's Put on board does.
+  it.each([
+    ['no board linked', {}, 'off'],
+    ['this phone holds the link', MINE, 'lit'],
+    ['this phone holds the link, driving', { ...MINE, displayedLit: true, driveMode: 'live' as const }, 'lit'],
+    ['this phone holds the wall without a link', { wallHeldLocally: true }, 'lit'],
+    ['a crewmate holds this wall', SAMS, 'off'],
+  ])('keeps the bulb on the link as it is: %s', (_scenario, overrides, look) => {
+    const preview = resolveWallControl({ ...FREE, ...overrides, commitButton: 'putOnWall' });
+    expect(resolveWallControl({ ...FREE, ...overrides, ...SPRAY }).look).toBe(look);
+    expect(preview.look).toBe(look);
+  });
+
+  it('shows no spinner for a connect or a write on this wall', () => {
+    expect(resolveWallControl({ ...FREE, ...SPRAY, pending: true, writing: true })).toMatchObject({
+      pending: false,
+      writing: false,
+      tapAction: 'switch_board',
+    });
+  });
+
+  it('hints at the board picker when there is no board to switch to', () => {
+    const picker = resolveWallControl({
+      ...FREE,
+      offWall: true,
+      switchBoard: {
+        via: 'picker',
+        name: 'Kilter Board Homewall',
+        brand: 'Kilter',
+        activeName: 'Tension',
+        activeBrand: 'Tension',
+      },
+    });
+    expect(picker.a11yHintKey).toBe('switchBoardPickerHint');
+  });
+
+  it('says nothing about where the climber is with no board selected', () => {
+    const noBoard = resolveWallControl({
+      ...FREE,
+      offWall: true,
+      switchBoard: { via: 'picker', name: 'Spraywall', brand: 'Spraywall', activeName: null, activeBrand: null },
+    });
+    expect(noBoard).toMatchObject({ a11yValueKey: null, bulbValueKey: 'valueOff' });
+  });
+
+  it('waits on the busy-wall question like every other tap', () => {
+    expect(resolveWallControl({ ...FREE, ...SPRAY, confirmArmed: true }).tapAction).toBe('noop');
+  });
+
+  it('carries the switch only while it is the state', () => {
+    expect(resolveWallControl({ ...FREE, ...SPRAY }).switchBoard).toMatchObject({ via: 'owned' });
+    expect(resolveWallControl({ ...FREE, ...MINE }).switchBoard).toBeNull();
+    expect(EMPTY_WALL_CONTROL.switchBoard).toBeNull();
+  });
+
+  describe('its words', () => {
+    // English, so the 12-character name budget is measured on real labels.
+    const english = ((key: string, params?: Record<string, string>) => {
+      if (key === 'playView.wallControl.switchToBoard') return `Switch to ${params?.board}`;
+      if (key === 'playView.wallControl.switchBoard') return 'Switch board';
+      if (key === 'playView.wallControl.youAreOn') return `You're on ${params?.board}`;
+      if (key === 'playView.wallControl.switchBoardHint') return `Switches to ${params?.board}. This climb stays open.`;
+      if (key === 'playView.wallControl.switchBoardPickerHint') return 'Opens your boards';
+      return key;
+    }) as unknown as TFunction;
+    const KILTER_HERE = { name: 'Kilter Homewall', brand: 'Kilter' };
+    const TENSION_HERE = { name: 'Tension Board 2', brand: 'Tension' };
+    const switchTo = (
+      name: string,
+      brand: string,
+      via: 'gym' | 'owned' | 'picker' = 'owned',
+      here: { name: string; brand: string } = KILTER_HERE,
+    ) =>
+      wallControlText(
+        resolveWallControl({
+          ...FREE,
+          offWall: true,
+          switchBoard: { via, name, brand, activeName: here.name, activeBrand: here.brand },
+        }),
+        english,
+        english,
+      );
+
+    it('names the board, and tells a screen reader where the climber is and what the tap does', () => {
+      expect(switchTo('Spraywall', 'Spraywall')).toMatchObject({
+        label: 'Switch to Spraywall',
+        accessibilityLabel: "Switch to Spraywall, You're on Kilter Homewall",
+        accessibilityHint: 'Switches to Spraywall. This climb stays open.',
+        bulbValue: "You're on Kilter Homewall",
+      });
+    });
+
+    it('falls back to the brand past 12 characters of name, then to Switch board', () => {
+      // "Liz's garage spray" is 18.
+      expect(switchTo("Liz's garage spray", 'Spraywall').label).toBe('Switch to Spraywall');
+      // "Kilter Board Homewall" is 21; "Kilter" fits.
+      expect(switchTo('Kilter Board Homewall', 'Kilter', 'picker', TENSION_HERE).label).toBe('Switch to Kilter');
+      expect(switchTo('A very long board name here', 'An even longer brand name').label).toBe('Switch board');
+      // 14 is past the budget; exactly 12 still fits.
+      expect(switchTo('Moon 2024 Wall', 'MoonBoard').label).toBe('Switch to MoonBoard');
+      expect(switchTo('Board 2024 X', 'Kilter').label).toBe('Switch to Board 2024 X');
+    });
+
+    it('counts a character, not a code unit', () => {
+      // Twelve characters, fourteen UTF-16 code units.
+      expect(switchTo('🧗 Caves 🧗 12', 'Kilter', 'owned', TENSION_HERE).label).toBe('Switch to 🧗 Caves 🧗 12');
+    });
+
+    it('never names the board the climber is already on', () => {
+      // Another Kilter at the same gym: "Switch to Kilter" would read as a no-op.
+      expect(switchTo('Kilter Board Homewall', 'Kilter', 'picker', { name: 'Kilter', brand: 'Kilter' }).label).toBe(
+        'Switch board',
+      );
+      expect(switchTo('Kilter Board Homewall', 'Kilter', 'picker').label).toBe('Switch board');
+      // A name that fits and differs still names it.
+      expect(switchTo('Main Kilter', 'Kilter').label).toBe('Switch to Main Kilter');
+      // The same name as where the climber is, on another brand, falls to the brand.
+      expect(switchTo('Board 2024 X', 'MoonBoard', 'gym', { name: 'Board 2024 X', brand: 'Kilter' }).label).toBe(
+        'Switch to MoonBoard',
+      );
+    });
+
+    it('keeps the full name in the hint, whatever the label had room for', () => {
+      expect(switchTo("Liz's garage spray", 'Spraywall').accessibilityHint).toBe(
+        "Switches to Liz's garage spray. This climb stays open.",
+      );
+      expect(switchTo('Kilter Board Homewall', 'Kilter', 'picker').accessibilityHint).toBe('Opens your boards');
+    });
+  });
+});
+
 // QA #147: no live link, on the climb presence says is on the wall. Trusted for
 // an hour (Aurora and MoonBoard boxes keep their LEDs after a disconnect).
 describe('resolveWallControl: presence freshness', () => {

@@ -24,6 +24,12 @@ export type LogAscentSheetViewProps = {
   angle: number;
   consensusGradeName?: string;
   baseAscensionistCount: number;
+  /**
+   * The climb's board, when it isn't the board the climber is on (#8510): the
+   * subtitle names it with the angle ("Spray wall · 40°"), so the tick plainly
+   * goes in that board's logbook.
+   */
+  boardLabel?: string | null;
   form: QuickTickForm;
   renderFields: (options: Omit<QuickTickBarProps, 'form'>) => ReactNode;
 };
@@ -39,6 +45,7 @@ export function LogAscentSheetView({
   angle,
   consensusGradeName,
   baseAscensionistCount,
+  boardLabel = null,
   form,
   renderFields,
 }: LogAscentSheetViewProps) {
@@ -114,8 +121,11 @@ export function LogAscentSheetView({
   // grade a climb carries is its setter's, not a crowd's. And only at the angle
   // the sheet opened at: the consensus and the send count are that angle's, so
   // once the climber picks another one the subtitle names just the angle.
-  const subtitle =
-    consensusGradeName && baseAscensionistCount > 0 && form.angle === angle
+  // Another board's climb names its board instead of the consensus: which
+  // logbook the tick lands in matters more than the crowd's grade there.
+  const subtitle = boardLabel
+    ? t('mobile.tick.boardAngleMeta', { board: boardLabel, angle: form.angle })
+    : consensusGradeName && baseAscensionistCount > 0 && form.angle === angle
       ? t('mobile.tick.consensusMeta', { grade: consensusGradeName, angle: form.angle })
       : t('mobile.tick.angleMeta', { angle: form.angle });
 

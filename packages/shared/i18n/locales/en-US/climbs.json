@@ -423,7 +423,8 @@
       "setTriesAria_one": "Set to {{count}} try",
       "setTriesAria_other": "Set to {{count}} tries",
       "moreTriesAria": "One more try",
-      "firstAscent": "First ascent: set the climb’s grade to log a send."
+      "firstAscent": "First ascent: set the climb’s grade to log a send.",
+      "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {
       "climbType": {

@@ -36,7 +36,7 @@ export type WorkoutOutcomeHoldInput = {
   displayedQueueItemUuid: string | null;
   /** The session on screen. */
   sessionId: string | null;
-  /** The climber can log from here: signed in, and no switch-board gate up. */
+  /** The climber can log from here: signed in, and the climb isn't on a board elsewhere. */
   canLog: boolean;
 };
 

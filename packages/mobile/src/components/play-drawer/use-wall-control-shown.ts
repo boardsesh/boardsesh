@@ -17,8 +17,8 @@ type UseWallControlShownOptions = {
 /**
  * Wall Control Shown (#7000), only for the states that ask the climber
  * to act: `connect` once per player open (the offer is the same on every
- * climb, so counting it per swipe would only count swipes), `put_on_wall` once
- * per climb per open. A re-render, a swipe back to a climb already counted, or
+ * climb, so counting it per swipe would only count swipes), `put_on_wall` and
+ * `switch_board` (#8510) once per climb per open. A re-render, a swipe back to a climb already counted, or
  * a state that flickers back never sends it twice; closing the player starts a
  * fresh count.
  */

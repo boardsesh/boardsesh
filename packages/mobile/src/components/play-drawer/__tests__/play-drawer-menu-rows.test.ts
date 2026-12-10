@@ -57,7 +57,6 @@ const EVERY_ITEM = HOOK_ORDER.map(item);
 
 const NOTHING_HIDDEN: PlayDrawerMenuRowOptions = {
   hidden: { playNext: true, tick: false, favorite: false, share: false, queue: false, mirror: false, angle: false },
-  boardMismatch: false,
   isActiveClimb: false,
 };
 const EVERYTHING_HIDDEN: PlayDrawerMenuRowOptions = {
@@ -86,13 +85,7 @@ describe('buildPlayDrawerMenuRows', () => {
     const index = rows.findIndex((row) => row.id === 'boardControls');
 
     expect(rows[index - 1]?.id).toBe('angle');
-    expect(rows[index]).toMatchObject({ label: 'Board controls', dividerBefore: false, disabled: false });
-    // It acts on the connected board, not this climb, so the switch-board scrim leaves it live.
-    const mismatched = buildPlayDrawerMenuRows([...EVERY_ITEM, boardControls], {
-      ...EVERYTHING_HIDDEN,
-      boardMismatch: true,
-    });
-    expect(mismatched.find((row) => row.id === 'boardControls')?.disabled).toBe(false);
+    expect(rows[index]).toMatchObject({ label: 'Board controls', dividerBefore: false });
     rows[index]?.run();
     expect(boardControls.run).toHaveBeenCalledOnce();
   });
@@ -201,20 +194,13 @@ describe('buildPlayDrawerMenuRows', () => {
     expect(rows.filter((row) => row.destructive).map((row) => row.id)).toEqual(['delete']);
   });
 
-  // The switch-board scrim is up: nothing that writes, but the climber can still
-  // share the climb, open it in its own app, and change what the drawer shows.
-  it('disables every row that writes while the climb belongs to another board', () => {
-    const rows = buildPlayDrawerMenuRows(EVERY_ITEM, { ...EVERYTHING_HIDDEN, boardMismatch: true });
-
-    expect(rows.filter((row) => !row.disabled).map((row) => row.id)).toEqual(['share', 'viewOptions', 'openInApp']);
-    expect(rows.find((row) => row.id === 'mirror')?.disabled).toBe(true);
-    expect(rows.find((row) => row.id === 'angle')?.disabled).toBe(true);
-    // Disabled, not removed: the indices after a disabled row must not shift.
+  // #8510: a climb drawn on another board keeps every row. Its writes go to its
+  // own board, and Play next and Queue meet the queue's cross-board prompt, so
+  // no row is greyed out and none is a dead end.
+  it('disables no row, whatever board the climb is on', () => {
+    const rows = buildPlayDrawerMenuRows(EVERY_ITEM, EVERYTHING_HIDDEN);
+    expect(rows.some((row) => row.disabled)).toBe(false);
     expect(rows).toHaveLength(15);
-  });
-
-  it('enables every row on the climber own board', () => {
-    expect(buildPlayDrawerMenuRows(EVERY_ITEM, EVERYTHING_HIDDEN).some((row) => row.disabled)).toBe(false);
   });
 
   it('carries each item title, its SF Symbol and the action it runs', () => {

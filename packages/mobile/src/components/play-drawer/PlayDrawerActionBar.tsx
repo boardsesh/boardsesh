@@ -129,6 +129,12 @@ type PlayDrawerActionBarProps = {
   /** Confirm only: Put mine up. Debounced by `useBusyWallQuestion`. */
   onCommit?: () => void;
   ascentCount: number;
+  /**
+   * The board the climb on screen is drawn on, said after Log ascent ("Spray
+   * wall climb") when it isn't the board the climber is on (#8510): the tick
+   * goes in that board's logbook. Null on the climber's own board.
+   */
+  tickBoardValue?: string | null;
   currentAngle?: number;
   /**
    * Who is looking.
@@ -209,6 +215,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
   onKeepTheirs,
   onCommit,
   ascentCount,
+  tickBoardValue = null,
   currentAngle,
   viewer = 'member',
   onSignInPress,
@@ -254,6 +261,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
     previousNext,
     hasWall,
     boardControl,
+    boardSwitch: wallControl.state === 'switch_board',
     miniPlayerMirrors,
   });
   // No wall to light and nothing to commit: the second row folds away.
@@ -496,6 +504,7 @@ export const PlayDrawerActionBar = memo(function PlayDrawerActionBar({
               onPress={isAnonymous ? handleSignIn : onTickPress}
               onLongPress={isAnonymous ? undefined : onTickLongPress}
               accessibilityLabel={isAnonymous ? t('mobile.anonymous.tickAria') : t('playView.tickFab.logAscentAria')}
+              accessibilityValue={isAnonymous ? null : tickBoardValue}
             />
           </View>
           <View style={drawerActionBarStyles.primarySlot}>
@@ -745,9 +754,11 @@ type TickButtonProps = {
   onPress: () => void;
   onLongPress?: () => void;
   accessibilityLabel: string;
+  /** Which board's logbook the tick goes in, when it isn't the climber's own. */
+  accessibilityValue?: string | null;
 };
 
-function TickButton({ ascentCount, onPress, onLongPress, accessibilityLabel }: TickButtonProps) {
+function TickButton({ ascentCount, onPress, onLongPress, accessibilityLabel, accessibilityValue }: TickButtonProps) {
   const { systemColors } = useTheme();
   const tickColor = useVariantValue({ liquidGlass: systemColors.label, material: systemColors.secondaryLabel });
   const handleLongPress = useCallback(() => {
@@ -763,6 +774,7 @@ function TickButton({ ascentCount, onPress, onLongPress, accessibilityLabel }: T
       onLongPress={handleLongPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityValue={accessibilityValue ? { text: accessibilityValue } : undefined}
       style={({ pressed }) => [
         drawerActionBarStyles.actionButton,
         styles.tickButton,

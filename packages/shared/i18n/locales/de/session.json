@@ -1,9 +1,4 @@
 {
-  "boardMismatch": {
-    "title": "Wechsle zu {{board}}, um das zu klettern",
-    "subtitle": "Das ist ein {{board}}-Boulder. Wechsle das Board, um ihn in die Warteschlange zu legen.",
-    "cta": "Board wechseln"
-  },
   "metadata": {
     "detail": {
       "notFoundTitle": "Session nicht gefunden",
@@ -998,7 +993,9 @@
         "previewFirstAnnounce": "Vorschau, nicht am Board beleuchtet. Am Board beleuchten bringt den Boulder zum Leuchten."
       },
       "backToCurrentNamed": "Zurück zu deinem Boulder: {{name}}",
-      "backToWallNamed": "Zurück zum Boulder am Board: {{name}}"
+      "backToWallNamed": "Zurück zum Boulder am Board: {{name}}",
+      "otherBoardClimb": "{{board}}-Boulder",
+      "otherBoardClimbYoureOn": "{{board}}-Boulder · aktiv: {{active}}"
     },
     "wallControl": {
       "connectHint": "Verbindet dein Board und beleuchtet diesen Boulder",
@@ -1045,7 +1042,12 @@
       "windowStartedMinute": "Du steuerst das Board. Das endet eine Minute nach dem letzten beleuchteten Boulder. Mit „Jeden Boulder beleuchten“ geht es weiter.",
       "windowStartedMinutes_other": "Du steuerst das Board. Das endet {{count}} Minuten nach dem letzten beleuchteten Boulder. Mit „Jeden Boulder beleuchten“ geht es weiter.",
       "sheetStatusPreview": "Vorschau · nicht am Board",
-      "sheetStatusDriving": "Du steuerst das Board. Jeder Boulder, den du wählst, wird beleuchtet."
+      "sheetStatusDriving": "Du steuerst das Board. Jeder Boulder, den du wählst, wird beleuchtet.",
+      "switchToBoard": "Zu {{board}} wechseln",
+      "switchBoard": "Board wechseln",
+      "youAreOn": "Jetzt aktiv: {{board}}",
+      "switchBoardHint": "Wechselt zu {{board}}. Dieser Boulder bleibt offen.",
+      "switchBoardPickerHint": "Öffnet deine Boards"
     },
     "setActive": "Aktiv setzen",
     "paneEmpty": {

@@ -12,9 +12,9 @@
 // The resolver is unit-tested next to itself (`lib/boards/__tests__`); this file
 // exists because a sound resolver nobody calls leaves the bug exactly where it
 // was. It renders the real PlayDrawer and asserts the joins: which board reaches
-// DeferredBoard, whether the switch gate is up, which board "Switch board"
-// targets, and that a neighbouring climb from another board is not peeked under
-// the current art.
+// DeferredBoard, whether the wall button says Switch to {board} (#8510) and
+// which board it targets, and that a neighbouring climb from another board is
+// not peeked under the current art.
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render as renderInitial, act, renderHook } from '@testing-library/react';
@@ -25,6 +25,9 @@ import type { ClimbQueueItem } from '@boardsesh/queue';
 import { BoardPresenceClientContext, type BoardPresenceClient } from '@boardsesh/board-presence-react';
 import type { LayoutChangeEvent } from 'react-native';
 import { clearOpeningLayoutCache } from '../opening-layout-cache';
+import type { BoardConfig } from '../play-drawer-types';
+import type { SwitchBoardTarget } from '../../../lib/boards/switch-board-target';
+import type { SwitchBoardOutcome } from '../../../lib/boards/use-switch-board';
 import type { SwipePager } from '../use-swipe-pager';
 import { publishHingeStatus, resetHingeStatusForTests } from '../../../lib/device-hinge-store';
 
@@ -36,7 +39,6 @@ const recorded = vi.hoisted(() => ({
   boardUnmounts: 0,
   headers: [] as Props[],
   topBar: [] as Props[],
-  switchOverlay: [] as Props[],
   actionBar: [] as Props[],
   deferredSections: [] as Props[],
   playbackFrames: [] as Array<string | null>,
@@ -90,6 +92,7 @@ const swipeToDrive = vi.hoisted(() => ({ on: false }));
 const wallClimbState = vi.hoisted(() => ({ uuid: null as string | null, sentAt: null as string | null }));
 const boardSheet = vi.hoisted(() => ({ props: [] as Props[], opened: vi.fn() }));
 const wallControlTapped = vi.hoisted(() => vi.fn());
+const wallControlShown = vi.hoisted(() => vi.fn());
 const disconnectAllBluetooth = vi.hoisted(() => vi.fn());
 const wallHaptics = vi.hoisted(() => ({ hapticWarning: vi.fn(), hapticMedium: vi.fn(), hapticLight: vi.fn() }));
 const announceQueued = vi.hoisted(() => vi.fn());
@@ -185,13 +188,20 @@ vi.mock('react-native', () => ({
     style,
     testID,
     ref,
+    accessibilityElementsHidden,
+    importantForAccessibility,
   }: {
     children?: ReactNode;
     onLayout?: (event: LayoutChangeEvent) => void;
     style?: Props[] | Props;
     testID?: string;
     ref?: unknown;
+    accessibilityElementsHidden?: boolean;
+    importantForAccessibility?: string;
   }) => {
+    // What a screen reader can't reach, so a case can say nothing hides the controls.
+    const a11yHidden =
+      accessibilityElementsHidden === true || importantForAccessibility === 'no-hide-descendants' ? 'true' : undefined;
     const firstScreenStyle = Array.isArray(style)
       ? style.find((entry) => entry && 'height' in entry && 'paddingTop' in entry)
       : undefined;
@@ -209,17 +219,24 @@ vi.mock('react-native', () => ({
     if (onLayout && containsBoard(children)) recorded.boardLayout = onLayout;
     // Geometry telemetry has a ref-bearing wrapper without a style, too. The
     // title header remains the unreffed measurement this suite drives.
-    else if (onLayout && !style && ref == null) recorded.headerLayout = onLayout;
+    else if (onLayout && !style && ref == null && testID !== 'play-drawer-controls-region') {
+      recorded.headerLayout = onLayout;
+    }
     if (testID === 'play-drawer-tabletop-controls') return createElement('div', { 'data-testid': testID }, children);
     if (testID === 'play-drawer-controls-region') {
       const flattened = Object.assign({}, ...[style].flat(10).filter(Boolean)) as Props;
       return createElement(
         'div',
-        { 'data-testid': testID, 'data-min-height': flattened.minHeight, 'data-z-index': flattened.zIndex },
+        {
+          'data-testid': testID,
+          'data-min-height': flattened.minHeight,
+          'data-z-index': flattened.zIndex,
+          'data-a11y-hidden': a11yHidden,
+        },
         children,
       );
     }
-    return createElement('div', null, children);
+    return createElement('div', { 'data-a11y-hidden': a11yHidden }, children);
   },
   Pressable: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) =>
     createElement('button', { onClick: onPress }, children),
@@ -329,12 +346,6 @@ vi.mock('../DeferredBoard', () => ({
     }, []);
     recorded.board.push(props);
     return createElement('div', { 'data-testid': 'board' });
-  },
-}));
-vi.mock('../SwitchBoardOverlay', () => ({
-  SwitchBoardOverlay: (props: Props) => {
-    recorded.switchOverlay.push(props);
-    return createElement('div', { 'data-testid': 'switch-board-overlay' });
   },
 }));
 // The tablet rule (#7000) reads the device's chrome; here it is a switch.
@@ -587,7 +598,7 @@ vi.mock('../../../lib/ble/bluetooth-status-store', async (importOriginal) => ({
 }));
 vi.mock('../../../lib/analytics-wall-control', () => ({
   trackWallControlTapped: wallControlTapped,
-  trackWallControlShown: vi.fn(),
+  trackWallControlShown: wallControlShown,
   trackDriveModeEnded: vi.fn(),
   trackDriveModeStarted: vi.fn(),
 }));
@@ -603,6 +614,7 @@ vi.mock('../../../lib/haptics', () => ({
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued }));
 
 const { PlayDrawer } = await import('../PlayDrawer');
+const { formatRenderBoardLabel } = await import('../../../lib/boards/climb-render-board');
 const { setSetting, resetAllSettings } = await import('../../../settings');
 const { resetWallCleared } = await import('../../ble/wall-cleared-store');
 const {
@@ -648,6 +660,16 @@ const HOMEWALL_CLIMB = climbOn('kilter', 8, 30, 'HOMEWALL00000000000000000000AAA
 // A climb that genuinely belongs to the selected 12x12.
 const TWELVE_CLIMB = climbOn('kilter', 1, 40, 'TWELVE0000000000000000000000BBBB');
 
+// The drawer host's `resolveSwitchBoard` (#8510): where Switch to {board}
+// goes. The rule has its own tests (`lib/boards/__tests__`); here it is the
+// picker for the climb's board, named the way the real one names it, unless a
+// case hands it one of the climber's boards.
+const switchHarness = vi.hoisted(() => ({ owned: null as { board: UserBoard; name: string } | null }));
+const resolveSwitchBoard = vi.fn((boardConfig?: BoardConfig): SwitchBoardTarget | null => {
+  if (switchHarness.owned) return { via: 'owned', ...switchHarness.owned };
+  return { via: 'picker', name: boardConfig ? formatRenderBoardLabel(boardConfig) : 'Kilter' };
+});
+
 const onOpenQueueForDrawer = vi.fn();
 function drawerElement(onSwitchBoard?: (boardConfig?: unknown) => void) {
   return createElement(PlayDrawer, {
@@ -656,11 +678,21 @@ function drawerElement(onSwitchBoard?: (boardConfig?: unknown) => void) {
     openTarget: null,
     onOpenQueue: onOpenQueueForDrawer,
     onSwitchBoard,
+    resolveSwitchBoard,
   });
 }
 
 function renderDrawer(onSwitchBoard?: (boardConfig?: unknown) => void) {
   return render(drawerElement(onSwitchBoard));
+}
+
+/** Runs one of the action bar's handlers, as a tap on it would. */
+function pressBar(prop: string) {
+  const handler = recorded.actionBar.at(-1)?.[prop];
+  if (typeof handler !== 'function') throw new Error(`${prop} has no handler`);
+  act(() => {
+    handler();
+  });
 }
 
 function lastBoardProps(): Props {
@@ -691,6 +723,7 @@ function render(ui: Parameters<typeof renderInitial>[0]) {
 
 beforeEach(() => {
   swipeToDrive.on = false;
+  switchHarness.owned = null;
   clearOpeningLayoutCache();
   viewport.width = 390;
   viewport.height = 844;
@@ -708,7 +741,6 @@ beforeEach(() => {
   recorded.boardUnmounts = 0;
   recorded.headers = [];
   recorded.topBar = [];
-  recorded.switchOverlay = [];
   recorded.actionBar = [];
   recorded.deferredSections = [];
   recorded.playbackFrames = [];
@@ -1051,8 +1083,8 @@ describe('PlayDrawer uses the crew gym board only while a member holds it (#7181
 
 // #8510: the opener can pin the climb's board (a logbook tick, a session or
 // profile row). A climb on a board at this gym must read the same as one the
-// player found on its own: Put on {board}, no lock card. Only a board elsewhere
-// gets the card.
+// player found on its own: Put on {board}. Only a board elsewhere says Switch
+// to {board}, and nothing locks: the climb can still be logged, saved and queued.
 describe('PlayDrawer opened on a board at this gym', () => {
   const GYM_HOMEWALL = {
     uuid: '22222222-2222-4222-8222-222222222222',
@@ -1078,9 +1110,9 @@ describe('PlayDrawer opened on a board at this gym', () => {
         presentation: 'pane',
         boardConfig: HOMEWALL_OVERRIDE,
         boardMismatch: true,
-        mismatchBoardLabel: 'Kilter',
         reachableBoardKeys,
         onSwitchBoard,
+        resolveSwitchBoard,
         openTarget: {
           climb: HOMEWALL_TICK,
           options: { previewQueueItem: queueItem(HOMEWALL_TICK, 'preview-homewall') },
@@ -1091,43 +1123,33 @@ describe('PlayDrawer opened on a board at this gym', () => {
     );
   }
 
-  it('offers Put on {board} and no lock card for a tick on a board at this gym', () => {
-    const rendered = openFromLogbook(new Set(['kilter:8']));
+  it('offers Put on {board}, not Switch to, for a tick on a board at this gym', () => {
+    openFromLogbook(new Set(['kilter:8']));
 
     expect(lastBoardProps()).toMatchObject({ boardName: 'kilter', layoutId: 8, sizeId: 25 });
 
-    expect(recorded.switchOverlay).toHaveLength(0);
-    expect(rendered.queryByTestId('switch-board-overlay')).toBeNull();
     expect(recorded.actionBar.at(-1)?.wallControlState).toBe('move_to_board');
-    expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ gymBoardName: 'Kilter' });
-
-    tapWallControl();
-    expect(lightbulbState.moveToClimbBoard).toHaveBeenCalledWith('move_to_board', HOMEWALL_TICK);
+    expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ gymBoardName: 'Kilter', switchBoard: null });
+    // Nothing elsewhere, so nothing asks where a switch would go.
+    expect(resolveSwitchBoard).not.toHaveBeenCalled();
+    expect(recorded.topBar.at(-1)?.caption ?? null).not.toBe('playView.wallState.otherBoardClimbYoureOn');
   });
 
-  function tapWallControl() {
-    const handler = recorded.actionBar.at(-1)?.onWallControl;
-    if (typeof handler !== 'function') throw new Error('Wall control has no handler');
-    act(() => {
-      handler();
-    });
-  }
-
-  // Put on {board} promises the climb on screen. Moving without putting it up
-  // first lets the new board's link light the queue head instead.
-  it('puts the tick up before moving to the board that draws it', () => {
+  // The opener pinned the board, but the board is here: the preview keeps its
+  // commit bar, and a tap puts the climb up before the move lights it there.
+  it('puts the preview up, then moves to the gym board, on one tap', () => {
     openFromLogbook(new Set(['kilter:8']));
+    expect(recorded.actionBar.at(-1)?.commitButton).toBe('putOnWall');
 
-    tapWallControl();
-
+    pressBar('onWallControl');
     expect(setCurrentClimb).toHaveBeenCalledWith(
       expect.objectContaining({ climb: expect.objectContaining({ uuid: HOMEWALL_TICK.uuid }) }),
       expect.anything(),
     );
     expect(lightbulbState.moveToClimbBoard).toHaveBeenCalledWith('move_to_board', HOMEWALL_TICK);
-    const [putUpOrder] = setCurrentClimb.mock.invocationCallOrder;
-    const [moveOrder] = lightbulbState.moveToClimbBoard.mock.invocationCallOrder;
-    expect(putUpOrder).toBeLessThan(moveOrder);
+    expect(setCurrentClimb.mock.invocationCallOrder[0]).toBeLessThan(
+      lightbulbState.moveToClimbBoard.mock.invocationCallOrder[0] ?? 0,
+    );
   });
 
   // A crewmate holds that gym board: the tick goes up through them, as a climb
@@ -1142,7 +1164,7 @@ describe('PlayDrawer opened on a board at this gym', () => {
     expect(recorded.actionBar.at(-1)?.wallControlState).toBe('put_on_wall');
     expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ holder: 'crew', tapAction: 'relay' });
     expect(recorded.actionBar.at(-1)?.wallControlBoardId).toBe(GYM_HOMEWALL.boardId);
-    tapWallControl();
+    pressBar('onWallControl');
     expect(setCurrentClimb).toHaveBeenCalledWith(
       expect.objectContaining({ climb: expect.objectContaining({ uuid: HOMEWALL_TICK.uuid }) }),
       expect.anything(),
@@ -1160,19 +1182,83 @@ describe('PlayDrawer opened on a board at this gym', () => {
     expect(recorded.lightbulb.at(-1)?.canRelay).toBe(true);
   });
 
-  it('keeps the lock card for a tick on a board in another building', () => {
+  // Only a board elsewhere names itself on Log and in the tick sheet: a board
+  // at this gym keeps the sheet's own subtitle (#8510 review).
+  it('names no board on Log or in the tick sheet for a board at this gym', () => {
+    openFromLogbook(new Set(['kilter:8']));
+    expect(recorded.actionBar.at(-1)?.tickBoardValue ?? null).toBeNull();
+
+    pressBar('onTickPress');
+    expect(recorded.logAscent.at(-1)).toMatchObject({ visible: true, climbUuid: HOMEWALL_TICK.uuid });
+    expect(recorded.logAscent.at(-1)?.boardLabel ?? null).toBeNull();
+  });
+
+  // A spray wall at this gym is a Spraywall on Put on {board}, as on Switch to
+  // {board} and in the caption: the catalogue's word, never English.
+  it('names a spray wall at this gym in the climber’s language on Put on {board}', () => {
+    const GYM_SPRAY = {
+      ...GYM_HOMEWALL,
+      uuid: '33333333-3333-4333-8333-333333333333',
+      slug: 'gym-spray',
+      boardId: 10,
+      boardType: 'spray',
+      layoutId: 901,
+      sizeId: 1,
+      setIds: '1',
+      name: 'Back room',
+    } as UserBoard;
+    const SPRAY_OVERRIDE = { boardName: 'spray', layoutId: 901, sizeId: 1, setIds: '1', angle: 0 };
+    const SPRAY_TICK = { ...climbOn('spray', 901, 0, 'SPRAYTICK00000000000000000000EEEE'), frames: '' } as Climb;
+    crewGymBoard.boards = [GYM_SPRAY];
+    queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-current');
+    render(
+      createElement(PlayDrawer, {
+        presentation: 'pane',
+        boardConfig: SPRAY_OVERRIDE,
+        boardMismatch: true,
+        reachableBoardKeys: new Set(['spray:901']),
+        onSwitchBoard: vi.fn(),
+        resolveSwitchBoard,
+        openTarget: {
+          climb: SPRAY_TICK,
+          options: { previewQueueItem: queueItem(SPRAY_TICK, 'preview-spray') },
+          nonce: 1,
+        },
+        onOpenQueue: vi.fn(),
+      }),
+    );
+
+    expect(recorded.actionBar.at(-1)?.wallControlState).toBe('move_to_board');
+    expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ gymBoardName: 'mobile.boardDetail.spray.kind' });
+  });
+
+  it('says Switch to {board} for a tick on a board in another building, and switches on a tap', () => {
+    switchHarness.owned = { board: { uuid: 'home-homewall' } as UserBoard, name: 'Home Homewall' };
     const onSwitchBoard = vi.fn();
     openFromLogbook(new Set<string>(), onSwitchBoard);
 
-    expect(recorded.switchOverlay).not.toHaveLength(0);
-    expect(recorded.actionBar.at(-1)?.wallControlState).toBeNull();
-    const switchBoard = recorded.switchOverlay.at(-1)?.onSwitchBoard;
-    if (typeof switchBoard !== 'function') throw new Error('Switch board has no handler');
-    act(() => {
-      switchBoard();
+    // The opener's board: the host reads its own override. A spray wall is
+    // named in the climber's language.
+    expect(resolveSwitchBoard).toHaveBeenCalledWith(undefined, { sprayKindLabel: 'mobile.boardDetail.spray.kind' });
+    expect(recorded.actionBar.at(-1)?.wallControlState).toBe('switch_board');
+    expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({
+      labelKey: 'switchToBoard',
+      tapAction: 'switch_board',
+      switchBoard: { via: 'owned', name: 'Home Homewall', brand: 'Kilter' },
     });
-    // The opener's board: the host reads its own override.
+    // Nothing to put up on a board elsewhere: no commit bar, no busy-wall question.
+    expect(recorded.actionBar.at(-1)?.commitButton).toBeNull();
+
+    pressBar('onWallControl');
+    expect(onSwitchBoard).toHaveBeenCalledOnce();
     expect(onSwitchBoard).toHaveBeenCalledWith(undefined);
+    expect(wallControlTapped).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'switch_board', action: 'switch_board', via: 'owned' }),
+    );
+    // The climb stays open, and nothing went up or moved.
+    expect(setCurrentClimb).not.toHaveBeenCalled();
+    expect(lightbulbState.moveToClimbBoard).not.toHaveBeenCalled();
+    expect(lightbulbState.onPress).not.toHaveBeenCalled();
   });
 });
 
@@ -1190,31 +1276,112 @@ describe('PlayDrawer draws the climb on its own board (#5099)', () => {
     expect(board.currentFrames).toBe(HOMEWALL_CLIMB.frames);
   });
 
-  it('raises the switch-board gate for a carried-over climb, with no override in play', () => {
+  it('says Switch to {board} for a carried-over climb, with no override in play', () => {
     queueState.currentClimbQueueItem = queueItem(HOMEWALL_CLIMB, 'queue-homewall');
     // `boardMismatch` is NOT passed: nobody set a board override — the drawer has
     // to notice the disagreement from the climb itself.
     renderDrawer(vi.fn());
 
-    expect(recorded.switchOverlay).not.toHaveLength(0);
+    expect(recorded.actionBar.at(-1)?.wallControlState).toBe('switch_board');
     // Not the bare brand: "Switch to Kilter" reads as a no-op on a Kilter board,
     // and Homewall vs Original is the whole of #5099.
-    expect(recorded.switchOverlay.at(-1)?.boardLabel).toBe('Kilter Board Homewall');
+    // It knows the climber is on a Kilter already, so the label skips the brand.
+    expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({
+      switchBoard: { via: 'picker', name: 'Kilter Board Homewall', brand: 'Kilter', activeBrand: 'Kilter' },
+    });
+    expect(resolveSwitchBoard).toHaveBeenCalledWith(
+      expect.objectContaining({ boardName: 'kilter', layoutId: 8 }),
+      expect.anything(),
+    );
+    // The top bar names the climb's board (the short form: this harness's stage
+    // label shares the line); the bar's Log names it to a screen reader.
+    expect(recorded.topBar.at(-1)?.caption).toBe('playView.wallState.otherBoardClimb');
+    expect(recorded.actionBar.at(-1)?.tickBoardValue).toBe('playView.wallState.otherBoardClimb');
+    // Counted like any wall button that asks something.
+    expect(wallControlShown).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'switch_board', climbUuid: HOMEWALL_CLIMB.uuid }),
+    );
   });
 
-  it('sends "Switch board" to the CLIMB board, so the host has something to switch to', () => {
+  it('sends Switch to {board} to the CLIMB board, so the host has something to switch to', () => {
     queueState.currentClimbQueueItem = queueItem(HOMEWALL_CLIMB, 'queue-homewall');
     const onSwitchBoard = vi.fn();
     renderDrawer(onSwitchBoard);
 
-    act(() => {
-      (recorded.switchOverlay.at(-1)?.onSwitchBoard as () => void)();
-    });
+    pressBar('onWallControl');
 
     // Without the board, the host reads its (empty) override, returns early, and
-    // the only button on the scrim does nothing.
+    // the wall button does nothing.
     expect(onSwitchBoard).toHaveBeenCalledTimes(1);
     expect(onSwitchBoard.mock.calls[0][0]).toMatchObject({ boardName: 'kilter', layoutId: 8, angle: 30 });
+  });
+
+  // #8510: nothing locks. The climb can be logged, saved, put in a playlist and
+  // queued, and the angle pill moves the wall the climber is at. Only Fell /
+  // Sent stays away: it would tick the climb up on a wall that isn't this one.
+  it('leaves Log, the heart, the playlist row and Play next live for a climb on a board elsewhere', () => {
+    const current = queueItem(TWELVE_CLIMB, 'queue-twelve');
+    queueState.currentClimbQueueItem = current;
+    queueState.queue = [current];
+    render(
+      createElement(PlayDrawer, {
+        presentation: 'pane' as const,
+        boardConfig: TWELVE_BY_TWELVE,
+        openTarget: { climb: HOMEWALL_CLIMB, nonce: 1 },
+        onOpenQueue: vi.fn(),
+        onSwitchBoard: vi.fn(),
+        resolveSwitchBoard,
+      }),
+    );
+    expect(recorded.actionBar.at(-1)?.wallControlState).toBe('switch_board');
+    // No Fell / Sent (its gate, `shouldShowWorkoutOutcome`, has its own cases).
+    expect(recorded.actionBar.at(-1)?.workoutOutcome ?? null).toBeNull();
+    expect(recorded.actionBar.at(-1)?.commitButton).toBeNull();
+    expect(typeof recorded.actionBar.at(-1)?.onOpenAngleSelector).toBe('function');
+
+    pressBar('onTickPress');
+    expect(recorded.logAscent.at(-1)).toMatchObject({
+      visible: true,
+      climbUuid: HOMEWALL_CLIMB.uuid,
+      layoutId: 8,
+      boardLabel: 'Kilter Board Homewall',
+    });
+
+    pressBar('onToggleFavorite');
+    expect(toggleFavorite).toHaveBeenCalledOnce();
+
+    const menuProps = recorded.actionsMenu.at(-1) ?? {};
+    expect(menuProps).not.toHaveProperty('boardMismatch');
+    const homewall = { boardName: 'kilter', layoutId: 8, sizeId: 17, setIds: '26,27', angle: 30 };
+    act(() => (menuProps.onSelectPlaylist as (climb: Climb, boardConfig: unknown) => void)(HOMEWALL_CLIMB, homewall));
+    expect(recorded.pinnedSheets.get('playlist')).toMatchObject({ visible: true, climb: HOMEWALL_CLIMB, layoutId: 8 });
+
+    // Play next goes to the queue, whose cross-board prompt asks Add anyway /
+    // Switch / Cancel, like any add from another board.
+    expect(recorded.actionBar.at(-1)?.playNextDisabled).toBe(false);
+    pressBar('onPlayNext');
+    expect(playNext).toHaveBeenCalledWith(
+      expect.objectContaining({ item: expect.objectContaining({ climb: HOMEWALL_CLIMB }) }),
+    );
+  });
+
+  it('draws nothing to switch for a signed-out reader', () => {
+    queueState.currentClimbQueueItem = queueItem(HOMEWALL_CLIMB, 'queue-homewall');
+    render(
+      createElement(PlayDrawer, {
+        presentation: 'pane' as const,
+        boardConfig: TWELVE_BY_TWELVE,
+        openTarget: null,
+        onOpenQueue: vi.fn(),
+        onSwitchBoard: vi.fn(),
+        resolveSwitchBoard,
+        viewer: 'anonymous',
+      }),
+    );
+
+    expect(recorded.actionBar.at(-1)?.wallControlState).not.toBe('switch_board');
+    expect(resolveSwitchBoard).not.toHaveBeenCalled();
+    expect(recorded.topBar.at(-1)?.caption ?? null).toBeNull();
   });
 
   it('leaves a climb from the selected board completely alone', () => {
@@ -1226,8 +1393,9 @@ describe('PlayDrawer draws the climb on its own board (#5099)', () => {
     expect(board.layoutId).toBe(TWELVE_BY_TWELVE.layoutId);
     expect(board.sizeId).toBe(TWELVE_BY_TWELVE.sizeId);
     expect(board.setIds).toBe(TWELVE_BY_TWELVE.setIds);
-    // Nothing to switch to — the controls stay live.
-    expect(recorded.switchOverlay).toHaveLength(0);
+    // Nothing to switch to.
+    expect(recorded.actionBar.at(-1)?.wallControlState).not.toBe('switch_board');
+    expect(resolveSwitchBoard).not.toHaveBeenCalled();
   });
 
   it('draws a climb that needs a bigger wall on the bigger wall, with no switch prompt', () => {
@@ -1252,7 +1420,7 @@ describe('PlayDrawer draws the climb on its own board (#5099)', () => {
     const board = lastBoardProps();
     expect(board.layoutId).toBe(1);
     expect(board.sizeId).toBe(10);
-    expect(recorded.switchOverlay).toHaveLength(0);
+    expect(recorded.actionBar.at(-1)?.wallControlState).not.toBe('switch_board');
     // Same board, so the wall can still be driven.
     expect(recorded.playback.at(-1)?.suppressWallWrites).toBe(false);
   });
@@ -1701,15 +1869,15 @@ describe('PlayDrawer active holds section', () => {
 
 describe('PlayDrawer ⋯ menu', () => {
   // #5099: a climb from another board is queued, shared and reported against ITS
-  // board, and every row that writes stands down behind the switch-board gate.
-  it('builds ⋯ on the board the climb is drawn on, and gates it like the scrim', () => {
+  // board. #8510: every row stays live; nothing in ⋯ waits on a switch.
+  it('builds ⋯ on the board the climb is drawn on, with nothing gated', () => {
     queueState.currentClimbQueueItem = queueItem(HOMEWALL_CLIMB, 'queue-homewall');
     renderDrawer(vi.fn());
 
     const menuProps = recorded.actionsMenu.at(-1);
     expect(menuProps?.climb).toBe(HOMEWALL_CLIMB);
     expect(menuProps?.boardConfig).toMatchObject({ boardName: 'kilter', layoutId: 8, angle: 30 });
-    expect(menuProps?.boardMismatch).toBe(true);
+    expect(menuProps).not.toHaveProperty('boardMismatch');
   });
 
   it('offers Change angle in ⋯ only where the bar would show the angle pill', () => {
@@ -1731,13 +1899,11 @@ describe('PlayDrawer ⋯ menu', () => {
     expect(recorded.actionsMenu.at(-1)?.onOpenAngle).toBeUndefined();
   });
 
-  it('opens nothing ahead of a mismatch on the climber own board', () => {
+  it('builds ⋯ on the climber own board for a climb from it', () => {
     queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
     renderDrawer();
 
-    const menuProps = recorded.actionsMenu.at(-1);
-    expect(menuProps?.boardConfig).toMatchObject({ boardName: 'kilter', layoutId: 1 });
-    expect(menuProps?.boardMismatch).toBe(false);
+    expect(recorded.actionsMenu.at(-1)?.boardConfig).toMatchObject({ boardName: 'kilter', layoutId: 1 });
   });
 
   it('keeps the pinned tick orientation when a matching current UUID belongs to another board', () => {
@@ -1871,56 +2037,33 @@ describe('PlayDrawer controls position (#6229)', () => {
     expect(recorded.actionBar.at(-1)?.edge).toBe('top');
   });
 
-  it('moves the whole controls block above the board, switch-board scrim and all', () => {
+  it('moves the whole controls block above the board for a climb on a board elsewhere too', () => {
     setSetting('playerButtonsPosition', 'above');
     queueState.currentClimbQueueItem = queueItem(HOMEWALL_CLIMB, 'queue-homewall');
     const screen = renderDrawer(vi.fn());
-    const bar = screen.getByTestId('action-bar');
-    const scrim = screen.getByTestId('switch-board-overlay');
-    const board = screen.getByTestId('board');
 
-    expect(follows(bar, board)).toBe(true);
-    expect(follows(scrim, board)).toBe(true);
-    // The scrim stays a sibling of the controls it covers, in the same region.
-    expect(scrim.parentElement?.contains(bar)).toBe(true);
+    expect(recorded.actionBar.at(-1)?.wallControlState).toBe('switch_board');
+    expect(follows(screen.getByTestId('action-bar'), screen.getByTestId('board'))).toBe(true);
     expect(recorded.actionBar.at(-1)?.edge).toBe('bottom');
   });
 
-  // The card is taller than the controls, more so with the small row off. Left
-  // to spill, it would sit under the board (above the fold) or the first section
-  // (below it), and they would take the taps meant for Switch board.
-  it('holds the whole switch-board card inside the controls, above the board with every small button off', () => {
-    setSetting('playerButtonsPosition', 'above');
-    setSetting('playerButtonsV4', {
-      version: 1,
-      order: ['mirror', 'favorite', 'queue', 'share', 'angle'],
-      visible: { mirror: false, favorite: false, angle: false, share: false, queue: false },
-    });
-    queueState.currentClimbQueueItem = queueItem(HOMEWALL_CLIMB, 'queue-homewall');
-    const screen = renderDrawer(vi.fn());
-    const region = screen.getByTestId('play-drawer-controls-region');
+  // #8510: Switch to {board} is the wall button, in its own row. There is no
+  // card over the controls any more, so the region keeps its own height, sits
+  // over nothing, and hides nothing from a screen reader.
+  it.each(['below', 'above'] as const)(
+    'keeps the controls their own height and reachable for a climb on a board elsewhere, %s the board',
+    (position) => {
+      setSetting('playerButtonsPosition', position);
+      queueState.currentClimbQueueItem = queueItem(HOMEWALL_CLIMB, 'queue-homewall');
+      const screen = renderDrawer(vi.fn());
+      const region = screen.getByTestId('play-drawer-controls-region');
 
-    // A typical card until the real one is measured, plus 8 pt above and below.
-    expect(region.getAttribute('data-min-height')).toBe('200');
-    const reportCardHeight = recorded.switchOverlay.at(-1)?.onCardHeight as ((height: number) => void) | undefined;
-    if (!reportCardHeight) throw new Error('SwitchBoardOverlay was never handed onCardHeight');
-    act(() => reportCardHeight(231.4));
-    expect(region.getAttribute('data-min-height')).toBe(String(232 + 16));
-    // Over its later siblings, the lost-holds banner and the board.
-    expect(region.getAttribute('data-z-index')).toBe('1');
-  });
-
-  it('holds the card under the board too, and lets the region go back to its own height on its own board', () => {
-    queueState.currentClimbQueueItem = queueItem(HOMEWALL_CLIMB, 'queue-homewall');
-    const mismatch = renderDrawer(vi.fn());
-    expect(mismatch.getByTestId('play-drawer-controls-region').getAttribute('data-min-height')).toBe('200');
-    expect(mismatch.getByTestId('play-drawer-controls-region').getAttribute('data-z-index')).toBeNull();
-    mismatch.unmount();
-
-    queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
-    const ownBoard = renderDrawer(vi.fn());
-    expect(ownBoard.getByTestId('play-drawer-controls-region').getAttribute('data-min-height')).toBeNull();
-  });
+      expect(recorded.actionBar.at(-1)?.wallControlState).toBe('switch_board');
+      expect(region.getAttribute('data-min-height')).toBeNull();
+      expect(region.getAttribute('data-z-index')).toBeNull();
+      expect(screen.getByTestId('action-bar').closest('[data-a11y-hidden]')).toBeNull();
+    },
+  );
 
   it('follows a position change while the player is open', () => {
     queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-twelve');
@@ -2983,5 +3126,127 @@ describe('preview-first angle changes', () => {
     expect(recorded.playback.at(-1)?.viewOnly).toBe(true);
     expect(setCurrentClimb).not.toHaveBeenCalled();
     view.unmount();
+  });
+
+  // Driving the wall, an angle change takes the player back to the wall's
+  // climb. A switch lands on the new board's remembered angle (#8510), which
+  // is not the climber changing the angle: the climb they switched for stays.
+  describe('across a board switch while driving', () => {
+    afterEach(() => resetDriveModeForTests());
+    // The climb on screen, as the heart asks about it.
+    const shownClimbUuid = () => recorded.favoriteStatus.at(-1)?.uuid;
+    const HOMEWALL_HERE = { boardName: 'kilter', layoutId: 8, sizeId: 25, setIds: '26,27,28,29', angle: 35 };
+    // No holds to place, so it fits the Homewall it is switched to.
+    const homewallClimb = { ...climbOn('kilter', 8, 30, 'HOMEWALLSWITCH00000000000000DDDD'), frames: '' } as Climb;
+    const homewallItem = queueItem(homewallClimb, 'preview-homewall');
+    const target = { climb: homewallClimb, options: { previewQueueItem: homewallItem }, nonce: 1 };
+    const element = (boardConfig: BoardConfig, onSwitchBoard: () => Promise<SwitchBoardOutcome> | void) =>
+      createElement(PlayDrawer, {
+        presentation: 'pane',
+        boardConfig,
+        onOpenQueue: onOpenQueueForDrawer,
+        onSwitchBoard,
+        resolveSwitchBoard,
+        openTarget: target,
+      });
+    // Bluetooth on, the switched-to board not linked yet, the wall driven live.
+    const driveLiveUnlinked = () => {
+      queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-current');
+      bluetoothContext.value = {
+        isConnected: false,
+        loading: false,
+        staleCurrentHold: null,
+        reassertWall: vi.fn(),
+        armUndoWallChangeToast: vi.fn(),
+        setMirrorIntent: vi.fn(),
+        getMirrorIntent: vi.fn(() => undefined),
+        retainMirrorIntentFor: vi.fn(),
+        sendFramesToBoard: vi.fn(async () => true),
+        wallHeldByOtherUser: false,
+      };
+      lightbulbState.pressAction = 'connect';
+      act(() => {
+        enterDriveMode({ startedBy: 'swipe', sessionId: null, boardId: null });
+        markDriveLive();
+      });
+    };
+
+    it('keeps the climb it switched for on screen, now ready to put up', () => {
+      driveLiveUnlinked();
+      const onSwitchBoard = vi.fn();
+      const view = render(element(TWELVE_BY_TWELVE, onSwitchBoard));
+      expect(recorded.actionBar.at(-1)?.wallControlState).toBe('switch_board');
+      expect(shownClimbUuid()).toBe(homewallClimb.uuid);
+
+      pressBar('onWallControl');
+      expect(onSwitchBoard).toHaveBeenCalledOnce();
+      // The switch lands: the Homewall is the board now, at its own angle.
+      view.rerender(element(HOMEWALL_HERE, onSwitchBoard));
+
+      expect(shownClimbUuid()).toBe(homewallClimb.uuid);
+      expect(recorded.playback.at(-1)?.viewOnly).toBe(true);
+      expect(recorded.actionBar.at(-1)?.commitButton).toBe('putOnWall');
+      expect(recorded.actionBar.at(-1)?.wallControl).toMatchObject({ labelKey: 'putOnBoard' });
+      expect(setCurrentClimb).not.toHaveBeenCalled();
+      view.unmount();
+    });
+
+    // The Homewall remembered at the same 40° as the board left: the switch
+    // changes no angle, so nothing spends the switch's hold on the climb.
+    it('goes back to the wall climb at the next angle change after a switch at the same angle', () => {
+      driveLiveUnlinked();
+      const onSwitchBoard = vi.fn();
+      const homewallAtSameAngle = { ...HOMEWALL_HERE, angle: TWELVE_BY_TWELVE.angle };
+      const view = render(element(TWELVE_BY_TWELVE, onSwitchBoard));
+
+      pressBar('onWallControl');
+      expect(onSwitchBoard).toHaveBeenCalledOnce();
+      view.rerender(element(homewallAtSameAngle, onSwitchBoard));
+      expect(shownClimbUuid()).toBe(homewallClimb.uuid);
+
+      // The climber moves the angle pill on the board they switched to.
+      view.rerender(element({ ...homewallAtSameAngle, angle: 45 }, onSwitchBoard));
+      expect(shownClimbUuid()).toBe(TWELVE_CLIMB.uuid);
+      view.unmount();
+    });
+
+    it('keeps nothing for a switch that failed, so a later change of board drops the preview', async () => {
+      driveLiveUnlinked();
+      const onSwitchBoard = vi.fn(async (): Promise<SwitchBoardOutcome> => 'failed');
+      const view = render(element(TWELVE_BY_TWELVE, onSwitchBoard));
+
+      pressBar('onWallControl');
+      expect(onSwitchBoard).toHaveBeenCalledOnce();
+      await act(async () => {
+        await onSwitchBoard.mock.results[0]?.value;
+      });
+      // The climber then picks the Homewall some other way, at its own angle.
+      view.rerender(element(HOMEWALL_HERE, onSwitchBoard));
+      expect(shownClimbUuid()).toBe(TWELVE_CLIMB.uuid);
+      view.unmount();
+    });
+
+    it('still goes back to the wall climb for an angle change of its own', () => {
+      queueState.currentClimbQueueItem = queueItem(TWELVE_CLIMB, 'queue-current');
+      const previewClimb = { ...TWELVE_CLIMB, uuid: 'angle-preview', frames: 'p1200r15' };
+      const previewItem = queueItem(previewClimb, 'preview-slot');
+      const sameBoardTarget = { climb: previewClimb, options: { previewQueueItem: previewItem }, nonce: 1 };
+      act(() => {
+        enterDriveMode({ startedBy: 'swipe', sessionId: null, boardId: null });
+        markDriveLive();
+      });
+      const sameBoard = (angle: number) =>
+        createElement(PlayDrawer, {
+          presentation: 'pane',
+          boardConfig: { ...TWELVE_BY_TWELVE, angle },
+          onOpenQueue: onOpenQueueForDrawer,
+          openTarget: sameBoardTarget,
+        });
+      const view = render(sameBoard(40));
+      expect(shownClimbUuid()).toBe(previewClimb.uuid);
+      view.rerender(sameBoard(45));
+      expect(shownClimbUuid()).toBe(TWELVE_CLIMB.uuid);
+      view.unmount();
+    });
   });
 });

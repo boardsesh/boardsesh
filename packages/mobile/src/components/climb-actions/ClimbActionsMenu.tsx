@@ -318,7 +318,6 @@ export function useClimbMenu(target: ClimbActionsTarget | null) {
     );
     return buildPlayDrawerMenuRows(items, {
       hidden: ALL_BUTTONS_HIDDEN,
-      boardMismatch: false,
       isActiveClimb,
       groups: LIST_GROUPS,
     });

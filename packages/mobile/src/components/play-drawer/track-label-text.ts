@@ -139,7 +139,8 @@ export function shortCaptionName(name: string): string {
 /**
  * The top bar's words for the browse caption: "Preview · not on the wall" solo,
  * "Only you see this" in a crew, with "· the wall is on Crimp Ladder" when the
- * room has a climb lit. It shares the narrow top bar with the list, so the climb
+ * room has a climb lit, or "Spray wall climb · you're on Kilter" for a climb on
+ * a board the climber isn't at (#8510). It shares the narrow top bar with the list, so the climb
  * name is cut short. A screen reader hears it through {@link spokenCaption}.
  *
  * `sharesLine` is true when the top bar's first line also names a list or a
@@ -155,6 +156,15 @@ export function formatBrowseCaption(
 ): string | null {
   if (caption === null) return null;
   if (caption.kind === 'preview') return t('playView.wallState.previewNotOnWall');
+  // Another board's climb (#8510): the board's own name, never cut. Under a
+  // list or a stage the board the climber is on is left out, as the crew's
+  // wall climb is.
+  if (caption.kind === 'otherBoard') {
+    if (!caption.activeName || sharesLine) {
+      return t('playView.wallState.otherBoardClimb', { board: caption.boardName });
+    }
+    return t('playView.wallState.otherBoardClimbYoureOn', { board: caption.boardName, active: caption.activeName });
+  }
   const wallClimbName = caption.wallClimbName?.trim();
   if (!wallClimbName || sharesLine) return t('playView.wallState.onlyYouSeeThis');
   return t('playView.wallState.onlyYouSeeThisWallOn', { name: shortCaptionName(wallClimbName) });

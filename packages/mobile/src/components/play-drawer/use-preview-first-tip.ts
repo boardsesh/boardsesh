@@ -53,7 +53,7 @@ export type PreviewFirstTipPlayerState = {
   busyWallUp: boolean;
   /** Fell / Sent is up. */
   workoutOutcomeUp: boolean;
-  /** The switch-board gate is over the board. */
+  /** The climb is drawn on a board elsewhere: the wall button says Switch to {board}. */
   boardMismatchUp: boolean;
   /** The end-of-list card is over the board. */
   trackEndCardUp: boolean;

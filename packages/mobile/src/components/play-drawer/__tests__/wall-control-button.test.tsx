@@ -258,6 +258,28 @@ function tickWindow(secondsLeft: number) {
   for (const listener of windowClock.listeners) listener();
 }
 vi.mock('../../../hooks/use-reduce-motion', () => ({ useReduceMotion: () => false }));
+// The cross-fade after a switch runs on its own (wall-switch-fade test); here
+// only what the button hands it: the state, the label, and the row it wraps.
+const switchFadeCtrl = vi.hoisted(() => ({
+  calls: [] as { state: string | null; label: string; reduceMotion: boolean; outgoing: unknown }[],
+}));
+vi.mock('../WallSwitchFade', () => ({
+  WallSwitchFade: ({
+    state,
+    label,
+    reduceMotion,
+    children,
+    renderOutgoing,
+  }: Children & {
+    state: string | null;
+    label: string;
+    reduceMotion: boolean;
+    renderOutgoing: (label: string) => ReactNode;
+  }) => {
+    switchFadeCtrl.calls.push({ state, label, reduceMotion, outgoing: renderOutgoing('Switch to Spray wall') });
+    return createElement('div', { 'data-testid': 'wall-switch-fade' }, children);
+  },
+}));
 
 import { act } from '@testing-library/react';
 import { WallControlButton, type WallControlSwap } from '../WallControlButton';
@@ -279,6 +301,7 @@ afterEach(() => {
   swipeCtrl.noteLongPress.mockClear();
   swipeCtrl.options = [];
   platformCtrl.os = 'ios';
+  switchFadeCtrl.calls = [];
 });
 
 type ModelOptions = {
@@ -503,6 +526,61 @@ describe('WallControlButton', () => {
       ]);
       cleanup();
     }
+  });
+
+  // #8510: Switch to {board} is the one state without the bulb. This phone
+  // holds the link, so the model's bulb look is lit; the button stays tonal.
+  it('draws the transfer glyph for Switch to {board}, with no face, no chevrons and no hold', () => {
+    const model = resolveWallControl({
+      commitButton: null,
+      pressAction: 'disconnect',
+      holderIsAuthoritative: false,
+      localConnected: true,
+      pending: false,
+      displayedLit: false,
+      offWall: true,
+      switchBoard: {
+        via: 'owned',
+        name: 'Spray wall',
+        brand: 'Spray wall',
+        activeName: 'Kilter',
+        activeBrand: 'Kilter',
+      },
+      wallHeldLocally: false,
+      holderIsSelfAccount: false,
+      selfFace: { name: 'Me', avatarUrl: 'me.png' },
+      crewFace: null,
+      confirmArmed: false,
+      commitLabel: 'putOnWall',
+      otherClimbLit: false,
+      writing: false,
+      navigationCommits: true,
+      swipeToDriveEnabled: true,
+    });
+    expect(model.look).toBe('lit');
+    const onSwipe = vi.fn(() => 'started' as const);
+    const { container, getByTestId } = renderButton(model, { onSwipe });
+    expect(container.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('transfer');
+    expect(container.querySelector('[data-avatar]')).toBeNull();
+    expect(container.querySelector('[data-testid="play-drawer-wall-control-swipe-hint"]')).toBeNull();
+    expect(getByTestId('play-drawer-wall-control').getAttribute('data-long-press')).toBe('false');
+    // This file's `t` echoes keys (wall-control-model test measures real English).
+    expect(getByTestId('play-drawer-wall-control').getAttribute('aria-label')).toBe(
+      'playView.wallControl.switchToBoard:{"board":"Spray wall"}, playView.wallControl.youAreOn:{"board":"Kilter"}',
+    );
+    // The fade wraps the resting row, and knows the state it leaves from.
+    expect(switchFadeCtrl.calls.at(-1)).toMatchObject({
+      state: 'switch_board',
+      label: 'playView.wallControl.switchToBoard:{"board":"Spray wall"}',
+      reduceMotion: false,
+    });
+  });
+
+  it('draws the transfer glyph on the outgoing copy the fade lays over the new label', () => {
+    renderButton(modelFor('connect'));
+    const outgoing = render(createElement('div', null, switchFadeCtrl.calls.at(-1)?.outgoing as ReactNode));
+    expect(outgoing.container.querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('transfer');
+    expect(outgoing.container.textContent).toBe('Switch to Spray wall');
   });
 
   it('shows the model’s holder face at the trailing edge, and no face with no holder', () => {

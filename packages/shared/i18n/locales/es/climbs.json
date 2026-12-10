@@ -423,7 +423,8 @@
       "setTriesAria_one": "Marcar {{count}} intento",
       "setTriesAria_other": "Marcar {{count}} intentos",
       "moreTriesAria": "Un intento más",
-      "firstAscent": "Primer ascenso: fija el grado del bloque para registrar un encadene."
+      "firstAscent": "Primer ascenso: fija el grado del bloque para registrar un encadene.",
+      "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {
       "climbType": {

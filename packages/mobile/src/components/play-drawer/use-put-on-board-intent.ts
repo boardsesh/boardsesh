@@ -9,10 +9,13 @@ import type { WallControlAction } from './wall-control';
  * walk to: nothing to press, and no bar tap to count), and never a stop: the
  * request asked to put the pick up, and a control that reads You are driving
  * the wall has the climb on screen lit already, so a stop would end the drive
- * the climber never asked to end.
+ * the climber never asked to end. Never Switch to {board} either (#8510): the
+ * request asked to light the pick, and a board changes only on the climber's
+ * own tap on Switch. The MiniPlayer finds gym boards from its own list, so it
+ * can ask while the player has nowhere at this gym to walk to.
  */
 export function putOnBoardIntentPresses(action: WallControlAction): boolean {
-  return action !== 'noop' && action !== 'stop_driving' && action !== 'stop_window';
+  return action !== 'noop' && action !== 'stop_driving' && action !== 'stop_window' && action !== 'switch_board';
 }
 
 /**

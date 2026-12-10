@@ -1745,7 +1745,7 @@ describe('DrawerHostProvider switching to a board at this gym', () => {
     await waitFor(() => expect(routes.at(-1)).toBeDefined());
 
     act(() => {
-      routes.at(-1)?.onSwitchBoard({ boardName: 'tension', layoutId: 8, sizeId: 7, setIds: '5,6', angle: 35 });
+      void routes.at(-1)?.onSwitchBoard({ boardName: 'tension', layoutId: 8, sizeId: 7, setIds: '5,6', angle: 35 });
     });
 
     await waitFor(() => expect(switchBoardMock).toHaveBeenCalledTimes(1));
@@ -1764,7 +1764,7 @@ describe('DrawerHostProvider switching to a board at this gym', () => {
     await waitFor(() => expect(routes.at(-1)).toBeDefined());
 
     act(() => {
-      routes.at(-1)?.onSwitchBoard({ boardName: 'moonboard', layoutId: 6, sizeId: 1, setIds: '24', angle: 40 });
+      void routes.at(-1)?.onSwitchBoard({ boardName: 'moonboard', layoutId: 6, sizeId: 1, setIds: '24', angle: 40 });
     });
 
     expect(switchBoardMock).not.toHaveBeenCalled();
@@ -1923,8 +1923,8 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
   // #5099: the drawer can discover the mismatch from the climb it is SHOWING —
   // a queue item carried over from a board switch — with nobody having set an
   // override. It then hands the board it resolved to this handler; without that
-  // the handler reads its empty override, returns early, and the only button on
-  // the switch-board scrim does nothing.
+  // the handler reads its empty override, returns early, and Switch to {board}
+  // on the wall button does nothing.
   it('switches to the board the drawer resolved for the climb when no override is set', async () => {
     myBoards.boards = [ownedAdjustable];
     const hosts: Array<HostValue> = [];
@@ -1950,8 +1950,13 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
       setIds: '5,6',
       angle: 55,
     };
+    // #8510: the wall button's label names the same board the tap goes to.
+    expect(routes.at(-1)?.resolveSwitchBoard(climbBoard)).toMatchObject({
+      via: 'owned',
+      board: { uuid: 'board-tension' },
+    });
     act(() => {
-      routes.at(-1)?.onSwitchBoard(climbBoard);
+      void routes.at(-1)?.onSwitchBoard(climbBoard);
     });
 
     expect(switchBoardMock.mock.calls[0]?.[0]).toMatchObject({ uuid: 'board-tension' });
@@ -1959,8 +1964,8 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
 
   // `boardLooselyMatches` only compares name + layout, so the board it "finds"
   // can be the one the climber is already standing at (a same-layout, bigger-size
-  // climb). Switching there changes nothing, the prompt that sent them here
-  // never clears, and the scrim's only button is dead.
+  // climb). Switching there changes nothing, the climb stays on a board
+  // elsewhere, and Switch to {board} is a dead button.
   it('routes to the picker rather than re-selecting the board already active', async () => {
     myBoards.boards = [{ ...activeBoard.defaultStored }];
     const routes: Array<RouteValue> = [];
@@ -1971,14 +1976,17 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
     await waitFor(() => expect(routes.at(-1)).toBeDefined());
 
     const stored = activeBoard.defaultStored;
+    const climbBoard: BoardConfig = {
+      boardName: stored.boardType,
+      layoutId: stored.layoutId,
+      sizeId: stored.sizeId,
+      setIds: stored.setIds,
+      angle: stored.angle,
+    };
+    // The label says the picker too, so its hint reads "Opens your boards".
+    expect(routes.at(-1)?.resolveSwitchBoard(climbBoard)).toMatchObject({ via: 'picker' });
     act(() => {
-      routes.at(-1)?.onSwitchBoard({
-        boardName: stored.boardType,
-        layoutId: stored.layoutId,
-        sizeId: stored.sizeId,
-        setIds: stored.setIds,
-        angle: stored.angle,
-      });
+      void routes.at(-1)?.onSwitchBoard(climbBoard);
     });
 
     expect(switchBoardMock).not.toHaveBeenCalled();
@@ -1987,8 +1995,8 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
   });
 
   // An override is pinned once, at open time; the drawer can then be swiped onto
-  // a climb from a THIRD board. The overlay names the shown climb's board, so
-  // reading the stale override would switch to a board the prompt never named.
+  // a climb from a THIRD board. The wall button names the shown climb's board,
+  // so reading the stale override would switch to a board its label never named.
   it('prefers the shown climb board over a stale opener override', async () => {
     const ownedThirdBoard: UserBoard = {
       ...activeBoard.defaultStored,
@@ -2028,14 +2036,14 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
 
     // Swiped onto a climb from board B (Kilter Homewall); the drawer resolves and
     // names THAT board, so that is the board the switch must land on.
+    const boardB: BoardConfig = { boardName: 'kilter', layoutId: 8, sizeId: 17, setIds: '1,20', angle: 30 };
+    expect(routes.at(-1)?.resolveSwitchBoard(boardB)).toMatchObject({
+      via: 'owned',
+      name: 'Kilter Homewall',
+      board: { uuid: 'board-kilter-homewall' },
+    });
     act(() => {
-      routes.at(-1)?.onSwitchBoard({
-        boardName: 'kilter',
-        layoutId: 8,
-        sizeId: 17,
-        setIds: '1,20',
-        angle: 30,
-      });
+      void routes.at(-1)?.onSwitchBoard(boardB);
     });
 
     expect(switchBoardMock).toHaveBeenCalledTimes(1);
@@ -2052,7 +2060,7 @@ describe("DrawerHostProvider switch board to the climber's own board", () => {
     await waitFor(() => expect(routes.at(-1)).toBeDefined());
 
     act(() => {
-      routes.at(-1)?.onSwitchBoard();
+      void routes.at(-1)?.onSwitchBoard();
     });
 
     expect(switchBoardMock).not.toHaveBeenCalled();

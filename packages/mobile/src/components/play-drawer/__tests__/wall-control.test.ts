@@ -7,6 +7,7 @@ import {
   resolveWallHolder,
   type WallControlState,
   type WallControlStateInput,
+  type WallSwitchBoard,
 } from '../wall-control';
 
 /** No board linked, nothing in flight, nobody else holding it. */
@@ -55,8 +56,8 @@ describe('resolveWallControlState', () => {
     },
   );
 
-  // The switch-board overlay, another board's climb, a board with no lights:
-  // a tap could only re-send the head, so there is no control at all.
+  // Another board's climb with nowhere to switch, a board with no lights: a
+  // tap could only re-send the head, so there is no control at all.
   it.each([
     ['linked, lit', { pressAction: 'disconnect', localConnected: true, displayedLit: true }],
     ['linked, dark', { pressAction: 'disconnect', localConnected: true }],
@@ -70,6 +71,53 @@ describe('resolveWallControlState', () => {
     expect(resolveWallControlState({ ...base, pressAction: 'takeWall', offWall: true })).toBe('take_wall');
     expect(resolveWallControlState({ ...base, pressAction: 'releaseWall', offWall: true })).toBe('release_wall');
     expect(resolveWallControlState({ ...base, commitButton: 'putOnWall', offWall: true })).toBe('put_on_wall');
+  });
+
+  // #8510: a climb drawn on a board the climber isn't at. Nothing here can
+  // light it, so going there wins over everything this wall could offer.
+  const SPRAY: WallSwitchBoard = {
+    via: 'owned',
+    name: 'Spray wall',
+    brand: 'Spray wall',
+    activeName: 'Kilter',
+    activeBrand: 'Kilter',
+  };
+  it.each([
+    ['no board linked', {}],
+    ['linked, lit', { pressAction: 'disconnect', localConnected: true, displayedLit: true }],
+    ['linked, dark', { pressAction: 'disconnect', localConnected: true }],
+    ['a preview (Put on the wall)', { commitButton: 'putOnWall' }],
+    ['a crewmate holds this wall', { pressAction: 'relay', holderIsAuthoritative: true }],
+    ['a wall with no lights', { pressAction: 'takeWall' }],
+    ['this phone holds a wall with no lights', { pressAction: 'releaseWall' }],
+    ['no Bluetooth, nothing to press', { pressAction: 'noop' }],
+    [
+      'presence says the climb is on the wall',
+      { displayedIsWallClimb: true, presenceFresh: true, pressAction: 'connect' },
+    ],
+  ] as Array<[string, Partial<WallControlStateInput>]>)(
+    'switches boards for a climb elsewhere: %s',
+    (_s, overrides) => {
+      expect(resolveWallControlState({ ...base, ...overrides, offWall: true, switchBoard: SPRAY })).toBe(
+        'switch_board',
+      );
+    },
+  );
+
+  it('keeps the gym branch ahead of the switch: a board at this gym is a walk', () => {
+    expect(resolveWallControlState({ ...base, offWall: true, gymBoardName: 'MoonBoard', switchBoard: SPRAY })).toBe(
+      'move_to_board',
+    );
+    expect(
+      resolveWallControlState({
+        ...base,
+        commitButton: 'putOnWall',
+        offWall: true,
+        gymBoardName: 'MoonBoard',
+        crewGymBoard: true,
+        switchBoard: SPRAY,
+      }),
+    ).toBe('put_on_wall');
   });
 
   it('never says lit without this phone’s link: presence alone can name a climb lit hours ago', () => {
@@ -90,9 +138,11 @@ describe('isActionableWallControlState', () => {
       'crew',
       'take_wall',
       'release_wall',
+      'move_to_board',
+      'switch_board',
       null,
     ];
-    expect(states.filter(isActionableWallControlState)).toEqual(['connect', 'put_on_wall']);
+    expect(states.filter(isActionableWallControlState)).toEqual(['connect', 'put_on_wall', 'switch_board']);
   });
 });
 
@@ -107,6 +157,7 @@ describe('isWallControlDrawn', () => {
   it('counts the wall button in every state it asks in', () => {
     expect(isWallControlDrawn(layout({}), 'connect')).toBe(true);
     expect(isWallControlDrawn(layout({}), 'put_on_wall')).toBe(true);
+    expect(isWallControlDrawn(layout({}), 'switch_board')).toBe(true);
   });
 
   it('counts the bulb, back in the first row, for a connect while the second row is taken', () => {

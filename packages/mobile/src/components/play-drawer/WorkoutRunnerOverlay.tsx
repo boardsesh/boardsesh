@@ -14,7 +14,8 @@
 // finishing meanwhile still shows its card on the way back). A solo swipe is
 // not a preview: it moves the wall, and the rest ends with the move, as on Next,
 // so swiping back finds no rest card until the next go. They also wait while
-// something else owns the board: the end-of-list card or the switch-board gate.
+// something else owns the board (the end-of-list card), and for a climb drawn
+// on a board elsewhere, which isn't the climb on the wall.
 //
 // "Workout done" opens when the workout finishes while the player is up, never
 // because the player opened on a workout that was already done (the Record

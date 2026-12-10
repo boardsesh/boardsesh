@@ -83,6 +83,7 @@ function runners(): MockRunners {
     openSheet: vi.fn<() => void>(),
     lightAgain: vi.fn<() => boolean>(() => true),
     moveToBoard: vi.fn<() => void>(),
+    switchBoard: vi.fn<() => void>(),
     drive: vi.fn<(startedBy: string) => DriveStartOutcome>(() => 'started'),
     keepLighting: vi.fn<(plan: KeepLightingPlan) => void>(),
   };
@@ -156,6 +157,62 @@ describe('useWallControl', () => {
       action: 'move_to_board',
       control: 'button',
     });
+  });
+
+  // #8510: the climb is drawn on a board the climber isn't at. The tap makes
+  // that board theirs; the switch gives its own selection tick, so this one is silent.
+  it.each(['gym', 'owned', 'picker'] as const)(
+    'switches boards on a tap on Switch to {board} (%s), with no buzz of its own, and logs the route',
+    (via) => {
+      const { hook, run } = setup(
+        modelFor('switch_board', 'switch_board', {
+          switchBoard: { via, name: 'Spray wall', brand: 'Spray wall', activeName: 'Kilter', activeBrand: 'Kilter' },
+        }),
+      );
+      act(() => hook.result.current.press('bulb'));
+      expect(run.switchBoard).toHaveBeenCalledOnce();
+      for (const other of ['light', 'toggle', 'disconnect', 'openSheet', 'lightAgain', 'moveToBoard'] as const) {
+        expect(run[other]).not.toHaveBeenCalled();
+      }
+      expect(run.drive).not.toHaveBeenCalled();
+      for (const buzz of Object.values(haptics)) expect(buzz).not.toHaveBeenCalled();
+      expect(analytics.tapped).toHaveBeenCalledOnce();
+      expect(analytics.tapped).toHaveBeenCalledWith({
+        state: 'switch_board',
+        action: 'switch_board',
+        control: 'bulb',
+        via,
+      });
+    },
+  );
+
+  it('does nothing on a hold, even while this phone holds a link to the board it is on', () => {
+    // The real resolver: this phone is linked to the Kilter and has a climb lit.
+    const model = resolveWallControl({
+      commitButton: null,
+      pressAction: 'disconnect',
+      holderIsAuthoritative: false,
+      localConnected: true,
+      pending: false,
+      displayedLit: false,
+      offWall: false,
+      wallHeldLocally: false,
+      holderIsSelfAccount: false,
+      selfFace: null,
+      crewFace: null,
+      confirmArmed: false,
+      commitLabel: 'putOnWall',
+      otherClimbLit: true,
+      writing: false,
+      navigationCommits: false,
+      switchBoard: { via: 'gym', name: 'Spray wall', brand: 'Spray wall', activeName: 'Kilter', activeBrand: 'Kilter' },
+    });
+    expect(model.state).toBe('switch_board');
+    const { hook, run } = setup(model);
+    act(() => hook.result.current.longPress('button'));
+    for (const runner of Object.values(run)) expect(runner).not.toHaveBeenCalled();
+    expect(analytics.opened).not.toHaveBeenCalled();
+    for (const buzz of Object.values(haptics)) expect(buzz).not.toHaveBeenCalled();
   });
 
   // #7113: a press on the frosted button stops driving and keeps the link.
@@ -337,6 +394,22 @@ describe('useWallControl', () => {
     hook.rerender({ model: modelFor('connect', 'connect') });
     expect(analytics.shown).toHaveBeenCalledOnce();
     expect(analytics.shown).toHaveBeenCalledWith({ state: 'connect', climbUuid: 'climb-1' });
+  });
+
+  it('counts Wall Control Shown for Switch to {board} too, once per climb', () => {
+    const switching = modelFor('switch_board', 'switch_board', {
+      switchBoard: {
+        via: 'owned',
+        name: 'Spray wall',
+        brand: 'Spray wall',
+        activeName: 'Kilter',
+        activeBrand: 'Kilter',
+      },
+    });
+    const { hook } = setup(switching);
+    hook.rerender({ model: switching });
+    expect(analytics.shown).toHaveBeenCalledOnce();
+    expect(analytics.shown).toHaveBeenCalledWith({ state: 'switch_board', climbUuid: 'climb-1' });
   });
 });
 

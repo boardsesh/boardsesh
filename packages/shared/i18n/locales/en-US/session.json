@@ -1,9 +1,4 @@
 {
-  "boardMismatch": {
-    "title": "Switch to {{board}} to climb this",
-    "subtitle": "This is a {{board}} climb. Switch boards to queue it.",
-    "cta": "Switch board"
-  },
   "metadata": {
     "detail": {
       "notFoundTitle": "Session Not Found",
@@ -998,7 +993,9 @@
         "previewFirstAnnounce": "Preview, not on the wall. Put on board lights it."
       },
       "backToCurrentNamed": "Back to your climb: {{name}}",
-      "backToWallNamed": "Back to the climb on the wall: {{name}}"
+      "backToWallNamed": "Back to the climb on the wall: {{name}}",
+      "otherBoardClimb": "{{board}} climb",
+      "otherBoardClimbYoureOn": "{{board}} climb · you're on {{active}}"
     },
     "wallControl": {
       "connectHint": "Connects your board and lights this climb",
@@ -1045,7 +1042,12 @@
       "windowStartedMinute": "You are driving the wall. It stops a minute after the last climb lights. Light every climb keeps it going.",
       "windowStartedMinutes_other": "You are driving the wall. It stops {{count}} minutes after the last climb lights. Light every climb keeps it going.",
       "sheetStatusPreview": "Preview · not on the wall",
-      "sheetStatusDriving": "You are driving the wall. Every climb you pick lights up."
+      "sheetStatusDriving": "You are driving the wall. Every climb you pick lights up.",
+      "switchToBoard": "Switch to {{board}}",
+      "switchBoard": "Switch board",
+      "youAreOn": "You're on {{board}}",
+      "switchBoardHint": "Switches to {{board}}. This climb stays open.",
+      "switchBoardPickerHint": "Opens your boards"
     },
     "setActive": "Set active",
     "paneEmpty": {

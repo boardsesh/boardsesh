@@ -5,6 +5,10 @@ import { resolveDisplayGrade } from '../../lib/boardsesh-grade-display';
 import { StorySprayBoard } from './StorySprayBoard';
 import type { StoryBoardFixture } from '../fixtures/boards';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
+import { useTranslation } from 'react-i18next';
+import { PlayListContext } from '../../components/play-drawer/PlayListContext';
+import { resolveTopListContextFrame } from '../../components/play-drawer/top-list-context-frame';
+import { formatBrowseCaption, type TrackLabelParts } from '../../components/play-drawer/track-label-text';
 import { useCallback, useMemo, useState } from 'react';
 import { useAnimatedReaction, useSharedValue } from 'react-native-reanimated';
 import { useWallSwap } from '../../components/play-drawer/use-wall-swap';
@@ -34,6 +38,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { STORY_BOARD, STORY_CLIMBS } from '../fixtures/climbs';
 import { spacing } from '../../theme/tokens';
 import { StoryBoard } from './StoryBoard';
+import { formatBoardKindLabel } from '../../lib/boards/climb-render-board';
 import type { StoryRenderControls } from './types';
 
 const noop = () => {};
@@ -44,8 +49,21 @@ const noop = () => {};
  */
 const BOARD_SWAPS = climbOverlayGpuApiVersion >= WALL_SWAP_NATIVE_API;
 const STORY_SWAP_LOOK = swapLookTransition(PLAYER_SWAP_LOOK);
-/** `driving`: this phone drives the wall (a live drive), so the wall button wears the frost. */
-export type PlayerSceneState = 'lit' | 'driving' | 'preview' | 'crew' | 'dark' | 'disconnected' | 'busy';
+/**
+ * `driving`: this phone drives the wall (a live drive), so the wall button wears the frost.
+ * `otherBoard` (#8510): the climber is at a Kilter, linked to it, and the climb
+ * on screen is drawn on the fixture's board. The wall button says Switch to
+ * {board}; a tap switches, and the label cross-fades to what that board offers.
+ */
+export type PlayerSceneState = 'lit' | 'driving' | 'preview' | 'crew' | 'dark' | 'disconnected' | 'busy' | 'otherBoard';
+/** The board the climber is at in the `otherBoard` state. */
+const OTHER_BOARD_ACTIVE_NAME = 'Kilter';
+/** A workout stage on the top bar's first line, so the caption takes its short form. */
+const STORY_WORKOUT_STAGE: TrackLabelParts = {
+  name: 'Power endurance',
+  count: 'Rep 2 of 4',
+  accessibilityLabel: 'Power endurance, Rep 2 of 4',
+};
 /** The production player's layout, header, board and actions driven entirely by local story state. */
 export function PlayerScene({
   state = 'lit',
@@ -54,8 +72,11 @@ export function PlayerScene({
   onReady,
   onError,
   swipeBoard = false,
+  workout = false,
 }: StoryRenderControls & {
   state?: PlayerSceneState;
+  /** A workout runs: its stage names the top bar's first line. */
+  workout?: boolean;
   boardControl?: 'wallButton' | 'lightbulb';
   fixture?: StoryBoardFixture;
   /**
@@ -66,6 +87,7 @@ export function PlayerScene({
   swipeBoard?: boolean;
 }) {
   const { systemColors } = useTheme();
+  const { t } = useTranslation('session');
   const insets = useSafeAreaInsets();
   const sideInsets = playContentSideInsets('route', useHorizontalSafeArea());
   const [index, setIndex] = useState(0);
@@ -81,7 +103,23 @@ export function PlayerScene({
   const toggleMirror = useCallback(() => setMirrored((current) => !current), []);
   const toggleFavorite = useCallback(() => setFavorite((current) => !current), []);
   const preview = state === 'preview' || state === 'crew' || state === 'busy';
+  // Until the climber switches: then the fixture's board is theirs, and the
+  // scene reads as that board's own state.
+  const [switched, setSwitched] = useState(false);
+  const onOtherBoard = state === 'otherBoard' && !switched;
+  const { t: tBoards } = useTranslation('boards');
+  // The player's own naming, so a spray fixture reads "Spraywall" as in the app.
+  const otherBoardName = formatBoardKindLabel(board.boardName, tBoards('mobile.boardDetail.spray.kind'));
   const wallControl = resolveWallControl({
+    switchBoard: onOtherBoard
+      ? {
+          via: 'owned',
+          name: otherBoardName,
+          brand: otherBoardName,
+          activeName: OTHER_BOARD_ACTIVE_NAME,
+          activeBrand: OTHER_BOARD_ACTIVE_NAME,
+        }
+      : null,
     commitButton: preview ? 'putOnWall' : null,
     pressAction: fixture.spray
       ? lit
@@ -107,6 +145,20 @@ export function PlayerScene({
     writing: false,
     navigationCommits: !preview,
     driveMode: state === 'driving' ? 'live' : undefined,
+  });
+  // The top bar: the workout stage, and the caption naming another board's climb.
+  const caption = onOtherBoard
+    ? formatBrowseCaption({ kind: 'otherBoard', boardName: otherBoardName, activeName: OTHER_BOARD_ACTIVE_NAME }, t, {
+        sharesLine: workout,
+      })
+    : null;
+  const topParts = workout ? STORY_WORKOUT_STAGE : null;
+  const topFrame = resolveTopListContextFrame({
+    isPane: false,
+    chromeButtonSize: 44,
+    trailingContentWidth: 44,
+    hasMenu: true,
+    gap: spacing[2],
   });
   // Driving draws the frost from the climb's lit holds, as the real player
   // does; a spray wall has no lights, so it never frosts.
@@ -175,6 +227,13 @@ export function PlayerScene({
             closeLabel="Close"
             chromeButtonSize={44}
             trailing={<ChromeIconButton icon="more" onPress={noop} accessibilityLabel="More actions" />}
+            caption={
+              topParts || caption ? (
+                <View style={[styles.topListContext, { left: topFrame.left, right: topFrame.right }]}>
+                  <PlayListContext parts={topParts} caption={caption} />
+                </View>
+              ) : undefined
+            }
           />
         }
         header={
@@ -252,7 +311,8 @@ export function PlayerScene({
             wallGlow={wallGlow}
             wallSwap={wallSwap}
             boardControl={boardControl}
-            onWallControlPress={() => setLit((current) => !current)}
+            onWallControlPress={() => (onOtherBoard ? setSwitched(true) : setLit((current) => !current))}
+            tickBoardValue={onOtherBoard ? t('playView.wallState.otherBoardClimb', { board: otherBoardName }) : null}
             currentAngle={board.angle}
             ascentCount={0}
             onPrevClick={previous}
@@ -281,4 +341,8 @@ export function PlayerScene({
     </View>
   );
 }
-const styles = StyleSheet.create({ root: { flex: 1 }, grabber: { height: spacing[4] } });
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  grabber: { height: spacing[4] },
+  topListContext: { position: 'absolute', top: 0, height: 44, justifyContent: 'center' },
+});
