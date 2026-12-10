@@ -64,7 +64,7 @@
       "logbookRead": "查看你在所有训练板上的每条攀爬记录",
       "logbookOnlyMe": "包括设为“仅自己可见”的攀爬记录",
       "logbookUnlisted": "包括你记录过的其他定线员的不公开线路和草稿",
-      "logbookSpraywall": "他人设为私密或仅链接可见的喷点墙上的线路不会包含名称",
+      "logbookSpraywall": "他人设为私密或仅链接可见的 Spraywall 上的线路不会包含名称",
       "offlineAccess": "保持这些访问权限，直到你断开连接",
       "other": "其他权限：{{scope}}",
       "workoutsRead": "读取该应用安排的训练结果",

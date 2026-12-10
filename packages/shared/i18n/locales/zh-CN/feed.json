@@ -5,9 +5,9 @@
   },
   "mobile": {
     "home": {
-      "betaOpenError": "无法打开该攀爬方法视频。",
-      "betaCardLabel": "打开攀爬方法视频",
-      "feedTitle": "伙伴的动态",
+      "betaOpenError": "无法打开该 Beta 视频。",
+      "betaCardLabel": "打开 Beta 视频",
+      "feedTitle": "岩友的动态",
       "signInTitle": "登录查看动态",
       "signInBody": "关注攀岩者，在这里查看他们的攀爬活动和每日完攀。",
       "searchAction": "寻找攀岩者",
@@ -18,7 +18,7 @@
       "boardEmptyBody": "来记录第一场攀爬活动，或看看大家在爬什么。",
       "boardEmptyCta": "浏览所有人的动态",
       "scope": {
-        "myCrew": "我的伙伴",
+        "myCrew": "我的岩友",
         "everyone": "所有人",
         "findGym": "寻找附近的岩馆",
         "hint": "切换显示哪些人的攀爬动态"
@@ -34,7 +34,7 @@
           "weeksRunning_one": "连续 {{count}} 周",
           "weeksRunning_other": "连续 {{count}} 周",
           "recordFirstGrade": "新纪录：首次完攀 {{grade}}",
-          "recordHardestFlash": "新纪录：最高难度一次完攀，{{grade}}",
+          "recordHardestFlash": "新纪录：最高难度 Flash，{{grade}}",
           "recordClimb": "{{record}} · {{climb}}",
           "empty": "记录一次完攀，开启新的一周",
           "dayClimbed": "{{day}}，有攀爬",
@@ -52,7 +52,7 @@
           "lastWorkoutSends_other": "{{count}} 次完攀"
         },
         "projects": {
-          "title": "继续攻克目标",
+          "title": "继续磕线",
           "tries_one": "{{count}} 次尝试",
           "tries_other": "{{count}} 次尝试",
           "seeAll": "查看全部",
@@ -60,24 +60,24 @@
         },
         "newBenchmarks": {
           "titleVerified": "新的已认证线路",
-          "titleBenchmarks": "新的基准线路",
+          "titleBenchmarks": "新的 Benchmark",
           "titleMixed": "你的训练板有新线路",
           "caption_one": "你的 {{size}} 训练板上有 {{count}} 条新线路",
           "caption_other": "你的 {{size}} 训练板上有 {{count}} 条新线路",
           "captionBoards_one": "你的训练板上有 {{count}} 条新线路",
           "captionBoards_other": "你的训练板上有 {{count}} 条新线路",
           "eyebrowVerified": "已认证 {{date}}",
-          "eyebrowBenchmark": "基准线路 {{date}}",
+          "eyebrowBenchmark": "Benchmark {{date}}",
           "seeAll_one": "查看全部 {{count}} 条",
           "seeAll_other": "查看全部 {{count}} 条",
           "markSeen": "标记为已看",
-          "markSeenA11y": "将这些新基准线路标记为已看",
+          "markSeenA11y": "将这些新 Benchmark 标记为已看",
           "listCaptionVerified_one": "{{count}} 条新的已认证线路",
           "listCaptionVerified_other": "{{count}} 条新的已认证线路",
-          "listCaptionBenchmark_one": "{{count}} 条新的基准线路",
-          "listCaptionBenchmark_other": "{{count}} 条新的基准线路",
+          "listCaptionBenchmark_one": "{{count}} 条新的 Benchmark",
+          "listCaptionBenchmark_other": "{{count}} 条新的 Benchmark",
           "listEmpty": "你的训练板暂时没有新线路",
-          "listError": "无法加载新的基准线路"
+          "listError": "无法加载新的 Benchmark"
         },
         "playlists": {
           "title": "适合你的难度，尚未完攀",
@@ -85,15 +85,15 @@
         },
         "empty": {
           "title": "你的首页是空的",
-          "body": "重新开启各个栏目，查看训练板、攀爬活动或伙伴的动态。"
+          "body": "重新开启各个栏目，查看训练板、攀爬活动或岩友的动态。"
         },
         "beta": {
-          "title": "最新攀爬方法",
-          "titleBoard": "这块训练板的最新攀爬方法",
-          "empty": "还没有攀爬方法视频",
-          "error": "无法加载攀爬方法视频。",
-          "offline": "没有信号。恢复联网后，最新攀爬方法会再次显示。",
-          "offlineMode": "离线模式已开启。关闭后，最新攀爬方法会再次显示。",
+          "title": "最新 Beta",
+          "titleBoard": "这块训练板的最新 Beta",
+          "empty": "还没有 Beta 视频",
+          "error": "无法加载 Beta 视频。",
+          "offline": "没有信号。恢复联网后，最新 Beta 会再次显示。",
+          "offlineMode": "离线模式已开启。关闭后，最新 Beta 会再次显示。",
           "unknownClimb": "未知线路",
           "openClimb": "打开 {{climb}}"
         }
@@ -134,10 +134,10 @@
         "body": "关注你的人可以在这里看到并加入。",
         "cta": "开始攀爬活动",
         "bleTitle": "你正在使用 {{board}}",
-        "bleBody": "开始一场攀爬活动，让伙伴们加入。"
+        "bleBody": "开始一场攀爬活动，让岩友们加入。"
       },
       "find": {
-        "title": "叫上伙伴",
+        "title": "叫上岩友",
         "body": "关注攀岩者，在这里查看他们正在进行的攀爬活动。",
         "cta": "寻找攀岩者"
       },
@@ -178,17 +178,17 @@
   "ascentsFeed": {
     "mirrored": "镜像",
     "setBy": "{{name}} 定线",
-    "benchmark": "基准线路",
+    "benchmark": "Benchmark",
     "empty": "还没有完攀记录"
   },
   "betaVideos": {
-    "shareBeta": "分享攀爬方法",
-    "addedToast": "视频已添加到攀爬方法",
+    "shareBeta": "分享 Beta",
+    "addedToast": "视频已添加到 Beta",
     "addError": "无法添加视频，请重试。",
     "urlPlaceholder": "Instagram 或 TikTok 链接",
-    "urlLabel": "攀爬方法视频链接",
-    "urlLabelForClimb": "{{name}} 的攀爬方法视频链接",
-    "defaultHelper": "粘贴公开的 Instagram 短视频、帖子或 TikTok 链接，让其他人看看你的攀爬方法。",
+    "urlLabel": "Beta 视频链接",
+    "urlLabelForClimb": "{{name}} 的 Beta 视频链接",
+    "defaultHelper": "粘贴公开的 Instagram 短视频、帖子或 TikTok 链接，让其他人看看你的 Beta。",
     "cancel": "取消",
     "copyAndOpenInstagram": "复制并打开 Instagram",
     "instagramCopyFailed": "无法复制配文，请重试。",
@@ -257,17 +257,17 @@
     "climbCount_other": "{{count}} 条线路",
     "sendsCount_one": "{{count}} 次完攀",
     "sendsCount_other": "{{count}} 次完攀",
-    "flashesCount_one": "{{count}} 次一次完攀",
-    "flashesCount_other": "{{count}} 次一次完攀",
+    "flashesCount_one": "{{count}} 次 Flash",
+    "flashesCount_other": "{{count}} 次 Flash",
     "hardestGrade": "最高难度 {{grade}}",
     "status": {
-      "flash": "一次完攀",
+      "flash": "Flash",
       "send": "完攀",
       "attempt": "尝试"
     },
     "hardest": "最高难度",
-    "betaEyebrow": "攀爬方法",
-    "betaBy": "{{name}} 的攀爬方法",
+    "betaEyebrow": "Beta",
+    "betaBy": "{{name}} 的 Beta",
     "gradeSpread": "难度从 {{min}} 到 {{max}}，{{sends}} 次完攀",
     "unknownClimb": "未知线路",
     "attempts_one": "{{count}} 次尝试",

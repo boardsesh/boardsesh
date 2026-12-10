@@ -20,7 +20,7 @@
       "weekly": {
         "sessions": "攀爬活动",
         "sends": "完攀",
-        "flashes": "一次完攀"
+        "flashes": "Flash"
       },
       "streak": "连续 {{count}} 周",
       "sectionToday": "今天",
@@ -68,11 +68,11 @@
       "noClimbs": "还没有创建线路",
       "climbsError": "无法加载线路",
       "betaShelf": {
-        "title": "攀爬方法视频",
+        "title": "Beta 视频",
         "seeAll": "查看全部",
-        "allTitle": "攀爬方法视频",
-        "empty": "还没有攀爬方法视频",
-        "emptyBody": "这位攀爬者分享的攀爬方法会显示在这里。"
+        "allTitle": "Beta 视频",
+        "empty": "还没有 Beta 视频",
+        "emptyBody": "这位攀爬者分享的 Beta 会显示在这里。"
       }
     },
     "comments": {
@@ -117,24 +117,24 @@
       "tries_one": "{{count}} 次尝试",
       "tries_other": "{{count}} 次尝试",
       "status": {
-        "flash": "一次完攀",
+        "flash": "Flash",
         "send": "完攀",
         "attempt": "尝试",
         "sends": "完攀",
         "attempts": "尝试",
         "all": "全部",
-        "flashes": "一次完攀"
+        "flashes": "Flash"
       },
       "row": {
-        "project": "攻克目标",
+        "project": "磕线中",
         "stars": "{{count}}★",
         "a11ySent": "已完攀",
-        "a11yFlashed": "已一次完攀",
+        "a11yFlashed": "已 Flash",
         "a11yCommunityGrade": "社区难度 {{grade}}",
         "a11yGradeDelta": "你评为 {{logged}}，社区评为 {{consensus}}",
         "a11yStars": "评分 {{count}} 星，满分 5 星",
         "a11yHasNote": "有备注",
-        "a11yHasBetaVideo": "有攀爬方法视频",
+        "a11yHasBetaVideo": "有 Beta 视频",
         "a11yMirrored": "镜像",
         "editAction": "编辑记录",
         "deleteAction": "删除记录"
@@ -178,7 +178,7 @@
         "setterPickedAria": "定线员：{{setters}}，选择定线员",
         "setters_one": "{{count}} 位定线员",
         "setters_other": "{{count}} 位定线员",
-        "benchmarks": "基准线路",
+        "benchmarks": "Benchmark",
         "verified": "已认证",
         "gradeOpenHint": "显示难度行",
         "gradeCloseHint": "隐藏难度行",
@@ -230,8 +230,8 @@
         "allLayouts": "所有布局",
         "setter": "定线员",
         "setterAny": "不限",
-        "benchmarks": "基准线路",
-        "onlyBenchmarks": "仅基准线路",
+        "benchmarks": "Benchmark",
+        "onlyBenchmarks": "仅 Benchmark",
         "verified": "已认证",
         "onlyVerified": "仅已认证线路",
         "sectionSort": "排序",

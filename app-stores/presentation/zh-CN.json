@@ -8,11 +8,11 @@
     "description": "兼容 Kilter 和 Tension，攀爬记录汇总在一起。"
   },
   "home": {
-    "headline": "看看伙伴最近在爬什么",
+    "headline": "看看岩友最近在爬什么",
     "description": "了解最近的攀爬活动和大家正在尝试的线路。"
   },
   "climbs": {
-    "headline": "寻找下一个攻克目标",
+    "headline": "寻找下一个磕线目标",
     "description": "按难度、角度等条件浏览线路。"
   },
   "session": {
@@ -25,11 +25,11 @@
   },
   "discover": {
     "headline": "发现新线路",
-    "description": "探索适合你训练板的推荐线路集和已保存线路集。"
+    "description": "探索适合你训练板的推荐线路清单和已保存线路清单。"
   },
   "playlist": {
     "headline": "把想爬的线路放在一起",
-    "description": "打开线路集，逐条挑战。"
+    "description": "打开线路清单，逐条挑战。"
   },
   "logbook": {
     "headline": "记下每次完攀",
@@ -52,7 +52,7 @@
     "description": "换训练板，无需换应用。"
   },
   "liveQueue": {
-    "headline": "你的伙伴，\n一个实时队列。",
+    "headline": "你的岩友，\n一个实时队列。",
     "description": "一起添加线路，所有人保持同步。"
   },
   "liveClimb": {
@@ -76,12 +76,12 @@
     "description": "各块训练板，共用一份攀爬记录。"
   },
   "storeCrew": {
-    "headline": "你的伙伴，\n一个队列。",
+    "headline": "你的岩友，\n一个队列。",
     "description": "一起添加线路，每个人都能选择下一条。"
   },
   "storeSpray": {
-    "headline": "你的喷点墙，\n也能用。",
-    "description": "在喷点墙照片上定线。"
+    "headline": "你的 Spraywall，\n也能用。",
+    "description": "在 Spraywall 照片上定线。"
   },
   "storeMoreBoards": {
     "headline": "更多训练板，\n同一个应用。",
@@ -96,7 +96,7 @@
     "description": "所有攀爬记录汇总在一处。"
   },
   "cppSearch": {
-    "headline": "寻找下一个\n攻克目标",
+    "headline": "寻找下一个\n磕线目标",
     "description": "按难度筛选，隐藏已完攀线路。"
   },
   "cppLogbook": {
@@ -156,15 +156,15 @@
     "description": "也能记录 Kilter、Tension 和 MoonBoard 完攀。"
   },
   "cppSprayProjects": {
-    "headline": "继续挑战\n你的攻克目标",
+    "headline": "继续挑战\n你的磕线目标",
     "description": "找回尝试过、尚未完攀的线路。"
   },
   "cppSpraySetting": {
-    "headline": "在你的\n喷点墙上定线",
+    "headline": "在你的\nSpraywall 上定线",
     "description": "点按墙面照片上的岩点。"
   },
   "cppSprayWalls": {
-    "headline": "支持喷点墙",
+    "headline": "支持 Spraywall",
     "description": "在自己的岩墙照片上定线。"
   },
   "cppSprayWorkout": {
