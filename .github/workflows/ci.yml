@@ -56,6 +56,9 @@ jobs:
       # listing-guards step of the `guards` job (see below).
       storeMetadata: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.storeMetadata }}
       mobileLocales: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.mobileLocales }}
+      # Caption/font files are read through fs, outside Vitest's --changed
+      # import graph. Select the explicit screenshot-cjk guard for these inputs.
+      screenshotCjk: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.screenshotCjk }}
       auroraCircuitArbitration: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.auroraCircuitArbitration }}
       # The two REST-surface oracles walk packages/web/app/api/** and
       # packages/web/vercel.json with readdirSync/readFileSync at run time, so
@@ -102,9 +105,9 @@ jobs:
       # ci-location-sync-workflow.test.ts asserts on its terms; keep it in sync
       # with the job `if:`s below so a future job can gate on it again.
       runAny: ${{ github.event_name != 'pull_request' || steps.filter.outputs.anyJs == 'true' || steps.filter.outputs.web == 'true' || steps.filter.outputs.i18nCatalogs == 'true' || steps.filter.outputs.sharedSchema == 'true' || steps.filter.outputs.sharedDeps == 'true' || steps.filter.outputs.backend == 'true' || steps.filter.outputs.authCompatibility == 'true' || steps.filter.outputs.mobile == 'true' || steps.filter.outputs.ocr == 'true' || steps.filter.outputs.locationSync == 'true' || steps.filter.outputs.auroraCircuitArbitration == 'true' || steps.filter.outputs.rootCi == 'true' || steps.filter.outputs.staticAssets == 'true' }}
-      # NOTE: deployConfig, storeMetadata, mobileLocales, restSurface,
+      # NOTE: deployConfig, storeMetadata, mobileLocales, screenshotCjk, restSurface,
       # pg18Artifacts and boardRenderer are deliberately NOT part of runAny —
-      # the deploy-config, listing-guards, rest-surface and pg18-artifacts steps
+      # the deploy-config, listing-guards, screenshot-cjk, rest-surface and pg18-artifacts steps
       # of the `guards` job and the renderer-rust job gate on their own filters,
       # so a PR touching only their files runs nothing else.
     steps:
@@ -334,6 +337,12 @@ jobs:
             mobileLocales:
               - 'packages/mobile/locales/**'
               - 'scripts/mobile-locales-parity.test.ts'
+            screenshotCjk:
+              - 'app-stores/presentation/fonts/**'
+              - 'app-stores/presentation/zh-CN.json'
+              - 'scripts/subset-screenshot-cjk-font.py'
+              - 'scripts/__tests__/screenshot-cjk-font.test.ts'
+              - 'scripts/__tests__/ci-screenshot-cjk-workflow.test.ts'
             # The real-database circuit ownership assertions only need the
             # Aurora sync paths and their direct shared database contracts.
             # Root manifests/workflow config are already covered by rootCi.
@@ -1044,6 +1053,17 @@ jobs:
         id: listing-guards
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.storeMetadata == 'true' || needs.changes.outputs.mobileLocales == 'true' || needs.changes.outputs.rootCi == 'true') }}
         run: vp test run --project scripts scripts/store-metadata-limits.test.ts scripts/mobile-locales-parity.test.ts
+
+      # Binary fonts, caption JSON and the Python generator are filesystem
+      # inputs, so --changed can select zero tests for a broken subset. Run the
+      # existing coverage/compositor suite explicitly, along with this gate's contract.
+      - name: screenshot-cjk (Chinese caption glyph coverage and compositor)
+        id: screenshot-cjk
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.screenshotCjk == 'true' || needs.changes.outputs.rootCi == 'true') }}
+        run: >-
+          vp test run --project scripts
+          scripts/__tests__/screenshot-cjk-font.test.ts
+          scripts/__tests__/ci-screenshot-cjk-workflow.test.ts --reporter=agent
 
       # Deliberately not `--changed`-filtered, same rationale as deploy-config
       # and listing-guards: the spec reads docs/operations/postgres-image-digests.json, any
