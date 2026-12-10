@@ -12,6 +12,7 @@ describe('story entry points in production', () => {
     expect(load.loadStoryScreens()).toBeNull();
     expect(load.loadStoryTabLayouts()).toBeNull();
     expect(load.loadNativeActivitySetup()).toBeNull();
+    expect(load.loadVideoTranscodeSpike()).toBeNull();
     expect(load.loadStoryRoot()).toBeNull();
     expect(load.loadStoryErrorBoundary()).toBeNull();
     expect(Object.keys(load).sort()).toEqual([
@@ -20,6 +21,7 @@ describe('story entry points in production', () => {
       'loadStoryRoot',
       'loadStoryScreens',
       'loadStoryTabLayouts',
+      'loadVideoTranscodeSpike',
     ]);
   });
 });

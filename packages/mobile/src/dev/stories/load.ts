@@ -18,6 +18,14 @@ export function loadNativeActivitySetup(): typeof import('./NativeActivitySetup'
   return __DEV__ ? (require('./NativeActivitySetup') as typeof import('./NativeActivitySetup')).default : null;
 }
 
+/** Local video benchmark; never collected by production Metro. */
+export function loadVideoTranscodeSpike(): typeof import('../video-transcode/VideoTranscodeSpike').default | null {
+  return __DEV__
+    ? (require('../video-transcode/VideoTranscodeSpike') as typeof import('../video-transcode/VideoTranscodeSpike'))
+        .default
+    : null;
+}
+
 /** Real native/tab navigation, still isolated from application services. */
 export function loadStoryTabLayouts(): typeof import('./StoryTabLayout') | null {
   return __DEV__ ? (require('./StoryTabLayout') as typeof import('./StoryTabLayout')) : null;

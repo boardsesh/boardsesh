@@ -1,0 +1,18 @@
+appId: com.boardsesh.app
+name: Local native video export spike
+# Install the fixtures using docs/mobile/video-transcode-spike.md first.
+# Pass FIXTURE=portrait-60s|landscape-60s and PRESET=720p|1080p.
+---
+- openLink: 'com.boardsesh.app://dev/stories/video-transcode?fixture=${FIXTURE}'
+- tapOn:
+    text: Open
+    optional: true
+- extendedWaitUntil:
+    visible: 'Synthetic fixture: ${FIXTURE}'
+    timeout: 60000
+- tapOn: 'Export ${PRESET}'
+- extendedWaitUntil:
+    visible: 'Export complete.*'
+    timeout: 120000
+- assertVisible: '.*avc1/aac.*'
+- takeScreenshot: 'video-transcode-${FIXTURE}-${PRESET}'

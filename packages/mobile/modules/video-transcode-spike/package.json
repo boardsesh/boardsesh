@@ -1,0 +1,8 @@
+{
+  "name": "@boardsesh/video-transcode-spike-module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Development-only AVFoundation video export benchmark.",
+  "license": "MIT",
+  "main": "src/index.ts"
+}
