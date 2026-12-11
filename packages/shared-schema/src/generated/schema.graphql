@@ -4539,6 +4539,17 @@ enum GymListingState {
 }
 
 """
+Why a gym's owner can't delete it themselves. Our team removes it instead,
+after a Report a problem.
+"""
+enum GymDeleteBlocker {
+  "The owner runs the gym through an approved claim or an admin handover."
+  CLAIMED
+  "A board someone else owns is listed at the gym, a synced board included."
+  OTHER_BOARDS
+}
+
+"""
 A physical gym location that can contain multiple boards.
 """
 type Gym {
@@ -4633,6 +4644,19 @@ type Gym {
   is nullable.
   """
   myPendingClaim: MyGymClaim
+  """
+  Whether the viewer may delete this gym as its owner: they listed it as a
+  climber (not through a claim or handover) and no one else's board is
+  listed at it. False for everyone but the owner, at no cost. A global
+  admin may delete any gym regardless; this field does not say so. Not in
+  GYM_FIELDS.
+  """
+  canDelete: Boolean!
+  """
+  Why the owner can't delete this gym, so the app can offer "Ask us to
+  remove it" instead. Null when they can, and for everyone but the owner.
+  """
+  deleteBlocker: GymDeleteBlocker
 }
 
 """
@@ -11495,7 +11519,12 @@ type Mutation {
   setGymGradeCollection(input: SetGymGradeCollectionInput!): Boolean!
 
   """
-  Soft-delete a gym.
+  Soft-delete a gym. Its owner may while Gym.canDelete is true: they listed
+  it as a climber and no one else's board is listed at it. Otherwise the
+  owner gets GYM_DELETE_BLOCKED with extensions.reason (a GymDeleteBlocker),
+  or GYM_CLAIM_PROBATION in the 14 days after an auto-approved claim. A
+  global admin may delete any gym. Every board comes off the gym and every
+  waiting report on it closes as deleted.
   """
   deleteGym(gymUuid: ID!): Boolean!
 

@@ -41,6 +41,7 @@ import {
 } from '../graphql/resolvers/social/gym-claim-guardrails';
 import { GYM_CLAIM_REVERT_CODES, socialGymClaimRevertMutations } from '../graphql/resolvers/social/gym-claim-revert';
 import { socialGymMutations, enrichGym } from '../graphql/resolvers/social/gyms';
+import { GYM_DELETE_BLOCKED_CODE } from '../graphql/resolvers/social/gym-delete';
 import { socialBoardMutations, socialBoardQueries } from '../graphql/resolvers/social/boards';
 import { socialGymOwnerReassignMutations } from '../graphql/resolvers/social/gym-owner-reassign';
 import { enrichDirectoryNotices } from '../graphql/resolvers/social/directory-reports/notices';
@@ -564,7 +565,14 @@ describe('probation after a claim approved itself', () => {
         authCtx(CLAIMANT),
       ),
     ).resolves.toBe(true);
-    await expect(socialGymMutations.deleteGym(null, { gymUuid: gym.uuid }, authCtx(CLAIMANT))).resolves.toBe(true);
+    // Probation is over, but a claimed gym is still our team's to remove
+    // (docs/product/gym-board-governance.md, "Deleting a gym").
+    const refusal = await expectCode(
+      socialGymMutations.deleteGym(null, { gymUuid: gym.uuid }, authCtx(CLAIMANT)),
+      GYM_DELETE_BLOCKED_CODE,
+    );
+    expect(refusal.extensions.reason).toBe('CLAIMED');
+    expect((await gymRow(gym.id)).deletedAt).toBeNull();
   });
 
   it('does not apply after a claim an admin approved', async () => {
@@ -883,7 +891,8 @@ describe('revertGymClaim', () => {
 
   it('refuses a delete when the revert commits between its owner check and the delete', async () => {
     const { gym, systemBoard, claim } = await autoApprovedGym();
-    // Past probation, so the claimant may delete the gym they own.
+    // Past probation. The owner check under the lock refuses before the
+    // claimed-gym rule is ever read.
     await ageApproval(claim.id, GYM_CLAIM_PROBATION_DAYS + 0.1);
 
     // deleteGym has read the gym and found the claimant its owner; the revert

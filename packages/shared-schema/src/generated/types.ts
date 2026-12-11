@@ -4589,6 +4589,14 @@ export type Gym = {
    * unlike canClaim, this says nothing about who is asking.
    */
   canClaimByDomain: Scalars['Boolean']['output'];
+  /**
+   * Whether the viewer may delete this gym as its owner: they listed it as a
+   * climber (not through a claim or handover) and no one else's board is
+   * listed at it. False for everyone but the owner, at no cost. A global
+   * admin may delete any gym regardless; this field does not say so. Not in
+   * GYM_FIELDS.
+   */
+  canDelete: Scalars['Boolean']['output'];
   /** Whether the current viewer may edit this gym (owner, gym admin, gym editor, or community admin/leader for one of its board types) */
   canEdit: Scalars['Boolean']['output'];
   /** Whether the current viewer may grant/revoke write access to other users (owner, gym admin, or community admin/leader for one of its board types) */
@@ -4601,6 +4609,11 @@ export type Gym = {
   contactPhone?: Maybe<Scalars['String']['output']>;
   /** When created */
   createdAt: Scalars['String']['output'];
+  /**
+   * Why the owner can't delete this gym, so the app can offer "Ask us to
+   * remove it" instead. Null when they can, and for everyone but the owner.
+   */
+  deleteBlocker?: Maybe<GymDeleteBlocker>;
   /** Optional description */
   description?: Maybe<Scalars['String']['output']>;
   /** Number of followers */
@@ -4890,6 +4903,16 @@ export type GymDayActivity = {
   /** Day of week (UTC), 0 = Sunday … 6 = Saturday. */
   dayOfWeek: Scalars['Int']['output'];
 };
+
+/**
+ * Why a gym's owner can't delete it themselves. Our team removes it instead,
+ * after a Report a problem.
+ */
+export type GymDeleteBlocker =
+  /** The owner runs the gym through an approved claim or an admin handover. */
+  | 'CLAIMED'
+  /** A board someone else owns is listed at the gym, a synced board included. */
+  | 'OTHER_BOARDS';
 
 /** createGym's duplicate check. */
 export type GymDuplicateCheckInput = {
@@ -6042,7 +6065,14 @@ export type Mutation = {
    * Published climbs cannot be deleted through this mutation.
    */
   deleteDraftClimb: Scalars['Boolean']['output'];
-  /** Soft-delete a gym. */
+  /**
+   * Soft-delete a gym. Its owner may while Gym.canDelete is true: they listed
+   * it as a climber and no one else's board is listed at it. Otherwise the
+   * owner gets GYM_DELETE_BLOCKED with extensions.reason (a GymDeleteBlocker),
+   * or GYM_CLAIM_PROBATION in the 14 days after an auto-approved claim. A
+   * global admin may delete any gym. Every board comes off the gym and every
+   * waiting report on it closes as deleted.
+   */
   deleteGym: Scalars['Boolean']['output'];
   /** Soft-delete a kiosk. Requires gym edit access. The slug is freed for reuse. */
   deleteGymKiosk: Scalars['Boolean']['output'];
@@ -16139,6 +16169,7 @@ export type ResolversTypes = ResolversObject<{
   GymClusterClaimStatus: GymClusterClaimStatus;
   GymConnection: ResolverTypeWrapper<GymConnection>;
   GymDayActivity: ResolverTypeWrapper<GymDayActivity>;
+  GymDeleteBlocker: GymDeleteBlocker;
   GymDuplicateCheckInput: GymDuplicateCheckInput;
   GymDuplicateCheckMode: GymDuplicateCheckMode;
   GymGradeCollectionOption: ResolverTypeWrapper<GymGradeCollectionOption>;
@@ -19587,12 +19618,14 @@ export type GymResolvers<
   brandPrimaryColor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   canClaim?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   canClaimByDomain?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  canDelete?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   canEdit?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   canGrantAccess?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   contactEmail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   contactPhone?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  deleteBlocker?: Resolver<Maybe<ResolversTypes['GymDeleteBlocker']>, ParentType, ContextType>;
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   followerCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   hours?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

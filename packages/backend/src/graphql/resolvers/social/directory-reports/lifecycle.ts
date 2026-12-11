@@ -33,6 +33,7 @@ import { sendDirectoryNotices, type PendingDirectoryNotice } from './notices';
 // | The board is deleted                               | every report on the board       | deleted  |
 // | Staff put a removed board back on their gym        | `relist_request` for that gym   | fixed    |
 // | `updateGym` changes the name, address or contacts  | `wrong_details` on the gym      | fixed    |
+// | `deleteGym` (its creator, or a global admin)       | every report on the gym         | deleted  |
 // | The merge tool folds the board into another        | every report on the board       | merged   |
 // | `resolveDirectoryReport`                            | that report                     | its outcome |
 //
@@ -271,6 +272,24 @@ export async function onGymDetailsEdited(
       eq(dbSchema.directoryReports.reason, 'wrong_details'),
     )!,
     { outcome: 'fixed', resolvedBy: input.actorUserId, role: resolverRoleForActor(input.actorRole) },
+  );
+}
+
+/**
+ * A gym was soft-deleted (`deleteGym`), in the caller's transaction: every
+ * waiting report on the gym closes as deleted, and its reporters are told.
+ * `role` is `creator` for the climber who listed it, `admin` for a global
+ * admin. Reports on the boards that came off it close through each board's
+ * `removed_from_gym` event, which `deleteGym` records.
+ */
+export async function onGymDeleted(
+  executor: DirectoryExecutor,
+  input: { gymId: number; actorUserId: string; role: Extract<DirectoryReportResolverRole, 'creator' | 'admin'> },
+): Promise<void> {
+  await resolveWaitingReports(
+    executor,
+    and(eq(dbSchema.directoryReports.targetKind, 'gym'), eq(dbSchema.directoryReports.gymId, input.gymId))!,
+    { outcome: 'deleted', resolvedBy: input.actorUserId, role: input.role },
   );
 }
 
