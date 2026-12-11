@@ -184,6 +184,13 @@ const STAMP_CHUNK = 5_000;
  *   2. the statistics recompute;
  *   3. the recomputed statistics (stampStatsForOfflineSync), straight after it.
  *
+ * When importing lists too, an unstamped statistics recompute first seeds and
+ * locks the affected rows, then the list writes run before these three steps.
+ * This acquires existing statistics row locks before lists, and puts list
+ * lock waits ahead of the final tick stamps.
+ * The second recompute is deliberate: it reads ticks again after the list
+ * writes, so the final statistics stamp still describes a fresh aggregate.
+ *
  * Ticks go first so each statistics row ends newer than the imported ticks it
  * counts, and the hourly self-heal (findStaleClimbStatsKeys) does not see them
  * as a dropped recompute. Statistics are stamped straight after the recompute,
@@ -202,7 +209,10 @@ const STAMP_CHUNK = 5_000;
  * new session), because the partner feeds treat `updated_at` as a field.
  *
  * Favourites, playlists and playlist climbs need no pass here. lists.ts writes
- * them with `clock_timestamp()` in the import's last phase, after every wait.
+ * them with `clock_timestamp()`, after the initial statistics recompute has
+ * acquired its row locks. Their own playlist/favourite locks can also wait, so
+ * ticks and statistics get their final stamps only after those list writes.
+ * The remaining recompute/stamps and commit must fit the sync stability window.
  */
 
 /** Step 1: the ticks this import inserted or claimed. */
@@ -374,8 +384,14 @@ export async function applyMoonBoardLogbook(
         await connection`INSERT INTO moonboard_logbook_entries (user_id, account_id, entry_id, tick_uuid)
           VALUES (${userId}, ${accountId}, ${row.entryId}, ${tickUuid})`;
       }
+      // Acquire the statistics row locks before writing list timestamps. Reuse
+      // the recompute's guarded seed for missing alias rows and the worker's
+      // existing grants. This extra pass is needed only when importing lists.
+      if (lists && changes.length) await recomputeClimbStatsBulk(db, changes);
       if (lists) listResult = await applyMoonBoardLists(db, userId, accountId, lists, byAlias);
-      // The last writes, in the order the re-dating comment above explains.
+      // List writes can wait too. Stamp ticks afterwards, then recompute from a
+      // fresh snapshot: merely re-dating the earlier aggregate could hide a
+      // concurrent send whose own recompute was lost from the hourly self-heal.
       await stampTicksForOfflineSync(
         db,
         userId,

@@ -11,7 +11,6 @@ import {
 import {
   isMoonBoardImportUnderWay,
   MOONBOARD_IMPORT_STATUS_QUERY_KEY,
-  moonBoardImportStatusQueryOptions,
   useMoonBoardImportStatusPoll,
 } from '../../lib/moonboard-import/use-moonboard-import-status';
 
@@ -21,13 +20,13 @@ import {
  * the You tab. Renders nothing.
  *
  * Flag off or signed out, it mounts nothing else, like the invite gate. Signed in,
- * it polls only while the cached status is under way and the app is in the
- * foreground (`useMoonBoardImportStatusPoll`).
+ * it polls in the foreground while the cached status is under way or a
+ * remembered import has not answered yet (`useMoonBoardImportStatusPoll`).
  *
  * The cache starts empty on every launch and sign-in, so it also remembers which
  * accounts had an import under way (`moonboard-import-under-way.ts`). For a listed
- * account it reads the status once at launch or sign-in, and the poll takes over
- * from there. An account that is not listed sends no request.
+ * account it keeps checking in the foreground until a status arrives, then
+ * follows that status. An account that is not listed sends no request.
  */
 export function MoonBoardImportStatusPoller() {
   const enabled = useMoonBoardLogbookImportEnabled();
@@ -39,7 +38,9 @@ export function MoonBoardImportStatusPoller() {
 function MoonBoardImportStatusPoll() {
   const queryClient = useQueryClient();
   const { userId } = useStoredUserId(true);
-  useMoonBoardImportStatusPoll();
+  useMoonBoardImportStatusPoll({
+    resumeRememberedImport: userId !== undefined && hasMoonBoardImportUnderWay(userId),
+  });
 
   // Once per account per mount (a launch or a sign-in). Follows the status cache
   // directly rather than through a render, so the record keeps up with every
@@ -62,9 +63,6 @@ function MoonBoardImportStatusPoll() {
     });
     const cached = queryClient.getQueryData<MoonBoardImportStatus>(MOONBOARD_IMPORT_STATUS_QUERY_KEY);
     if (cached !== undefined) follow(cached);
-    // A copy still running when the app last saw it: read once, and the poll
-    // takes over. Never throws; a failed read leaves the account listed.
-    else if (listed) void queryClient.prefetchQuery(moonBoardImportStatusQueryOptions());
     return unsubscribe;
   }, [queryClient, userId]);
 
