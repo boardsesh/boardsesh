@@ -70,6 +70,9 @@ type AdminBoard {
   isAngleAdjustable: Boolean!
   hasLeds: Boolean!
   litByWallDevice: Boolean!
+  moonboardLinkMode: MoonboardLinkMode
+  moonboardLinkDetected: MoonboardLinkMode
+  moonboardLinkModeEffective: MoonboardLinkMode
   "Owner-only, including in the admin registry."
   serialNumber: String
   "Owner-only, including in the admin registry."
@@ -3819,6 +3822,16 @@ input BoardDiscoveryInput {
 # ============================================
 
 """
+How many phones a MoonBoard controller box accepts (#7220).
+relay: one phone holds the board and others light climbs through it.
+multi: every phone can connect.
+"""
+enum MoonboardLinkMode {
+  relay
+  multi
+}
+
+"""
 A named physical board installation (board type + layout + size + hold sets).
 """
 type UserBoard {
@@ -3871,6 +3884,12 @@ type UserBoard {
   with no Bluetooth link.
   """
   litByWallDevice: Boolean!
+  "MoonBoard only: the link mode a person chose on the board edit screen"
+  moonboardLinkMode: MoonboardLinkMode
+  "MoonBoard only: the link mode the app detected from the controller"
+  moonboardLinkDetected: MoonboardLinkMode
+  "MoonBoard only: the chosen mode, else the detected one, else relay. Null for other boards."
+  moonboardLinkModeEffective: MoonboardLinkMode
   "When created"
   createdAt: String!
   "Human-readable layout name"
@@ -4117,6 +4136,8 @@ input CreateBoardInput {
   hasLeds: Boolean
   "Whether a wall device lights this wall from the board feed (default false)"
   litByWallDevice: Boolean
+  "MoonBoard only: how many phones the controller takes (null = let the app detect it)"
+  moonboardLinkMode: MoonboardLinkMode
   "Controller box serial number"
   serialNumber: String
   "Paired Rogue Fitness timer's advertised BLE name"
@@ -4262,6 +4283,8 @@ input UpdateBoardInput {
   hasLeds: Boolean
   "New wall device flag"
   litByWallDevice: Boolean
+  "MoonBoard only: new link mode; null clears the choice so detection applies again"
+  moonboardLinkMode: MoonboardLinkMode
   "New layout ID (authorized editors only; existing ticks are preserved untouched)"
   layoutId: Int
   "New size ID (authorized editors only; existing ticks are preserved untouched)"
@@ -11154,6 +11177,16 @@ type Mutation {
   someone else now holds it. Auth-optional. Returns whether the slot was freed.
   """
   reportBoardDisconnect(boardId: Int!): Boolean!
+
+  """
+  MoonBoard only (#7220): report the link mode this phone detected from the
+  controller's write characteristic on connect. Fills only the detected column,
+  only ever moves a board toward relay, never overrides a person's choice (the
+  effective mode reads that first) and never freezes location sync. Refused on
+  shared per-config feed boards and without board membership. Auth-optional.
+  Returns whether the stored value changed.
+  """
+  reportMoonboardLinkDetected(boardId: Int!, detected: MoonboardLinkMode!): Boolean!
 
   """
   Report that this client turned off every light on `boardId` while keeping its

@@ -21,6 +21,9 @@ export type AdminBoard = {
   isAngleAdjustable: boolean;
   hasLeds: boolean;
   litByWallDevice: boolean;
+  moonboardLinkMode?: 'relay' | 'multi' | null;
+  moonboardLinkDetected?: 'relay' | 'multi' | null;
+  moonboardLinkModeEffective?: 'relay' | 'multi' | null;
   serialNumber: string | null;
   timerName: string | null;
   createdAt: string;

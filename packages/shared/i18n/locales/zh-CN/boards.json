@@ -1131,7 +1131,8 @@
       "isOwned": "这块训练板归我所有",
       "layout": "布局",
       "size": "尺寸",
-      "holdSets": "岩点套装"
+      "holdSets": "岩点套装",
+      "moonboardLinkMode": "这块 MoonBoard 上的手机"
     },
     "placeholders": {
       "description": "简介（选填）",
@@ -1144,7 +1145,12 @@
       "hasLeds": "关闭表示没有灯光套件。仍可轮流攀爬，岩馆屏幕也会显示当前线路。",
       "litByWallDevice": "通过互联网将线路发送到激光或 LED 设备，无需蓝牙。",
       "ownerOnlyPrivacy": "只有训练板所有者才能更改可见性和位置隐私设置。",
-      "ownerOnlyCredentials": "只有训练板所有者才能查看或更改控制器凭据。"
+      "ownerOnlyCredentials": "只有训练板所有者才能查看或更改控制器凭据。",
+      "moonboardLinkModeAuto": "iPhone 首次连接时，Boardsesh 会检查控制器。在此之前使用中继模式。",
+      "moonboardLinkModeRelay": "最先连接的手机保持与训练板的连接，其他手机通过它点亮线路。",
+      "moonboardLinkModeMulti": "每部手机都可以连接并点亮线路。",
+      "moonboardLinkModeDetectedRelay": "检测结果：一次只能连接一部手机。Boardsesh 使用中继模式。",
+      "moonboardLinkModeDetectedMulti": "检测结果：每部手机都可以连接。"
     },
     "alerts": {
       "configEditable": "你可以更改布局、尺寸和岩点套装，已有的攀爬记录会保留。"
@@ -1175,6 +1181,11 @@
       "dialogBodyPrivate": "序列号 {{serial}} 已注册为另一位攀岩者的私密训练板。如果确实是不同的墙，你仍可以创建自己的训练板。",
       "useExisting": "使用已有训练板",
       "createAnyway": "仍然创建重复训练板"
+    },
+    "linkModes": {
+      "auto": "自动检测",
+      "relay": "中继模式（一次一部手机）",
+      "multi": "多部手机"
     }
   },
   "editBoard": {
