@@ -1,0 +1,133 @@
+---
+title: "Corrige une board ou une salle"
+description: "Signale une board ou une salle erronée, change la configuration d'une board, retire-la ou supprime-la, et supprime une salle ajoutée par erreur."
+---
+
+Mauvaise inclinaison, salle listée deux fois, mauvaise ville ? Tu peux régler presque tout toi-même. Le reste, tu peux le signaler, et une personne le lit.
+
+## Signaler un problème sur une board [#report-board]
+
+Une board mal configurée ou listée deux fois ? Ouvre l'un de ces endroits :
+
+- Le menu ⋯ d'une carte de board dans le sélecteur de boards.
+- La fiche détaillée de la board.
+- Le ⋯ de la ligne d'une board sur la page d'une salle.
+
+Touche <UiLabel>Signaler un problème</UiLabel>, choisis un motif et valide.
+
+| Motif | Choisis-le quand |
+| --- | --- |
+| <UiLabel>Mal configurée</UiLabel> | Le layout, la taille, les prises ou l'angle ne correspondent pas au mur |
+| <UiLabel>Listée deux fois</UiLabel> | Le même mur apparaît plus d'une fois dans la liste |
+| <UiLabel>Plus sur le mur</UiLabel> | La board a été démontée |
+| <UiLabel>Mauvaise salle ou mauvais lieu</UiLabel> | Elle est listée dans la mauvaise salle ou au mauvais endroit |
+| <UiLabel>Autre chose</UiLabel> | Rien de tout ça. Ajoute une courte note. |
+
+Tu ne vois <UiLabel>Signaler un problème</UiLabel> que sur les boards que tu ne peux pas corriger toi-même. Si tu as ajouté la board, tu as à la place les actions de correction plus bas. Les Spraywalls utilisent <UiLabel>Signaler le Spraywall</UiLabel>.
+
+## Signaler une salle [#report-gym]
+
+<Tabs items={["Website", "App"]}>
+<Tab value={"Website"}>
+
+<Steps>
+<Step>Ouvre la page de la salle et descends tout en bas.</Step>
+<Step>Touche Signaler un problème.</Step>
+<Step>Choisis un motif et valide.</Step>
+</Steps>
+
+</Tab>
+<Tab value={"App"}>
+
+<Steps>
+<Step>Ouvre la page de la salle.</Step>
+<Step>Touche ⋯, puis <UiLabel>Signaler un problème</UiLabel>. La même ligne se trouve en bas de la page.</Step>
+<Step>Choisis un motif et valide.</Step>
+</Steps>
+
+</Tab>
+</Tabs>
+
+Les motifs sont <UiLabel>Listée deux fois</UiLabel>, <UiLabel>Fermée pour de bon</UiLabel>, <UiLabel>Mauvaise adresse ou infos</UiLabel>, <UiLabel>C'est chez quelqu'un</UiLabel> et <UiLabel>Autre chose</UiLabel>.
+
+## Qui voit ton signalement [#what-happens]
+
+- Une board ajoutée par quelqu'un va à cette personne. Si la salle gère sa page sur Boardsesh, son équipe la voit aussi.
+- Une board issue de données publiques va à l'équipe de la salle. Si personne ne gère la salle, elle va à notre équipe.
+- <UiLabel>Mauvaise salle ou mauvais lieu</UiLabel> va tout de suite à notre équipe.
+- Le signalement d'une salle va à notre équipe. Seule exception : <UiLabel>Mauvaise adresse ou infos</UiLabel> sur une salle gérée par son équipe, qui va à cette équipe.
+
+Tu restes anonyme. Au bout de 7 jours, les personnes concernées reçoivent un rappel. S'il est toujours ouvert après 14 jours, notre équipe le reprend. Tu reçois une notification quand c'est réglé.
+
+Si d'autres grimpeurs ont déjà signalé la même chose, ton signalement s'ajoute au leur.
+
+## Changer la configuration d'une board [#change-setup]
+
+<Steps>
+<Step>Ouvre le menu ⋯ de la carte de la board.</Step>
+<Step>Touche <UiLabel>Modifier la board</UiLabel>.</Step>
+<Step>Change ce qui ne va pas et enregistre.</Step>
+</Steps>
+
+Tu peux changer <UiLabel>Layout</UiLabel>, <UiLabel>Taille</UiLabel>, <UiLabel>Sets</UiLabel>, <UiLabel>Angle</UiLabel>, <UiLabel>Nom de la board</UiLabel>, <UiLabel>Salle</UiLabel> et <UiLabel>Plus d'options</UiLabel>. Le type de board ne peut pas changer. Ajoute plutôt une nouvelle board : [Ajoute ta board](/fr/help/add-a-board).
+
+Tu peux modifier une board si tu l'as ajoutée, ou si tu es propriétaire ou admin de la salle où elle se trouve.
+
+Le layout d'un Spraywall, c'est sa photo. Pour changer les prises, touche <UiLabel>Modifier les prises</UiLabel> ou réinitialise-le. [Configure ton Spraywall](/fr/help/spray-walls) détaille les étapes.
+
+Tu ne peux pas modifier ? Tu vois <UiLabel>Tu ne peux pas modifier cette board</UiLabel> avec <UiLabel>Signaler un problème</UiLabel>. Si la salle n'est pas revendiquée, un bouton pour la revendiquer apparaît aussi. [Trouve et revendique ta salle](/fr/help/claim-your-gym).
+
+## Retirer une board d'une salle [#remove-from-gym]
+
+- <UiLabel>Retirer de (nom de la salle)</UiLabel> enlève la board de la page de la salle et de ses écrans. Elle reste dans les boards de la personne qui l'a créée.
+- <UiLabel>Retirer de tes boards</UiLabel> l'enlève seulement de ta propre liste.
+
+Une board issue de données publiques ne peut pas être retirée, seulement supprimée. L'équipe de la salle peut la supprimer après avoir revendiqué la salle.
+
+## Supprimer une board [#delete-board]
+
+Touche <UiLabel>Supprimer</UiLabel> dans le menu ⋯ de la board et confirme. La board disparaît pour tous ceux qui l'avaient enregistrée. Les croix déjà notées restent dans leurs carnets.
+
+Tu peux supprimer une board que tu as ajoutée. Les propriétaires et admins d'une salle peuvent supprimer les boards issues de données publiques dans leur salle.
+
+## Supprimer une salle ajoutée par erreur [#delete-gym]
+
+<Tabs items={["Website", "App"]}>
+<Tab value={"Website"}>
+
+<Steps>
+<Step>Ouvre la page Gérer de la salle, puis l'onglet Profil.</Step>
+<Step>Touche Supprimer la salle.</Step>
+<Step>Confirme.</Step>
+</Steps>
+
+</Tab>
+<Tab value={"App"}>
+
+<Steps>
+<Step>Ouvre la salle, puis touche ⋯.</Step>
+<Step>Touche <UiLabel>Modifier les infos de la salle</UiLabel>.</Step>
+<Step>Touche Supprimer la salle en bas, puis confirme.</Step>
+</Steps>
+
+</Tab>
+</Tabs>
+
+Supprimer la salle apparaît quand les trois conditions sont réunies :
+
+- C'est toi qui as ajouté la salle.
+- Personne ne l'a revendiquée.
+- Aucune board d'un autre grimpeur, ni issue de données publiques, n'y est listée.
+
+Tes propres boards dans cette salle restent dans tes boards. Elles ne sont simplement plus dans cette salle.
+
+Sinon, tu vois Demande-nous de la retirer, avec la raison. Cela transmet un signalement à notre équipe, et tu reçois une notification quand c'est fait. Si la salle double une autre fiche, choisis <UiLabel>Listée deux fois</UiLabel>.
+
+L'équipe d'une salle revendiquée utilise aussi Demande-nous de la retirer.
+
+## Pour aller plus loin [#next]
+
+- [Ajoute ta board](/fr/help/add-a-board)
+- [Trouve et revendique ta salle](/fr/help/claim-your-gym)
+- [Configure ton Spraywall](/fr/help/spray-walls)
+- [Tous les sujets d'aide](/fr/help)
