@@ -120,7 +120,12 @@
         "title": "添加到线路清单",
         "empty": "还没有线路清单",
         "createNew": "新建线路清单",
-        "signInBlurb": "登录后即可创建和管理线路清单"
+        "signInBlurb": "登录后即可创建和管理线路清单",
+        "membershipUnknown": "缺少此训练板的布局，无法确认线路是否已在线路清单中。未勾选的线路清单已锁定。",
+        "membershipChecking": "正在检查线路清单… 加载完成前，未勾选的线路清单保持锁定。",
+        "membershipUnavailable": "无法检查线路清单。未勾选的线路清单已锁定。",
+        "membershipUpdating": "此线路清单正在更新，请稍后再试。",
+        "angleUnavailable": "缺少此线路的角度，无法添加。"
       },
       "create": {
         "namePlaceholder": "例如：高难度 Crimp",

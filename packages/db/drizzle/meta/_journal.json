@@ -2584,6 +2584,13 @@
       "when": 1796767242181,
       "tag": "0368_request_notification_push_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1796983050304,
+      "tag": "0369_board_climb_aliases_alias_uuid_index",
+      "breakpoints": true
     }
   ]
 }

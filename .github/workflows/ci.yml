@@ -547,6 +547,7 @@ jobs:
               # The deletion cutoff bootstrap and teardown, their SQL, and the
               # integration tests this job runs against its Postgres.
               - 'packages/db/scripts/*sync-deletions-cutoff*'
+              - 'packages/db/src/__tests__/board-climb-alias-index-migration.integration.test.ts'
               - 'packages/db/scripts/moonboard-reconciliation-report*'
               - 'packages/db/scripts/report-moonboard-reconciliation*'
               - 'packages/db/scripts/moonboard-catalog-helpers.ts'
@@ -1326,6 +1327,15 @@ jobs:
           vp exec tsx --test --test-concurrency=1
           scripts/bootstrap-sync-deletions-cutoff.integration.test.ts
           scripts/teardown-sync-deletions-cutoff.integration.test.ts
+      # Migration 0369 must no-op against the exact index an operator prebuilds while still
+      # creating it on an empty development/CI database. The test uses only
+      # session-local temporary relations.
+      - name: Verify alias index migration replay on real PostgreSQL
+        env:
+          MIGRATION_INDEX_TEST_REQUIRED: '1'
+          MIGRATION_INDEX_TEST_DB_URL: postgres://postgres:postgres@localhost:5432/postgres
+          MIGRATION_INDEX_TEST_EXPECTED_DATABASE: postgres
+        run: vp exec tsx --test packages/db/src/__tests__/board-climb-alias-index-migration.integration.test.ts
       # These node:test files are outside Vitest's module graph. In particular,
       # the report's projection must keep agreeing with the immutable SQL.
       - name: Replay MoonBoard reconciliation and verify report projections
