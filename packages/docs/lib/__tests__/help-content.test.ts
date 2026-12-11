@@ -7,6 +7,7 @@ const CONTENT_ROOT = new URL('../../content/docs/', import.meta.url);
 const PAGE_SLUGS = [
   'help/index',
   'help/board-and-bluetooth',
+  'help/fix-boards-and-gyms',
   'help/finding-climbs',
   'help/logbook',
   'help/sessions',
@@ -87,6 +88,7 @@ describe('localized help and FAQ', () => {
       expect.arrayContaining(['climb-menu', 'playlists']),
     );
     expect(anchors(content('help/logbook', language))).toContain('beta-videos');
+    expect(anchors(content('help/fix-boards-and-gyms', language))).toContain('delete-gym');
   });
 
   it.each(DOCS_LANGUAGES)('%s names the current wall button when explaining how to stop driving', (language) => {
@@ -98,7 +100,7 @@ describe('localized help and FAQ', () => {
     expect(drivingSection).toContain(`<UiLabel>${session.playView.wallControl.youAreDriving}</UiLabel>`);
   });
 
-  it.each(DOCS_LANGUAGES)('%s has eight complete FAQ answers without duplicate structured data', (language) => {
+  it.each(DOCS_LANGUAGES)('%s has nine complete FAQ answers without duplicate structured data', (language) => {
     const faq = content('faq', language);
     expect(anchors(faq)).toEqual([
       'operator',
@@ -109,6 +111,7 @@ describe('localized help and FAQ', () => {
       'shutdown',
       'tracking',
       'sprayPrivacy',
+      'deleteGym',
     ]);
     const locale = language === 'en' ? 'en-US' : language;
     const catalog = JSON.parse(
