@@ -66,7 +66,7 @@ export function useSubmitMobileAppFeedback(readerRef: RefObject<FeedbackMetadata
       });
     },
     onSuccess: (_, payload) => {
-      if (payload.source === 'shake-bug' || payload.source === 'drawer-bug') {
+      if (payload.source === 'shake-bug' || payload.source === 'drawer-bug' || payload.source === 'share-bug') {
         void queryClient.invalidateQueries({ queryKey: bugReportQueryKeys.all });
       }
     },

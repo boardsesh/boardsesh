@@ -31,7 +31,7 @@ export const feedbackConversationSubscriptions = {
             and(
               eq(appFeedback.id, BigInt(reportId.data)),
               eq(appFeedback.userId, userId),
-              inArray(appFeedback.source, ['shake-bug', 'drawer-bug']),
+              inArray(appFeedback.source, ['shake-bug', 'drawer-bug', 'share-bug']),
             ),
           )
           .limit(1);

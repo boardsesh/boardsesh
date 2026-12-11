@@ -20,7 +20,7 @@ import {
   SendAppBugReportMessageInputSchema,
 } from '../../../validation/schemas';
 
-const BUG_SOURCES = ['shake-bug', 'drawer-bug'];
+const BUG_SOURCES = ['shake-bug', 'drawer-bug', 'share-bug'];
 const notFound = () => new Error('Bug report not found');
 // GitHub timestamps have second precision. Its comment ID preserves canonical
 // order within that second; local outbox rows follow every confirmed comment.
