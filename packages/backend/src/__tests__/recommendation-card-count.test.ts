@@ -4,7 +4,7 @@ import type { SQL } from 'drizzle-orm';
 import {
   buildRecommendationCountSql,
   buildRecommendationRefsSql,
-  buildRecommendationSentOverlapSql,
+  buildRecommendationLoggedOverlapSql,
   recommendationStatsConditions,
   type BoardTarget,
   type RecommendationQueryParams,
@@ -14,10 +14,9 @@ import {
 
 /**
  * The Discover cards' recommendation counts (C6). The catalog half is the same
- * for everyone on a board config and is cached; the viewer's sends are counted
- * live and subtracted. Catalog minus sent equals the NOT EXISTS count exactly
- * (16 of 16 config x type cases on the replica), so only the staleness of the
- * catalog half changes.
+ * for everyone on a board config and is cached; the viewer's distinct logged
+ * canonical climbs are counted live and subtracted. Only the catalog half can
+ * be stale, so a new attempt lowers the count even with a warm cache.
  */
 const { state, fakeTx, redisStore, redisState, getMock, setMock } = vi.hoisted(() => {
   const state = {
@@ -96,7 +95,7 @@ beforeEach(() => {
 });
 
 describe('countRecommendationCardClimbs', () => {
-  it('on a miss counts the catalog without the viewer, caches it, and subtracts their sends', async () => {
+  it('on a miss counts the catalog without the viewer, caches it, and subtracts their logged climbs', async () => {
     const count = await countRecommendationCardClimbs('RECOMMENDED_CROWD_FAVORITES', TARGET, 'user-1', tx);
 
     expect(count).toBe(284 - 13);
@@ -167,7 +166,7 @@ describe('recommendation catalogue filter', () => {
     for (const query of [
       buildRecommendationRefsSql(paramsFor('RECOMMENDED_FRESH'), 0, 10),
       buildRecommendationCountSql(paramsFor('RECOMMENDED_FRESH', { excludeUserId: null })),
-      buildRecommendationSentOverlapSql(paramsFor('RECOMMENDED_FRESH'), 'user-1'),
+      buildRecommendationLoggedOverlapSql(paramsFor('RECOMMENDED_FRESH'), 'user-1'),
     ]) {
       const rendered = render(query);
       expect(rendered).not.toContain('content_privacy');
@@ -222,10 +221,10 @@ describe('recommendation count SQL', () => {
   });
 
   it('drives the overlap from the viewer ticks and skips the stats join for FRESH', () => {
-    const fresh = render(buildRecommendationSentOverlapSql(paramsFor('RECOMMENDED_FRESH'), 'user-1'));
-    expect(fresh).toMatch(/SELECT DISTINCT t\.climb_uuid FROM boardsesh_ticks t/);
+    const fresh = render(buildRecommendationLoggedOverlapSql(paramsFor('RECOMMENDED_FRESH'), 'user-1'));
+    expect(fresh).toContain('SELECT DISTINCT COALESCE(a.canonical_uuid, t.climb_uuid) AS climb_uuid');
     expect(fresh).not.toContain('board_climb_stats');
-    const crowd = render(buildRecommendationSentOverlapSql(paramsFor('RECOMMENDED_CROWD_FAVORITES'), 'user-1'));
+    const crowd = render(buildRecommendationLoggedOverlapSql(paramsFor('RECOMMENDED_CROWD_FAVORITES'), 'user-1'));
     expect(crowd).toContain('JOIN board_climb_stats s');
     expect(crowd).not.toContain('LEFT JOIN board_climb_stats');
   });
@@ -235,6 +234,26 @@ describe('recommendation count SQL', () => {
     expect(rendered).toContain('COALESCE(s.quality_average, 0) >=');
     expect(rendered).toContain('LEFT JOIN board_setter_stats ss');
     expect(rendered).not.toContain('MATERIALIZED');
+  });
+
+  it.each([
+    'RECOMMENDED_CROWD_FAVORITES',
+    'RECOMMENDED_HIDDEN_GEMS',
+    'RECOMMENDED_AT_LEVEL',
+    'RECOMMENDED_FRESH',
+  ] as const)('%s excludes canonical logs without status, angle or origin restrictions in every query', (type) => {
+    for (const statement of [
+      buildRecommendationRefsSql(paramsFor(type), 0, 20),
+      buildRecommendationRefsSql(paramsFor(type), 1, 20),
+      buildRecommendationCountSql(paramsFor(type)),
+      buildRecommendationLoggedOverlapSql(paramsFor(type), 'user-1'),
+    ]) {
+      const rendered = render(statement);
+      expect(rendered).toContain('COALESCE(a.canonical_uuid, t.climb_uuid)');
+      expect(rendered).toContain('a.board_type = t.board_type AND a.alias_uuid = t.climb_uuid');
+      expect(rendered).toMatch(/WHERE t.user_id = \$\d+ AND t.board_type = \$\d+/);
+      expect(rendered).not.toMatch(/t\.(status|angle|origin)\b/);
+    }
   });
 
   it('refuses sargable bounds that would change the count', () => {

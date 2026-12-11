@@ -890,7 +890,8 @@ export const mySmartPlaylistCounts = async (
     // when no board can be determined. The transaction handle goes down so the
     // four counts share this connection and its guard rather than opening four
     // more. Each card count checks current authorization and excludes the
-    // user's own sends, just like the playlist page.
+    // user's own history, just like the playlist page: any logged canonical
+    // climb across angles, including attempts and imported ticks.
     const target = await resolveRecommendationBoardTarget(userId, undefined, tx);
     if (target) {
       const recCounts = await Promise.all(

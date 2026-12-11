@@ -651,8 +651,8 @@ describe('drainMutationQueue', () => {
 
       const filters = queryClient.invalidateQueries.mock.calls.map(([filter]) => filter);
       const heads = filters.map((filter) => filter.queryKey[0]);
-      expect(heads).toHaveLength(16);
-      expect(new Set(heads).size).toBe(16);
+      expect(filters).toHaveLength(21);
+      expect(new Set(filters.map(({ queryKey }) => JSON.stringify(queryKey))).size).toBe(filters.length);
       expect(heads).toContain('localTicks');
       expect(heads).toContain('favoriteStatus');
       expect(heads).toContain('playlistClimbs');
@@ -696,8 +696,9 @@ describe('drainMutationQueue', () => {
         // from any outcome branch must lose localTicks and fail this guard.
         expect(heads).toContain('localTicks');
         expect(heads).toContain('favoriteStatus');
-        expect(heads).toHaveLength(13);
-        expect(new Set(heads).size).toBe(13);
+        const keys = queryClient.invalidateQueries.mock.calls.map(([{ queryKey }]) => JSON.stringify(queryKey));
+        expect(keys).toHaveLength(18);
+        expect(new Set(keys).size).toBe(keys.length);
         expect(heads.filter((head) => head === 'searchClimbs')).toHaveLength(1);
         expect(heads.filter((head) => head === 'infiniteSearchClimbs')).toHaveLength(1);
         expect(invalidationCountsAtDelivery.every((count) => count === 0)).toBe(true);
@@ -834,6 +835,9 @@ describe('drainMutationQueue', () => {
 
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['logbook'] });
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['userTicks'] });
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'RECOMMENDED_AT_LEVEL'] });
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'PROJECTS'] });
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['mySmartPlaylistCounts'] });
     // A tick landing at a new angle seeds and grades a board_climb_stats row
     // server-side, so the climb list and its result count are stale until they
     // refetch (issue #4798).

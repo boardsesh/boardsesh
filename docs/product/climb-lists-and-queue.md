@@ -713,8 +713,9 @@ previews instead (`:325`).
 - **"Set active" and "Put on board"** are the preview's commit action. It says Set active
   when no reachable wall can be lit; otherwise the wall button says Put on board and
   connects if needed (`wall-state.ts` and `wall-control.ts`). Put on the wall is the retired label.
-- **"Projects" means three things.** The smart list: "Climbs you've worked the most without
-  sending" (`playlists.json` `library.smart.projects.description`). The Progress filter: tried and not sent
+- **"Projects" means three things.** The **Your Projects** smart list holds climbs with a logged attempt until the
+  climber sends or flashes them. A first log at any angle removes the climb from the climber's four
+  personal For You recommendation lists. The Progress filter shows climbs tried and not sent
   (`packages/shared/climb-filters/src/progress-filter.ts:64-65`). The chip on a climb card: a
   published climb nobody has graded yet, so nobody has sent it (`src/components/ProjectChip.tsx`).
 - **"Liked"** is both a smart list ("Liked Climbs") and an option of the Collection filter

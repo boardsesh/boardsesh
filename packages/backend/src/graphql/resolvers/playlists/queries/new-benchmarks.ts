@@ -290,9 +290,9 @@ async function readVisibleClimbs(
 }
 
 /**
- * The climb-angles among `candidates` the climber sent (flash or send), the
- * rule "At your level" uses (`notSentByCondition`): a send at another angle
- * leaves the climb on the shelf.
+ * The climb-angles among `candidates` the climber sent (flash or send).
+ * New Benchmarks retains its angle-specific rule: a send at another angle
+ * leaves the climb on this shelf, unlike personal recommendation discovery.
  */
 async function readSentClimbAngles(
   userId: string,

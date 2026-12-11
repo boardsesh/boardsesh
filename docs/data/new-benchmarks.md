@@ -261,7 +261,8 @@ answers the Home shelf. Anonymous callers get `[]`.
   anything is counted. A climb a moderator hides or a setter unlists leaves the
   shelf on the next request, even while its fit's list is cached.
 - **Per climber, live:** climbs they sent (flash or send) at that angle drop
-  off, the rule "At your level" uses. The rest are ordered by
+  off. At Your Level excludes every climb the climber has logged at any angle.
+  The remaining new benchmarks are ordered by
   `rankNewBenchmarks`: top V −1 to +1 first, then the rest of the "At your
   level" band (top V −3 to +1, `resolveUserMaxVGrade`), then climbs outside it,
   nearest first. Inside each group the board's own angle first, then newest,

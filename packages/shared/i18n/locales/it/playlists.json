@@ -184,8 +184,8 @@
         "description": "I blocchi a cui continui a tornare."
       },
       "projects": {
-        "title": "Progetti",
-        "description": "I blocchi su cui hai lavorato di più senza chiuderli."
+        "title": "I tuoi progetti",
+        "description": "Blocchi con tentativi registrati che non hai ancora chiuso."
       },
       "likedClimbs": {
         "title": "Blocchi che ti piacciono",
@@ -197,19 +197,19 @@
       },
       "crowdFavorites": {
         "title": "Preferiti dalla community",
-        "description": "I classici più ripetuti del tuo pannello che non hai ancora chiuso."
+        "description": "Blocchi popolari per il tuo pannello che non hai ancora registrato."
       },
       "hiddenGems": {
         "title": "Perle nascoste",
-        "description": "Blocchi molto apprezzati per il tuo pannello che non sono ancora diventati famosi."
+        "description": "Blocchi molto apprezzati e poco ripetuti che non hai ancora registrato."
       },
       "atYourLevel": {
         "title": "Al tuo livello",
-        "description": "Blocchi intorno al tuo grado, su misura per il tuo pannello."
+        "description": "Blocchi intorno al tuo grado che non hai ancora registrato."
       },
       "fresh": {
         "title": "Novità",
-        "description": "Nuovi blocchi per il tuo pannello da tracciatori che vale la pena seguire."
+        "description": "Nuovi blocchi per il tuo pannello che non hai ancora registrato."
       },
       "notFound": {
         "title": "Playlist smart non trovata",

@@ -94,7 +94,7 @@ const { climbQueries } = await import('../graphql/resolvers/climbs/queries');
 const { climbFieldResolvers } = await import('../graphql/resolvers/climbs/field-resolvers');
 const { tickMutations } = await import('../graphql/resolvers/ticks/mutations');
 const { playlistQueries } = await import('../graphql/resolvers/playlists/queries');
-const { recomputeClimbStatsBulk, buildRecommendationCountSql, buildRecommendationSentOverlapSql } =
+const { recomputeClimbStatsBulk, buildRecommendationCountSql, buildRecommendationLoggedOverlapSql } =
   await import('@boardsesh/db/queries');
 const { sprayWallPhotoKey } = await import('../handlers/spray-wall-photos');
 
@@ -625,7 +625,7 @@ describe('a climb left with a holds epoch above 1', () => {
 
     const excluded = await countOf(buildRecommendationCountSql({ ...params, excludeUserId: STRANGER }));
     const catalog = await countOf(buildRecommendationCountSql({ ...params, excludeUserId: null }));
-    const overlap = await countOf(buildRecommendationSentOverlapSql({ ...params, excludeUserId: null }, STRANGER));
+    const overlap = await countOf(buildRecommendationLoggedOverlapSql({ ...params, excludeUserId: null }, STRANGER));
 
     expect(excluded).toBe(1);
     expect(catalog).toBe(3);

@@ -138,15 +138,26 @@ function catalogConditions(params: RecommendationQueryParams): SQL[] {
   return conditions;
 }
 
-/** "Find NEW climbs": the user has not sent this climb at the target angle. */
-function notSentByCondition(userId: string, angle: number): SQL {
+/** Personal recommendations are discovery: any log makes the canonical climb familiar.
+ * Do not restrict angle, status or origin: imported attempts count too. The alias
+ * key includes the board, so another board's identical UUID cannot hide a climb.
+ * Shared by the page/count anti-join and the live card-count subtraction.
+ */
+function loggedClimbsByUserSql(userId: string, boardType: string): SQL {
+  return sql`
+    SELECT DISTINCT COALESCE(a.canonical_uuid, t.climb_uuid) AS climb_uuid
+    FROM boardsesh_ticks t
+    LEFT JOIN board_climb_aliases a
+      ON a.board_type = t.board_type AND a.alias_uuid = t.climb_uuid
+    WHERE t.user_id = ${userId} AND t.board_type = ${boardType}
+  `;
+}
+
+/** Personal recommendations exclude every logged canonical climb across angles. */
+function personalExclusionCondition(params: RecommendationQueryParams, userId: string): SQL {
   return sql`NOT EXISTS (
-      SELECT 1 FROM boardsesh_ticks t
-      WHERE t.user_id = ${userId}
-        AND t.board_type = bc.board_type
-        AND t.climb_uuid = bc.uuid
-        AND t.angle = ${angle}
-        AND t.status IN ('flash', 'send')
+      SELECT 1 FROM (${loggedClimbsByUserSql(userId, params.target.boardType)}) logged
+      WHERE logged.climb_uuid = bc.uuid
     )`;
 }
 
@@ -173,7 +184,7 @@ function buildParts(params: RecommendationQueryParams): QueryParts {
   `;
 
   const conditions = catalogConditions(params);
-  if (excludeUserId) conditions.push(notSentByCondition(excludeUserId, angle));
+  if (excludeUserId) conditions.push(personalExclusionCondition(params, excludeUserId));
   const bounds = statsBoundsFor(params);
   if (bounds) conditions.push(...recommendationStatsConditions(bounds, false));
 
@@ -226,7 +237,7 @@ export function buildRecommendationRefsSql(params: RecommendationQueryParams, pa
 }
 
 /**
- * Candidate count for a recommendation variant, with the viewer's sends
+ * Candidate count for a recommendation variant, with the viewer's logged climbs
  * excluded when `params.excludeUserId` is set (the playlist hero and paging).
  *
  * CROWD and AT_LEVEL are driven from `board_climb_stats`: a MATERIALIZED CTE
@@ -250,7 +261,7 @@ export function buildRecommendationRefsSql(params: RecommendationQueryParams, pa
 export function buildRecommendationCountSql(params: RecommendationQueryParams): SQL {
   const { angle, boardType } = params.target;
   const conditions = catalogConditions(params);
-  if (params.excludeUserId) conditions.push(notSentByCondition(params.excludeUserId, angle));
+  if (params.excludeUserId) conditions.push(personalExclusionCondition(params, params.excludeUserId));
   const bounds = statsBoundsFor(params);
 
   if (bounds && STATS_DRIVEN_COUNT_TYPES.has(params.type)) {
@@ -277,36 +288,30 @@ export function buildRecommendationCountSql(params: RecommendationQueryParams): 
 }
 
 /**
- * How many of a variant's candidates `userId` has already sent (flash/send) at
- * the target angle.
+ * How many candidates the user's history excludes: any log at any angle,
+ * canonicalized across aliases and independent of status or origin.
  *
  * `buildRecommendationCountSql` without `excludeUserId`, minus this, is exactly
- * the count with it: the viewer-free count is |S|, this is |S ∩ sent|, and the
- * NOT EXISTS form is |S \ sent|. `board_climbs.uuid` is the primary key and the
+ * the count with it: the viewer-free count is |S|, this is |S ∩ excluded|, and the
+ * NOT EXISTS form is |S \ excluded|. `board_climbs.uuid` is the primary key and the
  * stats join is on the stats primary key, so each candidate counts at most once.
  *
  * It is driven from the viewer's own ticks, so it costs a few primary-key probes
- * per distinct sent climb instead of a scan of the layout. That is what lets the
+ * per distinct logged climb instead of a scan of the layout. That is what lets the
  * viewer-free half be cached across users (`rec-count` in the backend), on every
  * board but a spray wall, whose visibility depends on the viewer.
  *
  * FRESH has no stats bounds, so it skips the stats join entirely: a LEFT JOIN on
  * the stats primary key reads no column and cannot change the count.
  */
-export function buildRecommendationSentOverlapSql(params: RecommendationQueryParams, userId: string): SQL {
+export function buildRecommendationLoggedOverlapSql(params: RecommendationQueryParams, userId: string): SQL {
   const { angle, boardType } = params.target;
   const conditions = catalogConditions(params);
   const bounds = statsBoundsFor(params);
   if (bounds) conditions.push(...recommendationStatsConditions(bounds, false));
   return sql`
     SELECT COUNT(*)::int AS count
-    FROM (
-      SELECT DISTINCT t.climb_uuid FROM boardsesh_ticks t
-      WHERE t.user_id = ${userId}
-        AND t.board_type = ${boardType}
-        AND t.angle = ${angle}
-        AND t.status IN ('flash', 'send')
-    ) sent
+    FROM (${loggedClimbsByUserSql(userId, boardType)}) sent
     JOIN board_climbs bc ON bc.uuid = sent.climb_uuid
     ${
       bounds

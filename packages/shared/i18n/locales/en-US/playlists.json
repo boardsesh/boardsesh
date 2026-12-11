@@ -184,8 +184,8 @@
         "description": "Climbs you keep coming back to."
       },
       "projects": {
-        "title": "Projects",
-        "description": "Climbs you've worked the most without sending."
+        "title": "Your Projects",
+        "description": "Climbs you've logged attempts on but haven't sent."
       },
       "likedClimbs": {
         "title": "Liked Climbs",
@@ -197,19 +197,19 @@
       },
       "crowdFavorites": {
         "title": "Crowd Favorites",
-        "description": "The most-sent classics for your board you haven't done yet."
+        "description": "Popular climbs for your board that you haven't logged yet."
       },
       "hiddenGems": {
         "title": "Hidden Gems",
-        "description": "Highly rated climbs for your board that haven't blown up yet."
+        "description": "Highly rated climbs with fewer repeats that you haven't logged yet."
       },
       "atYourLevel": {
         "title": "At Your Level",
-        "description": "Climbs around your grade, dialed in to your board."
+        "description": "Climbs around your grade that you haven't logged yet."
       },
       "fresh": {
         "title": "Fresh",
-        "description": "New climbs for your board from setters worth following."
+        "description": "New climbs for your board that you haven't logged yet."
       },
       "notFound": {
         "title": "Smart playlist not found",
