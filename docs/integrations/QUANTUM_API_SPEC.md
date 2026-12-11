@@ -2,7 +2,7 @@
 
 **Inspected:** ewalls Android 2.6.5, version code 552, on 2026-11-19.
 **Status:** notes read from the shipped client, not a contract. The agreed contract replaces it section by section; the open questions are in [quantum-ewalls.md](quantum-ewalls.md) and the sync design is in [board-manufacturer-sync.md](board-manufacturer-sync.md).
-**Bluetooth:** [Quantum Board Bluetooth protocol](../boards/QUANTUM_BLUETOOTH_PROTOCOL_SPEC.md).
+**Bluetooth:** [Quantum Board Bluetooth protocol](../../packages/shared/quantum-ble-protocol/docs/QUANTUM_BLUETOOTH_PROTOCOL_SPEC.md), maintained with the codec in `@boardsesh/quantum-ble-protocol`.
 
 Walltopia identifies **ewalls** (`com.walltopia.ewalls2`) as the companion app
 for Quantum Board on its [official website](https://e-walls.eu/) and
@@ -497,7 +497,7 @@ revocation must stop both imports and pending exports for that account.
 
 The existing [board account integration guide](integrations.md) and
 [sync table manifest](../data/sync-table-manifest.md) describe the Boardsesh side.
-No Quantum implementation or database migration is included in this research.
+This research included no implementation or database migration. The proof of concept built on it is described in [quantumboard.md](../boards/quantumboard.md).
 
 ## Questions for Walltopia and validation gates
 

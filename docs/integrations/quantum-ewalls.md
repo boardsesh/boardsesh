@@ -15,6 +15,14 @@ Walltopia has agreed to open the eWalls API to Boardsesh. Boardsesh is an
 independent app and is not a Walltopia app. Quantum Board and eWalls are
 Walltopia's products and names.
 
+**Where this stands.** On 2026-11-26 Walltopia gave permission to use its
+trademarks, to release a proof of concept and to publish the Quantum Board
+catalogue in Boardsesh's snapshots. The proof of concept is behind a feature
+flag ([quantumboard.md](../boards/quantumboard.md)): Boardsesh reads the
+public catalogue from the eWalls API, and climbers browse, light and log
+Quantum Board climbs and publish their own climbs in Boardsesh. Nothing is
+written to eWalls yet. G1 is answered below; no other answer is recorded yet.
+
 ## Scope
 
 We propose to start with the Quantum Board **XL, L, M and S**.
@@ -63,7 +71,7 @@ Each has a letter and number so answers can refer to it.
 Where a question says "we see", this comes from our reading of the eWalls
 Android app, not from a contract. Our notes are in
 [QUANTUM_API_SPEC.md](QUANTUM_API_SPEC.md) and
-[QUANTUM_BLUETOOTH_PROTOCOL_SPEC.md](../boards/QUANTUM_BLUETOOTH_PROTOCOL_SPEC.md).
+the [Quantum Board Bluetooth protocol](../../packages/shared/quantum-ble-protocol/docs/QUANTUM_BLUETOOTH_PROTOCOL_SPEC.md).
 
 ### A. Access
 
@@ -191,7 +199,8 @@ The controller holds several coloured layers at once, one per active player
 
 ![A Quantum Board controller holding one coloured layer per player (an eWalls climber, a Boardsesh climber, and a Boardsesh session whose climbers share one queue and count as one player), with Boardsesh's shared-wall rules, the proposed presence link from the Boardsesh backend to the eWalls board socket, and open questions F2, F3, F5, F6 and F7 marked to agree](diagrams/shared-wall.svg)
 
-How Boardsesh intends to behave:
+How Boardsesh behaves (the proof of concept already works this way; see
+[Layer control and presence](../boards/quantumboard.md#layer-control-and-presence)):
 
 - Light one layer per player.
 - Read the active players before every change and confirm afterwards.
@@ -268,6 +277,8 @@ one with whoever works on the controller firmware, if that helps.
   [the general proposal](board-manufacturer-sync.md#the-public-snapshot).
   Setter names and first-ascent names are part of the catalogue and would be
   included.
+  *Answered 2026-11-26: yes. The public catalogue is in the snapshots
+  ([quantumboard.md](../boards/quantumboard.md#rendering-and-sharing)).*
 
 ### H. Names
 

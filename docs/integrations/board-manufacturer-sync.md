@@ -6,6 +6,11 @@ totals and logbooks with the service a board manufacturer runs for its own
 app. The first manufacturer is Walltopia, for the Quantum Board; the details
 and our questions for Walltopia are in [quantum-ewalls.md](quantum-ewalls.md).
 
+For the Quantum Board, part of phase 1 is built: Boardsesh reads the public
+catalogue from the eWalls API and supports the board, as a proof of concept
+behind a feature flag ([quantumboard.md](../boards/quantumboard.md)). Nothing
+is written to eWalls, and the rest of this document is not built.
+
 Boardsesh does the syncing. It reads the manufacturer's API on a
 schedule to learn what changed there, and it sends its own changes to the
 manufacturer's API. Public climbs and their totals appear in both apps for
