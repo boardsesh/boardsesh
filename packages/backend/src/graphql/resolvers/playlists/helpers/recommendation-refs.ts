@@ -3,7 +3,7 @@ import { gradeBandToDifficultyIds } from '@boardsesh/board-constants/grade-conve
 import {
   buildRecommendationRefsSql,
   buildRecommendationCountSql,
-  buildRecommendationSentOverlapSql,
+  buildRecommendationLoggedOverlapSql,
   buildUserSendGradesByBoardSql,
   computeUserMaxVGrade,
   rowsOf,
@@ -50,8 +50,8 @@ export async function resolveGradeBand(
 /**
  * Assemble the query params for a recommendation variant. Returns null only when
  * AT_LEVEL is requested but the user has no graded sends (the card is hidden).
- * `excludeUserId` drops climbs the user has already sent; pass null for the
- * public cohort playlists.
+ * `excludeUserId` drops any personally logged climb, including attempts,
+ * aliases and other angles. Pass null for public cohort playlists.
  */
 async function buildParams(
   type: RecommendationType,
@@ -148,17 +148,17 @@ export function recommendationCountCacheKey(params: RecommendationQueryParams): 
 }
 
 /**
- * The Discover card's "N climbs" label: candidates the viewer has not sent yet.
+ * The Discover card's "N climbs" label: candidates not excluded by personal history.
  *
  * The catalog half (every candidate, whoever asks) is the expensive part and is
  * the same for everyone on a board config, so it is cached in Redis for six
  * hours. A published, listed climb is public to everyone, so no account or item
  * audience makes it differ between viewers. The viewer half is how many of
- * those candidates they have already sent, read live from their own ticks.
- * Catalog minus sent equals the NOT EXISTS count exactly (checked on the
- * replica across 16 config x type cases), so the label stays exact per user;
- * only the catalog half can be up to six hours old, and a just-logged send
- * lowers the label straight away.
+ * those candidates their own ticks exclude, read live: any logged canonical
+ * climb across angles, statuses and origins.
+ * Catalog minus that overlap equals the page's NOT EXISTS count. Only the
+ * catalog half can be up to six hours old; a new attempt immediately lowers
+ * the label even when the catalog count is cached.
  *
  * A spray wall is the exception: who may see its climbs is a wall rule that
  * depends on the viewer, so its count is never shared and is read fresh.
@@ -194,9 +194,11 @@ export async function countRecommendationCardClimbs(
     });
     if (catalogCount === 0) return 0;
 
-    const sentRows = rowsOf<{ count: number }>(await tx.execute(buildRecommendationSentOverlapSql(params, userId)));
+    const excludedRows = rowsOf<{ count: number }>(
+      await tx.execute(buildRecommendationLoggedOverlapSql(params, userId)),
+    );
     // Clamped: the catalog half can be hours old, so a climb that joined the
-    // candidates since could count as sent without being in the total.
-    return Math.max(0, catalogCount - Number(sentRows[0]?.count ?? 0));
+    // candidates since could be excluded without being in the total.
+    return Math.max(0, catalogCount - Number(excludedRows[0]?.count ?? 0));
   });
 }

@@ -188,8 +188,8 @@
         "description": "你常常回来再爬的线路。"
       },
       "projects": {
-        "title": "正在磕的线",
-        "description": "你尝试最多但尚未完攀的线路。"
+        "title": "你正在磕的线",
+        "description": "你已记录尝试但尚未完攀的线路。"
       },
       "likedClimbs": {
         "title": "已点赞线路",
@@ -201,19 +201,19 @@
       },
       "crowdFavorites": {
         "title": "大家喜爱的线路",
-        "description": "你训练板上完攀最多、你尚未完成的经典线路。"
+        "description": "适合你的训练板、你尚未记录攀爬的热门线路。"
       },
       "hiddenGems": {
         "title": "宝藏线路",
-        "description": "你训练板上评分很高、尚未热门的线路。"
+        "description": "评分高、完攀人数较少，且你尚未记录攀爬的线路。"
       },
       "atYourLevel": {
         "title": "适合你的难度",
-        "description": "专为你的训练板推荐，与你难度接近的线路。"
+        "description": "与你的水平接近、你尚未记录攀爬的线路。"
       },
       "fresh": {
         "title": "新线路",
-        "description": "值得关注的定线员为你的训练板设置的新线路。"
+        "description": "适合你的训练板、你尚未记录攀爬的新线路。"
       },
       "notFound": {
         "title": "未找到智能线路清单",

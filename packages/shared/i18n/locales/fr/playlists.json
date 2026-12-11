@@ -188,8 +188,8 @@
         "description": "Les voies sur lesquelles vous revenez sans cesse."
       },
       "projects": {
-        "title": "Projets",
-        "description": "Les voies que vous avez le plus travaillées sans les enchaîner."
+        "title": "Vos projets",
+        "description": "Des blocs avec des essais dans votre carnet, que vous n'avez pas encore enchaînés."
       },
       "likedClimbs": {
         "title": "Voies aimées",
@@ -201,19 +201,19 @@
       },
       "crowdFavorites": {
         "title": "Favoris de la communauté",
-        "description": "Les classiques les plus enchaînés pour votre board que vous n'avez pas encore faits."
+        "description": "Des blocs populaires pour votre board, pas encore dans votre carnet."
       },
       "hiddenGems": {
         "title": "Pépites cachées",
-        "description": "Des voies très bien notées pour votre board, encore méconnues."
+        "description": "Des blocs bien notés et peu répétés, pas encore dans votre carnet."
       },
       "atYourLevel": {
         "title": "À votre niveau",
-        "description": "Des voies autour de votre niveau, adaptées à votre board."
+        "description": "Des blocs autour de votre niveau, pas encore dans votre carnet."
       },
       "fresh": {
         "title": "Nouveautés",
-        "description": "De nouvelles voies pour votre board, signées par des ouvreurs à suivre."
+        "description": "De nouveaux blocs pour votre board, pas encore dans votre carnet."
       },
       "notFound": {
         "title": "Playlist intelligente introuvable",

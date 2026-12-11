@@ -45,7 +45,8 @@ export type RecommendationQueryParams = {
   narrowerSameHeightSizeIds: number[];
   /** Inclusive display_difficulty band for AT_LEVEL. Required for that type. */
   gradeBand: { minDifficultyId: number; maxDifficultyId: number } | null;
-  /** Exclude climbs this user has already sent (flash/send) at the angle. */
+  /** Exclude any personally logged canonical climb across angles and origins,
+   * including attempts. Null = public cohort with no personal exclusions. */
   excludeUserId: string | null;
   /** Current reader; independent from whether their existing sends are excluded. */
   viewerUserId?: string | null;

@@ -12,6 +12,7 @@ import {
   type GetUserGroupedAscentsFeedQueryResponse,
 } from '@boardsesh/graphql/operations';
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
+import { invalidateTickPlaylists } from './invalidate-tick-playlists';
 import { useBoardAdapter } from './adapter';
 import type { LogbookEntry } from './logbook-keys';
 
@@ -30,6 +31,7 @@ function gradeNameForDifficultyId(difficultyId: number, boardType: string): stri
 // deleting a tick must refresh all of them. Prefix matching means the bare root
 // key invalidates every variant (e.g. ['userTicks', '<any-userId>']).
 export function invalidateTickDependents(queryClient: QueryClient) {
+  invalidateTickPlaylists(queryClient);
   void queryClient.invalidateQueries({ queryKey: ['userTicks'] });
   void queryClient.invalidateQueries({ queryKey: ['userProfileStats'] });
   void queryClient.invalidateQueries({ queryKey: ['userClimbPercentile'] });

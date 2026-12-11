@@ -188,8 +188,8 @@
         "description": "Bloques a los que vuelves una y otra vez."
       },
       "projects": {
-        "title": "Proyectos",
-        "description": "Bloques en los que más has trabajado sin encadenar."
+        "title": "Tus proyectos",
+        "description": "Bloques con intentos registrados que aún no has encadenado."
       },
       "likedClimbs": {
         "title": "Bloques favoritos",
@@ -201,19 +201,19 @@
       },
       "crowdFavorites": {
         "title": "Favoritos de todos",
-        "description": "Los clásicos más encadenados para tu panel que aún no has hecho."
+        "description": "Bloques populares para tu plafón que aún no has registrado."
       },
       "hiddenGems": {
         "title": "Joyas ocultas",
-        "description": "Bloques muy valorados para tu panel que aún no han explotado."
+        "description": "Bloques muy valorados y poco repetidos que aún no has registrado."
       },
       "atYourLevel": {
         "title": "A tu nivel",
-        "description": "Bloques cerca de tu grado, ajustados a tu panel."
+        "description": "Bloques cerca de tu grado que aún no has registrado."
       },
       "fresh": {
         "title": "Novedades",
-        "description": "Bloques nuevos para tu panel, de aperturistas que vale la pena seguir."
+        "description": "Bloques nuevos para tu plafón que aún no has registrado."
       },
       "notFound": {
         "title": "Playlist inteligente no encontrada",

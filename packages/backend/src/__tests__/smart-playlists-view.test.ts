@@ -143,9 +143,8 @@ const RECOMMENDED_TYPES = [
   'RECOMMENDED_AT_LEVEL',
   'RECOMMENDED_FRESH',
 ] as const;
-// Crowd favourites without a view: ln(ascents + 1) × quality at 40°, without
-// the owner's sends there (k-1, k-3).
-const CROWD_FAVORITES = ['k-5', 'k-2', 'k-6', 'k-4'];
+// Only k-6 is unlogged: k-1/k-3 are sends, and k-2/k-4/k-5 are projects.
+const CROWD_FAVORITES = ['k-6'];
 
 describe('smartPlaylist — views (real DB, #6651)', () => {
   beforeAll(async () => {
@@ -459,11 +458,12 @@ describe('smartPlaylist — views (real DB, #6651)', () => {
       expect(result).not.toHaveProperty('unfilteredCount');
     });
 
-    it('a recommendation answers in its ranking, as before', async () => {
+    it('recommendations discover unlogged climbs while attempts remain in Projects', async () => {
       const result = await fetchSmart({ type: 'RECOMMENDED_CROWD_FAVORITES', pageSize: 100 });
       expect(result.climbs.map((climb) => climb.uuid)).toEqual(CROWD_FAVORITES);
       expect(result.totalCount).toBe(CROWD_FAVORITES.length);
       expect(result).not.toHaveProperty('unfilteredCount');
+      expect(await uuids({ type: 'PROJECTS' })).toEqual(NATURAL.PROJECTS);
     });
   });
 

@@ -188,8 +188,8 @@
         "description": "Boulder, zu denen du immer wieder zurückkommst."
       },
       "projects": {
-        "title": "Projekte",
-        "description": "Boulder, an denen du am meisten gearbeitet hast, ohne sie zu toppen."
+        "title": "Deine Projekte",
+        "description": "Boulder mit geloggten Versuchen, die du noch nicht getoppt hast."
       },
       "likedClimbs": {
         "title": "Gelikte Boulder",
@@ -201,19 +201,19 @@
       },
       "crowdFavorites": {
         "title": "Publikumslieblinge",
-        "description": "Die meistbegangenen Klassiker für dein Board, die dir noch fehlen."
+        "description": "Beliebte Boulder für dein Board, die du noch nicht geloggt hast."
       },
       "hiddenGems": {
         "title": "Geheimtipps",
-        "description": "Top bewertete Boulder für dein Board, die noch kaum jemand kennt."
+        "description": "Gut bewertete Boulder mit wenigen Begehungen, die du noch nicht geloggt hast."
       },
       "atYourLevel": {
         "title": "Auf deinem Level",
-        "description": "Boulder rund um deinen Grad, passend zu deinem Board."
+        "description": "Boulder rund um deinen Grad, die du noch nicht geloggt hast."
       },
       "fresh": {
         "title": "Frisch",
-        "description": "Neue Boulder für dein Board von Routenbauer*innen, denen sich Folgen lohnt."
+        "description": "Neue Boulder für dein Board, die du noch nicht geloggt hast."
       },
       "notFound": {
         "title": "Smart-Playlist nicht gefunden",

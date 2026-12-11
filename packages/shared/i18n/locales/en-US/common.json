@@ -518,9 +518,9 @@
           "week": "Sessions, sends and weeks running",
           "board": "Browse climbs or change board",
           "session": "Your last workout, or start a session",
-          "projects": "Climbs you tried and haven't sent",
+          "projects": "Climbs you've logged attempts on but haven't sent",
           "newBenchmarks": "Shows when your boards get new benchmarks.",
-          "playlists": "At your level, Hidden gems and Fresh",
+          "playlists": "Find climbs you haven't logged yet",
           "climbingNow": "Live sessions you can join",
           "beta": "New beta videos for your board",
           "feed": "Sessions and new climbs from your crew. Always last."
