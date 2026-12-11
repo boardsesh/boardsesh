@@ -120,7 +120,12 @@
         "title": "Aggiungi alla playlist",
         "empty": "Ancora nessuna playlist",
         "createNew": "Crea una nuova playlist",
-        "signInBlurb": "Accedi per creare e gestire le playlist"
+        "signInBlurb": "Accedi per creare e gestire le playlist",
+        "membershipUnknown": "Senza il layout di questo pannello non si può verificare se il blocco è nella playlist. Le playlist non selezionate sono bloccate.",
+        "membershipChecking": "Controllo delle playlist in corso… Le playlist non selezionate restano bloccate fino al termine.",
+        "membershipUnavailable": "Non è stato possibile controllare le playlist. Le playlist non selezionate sono bloccate.",
+        "membershipUpdating": "Questa playlist si sta aggiornando. Riprova quando ha finito.",
+        "angleUnavailable": "Non puoi aggiungere il blocco perché manca la sua inclinazione."
       },
       "create": {
         "namePlaceholder": "es. Tacche dure",
