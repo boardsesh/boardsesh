@@ -37,6 +37,9 @@ export type GymMemberRole = 'admin' | 'editor' | 'member';
 /** Who runs a gym listing: not claimed yet, added by a climber, or run by the gym (approved claim or admin handover). */
 export type GymListingState = 'UNCLAIMED' | 'CLIMBER_LISTED' | 'RUN_BY_GYM';
 
+/** Why a gym's owner can't delete it themselves (`Gym.deleteBlocker`). */
+export type GymDeleteBlocker = 'CLAIMED' | 'OTHER_BOARDS';
+
 export type GymClaimMethod = 'domain' | 'admin';
 
 export type GymClaimStatus = 'pending' | 'approved' | 'denied' | 'expired' | 'revoked';
@@ -144,6 +147,13 @@ export type Gym = {
    * field — and every mobile gym view would then fail GraphQL validation.
    */
   myPendingClaim?: MyGymClaim | null;
+  /**
+   * Whether the viewer may delete this gym as its owner. OPTIONAL for the
+   * same reason as `myPendingClaim`: GYM_FIELDS leaves it out.
+   */
+  canDelete?: boolean;
+  /** Why the owner can't delete this gym; null when they can, and for everyone else. */
+  deleteBlocker?: GymDeleteBlocker | null;
 };
 
 export type GymConnection = {

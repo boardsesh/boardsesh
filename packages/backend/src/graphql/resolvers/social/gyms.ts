@@ -21,7 +21,8 @@ import { rowsFromResult } from '@boardsesh/db/client';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
-import { getUserCommunityRoles, rolesGrantAdminOrLeader } from './roles';
+import { rolesGrantAdmin } from '@boardsesh/community-roles';
+import { getUserCommunityRoles, hasAdmin, rolesGrantAdminOrLeader } from './roles';
 import { createGymManageAccessNotification } from './gym-notifications';
 import { assertNoGymClaimProbation } from './gym-claim-guardrails';
 import {
@@ -60,11 +61,13 @@ import type { BoardModerationActorRole } from '@boardsesh/db/schema';
 import {
   boardHeldOffGymError,
   isBoardHeldOffGym,
+  recordBoardModerationEvent,
   recordOwnerGymLinkChange,
   resolveGymEditActorRole,
   viewerGymManagerRole,
 } from './board-moderation-events';
-import { onGymDetailsEdited, REPORT_FIXING_GYM_FIELDS } from './directory-reports/lifecycle';
+import { onGymDeleted, onGymDetailsEdited, REPORT_FIXING_GYM_FIELDS } from './directory-reports/lifecycle';
+import { gymDeleteBlockedError, gymDeleteBlocker, lockLiveGymForBoardLink } from './gym-delete';
 import { afterCommit, transactionWithAfterCommit } from '../../../db/after-commit';
 import { managedGymImageKey, removeManagedGymImage } from '../../../services/gym-image-storage';
 import { getPostgresErrorCode, isUniqueViolation } from '../../../utils/postgres-errors';
@@ -1725,6 +1728,13 @@ export const socialGymMutations = {
     return enrichGym(updated, userId);
   },
 
+  /**
+   * Soft-delete a gym (docs/product/gym-board-governance.md, "Deleting a gym").
+   * Its owner may while nobody else is affected (`gymDeleteBlocker`); a global
+   * admin may delete any gym. Every board comes off it with a recorded
+   * `removed_from_gym` event, and every waiting report on the gym closes as
+   * deleted, all in one transaction.
+   */
   deleteGym: async (_: unknown, { gymUuid }: { gymUuid: string }, ctx: ConnectionContext): Promise<boolean> => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 10, 'deleteGym');
@@ -1742,15 +1752,33 @@ export const socialGymMutations = {
       throw new Error('Gym not found');
     }
 
-    if (gym.ownerId !== userId) {
+    if (gym.ownerId !== userId && !(await hasAdmin(userId, null))) {
       throw new Error('Not authorized to delete this gym');
     }
 
     // Under the gym's row lock, taken first as `revertGymClaim` and the staff
-    // changes take it, the owner and probation are read again: a revert that
-    // commits after the read above hands the gym to SYSTEM, and its former
-    // claimant must not delete it.
-    await db.transaction(async (tx) => {
+    // changes take it, the owner, the roles, probation and the blocker are read
+    // again: a revert that commits after the read above hands the gym to
+    // SYSTEM, and its former claimant must not delete it.
+    //
+    // The gym lock does not hold the boards still. A soft-deleted board keeps
+    // its gym_id and restoring it writes only the board row, so a board the
+    // blocker skipped as deleted can come back live before the unlink; the
+    // owner can also move their own board off the gym. So the unlink below is
+    // the authoritative read: its UPDATE waits out any board write in flight
+    // and returns the rows it actually took off, and the events and the
+    // owner's OTHER_BOARDS check are decided from those rows.
+    //
+    // New links: `linkBoardToGym` and `createBoard` read the gym FOR KEY SHARE
+    // with deleted_at IS NULL just before they write the link. The FOR UPDATE
+    // below makes them wait, and then they refuse the deleted gym. Lock order
+    // there is board row (or advisory locks) then gym row, the same order the
+    // link's own foreign-key check already takes; here it is gym row then
+    // boards, but this transaction only waits on boards already on the gym,
+    // and a link in flight is not on it yet, so the two never wait on each
+    // other. Other writers of user_boards.gym_id (syncs, the stray-board and
+    // merge tools, createGym's board link) do not re-check deleted_at.
+    await transactionWithAfterCommit(async (tx) => {
       const [locked] = await tx
         .select({ ownerId: dbSchema.gyms.ownerId })
         .from(dbSchema.gyms)
@@ -1758,18 +1786,67 @@ export const socialGymMutations = {
         .limit(1)
         .for('update');
       if (!locked) throw new Error('Gym not found');
-      if (locked.ownerId !== userId) throw new Error('Not authorized to delete this gym');
-      // Not in the 14 days after the gym's claim approved itself
-      // (docs/product/gym-claims.md, "Probation").
-      await assertNoGymClaimProbation(gym.id, userId, tx);
+      // A global admin removes any listing, whoever runs it ("Remove listing").
+      const asGlobalAdmin = rolesGrantAdmin(await getUserCommunityRoles(userId, tx), null);
+      if (!asGlobalAdmin) {
+        if (locked.ownerId !== userId) throw new Error('Not authorized to delete this gym');
+        // Not in the 14 days after the gym's claim approved itself
+        // (docs/product/gym-claims.md, "Probation"). A claimed gym is refused
+        // below anyway; this keeps the probation refusal and its date.
+        await assertNoGymClaimProbation(gym.id, userId, tx);
+        const blocker = await gymDeleteBlocker(gym.id, userId, tx);
+        if (blocker) throw gymDeleteBlockedError(blocker);
+      }
 
       // Soft-delete the gym. Freeze it too, so a later sync can't resurrect the
       // listing the owner deliberately removed (the sync clears deletedAt).
       const now = new Date();
       await tx.update(dbSchema.gyms).set({ deletedAt: now, syncFrozenAt: now }).where(eq(dbSchema.gyms.id, gym.id));
 
-      // Unlink all boards
-      await tx.update(dbSchema.userBoards).set({ gymId: null }).where(eq(dbSchema.userBoards.gymId, gym.id));
+      // Unlink every board, soft-deleted ones included, keeping the rows as
+      // they are once any board write in flight has committed.
+      const unlinkedBoards = await tx
+        .update(dbSchema.userBoards)
+        .set({ gymId: null })
+        .where(eq(dbSchema.userBoards.gymId, gym.id))
+        .returning({
+          id: dbSchema.userBoards.id,
+          ownerId: dbSchema.userBoards.ownerId,
+          deletedAt: dbSchema.userBoards.deletedAt,
+        });
+      const linkedBoards = unlinkedBoards.filter((board) => board.deletedAt == null);
+      // Someone else's board came back live on the gym after the blocker read:
+      // refuse the owner as the blocker would have, which rolls everything back.
+      if (!asGlobalAdmin && linkedBoards.some((board) => board.ownerId !== userId)) {
+        throw gymDeleteBlockedError('OTHER_BOARDS');
+      }
+
+      // Each live board's removal is recorded like any other: the creator's own
+      // board as theirs, anyone else's as the global admin's (only a global
+      // admin reaches here with one), which tells its creator. Either closes
+      // the board's reports filed at this gym.
+      for (const board of linkedBoards) {
+        if (board.ownerId === userId) {
+          await recordOwnerGymLinkChange(tx, {
+            boardId: board.id,
+            actorUserId: userId,
+            fromGymId: gym.id,
+            toGymId: null,
+            mutation: 'deleteGym',
+          });
+        } else {
+          await recordBoardModerationEvent(tx, {
+            boardId: board.id,
+            gymId: gym.id,
+            actorUserId: userId,
+            actorRole: 'global_admin',
+            action: 'removed_from_gym',
+            details: { mutation: 'deleteGym' },
+          });
+        }
+      }
+
+      await onGymDeleted(tx, { gymId: gym.id, actorUserId: userId, role: asGlobalAdmin ? 'admin' : 'creator' });
     });
 
     return true;
@@ -2061,6 +2138,8 @@ export const socialGymMutations = {
         if (!managerRole) throw boardHeldOffGymError();
         linkActorRole = managerRole;
       }
+      // Board row first, then the gym row, as the foreign-key check would.
+      if (nextGymId != null) await lockLiveGymForBoardLink(nextGymId, tx);
       await tx.update(dbSchema.userBoards).set({ gymId: nextGymId }).where(eq(dbSchema.userBoards.id, board.id));
       await recordOwnerGymLinkChange(tx, {
         boardId: board.id,

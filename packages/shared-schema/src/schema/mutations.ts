@@ -623,7 +623,12 @@ export const mutationsTypeDefs = /* GraphQL */ `
     setGymGradeCollection(input: SetGymGradeCollectionInput!): Boolean!
 
     """
-    Soft-delete a gym.
+    Soft-delete a gym. Its owner may while Gym.canDelete is true: they listed
+    it as a climber and no one else's board is listed at it. Otherwise the
+    owner gets GYM_DELETE_BLOCKED with extensions.reason (a GymDeleteBlocker),
+    or GYM_CLAIM_PROBATION in the 14 days after an auto-approved claim. A
+    global admin may delete any gym. Every board comes off the gym and every
+    waiting report on it closes as deleted.
     """
     deleteGym(gymUuid: ID!): Boolean!
 

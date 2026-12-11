@@ -66,6 +66,8 @@ A refusal is a `GraphQLError` with `extensions.code = 'GYM_CLAIM_PROBATION'` and
 
 Probation ends early when the claimant stops owning the gym: a revert, or an admin handover to someone else. A claim an admin approved by hand starts no probation.
 
+Once probation ends the claimant still can't delete the gym themselves. A gym held through any approved claim or an admin handover is our team's to remove: `deleteGym` refuses its owner with `GYM_DELETE_BLOCKED` and `extensions.reason = 'CLAIMED'`, and the app offers "Ask us to remove it" (a gym report, which goes to the admin queue). Inside probation the probation refusal comes first, so the owner reads the date. See "Deleting a gym" in `gym-board-governance.md`.
+
 ## Revert
 
 `revertGymClaim(input: { claimId, reason })`, global admins only, 10 a minute. `gym-claim-revert.ts`.
@@ -102,7 +104,7 @@ After the commit, best effort, it sends the claimant the in-app `gym_claim_denie
 
 `addGymMember` and `grantGymWriteAccess` take the same gym row lock before they write, and read the caller's authority again under it. A claimant who passed the gate just before a revert either lands first, and the revert removes the row, or waits and is refused.
 
-`deleteGym` takes the same lock and reads the owner and probation again under it before the soft delete. A claimant who passed the first check just before a revert either deletes the gym first, and the revert finds it gone, or waits and is refused: the gym is SYSTEM's by then.
+`deleteGym` takes the same lock and reads the owner, the caller's roles, probation and the delete blocker again under it before the soft delete. A claimant is never allowed to delete their claimed gym (`CLAIMED`), and one who passed the first check just before a revert waits and is refused: the gym is SYSTEM's by then. A global admin who deletes the gym first makes the revert find it gone.
 
 Not undone: boards the claimant edited, took off the listing or attached from nearby, kiosks they set up, a pre-claim member they promoted to editor, and the gym's description, hours, photo and branding. An admin fixes those by hand.
 

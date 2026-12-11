@@ -84,6 +84,7 @@ import { socialGymInsightsQueries } from './social/gym-insights';
 import { gymGradeComparisonQueries, gymGradeComparisonMutations } from './social/gym-grade-comparison';
 import { gymReportingSettingsMutations } from './social/gym-reporting-settings';
 import { socialGymClaimQueries, socialGymClaimMutations, gymClaimFieldResolvers } from './social/gym-claims';
+import { gymDeleteFieldResolvers } from './social/gym-delete';
 import { socialGymDuplicateQueries, socialGymDuplicateMutations } from './social/gym-duplicates';
 import { socialLocationSyncFreezeQueries, socialLocationSyncFreezeMutations } from './social/location-sync-freezes';
 import { socialGymOwnerReassignQueries, socialGymOwnerReassignMutations } from './social/gym-owner-reassign';
@@ -305,9 +306,10 @@ export const resolvers = {
   // Field-level resolvers
   ClimbSearchResult: climbFieldResolvers,
 
-  // `Gym.myPendingClaim` only — every other Gym field comes off the enriched
-  // object the queries return, via the default resolver.
-  Gym: gymClaimFieldResolvers,
+  // `Gym.myPendingClaim`, `canDelete` and `deleteBlocker` only — every other
+  // Gym field comes off the enriched object the queries return, via the
+  // default resolver.
+  Gym: { ...gymClaimFieldResolvers, ...gymDeleteFieldResolvers },
 
   // Climb type resolvers (derived fields)
   Climb: {

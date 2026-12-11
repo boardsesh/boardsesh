@@ -34,6 +34,7 @@ const SYSTEM_OWNER = '00000000-0000-0000-0000-000000000000';
 const CLIMBER = 'projection-climber';
 const GYM_OWNER = 'projection-gym-owner';
 const STRANGER = 'projection-stranger';
+const GLOBAL_ADMIN = 'projection-global-admin';
 const BASE = { latitude: 47.0, longitude: 8.0 };
 const LAT_60M = 47.0 + 0.00054;
 const LAT_120M = 47.0 + 0.00108;
@@ -181,10 +182,11 @@ afterAll(async () => {
 beforeEach(async () => {
   resetAllRateLimits();
   await db.execute(sql`
-    TRUNCATE TABLE "gym_members", "gym_follows", "location_sync_gym_sources", "user_boards", "gyms"
+    TRUNCATE TABLE "gym_members", "gym_follows", "location_sync_gym_sources", "community_roles", "user_boards", "gyms"
     RESTART IDENTITY CASCADE
   `);
-  await Promise.all([SYSTEM_OWNER, CLIMBER, GYM_OWNER, STRANGER].map(insertUser));
+  await Promise.all([SYSTEM_OWNER, CLIMBER, GYM_OWNER, STRANGER, GLOBAL_ADMIN].map(insertUser));
+  await db.insert(dbSchema.communityRoles).values({ userId: GLOBAL_ADMIN, role: 'admin', boardType: null });
 });
 
 describe('projectBoardLocation', () => {
@@ -493,7 +495,8 @@ describe("the old leak scenarios never show the board's own place", () => {
 
     it("by the gym's deletion", async () => {
       const { gym, board } = await boardInGymOwnersGym();
-      await socialGymMutations.deleteGym(null, { gymUuid: gym.uuid }, authCtx(GYM_OWNER));
+      // Someone else's board is listed there, so only a global admin may delete it.
+      await socialGymMutations.deleteGym(null, { gymUuid: gym.uuid }, authCtx(GLOBAL_ADMIN));
       expect(await anonymousRead(board.uuid)).toEqual(HIDDEN);
     });
 

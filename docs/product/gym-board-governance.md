@@ -88,12 +88,30 @@ A second listing of a real gym splits its boards, followers and claim across two
 - **Concurrency.** The cap, the similar-gym read, the slug and the insert run in one transaction. It first takes `pg_advisory_xact_lock` per owner (`0x47594d4f`, "GYMO", key `hashtext(owner id)`) and then per normalized name (`0x47594d4e`, "GYMN"). A double-tapped Save, or two climbers adding one gym by the same name at once, serialize: the second reads after the first commits and is refused. Two climbers adding one gym under different names at the same moment are not serialized (no key both share); the 150 m tier catches the second one only once the first has committed. Two different names can share a slug ("Rock Hall", "Rock-Hall!"); the slug is read on the transaction after the locks, and when the `gyms_unique_slug` index still catches a concurrent create, the whole create runs once more and takes the next slug.
 - **Where it shows.** www `/gyms/new` keeps its as-you-type suggestions, and on the refusal opens "Is it one of these?" with the same cards, Claim where the climber may (counted as placement `similar-gyms-refusal`), and "No, add a new gym", which resends as `CONFIRMED_SEPARATE` with every gym shown since that Save. The app's add-a-board wizard calls `createGym` from "Add your gym" (Which gym? → Add my gym): it asks "Is it one of these?" as the name and pin settle, shows a refusal's gyms in the same list, and "No, add a new gym" resends as `CONFIRMED_SEPARATE` with every gym dismissed (the 50 most recent). See "The app" in `existing-wall-check.md`.
 
+## Deleting a gym
+
+A climber who listed a gym by mistake can delete it, as long as nobody else is affected. Decided 2026-12-11. Before this, `deleteGym` let the owner of any gym delete it and silently took every board off it, other climbers' and synced boards included.
+
+| Who | May delete | How |
+|---|---|---|
+| The gym's owner | only a gym they listed as a climber (`CLIMBER_LISTED`) with no one else's live board on it | `deleteGym` |
+| The gym's owner, any other case | no | "Ask us to remove it": a gym report, which lands in the admin queue |
+| A global admin (an `admin` role with no board type) | any gym | `deleteGym` ("Remove listing") |
+| Anyone else, a board-type-scoped admin included | no | Report a problem |
+
+- **One rule, in one function.** `gymDeleteBlocker` (`packages/backend/src/graphql/resolvers/social/gym-delete.ts`) returns `CLAIMED` when the owner holds the gym through an approved claim or an admin handover (the `ownerHoldsClaimOrHandoverColumn` SQL behind `listingState`), `OTHER_BOARDS` when a live board someone else owns is linked to it (synced SYSTEM boards count), or null. One query. A gym in claim probation always has an approved claim, so it reads `CLAIMED`; `deleteGym` still checks probation first so the owner gets its date.
+- **The fields.** `Gym.canDelete: Boolean!` and `Gym.deleteBlocker: GymDeleteBlocker` are field resolvers. They query only when a document selects them and the viewer owns the gym; both share the one query. Everyone else reads `false` / `null` at no cost. They describe the owner's delete only: a global admin's Remove listing is not reflected in them. Neither is in `GYM_FIELDS`.
+- **The refusal.** `GYM_DELETE_BLOCKED`, with `extensions.reason` set to the blocker (`CLAIMED` or `OTHER_BOARDS`). The message tells the owner to ask us with Report a problem.
+- **What a delete does**, in one transaction under the gym's row lock: soft-deletes and freezes the gym, takes every board off it (recording a `removed_from_gym` event per live board: `board_owner` for the deleter's own, `global_admin` for anyone else's, which tells their creator), and closes every waiting report on the gym as `deleted` (`onGymDeleted`). The boards' reports filed at the gym close as `removed` through their events; any board report filed at the gym still waiting after that (a relist request, a board that had already left, the admin queue) closes as `removed` too.
+- **Concurrency.** The owner, the caller's roles, probation and the blocker are read again under the gym's `FOR UPDATE` row lock. That lock does not hold the boards: a soft-deleted board keeps its `gym_id`, and restoring it writes only the board row. So the unlink is `UPDATE … WHERE gym_id = G RETURNING`, which waits out any board write in flight; the events come from the rows it returns, and an owner's delete that returns someone else's live board fails with `OTHER_BOARDS` and rolls back.
+- **New links.** `linkBoardToGym` and `createBoard` read the gym `FOR KEY SHARE` with `deleted_at IS NULL` (`lockLiveGymForBoardLink`) just before writing the link, so they wait for a delete in flight and then refuse with "Gym not found". Lock order: they take the board row or their advisory locks first and the gym row last, the order the link's foreign-key check already used; `deleteGym` takes the gym row and then only boards already on it, so the two never wait on each other. Other `gym_id` writers (syncs, the stray-board and merge tools, `createGym`'s board link) do not re-check.
+
 ## Not built, on purpose
 
 - A community vote that hides boards (see decision 2).
 - Moving board ownership to the gym on claim. It would take a climber's board away on someone else's say-so.
 - Kiosks, branding and stray-board attach stay on the website, linked from the app's gym page. Staff can open Analytics from My gyms in the app.
-- Gym delete or merge for owners. Closed gyms and duplicate gyms are report reasons that admins act on.
+- Gym merge for owners, and gym delete for owners once someone else is affected (see "Deleting a gym"). Closed gyms and duplicate gyms are report reasons that admins act on.
 
 ## Follow-ups
 
@@ -217,6 +235,7 @@ The mechanics are in [gym-claims.md](gym-claims.md).
 
 ## Where it lives
 
+- Who may delete a gym: `gymDeleteBlocker` and the `Gym.canDelete` / `deleteBlocker` resolvers in `packages/backend/src/graphql/resolvers/social/gym-delete.ts`, `deleteGym` in `gyms.ts`. Tests: `packages/backend/src/__tests__/gym-delete.test.ts`.
 - Permission rules: `packages/backend/src/graphql/resolvers/social/boards.ts` (`requireBoardDeleteAccess`, `canEditBoard`, and `UserBoard.canDelete` / `canRemoveFromGym` in the board enrichment) and `gym-stray-boards.ts` (`detachBoardFromGym`).
 - Staff actions on boards and the re-link hold: the `board_moderation_events` table (`packages/db/src/schema/app/board-moderation-events.ts`) and its rules in `packages/backend/src/graphql/resolvers/social/board-moderation-events.ts`.
 - Gym listing state (`Gym.listingState`): `gymListingState` in `packages/backend/src/graphql/resolvers/social/gyms.ts`.

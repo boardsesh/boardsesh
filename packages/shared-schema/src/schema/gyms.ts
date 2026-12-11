@@ -94,6 +94,17 @@ export const gymsTypeDefs = /* GraphQL */ `
   }
 
   """
+  Why a gym's owner can't delete it themselves. Our team removes it instead,
+  after a Report a problem.
+  """
+  enum GymDeleteBlocker {
+    "The owner runs the gym through an approved claim or an admin handover."
+    CLAIMED
+    "A board someone else owns is listed at the gym, a synced board included."
+    OTHER_BOARDS
+  }
+
+  """
   A physical gym location that can contain multiple boards.
   """
   type Gym {
@@ -188,6 +199,19 @@ export const gymsTypeDefs = /* GraphQL */ `
     is nullable.
     """
     myPendingClaim: MyGymClaim
+    """
+    Whether the viewer may delete this gym as its owner: they listed it as a
+    climber (not through a claim or handover) and no one else's board is
+    listed at it. False for everyone but the owner, at no cost. A global
+    admin may delete any gym regardless; this field does not say so. Not in
+    GYM_FIELDS.
+    """
+    canDelete: Boolean!
+    """
+    Why the owner can't delete this gym, so the app can offer "Ask us to
+    remove it" instead. Null when they can, and for everyone but the owner.
+    """
+    deleteBlocker: GymDeleteBlocker
   }
 
   """
