@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { prepareAppPage } from './app-page-preparation';
 import {
   APP_ORIGIN,
   APPLE_STAND_IN_ORIGIN,
@@ -38,16 +39,7 @@ export async function signInOnWww(page: Page, account: SeededAccount): Promise<v
 
 /** Opens the app and declines the one-time analytics question a fresh account may be asked. */
 export async function openApp(page: Page): Promise<void> {
-  const consentPrompt = page.getByRole('button', { name: 'No thanks', exact: true });
-  await page.addLocatorHandler(consentPrompt, async () => {
-    await consentPrompt.click();
-  });
-  // WebKit has left the app tab blank (nothing rendered for two minutes) in a few runs; its own
-  // errors go to the run log so the next one says why.
-  page.on('pageerror', (error) => console.info(`[app-tab] page error: ${error.name}: ${error.message}`));
-  page.on('console', (message) => {
-    if (message.type() === 'error') console.info(`[app-tab] console error: ${message.text().slice(0, 300)}`);
-  });
+  await prepareAppPage(page);
   await page.goto(`${APP_ORIGIN}/`);
 }
 
