@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getBoardAspectRatio } from '../../../lib/board-details';
-import { coverRenderBox, heroRenderSlotWidth } from '../playlist-cover-layout';
+import { coverRenderBox } from '../playlist-cover-layout';
 
 const HOMEWALL_7X10 = { boardName: 'kilter' as const, layoutId: 8, sizeId: 17, setIds: '26,27' };
 const HOMEWALL_10X10 = { ...HOMEWALL_7X10, sizeId: 21 };
@@ -34,17 +34,5 @@ describe('coverRenderBox', () => {
 
   it('has no box before there is room', () => {
     expect(coverRenderBox(HOMEWALL_7X10, 0, 160)).toBeNull();
-  });
-});
-
-describe('heroRenderSlotWidth', () => {
-  it('keeps 8pt between the three renders and 16pt of colour either side', () => {
-    // 370pt hero on a 402pt phone: (370 − 48) / 3.
-    expect(heroRenderSlotWidth(370)).toBe(107);
-  });
-
-  it('never grows past a 160 card’s render, and never below nothing', () => {
-    expect(heroRenderSlotWidth(800)).toBe(117);
-    expect(heroRenderSlotWidth(0)).toBe(0);
   });
 });

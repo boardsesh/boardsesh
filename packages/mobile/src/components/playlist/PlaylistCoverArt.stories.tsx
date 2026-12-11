@@ -11,6 +11,8 @@ import {
   resolvePlaylistCoverRender,
   type PlaylistCoverRender,
 } from '../../lib/playlists/playlist-cover-board';
+import { playlistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
+import type { PlaylistRenderBoard } from '../../lib/playlists/use-playlist-render-board';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Text } from '../Text';
@@ -30,6 +32,11 @@ type CoverFixture = {
   icon?: string;
   mixKind?: PlaylistMixKind;
   climb?: PlaylistCoverClimb;
+  /** The board each fixture climb draws on; the Homewall 7x10 when unset. */
+  board?: PlaylistRenderBoard;
+  /** The list's grade band as difficulty ids (10th, 90th percentile); unset draws the colour cover. */
+  grades?: readonly [number, number];
+  angle?: number;
 };
 
 function firstClimb(key: string): PlaylistCoverClimb | undefined {
@@ -42,51 +49,91 @@ function boardClimb(fixture: string): PlaylistCoverClimb {
   return { uuid: climbs[0].uuid, frames: climbs[0].frames, layoutId: board.layoutId, compatibleSizeIds: null };
 }
 
-// Synced circuits keep Aurora's paint-chart colours; the spine tames them.
+const ORIGINAL_12X12 = STORY_BOARDS['kilter-original-12x12'].board;
+const TENSION_12X12 = STORY_BOARDS['tension-2-mirror'].board;
+const MOONBOARD = STORY_BOARDS['moonboard-2024'].board;
+
+// Difficulty ids on the Aurora scale: 16 V3, 18 V4, 20 V5, 22 V6, 23 V7, 24 V8, 27 V10, 28 V11.
 const HOMEWALL_COVERS: CoverFixture[] = [
   {
+    id: 'q6',
+    label: 'V3–V8 🔥',
+    boardType: 'kilter',
+    color: '#FF0000',
+    icon: '🔥',
+    climb: firstClimb('q6'),
+    grades: [16, 24],
+    angle: 40,
+  },
+  {
     id: 'crowd-favorites-40',
-    label: 'Mix',
+    label: 'Mix, narrow',
     boardType: 'kilter',
     mixKind: 'crowd-favorites',
     climb: firstClimb('crowd-favorites-40'),
+    grades: [20, 22],
+    angle: 40,
   },
-  { id: 'q1', label: '#0000FF', boardType: 'kilter', color: '#0000FF', climb: firstClimb('q1') },
-  { id: 'q6', label: '#FF0000 🔥', boardType: 'kilter', color: '#FF0000', icon: '🔥', climb: firstClimb('q6') },
-  { id: 'p2', label: 'Grey', boardType: 'kilter', color: '#808080', climb: firstClimb('p2') },
+  { id: 'q1', label: 'Wide', boardType: 'kilter', color: '#0000FF', climb: firstClimb('q1'), grades: [12, 27] },
+  { id: 'p2', label: 'One grade', boardType: 'kilter', color: '#808080', climb: firstClimb('p2'), grades: [18, 18] },
 ];
 
-// Other boards draw on their own shape: MoonBoard narrower, a square 10x10 letterboxed.
-const OTHER_BOARD_COVERS: CoverFixture[] = [
-  { id: 'moon', label: 'MoonBoard', boardType: 'moonboard', color: '#7855FF', climb: boardClimb('moonboard-2024') },
-  { id: 'tension', label: 'Tension 2', boardType: 'tension', color: '#DB2777', climb: boardClimb('tension-2-mirror') },
+// Square boards: the plate keeps as many lit holds in view as the type leaves room for.
+const BOARD_COVERS: CoverFixture[] = [
   {
-    id: 'square',
-    label: '10x10',
+    id: 'original',
+    label: 'Kilter Original 12x12',
+    boardType: 'kilter',
+    color: '#7855FF',
+    climb: boardClimb('kilter-original-12x12'),
+    board: ORIGINAL_12X12,
+    grades: [18, 24],
+    angle: 40,
+  },
+  {
+    id: 'tension',
+    label: 'Tension 2 12x12',
+    boardType: 'tension',
+    color: '#DB2777',
+    icon: '🧗',
+    climb: boardClimb('tension-2-mirror'),
+    board: TENSION_12X12,
+    grades: [21, 23],
+  },
+  {
+    id: 'moon',
+    label: 'MoonBoard',
+    boardType: 'moonboard',
+    color: '#7855FF',
+    climb: boardClimb('moonboard-2024'),
+    board: MOONBOARD,
+    grades: [20, 26],
+    angle: 40,
+  },
+  {
+    id: 'v-hard',
+    label: 'V10–V14',
     boardType: 'kilter',
     color: '#047857',
-    climb: { ...boardClimb('kilter-homewall-10x10'), compatibleSizeIds: [21] },
+    climb: boardClimb('kilter-original-12x12'),
+    board: ORIGINAL_12X12,
+    grades: [27, 31],
   },
 ];
 
-// The colour cover: no climb to draw.
+// No grade data: the tamed colour and the emoji, as before.
 const FALLBACK_COVERS: CoverFixture[] = [
   { id: 'empty', label: 'No climbs', boardType: 'kilter', color: '#FF8000', icon: '🧗' },
   { id: 'smart:LIKED_CLIMBS', label: 'Smart list', boardType: 'kilter', color: '#EC4899', icon: '❤️' },
+  { id: 'ungraded', label: 'No grades', boardType: 'kilter', color: '#0F9F8A', climb: firstClimb('q1') },
   {
-    id: 'woods',
-    label: 'Woods, no size',
-    boardType: 'woods',
-    color: '#0F9F8A',
-    climb: { ...boardClimb('woods-12x12'), compatibleSizeIds: null },
-  },
-  {
-    // A spray wall that is not on this phone: never fetched for a cover.
+    // A graded list whose climb can't draw here: the grades, no plate.
     id: 'spray',
     label: 'Spray, not here',
     boardType: 'spray',
     color: '#2563EB',
     climb: { uuid: 'spray-climb', frames: 'p1r42p2r43', layoutId: 990001, compatibleSizeIds: null },
+    grades: [16, 22],
   },
 ];
 
@@ -94,14 +141,17 @@ function CoverRow({ covers, surface }: { covers: readonly CoverFixture[]; surfac
   return (
     <View style={styles.row}>
       {covers.map((cover) => (
-        <View key={cover.id} style={styles.cell}>
+        <View key={cover.id} style={[styles.cell, surface === 'detail' ? styles.wideCell : null]}>
           <PlaylistCoverArt
             coverId={cover.id}
             color={cover.color}
             icon={cover.icon}
             mixKind={cover.mixKind}
             surface={surface}
-            {...playlistCoverRenderProps(resolvePlaylistCoverRender(cover.boardType, cover.climb, HOMEWALL_7X10))}
+            {...coverGradeProps(cover)}
+            {...playlistCoverRenderProps(
+              resolvePlaylistCoverRender(cover.boardType, cover.climb, cover.board ?? HOMEWALL_7X10),
+            )}
           />
           <Text variant="caption2" tone="secondary" numberOfLines={1}>
             {cover.label}
@@ -109,6 +159,16 @@ function CoverRow({ covers, surface }: { covers: readonly CoverFixture[]; surfac
         </View>
       ))}
     </View>
+  );
+}
+
+function coverGradeProps(cover: CoverFixture) {
+  if (!cover.grades) return {};
+  const [low, high] = cover.grades;
+  return playlistCoverGradeProps(
+    cover.boardType,
+    { p10Difficulty: low, p90Difficulty: high, gradedClimbCount: 20 },
+    cover.angle,
   );
 }
 
@@ -130,7 +190,7 @@ const HERO_COVERS: PlaylistCoverRender[] = (DISCOVER_STORY_COVER_CLIMBS['crowd-f
 const NO_COVERS: PlaylistCoverRender[] = [];
 
 /** One screen of the gallery each, so a shot shows every cover in it. */
-type GalleryPart = 'sizes' | 'boards' | 'heroes';
+type GalleryPart = 'sizes' | 'boards' | 'detail' | 'heroes';
 
 function CoverGallery({ part }: { part: GalleryPart }) {
   const { systemColors } = useTheme();
@@ -149,19 +209,27 @@ function CoverGallery({ part }: { part: GalleryPart }) {
             <CoverRow covers={HOMEWALL_COVERS} surface="card104" />
           </Section>
           <Section title="56 quick tiles">
-            <CoverRow covers={[...HOMEWALL_COVERS, ...FALLBACK_COVERS.slice(0, 1)]} surface="tile56" />
+            <CoverRow
+              covers={[...HOMEWALL_COVERS, BOARD_COVERS[3], BOARD_COVERS[1], FALLBACK_COVERS[0]]}
+              surface="tile56"
+            />
           </Section>
         </>
       ) : null}
       {part === 'boards' ? (
         <>
-          <Section title="Other boards">
-            <CoverRow covers={OTHER_BOARD_COVERS} surface="card104" />
+          <Section title="Square boards and the MoonBoard at 160">
+            <CoverRow covers={BOARD_COVERS} surface="card160" />
           </Section>
-          <Section title="Colour covers">
+          <Section title="No grades">
             <CoverRow covers={FALLBACK_COVERS} surface="card104" />
           </Section>
         </>
+      ) : null}
+      {part === 'detail' ? (
+        <Section title="Playlist screen, 240">
+          <CoverRow covers={[BOARD_COVERS[0], BOARD_COVERS[1]]} surface="detail" />
+        </Section>
       ) : null}
       {part === 'heroes' ? (
         <View style={styles.heroes}>
@@ -174,6 +242,7 @@ function CoverGallery({ part }: { part: GalleryPart }) {
             covers={HERO_COVERS}
             onOpen={noop}
             onPlay={noop}
+            {...playlistCoverGradeProps('kilter', { p10Difficulty: 18, p90Difficulty: 24, gradedClimbCount: 40 }, 40)}
           />
           <PlaylistHeroCard
             title="Hidden Gems"
@@ -181,6 +250,17 @@ function CoverGallery({ part }: { part: GalleryPart }) {
             muted={{ grade: 'V2–V7', detail: '40°' }}
             coverId="hidden-gems-40"
             mixKind="hidden-gems"
+            covers={NO_COVERS}
+            onOpen={noop}
+            onPlay={noop}
+            {...playlistCoverGradeProps('kilter', { p10Difficulty: 15, p90Difficulty: 23, gradedClimbCount: 40 }, 40)}
+          />
+          <PlaylistHeroCard
+            title="Fresh"
+            eyebrow="Made by Boardsesh"
+            muted={{ grade: '', detail: '40°' }}
+            coverId="fresh-40"
+            mixKind="fresh"
             covers={NO_COVERS}
             onOpen={noop}
             onPlay={noop}
@@ -195,19 +275,25 @@ const stories: StoryModule = {
   title: 'Discover / Playlist covers',
   stories: {
     sizes: {
-      name: 'Spine and climb at 160, 104 and 56',
+      name: 'Grade covers at 160, 104 and 56',
       layout: 'fullscreen',
       tab: 'discover',
       render: () => <CoverGallery part="sizes" />,
     },
     boards: {
-      name: 'Other boards, and the colour covers',
+      name: 'Square boards, the MoonBoard, and no grades',
       layout: 'fullscreen',
       tab: 'discover',
       render: () => <CoverGallery part="boards" />,
     },
+    detail: {
+      name: 'The playlist screen’s 240 cover on 12x12 boards',
+      layout: 'fullscreen',
+      tab: 'discover',
+      render: () => <CoverGallery part="detail" />,
+    },
     heroes: {
-      name: 'The pick: three climbs, and none',
+      name: 'The pick: a climb, grades alone, and no grades',
       layout: 'fullscreen',
       tab: 'discover',
       render: () => <CoverGallery part="heroes" />,
@@ -220,6 +306,7 @@ const styles = StyleSheet.create({
   section: { paddingHorizontal: spacing[4], gap: spacing[2] },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3] },
   cell: { gap: spacing[1], alignItems: 'flex-start', maxWidth: 160 },
+  wideCell: { maxWidth: 240 },
   heroes: { gap: spacing[2] },
 });
 

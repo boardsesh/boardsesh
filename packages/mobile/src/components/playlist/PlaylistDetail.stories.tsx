@@ -20,6 +20,7 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { shareLink } from '../../lib/share-link';
 import { playlistShareMessage } from '../../lib/playlists/playlist-share-message';
+import { playlistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
 import { PlaylistOwnerToolbar } from './PlaylistOwnerToolbar';
 import { PlaylistPublishNudgeCardView } from './PlaylistPublishNudgeCard';
 import { useNativeGlass } from '../../hooks/use-native-glass';
@@ -214,6 +215,13 @@ function OwnPlaylistStory({ isPublic, ...controls }: StoryRenderControls & { isP
   );
 }
 
+/** The story list's grade band, V3 to V8 on Kilter's scale: the cover's gradient and range. */
+const STORY_COVER_GRADE = playlistCoverGradeProps('kilter', {
+  p10Difficulty: 16,
+  p90Difficulty: 24,
+  gradedClimbCount: 3,
+});
+
 type PlaylistStoryProps = StoryRenderControls & {
   coverId: string;
   name: string;
@@ -270,6 +278,7 @@ function PlaylistStory({
             description,
             savedLabel,
             coverCandidates: empty ? undefined : HOMEWALL_COVER,
+            coverGrade: empty ? undefined : STORY_COVER_GRADE,
           }}
           actions={actions}
           creatorSlot={creatorSlot}

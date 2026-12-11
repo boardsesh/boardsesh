@@ -1,9 +1,10 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
-import { PLAYLIST_MIX_IDENTITIES, playlistCoverColors, type PlaylistMixKind } from '@boardsesh/playlist-covers';
-import type { PlaylistCoverRender } from '../../lib/playlists/playlist-cover-board';
+import type { PlaylistMixKind } from '@boardsesh/playlist-covers';
+import { playlistCoverRenderProps, type PlaylistCoverRender } from '../../lib/playlists/playlist-cover-board';
+import type { PlaylistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
+import { useCoverCandidate } from '../../lib/playlists/use-cover-candidate';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
@@ -15,21 +16,15 @@ import { iosSystemColors } from '../../theme/ios-colors';
 import { cardCorners, spacing } from '../../theme/tokens';
 import { SHELF_SECTION_GAP } from '../ShelfHeader';
 import { DiscoverMutedLineText } from './DiscoverMutedLineText';
-import { PlaylistCoverTriptych } from './PlaylistCoverArt';
-import { resolvePlaylistEmojiIcon } from './playlist-icon';
-import { HERO_RENDER_GAP, HERO_RENDER_HEIGHT, heroRenderSlotWidth } from './playlist-cover-layout';
+import { HERO_COVER_HEIGHT, PlaylistCoverArt } from './PlaylistCoverArt';
 
-/** The hero's art (#8387: 370x208 on a 402pt phone). */
-export const HERO_ART_HEIGHT = 208;
+/** The hero's art: its column wide, 180pt tall (370x180 on a 402pt phone). */
+const HERO_ART_HEIGHT = HERO_COVER_HEIGHT;
 const PLAY_BUTTON = 44;
-/** The emoji on the hero's colour cover, when it has no climb to draw. */
-const HERO_FALLBACK_EMOJI = 64;
-const GRADIENT_START = { x: 0, y: 0 };
-const GRADIENT_END = { x: 1, y: 1 };
 /** The title is title 1 (28pt), one line, and shrinks to fit down to 22pt, the shelf titles' size. */
 const TITLE_MIN_SCALE = 22 / 28;
 
-export type PlaylistHeroCardProps = {
+export type PlaylistHeroCardProps = PlaylistCoverGradeProps & {
   /** "Crowd Favorites". */
   title: string;
   /** "Made by Boardsesh", drawn in small capitals above the title. */
@@ -43,7 +38,7 @@ export type PlaylistHeroCardProps = {
   icon?: string | null;
   /** The list's kind: the art takes the kind's own colour, as its cards do. */
   mixKind?: PlaylistMixKind | null;
-  /** The list's first climbs, on their boards: the first three draw side by side. Empty draws the colour cover. */
+  /** The list's first climbs, on their boards, best first: the first that renders goes on the plate. */
   covers: readonly PlaylistCoverRender[];
   onOpen: () => void;
   /** Plays the list from its first climb. Absent hides the button: the tap opens the playlist instead. */
@@ -53,10 +48,11 @@ export type PlaylistHeroCardProps = {
 };
 
 /**
- * Discover's one Boardsesh pick (#8387): the three climbs Play will light, side
- * by side on the list's colour, then the eyebrow, the title and the muted line
- * beside a 44pt Play. Play sits in the text row, never on the art. With no
- * climb to draw, the art is the list's colour cover: its gradient and emoji.
+ * Discover's one Boardsesh pick (#8387): a wide grade cover (the board, the
+ * grade range and one of the climbs Play will light, on its grade colours),
+ * then the eyebrow, the title and the muted line beside a 44pt Play. Play sits
+ * in the text row, never on the art. With no grades, the art is the list's
+ * colour cover: its gradient and emoji.
  */
 export const PlaylistHeroCard = memo(function PlaylistHeroCard({
   title,
@@ -70,40 +66,18 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
   onOpen,
   onPlay,
   playPending = false,
+  ...grade
 }: PlaylistHeroCardProps) {
   const { t } = useTranslation('playlists');
   const { brandColors } = useTheme();
-  // The colour tamed as a cover's is (`@boardsesh/playlist-covers`), so the
-  // pick never glows brighter than the shelves under it.
-  const colors = useMemo(() => playlistCoverColors({ color, playlistId: coverId, mixKind }), [color, coverId, mixKind]);
-  const emoji = mixKind ? PLAYLIST_MIX_IDENTITIES[mixKind].emoji : resolvePlaylistEmojiIcon(icon);
   const mutedText = joinDiscoverMutedLine(muted);
-  // The three renders share the art's width, so they wait for it.
+  // The cover lays its type and plate out for the art's width, so it waits for it.
   const [artWidth, setArtWidth] = useState(0);
   const handleArtLayout = useCallback((event: LayoutChangeEvent) => {
-    setArtWidth(Math.round(event.nativeEvent.layout.width));
+    const width = Math.round(event.nativeEvent.layout.width);
+    setArtWidth((current) => (current === width ? current : width));
   }, []);
-  const slotWidth = heroRenderSlotWidth(artWidth);
-  const fallback = useMemo(
-    () => (
-      <View style={[StyleSheet.absoluteFill, styles.centre]}>
-        <LinearGradient
-          colors={colors.gradient}
-          start={GRADIENT_START}
-          end={GRADIENT_END}
-          style={StyleSheet.absoluteFill}
-        />
-        {emoji ? (
-          <Text style={styles.fallbackEmoji} allowFontScaling={false}>
-            {emoji}
-          </Text>
-        ) : (
-          <Icon name="tag" size={HERO_FALLBACK_EMOJI * 0.8} color={iosSystemColors.white} maxFontSizeMultiplier={1} />
-        )}
-      </View>
-    ),
-    [colors.gradient, emoji],
-  );
+  const { render, onRenderError } = useCoverCandidate(covers);
 
   const handleOpen = useCallback(() => {
     hapticLight();
@@ -122,24 +96,19 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
         accessibilityRole="button"
         accessibilityLabel={[eyebrow, title, mutedText].filter(Boolean).join(', ')}
       >
-        <View
-          style={[styles.art, { backgroundColor: colors.spine }]}
-          onLayout={handleArtLayout}
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-        >
-          {covers.length === 0 ? (
-            fallback
-          ) : slotWidth > 0 ? (
-            <PlaylistCoverTriptych
-              renders={covers}
-              slotWidth={slotWidth}
-              slotHeight={HERO_RENDER_HEIGHT}
-              gap={HERO_RENDER_GAP}
-              ground={colors.ground}
-              fallback={fallback}
-            />
-          ) : null}
+        <View style={styles.art} onLayout={handleArtLayout}>
+          <PlaylistCoverArt
+            coverId={coverId}
+            color={color}
+            icon={icon}
+            mixKind={mixKind}
+            surface="hero"
+            width={artWidth}
+            cornerRadius={cardCorners.borderRadius}
+            onRenderError={onRenderError}
+            {...grade}
+            {...playlistCoverRenderProps(render)}
+          />
         </View>
       </PressableSurface>
       <View style={styles.textRow}>
@@ -181,15 +150,7 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
 
 const styles = StyleSheet.create({
   block: { paddingHorizontal: spacing[4], paddingBottom: SHELF_SECTION_GAP },
-  art: {
-    height: HERO_ART_HEIGHT,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...cardCorners,
-  },
-  centre: { alignItems: 'center', justifyContent: 'center' },
-  fallbackEmoji: { fontSize: HERO_FALLBACK_EMOJI, lineHeight: Math.round(HERO_FALLBACK_EMOJI * 1.25) },
+  art: { height: HERO_ART_HEIGHT, overflow: 'hidden', ...cardCorners },
   textRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingTop: spacing[3] },
   text: { flex: 1, minWidth: 0, gap: 1 },
   eyebrow: { textTransform: 'uppercase', letterSpacing: 0.6 },

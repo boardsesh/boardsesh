@@ -44,6 +44,7 @@ import { ReadableColumn } from '../ReadableColumn';
 import { Text } from '../Text';
 import { playlistCoverColors } from '@boardsesh/playlist-covers';
 import type { PlaylistCoverRender } from '../../lib/playlists/playlist-cover-board';
+import { usePlaylistCoverGrade, type PlaylistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
 import { createStyles } from './playlist-detail-styles';
 import { PlaylistAddToQueueRow } from './PlaylistAddToQueueRow';
 import { PlaylistDetailCover } from './PlaylistDetailCover';
@@ -98,8 +99,10 @@ export type PlaylistDetailHero = {
    * draws the first that renders. None: the colour cover with the emoji.
    */
   coverCandidates?: readonly PlaylistCoverRender[];
-  /** No cover climb yet because the first page is loading: the cover's frame, not the colour cover. */
+  /** No cover climb yet because the first page is loading: the cover's ground, not the colour cover. */
   coverPending?: boolean;
+  /** The grade band the cover prints (`playlistCoverGradeProps`). None: the colour cover with the emoji. */
+  coverGrade?: PlaylistCoverGradeProps;
   /** Playlist description, shown under the muted line. */
   description?: string;
   /** Secondary line under the description (e.g. the smart-playlist creator). */
@@ -222,13 +225,16 @@ const KEEP_SCROLL_OFFSET_ON_NEW_ROWS = { disabled: true } as const;
 const noopRefresh = () => undefined;
 // A null custom title lets native-stack fall back to `title`, duplicating the
 // name drawn by the hero/collapsed header. Keep a real, empty centre view.
+const NO_COVER_GRADE: PlaylistCoverGradeProps = {};
+
 const renderNoHeaderTitle = () => <View collapsable={false} accessible={false} />;
 
 /**
  * Shared hero + paginated climb list for the playlist-detail and
- * smart-playlist-detail screens. Renders the cover header (direction B of the
- * Discover round-3 covers: a 240pt cover with a tamed colour spine beside one
- * of the list's climbs, then the title, the creator and a muted line), then a
+ * smart-playlist-detail screens. Renders the cover header (the Discover round-4
+ * grade cover at 240pt: the list's grade range over a gradient of its grade
+ * colours with one of its climbs on a tilted plate, or the colour cover for a
+ * list with no grades; then the title, the creator and a muted line), then a
  * FlashList of `ClimbListRow`s rendered from `renderBoard`, paginating via
  * `fetchNextPage` as the list nears its end.
  *
@@ -237,7 +243,7 @@ const renderNoHeaderTitle = () => <View collapsable={false} accessible={false} /
  * dimmed; the play drawer owns the incompatibility message when opened.
  *
  * Two presentations: the Liquid Glass variant runs the page's top under the
- * transparent native header in a wash of the cover's spine colour; the Material
+ * transparent native header in a wash of the cover's colour; the Material
  * 3 variant swaps in a Paper `Appbar.Header` over a tonal hero band. Both share
  * the cover, the scroll math, FlashList, list state, and row rendering — only
  * the hero chrome + state visuals branch.
@@ -489,12 +495,16 @@ export function PlaylistDetailPresentation({
       </PressableSurface>
     ) : null;
 
-  // The cover's own spine colour: the saved colour tamed (a mix of Boardsesh's
-  // keeps its saved colour too until `Playlist` says which kind it is, #8488).
+  // The cover's own colour: a graded list's low grade (the gradient's first
+  // stop, where the cover starts), else the saved colour tamed (a mix of
+  // Boardsesh's keeps its saved colour too until `Playlist` says which kind it
+  // is, #8488).
   const coverId = hero.coverId ?? hero.name;
+  const coverGrade = usePlaylistCoverGrade(hero.coverGrade ?? NO_COVER_GRADE);
+  const gradeColor = coverGrade?.stops[0];
   const baseColor = useMemo(
-    () => playlistCoverColors({ color: hero.color, playlistId: coverId }).spine,
-    [hero.color, coverId],
+    () => gradeColor ?? playlistCoverColors({ color: hero.color, playlistId: coverId }).spine,
+    [gradeColor, hero.color, coverId],
   );
   const islandFillStyle = useMemo(
     () => ({
@@ -564,7 +574,7 @@ export function PlaylistDetailPresentation({
     ) : null;
 
   // The cover, then the title, the creator and the muted line under it: the
-  // same pieces in both variants (direction B of the round-3 covers).
+  // same pieces in both variants.
   const coverNode = (
     <PlaylistDetailCover
       coverId={coverId}
@@ -572,6 +582,7 @@ export function PlaylistDetailPresentation({
       icon={hero.icon}
       candidates={hero.coverCandidates ?? NO_COVER_CANDIDATES}
       pending={hero.coverPending ?? false}
+      {...hero.coverGrade}
     />
   );
   // "14 climbs · Saved by 12 climbers".

@@ -238,8 +238,9 @@ export type Playlist = {
   /** Catalogue name of primaryLayoutId ("Kilter Board Original"). */
   layoutName?: string | null;
   /**
-   * The playlist's grade band, for the share message. Only GET_PLAYLIST selects
-   * it; null means no climb on it has a grade yet.
+   * The playlist's grade band, for the share message and the mobile cover.
+   * GET_PLAYLIST, the Discover documents and the mobile quick grid's documents
+   * select it; null means no climb on it has a grade yet.
    */
   gradeSummary?: PlaylistGradeSummary | null;
   /**

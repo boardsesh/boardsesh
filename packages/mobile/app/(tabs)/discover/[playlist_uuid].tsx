@@ -79,6 +79,8 @@ import { usePlaylistActivation } from '../../../src/lib/playlists/use-playlist-a
 import { usePlaylistRenderBoard } from '../../../src/lib/playlists/use-playlist-render-board';
 import { resolvePlaylistClimbRenderBoard } from '../../../src/lib/playlists/playlist-climb-render-board';
 import { usePlaylistDetailCover } from '../../../src/lib/playlists/playlist-detail-cover';
+import { playlistCoverGradeProps } from '../../../src/lib/playlists/playlist-cover-grade';
+import { generatedPlaylistDisplay } from '../../../src/lib/discover/discover-hub-model';
 import { recordPlaylistOpen } from '../../../src/lib/playlists/recents-store';
 import { reportHandledError } from '../../../src/lib/error-reporting';
 import { toQueueClimbs } from '../../../src/lib/climb-types';
@@ -1016,6 +1018,20 @@ export default function PlaylistDetail() {
     loading: (query.isLoading || metaLoading) && !climbsOffline.isBlocked,
   });
 
+  // The cover's grade band, and the angle a Boardsesh list's name ends with ("… @ 40°").
+  const playlistName = playlist?.name;
+  const playlistBoardType = playlist?.boardType;
+  const gradeSummary = playlist?.gradeSummary;
+  const coverGrade = useMemo(
+    () =>
+      playlistCoverGradeProps(
+        playlistBoardType,
+        gradeSummary,
+        playlistName ? generatedPlaylistDisplay(playlistName).angle : null,
+      ),
+    [playlistBoardType, gradeSummary, playlistName],
+  );
+
   const hero = useMemo(
     () => ({
       name: playlist?.name ?? t('metadata.detail.fallbackTitle'),
@@ -1027,11 +1043,12 @@ export default function PlaylistDetail() {
       icon: playlist?.icon,
       coverCandidates: cover.candidates,
       coverPending: cover.pending,
+      coverGrade,
       description: playlist?.description,
       // "Saved by N climbers", hidden at 0. Counts climbers other than the owner.
       savedLabel: playlist?.isPublic && saveCount > 0 ? t('save.savedCount', { count: saveCount }) : undefined,
     }),
-    [playlist, unfilteredCount, totalCount, allClimbs.length, saveCount, t, cover],
+    [playlist, unfilteredCount, totalCount, allClimbs.length, saveCount, t, cover, coverGrade],
   );
 
   // "Share it?" once, at the top of the owner's own private playlist (#8387).

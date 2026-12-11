@@ -2053,11 +2053,13 @@ export type RequestProviderSyncMutationResponse = {
 // Discover playlist covers (mobile only)
 // ============================================
 //
-// The hub draws each playlist's first climb (the pick, its first three) beside
-// a colour spine. Web keeps DISCOVER_PLAYLISTS and the library documents as
-// they are; these copies add `coverClimbs` and go through the same hooks'
-// `document` option. Each returns exactly what its original returns, plus the
-// covers, so the hooks and the offline readers handle them unchanged.
+// The hub draws each playlist's grade band and one of its first climbs (the
+// pick may fall back to its second or third). Web keeps DISCOVER_PLAYLISTS and
+// the library documents as they are; these copies add `coverClimbs` (and, on
+// the library documents, `gradeSummary`) and go through the same hooks'
+// `document` option. Each returns what its original returns plus those fields,
+// so the hooks handle them unchanged. The offline reader answers the library
+// documents without `gradeSummary`: offline, a list there keeps its colour cover.
 
 /** What a cover needs to draw one climb: its holds and the layout and sizes it fits. */
 const PLAYLIST_COVER_CLIMB_FIELDS = `
@@ -2129,13 +2131,23 @@ export const DISCOVER_MIXES_WITH_COVERS = gql`
  */
 export const QUICK_GRID_COVER_CLIMBS = 1;
 
-/** GET_ALL_USER_PLAYLISTS (your own lists, for the quick grid) with each list's first climb. */
+/** The grade band a quick tile prints: `Playlist.gradeSummary`, one primary-key read per list. */
+const PLAYLIST_GRADE_SUMMARY_FIELDS = `
+  gradeSummary {
+    gradedClimbCount
+    p10Difficulty
+    p90Difficulty
+  }
+`;
+
+/** GET_ALL_USER_PLAYLISTS (your own lists, for the quick grid) with each list's grade band and first climb. */
 export const GET_OWN_PLAYLISTS_WITH_COVER = gql`
   ${PLAYLIST_FIELDS}
   query GetOwnPlaylistsWithCover($input: GetAllUserPlaylistsInput!) {
     allUserPlaylists(input: $input) {
       playlists {
         ...PlaylistFields
+        ${PLAYLIST_GRADE_SUMMARY_FIELDS}
         coverClimbs(limit: ${QUICK_GRID_COVER_CLIMBS}) {
           ${PLAYLIST_COVER_CLIMB_FIELDS}
         }
@@ -2146,7 +2158,7 @@ export const GET_OWN_PLAYLISTS_WITH_COVER = gql`
   }
 `;
 
-/** GET_LIBRARY_PLAYLISTS (the saved lists on the quick grid) with each list's first climb. */
+/** GET_LIBRARY_PLAYLISTS (the saved lists on the quick grid) with each list's grade band and first climb. */
 export const GET_LIBRARY_PLAYLISTS_WITH_COVER = gql`
   ${PLAYLIST_FIELDS}
   query GetLibraryPlaylistsWithCover($input: GetAllUserPlaylistsInput!) {
@@ -2160,6 +2172,7 @@ export const GET_LIBRARY_PLAYLISTS_WITH_COVER = gql`
         }
         primaryLayoutId
         layoutName
+        ${PLAYLIST_GRADE_SUMMARY_FIELDS}
         coverClimbs(limit: ${QUICK_GRID_COVER_CLIMBS}) {
           ${PLAYLIST_COVER_CLIMB_FIELDS}
         }

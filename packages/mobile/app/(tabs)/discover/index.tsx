@@ -104,6 +104,7 @@ import {
   resolvePlaylistCoverRender,
   type PlaylistCoverRender,
 } from '../../../src/lib/playlists/playlist-cover-board';
+import { playlistCoverGradeProps } from '../../../src/lib/playlists/playlist-cover-grade';
 import type { PlaylistRenderBoard } from '../../../src/lib/playlists/use-playlist-render-board';
 import { SMART_PLAYLISTS, smartPlaylistHref, type SmartPlaylistPresentation } from '../../../src/lib/smart-playlists';
 import { useAuth } from '../../../src/providers/auth-provider';
@@ -178,6 +179,11 @@ function scopeName(scope: DiscoverScope, boardName: string | null | undefined): 
 /** "40°": a Boardsesh list's byline, the angle it was built at. */
 function angleLabel(angle: number | null): string | null {
   return angle === null ? null : `${angle}°`;
+}
+
+/** The angle a Boardsesh list's name ends with, for its cover; a climber's own list says none. */
+function coverAngleOf(playlist: { name: string; isGeneratedRecommendation?: boolean | null }): number | null {
+  return playlist.isGeneratedRecommendation ? generatedPlaylistDisplay(playlist.name).angle : null;
 }
 
 export default function DiscoverLibrary() {
@@ -673,6 +679,7 @@ export default function DiscoverLibrary() {
           {...playlistCoverRenderProps(
             resolvePlaylistCoverRender(playlist.boardType, playlist.coverClimbs?.[0], coverBoard),
           )}
+          {...playlistCoverGradeProps(playlist.boardType, playlist.gradeSummary, coverAngleOf(playlist))}
         />
       );
     },
@@ -755,6 +762,7 @@ export default function DiscoverLibrary() {
           {...playlistCoverRenderProps(
             resolvePlaylistCoverRender(card.playlist.boardType, card.playlist.coverClimbs?.[0], coverBoard),
           )}
+          {...playlistCoverGradeProps(card.playlist.boardType, card.playlist.gradeSummary, coverAngleOf(card.playlist))}
         />
       );
     },
@@ -788,6 +796,7 @@ export default function DiscoverLibrary() {
           {...playlistCoverRenderProps(
             resolvePlaylistCoverRender(playlist.boardType, playlist.coverClimbs?.[0], coverBoard),
           )}
+          {...playlistCoverGradeProps(playlist.boardType, playlist.gradeSummary, coverAngleOf(playlist))}
         />
       );
     },
@@ -1135,6 +1144,7 @@ export default function DiscoverLibrary() {
               {...playlistCoverRenderProps(
                 resolvePlaylistCoverRender(playlist.boardType, playlist.coverClimbs?.[0], coverBoard),
               )}
+              {...playlistCoverGradeProps(playlist.boardType, playlist.gradeSummary)}
             />
           ),
         };

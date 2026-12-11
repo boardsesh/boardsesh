@@ -21,8 +21,10 @@ export type PlaylistCoverProps = {
   icon?: string | null;
   /** A Boardsesh mix: its kind's own colour and emoji, so climbers learn the lanes. */
   mixKind?: PlaylistMixKind | null;
-  /** Edge length. */
+  /** Edge length; the height when `width` is given. */
   size: number;
+  /** A wide cover (the hero's band): this wide, `size` tall. Defaults to square. */
+  width?: number;
   /** Overrides the corner radius (a quick tile's cover sits flush in its tile: 0). */
   cornerRadius?: number;
 };
@@ -34,7 +36,7 @@ const GRADIENT_END = { x: 1, y: 1 };
  * A Discover playlist cover: the playlist's colour tamed in OKLCH
  * (`@boardsesh/playlist-covers`), falling diagonally to a deep shade of itself,
  * with its emoji in the middle. Never grey, and the same in light and dark mode:
- * a cover is artwork. Climb renders join it in a later round.
+ * a cover is artwork. `PlaylistCoverArt` draws it for a list with no graded climb.
  */
 export const PlaylistCover = memo(function PlaylistCover({
   coverId,
@@ -42,6 +44,7 @@ export const PlaylistCover = memo(function PlaylistCover({
   icon,
   mixKind,
   size,
+  width,
   cornerRadius,
 }: PlaylistCoverProps) {
   const { gradient } = useMemo(
@@ -52,11 +55,11 @@ export const PlaylistCover = memo(function PlaylistCover({
   const emojiSize = Math.round(size * 0.36);
   const frame = useMemo(
     () => ({
-      width: size,
+      width: width ?? size,
       height: size,
       borderRadius: cornerRadius ?? (size >= 80 ? borderRadius.xl : borderRadius.lg),
     }),
-    [size, cornerRadius],
+    [size, width, cornerRadius],
   );
   return (
     <View style={[styles.cover, frame]} accessible={false} importantForAccessibility="no-hide-descendants">

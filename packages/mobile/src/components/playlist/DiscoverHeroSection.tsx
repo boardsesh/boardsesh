@@ -1,7 +1,9 @@
 import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { playlistMixKind } from '@boardsesh/playlist-covers';
-import type { DiscoverMutedLine } from '../../lib/discover/discover-hub-model';
+import type { PlaylistGradeSummary } from '@boardsesh/graphql/operations/playlists';
+import { generatedPlaylistDisplay, type DiscoverMutedLine } from '../../lib/discover/discover-hub-model';
+import { playlistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
 import type { PlaylistCoverRender } from '../../lib/playlists/playlist-cover-board';
 import { usePlaylistQuickPlay } from '../../lib/playlists/use-playlist-quick-play';
 import { PlaylistHeroCard } from './PlaylistHeroCard';
@@ -16,6 +18,8 @@ export type DiscoverHeroPlaylist = {
   boardType: string;
   layoutId?: number | null;
   primaryLayoutId?: number | null;
+  /** The grade band the cover prints; null or absent draws the colour cover. */
+  gradeSummary?: PlaylistGradeSummary | null;
 };
 
 export type DiscoverHeroSectionProps = {
@@ -23,7 +27,7 @@ export type DiscoverHeroSectionProps = {
   /** "Crowd Favorites": the list's kind, without the board its name repeats. */
   title: string;
   muted: DiscoverMutedLine;
-  /** The list's first climbs on their boards, for the art: three side by side. */
+  /** The list's first climbs on their boards, best first: the art draws the first that renders. */
   covers: readonly PlaylistCoverRender[];
   onOpen: (uuid: string) => void;
 };
@@ -44,6 +48,9 @@ export const DiscoverHeroSection = memo(function DiscoverHeroSection({
   );
   const quickPlay = usePlaylistQuickPlay(quickPlayTarget);
   const handleOpen = useCallback(() => onOpen(playlist.uuid), [onOpen, playlist.uuid]);
+  // A Boardsesh list's name ends with the angle its climbs were picked at.
+  const angle = generatedPlaylistDisplay(playlist.name).angle;
+  const grade = playlistCoverGradeProps(playlist.boardType, playlist.gradeSummary, angle);
   const mixKind = playlistMixKind({
     icon: playlist.icon,
     isGeneratedRecommendation: playlist.isGeneratedRecommendation,
@@ -58,6 +65,7 @@ export const DiscoverHeroSection = memo(function DiscoverHeroSection({
       icon={playlist.icon}
       mixKind={mixKind}
       covers={covers}
+      {...grade}
       onOpen={handleOpen}
       onPlay={quickPlay.canPlay ? quickPlay.play : undefined}
       playPending={quickPlay.pending}
