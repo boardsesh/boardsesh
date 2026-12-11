@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vite-plus/test';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vite-plus/test';
 import { createRequire } from 'node:module';
 import type * as GraphQLModule from 'graphql';
 import type { GraphQLError } from 'graphql';
 import { v4 as uuidv4 } from 'uuid';
 import { and, eq, sql } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
+import { rowsFromResult } from '@boardsesh/db/client';
 import type { ConnectionContext, GymDeleteBlocker } from '@boardsesh/shared-schema';
 
 vi.mock('../services/analytics/posthog', async (importOriginal) => ({
@@ -17,13 +18,23 @@ vi.mock('../services/job-queue', async (importOriginal) => ({
   getJobQueue: vi.fn(() => null),
 }));
 
+// The real blocker, wrapped so a test can act between `deleteGym`'s blocker
+// read and the rest of its transaction (the gym row lock is held by then).
+vi.mock('../graphql/resolvers/social/gym-delete', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../graphql/resolvers/social/gym-delete')>();
+  return { ...actual, gymDeleteBlocker: vi.fn(actual.gymDeleteBlocker) };
+});
+
 import { db } from '../db/client';
 import { schema as executableSchema } from '../graphql/index';
 import { socialGymMutations } from '../graphql/resolvers/social/gyms';
+import { socialBoardMutations } from '../graphql/resolvers/social/boards';
+import { seedAuroraCatalogFixtures } from './helpers/board-catalog-fixture';
 import {
   GYM_DELETE_BLOCKED_CODE,
   gymDeleteBlocker,
   gymDeleteFieldResolvers,
+  lockLiveGymForBoardLink,
 } from '../graphql/resolvers/social/gym-delete';
 import { directoryReportMutations } from '../graphql/resolvers/social/directory-reports';
 import { settleDirectoryNoticePublishes } from '../graphql/resolvers/social/directory-reports/notices';
@@ -95,6 +106,45 @@ async function approveClaim(gymId: number, claimantUserId: string) {
 }
 
 const deleteGym = (gymUuid: string, userId: string) => socialGymMutations.deleteGym(null, { gymUuid }, authCtx(userId));
+const linkBoardToGym = (userId: string, boardUuid: string, gymUuid: string | null) =>
+  socialGymMutations.linkBoardToGym(null, { input: { boardUuid, gymUuid } }, authCtx(userId));
+
+type GymDeleteModule = typeof import('../graphql/resolvers/social/gym-delete');
+const realGymDeleteBlocker = async (...args: Parameters<GymDeleteModule['gymDeleteBlocker']>) =>
+  (await vi.importActual<GymDeleteModule>('../graphql/resolvers/social/gym-delete')).gymDeleteBlocker(...args);
+
+/** Runs `between` once, inside the next `deleteGym`, right after its blocker read. */
+function actAfterNextBlockerRead(between: () => Promise<void>): void {
+  vi.mocked(gymDeleteBlocker).mockImplementationOnce(async (...args) => {
+    const blocker = await realGymDeleteBlocker(...args);
+    await between();
+    return blocker;
+  });
+}
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+/** True once `minimum` other connections wait on a lock; false after `timeoutMs`. */
+async function waitForLockWaiters(minimum: number, timeoutMs = 3000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const [row] = rowsFromResult<{ waiting: number }>(
+      await db.execute(sql`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()
+      `),
+    );
+    if ((row?.waiting ?? 0) >= minimum) return true;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  return false;
+}
 
 type SubmitResult = { status: string; reportUuid: string; routedTo: string[] };
 const reportGym = (userId: string, input: Record<string, unknown>) =>
@@ -205,8 +255,25 @@ afterEach(() => {
   __resetDirectoryReportsFlagForTests();
 });
 
+const CATALOG_SIZE_ID = 951;
+let cleanupCatalog: () => Promise<void> = async () => {};
+
+beforeAll(async () => {
+  cleanupCatalog = await seedAuroraCatalogFixtures([
+    {
+      boardType: 'kilter',
+      productId: 2_100_514_910,
+      layoutId: 1,
+      sizeId: CATALOG_SIZE_ID,
+      setIds: [1, 2],
+      associationIdBase: 2_100_515_100,
+    },
+  ]);
+});
+
 afterAll(async () => {
   await settleDirectoryNoticePublishes();
+  await cleanupCatalog();
 });
 
 describe('the owner deletes a gym they listed by mistake', () => {
@@ -386,5 +453,188 @@ describe('a global admin removes any listing', () => {
     expect(await noticeTypes(REPORTER)).toEqual(['board_report_resolved', 'gym_report_resolved']);
     expect(await noticeTypes(OWNER)).toContain('gym_report_resolved');
     expect(await noticeTypes(OTHER_CLIMBER)).toContain('board_removed_from_gym');
+  });
+});
+
+describe('boards that change while the owner deletes', () => {
+  it("a soft-deleted board of another climber doesn't block; it comes off the gym with no event", async () => {
+    const gym = await insertGym(OWNER);
+    const ownBoard = await insertBoard(OWNER, gym.id);
+    const deletedBoard = await insertBoard(OTHER_CLIMBER, gym.id, { deleted: true });
+
+    await expect(deleteGym(gym.uuid, OWNER)).resolves.toBe(true);
+
+    expect(await boardGymId(deletedBoard.id)).toBeNull();
+    expect(await removalEvents(deletedBoard.id)).toEqual([]);
+    expect(await removalEvents(ownBoard.id)).toEqual([{ gymId: gym.id, actorUserId: OWNER, actorRole: 'board_owner' }]);
+    expect(await noticeTypes(OTHER_CLIMBER)).toEqual([]);
+  });
+
+  it("another climber's board restored after the blocker read refuses the owner and rolls everything back", async () => {
+    const gym = await insertGym(OWNER);
+    const ownBoard = await insertBoard(OWNER, gym.id);
+    const restoredBoard = await insertBoard(OTHER_CLIMBER, gym.id, { deleted: true });
+    const gymReport = await reportGym(REPORTER, { gymUuid: gym.uuid, reason: 'closed' });
+
+    // Restoring writes only the board row, so the gym lock doesn't stop it.
+    actAfterNextBlockerRead(async () => {
+      await db.update(dbSchema.userBoards).set({ deletedAt: null }).where(eq(dbSchema.userBoards.id, restoredBoard.id));
+    });
+    await expectBlocked(deleteGym(gym.uuid, OWNER), 'OTHER_BOARDS');
+
+    expect((await gymRow(gym.id)).deletedAt).toBeNull();
+    expect(await boardGymId(restoredBoard.id)).toBe(gym.id);
+    expect(await boardGymId(ownBoard.id)).toBe(gym.id);
+    // No event in anyone's name, least of all a global admin's.
+    expect(await removalEvents(restoredBoard.id)).toEqual([]);
+    expect(await removalEvents(ownBoard.id)).toEqual([]);
+    expect(await reportRow(gymReport.reportUuid)).toMatchObject({ status: 'escalated' });
+  });
+
+  it("the owner's own board restored mid-way comes off with the owner's event", async () => {
+    const gym = await insertGym(OWNER);
+    const restoredBoard = await insertBoard(OWNER, gym.id, { deleted: true });
+
+    actAfterNextBlockerRead(async () => {
+      await db.update(dbSchema.userBoards).set({ deletedAt: null }).where(eq(dbSchema.userBoards.id, restoredBoard.id));
+    });
+    await expect(deleteGym(gym.uuid, OWNER)).resolves.toBe(true);
+
+    expect(await boardGymId(restoredBoard.id)).toBeNull();
+    expect(await removalEvents(restoredBoard.id)).toEqual([
+      { gymId: gym.id, actorUserId: OWNER, actorRole: 'board_owner' },
+    ]);
+  });
+});
+
+describe('linking a board to a deleted gym', () => {
+  it('is refused once the gym is deleted', async () => {
+    const gym = await insertGym(OWNER);
+    const board = await insertBoard(OWNER, null);
+    await expect(deleteGym(gym.uuid, OWNER)).resolves.toBe(true);
+
+    await expect(linkBoardToGym(OWNER, board.uuid, gym.uuid)).rejects.toThrow('Gym not found');
+    expect(await boardGymId(board.id)).toBeNull();
+    await expect(db.transaction((tx) => lockLiveGymForBoardLink(gym.id, tx))).rejects.toThrow('Gym not found');
+  });
+
+  it('a link that passed its gate waits for a delete in flight, then is refused', async () => {
+    const gym = await insertGym(OWNER);
+    const theirBoard = await insertBoard(OTHER_CLIMBER, null);
+
+    // The delete pauses right after its blocker read, holding the gym FOR UPDATE.
+    const deleteInBlocker = deferred();
+    const resumeDelete = deferred();
+    actAfterNextBlockerRead(async () => {
+      deleteInBlocker.resolve();
+      await resumeDelete.promise;
+    });
+    const deleting = deleteGym(gym.uuid, OWNER);
+    await deleteInBlocker.promise;
+
+    // The gym still reads live, so the climber's self-link gets past its gate
+    // and parks on the gym row.
+    const linkOutcome = linkBoardToGym(OTHER_CLIMBER, theirBoard.uuid, gym.uuid).then(
+      () => 'linked',
+      (error: unknown) => (error as Error).message,
+    );
+    const parked = await waitForLockWaiters(1);
+    resumeDelete.resolve();
+    expect(parked).toBe(true);
+
+    await expect(deleting).resolves.toBe(true);
+    expect(await linkOutcome).toBe('Gym not found');
+    expect(await boardGymId(theirBoard.id)).toBeNull();
+    expect((await gymRow(gym.id)).deletedAt).not.toBeNull();
+  });
+
+  it('a board created onto the gym while it is being deleted is refused, and no board is left', async () => {
+    const gym = await insertGym(OWNER);
+
+    const deleteInBlocker = deferred();
+    const resumeDelete = deferred();
+    actAfterNextBlockerRead(async () => {
+      deleteInBlocker.resolve();
+      await resumeDelete.promise;
+    });
+    const deleting = deleteGym(gym.uuid, OWNER);
+    await deleteInBlocker.promise;
+
+    const createOutcome = socialBoardMutations
+      .createBoard(
+        null,
+        {
+          input: {
+            boardType: 'kilter',
+            layoutId: 1,
+            sizeId: CATALOG_SIZE_ID,
+            setIds: '1,2',
+            name: 'New wall',
+            locationName: 'Mistake Gym',
+            ...BASE,
+            gymUuid: gym.uuid,
+            allowDuplicateConfig: true,
+          },
+        },
+        authCtx(OTHER_CLIMBER),
+      )
+      .then(
+        () => 'created',
+        (error: unknown) => (error as Error).message,
+      );
+    // Parked on the gym row. (The test schema has no user_boards.gym_id foreign
+    // key, so this wait is the explicit lock's alone.)
+    const parked = await waitForLockWaiters(1);
+    resumeDelete.resolve();
+    expect(parked).toBe(true);
+
+    await expect(deleting).resolves.toBe(true);
+    expect(await createOutcome).toBe('Gym not found');
+    const theirBoards = await db
+      .select({ id: dbSchema.userBoards.id })
+      .from(dbSchema.userBoards)
+      .where(eq(dbSchema.userBoards.ownerId, OTHER_CLIMBER));
+    expect(theirBoards).toEqual([]);
+  });
+});
+
+describe('board reports filed at the deleted gym', () => {
+  it("closes the admin-queue report the owner's own unlink leaves open", async () => {
+    const gym = await insertGym(OWNER);
+    const ownBoard = await insertBoard(OWNER, gym.id);
+    const wrongPlace = await reportBoard(REPORTER, { boardUuid: ownBoard.uuid, reason: 'wrong_place' });
+    expect(await reportRow(wrongPlace.reportUuid)).toMatchObject({ status: 'escalated', gymIdAtReport: gym.id });
+
+    await expect(deleteGym(gym.uuid, OWNER)).resolves.toBe(true);
+
+    expect(await reportRow(wrongPlace.reportUuid)).toMatchObject({
+      status: 'removed',
+      resolvedBy: OWNER,
+      resolvedByRole: 'creator',
+    });
+  });
+
+  it('closes a report on a board that had already left the gym', async () => {
+    const gym = await insertGym(OWNER);
+    const theirBoard = await insertBoard(OTHER_CLIMBER, gym.id);
+    const gone = await reportBoard(REPORTER, { boardUuid: theirBoard.uuid, reason: 'gone' });
+    // Off the gym with no event, as a sync would leave it.
+    await db.update(dbSchema.userBoards).set({ gymId: null }).where(eq(dbSchema.userBoards.id, theirBoard.id));
+
+    await expect(deleteGym(gym.uuid, OWNER)).resolves.toBe(true);
+
+    expect(await reportRow(gone.reportUuid)).toMatchObject({ status: 'removed', resolvedByRole: 'creator' });
+    expect(await removalEvents(theirBoard.id)).toEqual([]);
+  });
+
+  it('leaves board reports filed at another gym alone', async () => {
+    const gym = await insertGym(OWNER);
+    const otherGym = await insertGym(OTHER_CLIMBER);
+    const theirBoard = await insertBoard(OTHER_CLIMBER, otherGym.id);
+    const elsewhere = await reportBoard(REPORTER, { boardUuid: theirBoard.uuid, reason: 'gone' });
+
+    await expect(deleteGym(gym.uuid, OWNER)).resolves.toBe(true);
+
+    expect(await reportRow(elsewhere.reportUuid)).toMatchObject({ status: 'open', gymIdAtReport: otherGym.id });
   });
 });

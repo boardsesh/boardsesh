@@ -67,7 +67,7 @@ import {
   viewerGymManagerRole,
 } from './board-moderation-events';
 import { onGymDeleted, onGymDetailsEdited, REPORT_FIXING_GYM_FIELDS } from './directory-reports/lifecycle';
-import { gymDeleteBlockedError, gymDeleteBlocker } from './gym-delete';
+import { gymDeleteBlockedError, gymDeleteBlocker, lockLiveGymForBoardLink } from './gym-delete';
 import { afterCommit, transactionWithAfterCommit } from '../../../db/after-commit';
 import { managedGymImageKey, removeManagedGymImage } from '../../../services/gym-image-storage';
 import { getPostgresErrorCode, isUniqueViolation } from '../../../utils/postgres-errors';
@@ -1759,10 +1759,25 @@ export const socialGymMutations = {
     // Under the gym's row lock, taken first as `revertGymClaim` and the staff
     // changes take it, the owner, the roles, probation and the blocker are read
     // again: a revert that commits after the read above hands the gym to
-    // SYSTEM, and its former claimant must not delete it. The lock is FOR
-    // UPDATE, which conflicts with the KEY SHARE a board link's foreign-key
-    // check takes on this row, so no board can be linked to the gym between
-    // the blocker read and the commit.
+    // SYSTEM, and its former claimant must not delete it.
+    //
+    // The gym lock does not hold the boards still. A soft-deleted board keeps
+    // its gym_id and restoring it writes only the board row, so a board the
+    // blocker skipped as deleted can come back live before the unlink; the
+    // owner can also move their own board off the gym. So the unlink below is
+    // the authoritative read: its UPDATE waits out any board write in flight
+    // and returns the rows it actually took off, and the events and the
+    // owner's OTHER_BOARDS check are decided from those rows.
+    //
+    // New links: `linkBoardToGym` and `createBoard` read the gym FOR KEY SHARE
+    // with deleted_at IS NULL just before they write the link. The FOR UPDATE
+    // below makes them wait, and then they refuse the deleted gym. Lock order
+    // there is board row (or advisory locks) then gym row, the same order the
+    // link's own foreign-key check already takes; here it is gym row then
+    // boards, but this transaction only waits on boards already on the gym,
+    // and a link in flight is not on it yet, so the two never wait on each
+    // other. Other writers of user_boards.gym_id (syncs, the stray-board and
+    // merge tools, createGym's board link) do not re-check deleted_at.
     await transactionWithAfterCommit(async (tx) => {
       const [locked] = await tx
         .select({ ownerId: dbSchema.gyms.ownerId })
@@ -1783,22 +1798,33 @@ export const socialGymMutations = {
         if (blocker) throw gymDeleteBlockedError(blocker);
       }
 
-      const linkedBoards = await tx
-        .select({ id: dbSchema.userBoards.id, ownerId: dbSchema.userBoards.ownerId })
-        .from(dbSchema.userBoards)
-        .where(and(eq(dbSchema.userBoards.gymId, gym.id), isNull(dbSchema.userBoards.deletedAt)));
-
       // Soft-delete the gym. Freeze it too, so a later sync can't resurrect the
       // listing the owner deliberately removed (the sync clears deletedAt).
       const now = new Date();
       await tx.update(dbSchema.gyms).set({ deletedAt: now, syncFrozenAt: now }).where(eq(dbSchema.gyms.id, gym.id));
 
-      // Unlink all boards
-      await tx.update(dbSchema.userBoards).set({ gymId: null }).where(eq(dbSchema.userBoards.gymId, gym.id));
+      // Unlink every board, soft-deleted ones included, keeping the rows as
+      // they are once any board write in flight has committed.
+      const unlinkedBoards = await tx
+        .update(dbSchema.userBoards)
+        .set({ gymId: null })
+        .where(eq(dbSchema.userBoards.gymId, gym.id))
+        .returning({
+          id: dbSchema.userBoards.id,
+          ownerId: dbSchema.userBoards.ownerId,
+          deletedAt: dbSchema.userBoards.deletedAt,
+        });
+      const linkedBoards = unlinkedBoards.filter((board) => board.deletedAt == null);
+      // Someone else's board came back live on the gym after the blocker read:
+      // refuse the owner as the blocker would have, which rolls everything back.
+      if (!asGlobalAdmin && linkedBoards.some((board) => board.ownerId !== userId)) {
+        throw gymDeleteBlockedError('OTHER_BOARDS');
+      }
 
       // Each live board's removal is recorded like any other: the creator's own
-      // board as theirs, anyone else's as the global admin's, which tells its
-      // creator. Either closes the board's reports filed at this gym.
+      // board as theirs, anyone else's as the global admin's (only a global
+      // admin reaches here with one), which tells its creator. Either closes
+      // the board's reports filed at this gym.
       for (const board of linkedBoards) {
         if (board.ownerId === userId) {
           await recordOwnerGymLinkChange(tx, {
@@ -2112,6 +2138,8 @@ export const socialGymMutations = {
         if (!managerRole) throw boardHeldOffGymError();
         linkActorRole = managerRole;
       }
+      // Board row first, then the gym row, as the foreign-key check would.
+      if (nextGymId != null) await lockLiveGymForBoardLink(nextGymId, tx);
       await tx.update(dbSchema.userBoards).set({ gymId: nextGymId }).where(eq(dbSchema.userBoards.id, board.id));
       await recordOwnerGymLinkChange(tx, {
         boardId: board.id,

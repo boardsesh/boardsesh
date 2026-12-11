@@ -59,6 +59,7 @@ import { syncLocationGeography } from './location-geography';
 import { getUserCommunityRoles, rolesGrantAdminOrLeader, requireAdmin, type CommunityRoleScope } from './roles';
 import { rolesGrantAdmin } from '@boardsesh/community-roles';
 import { gymClaimProbationEndsAt, gymClaimProbationError, loadGymClaimProbations } from './gym-claim-guardrails';
+import { lockLiveGymForBoardLink } from './gym-delete';
 import type { BoardModerationActorRole, BoardModerationEventDetails } from '@boardsesh/db/schema';
 import {
   recordBoardModerationEvent,
@@ -3074,6 +3075,10 @@ export const socialBoardMutations = {
             await checkExistingWalls(wallCheckScope, tx);
           }
           await lockAndAssertBoardSerialAvailable(tx, validatedInput, userId);
+          // The gym was read outside this transaction; a `deleteGym` since
+          // then must not get a board linked to it. Last lock, as the insert's
+          // foreign-key check would take it.
+          if (linkedGymId != null) await lockLiveGymForBoardLink(linkedGymId, tx);
           const [insertedBoard] = await tx
             .insert(dbSchema.userBoards)
             .values({ ...boardValues, gymId: linkedGymId })

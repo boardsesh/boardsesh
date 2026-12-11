@@ -34,6 +34,7 @@ import { sendDirectoryNotices, type PendingDirectoryNotice } from './notices';
 // | Staff put a removed board back on their gym        | `relist_request` for that gym   | fixed    |
 // | `updateGym` changes the name, address or contacts  | `wrong_details` on the gym      | fixed    |
 // | `deleteGym` (its creator, or a global admin)       | every report on the gym         | deleted  |
+// |                                                    | board reports filed at the gym  | removed  |
 // | The merge tool folds the board into another        | every report on the board       | merged   |
 // | `resolveDirectoryReport`                            | that report                     | its outcome |
 //
@@ -279,17 +280,29 @@ export async function onGymDetailsEdited(
  * A gym was soft-deleted (`deleteGym`), in the caller's transaction: every
  * waiting report on the gym closes as deleted, and its reporters are told.
  * `role` is `creator` for the climber who listed it, `admin` for a global
- * admin. Reports on the boards that came off it close through each board's
- * `removed_from_gym` event, which `deleteGym` records.
+ * admin.
+ *
+ * Reports on the boards that came off it close first, through each board's
+ * `removed_from_gym` event, which `deleteGym` records before calling this. Any
+ * board report filed at the gym still waiting after that closes here as
+ * removed: a `relist_request` for the gym, a report on a board that had
+ * already left it, or one in the admin queue that the creator's own unlink
+ * left open. The gym they name is gone, so no one can act on them.
  */
 export async function onGymDeleted(
   executor: DirectoryExecutor,
   input: { gymId: number; actorUserId: string; role: Extract<DirectoryReportResolverRole, 'creator' | 'admin'> },
 ): Promise<void> {
+  const resolution = { resolvedBy: input.actorUserId, role: input.role };
   await resolveWaitingReports(
     executor,
     and(eq(dbSchema.directoryReports.targetKind, 'gym'), eq(dbSchema.directoryReports.gymId, input.gymId))!,
-    { outcome: 'deleted', resolvedBy: input.actorUserId, role: input.role },
+    { ...resolution, outcome: 'deleted' },
+  );
+  await resolveWaitingReports(
+    executor,
+    and(eq(dbSchema.directoryReports.targetKind, 'board'), eq(dbSchema.directoryReports.gymIdAtReport, input.gymId))!,
+    { ...resolution, outcome: 'removed' },
   );
 }
 

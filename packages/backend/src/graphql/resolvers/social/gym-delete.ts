@@ -79,6 +79,25 @@ export function gymDeleteBlockedError(blocker: GymDeleteBlocker): GraphQLError {
   });
 }
 
+/**
+ * Call in a transaction just before writing `user_boards.gym_id = gymId`:
+ * locks the gym row FOR KEY SHARE, the lock the link's foreign-key check takes
+ * anyway, and throws 'Gym not found' when the gym is soft-deleted. A
+ * `deleteGym` holding the row FOR UPDATE makes this wait; once it commits, the
+ * re-read sees deleted_at set and the link is refused instead of landing on a
+ * deleted gym. Taken at the same point as the foreign-key lock, so it adds no
+ * new lock order.
+ */
+export async function lockLiveGymForBoardLink(gymId: number, tx: ModerationExecutor): Promise<void> {
+  const [gym] = await tx
+    .select({ id: dbSchema.gyms.id })
+    .from(dbSchema.gyms)
+    .where(and(eq(dbSchema.gyms.id, gymId), isNull(dbSchema.gyms.deletedAt)))
+    .limit(1)
+    .for('key share');
+  if (!gym) throw new Error('Gym not found');
+}
+
 // ============================================
 // Gym.canDelete / Gym.deleteBlocker
 // ============================================
