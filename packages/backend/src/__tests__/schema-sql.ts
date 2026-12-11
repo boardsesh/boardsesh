@@ -4,6 +4,10 @@
  */
 
 import { readFileSync } from 'node:fs';
+const partnerWorkoutResultResendSchema = readFileSync(
+  new URL('../../../db/drizzle/0369_partner_workout_result_resend.sql', import.meta.url),
+  'utf8',
+);
 const gymDirectoryRepairAuditSchema = readFileSync(
   new URL('../../../db/drizzle/0349_gym_directory_repair_audit.sql', import.meta.url),
   'utf8',
@@ -2793,7 +2797,7 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${partnerDeveloperEmailVouchesSchema}
   DROP INDEX IF EXISTS oauth_client_https_redirect_origins_idx;
   ${partnerRedirectOriginIndexSchema}
-  DROP TABLE IF EXISTS app_workout_requests, app_workouts, webhook_deliveries, partner_webhook_outbox, partner_webhook_debounce, partner_webhook_feed_state, partner_webhook_endpoint_state, oauth_client_webhooks;
+  DROP TABLE IF EXISTS partner_workout_result_debounce, app_workout_requests, app_workouts, webhook_deliveries, partner_webhook_outbox, partner_webhook_debounce, partner_webhook_feed_state, partner_webhook_endpoint_state, oauth_client_webhooks;
   ${partnerWorkoutWebhookSchema}
   DROP TRIGGER IF EXISTS trg_partner_account_deletion_events ON users;
   ${partnerLifecycleEventsSchema}
@@ -2805,6 +2809,7 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${partnerNoticeRetentionSchema}
   ${partnerWebhookFairnessSchema}
   ${partnerWorkoutRetentionSchema};
+  ${partnerWorkoutResultResendSchema}
   DROP TABLE IF EXISTS logbook_snapshot_session_chunks;
   DROP TABLE IF EXISTS logbook_session_changes;
   ALTER TABLE board_sessions DROP CONSTRAINT IF EXISTS board_sessions_export_id_unique;
