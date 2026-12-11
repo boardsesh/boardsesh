@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
-import { createElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement, type ComponentProps } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import type { QuantumBleControlSheet } from '../QuantumBleControlSheet';
+import type { QuantumBluetoothActions, QuantumBluetoothState } from '../../../providers/quantum-bluetooth-provider';
+import type { QuantumClimbLightTarget } from '../../../lib/ble/quantum-climb-lights';
 
 const mockSetMoonboardLightAdjacentHolds = vi.fn();
 const mockReassertWall = vi.fn();
@@ -47,8 +50,34 @@ const mockBleControlSheet = vi.hoisted(() => ({
   } | null,
 }));
 const settingsAnalytics = vi.hoisted(() => ({ trackSettingChanged: vi.fn() }));
-vi.mock('../QuantumBleControlSheet', () => ({ QuantumBleControlSheet: () => null }));
-vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: undefined }) }));
+// Quantum stays off (null contexts, no board) unless a test turns it on.
+const mockQuantum = vi.hoisted(() => ({
+  state: null as QuantumBluetoothState | null,
+  actions: null as QuantumBluetoothActions | null,
+  activeBoard: undefined as { boardType: string; layoutId: number; sizeId: number } | undefined,
+  queueClimb: null as { uuid: string } | null,
+  target: null as QuantumClimbLightTarget | null,
+  sheetProps: null as ComponentProps<typeof QuantumBleControlSheet> | null,
+  /** Sees every render of the sheet, for tests about what a first render shows. */
+  onSheetRender: null as ((props: ComponentProps<typeof QuantumBleControlSheet>) => void) | null,
+}));
+vi.mock('../QuantumBleControlSheet', () => ({
+  QuantumBleControlSheet: (props: ComponentProps<typeof QuantumBleControlSheet>) => {
+    mockQuantum.sheetProps = props;
+    mockQuantum.onSheetRender?.(props);
+    return null;
+  },
+}));
+vi.mock('../../../providers/quantum-bluetooth-context', () => ({
+  useOptionalQuantumBluetoothState: () => mockQuantum.state,
+  useOptionalQuantumBluetoothActions: () => mockQuantum.actions,
+}));
+vi.mock('../../../lib/ble/quantum-climb-lights', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/ble/quantum-climb-lights')>()),
+  buildQuantumClimbLightTarget: () =>
+    mockQuantum.target ? { ok: true, target: mockQuantum.target } : { ok: false, reason: 'missing-geometry' },
+}));
+vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: mockQuantum.activeBoard }) }));
 vi.mock('../../../lib/settings-analytics', () => settingsAnalytics);
 const spraywallLighting = vi.hoisted(() => ({ eligible: false }));
 vi.mock('../../../lib/spray/use-spray-wall-adjacent-lighting', () => ({
@@ -74,7 +103,8 @@ vi.mock('../../../settings', () => ({
   },
   getSetting: (key: string) => (key in mockSettings.values ? mockSettings.values[key] : false),
 }));
-vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
+const haptics = vi.hoisted(() => ({ hapticSelection: vi.fn(), hapticSuccess: vi.fn(), hapticError: vi.fn() }));
+vi.mock('../../../lib/haptics', () => haptics);
 const announceQueued = vi.hoisted(() => vi.fn());
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued }));
 vi.mock('../../../lib/analytics-wall-control', () => ({
@@ -83,7 +113,11 @@ vi.mock('../../../lib/analytics-wall-control', () => ({
 }));
 vi.mock('../../../providers/queue-provider', () => ({
   useIsSharedSession: () => false,
-  useQueueData: () => ({ currentClimbQueueItem: null }),
+  useQueueData: () => ({
+    currentClimbQueueItem: mockQuantum.queueClimb
+      ? { uuid: mockQuantum.queueClimb.uuid, climb: mockQuantum.queueClimb }
+      : null,
+  }),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
@@ -446,5 +480,354 @@ describe('BleControlSheetHost', () => {
     expect(mockBleControlSheet.props).toMatchObject({ linked: false, onDrive });
     rerender(<BleControlSheetHost visible onClose={onClose} />);
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('BleControlSheetHost on a Quantum wall', () => {
+  const startDriving = vi.fn<QuantumBluetoothActions['startDriving']>();
+  const refresh = vi.fn<QuantumBluetoothActions['refresh']>();
+  const removeLayer = vi.fn<QuantumBluetoothActions['removeLayer']>();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    refresh.mockReset().mockResolvedValue(null);
+    removeLayer.mockReset();
+    startDriving.mockReset();
+    mockBluetoothContext.current = mockBluetooth;
+    mockQuantum.sheetProps = null;
+    mockQuantum.activeBoard = { boardType: 'quantum', layoutId: 9101, sizeId: 9201 };
+    mockQuantum.queueClimb = { uuid: 'queue-climb' };
+    mockQuantum.target = {
+      controllerRouteUuid: '10000000-0000-4000-8000-000000000001',
+      diodeIds: [1],
+      placementIds: [1_000_001],
+      layoutId: 9101,
+      sizeId: 9201,
+      geometryGeneration: 1,
+      climbUuid: 'queue-climb',
+      angle: 40,
+      geometryKnown: true,
+    };
+    mockQuantum.state = {
+      status: 'connected',
+      isAvailable: true,
+      connection: null,
+      metadata: null,
+      roster: { revision: 1, observedAtMs: 0, players: [] },
+      player: { controllerUserUuid: '20000000-0000-4000-8000-000000000001' },
+      driverStatus: 'available',
+      lastError: null,
+    };
+    mockQuantum.actions = {
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      refresh,
+      activateLayer: vi.fn(),
+      removeLayer,
+      startDriving,
+      stopDriving: vi.fn(),
+    };
+  });
+
+  afterEach(() => {
+    mockQuantum.state = null;
+    mockQuantum.actions = null;
+    mockQuantum.activeBoard = undefined;
+    mockQuantum.queueClimb = null;
+    mockQuantum.target = null;
+    mockQuantum.onSheetRender = null;
+  });
+
+  const GENERIC = 'lightControl.quantum.actionFailed';
+  const OWN_ROUTE = '30000000-0000-4000-8000-000000000001';
+
+  function deferred() {
+    let resolve: () => void = () => {};
+    let reject: (error: Error) => void = () => {};
+    const promise = new Promise<void>((resolvePromise, rejectPromise) => {
+      resolve = () => resolvePromise();
+      reject = rejectPromise;
+    });
+    return { promise, resolve, reject };
+  }
+
+  async function openSheet(onClose: () => void) {
+    const view = render(<BleControlSheetHost visible onClose={onClose} />);
+    // Opening the sheet refreshes the roster; a color pick waits for that to settle.
+    await act(async () => {});
+    return view;
+  }
+
+  async function pickFirstColor(onClose: () => void) {
+    const view = await openSheet(onClose);
+    const row = mockQuantum.sheetProps?.rows[0];
+    expect(row?.action.kind).toBe('light');
+    await act(async () => {
+      mockQuantum.sheetProps?.onLayerPress(row!);
+    });
+    return view;
+  }
+
+  /** The queue moves while the pick waits: to `climb`, lit by `target` or not at all. */
+  async function moveQueue(
+    view: Awaited<ReturnType<typeof openSheet>>,
+    onClose: () => void,
+    climb: { uuid: string } | null,
+    target: QuantumClimbLightTarget | null,
+  ) {
+    mockQuantum.queueClimb = climb;
+    mockQuantum.target = target;
+    await act(async () => {
+      view.rerender(<BleControlSheetHost visible onClose={onClose} />);
+    });
+  }
+
+  it('closes once the chosen color lights the climb, with a success haptic', async () => {
+    startDriving.mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    await pickFirstColor(onClose);
+    expect(startDriving).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ slot: 0, controllerRouteUuid: '10000000-0000-4000-8000-000000000001' }),
+    );
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(haptics.hapticSuccess).toHaveBeenCalledOnce();
+    expect(haptics.hapticSuccess.mock.invocationCallOrder[0]).toBeLessThan(onClose.mock.invocationCallOrder[0]);
+    expect(haptics.hapticError).not.toHaveBeenCalled();
+    expect(mockQuantum.sheetProps?.actionError).toBeNull();
+  });
+
+  // A pick that fails while its climb can still be lit (a write error) keeps
+  // the sheet open with the generic line instead of closing as if it worked.
+  it('stays open with the generic line and an error haptic when a pick fails', async () => {
+    startDriving.mockRejectedValue(new Error('write failed'));
+    const onClose = vi.fn();
+    await pickFirstColor(onClose);
+    expect(startDriving).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mockQuantum.sheetProps?.actionError).toBe(GENERIC);
+    expect(mockQuantum.sheetProps?.busyAction).toBeNull();
+    expect(haptics.hapticError).toHaveBeenCalledOnce();
+    expect(haptics.hapticSuccess).not.toHaveBeenCalled();
+  });
+
+  // #8558's own case: the queue moves while the pick waits, then the pick
+  // rejects. The line says why, and the earlier queue move does not clear it.
+  it.each([
+    ['to no climb', null, 'lightControl.quantum.noClimb'],
+    ['to a climb that cannot be lit', { uuid: 'unlightable-climb' }, 'lightControl.quantum.geometryMissing'],
+  ] as const)('says why a pick lit nothing after the queue moved %s', async (_move, climb, reason) => {
+    const pick = deferred();
+    startDriving.mockReturnValue(pick.promise);
+    const onClose = vi.fn();
+    const view = await pickFirstColor(onClose);
+    await moveQueue(view, onClose, climb, null);
+    await act(async () => pick.reject(new Error('Quantum queue moved')));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(mockQuantum.sheetProps?.actionError).toBe(reason);
+    expect(haptics.hapticError).toHaveBeenCalledOnce();
+  });
+
+  it('drops a pick failure once the climb to light changes, and does not bring it back', async () => {
+    const pick = deferred();
+    startDriving.mockReturnValue(pick.promise);
+    const onClose = vi.fn();
+    const view = await pickFirstColor(onClose);
+    const lightableTarget = mockQuantum.target;
+    await moveQueue(view, onClose, null, null);
+    await act(async () => pick.reject(new Error('Quantum queue moved')));
+    expect(mockQuantum.sheetProps?.actionError).toBe('lightControl.quantum.noClimb');
+
+    await moveQueue(view, onClose, { uuid: 'queue-climb' }, lightableTarget);
+    expect(mockQuantum.sheetProps?.actionError).toBeNull();
+    await moveQueue(view, onClose, null, null);
+    expect(mockQuantum.sheetProps?.actionError).toBeNull();
+  });
+
+  it('keeps a failed removal’s line when the climb changes, with an error haptic', async () => {
+    mockQuantum.state = {
+      ...mockQuantum.state!,
+      roster: {
+        revision: 1,
+        observedAtMs: 0,
+        players: [
+          { userId: '20000000-0000-4000-8000-000000000001', routeId: OWN_ROUTE, color: 0x00ffff, remainingSeconds: 60 },
+        ],
+      },
+    };
+    removeLayer.mockRejectedValue(new Error('remove failed'));
+    const onClose = vi.fn();
+    const view = await openSheet(onClose);
+    const removal = mockQuantum.sheetProps?.removals[0];
+    expect(removal?.controllerRouteUuid).toBe(OWN_ROUTE);
+    await act(async () => {
+      mockQuantum.sheetProps?.onRemove(removal!);
+    });
+    expect(mockQuantum.sheetProps?.actionError).toBe(GENERIC);
+    expect(haptics.hapticError).toHaveBeenCalledOnce();
+    await moveQueue(view, onClose, null, null);
+    expect(mockQuantum.sheetProps?.actionError).toBe(GENERIC);
+  });
+
+  // A sheet presenting does not buzz, so neither does the refresh it starts.
+  it('shows a failed refresh on open without a haptic', async () => {
+    refresh.mockRejectedValue(new Error('refresh failed'));
+    await openSheet(vi.fn());
+    expect(mockQuantum.sheetProps?.actionError).toBe(GENERIC);
+    expect(haptics.hapticError).not.toHaveBeenCalled();
+    expect(haptics.hapticSuccess).not.toHaveBeenCalled();
+  });
+
+  it('clears the line when the next pick starts and when the sheet closes', async () => {
+    const pick = deferred();
+    startDriving.mockRejectedValueOnce(new Error('write failed')).mockReturnValueOnce(pick.promise);
+    const onClose = vi.fn();
+    const view = await pickFirstColor(onClose);
+    expect(mockQuantum.sheetProps?.actionError).toBe(GENERIC);
+    const row = mockQuantum.sheetProps?.rows[0];
+    await act(async () => {
+      mockQuantum.sheetProps?.onLayerPress(row!);
+    });
+    expect(mockQuantum.sheetProps?.actionError).toBeNull();
+    expect(mockQuantum.sheetProps?.busyAction).toBe(0);
+    await act(async () => pick.reject(new Error('write failed')));
+    expect(mockQuantum.sheetProps?.actionError).toBe(GENERIC);
+
+    await act(async () => {
+      view.rerender(<BleControlSheetHost visible={false} onClose={onClose} />);
+    });
+    expect(mockQuantum.sheetProps?.actionError).toBeNull();
+  });
+
+  // A pick that fails after the climber swiped the sheet away never buzzes or
+  // stores its line: no render of the reopened sheet, the first included, has it
+  // (the first render is what a screen reader would announce).
+  it('ignores a pick that fails after the sheet closed', async () => {
+    const pick = deferred();
+    startDriving.mockReturnValue(pick.promise);
+    const onClose = vi.fn();
+    const view = await pickFirstColor(onClose);
+    await act(async () => {
+      view.rerender(<BleControlSheetHost visible={false} onClose={onClose} />);
+    });
+    await act(async () => pick.reject(new Error('write failed')));
+    expect(haptics.hapticError).not.toHaveBeenCalled();
+    expect(mockQuantum.sheetProps?.actionError).toBeNull();
+    const errorsShown: (string | null)[] = [];
+    mockQuantum.onSheetRender = (sheetProps) => errorsShown.push(sheetProps.actionError);
+    await act(async () => {
+      view.rerender(<BleControlSheetHost visible onClose={onClose} />);
+    });
+    expect(errorsShown.length).toBeGreaterThan(0);
+    expect(errorsShown.every((error) => error === null)).toBe(true);
+  });
+
+  // A pick started in one opening must not act on the next: no haptic, no
+  // close, no error line, and it leaves the next opening's own pick running.
+  it.each([
+    ['lights', 'resolve'],
+    ['fails', 'reject'],
+  ] as const)('keeps a later opening untouched when an earlier pick %s', async (_case, outcome) => {
+    const firstPick = deferred();
+    const secondPick = deferred();
+    startDriving.mockReturnValueOnce(firstPick.promise).mockReturnValueOnce(secondPick.promise);
+    const onClose = vi.fn();
+    const view = await pickFirstColor(onClose);
+    await act(async () => {
+      view.rerender(<BleControlSheetHost visible={false} onClose={onClose} />);
+    });
+    await act(async () => {
+      view.rerender(<BleControlSheetHost visible onClose={onClose} />);
+    });
+    // Reopening refreshes the roster; a pick waits for that to settle.
+    await act(async () => {});
+    const secondRow = mockQuantum.sheetProps?.rows[1];
+    expect(secondRow?.action.kind).toBe('light');
+    await act(async () => {
+      mockQuantum.sheetProps?.onLayerPress(secondRow!);
+    });
+    expect(mockQuantum.sheetProps?.busyAction).toBe(1);
+
+    await act(async () => {
+      if (outcome === 'resolve') firstPick.resolve();
+      else firstPick.reject(new Error('write failed'));
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(haptics.hapticSuccess).not.toHaveBeenCalled();
+    expect(haptics.hapticError).not.toHaveBeenCalled();
+    expect(mockQuantum.sheetProps?.actionError).toBeNull();
+    expect(mockQuantum.sheetProps?.busyAction).toBe(1);
+
+    await act(async () => secondPick.resolve());
+    expect(haptics.hapticSuccess).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('ignores a removal that fails after the sheet closed', async () => {
+    let rejectRemoval: (error: Error) => void = () => {};
+    removeLayer.mockReturnValue(
+      new Promise<never>((_resolve, reject) => {
+        rejectRemoval = reject;
+      }),
+    );
+    mockQuantum.state = {
+      ...mockQuantum.state!,
+      roster: {
+        revision: 1,
+        observedAtMs: 0,
+        players: [
+          {
+            userId: '20000000-0000-4000-8000-000000000001',
+            routeId: OWN_ROUTE,
+            color: 0x00ff00,
+            remainingSeconds: 60,
+          },
+        ],
+      },
+    };
+    const onClose = vi.fn();
+    const view = await openSheet(onClose);
+    const ownRemoval = mockQuantum.sheetProps?.removals[0];
+    expect(ownRemoval?.controllerRouteUuid).toBe(OWN_ROUTE);
+    await act(async () => {
+      mockQuantum.sheetProps?.onRemove(ownRemoval!);
+    });
+    expect(mockQuantum.sheetProps?.busyAction).toBe(ownRemoval?.controllerUserUuid);
+    await act(async () => {
+      view.rerender(<BleControlSheetHost visible={false} onClose={onClose} />);
+    });
+    await act(async () => rejectRemoval(new Error('write failed')));
+    expect(haptics.hapticError).not.toHaveBeenCalled();
+    expect(mockQuantum.sheetProps?.actionError).toBeNull();
+  });
+
+  // Change 7: the climber's own color reads On the wall but, with nothing to
+  // light, a tap would do nothing, so it is no button.
+  it.each([
+    ['a climb to light', true],
+    ['nothing to light', false],
+  ] as const)('lets the own active color be picked with %s', async (_case, hasClimb) => {
+    mockQuantum.state = {
+      ...mockQuantum.state!,
+      roster: {
+        revision: 1,
+        observedAtMs: 0,
+        players: [
+          {
+            userId: '20000000-0000-4000-8000-000000000001',
+            routeId: '10000000-0000-4000-8000-000000000001',
+            color: 0x00ff00,
+            remainingSeconds: 60,
+          },
+        ],
+      },
+    };
+    if (!hasClimb) {
+      mockQuantum.queueClimb = null;
+      mockQuantum.target = null;
+    }
+    await openSheet(vi.fn());
+    const ownRow = mockQuantum.sheetProps?.rows[0];
+    expect(ownRow?.action.kind).toBe('active');
+    expect(ownRow?.canPick).toBe(hasClimb);
   });
 });

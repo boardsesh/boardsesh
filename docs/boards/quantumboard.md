@@ -277,7 +277,10 @@ Lighting starts with an explicit choice of a free color, checked against a fresh
 controller roster, and a device-local player identity. The driving button shows
 the chosen color as a circle. While driving, queue and current-climb changes
 replace only that player's layer. Changing color moves the same player after
-any already-issued write and its scoped cleanup have settled. A solo climber has one local player. A shared session
+any already-issued write and its scoped cleanup have settled. If the queue moved
+during that wait to no climb, or to one that cannot be lit, the color pick fails.
+The sheet stays open and says why in red above the colors, for example "Choose a
+climb to light"; the line goes away once the climb to light changes. A solo climber has one local player. A shared session
 has one player controlled by the phone that started it; other phones can queue
 climbs and log ticks. Turns and reconnects do not create more players. Session
 control does not transfer to a joining phone, including another phone signed in

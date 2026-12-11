@@ -1971,11 +1971,12 @@ describe('QuantumBluetoothProvider', () => {
         physicalPlayers = [];
         return snapshot();
       });
-      const wrap = (routeUuid: string, boardUuid?: string) =>
+      const wrapItem = (item: ClimbQueueItem | null, boardUuid?: string) =>
         createElement(QueueDataContext.Provider, {
-          value: { queue: [], currentClimbQueueItem: queueItem(routeUuid) },
+          value: { queue: [], currentClimbQueueItem: item },
           children: provider('xl', boardUuid),
         });
+      const wrap = (routeUuid: string, boardUuid?: string) => wrapItem(queueItem(routeUuid), boardUuid);
       const items = [queueItem(ROUTE_UUID), queueItem(ACTIVE_ROUTE_UUID), queueItem(THIRD_ROUTE_UUID)];
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       function ConsumerQueue() {
@@ -2026,6 +2027,7 @@ describe('QuantumBluetoothProvider', () => {
           physicalPlayers = players;
         },
         changeClimb: (routeUuid: string) => view.rerender(wrap(routeUuid)),
+        changeItem: (item: ClimbQueueItem | null) => view.rerender(wrapItem(item)),
         changeBoard: (boardUuid: string, routeUuid: string) => view.rerender(wrap(routeUuid, boardUuid)),
       };
     }
@@ -2681,6 +2683,70 @@ describe('QuantumBluetoothProvider', () => {
         expect(controller.activate).toHaveBeenLastCalledWith(
           expect.objectContaining({ routeId: expectedRoute, color: 0x00ffff }),
         );
+        expect(latestState?.selectedSlot).toBe(1);
+        expect(latestState?.drivingPhase).toBe('live');
+      },
+    );
+
+    it.each([
+      ['no current climb', null, 'moved to no climb'],
+      [
+        'a climb the color cannot light',
+        // Placement 1_999_999 has no LED in the bundled geometry.
+        { ...queueItem(THIRD_ROUTE_UUID), climb: { ...queueItem(THIRD_ROUTE_UUID).climb, frames: 'p1999999r12' } },
+        'cannot light (missing-led-position)',
+      ],
+    ] as const)(
+      'fails a color change when the queue moves to %s while the previous write settles',
+      async (_queueChange, nextItem, message) => {
+        const harness = drivingHarness();
+        await connectForDriving();
+        let finishWrite!: () => void;
+        controller.activate.mockImplementationOnce(async (input: QuantumActivateTransaction) => {
+          input.onMutationSubmitted?.();
+          input.onActivationSubmitted?.();
+          harness.setPlayers([
+            { userId: input.userId, routeId: input.routeId, color: input.color!, remainingSeconds: 90 },
+          ]);
+          await new Promise<void>((resolve) => {
+            finishWrite = resolve;
+          });
+          return harness.snapshot();
+        });
+        let first!: Promise<void>;
+        act(() => {
+          first = latestActions!.startDriving(ACTIVATION);
+        });
+        await waitFor(() => expect(finishWrite).toBeTypeOf('function'));
+        let second!: Promise<void>;
+        act(() => {
+          second = latestActions!.startDriving({ ...ACTIVATION, controllerRouteUuid: THIRD_ROUTE_UUID, slot: 1 });
+        });
+        harness.changeItem(nextItem);
+        await act(async () => {
+          finishWrite();
+          await expect(second).rejects.toThrow(message);
+          await first;
+        });
+        // The superseded first write is the only activation; the rejected color never reaches the wall.
+        expect(controller.activate).toHaveBeenCalledOnce();
+        expect(controller.activate).not.toHaveBeenCalledWith(expect.objectContaining({ color: 0x00ffff }));
+        expect(latestState?.drivingSlot).toBeNull();
+        expect(latestState?.drivingPhase).toBe('off');
+        // Only the stop that began the change applied: the earlier choice stays, the failed one is never recorded.
+        expect(latestState?.selectedSlot).toBe(0);
+        expect(isDrivingWall()).toBe(false);
+
+        // The lane is not stuck: the next explicit pick lights straight away.
+        harness.changeClimb(ROUTE_UUID);
+        await act(async () => {
+          await latestActions!.startDriving({ ...ACTIVATION, slot: 1 });
+        });
+        expect(controller.activate).toHaveBeenCalledTimes(2);
+        expect(controller.activate).toHaveBeenLastCalledWith(
+          expect.objectContaining({ routeId: ROUTE_UUID, color: 0x00ffff }),
+        );
+        expect(latestState?.drivingSlot).toBe(1);
         expect(latestState?.selectedSlot).toBe(1);
         expect(latestState?.drivingPhase).toBe('live');
       },

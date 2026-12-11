@@ -361,7 +361,9 @@ export function QuantumBluetoothProvider({
   const driveTailRef = useRef<Promise<void>>(Promise.resolve());
   const queueClimb = useContext(QueueDataContext)?.currentClimbQueueItem?.climb ?? null;
   const queueClimbRef = useRef(queueClimb);
-  const queueKey = drivingClimbKey(queueClimb);
+  // Every climber mounts this provider, so build the key only when the queue's
+  // climb object changes, not on every queue-context render.
+  const queueKey = useMemo(() => drivingClimbKey(queueClimb), [queueClimb]);
   const queueKeyRef = useRef(queueKey);
   const queueGenerationRef = useRef(0);
   const lastDrivenQueueKeyRef = useRef(queueKey);
@@ -1235,14 +1237,18 @@ export function QuantumBluetoothProvider({
         return;
       // Preserve the explicitly displayed preview unless the shared queue moved
       // while the previous color's issued write was settling. Then drive its
-      // latest climb rather than silently lighting the stale selection.
+      // latest climb rather than silently lighting the stale selection. If that
+      // climb cannot be lit, fail the pick so the sheet stays open and says so;
+      // nothing has been armed or written for it yet.
       const initialQueueClimb = queueClimbRef.current;
       const initialQueueKey = queueKeyRef.current;
       const initialQueueGeneration = queueGenerationRef.current;
       let initialTarget = input;
       if (initialQueueGeneration !== queueGenerationAtInvocation) {
         const modelId = selectedModelIdRef.current;
-        if (!modelId || !initialQueueClimb) return;
+        if (!modelId || !initialQueueClimb) {
+          throw new Error('Quantum queue moved to no climb before the chosen color could light it');
+        }
         const model = QUANTUM_MODELS[modelId];
         const target = buildQuantumClimbLightTarget(
           initialQueueClimb,
@@ -1250,7 +1256,9 @@ export function QuantumBluetoothProvider({
           model.layoutId,
           getQuantumGeometryGeneration(model.layoutId, model.sizeId),
         );
-        if (!target.ok) return;
+        if (!target.ok) {
+          throw new Error(`Quantum queue moved to a climb the chosen color cannot light (${target.reason})`);
+        }
         initialTarget = { ...target.target, slot: input.slot };
       }
       const intent: NonNullable<typeof driveIntentRef.current> = {

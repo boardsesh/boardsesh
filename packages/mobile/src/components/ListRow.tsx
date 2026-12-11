@@ -30,6 +30,14 @@ type ListRowProps = {
   wrapSubtitle?: boolean;
   /** e.g. `{ busy: true, disabled: true }` while the row's action is in flight. */
   accessibilityState?: AccessibilityState;
+  /**
+   * With `onPress`: ignore presses (no haptic, no press highlight, no
+   * `onPress`) and report `disabled` to assistive tech, while staying the same
+   * button with the same label, so screen-reader focus stays on it. The row
+   * does not dim, unlike `PressableSurface`'s `disabled`: for a row briefly
+   * inert while another action in its sheet runs.
+   */
+  disabled?: boolean;
   testID?: string;
 };
 
@@ -49,11 +57,13 @@ export function ListRow({
   accessibilityHint,
   wrapSubtitle = false,
   accessibilityState,
+  disabled = false,
   testID,
 }: ListRowProps) {
   const { systemColors } = useTheme();
 
   const handlePress = () => {
+    if (disabled) return;
     if (haptic) hapticLight();
     onPress?.();
   };
@@ -101,12 +111,13 @@ export function ListRow({
       <PressableSurface
         testID={testID}
         onPress={handlePress}
-        feedback="opacity"
+        feedback={disabled ? 'none' : 'opacity'}
         opacityTo={0.7}
+        android_ripple={disabled ? INERT_RIPPLE : undefined}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? title}
         accessibilityHint={accessibilityHint}
-        accessibilityState={accessibilityState}
+        accessibilityState={disabled ? { ...accessibilityState, disabled: true } : accessibilityState}
         style={[styles.container, style]}
       >
         {content}
@@ -120,6 +131,9 @@ export function ListRow({
     </View>
   );
 }
+
+/** An inert row shows no press: iOS drops its highlight, Android its ripple. */
+const INERT_RIPPLE = { color: 'transparent' } as const;
 
 const styles = StyleSheet.create({
   container: {

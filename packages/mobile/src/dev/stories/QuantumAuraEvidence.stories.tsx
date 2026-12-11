@@ -75,12 +75,13 @@ function buildFixture(model: Model): StoryBoardFixture {
   });
   return { board, climbs };
 }
-const fixtures = Object.fromEntries(
+/** Synthetic single-frame problems per Quantum model, shared with other Quantum stories. */
+export const QUANTUM_STORY_FIXTURES = Object.fromEntries(
   Object.keys(configurations).map((model) => [model, buildFixture(model as Model)]),
 ) as Record<Model, StoryBoardFixture>;
 
 function Editor({ model, onReady, onError }: StoryRenderControls & { model: Model }) {
-  const fixture = fixtures[model];
+  const fixture = QUANTUM_STORY_FIXTURES[model];
   const geometry = useMemo(() => getCreateBoardHolds({ ...fixture.board, setIds: [1] }), [fixture]);
   const [frames, setFrames] = useState(fixture.climbs[0].frames);
   const [heatmapVisible, setHeatmapVisible] = useState(false);
@@ -153,7 +154,7 @@ function Evidence({
   onReady,
   onError,
 }: StoryRenderControls & { model: Model; surface: 'player' | 'list' | 'editor' }) {
-  const fixture = fixtures[model];
+  const fixture = QUANTUM_STORY_FIXTURES[model];
   const { settings, loaded } = useBoardRenderSettings();
   const presentation = useMemo(() => ({ ...fixture, label: `Quantum ${model.toUpperCase()}` }), [fixture, model]);
   const displayed = useCallback(

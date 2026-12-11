@@ -1002,7 +1002,7 @@
       "saveFirst": "请先保存此线路，再点亮岩点",
       "geometryMissing": "此线路的 LED 位置尚未就绪",
       "tooManyHolds": "此线路超过了 Boardsesh 的 92 盏灯限制",
-      "actionFailed": "无法更新攀岩墙。请刷新后重试。",
+      "actionFailed": "无法更新训练板，请重试。",
       "multiFrameUnsupported": "Quantum 暂不支持点亮多帧线路",
       "active": "已在岩壁上点亮",
       "remove": "关闭我的灯光",

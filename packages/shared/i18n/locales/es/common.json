@@ -1302,7 +1302,7 @@
       "geometryMissing": "Las posiciones LED aún no están listas para este bloque",
       "multiFrameUnsupported": "Los bloques de varias secuencias aún no se pueden iluminar en Quantum",
       "tooManyHolds": "Este bloque supera el límite de 92 luces de Boardsesh",
-      "actionFailed": "No se pudo actualizar el plafón. Actualiza e inténtalo de nuevo.",
+      "actionFailed": "No se pudo actualizar el plafón. Inténtalo de nuevo.",
       "active": "Encendido en el plafón",
       "remove": "Apagar mis luces",
       "removeColor": "Apagar mis luces de color {{color}}",
