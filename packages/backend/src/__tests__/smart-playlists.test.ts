@@ -42,6 +42,9 @@ const {
 });
 
 vi.mock('../db/client', () => ({ db: mockDb }));
+vi.mock('../services/board-level-recommendations-flag', () => ({
+  warmBoardLevelRecommendationsFlag: vi.fn().mockResolvedValue(false),
+}));
 vi.mock('../services/privacy', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/privacy')>()),
   canViewUserActivity: activityAccessMock,
@@ -772,4 +775,40 @@ describe('mySmartPlaylistCounts resolver', () => {
     expect(result.some((entry) => entry.type.startsWith('RECOMMENDED_'))).toBe(false);
     expect(result).toHaveLength(5);
   });
+
+  it('counts recommendations for the selected Home board and browsing overrides', async () => {
+    const ctx = makeCtx();
+    const selection = { boardUuid: 'home-gym-wall', sizeId: 7, angle: 25 };
+    const selectedTarget = { boardType: 'tension', layoutId: 10, sizeId: 7, angle: 25, setIds: [12] };
+    queueCountsRows([{ type: 'LIKED_CLIMBS', count: 9 }]);
+    resolveTargetMock.mockResolvedValueOnce(selectedTarget);
+    cardCountMock.mockResolvedValue(3);
+
+    const result = await playlistQueries.mySmartPlaylistCounts(null, selection, ctx);
+
+    expect(resolveTargetMock).toHaveBeenCalledWith('user-123', selection, expect.anything());
+    for (const call of cardCountMock.mock.calls) {
+      expect(call[1]).toEqual(selectedTarget);
+      expect(call[2]).toBe('user-123');
+    }
+    expect(result).toContainEqual({ type: 'LIKED_CLIMBS', count: 9 });
+  });
+
+  it('keeps no-argument and explicit null calls compatible with existing clients', async () => {
+    queueCountsRows([]);
+
+    await playlistQueries.mySmartPlaylistCounts(null, { boardUuid: null, sizeId: null, angle: null }, makeCtx());
+
+    expect(resolveTargetMock).toHaveBeenCalledWith('user-123', undefined, expect.anything());
+  });
+
+  it.each([{ boardUuid: '' }, { sizeId: 0 }, { sizeId: 1.5 }, { angle: 91 }])(
+    'rejects invalid recommendation count scope %j before querying',
+    async (selection) => {
+      await expect(playlistQueries.mySmartPlaylistCounts(null, selection, makeCtx())).rejects.toThrow();
+
+      expect(mockDb.execute).not.toHaveBeenCalled();
+      expect(resolveTargetMock).not.toHaveBeenCalled();
+    },
+  );
 });

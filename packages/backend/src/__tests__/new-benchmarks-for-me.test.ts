@@ -10,7 +10,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { eq, like, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
@@ -32,9 +32,12 @@ vi.mock('../utils/redis-read-through', () => ({
 }));
 
 beforeEach(() => {
+  vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'board-level-recommendations=false');
   candidateCache.clear();
   resetNewBenchmarkGenerationsForTests();
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 const PREFIX = 'nb-for-me-';
 const CLIMBER = `${PREFIX}climber`;
@@ -104,6 +107,7 @@ async function insertBoard(values: {
 }
 
 async function clearFixture(): Promise<void> {
+  await db.delete(dbSchema.boardClimbGrades).where(like(dbSchema.boardClimbGrades.climbUuid, `${PREFIX}%`));
   await db.delete(dbSchema.boardBenchmarkMarks).where(like(dbSchema.boardBenchmarkMarks.climbUuid, `${PREFIX}%`));
   await db.delete(dbSchema.boardClimbStats).where(like(dbSchema.boardClimbStats.climbUuid, `${PREFIX}%`));
   await db.delete(dbSchema.boardseshTicks).where(like(dbSchema.boardseshTicks.uuid, `${PREFIX}%`));
@@ -216,6 +220,31 @@ const climbNames = (shelf: { climbs: Array<{ climb: { uuid: string } }> }) =>
   shelf.climbs.map((row) => row.climb.uuid.slice(PREFIX.length));
 
 describe('newBenchmarksForMe', () => {
+  it('keeps Kilter evidence out of MoonBoard ranking when board levels are enabled', async () => {
+    vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'board-level-recommendations');
+    await db.insert(dbSchema.boardClimbGrades).values({
+      boardType: 'kilter',
+      climbUuid: climbUuid('already-sent'),
+      angle: 40,
+      localGrade: 20,
+      confidence: 'confirmed',
+      modelVersion: 'board-level-test',
+      coeffVersion: 'board-level-test',
+    });
+    try {
+      const shelves = await newBenchmarksForMe(undefined, {}, viewer(CLIMBER));
+      const kilter = shelves.find((shelf) => shelf.boards[0].boardType === 'kilter');
+      const moon = shelves.find((shelf) => shelf.boards[0].boardType === 'moonboard');
+      expect(kilter?.inGradeCount).toBe(2);
+      expect(moon?.inGradeCount).toBe(0);
+      expect(moon?.climbs.length).toBeGreaterThan(0);
+    } finally {
+      await db
+        .delete(dbSchema.boardClimbGrades)
+        .where(eq(dbSchema.boardClimbGrades.climbUuid, climbUuid('already-sent')));
+    }
+  });
+
   it('returns nothing to an anonymous caller', async () => {
     expect(await newBenchmarksForMe(undefined, {}, viewer(null))).toEqual([]);
   });

@@ -9846,6 +9846,8 @@ export type Query = {
   mySessions: Array<DiscoverableSession>;
   /**
    * Get climb counts for the current user's smart playlists.
+   * Optional board fields scope recommendation cards to the selected board;
+   * logbook counts keep their existing all-board scope.
    * Used to render the smart-playlist cards on the library page.
    * Requires authentication.
    */
@@ -10920,6 +10922,13 @@ export type QueryMyGymsArgs = {
 /** Root query type for all read operations. */
 export type QueryMyPinnedPlaylistsArgs = {
   input: GetMyPinnedPlaylistsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryMySmartPlaylistCountsArgs = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  boardUuid?: InputMaybe<Scalars['String']['input']>;
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -18500,6 +18509,17 @@ export type GetSmartPlaylistQuery = {
 export type GetMySmartPlaylistCountsQueryVariables = Exact<{ [key: string]: never }>;
 
 export type GetMySmartPlaylistCountsQuery = {
+  __typename?: 'Query';
+  mySmartPlaylistCounts: Array<{ __typename?: 'SmartPlaylistCount'; type: SmartPlaylistType; count: number }>;
+};
+
+export type GetMySmartPlaylistCountsForBoardQueryVariables = Exact<{
+  boardUuid?: InputMaybe<Scalars['String']['input']>;
+  sizeId?: InputMaybe<Scalars['Int']['input']>;
+  angle?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+export type GetMySmartPlaylistCountsForBoardQuery = {
   __typename?: 'Query';
   mySmartPlaylistCounts: Array<{ __typename?: 'SmartPlaylistCount'; type: SmartPlaylistType; count: number }>;
 };
@@ -27726,6 +27746,66 @@ export const GetMySmartPlaylistCountsDocument = {
     },
   ],
 } as unknown as DocumentNode<GetMySmartPlaylistCountsQuery, GetMySmartPlaylistCountsQueryVariables>;
+export const GetMySmartPlaylistCountsForBoardDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetMySmartPlaylistCountsForBoard' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sizeId' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'mySmartPlaylistCounts' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'sizeId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'sizeId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'angle' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'angle' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'type' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'count' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetMySmartPlaylistCountsForBoardQuery, GetMySmartPlaylistCountsForBoardQueryVariables>;
 export const SavePlaylistDocument = {
   kind: 'Document',
   definitions: [

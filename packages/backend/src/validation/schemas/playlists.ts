@@ -324,6 +324,13 @@ export const GetSmartPlaylistInputSchema = z
   })
   .superRefine(checkActiveBoardFields);
 
+/** Recommendation card counts use the same browsing board as the playlist. */
+export const MySmartPlaylistCountsInputSchema = z.object({
+  boardUuid: z.string().min(1).max(64).nullish(),
+  sizeId: z.number().int().positive().nullish(),
+  angle: z.number().int().min(-90).max(90).nullish(),
+});
+
 /** The most setters `playlistSetters` returns. */
 export const PLAYLIST_SETTERS_LIMIT = 200;
 

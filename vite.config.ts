@@ -213,6 +213,7 @@ export default defineConfig({
       './packages/shared/playlist-generator/vite.config.ts',
       './packages/shared/workout-summary/vite.config.ts',
       './packages/shared/new-benchmarks/vite.config.ts',
+      './packages/shared/board-level/vite.config.ts',
       './packages/shared/playlist-covers/vite.config.ts',
       './packages/shared/connected-apps/vite.config.ts',
       './packages/shared/climb-filters/vite.config.ts',
@@ -1179,6 +1180,10 @@ export default defineConfig({
       'typecheck:new-benchmarks': {
         command: 'pnpm --filter @boardsesh/new-benchmarks run typecheck',
       },
+      'typecheck:board-level': {
+        command: 'pnpm --filter @boardsesh/board-level run typecheck',
+        dependsOn: ['build:constants'],
+      },
       'typecheck:playlist-covers': {
         command: 'pnpm --filter @boardsesh/playlist-covers run typecheck',
       },
@@ -1340,6 +1345,7 @@ export default defineConfig({
           'typecheck:playlist-generator',
           'typecheck:workout-summary',
           'typecheck:new-benchmarks',
+          'typecheck:board-level',
           'typecheck:playlist-covers',
           'typecheck:connected-apps',
           'typecheck:climb-filters',

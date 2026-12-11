@@ -128,6 +128,7 @@ type Documents = {
   '\n  mutation UnfollowPlaylist($input: FollowPlaylistInput!) {\n    unfollowPlaylist(input: $input)\n  }\n': typeof types.UnfollowPlaylistDocument;
   '\n  query GetSmartPlaylist($input: GetSmartPlaylistInput!) {\n    smartPlaylist(input: $input) {\n      meta {\n        type\n        userId\n        userName\n        userAvatar\n        climbCount\n      }\n      climbs {\n        uuid\n        layoutId\n        boardType\n        setter_username\n        name\n        description\n        frames\n        framesCount\n        framesPace\n        controllerRouteUuid\n        angle\n        ascensionist_count\n        difficulty\n        quality_average\n        stars\n        difficulty_error\n        benchmark_difficulty\n        boardseshDifficulty\n        boardseshConfidence\n        compatibleSizeIds\n        characteristics\n        is_no_match\n      }\n      totalCount\n      unfilteredCount\n      hasMore\n    }\n  }\n': typeof types.GetSmartPlaylistDocument;
   '\n  query GetMySmartPlaylistCounts {\n    mySmartPlaylistCounts {\n      type\n      count\n    }\n  }\n': typeof types.GetMySmartPlaylistCountsDocument;
+  '\n  query GetMySmartPlaylistCountsForBoard($boardUuid: String, $sizeId: Int, $angle: Int) {\n    mySmartPlaylistCounts(boardUuid: $boardUuid, sizeId: $sizeId, angle: $angle) {\n      type\n      count\n    }\n  }\n': typeof types.GetMySmartPlaylistCountsForBoardDocument;
   '\n  mutation SavePlaylist($input: SavePlaylistInput!) {\n    savePlaylist(input: $input)\n  }\n': typeof types.SavePlaylistDocument;
   '\n  mutation UnsavePlaylist($input: SavePlaylistInput!) {\n    unsavePlaylist(input: $input)\n  }\n': typeof types.UnsavePlaylistDocument;
   '\n  \n  query GetLibraryPlaylists($input: GetAllUserPlaylistsInput!) {\n    allUserPlaylists(input: $input) {\n      playlists {\n        ...PlaylistFields\n        creator {\n          userId\n          displayName\n          avatarUrl\n        }\n        primaryLayoutId\n        layoutName\n      }\n      totalCount\n      hasMore\n      otherBoardsCount\n    }\n  }\n': typeof types.GetLibraryPlaylistsDocument;
@@ -458,6 +459,8 @@ const documents: Documents = {
     types.GetSmartPlaylistDocument,
   '\n  query GetMySmartPlaylistCounts {\n    mySmartPlaylistCounts {\n      type\n      count\n    }\n  }\n':
     types.GetMySmartPlaylistCountsDocument,
+  '\n  query GetMySmartPlaylistCountsForBoard($boardUuid: String, $sizeId: Int, $angle: Int) {\n    mySmartPlaylistCounts(boardUuid: $boardUuid, sizeId: $sizeId, angle: $angle) {\n      type\n      count\n    }\n  }\n':
+    types.GetMySmartPlaylistCountsForBoardDocument,
   '\n  mutation SavePlaylist($input: SavePlaylistInput!) {\n    savePlaylist(input: $input)\n  }\n':
     types.SavePlaylistDocument,
   '\n  mutation UnsavePlaylist($input: SavePlaylistInput!) {\n    unsavePlaylist(input: $input)\n  }\n':
@@ -1360,6 +1363,12 @@ export function graphql(
 export function graphql(
   source: '\n  query GetMySmartPlaylistCounts {\n    mySmartPlaylistCounts {\n      type\n      count\n    }\n  }\n',
 ): (typeof documents)['\n  query GetMySmartPlaylistCounts {\n    mySmartPlaylistCounts {\n      type\n      count\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query GetMySmartPlaylistCountsForBoard($boardUuid: String, $sizeId: Int, $angle: Int) {\n    mySmartPlaylistCounts(boardUuid: $boardUuid, sizeId: $sizeId, angle: $angle) {\n      type\n      count\n    }\n  }\n',
+): (typeof documents)['\n  query GetMySmartPlaylistCountsForBoard($boardUuid: String, $sizeId: Int, $angle: Int) {\n    mySmartPlaylistCounts(boardUuid: $boardUuid, sizeId: $sizeId, angle: $angle) {\n      type\n      count\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

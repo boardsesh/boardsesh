@@ -1,5 +1,6 @@
 import { and, eq, inArray, or, type SQL } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
+import type { SerialPlanDb } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
 import { resourceAccessCondition } from '../../../services/privacy';
 
@@ -11,8 +12,8 @@ import { resourceAccessCondition } from '../../../services/privacy';
  *
  * Not deleted and spray-wall listing rules are the caller's predicates.
  */
-export async function myBoardsMembershipCondition(userId: string): Promise<SQL> {
-  const followed = await db
+export async function myBoardsMembershipCondition(userId: string, executor: SerialPlanDb = db): Promise<SQL> {
+  const followed = await executor
     .select({ boardUuid: dbSchema.boardFollows.boardUuid })
     .from(dbSchema.boardFollows)
     .where(eq(dbSchema.boardFollows.userId, userId));
