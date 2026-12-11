@@ -2347,5 +2347,20 @@
     "tooLarge": "Il confronto è troppo ampio. Prova con un pannello o un periodo più breve.",
     "loadError": "Impossibile caricare il confronto dei gradi.",
     "saveError": "Impossibile salvare la playlist di confronto."
+  },
+  "gymDelete": {
+    "section": "Rimuovi questa palestra",
+    "delete": "Elimina palestra",
+    "deleteHint": "L'hai aggiunta per errore? Eliminala. I tuoi pannelli restano tra i tuoi pannelli.",
+    "confirmTitle": "Eliminare {{gym}}?",
+    "confirmBody": "Sparisce dalla mappa e dalla ricerca per tutti. I pannelli che hai aggiunto qui restano tra i tuoi pannelli, solo senza palestra.",
+    "confirmAction": "Elimina",
+    "cancel": "Annulla",
+    "deleted": "{{gym}} eliminata",
+    "error": "Non è stato possibile eliminare la palestra. Riprova.",
+    "ask": "Chiedici di rimuoverla",
+    "blockedOtherBoards": "Qui ci sono pannelli di altri climber, quindi la rimuove il nostro team.",
+    "blockedClaimed": "Lo staff gestisce questa palestra su Boardsesh, quindi la rimuove il nostro team.",
+    "help": "Come si rimuove una palestra"
   }
 }

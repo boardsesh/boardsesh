@@ -40,8 +40,9 @@ describe('which actions a report offers', () => {
     expect(adminActionsFor(report({ reason: 'relist_request' }))).toEqual(['delete_board', 'keep']);
   });
 
-  it('offers hide and keep on a gym report', () => {
+  it('offers remove, hide and keep on a gym report', () => {
     expect(adminActionsFor(report({ targetKind: 'gym', reason: 'duplicate', boardUuid: null }))).toEqual([
+      'delete_gym',
       'hide_gym',
       'keep',
     ]);
@@ -68,6 +69,14 @@ describe('the steps behind each action', () => {
     ]);
   });
 
+  it('removes the gym listing, then closes the report as deleted', () => {
+    const gymReport = report({ targetKind: 'gym', reason: 'not_a_gym', boardUuid: null });
+    expect(planAdminAction(gymReport, 'delete_gym')).toEqual([
+      { kind: 'delete_gym', gymUuid: 'gym-1' },
+      { kind: 'resolve', reportUuid: 'report-1', outcome: 'deleted', note: null },
+    ]);
+  });
+
   it('hides the gym from search, then closes the report as removed', () => {
     const gymReport = report({ targetKind: 'gym', reason: 'not_a_gym', boardUuid: null });
     expect(planAdminAction(gymReport, 'hide_gym')).toEqual([
@@ -91,6 +100,7 @@ describe('the steps behind each action', () => {
   it('maps every action to its outcome', () => {
     expect(outcomeForAdminAction('delete_board')).toBe('deleted');
     expect(outcomeForAdminAction('remove_from_gym')).toBe('removed');
+    expect(outcomeForAdminAction('delete_gym')).toBe('deleted');
     expect(outcomeForAdminAction('hide_gym')).toBe('removed');
     expect(outcomeForAdminAction('keep')).toBe('kept');
   });

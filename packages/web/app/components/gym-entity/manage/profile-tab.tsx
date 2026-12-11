@@ -20,9 +20,18 @@ import Typography from '@mui/material/Typography';
 import EditGymForm from '@/app/components/gym-entity/edit-gym-form';
 import { themeTokens } from '@/app/theme/theme-config';
 import GymPhotoUploader from './gym-photo-uploader';
+import GymRemovalSection from './gym-removal-section';
 import type { GymManageTabProps } from './tab-props';
 
-export default function ProfileTab({ gym, onGymChange, onDirtyChange }: GymManageTabProps) {
+export default function ProfileTab({
+  gym,
+  onGymChange,
+  onDirtyChange,
+  reportsEnabled = false,
+}: GymManageTabProps & {
+  /** The `directory-reports` flag: Ask us to remove it needs the report service. */
+  reportsEnabled?: boolean;
+}) {
   const { t } = useTranslation('kiosk');
 
   return (
@@ -38,6 +47,8 @@ export default function ProfileTab({ gym, onGymChange, onDirtyChange }: GymManag
       <GymPhotoUploader gym={gym} onGymChange={onGymChange} />
       <Divider />
       <EditGymForm gym={gym} onSuccess={onGymChange} onDirtyChange={onDirtyChange} />
+      <Divider />
+      <GymRemovalSection gym={gym} reportsEnabled={reportsEnabled} />
     </Box>
   );
 }

@@ -805,7 +805,8 @@
       "hideGym": "在搜索中隐藏岩馆",
       "keep": "保持原样",
       "mergeGyms": "在重复岩馆中合并",
-      "openGym": "打开岩馆管理"
+      "openGym": "打开岩馆管理",
+      "deleteGym": "移除条目"
     },
     "confirm": {
       "deleteTitle": "要为所有人删除 {{board}} 吗？",
@@ -817,7 +818,9 @@
       "keepTitle": "保持原样？",
       "keepBody": "报告将关闭，提交报告的人会收到保持原样的通知。",
       "keepNoteLabel": "给他们的说明（选填）",
-      "cancel": "取消"
+      "cancel": "取消",
+      "deleteGymTitle": "要移除 {{gym}} 吗？",
+      "deleteGymBody": "所有人都将无法在地图、搜索和它的页面上看到它。那里的训练板仍归添加者所有，只是不再属于任何岩馆。该岩馆未处理的报告将以“已删除”关闭。"
     },
     "snackbar": {
       "deleted": "训练板已删除，报告已关闭。",
@@ -825,7 +828,8 @@
       "hidden": "岩馆已在搜索中隐藏，报告已关闭。",
       "hiddenStillOpen": "岩馆已在搜索中隐藏，但报告仍未关闭，请重试。",
       "kept": "报告已关闭。",
-      "failed": "操作未成功，请重试。"
+      "failed": "操作未成功，请重试。",
+      "gymDeleted": "岩馆已移除，相关报告已关闭。"
     },
     "empty": "这里没有内容。",
     "error": "无法加载报告，请重试。",

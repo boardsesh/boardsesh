@@ -805,7 +805,8 @@
       "hideGym": "Nascondi la palestra dalla ricerca",
       "keep": "Lascia così",
       "mergeGyms": "Unisci in Palestre duplicate",
-      "openGym": "Apri Gestisci palestra"
+      "openGym": "Apri Gestisci palestra",
+      "deleteGym": "Rimuovi la scheda"
     },
     "confirm": {
       "deleteTitle": "Eliminare {{board}} per tutti?",
@@ -817,7 +818,9 @@
       "keepTitle": "Lasciarlo così?",
       "keepBody": "La segnalazione si chiude e chi l'ha inviata saprà che è rimasto così.",
       "keepNoteLabel": "Un messaggio per loro (facoltativo)",
-      "cancel": "Annulla"
+      "cancel": "Annulla",
+      "deleteGymTitle": "Rimuovere {{gym}}?",
+      "deleteGymBody": "Sparisce dalla mappa, dalla ricerca e dalla sua pagina per tutti. I pannelli lì restano a chi li ha aggiunti, solo senza palestra. Le segnalazioni aperte sulla palestra si chiudono come eliminate."
     },
     "snackbar": {
       "deleted": "Pannello eliminato. La segnalazione è chiusa.",
@@ -825,7 +828,8 @@
       "hidden": "Palestra nascosta dalla ricerca. La segnalazione è chiusa.",
       "hiddenStillOpen": "Palestra nascosta dalla ricerca, ma la segnalazione è ancora aperta. Riprova.",
       "kept": "Segnalazione chiusa.",
-      "failed": "Non è andata a buon fine. Riprova."
+      "failed": "Non è andata a buon fine. Riprova.",
+      "gymDeleted": "Palestra rimossa. Le sue segnalazioni sono chiuse."
     },
     "empty": "Qui non c'è niente.",
     "error": "Impossibile caricare le segnalazioni. Riprova.",

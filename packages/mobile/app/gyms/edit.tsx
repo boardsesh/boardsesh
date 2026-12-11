@@ -10,6 +10,7 @@ import { useStackScreenOptions } from '../../src/hooks/use-stack-screen-options'
 import { hapticSelection } from '../../src/lib/haptics';
 import { GymForm, type GymFormSeed, type GymFormSubmitValues } from '../../src/components/gym-directory/GymForm';
 import { GymWriteAccessSection } from '../../src/components/gym-directory/GymWriteAccessSection';
+import { GymRemovalSection } from '../../src/components/gym-directory/GymRemovalSection';
 import { WhoCanEditGym } from '../../src/components/report-problem/WhoCanEdit';
 import { Text } from '../../src/components/Text';
 import { Icon } from '../../src/components/Icon';
@@ -155,7 +156,14 @@ function EditGymForm({ gym }: { gym: Gym }) {
   // No claim section here: `canClaim` is only true for a viewer who can't edit
   // the gym, and that viewer never gets past the lock state above. Claims start
   // from the gym finder's expanded row.
-  const extraSections = gym.canGrantAccess ? <GymWriteAccessSection gymUuid={gym.uuid} /> : null;
+  // Delete gym / Ask us to remove it sits last, below the staff list: it only
+  // renders for the gym's owner, once the server has said which one applies.
+  const extraSections = (
+    <>
+      {gym.canGrantAccess ? <GymWriteAccessSection gymUuid={gym.uuid} /> : null}
+      <GymRemovalSection gym={gym} />
+    </>
+  );
 
   return (
     <GymForm

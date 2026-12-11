@@ -805,7 +805,8 @@
       "hideGym": "Hide gym from search",
       "keep": "Keep as it is",
       "mergeGyms": "Merge in Duplicate gyms",
-      "openGym": "Open Manage gym"
+      "openGym": "Open Manage gym",
+      "deleteGym": "Remove listing"
     },
     "confirm": {
       "deleteTitle": "Delete {{board}} for everyone?",
@@ -817,7 +818,9 @@
       "keepTitle": "Keep it as it is?",
       "keepBody": "The report closes and the climbers who sent it hear that it was kept.",
       "keepNoteLabel": "A note for them (optional)",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "deleteGymTitle": "Remove {{gym}}?",
+      "deleteGymBody": "It comes off the map, search and its page for everyone. Boards there stay with whoever added them, just not at a gym. The gym's open reports close as deleted."
     },
     "snackbar": {
       "deleted": "Board deleted. The report is closed.",
@@ -825,7 +828,8 @@
       "hidden": "Gym hidden from search. The report is closed.",
       "hiddenStillOpen": "Gym hidden from search, but the report is still open. Try again.",
       "kept": "Report closed.",
-      "failed": "That didn't go through. Try again."
+      "failed": "That didn't go through. Try again.",
+      "gymDeleted": "Gym removed. Its reports are closed."
     },
     "empty": "Nothing here.",
     "error": "Couldn't load reports. Try again.",

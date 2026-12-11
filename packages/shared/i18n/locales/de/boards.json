@@ -2347,5 +2347,20 @@
     "tooLarge": "Dieser Vergleich ist zu groß. Wähle ein Board oder einen kürzeren Zeitraum.",
     "loadError": "Der Schwierigkeitsvergleich konnte nicht geladen werden.",
     "saveError": "Die Playlist für den Vergleich konnte nicht gespeichert werden."
+  },
+  "gymDelete": {
+    "section": "Diese Halle entfernen",
+    "delete": "Halle löschen",
+    "deleteHint": "Aus Versehen angelegt? Lösch sie. Deine Boards bleiben in deinen Boards.",
+    "confirmTitle": "{{gym}} löschen?",
+    "confirmBody": "Sie verschwindet für alle von der Karte und aus der Suche. Boards, die du hier eingetragen hast, bleiben in deinen Boards, nur ohne Halle.",
+    "confirmAction": "Löschen",
+    "cancel": "Abbrechen",
+    "deleted": "{{gym}} gelöscht",
+    "error": "Die Halle konnte nicht gelöscht werden. Versuch es noch mal.",
+    "ask": "Bitte uns, sie zu entfernen",
+    "blockedOtherBoards": "Hier sind Boards anderer Kletter*innen eingetragen, deshalb entfernt unser Team sie.",
+    "blockedClaimed": "Das Team der Halle verwaltet sie auf Boardsesh, deshalb entfernt unser Team sie.",
+    "help": "So entfernst du eine Halle"
   }
 }

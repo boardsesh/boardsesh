@@ -62,6 +62,9 @@ vi.mock('../../../src/components/report-problem/WhoCanEdit', () => ({
 vi.mock('../../../src/components/gym-directory/GymWriteAccessSection', () => ({
   GymWriteAccessSection: () => createElement('div', { 'data-testid': 'write-access' }),
 }));
+vi.mock('../../../src/components/gym-directory/GymRemovalSection', () => ({
+  GymRemovalSection: () => createElement('div', { 'data-testid': 'gym-removal' }),
+}));
 
 import EditGym from '../edit';
 

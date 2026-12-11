@@ -66,10 +66,13 @@ export default function ManageGymContent({
   initialGym,
   aiAssistantsAvailable = false,
   aiAssistantsInvitationRequired = false,
+  reportsEnabled = false,
 }: {
   initialGym: Gym;
   aiAssistantsAvailable?: boolean;
   aiAssistantsInvitationRequired?: boolean;
+  /** The `directory-reports` flag, for the owner's Ask us to remove it. */
+  reportsEnabled?: boolean;
 }) {
   const { t } = useTranslation('kiosk');
   const [gym, setGym] = useState<Gym>(initialGym);
@@ -226,7 +229,12 @@ export default function ManageGymContent({
       {activeTab === 'insights' && <InsightsTab gym={gym} onGymChange={setGym} />}
       {activeTab === 'branding' && <BrandingTab gym={gym} onGymChange={setGym} onDirtyChange={setIsActiveTabDirty} />}
       {activeTab === 'profile' && (
-        <ProfileTab gym={gym} onGymChange={handleProfileSaved} onDirtyChange={setIsActiveTabDirty} />
+        <ProfileTab
+          gym={gym}
+          onGymChange={handleProfileSaved}
+          onDirtyChange={setIsActiveTabDirty}
+          reportsEnabled={reportsEnabled}
+        />
       )}
       {activeTab === 'boards' && <GymBoardsTab gym={gym} onGymChange={setGym} onDirtyChange={setIsActiveTabDirty} />}
       {activeTab === 'members' && (

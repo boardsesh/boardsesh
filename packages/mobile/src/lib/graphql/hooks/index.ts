@@ -67,6 +67,10 @@ import { drainMutationQueue } from '../../../offline/offline-sync-adapter';
 import {
   SEARCH_GYMS,
   GET_GYM,
+  GET_GYM_DELETE_STATE,
+  DELETE_GYM,
+  type GetGymDeleteStateQueryResponse,
+  type DeleteGymMutationResponse,
   GET_MY_GYMS,
   UPDATE_GYM,
   GET_GYM_MEMBERS,
@@ -728,6 +732,45 @@ export function useUpdateGym() {
     },
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: ['gym', updated.uuid] });
+      void queryClient.invalidateQueries({ queryKey: ['gymBySlug'] });
+      void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
+      void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
+      void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
+      void queryClient.invalidateQueries({ queryKey: ['myGyms'] });
+    },
+  });
+}
+
+/**
+ * Whether the viewer may delete this gym themselves (`canDelete`) and, if not,
+ * why (`deleteBlocker`). Its own query so a backend that doesn't know the
+ * fields yet only costs the delete row (GET_GYM_DELETE_STATE). No retries: a
+ * failure just leaves the row out.
+ */
+export function useGymDeleteState(gymUuid: string | null) {
+  return useQuery({
+    queryKey: ['gymDeleteState', gymUuid],
+    queryFn: () => getHttpClient().request<GetGymDeleteStateQueryResponse>(GET_GYM_DELETE_STATE, { gymUuid }),
+    select: (data) => (data.gym ? { canDelete: data.gym.canDelete, deleteBlocker: data.gym.deleteBlocker } : null),
+    enabled: !!gymUuid,
+    retry: false,
+  });
+}
+
+/**
+ * Delete a gym the viewer added (the server re-checks that nobody else is
+ * affected). Every list that can show the gym, or a board's gym name, refreshes.
+ */
+export function useDeleteGym() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (gymUuid: string) => {
+      const response = await getHttpClient().request<DeleteGymMutationResponse>(DELETE_GYM, { gymUuid });
+      return response.deleteGym;
+    },
+    onSuccess: (_deleted, gymUuid) => {
+      queryClient.removeQueries({ queryKey: ['gym', gymUuid] });
+      queryClient.removeQueries({ queryKey: ['gymDeleteState', gymUuid] });
       void queryClient.invalidateQueries({ queryKey: ['gymBySlug'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });

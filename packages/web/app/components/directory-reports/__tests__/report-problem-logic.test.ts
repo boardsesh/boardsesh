@@ -79,12 +79,27 @@ function boardTarget(
 
 describe('report reasons', () => {
   it('lists the board and gym reasons in the order the sheet shows them', () => {
-    expect(reportReasonsFor('board')).toEqual(['wrong_setup', 'duplicate', 'gone', 'wrong_place', 'other']);
-    expect(reportReasonsFor('gym')).toEqual(['duplicate', 'closed', 'wrong_details', 'not_a_gym', 'other']);
+    expect(reportReasonsFor(boardTarget())).toEqual(['wrong_setup', 'duplicate', 'gone', 'wrong_place', 'other']);
+    expect(reportReasonsFor({ kind: 'gym', gym: unclaimedGym })).toEqual([
+      'duplicate',
+      'closed',
+      'wrong_details',
+      'not_a_gym',
+      'other',
+    ]);
+  });
+
+  it('leaves out wrong details for the gym owner asking us to remove it', () => {
+    expect(reportReasonsFor({ kind: 'gym', gym: { ...unclaimedGym, viewerCanEdit: true } })).toEqual([
+      'duplicate',
+      'closed',
+      'not_a_gym',
+      'other',
+    ]);
   });
 
   it('never offers the creator-only relist request', () => {
-    expect(reportReasonsFor('board')).not.toContain('relist_request');
+    expect(reportReasonsFor(boardTarget())).not.toContain('relist_request');
   });
 });
 

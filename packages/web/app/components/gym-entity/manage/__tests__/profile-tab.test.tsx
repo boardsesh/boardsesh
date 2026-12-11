@@ -35,6 +35,11 @@ vi.mock('@/app/hooks/use-ws-auth-token', () => ({
   useWsAuthToken: () => ({ token: 'test-token', isLoading: false, error: null }),
 }));
 
+// The owner's delete section reads its own query; it has its own tests.
+vi.mock('@/app/components/gym-entity/manage/gym-removal-section', () => ({
+  default: () => <div data-testid="gym-removal-section" />,
+}));
+
 function makeGym(overrides: Partial<Gym> = {}): Gym {
   return {
     uuid: 'gym-uuid-1',

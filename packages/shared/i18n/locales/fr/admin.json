@@ -805,7 +805,8 @@
       "hideGym": "Masquer la salle de la recherche",
       "keep": "Garder tel quel",
       "mergeGyms": "Fusionner dans Salles en double",
-      "openGym": "Ouvrir Gérer la salle"
+      "openGym": "Ouvrir Gérer la salle",
+      "deleteGym": "Retirer la fiche"
     },
     "confirm": {
       "deleteTitle": "Supprimer {{board}} pour tout le monde ?",
@@ -817,7 +818,9 @@
       "keepTitle": "Garder tel quel ?",
       "keepBody": "Le signalement est fermé et les personnes qui l'ont envoyé apprennent qu'il a été gardé tel quel.",
       "keepNoteLabel": "Un mot pour elles (facultatif)",
-      "cancel": "Annuler"
+      "cancel": "Annuler",
+      "deleteGymTitle": "Retirer {{gym}} ?",
+      "deleteGymBody": "Elle disparaît de la carte, de la recherche et de sa page pour tout le monde. Les boards de la salle restent à qui les a ajoutées, simplement sans salle. Les signalements ouverts sur la salle sont fermés comme supprimés."
     },
     "snackbar": {
       "deleted": "Board supprimée. Le signalement est fermé.",
@@ -825,7 +828,8 @@
       "hidden": "Salle masquée de la recherche. Le signalement est fermé.",
       "hiddenStillOpen": "Salle masquée de la recherche, mais le signalement est toujours ouvert. Réessaie.",
       "kept": "Signalement fermé.",
-      "failed": "Ça n'a pas marché. Réessaie."
+      "failed": "Ça n'a pas marché. Réessaie.",
+      "gymDeleted": "Salle retirée. Ses signalements sont fermés."
     },
     "empty": "Rien ici.",
     "error": "Impossible de charger les signalements. Réessaie.",

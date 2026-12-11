@@ -8,7 +8,6 @@
 
 import {
   BOARD_REPORT_REASONS_FOR_REPORTERS,
-  GYM_REPORT_REASONS,
   OTHER_REASON_NOTE_MIN_LENGTH,
   SETUP_SUGGESTION_REPORT_REASON,
   normalizeReportNote,
@@ -31,7 +30,6 @@ import {
 
 /** The reasons a climber picks from, in sheet order. */
 export const BOARD_REASONS: readonly BoardReportReason[] = BOARD_REPORT_REASONS_FOR_REPORTERS;
-export const GYM_REASONS: readonly GymReportReason[] = GYM_REPORT_REASONS;
 
 /** The "Not sure" answer to "Which board is the same wall?". */
 export const DUPLICATE_NOT_SURE = 'not_sure';

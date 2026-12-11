@@ -145,13 +145,14 @@ export default async function ManageGymPage(props: ManageGymRouteProps) {
     );
   }
 
-  const aiAssistants = await getGymMcpAvailability();
+  const [aiAssistants, reportsEnabled] = await Promise.all([getGymMcpAvailability(), isDirectoryReportsEnabled()]);
   return (
     <I18nProvider locale={locale} namespaces={['common', 'boards', 'kiosk', 'gyms']}>
       <ManageGymContent
         initialGym={gym}
         aiAssistantsAvailable={aiAssistants.enabled}
         aiAssistantsInvitationRequired={aiAssistants.invitationRequired}
+        reportsEnabled={reportsEnabled}
       />
     </I18nProvider>
   );

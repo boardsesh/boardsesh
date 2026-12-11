@@ -389,7 +389,7 @@ function ReportForm({
   setupBoard: ReportBoardSetup | null;
 }) {
   const { t } = useTranslation('boards');
-  const reasons = reportReasonsFor(target.kind);
+  const reasons = reportReasonsFor(target);
   const audience = reportAudienceFor(target, draft.reason, viewerUserId);
   const claimGym = claimNudgeGym(target);
   const required = noteIsRequired(draft.reason);

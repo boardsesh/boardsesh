@@ -2347,5 +2347,20 @@
     "tooLarge": "La comparación es demasiado grande. Prueba con un solo plafón o un periodo más corto.",
     "loadError": "No se pudo cargar la comparación de grados.",
     "saveError": "No se pudo guardar la lista para la comparación."
+  },
+  "gymDelete": {
+    "section": "Quitar este rocódromo",
+    "delete": "Eliminar rocódromo",
+    "deleteHint": "¿Lo añadiste por error? Elimínalo. Tus plafones se quedan en tus plafones.",
+    "confirmTitle": "¿Eliminar {{gym}}?",
+    "confirmBody": "Desaparece del mapa y de la búsqueda para todos. Los plafones que añadiste aquí se quedan en tus plafones, solo que sin rocódromo.",
+    "confirmAction": "Eliminar",
+    "cancel": "Cancelar",
+    "deleted": "{{gym}} eliminado",
+    "error": "No se pudo eliminar el rocódromo. Inténtalo de nuevo.",
+    "ask": "Pídenos que lo quitemos",
+    "blockedOtherBoards": "Aquí hay plafones de otros escaladores, así que lo quita nuestro equipo.",
+    "blockedClaimed": "El personal gestiona este rocódromo en Boardsesh, así que lo quita nuestro equipo.",
+    "help": "Cómo se quita un rocódromo"
   }
 }
