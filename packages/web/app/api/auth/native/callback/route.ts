@@ -124,15 +124,10 @@ const transferRedirect = (callbackUrl: string, transferToken: string, nextPath: 
  * session, and the session read would return it while that sign-in is
  * minutes old.
  */
-async function canonicalNativeCallback(
-  request: NextRequest,
-  callbackUrl: string,
-  nextPath: string,
-): Promise<Response> {
+async function canonicalNativeCallback(request: NextRequest, callbackUrl: string, nextPath: string): Promise<Response> {
   const { serverBrowserSession } = await import('@/app/lib/auth/server-browser-session.server');
   const resolved = await serverBrowserSession({ method: 'GET' });
-  if (!resolved || resolved.kind === 'legacy')
-    return deepLinkRedirect(`${callbackUrl}?error=session_unavailable`);
+  if (!resolved || resolved.kind === 'legacy') return deepLinkRedirect(`${callbackUrl}?error=session_unavailable`);
   if (resolved.kind === 'signed-out') return deepLinkRedirect(`${callbackUrl}?error=session_missing`);
   const { session } = resolved;
   // Outside the `try`: an authority outage reading the cookie is `session_unavailable` (GET's catch).

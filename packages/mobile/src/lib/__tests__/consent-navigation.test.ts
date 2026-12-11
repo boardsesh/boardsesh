@@ -70,6 +70,7 @@ describe('deferConsentDestination', () => {
     expect(deferConsentDestination('com.boardsesh.app://auth/callback?code=1')).toBe(false);
     // Three slashes is the same route; the check is on the route, not the link.
     expect(deferConsentDestination('com.boardsesh.app:///auth/callback?code=1')).toBe(false);
+    expect(deferConsentDestination('com.boardsesh.app.dev://auth/callback?code=1')).toBe(false);
     expect(deferConsentDestination('com.boardsesh.app://privacy-consent')).toBe(false);
     expect(consumeConsentDestination()).toBeNull();
   });
