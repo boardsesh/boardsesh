@@ -4,7 +4,7 @@ import { isMoonboardBoardName } from '@boardsesh/board-config';
 import { BOARD_LAYER_COLORS } from '@boardsesh/board-layers';
 import { quantumUuidsEqual } from '@boardsesh/ble-protocol/quantum';
 import { announceQueued } from '../../lib/announce-queued';
-import { hapticSelection } from '../../lib/haptics';
+import { hapticError, hapticSelection, hapticSuccess } from '../../lib/haptics';
 import {
   DEFAULT_KEEP_LIGHTING,
   KEEP_LIGHTING_CHOICES,
@@ -26,6 +26,12 @@ import {
   type QuantumLayerControlRow,
   type QuantumLayerRemovalRow,
 } from './QuantumBleControlSheet';
+import {
+  canPickQuantumLayer,
+  quantumLightSubject,
+  quantumSheetErrorMessage,
+  type QuantumSheetFailure,
+} from './quantum-ble-control-model';
 import { useSetting } from '../../settings';
 import { trackSettingChanged } from '../../lib/settings-analytics';
 import { useSprayWallAdjacentLightingEligible } from '../../lib/spray/use-spray-wall-adjacent-lighting';
@@ -111,7 +117,7 @@ export function BleControlSheetHost({
     quantumActive && activeBoard?.boardType === 'quantum',
   );
   const [busyAction, setBusyAction] = useState<string | number | null>(null);
-  const [actionFailed, setActionFailed] = useState(false);
+  const [failure, setFailure] = useState<QuantumSheetFailure | null>(null);
   const wallIdentity = `${bluetooth?.boardName}:${bluetooth?.layoutId}:${bluetooth?.sizeId}`;
   const currentWall = useRef(wallIdentity);
   currentWall.current = wallIdentity;
@@ -159,32 +165,52 @@ export function BleControlSheetHost({
   useEffect(() => {
     if (!visible) {
       setBusyAction(null);
-      setActionFailed(false);
+      setFailure(null);
     }
   }, [visible]);
 
+  const lightClimb = controlClimbTarget ?? currentClimbQueueItem?.climb;
   const quantumTargetResult = useMemo(() => {
-    const climb = controlClimbTarget ?? currentClimbQueueItem?.climb;
-    if (!quantumActive || !climb || !activeBoard || activeBoard.boardType !== 'quantum') return null;
+    if (!quantumActive || !lightClimb || !activeBoard || activeBoard.boardType !== 'quantum') return null;
     return buildQuantumClimbLightTarget(
-      climb,
+      lightClimb,
       quantumGeometry,
       activeBoard.layoutId,
       getQuantumGeometryGeneration(activeBoard.layoutId, activeBoard.sizeId),
     );
-  }, [activeBoard, currentClimbQueueItem?.climb, controlClimbTarget, quantumActive, quantumGeometry]);
+  }, [activeBoard, lightClimb, quantumActive, quantumGeometry]);
   const quantumTarget = quantumTargetResult?.ok ? quantumTargetResult.target : null;
   const targetError = quantumTargetResult && !quantumTargetResult.ok ? quantumTargetResult.reason : null;
+  const lightSubject = useMemo(
+    () => quantumLightSubject(lightClimb?.uuid ?? null, quantumTarget !== null, targetError),
+    [lightClimb?.uuid, quantumTarget, targetError],
+  );
+  // Read when a pick fails. The provider rejects a pick only after it has
+  // committed the queue move that caused it, so this already holds that move.
+  const lightSubjectKeyRef = useRef(lightSubject.key);
+  lightSubjectKeyRef.current = lightSubject.key;
+  // A pick failure describes the climb it failed to light. Once that climb
+  // changes, drop it, so it cannot come back if the climber returns to it.
+  useEffect(() => {
+    setFailure((current) =>
+      current?.action === 'pick' && current.lightSubjectKey !== lightSubject.key ? null : current,
+    );
+  }, [lightSubject.key]);
+  const actionError = quantumSheetErrorMessage(failure, lightSubject, t);
   const quantumPlayer = quantumState?.player;
   const quantumPlayers = quantumState?.roster?.players;
   const quantumRows = useMemo<QuantumLayerControlRow[]>(() => {
     if (!quantumPlayer || !quantumPlayers) return [];
-    return BOARD_LAYER_COLORS.map((color, slot) => ({
-      slot,
-      colorKey: color.key,
-      colorHex: color.hex,
-      action: deriveQuantumLayerAction(quantumPlayer.controllerUserUuid, color, quantumPlayers, quantumTarget),
-    }));
+    return BOARD_LAYER_COLORS.map((color, slot) => {
+      const action = deriveQuantumLayerAction(quantumPlayer.controllerUserUuid, color, quantumPlayers, quantumTarget);
+      return {
+        slot,
+        colorKey: color.key,
+        colorHex: color.hex,
+        action,
+        canPick: canPickQuantumLayer(action, quantumTarget !== null),
+      };
+    });
   }, [quantumPlayer, quantumPlayers, quantumTarget]);
   const quantumRemovals = useMemo<QuantumLayerRemovalRow[]>(() => {
     if (!quantumPlayer || !quantumPlayers) return [];
@@ -206,11 +232,12 @@ export function BleControlSheetHost({
     if (!visible || !quantumActive || !quantumActions || !isConnected) return;
     let current = true;
     setBusyAction('refresh');
-    setActionFailed(false);
+    setFailure(null);
     void quantumActions
       .refresh()
+      // No haptic: a sheet presenting does not buzz, so neither does its refresh.
       .catch(() => {
-        if (current) setActionFailed(true);
+        if (current) setFailure({ action: 'refresh' });
       })
       .finally(() => {
         if (current) setBusyAction(null);
@@ -222,18 +249,25 @@ export function BleControlSheetHost({
 
   const handleQuantumLayerPress = useCallback(
     (row: QuantumLayerControlRow) => {
-      if (!quantumActions || busyAction !== null || !quantumTarget) return;
-      if (row.action.kind === 'unavailable') return;
+      if (!quantumActions || busyAction !== null || !quantumTarget || !row.canPick) return;
       setBusyAction(row.slot);
-      setActionFailed(false);
+      setFailure(null);
+      // An outcome with no toast keeps its own haptic: success as the sheet
+      // closes, error beside the line that says why.
       void quantumActions
         .startDriving({
           slot: row.slot,
           ...quantumTarget,
           expectedOwnedRouteUuid: row.action.kind === 'replace' ? row.action.activeRouteUuid : undefined,
         })
-        .then(onClose)
-        .catch(() => setActionFailed(true))
+        .then(() => {
+          hapticSuccess();
+          onClose();
+        })
+        .catch(() => {
+          hapticError();
+          setFailure({ action: 'pick', lightSubjectKey: lightSubjectKeyRef.current });
+        })
         .finally(() => setBusyAction(null));
     },
     [busyAction, onClose, quantumActions, quantumTarget],
@@ -243,10 +277,13 @@ export function BleControlSheetHost({
     (row: QuantumLayerRemovalRow) => {
       if (!quantumActions || busyAction !== null) return;
       setBusyAction(row.controllerUserUuid);
-      setActionFailed(false);
+      setFailure(null);
       void quantumActions
         .removeLayer(row)
-        .catch(() => setActionFailed(true))
+        .catch(() => {
+          hapticError();
+          setFailure({ action: 'remove' });
+        })
         .finally(() => setBusyAction(null));
     },
     [busyAction, quantumActions],
@@ -337,7 +374,7 @@ export function BleControlSheetHost({
         targetError={targetError}
         removals={quantumRemovals}
         busyAction={busyAction}
-        actionFailed={actionFailed}
+        actionError={actionError}
         onLayerPress={handleQuantumLayerPress}
         onRemove={handleQuantumRemove}
         onDisconnect={handleQuantumDisconnect}

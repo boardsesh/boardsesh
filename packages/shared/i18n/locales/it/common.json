@@ -1026,7 +1026,7 @@
       "saveFirst": "Salva questo blocco prima di illuminarlo",
       "geometryMissing": "Le posizioni dei LED non sono pronte per questo blocco",
       "tooManyHolds": "Questo blocco supera il limite di 92 luci di Boardsesh",
-      "actionFailed": "Impossibile aggiornare il pannello. Aggiorna e riprova.",
+      "actionFailed": "Impossibile aggiornare il pannello. Riprova.",
       "multiFrameUnsupported": "I blocchi con più sequenze non possono ancora essere illuminati su Quantum",
       "active": "Illuminato in parete",
       "remove": "Spegni le mie luci",

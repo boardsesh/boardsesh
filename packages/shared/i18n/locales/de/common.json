@@ -1027,7 +1027,7 @@
       "geometryMissing": "Die LED-Positionen für diesen Boulder sind noch nicht bereit",
       "multiFrameUnsupported": "Boulder mit mehreren Frames können auf Quantum noch nicht beleuchtet werden",
       "tooManyHolds": "Dieser Boulder überschreitet das Limit von 92 Lichtern in Boardsesh",
-      "actionFailed": "Das Board konnte nicht aktualisiert werden. Aktualisiere und versuche es erneut.",
+      "actionFailed": "Das Board konnte nicht aktualisiert werden. Versuch es nochmal.",
       "active": "Am Board beleuchtet",
       "remove": "Meine Lichter ausschalten",
       "removeColor": "Meine Lichter ausschalten ({{color}})",

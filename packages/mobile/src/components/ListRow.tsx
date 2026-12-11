@@ -30,6 +30,14 @@ type ListRowProps = {
   wrapSubtitle?: boolean;
   /** e.g. `{ busy: true, disabled: true }` while the row's action is in flight. */
   accessibilityState?: AccessibilityState;
+  /**
+   * With `onPress`: ignore presses (no haptic, no `onPress`) and report
+   * `disabled` to assistive tech, while staying the same button with the same
+   * label, so screen-reader focus stays on it. Nothing visual changes, unlike
+   * `PressableSurface`'s `disabled`, which dims: for a row briefly inert while
+   * another action in its sheet runs.
+   */
+  disabled?: boolean;
   testID?: string;
 };
 
@@ -49,11 +57,13 @@ export function ListRow({
   accessibilityHint,
   wrapSubtitle = false,
   accessibilityState,
+  disabled = false,
   testID,
 }: ListRowProps) {
   const { systemColors } = useTheme();
 
   const handlePress = () => {
+    if (disabled) return;
     if (haptic) hapticLight();
     onPress?.();
   };
@@ -106,7 +116,7 @@ export function ListRow({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? title}
         accessibilityHint={accessibilityHint}
-        accessibilityState={accessibilityState}
+        accessibilityState={disabled ? { ...accessibilityState, disabled: true } : accessibilityState}
         style={[styles.container, style]}
       >
         {content}

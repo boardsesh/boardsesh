@@ -7,14 +7,18 @@ import type { QuantumClimbLightTargetError, QuantumLayerAction } from '../../lib
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
+import { InlineSheetError } from '../InlineSheetError';
 import { ListRow } from '../ListRow';
 import { ModalSheet } from '../ModalSheet';
+import { targetErrorLabel } from './quantum-ble-control-model';
 
 export type QuantumLayerControlRow = Readonly<{
   slot: number;
   colorKey: BoardLayerColorKey;
   colorHex: string;
   action: QuantumLayerAction;
+  /** Picking this color lights a climb (`canPickQuantumLayer`); otherwise the row is not a button. */
+  canPick: boolean;
 }>;
 
 export type QuantumLayerRemovalRow = Readonly<{
@@ -30,12 +34,18 @@ type QuantumBleControlSheetProps = {
   targetError: QuantumClimbLightTargetError | null;
   removals: readonly QuantumLayerRemovalRow[];
   busyAction: string | number | null;
-  actionFailed: boolean;
+  /** The failed action's message (`quantumSheetErrorMessage`), shown above the colors. */
+  actionError: string | null;
   onLayerPress: (row: QuantumLayerControlRow) => void;
   onRemove: (row: QuantumLayerRemovalRow) => void;
   onDisconnect: () => void;
   onClose: () => void;
+  /** Passed to `ModalSheet`: fires once the sheet has opened and laid out (dev stories). */
+  onPresented?: () => void;
 };
+
+/** The row whose action is in flight; `ListRow` adds `disabled` to every row while one is. */
+const BUSY_STATE = { busy: true } as const;
 
 function colorLabel(colorKey: BoardLayerColorKey, t: TFunction<'common'>): string {
   switch (colorKey) {
@@ -54,17 +64,6 @@ function colorLabel(colorKey: BoardLayerColorKey, t: TFunction<'common'>): strin
 
 function assertNever(colorKey: never): never {
   throw new Error(`Unsupported Quantum layer color: ${String(colorKey)}`);
-}
-
-function targetErrorLabel(reason: QuantumClimbLightTargetError | null, t: TFunction<'common'>): string {
-  if (reason === 'missing-route') return t('lightControl.quantum.routeMissing');
-  if (reason === 'missing-geometry' || reason === 'missing-led-position') {
-    return t('lightControl.quantum.geometryMissing');
-  }
-  if (reason === 'multi-frame-unsupported') return t('lightControl.quantum.multiFrameUnsupported');
-  if (reason === 'invalid-frames') return t('lightControl.quantum.invalidFrames');
-  if (reason === 'too-many-diodes') return t('lightControl.quantum.tooManyHolds');
-  return t('lightControl.quantum.noClimb');
 }
 
 function actionLabel(
@@ -93,11 +92,12 @@ export function QuantumBleControlSheet({
   targetError,
   removals,
   busyAction,
-  actionFailed,
+  actionError,
   onLayerPress,
   onRemove,
   onDisconnect,
   onClose,
+  onPresented,
 }: QuantumBleControlSheetProps) {
   const { t } = useTranslation('common');
   const { systemColors } = useTheme();
@@ -105,40 +105,43 @@ export function QuantumBleControlSheet({
     onDisconnect();
     onClose();
   }, [onClose, onDisconnect]);
+  // While any action runs, rows stay the same buttons (focus stays put) but ignore presses.
+  const anyBusy = busyAction !== null;
 
   return (
-    <ModalSheet visible={visible} enableDynamicSizing onClose={onClose} enablePanDownToClose scrollable>
+    <ModalSheet
+      visible={visible}
+      enableDynamicSizing
+      onClose={onClose}
+      onPresented={onPresented}
+      enablePanDownToClose
+      scrollable
+    >
       <View style={styles.content}>
+        {/* Above the rows: the content-sized sheet grows upward and no row moves. */}
+        <View style={styles.error}>
+          <InlineSheetError message={actionError} visible={visible} scope="quantum-light-control" />
+        </View>
+
         {rows.map((row) => {
-          const busy = busyAction === row.slot;
-          const canPress =
-            busyAction === null &&
-            (row.action.kind === 'light' || row.action.kind === 'replace' || row.action.kind === 'active');
           const translatedColor = colorLabel(row.colorKey, t);
+          const subtitle = actionLabel(row.action, targetError, t);
           return (
             <ListRow
               key={row.slot}
               title={t('lightControl.quantum.layerTitle', { color: translatedColor })}
-              subtitle={actionLabel(row.action, targetError, t)}
+              subtitle={subtitle}
+              wrapSubtitle
               leading={<View style={[styles.colorDot, { backgroundColor: row.colorHex }]} />}
-              trailing={busy ? <ActivityIndicator size="small" /> : undefined}
-              onPress={canPress ? () => onLayerPress(row) : undefined}
-              accessibilityLabel={t('lightControl.quantum.layerAction', {
-                color: translatedColor,
-                action: actionLabel(row.action, targetError, t),
-              })}
+              trailing={busyAction === row.slot ? <ActivityIndicator size="small" /> : undefined}
+              onPress={row.canPick ? () => onLayerPress(row) : undefined}
+              disabled={anyBusy}
+              accessibilityState={busyAction === row.slot ? BUSY_STATE : undefined}
+              accessibilityLabel={t('lightControl.quantum.layerAction', { color: translatedColor, action: subtitle })}
               showSeparator
             />
           );
         })}
-
-        {actionFailed ? (
-          <ListRow
-            title={t('lightControl.quantum.actionFailed')}
-            leading={<Icon name="warning" size={22} color={systemColors.error} />}
-            showSeparator
-          />
-        ) : null}
 
         {removals.map((row) => (
           <ListRow
@@ -150,7 +153,9 @@ export function QuantumBleControlSheet({
             }
             leading={<View style={[styles.colorDot, { backgroundColor: row.colorHex }]} />}
             trailing={busyAction === row.controllerUserUuid ? <ActivityIndicator size="small" /> : undefined}
-            onPress={busyAction === null ? () => onRemove(row) : undefined}
+            onPress={() => onRemove(row)}
+            disabled={anyBusy}
+            accessibilityState={busyAction === row.controllerUserUuid ? BUSY_STATE : undefined}
             showSeparator
           />
         ))}
@@ -158,7 +163,8 @@ export function QuantumBleControlSheet({
         <ListRow
           title={t('lightControl.disconnect')}
           leading={<Icon name="bluetooth.off" size={22} color={systemColors.error} />}
-          onPress={busyAction === null ? handleDisconnect : undefined}
+          onPress={handleDisconnect}
+          disabled={anyBusy}
           showSeparator={false}
         />
       </View>
@@ -169,6 +175,9 @@ export function QuantumBleControlSheet({
 const styles = StyleSheet.create({
   content: {
     paddingTop: spacing[2],
+  },
+  error: {
+    paddingHorizontal: spacing[4],
   },
   colorDot: {
     width: 20,
