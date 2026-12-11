@@ -816,6 +816,13 @@
     "publishLink": "Condividi tramite link",
     "publishResourceMessage": "Chiunque può aprire questa session o questo pannello. Le altre tue attività private restano limitate alle persone che approvi."
   },
+  "projectNews": {
+    "sectionTitle": "Email",
+    "toggle": "Inviami le novità del progetto via email",
+    "description": "Poche email all’anno su cosa c’è di nuovo in Boardsesh e su come sostenerlo. È disattivato finché non lo attivi, e puoi disattivarlo qui o da qualsiasi email.",
+    "loadFailed": "Impossibile caricare la tua impostazione email.",
+    "saveFailed": "Impossibile salvare. La tua impostazione email non è cambiata. Connettiti e riprova."
+  },
   "reloadRequired": {
     "message": "Questa pagina non è aggiornata. Ricaricala per continuare.",
     "action": "Ricarica"

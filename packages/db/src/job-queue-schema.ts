@@ -372,6 +372,12 @@ const CLIMB_STATS_SELF_HEAL_GRANTS: readonly WorkerTableGrant[] = [
 /** Personal archives: selected climbing and delivery fields, with no credentials or catalogue writes. */
 const USER_DATA_EXPORT_GRANTS: readonly WorkerTableGrant[] = [
   { table: 'users', privileges: ['SELECT'], columns: ['id', 'name', 'email', 'created_at'] },
+  // The archive's `projectNewsEmail` history (docs/product/project-news-email.md).
+  {
+    table: 'user_project_news_email_events',
+    privileges: ['SELECT'],
+    columns: ['id', 'user_id', 'subscribed', 'source', 'decided_at'],
+  },
   {
     table: 'offline_write_deliveries',
     privileges: ['SELECT'],

@@ -59,6 +59,11 @@ vi.mock('@/app/components/account/set-password-section', () => ({
   default: () => <div data-testid="set-password-section" />,
 }));
 
+// Covered by `components/account/__tests__/project-news-email-card.test.tsx`.
+vi.mock('@/app/components/account/project-news-email-card', () => ({
+  default: () => <div data-testid="project-news-email-card" />,
+}));
+
 vi.mock('@/app/components/account/sign-in-methods-section', () => ({
   default: () => <div data-testid="sign-in-methods-section" />,
 }));
@@ -107,6 +112,12 @@ describe('SettingsPageContent', () => {
     render(<SettingsPageContent signInMethods />);
     expect(await screen.findByTestId('sign-in-methods-section')).toBeTruthy();
     expect(screen.queryByTestId('set-password-section')).toBeNull();
+  });
+
+  it('renders the project news email switch', async () => {
+    await renderSettings();
+
+    expect(screen.getByTestId('project-news-email-card')).toBeTruthy();
   });
 
   it('renders the page title', async () => {

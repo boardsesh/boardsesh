@@ -341,7 +341,9 @@
     "collect": {
       "title": "Ce que nous collectons",
       "accountLabel": "Informations de compte.",
-      "accountBody": "Quand tu crées un compte, nous conservons ton adresse e-mail et ton nom d’utilisateur. Ton e-mail sert à l’authentification. Ton nom d’utilisateur figure sur ton profil et est visible par les autres dans les sessions et les fonctions sociales.",
+      "accountBody": "Quand tu crées un compte, nous conservons ton adresse e-mail et ton nom d’utilisateur. Ton e-mail sert à l’authentification et, seulement si tu l’actives, à t’envoyer les nouvelles du projet. Ton nom d’utilisateur figure sur ton profil et est visible par les autres dans les sessions et les fonctions sociales.",
+      "projectNewsLabel": "E-mails sur les nouvelles du projet.",
+      "projectNewsBody": "Uniquement si tu actives « Recevoir les nouvelles du projet par e-mail » (dans l’app sous Paramètres → Compte, ou sur la page Paramètres du site), nous utilisons ton adresse e-mail pour t’envoyer quelques e-mails par an sur les nouveautés de Boardsesh et sur la façon de le soutenir. C’est désactivé tant que tu ne l’actives pas, où que tu vives. La base légale est ton consentement. Nous conservons quand et où tu l’as activé ou désactivé, comme preuve du consentement, jusqu’à la suppression de ton compte. Chaque e-mail indique qui l’envoie et contient un lien de désabonnement qui fonctionne sans connexion, et tu peux le désactiver à tout moment dans Paramètres. Le désactiver arrête les envois suivants. Nous n’envoyons jamais ces e-mails à quelqu’un qui ne l’a pas activé.",
       "activityLabel": "Activité de grimpe.",
       "activityBody": "Quand vous enregistrez une croix ou un essai, nous stockons les détails du bloc, la cotation, la date et les notes que vous ajoutez. Cela alimente votre carnet et le suivi de progression.",
       "locationLabel": "Localisation.",

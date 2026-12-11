@@ -90,6 +90,10 @@ Set these on the **backend** service (Railway or any `docker run`):
 `BACKEND_PUBLIC_URL` and `WEB_PUBLIC_URL` are read in `src/utils/public-urls.ts`;
 `email-service` re-exports them for the mail modules.
 
+`PROJECT_NEWS_UNSUBSCRIBE_SECRET` (32+ characters) signs the project news
+unsubscribe links. Required before any project news send; see
+[project-news-email.md](../product/project-news-email.md).
+
 ### Port / `secure` pairing
 
 `secure: true` means the connection is TLS from the first byte — correct for port

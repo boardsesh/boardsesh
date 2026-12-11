@@ -816,6 +816,13 @@
     "publishLink": "通过链接分享",
     "publishResourceMessage": "任何人都能打开此攀爬活动或训练板。你的其他私密活动仍仅对你批准的人可见。"
   },
+  "projectNews": {
+    "sectionTitle": "邮件",
+    "toggle": "通过邮件接收项目动态",
+    "description": "每年几封邮件，介绍 Boardsesh 的新动态以及支持项目的方式。默认关闭，由你开启；你可以在这里或任意一封邮件中关闭。",
+    "loadFailed": "无法加载你的邮件设置。",
+    "saveFailed": "无法保存。你的邮件设置没有更改。请联网后重试。"
+  },
   "reloadRequired": {
     "message": "此页面已过期，请重新加载以继续。",
     "action": "重新加载"

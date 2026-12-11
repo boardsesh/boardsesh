@@ -816,6 +816,13 @@
     "publishLink": "Compartir enlace",
     "publishResourceMessage": "Cualquiera puede abrir esta sesión o este plafón. El resto de tu actividad privada sigue limitado a las personas que apruebes."
   },
+  "projectNews": {
+    "sectionTitle": "Correo electrónico",
+    "toggle": "Enviarme novedades del proyecto",
+    "description": "Unos pocos correos al año sobre las novedades de Boardsesh y cómo apoyarlo. Está desactivado hasta que lo actives, y puedes desactivarlo aquí o desde cualquier correo.",
+    "loadFailed": "No se pudo cargar tu ajuste de correo.",
+    "saveFailed": "No se pudo guardar. Tu ajuste de correo no ha cambiado. Conéctate e inténtalo de nuevo."
+  },
   "reloadRequired": {
     "message": "Esta página está desactualizada. Recárgala para continuar.",
     "action": "Recargar"

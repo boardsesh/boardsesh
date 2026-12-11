@@ -816,6 +816,13 @@
     "publishLink": "Per Link teilen",
     "publishResourceMessage": "Alle können diese Session oder dieses Board öffnen. Deine anderen privaten Aktivitäten sehen weiterhin nur Personen, die du bestätigst."
   },
+  "projectNews": {
+    "sectionTitle": "E-Mail",
+    "toggle": "Projekt-News per E-Mail",
+    "description": "Ein paar E-Mails im Jahr darüber, was es Neues bei Boardsesh gibt und wie du es unterstützen kannst. Aus, bis du es einschaltest, und du kannst es hier oder in jeder E-Mail wieder ausschalten.",
+    "loadFailed": "Deine E-Mail-Einstellung konnte nicht geladen werden.",
+    "saveFailed": "Speichern fehlgeschlagen. Deine E-Mail-Einstellung bleibt bestehen. Verbinde dich und versuche es erneut."
+  },
   "reloadRequired": {
     "message": "Diese Seite ist nicht mehr aktuell. Lade sie neu, um weiterzumachen.",
     "action": "Neu laden"

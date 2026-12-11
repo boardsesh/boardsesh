@@ -63,6 +63,7 @@ export * from './posthog-signups';
 
 export * from './logbook-changes';
 export * from './logbook-snapshots';
+export * from './project-news-email';
 export * from './cnc-packs';
 export * from './partner-app-cap-audit';
 export * from './app-workouts';
