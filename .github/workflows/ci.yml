@@ -8,6 +8,12 @@ on:
   # replaced (test.yml, backend-*, mobile-*, moonboard-ocr-*) had
   # workflow_dispatch; preserve that on-demand capability.
   workflow_dispatch:
+    inputs:
+      public_climb_baseline:
+        description: 'Optional full ancestor SHA for isolated public climb cold/warm comparison'
+        type: string
+        required: false
+        default: ''
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -174,6 +180,7 @@ jobs:
               - 'pnpm-workspace.yaml'
               - 'vite.config.ts'
               - 'scripts/ci/public-page-overflow.sh'
+              - 'scripts/ci/public-climb-comparison.sh'
               - 'scripts/__tests__/public-page-overflow-workflow.test.ts'
               - '.github/workflows/ci.yml'
             backend:
@@ -1201,7 +1208,7 @@ jobs:
     # runner -- hosted and self-hosted alike -- to work around a bound that
     # only exists on ours, and it has not been measured.
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: ${{ inputs.public_climb_baseline != '' && 60 || 35 }}
     steps:
       - uses: actions/checkout@v6
       - uses: voidzero-dev/setup-vp@v1
@@ -1224,16 +1231,18 @@ jobs:
         run: vp exec tsx scripts/check-homepage-budget.ts
 
       - name: Install Chromium for public page checks
-        if: needs.changes.outputs.publicOverflow == 'true'
+        if: needs.changes.outputs.publicOverflow == 'true' || inputs.public_climb_baseline != ''
         working-directory: packages/web
         run: vp exec playwright install --with-deps chromium
       - name: Check public pages in Chromium
         id: public_overflow
-        if: needs.changes.outputs.publicOverflow == 'true'
-        timeout-minutes: 12
+        if: needs.changes.outputs.publicOverflow == 'true' || inputs.public_climb_baseline != ''
+        timeout-minutes: ${{ inputs.public_climb_baseline != '' && 30 || 12 }}
+        env:
+          PUBLIC_CLIMB_BASELINE: ${{ inputs.public_climb_baseline }}
         run: bash scripts/ci/public-page-overflow.sh
-      - name: Upload public page failure evidence
-        if: failure() && steps.public_overflow.outcome == 'failure'
+      - name: Upload public page evidence
+        if: always() && steps.public_overflow.outcome != '' && steps.public_overflow.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: public-page-overflow
