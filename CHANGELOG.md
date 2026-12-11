@@ -6,8 +6,18 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-11
 
+### New
+
+- Playlist covers now show the grade range at a glance, with a climb from the list ([#8568](https://github.com/boardsesh/boardsesh/pull/8568))
+  Each cover's colours run from its easiest grades to its hardest
+
+### Improved
+
+- New help page: how to report a board or gym, change a board's setup, and delete a gym you added by mistake. ([#8565](https://github.com/boardsesh/boardsesh/pull/8565))
+
 ### Fixed
 
+- If your Quantum color can't light the climb, the color sheet stays open and says why. ([#8558](https://github.com/boardsesh/boardsesh/pull/8558))
 - Your MoonBoard copy keeps updating after a connection drop. ([#8524](https://github.com/boardsesh/boardsesh/pull/8524))
   Favourites and playlists arrive after a slow copy.
 

@@ -1,6 +1,28 @@
 {
-  "generatedAt": "2026-12-11T09:02:04.107Z",
+  "generatedAt": "2026-12-11T22:42:28.257Z",
   "entries": [
+    {
+      "prNumber": 8568,
+      "category": "new",
+      "title": "Playlist covers now show the grade range at a glance, with a climb from the list",
+      "mergedAt": "2026-12-11T22:32:36Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8568",
+      "body": "Each cover's colours run from its easiest grades to its hardest"
+    },
+    {
+      "prNumber": 8558,
+      "category": "fixed",
+      "title": "If your Quantum color can't light the climb, the color sheet stays open and says why.",
+      "mergedAt": "2026-12-11T22:19:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8558"
+    },
+    {
+      "prNumber": 8565,
+      "category": "improved",
+      "title": "New help page: how to report a board or gym, change a board's setup, and delete a gym you added by mistake.",
+      "mergedAt": "2026-12-11T22:18:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8565"
+    },
     {
       "prNumber": 8524,
       "category": "fixed",
