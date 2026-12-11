@@ -2,7 +2,7 @@
 import { createElement, type ReactNode } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYLIST_MIX_IDENTITIES, playlistCoverColors } from '@boardsesh/playlist-covers';
+import { PLAYLIST_MIX_IDENTITIES } from '@boardsesh/playlist-covers';
 import type { PlaylistCoverRender } from '../../../lib/playlists/playlist-cover-board';
 
 type Style = Record<string, unknown>;
@@ -15,22 +15,66 @@ function flatten(style: StyleInput): Style {
 
 const ctrl = vi.hoisted(() => ({
   ready: true,
-  readyString: '111',
   thumbnails: [] as Array<Record<string, unknown>>,
   colourCovers: [] as Array<Record<string, unknown>>,
+  gradients: [] as string[][],
 }));
 
+type HostProps = {
+  style?: StyleInput;
+  children?: ReactNode;
+  testID?: string;
+  accessible?: boolean;
+  accessibilityLabel?: string;
+  accessibilityRole?: string;
+  importantForAccessibility?: string;
+};
+
+function host(tag: string) {
+  return ({
+    style,
+    children,
+    testID,
+    accessible,
+    accessibilityLabel,
+    accessibilityRole,
+    importantForAccessibility,
+  }: HostProps) =>
+    createElement(
+      tag,
+      {
+        'data-style': JSON.stringify(flatten(style)),
+        'data-testid': testID,
+        'data-accessible': accessible === undefined ? undefined : String(accessible),
+        'aria-label': accessibilityLabel,
+        'data-role': accessibilityRole,
+        'data-important': importantForAccessibility,
+      },
+      children,
+    );
+}
+
 vi.mock('react-native', () => ({
-  View: ({ style, children, testID }: { style?: StyleInput; children?: ReactNode; testID?: string }) =>
-    createElement('div', { 'data-style': JSON.stringify(flatten(style)), 'data-testid': testID }, children),
+  View: host('div'),
+  Text: host('span'),
+  Image: () => createElement('img'),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, absoluteFill: {} },
   Platform: { OS: 'ios', select: (options: Record<string, unknown>) => options.ios ?? options.default },
 }));
-vi.mock('../../../theme/tokens', () => ({ borderRadius: { md: 8, lg: 12, xl: 16 } }));
-vi.mock('../../Text', () => ({
-  Text: ({ children, style }: { children?: ReactNode; style?: StyleInput }) =>
-    createElement('span', { 'data-style': JSON.stringify(flatten(style)) }, children),
+vi.mock('expo-linear-gradient', () => ({
+  LinearGradient: ({ colors }: { colors: string[] }) => {
+    ctrl.gradients.push(colors);
+    return createElement('div', { 'data-gradient': JSON.stringify(colors) });
+  },
 }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key),
+  }),
+}));
+vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v-grade' }) }));
+vi.mock('../../../theme/ios-colors', () => ({ iosSystemColors: { white: '#FFFFFF' } }));
+vi.mock('../../../theme/tokens', () => ({ borderRadius: { md: 8, lg: 12, xl: 16 } }));
 vi.mock('../../ClimbListThumbnail', () => ({
   ClimbListThumbnail: (props: Record<string, unknown>) => {
     ctrl.thumbnails.push(props);
@@ -45,11 +89,11 @@ vi.mock('../PlaylistCover', () => ({
 }));
 vi.mock('../../../lib/playlists/cover-board-ready', () => ({
   useCoverBoardReady: () => ctrl.ready,
-  useCoverBoardsReady: () => ctrl.readyString,
 }));
 
-import { PlaylistCoverArt, PlaylistCoverTriptych } from '../PlaylistCoverArt';
-import { coverRenderBox } from '../playlist-cover-layout';
+import { PlaylistCoverArt } from '../PlaylistCoverArt';
+import { LIST_RENDER_WIDTH_FLOOR } from '../../climb-list-thumbnail-metrics';
+import { playlistCoverGrade } from '../../../lib/playlists/playlist-cover-grade';
 
 const EVEN_KEEL: PlaylistCoverRender = {
   climbUuid: 'even-keel',
@@ -67,190 +111,214 @@ const COVER_PROPS = {
   coverSizeId: EVEN_KEEL.sizeId,
   coverSetIds: EVEN_KEEL.setIds,
 };
+// Kilter difficulty 16 is V3, 24 is V8.
+const GRADE_PROPS = { coverBoardType: 'kilter', coverGradeLow: 16, coverGradeHigh: 24, coverAngle: 40 };
 
 function lastThumbnail() {
   return ctrl.thumbnails[ctrl.thumbnails.length - 1];
 }
 
+function texts(container: HTMLElement) {
+  return [...container.querySelectorAll('span')].map((node) => node.textContent);
+}
+
 beforeEach(() => {
   ctrl.ready = true;
-  ctrl.readyString = '111';
   ctrl.thumbnails = [];
   ctrl.colourCovers = [];
+  ctrl.gradients = [];
 });
 
-describe('PlaylistCoverArt', () => {
-  it('draws a tamed spine with the emoji beside one climb at the list’s render width', () => {
+describe('PlaylistCoverArt, a graded list', () => {
+  it('draws the grade gradient, the lockup, the emoji and one climb on a turned plate', () => {
     const { container } = render(
-      <PlaylistCoverArt coverId="p1" color="#0000FF" icon="🔥" surface="card160" {...COVER_PROPS} />,
+      <PlaylistCoverArt coverId="p1" color="#0000FF" icon="🔥" surface="card160" {...GRADE_PROPS} {...COVER_PROPS} />,
     );
-    const colors = playlistCoverColors({ color: '#0000FF', playlistId: 'p1' });
-    const styles = [...container.querySelectorAll('[data-style]')].map((node) =>
-      JSON.parse(node.getAttribute('data-style') ?? '{}'),
-    );
-    expect(styles).toContainEqual(expect.objectContaining({ width: 43, backgroundColor: colors.spine }));
-    expect(styles).toContainEqual(expect.objectContaining({ backgroundColor: colors.ground }));
-    expect(screen.getByText('🔥')).toBeTruthy();
+    const grade = playlistCoverGrade(GRADE_PROPS, 'v-grade');
+    expect(ctrl.gradients[ctrl.gradients.length - 1]).toEqual(grade?.stops);
+    const drawn = texts(container);
+    expect(drawn).toContain('KILTER 40°');
+    expect(drawn.join(' ')).toMatch(/V3/);
+    expect(drawn.join(' ')).toMatch(/V8/);
+    expect(drawn).toContain('🔥');
     expect(screen.queryByTestId('colour-cover')).toBeNull();
+
     expect(ctrl.thumbnails).toHaveLength(1);
     expect(lastThumbnail()).toMatchObject({
       climbUuid: 'even-keel',
-      boardName: 'kilter',
-      sizeId: 17,
-      setIds: '26,27',
-      renderWidth: 400,
-      cornerRadius: 0,
-      placeholderColor: colors.ground,
-      size: coverRenderBox(EVEN_KEEL, 160 - 43, 160),
+      renderWidth: LIST_RENDER_WIDTH_FLOOR,
+      loadSprayWall: false,
     });
-  });
-
-  it('keeps the board’s shape inside the render area', () => {
-    render(<PlaylistCoverArt coverId="p1" color="#0000FF" surface="card104" {...COVER_PROPS} />);
-    expect(lastThumbnail().size).toEqual(coverRenderBox(EVEN_KEEL, 104 - 28, 104));
-  });
-
-  it('gives a Boardsesh mix its kind’s colour and emoji, whatever colour it was saved with', () => {
-    const { container } = render(
-      <PlaylistCoverArt coverId="m1" color="#FF0000" mixKind="hidden-gems" surface="card160" {...COVER_PROPS} />,
-    );
-    const { color, emoji } = PLAYLIST_MIX_IDENTITIES['hidden-gems'];
-    expect(container.innerHTML).toContain(color);
-    expect(screen.getByText(emoji)).toBeTruthy();
-  });
-
-  it('draws only colour on the 56pt tile’s spine', () => {
-    const { container } = render(
-      <PlaylistCoverArt coverId="t1" color="#0000FF" icon="🔥" surface="tile56" cornerRadius={0} {...COVER_PROPS} />,
-    );
-    expect(screen.queryByText('🔥')).toBeNull();
-    expect(container.innerHTML).toContain('&quot;width&quot;:15');
-    expect(lastThumbnail().size).toEqual(coverRenderBox(EVEN_KEEL, 56 - 15, 56));
-  });
-
-  it('draws the colour cover with no climb, a board not on the phone, or a failed render', () => {
-    const { rerender } = render(<PlaylistCoverArt coverId="p1" color="#0000FF" icon="🔥" surface="card104" />);
-    expect(screen.getByTestId('colour-cover')).toBeTruthy();
-    expect(ctrl.colourCovers[ctrl.colourCovers.length - 1]).toMatchObject({ coverId: 'p1', icon: '🔥', size: 104 });
-
-    // A spray wall not on the phone.
-    ctrl.ready = false;
-    rerender(<PlaylistCoverArt coverId="p1" color="#0000FF" surface="card104" {...COVER_PROPS} />);
-    expect(screen.getByTestId('colour-cover')).toBeTruthy();
-
-    // The wall lands (the real hook re-renders on the registry; here, a new colour does).
-    ctrl.ready = true;
-    rerender(<PlaylistCoverArt coverId="p1" color="#0000FE" surface="card104" {...COVER_PROPS} />);
-    expect(screen.getByTestId('render-even-keel')).toBeTruthy();
-    act(() => (lastThumbnail().onArtError as (error: unknown) => void)(new Error('no art')));
-    expect(screen.getByTestId('colour-cover')).toBeTruthy();
-
-    // Another climb (a refetched page) tries again.
-    rerender(
-      <PlaylistCoverArt coverId="p1" color="#0000FE" surface="card104" {...COVER_PROPS} coverClimbUuid="super-sweet" />,
-    );
-    expect(screen.getByTestId('render-super-sweet')).toBeTruthy();
-  });
-});
-
-describe('PlaylistCoverArt on the playlist screen', () => {
-  it('draws a 65pt spine beside the climb in a 240pt cover', () => {
-    const { container } = render(
-      <PlaylistCoverArt coverId="p1" color="#0000FF" icon="🔥" surface="detail" {...COVER_PROPS} />,
-    );
-    const colors = playlistCoverColors({ color: '#0000FF', playlistId: 'p1' });
     const styles = [...container.querySelectorAll('[data-style]')].map((node) =>
       JSON.parse(node.getAttribute('data-style') ?? '{}'),
     );
-    expect(styles).toContainEqual(expect.objectContaining({ width: 240, height: 240 }));
-    expect(styles).toContainEqual(expect.objectContaining({ width: 65, backgroundColor: colors.spine }));
-    expect(screen.getByText('🔥')).toBeTruthy();
-    expect(lastThumbnail().size).toEqual(coverRenderBox(EVEN_KEEL, 240 - 65, 240));
+    expect(styles).toContainEqual(expect.objectContaining({ transform: [{ rotate: '-15deg' }] }));
   });
 
-  it('keeps the spine and an empty ground while the climb loads, not the colour cover', () => {
-    const { container } = render(<PlaylistCoverArt coverId="p1" color="#0000FF" icon="🔥" surface="detail" pending />);
-    const colors = playlistCoverColors({ color: '#0000FF', playlistId: 'p1' });
-    expect(screen.queryByTestId('colour-cover')).toBeNull();
+  it('stands the hero’s plate upright', () => {
+    const { container } = render(
+      <PlaylistCoverArt coverId="p1" color="#0000FF" surface="hero" width={370} {...GRADE_PROPS} {...COVER_PROPS} />,
+    );
+    expect(ctrl.thumbnails).toHaveLength(1);
+    const styles = [...container.querySelectorAll('[data-style]')].map((node) =>
+      JSON.parse(node.getAttribute('data-style') ?? '{}'),
+    );
+    expect(styles).toContainEqual(expect.objectContaining({ transform: [{ rotate: '0deg' }] }));
+  });
+
+  it('leaves the emoji off a Boardsesh mix: its caption names it', () => {
+    render(
+      <PlaylistCoverArt
+        coverId="m1"
+        color="#FF0000"
+        mixKind="hidden-gems"
+        surface="card160"
+        {...GRADE_PROPS}
+        {...COVER_PROPS}
+      />,
+    );
+    expect(screen.queryByText(PLAYLIST_MIX_IDENTITIES['hidden-gems'].emoji)).toBeNull();
+    expect(ctrl.thumbnails).toHaveLength(1);
+  });
+
+  it('keeps the grades without a plate when the climb cannot draw', () => {
+    // No climb.
+    const { container, rerender } = render(
+      <PlaylistCoverArt coverId="p1" color="#0000FF" surface="card104" {...GRADE_PROPS} />,
+    );
     expect(ctrl.thumbnails).toHaveLength(0);
-    expect(container.innerHTML).toContain(colors.ground);
-    expect(screen.getByText('🔥')).toBeTruthy();
+    expect(texts(container)).toContain('KILTER 40°');
+    expect(screen.queryByTestId('colour-cover')).toBeNull();
+
+    // A spray wall not on the phone.
+    ctrl.ready = false;
+    rerender(<PlaylistCoverArt coverId="p1" color="#0000FF" surface="card104" {...GRADE_PROPS} {...COVER_PROPS} />);
+    expect(screen.queryByTestId('render-even-keel')).toBeNull();
+
+    // It lands, then its render fails: the plate goes, the grades stay.
+    ctrl.ready = true;
+    rerender(<PlaylistCoverArt coverId="p1" color="#0000FE" surface="card104" {...GRADE_PROPS} {...COVER_PROPS} />);
+    expect(screen.getByTestId('render-even-keel')).toBeTruthy();
+    act(() => (lastThumbnail().onArtError as (error: unknown) => void)(new Error('no art')));
+    expect(screen.queryByTestId('render-even-keel')).toBeNull();
+    expect(texts(container)).toContain('KILTER 40°');
+
+    // Another climb (a refetched page) tries again.
+    rerender(
+      <PlaylistCoverArt
+        coverId="p1"
+        color="#0000FE"
+        surface="card104"
+        {...GRADE_PROPS}
+        {...COVER_PROPS}
+        coverClimbUuid="super-sweet"
+      />,
+    );
+    expect(screen.getByTestId('render-super-sweet')).toBeTruthy();
   });
 
-  it('draws the colour cover once loading ends with no climb', () => {
-    render(<PlaylistCoverArt coverId="p1" color="#0000FF" icon="🔥" surface="detail" pending={false} />);
-    expect(screen.getByTestId('colour-cover')).toBeTruthy();
-    expect(ctrl.colourCovers[ctrl.colourCovers.length - 1]).toMatchObject({ size: 240 });
-  });
-
-  it('hands a failed climb to the screen, which picks the next one', () => {
+  it('hands a failed climb to a caller that picks the next one', () => {
     const onRenderError = vi.fn();
     render(
-      <PlaylistCoverArt coverId="p1" color="#0000FF" surface="detail" onRenderError={onRenderError} {...COVER_PROPS} />,
+      <PlaylistCoverArt
+        coverId="p1"
+        surface="detail"
+        onRenderError={onRenderError}
+        {...GRADE_PROPS}
+        {...COVER_PROPS}
+      />,
     );
     act(() => (lastThumbnail().onArtError as (error: unknown) => void)(new Error('no art')));
     expect(onRenderError).toHaveBeenCalledWith('even-keel');
-    // The screen owns the failure: the cover doesn't fall back on its own.
+    // The caller owns the failure: the plate stays until it hands over another climb.
+    expect(screen.getByTestId('render-even-keel')).toBeTruthy();
+  });
+
+  it('draws only the ground while the climb loads, so the type does not jump', () => {
+    const { container } = render(<PlaylistCoverArt coverId="p1" surface="detail" pending {...GRADE_PROPS} />);
+    expect(ctrl.thumbnails).toHaveLength(0);
     expect(screen.queryByTestId('colour-cover')).toBeNull();
+    expect(texts(container)).toEqual([]);
+    expect(ctrl.gradients).toHaveLength(1);
+  });
+
+  it('draws nothing on the hero until its column is measured', () => {
+    const { container, rerender } = render(
+      <PlaylistCoverArt coverId="p1" surface="hero" width={0} {...GRADE_PROPS} {...COVER_PROPS} />,
+    );
+    expect(container.innerHTML).toBe('');
+    rerender(<PlaylistCoverArt coverId="p1" surface="hero" width={370} {...GRADE_PROPS} {...COVER_PROPS} />);
+    expect(ctrl.thumbnails).toHaveLength(1);
   });
 });
 
-describe('PlaylistCoverTriptych', () => {
-  const three: PlaylistCoverRender[] = [
-    EVEN_KEEL,
-    { ...EVEN_KEEL, climbUuid: 'super-sweet' },
-    { ...EVEN_KEEL, climbUuid: 'trs' },
-    { ...EVEN_KEEL, climbUuid: 'fourth' },
-  ];
-  const fallback = createElement('div', { 'data-testid': 'hero-fallback' });
-
-  it('draws the first three climbs, one render each, inside their slots', () => {
-    render(
-      <PlaylistCoverTriptych
-        renders={three}
-        slotWidth={107}
-        slotHeight={160}
-        gap={8}
-        ground="#222"
-        fallback={fallback}
+describe('PlaylistCoverArt on the 56pt quick tile', () => {
+  it('shows the grade and nothing else: no climb, no emoji', () => {
+    const { container } = render(
+      <PlaylistCoverArt
+        coverId="t1"
+        icon="🔥"
+        surface="tile56"
+        cornerRadius={0}
+        coverBoardType="kilter"
+        coverGradeLow={18}
+        coverGradeHigh={18}
+        {...COVER_PROPS}
       />,
     );
-    expect(ctrl.thumbnails.map((props) => props.climbUuid)).toEqual(['even-keel', 'super-sweet', 'trs']);
-    expect(lastThumbnail()).toMatchObject({ renderWidth: 400, placeholderColor: '#222' });
-    expect(lastThumbnail().size).toEqual(coverRenderBox(EVEN_KEEL, 107, 160));
-    expect(screen.queryByTestId('hero-fallback')).toBeNull();
+    expect(ctrl.thumbnails).toHaveLength(0);
+    expect(texts(container)).toEqual(['V4']);
   });
 
-  it('drops a climb that cannot draw and falls back when none is left', () => {
-    ctrl.readyString = '101';
-    const { rerender } = render(
-      <PlaylistCoverTriptych
-        renders={three}
-        slotWidth={107}
-        slotHeight={160}
-        gap={8}
-        ground="#222"
-        fallback={fallback}
-      />,
+  it('splits a wide range into the corners, low then high', () => {
+    // 24 is V8, 28 is V11: too wide for one line at 18pt.
+    const { container } = render(
+      <PlaylistCoverArt coverId="t1" surface="tile56" coverBoardType="kilter" coverGradeLow={24} coverGradeHigh={28} />,
     );
-    expect(screen.queryByTestId('render-super-sweet')).toBeNull();
-    const evenKeel = ctrl.thumbnails.find((props) => props.climbUuid === 'even-keel');
-    if (!evenKeel) throw new Error('Even Keel was not drawn');
-    act(() => (evenKeel.onArtError as (error: unknown) => void)(new Error('no art')));
-    expect(screen.queryByTestId('render-even-keel')).toBeNull();
-    expect(screen.getByTestId('render-trs')).toBeTruthy();
+    expect(texts(container)).toEqual(['V8', 'V11']);
+  });
+});
 
-    ctrl.readyString = '000';
+describe('PlaylistCoverArt without grades', () => {
+  it('draws the colour cover with its emoji', () => {
+    render(<PlaylistCoverArt coverId="p1" color="#0000FF" icon="🔥" surface="card104" {...COVER_PROPS} />);
+    expect(screen.getByTestId('colour-cover')).toBeTruthy();
+    expect(ctrl.colourCovers[ctrl.colourCovers.length - 1]).toMatchObject({ coverId: 'p1', icon: '🔥', size: 104 });
+    expect(ctrl.thumbnails).toHaveLength(0);
+  });
+
+  it('fills the hero’s width', () => {
+    render(<PlaylistCoverArt coverId="p1" surface="hero" width={370} />);
+    expect(ctrl.colourCovers[ctrl.colourCovers.length - 1]).toMatchObject({ size: 180, width: 370 });
+  });
+});
+
+describe('PlaylistCoverArt for a screen reader', () => {
+  it('hides the cover where the card’s label already says the grades', () => {
+    const { container } = render(<PlaylistCoverArt coverId="p1" surface="card160" {...GRADE_PROPS} {...COVER_PROPS} />);
+    const cover = container.firstElementChild;
+    expect(cover?.getAttribute('data-accessible')).toBe('false');
+    expect(cover?.getAttribute('data-important')).toBe('no-hide-descendants');
+  });
+
+  it('reads the grades out on the playlist screen', () => {
+    const { container, rerender } = render(
+      <PlaylistCoverArt coverId="p1" surface="detail" announceGrades {...GRADE_PROPS} {...COVER_PROPS} />,
+    );
+    const cover = container.firstElementChild;
+    expect(cover?.getAttribute('data-role')).toBe('image');
+    expect(cover?.getAttribute('aria-label')).toBe('library.cover.grades {"low":"V3","high":"V8"}');
+
     rerender(
-      <PlaylistCoverTriptych
-        renders={[...three]}
-        slotWidth={107}
-        slotHeight={160}
-        gap={8}
-        ground="#222"
-        fallback={fallback}
+      <PlaylistCoverArt
+        coverId="p1"
+        surface="detail"
+        announceGrades
+        coverBoardType="kilter"
+        coverGradeLow={18}
+        coverGradeHigh={18}
       />,
     );
-    expect(screen.getByTestId('hero-fallback')).toBeTruthy();
+    expect(container.firstElementChild?.getAttribute('aria-label')).toBe('library.cover.grade {"grade":"V4"}');
   });
 });

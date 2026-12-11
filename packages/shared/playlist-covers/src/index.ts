@@ -12,7 +12,7 @@
  *
  * Pure TS: no react-native, no DOM, so the web app can draw the same covers.
  */
-import { clampOklch, hexToOklch, oklchToHex, type Oklch } from '@boardsesh/velvet-tokens';
+import { clampOklch, hexToOklch, oklchToHex, srgbChannelToLinear, type Oklch } from '@boardsesh/velvet-tokens';
 
 // --- Taming a colour ---------------------------------------------------------
 
@@ -248,29 +248,69 @@ export function playlistCoverColors({ color, playlistId, mixKind }: PlaylistCove
   };
 }
 
-// --- Sizes ---------------------------------------------------------------------
-
-/** Where a cover is drawn. */
-export type CoverSurface = 'card160' | 'card104' | 'tile56' | 'hero' | 'detail';
-
-export type CoverSurfaceSize = {
-  /** The cover's height (and its width, except the hero, which fills its column). */
-  size: number;
-  /** The spine's width beside a climb render; null where the cover has no spine. */
-  spine: number | null;
-  /** The emoji on the spine, in points; null where the spine is too narrow for one. */
-  spineEmoji: number | null;
-};
+// --- Grade covers --------------------------------------------------------------
 
 /**
- * Each surface's cover. The spine is about 27% of a square cover; the 56pt quick
- * tile's 15pt spine carries colour only. The hero is a 208pt-tall band across the
- * column with no spine (three climb renders on the mix colour).
+ * The least contrast white type keeps on a grade cover's ground. WCAG asks 4.5:1
+ * for text; the extra 0.1 leaves room for the soft grain drawn over the ground.
  */
-export const COVER_SURFACES: Readonly<Record<CoverSurface, CoverSurfaceSize>> = {
-  card160: { size: 160, spine: 43, spineEmoji: 22 },
-  card104: { size: 104, spine: 28, spineEmoji: 16 },
-  tile56: { size: 56, spine: 15, spineEmoji: null },
-  hero: { size: 208, spine: null, spineEmoji: null },
-  detail: { size: 240, spine: 65, spineEmoji: 32 },
-};
+export const GRADE_COVER_WHITE_CONTRAST = 4.6;
+/** A grade colour's chroma on a cover, at most: the brightest grade oranges go loud above it. */
+export const GRADE_COVER_MAX_CHROMA = 0.19;
+/** How far a one-grade cover's dark corner sits below its light one, in OKLCH lightness. */
+export const GRADE_COVER_SINGLE_STEP = 0.1;
+/** Taming stops here, even if white would want darker: below it every hue reads as black. */
+const GRADE_COVER_MIN_LIGHTNESS = 0.15;
+const GRADE_COVER_LIGHTNESS_STEP = 0.01;
+
+/** WCAG relative luminance of `#RRGGBB`, or null for anything else. */
+function luminance(hex: string): number | null {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return null;
+  const value = Number.parseInt(match[1], 16);
+  const [red, green, blue] = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) =>
+    srgbChannelToLinear(channel / 255),
+  );
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/** White's contrast ratio on `#RRGGBB`; 1 for a colour this cannot read. */
+export function whiteContrast(hex: string): number {
+  const lum = luminance(hex);
+  return lum === null ? 1 : 1.05 / (lum + 0.05);
+}
+
+/**
+ * A colour tamed for white type: its hue kept, chroma capped at
+ * {@link GRADE_COVER_MAX_CHROMA}, lightness lowered one OKLCH step at a time
+ * until white holds `target`. A colour that already carries white is returned
+ * as it is: the V11–V17 purples are dark enough already.
+ */
+export function tameForWhite(hex: string, target = GRADE_COVER_WHITE_CONTRAST): string {
+  const source = hexToOklch(hex);
+  if (!source) return hex;
+  let lightness = source.lightness;
+  let tamed = hex;
+  while (whiteContrast(tamed) < target && lightness > GRADE_COVER_MIN_LIGHTNESS) {
+    lightness -= GRADE_COVER_LIGHTNESS_STEP;
+    tamed = oklchToHex({ ...source, lightness, chroma: Math.min(source.chroma, GRADE_COVER_MAX_CHROMA) });
+  }
+  return tamed;
+}
+
+/**
+ * A grade cover's ground, top-left to bottom-right: the low grade's colour to
+ * the high grade's, both tamed for white type. One grade (or a missing high
+ * end) runs from its tamed colour to a darker step of it. Both stops carry white
+ * at {@link GRADE_COVER_WHITE_CONTRAST}; a blend between them can come out a
+ * hair lighter (an sRGB mix of two hues), and still carries it at 4.5:1.
+ */
+export function gradeCoverStops(lowColor: string, highColor: string | null | undefined): readonly [string, string] {
+  const low = tameForWhite(lowColor);
+  if (!highColor || highColor.toLowerCase() === lowColor.toLowerCase()) {
+    const source = hexToOklch(low);
+    if (!source) return [low, low];
+    return [low, oklchToHex({ ...source, lightness: Math.max(0, source.lightness - GRADE_COVER_SINGLE_STEP) })];
+  }
+  return [low, tameForWhite(highColor)];
+}

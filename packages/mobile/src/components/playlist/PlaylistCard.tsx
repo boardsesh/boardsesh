@@ -6,6 +6,7 @@ import { Text } from '../Text';
 import { hapticLight } from '../../lib/haptics';
 import { joinDiscoverMutedLine, type DiscoverMutedLine } from '../../lib/discover/discover-hub-model';
 import type { PlaylistCoverRenderProps } from '../../lib/playlists/playlist-cover-board';
+import type { PlaylistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
 import { PlaylistCoverArt, type PlaylistCoverArtSurface } from './PlaylistCoverArt';
 import { DiscoverMutedLineText } from './DiscoverMutedLineText';
 import {
@@ -19,28 +20,29 @@ import {
 } from './playlist-card-layout';
 import { PlaylistShelfTextContext } from './playlist-card-text-context';
 
-/** The cover surface each card size draws (`@boardsesh/playlist-covers`). */
+/** The cover surface each card size draws (`PlaylistCoverArt`). */
 const CARD_COVER_SURFACE: Record<PlaylistCardSize, PlaylistCoverArtSurface> = { small: 'card104', large: 'card160' };
 
-export type PlaylistCardProps = PlaylistCoverRenderProps & {
-  name: string;
-  size: PlaylistCardSize;
-  /** The cover's key: the playlist's uuid, or `smart:TYPE` for a smart list. */
-  coverId: string;
-  color?: string;
-  icon?: string;
-  /** A Boardsesh mix: the cover takes its kind's colour and emoji. */
-  mixKind?: PlaylistMixKind | null;
-  /** The muted line under the title: grade first, then who made it (or the board). */
-  muted: DiscoverMutedLine;
-  onPress: () => void;
-};
+export type PlaylistCardProps = PlaylistCoverRenderProps &
+  PlaylistCoverGradeProps & {
+    name: string;
+    size: PlaylistCardSize;
+    /** The cover's key: the playlist's uuid, or `smart:TYPE` for a smart list. */
+    coverId: string;
+    color?: string;
+    icon?: string;
+    /** A Boardsesh mix: the cover takes its kind's colour and emoji. */
+    mixKind?: PlaylistMixKind | null;
+    /** The muted line under the title: grade first, then who made it (or the board). */
+    muted: DiscoverMutedLine;
+    onPress: () => void;
+  };
 
 /**
- * A square Discover card: the cover (a colour spine beside the list's first
- * climb, or the colour cover when it has none to draw), a title of up to two
- * lines and the muted line. Nothing is drawn on the art: no pin, no grade pill
- * (#8387). Inside a
+ * A square Discover card: the cover (the list's grade range and one of its
+ * climbs on its grade colours, or the colour cover when it has no grades), a
+ * title of up to two lines and the muted line. The cover is hidden from the
+ * screen reader: the card's label already says the grade band. Inside a
  * `PlaylistShelf` the title takes the lines the shelf made room for, and the
  * muted line drops what follows the grade when it would be cut (#8406).
  */
@@ -53,7 +55,7 @@ export const PlaylistCard = memo(function PlaylistCard({
   mixKind,
   muted,
   onPress,
-  ...coverRender
+  ...cover
 }: PlaylistCardProps) {
   const handlePress = useCallback(() => {
     hapticLight();
@@ -88,7 +90,7 @@ export const PlaylistCard = memo(function PlaylistCard({
         icon={icon}
         mixKind={mixKind}
         surface={CARD_COVER_SURFACE[size]}
-        {...coverRender}
+        {...cover}
       />
       <View style={styles.text}>
         <Text

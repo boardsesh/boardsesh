@@ -3,13 +3,16 @@ import { hexToOklch } from '@boardsesh/velvet-tokens';
 import {
   COVER_FALLBACK_PALETTE,
   COVER_GREY_CHROMA,
-  COVER_SURFACES,
+  GRADE_COVER_SINGLE_STEP,
+  GRADE_COVER_WHITE_CONTRAST,
   PLAYLIST_MIX_IDENTITIES,
   PLAYLIST_MIX_KINDS,
   coverFallbackGradient,
   coverGroundColor,
   coverSpineColor,
+  gradeCoverStops,
   isPlaylistMixKind,
+  tameForWhite,
   playlistCoverColors,
   playlistMixKind,
 } from '../index';
@@ -167,17 +170,81 @@ describe('Boardsesh mixes', () => {
   });
 });
 
-describe('COVER_SURFACES', () => {
-  it('sizes each surface with a spine about 27% of a square cover', () => {
-    expect(COVER_SURFACES.card160).toEqual({ size: 160, spine: 43, spineEmoji: 22 });
-    expect(COVER_SURFACES.card104).toEqual({ size: 104, spine: 28, spineEmoji: 16 });
-    expect(COVER_SURFACES.tile56).toEqual({ size: 56, spine: 15, spineEmoji: null });
-    expect(COVER_SURFACES.hero.spine).toBeNull();
-    expect(COVER_SURFACES.detail.spine).toBe(65);
-    for (const surface of ['card160', 'card104', 'tile56', 'detail'] as const) {
-      const { size, spine } = COVER_SURFACES[surface];
-      expect((spine ?? 0) / size).toBeGreaterThan(0.26);
-      expect((spine ?? 0) / size).toBeLessThan(0.28);
+describe('grade covers', () => {
+  // Every V grade's colour (@boardsesh/board-constants grade-colors), V0 to V17.
+  const GRADE_COLORS = [
+    '#FFD400',
+    '#FFB300',
+    '#FF9100',
+    '#FF6D2E',
+    '#FF5026',
+    '#F03E3E',
+    '#E22A2A',
+    '#CF1F3C',
+    '#B81A5A',
+    '#9E1A78',
+    '#7E1C8E',
+    '#9C27B0',
+    '#7B1FA2',
+    '#6A1B9A',
+    '#5C1A87',
+    '#4A148C',
+    '#38006B',
+    '#2A0054',
+  ];
+
+  it('tames every grade colour so white type holds 4.5:1, keeping its hue', () => {
+    for (const color of GRADE_COLORS) {
+      const tamed = tameForWhite(color);
+      expect(whiteContrast(tamed)).toBeGreaterThanOrEqual(GRADE_COVER_WHITE_CONTRAST);
+      const source = hexToOklch(color);
+      const out = hexToOklch(tamed);
+      if (!source || !out) throw new Error(`unreadable ${color}`);
+      const hueShift = Math.abs(((out.hue - source.hue + 540) % 360) - 180);
+      expect(hueShift).toBeLessThan(6);
     }
   });
+
+  it('leaves a colour that already carries white alone', () => {
+    expect(tameForWhite('#4A148C')).toBe('#4A148C');
+  });
+
+  it('runs low grade to high grade, with white readable at every point between', () => {
+    for (let low = 0; low < GRADE_COLORS.length; low += 1) {
+      for (let high = low; high < GRADE_COLORS.length; high += 1) {
+        const stops = gradeCoverStops(GRADE_COLORS[low], GRADE_COLORS[high]);
+        for (const stop of stops) expect(whiteContrast(stop)).toBeGreaterThanOrEqual(GRADE_COVER_WHITE_CONTRAST);
+        for (let step = 0; step <= 20; step += 1) {
+          expect(whiteContrast(mixHex(stops[0], stops[1], step / 20))).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it('runs one grade from its tamed colour to a darker step of it', () => {
+    const [light, dark] = gradeCoverStops('#FF5026', '#FF5026');
+    expect(light).toBe(tameForWhite('#FF5026'));
+    const lightOklch = hexToOklch(light);
+    const darkOklch = hexToOklch(dark);
+    if (!lightOklch || !darkOklch) throw new Error('unreadable stops');
+    expect(lightOklch.lightness - darkOklch.lightness).toBeCloseTo(GRADE_COVER_SINGLE_STEP, 2);
+    expect(gradeCoverStops('#FF5026', null)).toEqual([light, dark]);
+  });
 });
+
+/** Two `#RRGGBB` colours mixed in sRGB, as a two-stop gradient draws them. */
+function mixHex(first: string, second: string, share: number): string {
+  const parse = (hex: string) => {
+    const value = Number.parseInt(hex.slice(1), 16);
+    return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  };
+  const from = parse(first);
+  const to = parse(second);
+  return `#${from
+    .map((channel, index) =>
+      Math.round(channel * (1 - share) + to[index] * share)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}

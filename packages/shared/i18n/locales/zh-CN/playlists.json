@@ -109,6 +109,10 @@
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "难度 {{band}}",
+    "cover": {
+      "grade": "难度 {{grade}}",
+      "grades": "难度 {{low}} 至 {{high}}"
+    },
     "allPlaylists": {
       "title": "我的线路清单",
       "seeAll": "查看全部",

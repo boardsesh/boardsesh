@@ -104,6 +104,7 @@ import {
   resolvePlaylistCoverRender,
   type PlaylistCoverRender,
 } from '../../../src/lib/playlists/playlist-cover-board';
+import { playlistCoverAngle, playlistCoverGradeProps } from '../../../src/lib/playlists/playlist-cover-grade';
 import type { PlaylistRenderBoard } from '../../../src/lib/playlists/use-playlist-render-board';
 import { SMART_PLAYLISTS, smartPlaylistHref, type SmartPlaylistPresentation } from '../../../src/lib/smart-playlists';
 import { useAuth } from '../../../src/providers/auth-provider';
@@ -673,6 +674,11 @@ export default function DiscoverLibrary() {
           {...playlistCoverRenderProps(
             resolvePlaylistCoverRender(playlist.boardType, playlist.coverClimbs?.[0], coverBoard),
           )}
+          {...playlistCoverGradeProps(
+            playlist.boardType,
+            playlist.gradeSummary,
+            playlistCoverAngle(playlist.name, playlist.creatorId),
+          )}
         />
       );
     },
@@ -755,6 +761,11 @@ export default function DiscoverLibrary() {
           {...playlistCoverRenderProps(
             resolvePlaylistCoverRender(card.playlist.boardType, card.playlist.coverClimbs?.[0], coverBoard),
           )}
+          {...playlistCoverGradeProps(
+            card.playlist.boardType,
+            card.playlist.gradeSummary,
+            playlistCoverAngle(card.playlist.name, card.playlist.creatorId),
+          )}
         />
       );
     },
@@ -787,6 +798,11 @@ export default function DiscoverLibrary() {
           onOpen={goToPlaylist}
           {...playlistCoverRenderProps(
             resolvePlaylistCoverRender(playlist.boardType, playlist.coverClimbs?.[0], coverBoard),
+          )}
+          {...playlistCoverGradeProps(
+            playlist.boardType,
+            playlist.gradeSummary,
+            playlistCoverAngle(playlist.name, playlist.creatorId),
           )}
         />
       );
@@ -1135,6 +1151,7 @@ export default function DiscoverLibrary() {
               {...playlistCoverRenderProps(
                 resolvePlaylistCoverRender(playlist.boardType, playlist.coverClimbs?.[0], coverBoard),
               )}
+              {...playlistCoverGradeProps(playlist.boardType, playlist.gradeSummary)}
             />
           ),
         };

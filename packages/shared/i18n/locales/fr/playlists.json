@@ -109,6 +109,10 @@
     },
     "communityByline": "{{creatorName}} - {{climbCount}}",
     "gradeBand": "Cotations {{band}}",
+    "cover": {
+      "grade": "Cotation {{grade}}",
+      "grades": "Cotations {{low}} à {{high}}"
+    },
     "allPlaylists": {
       "title": "Mes listes",
       "seeAll": "Tout voir",

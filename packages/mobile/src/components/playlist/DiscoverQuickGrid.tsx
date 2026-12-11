@@ -1,4 +1,5 @@
 import { createContext, memo, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -9,7 +10,8 @@ import { cardCorners, spacing } from '../../theme/tokens';
 import { textStyles as fallbackTextStyles } from '../../theme/typography';
 import { SHELF_SECTION_GAP } from '../ShelfHeader';
 import type { PlaylistCoverRenderProps } from '../../lib/playlists/playlist-cover-board';
-import { PlaylistCoverArt } from './PlaylistCoverArt';
+import { usePlaylistCoverGrade, type PlaylistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
+import { gradeCoverAccessibilityLabel, PlaylistCoverArt } from './PlaylistCoverArt';
 import {
   QUICK_TILE_HEIGHT,
   quickGridColumns,
@@ -22,21 +24,23 @@ export { QUICK_TILE_HEIGHT };
 /** How wide a tile's title can draw, from the grid it sits in; 0 outside one. */
 const QuickTileTitleWidth = createContext(0);
 
-export type PlaylistQuickTileProps = PlaylistCoverRenderProps & {
-  title: string;
-  /** The cover's key: the playlist's uuid, or `smart:TYPE` for a smart list. */
-  coverId: string;
-  color?: string;
-  icon?: string;
-  onPress: () => void;
-};
+export type PlaylistQuickTileProps = PlaylistCoverRenderProps &
+  PlaylistCoverGradeProps & {
+    title: string;
+    /** The cover's key: the playlist's uuid, or `smart:TYPE` for a smart list. */
+    coverId: string;
+    color?: string;
+    icon?: string;
+    onPress: () => void;
+  };
 
 /**
- * One quick tile: the cover flush left (a 15pt colour spine and the list's first
- * climb, or the colour cover) and the title, up to two lines. No
+ * One quick tile: the cover flush left (the list's grades on its grade colours,
+ * or the colour cover with its emoji) and the title, up to two lines. No
  * count: these are the climber's own lists, and a column of "1 climb" lines was
  * noise (round 3). The title stops growing where its longest word would fill
- * the line, so no word breaks mid-word at the accessibility sizes.
+ * the line, so no word breaks mid-word at the accessibility sizes. Nothing else
+ * on the tile says the grades, so its label reads them after the title.
  */
 export const PlaylistQuickTile = memo(function PlaylistQuickTile({
   title,
@@ -44,9 +48,12 @@ export const PlaylistQuickTile = memo(function PlaylistQuickTile({
   color,
   icon,
   onPress,
-  ...coverRender
+  ...cover
 }: PlaylistQuickTileProps) {
+  const { t } = useTranslation('playlists');
   const { systemColors, textStyles } = useTheme();
+  const grade = usePlaylistCoverGrade(cover);
+  const accessibilityLabel = grade ? `${title}, ${gradeCoverAccessibilityLabel(grade, t)}` : title;
   const titleWidth = useContext(QuickTileTitleWidth);
   const baseFontSize = textStyles.footnote.fontSize ?? fallbackTextStyles.footnote.fontSize ?? 0;
   const titleMaxScale = useMemo(
@@ -62,17 +69,10 @@ export const PlaylistQuickTile = memo(function PlaylistQuickTile({
       onPress={handlePress}
       feedback="opacity"
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel}
       style={[styles.tile, { backgroundColor: systemColors.secondaryBackground }]}
     >
-      <PlaylistCoverArt
-        coverId={coverId}
-        color={color}
-        icon={icon}
-        surface="tile56"
-        cornerRadius={0}
-        {...coverRender}
-      />
+      <PlaylistCoverArt coverId={coverId} color={color} icon={icon} surface="tile56" cornerRadius={0} {...cover} />
       <View style={styles.text}>
         <Text variant="footnote" emphasized numberOfLines={2} maxFontSizeMultiplier={titleMaxScale}>
           {title}

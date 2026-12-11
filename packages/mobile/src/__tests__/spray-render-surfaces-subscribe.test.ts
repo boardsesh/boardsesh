@@ -39,6 +39,8 @@ const EXEMPT: Record<string, string> = {
   'src/lib/create-board-holds.ts': 'Not React. Calls `ensureSprayWallLoaded` itself and keys its memo on the token.',
   'src/lib/use-board-render-data.ts':
     'The shared reactive boundary. Subscribes with useSyncExternalStore through subscribeBoardGeometry and loads through the source adapter; its runtime arrival/replacement/removal tests cover spray and downloaded geometry.',
+  'src/lib/playlists/cover-climb-lights.ts':
+    'Not React. Its one caller, the grade cover, asks only once `useCoverBoardReady` (which subscribes) says the board is here, and a missing board is never cached.',
   'src/lib/playlists/playlist-climb-render-board.ts':
     'Not React. Calls `ensureSprayWallLoaded` itself and keys its memo on the token.',
   'src/hooks/use-native-climb-render.ts':

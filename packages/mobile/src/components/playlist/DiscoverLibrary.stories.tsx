@@ -25,6 +25,7 @@ import {
   resolvePlaylistCoverRender,
   type PlaylistCoverRender,
 } from '../../lib/playlists/playlist-cover-board';
+import { playlistCoverGradeProps } from '../../lib/playlists/playlist-cover-grade';
 import { DiscoverPlaylistCard, DiscoverPlaylistQuickTile, DiscoverSmartQuickTile } from './DiscoverPlaylistCard';
 import { DiscoverQuickGrid, DiscoverQuickGridLink, type DiscoverQuickGridTile } from './DiscoverQuickGrid';
 import { DiscoverSetterShelf } from './DiscoverSetterShelf';
@@ -177,12 +178,63 @@ function moonLayoutName(layoutId: number): string {
 }
 /** The climber's board in these stories: the Homewall 7x10 the cover climbs were set on. */
 const STORY_COVER_BOARD = STORY_BOARDS['kilter-homewall-7x10'].board;
-/** A story playlist's first cover climb, on the story board: none for a list with no fixture (the colour cover). */
-function storyCoverProps(uuid: string, boardType: string) {
-  return playlistCoverRenderProps(
-    resolvePlaylistCoverRender(boardType, DISCOVER_STORY_COVER_CLIMBS[uuid]?.[0], STORY_COVER_BOARD),
+/**
+ * Each story list's grade band as difficulty ids (10th and 90th percentile) on
+ * the Aurora scale (13 V1, 16 V3, 18 V4, 20 V5, 22 V6, 24 V8, 27 V10, 31 V14),
+ * matching its muted line, and the angle a Boardsesh mix names. A list left out
+ * has no graded climbs: the colour cover.
+ */
+const STORY_GRADES: Readonly<Record<string, { band: readonly [number, number]; angle?: number }>> = {
+  q1: { band: [18, 22] },
+  q2: { band: [22, 27] },
+  q3: { band: [16, 20] },
+  q6: { band: [16, 24] },
+  g1: { band: [13, 25], angle: 40 },
+  g2: { band: [13, 24], angle: 40 },
+  p1: { band: [17, 22] },
+  p2: { band: [10, 13] },
+  p3: { band: [18, 22] },
+  p4: { band: [18, 22] },
+  p5: { band: [20, 23] },
+  n1: { band: [10, 15] },
+  n2: { band: [20, 23] },
+  n3: { band: [27, 31] },
+  n4: { band: [20, 26] },
+  n5: { band: [18, 22] },
+  pm1: { band: [18, 23] },
+};
+function storyGradeProps(uuid: string, boardType: string) {
+  const grades = STORY_GRADES[uuid];
+  if (!grades) return {};
+  const [low, high] = grades.band;
+  return playlistCoverGradeProps(
+    boardType,
+    { p10Difficulty: low, p90Difficulty: high, gradedClimbCount: 20 },
+    grades.angle,
   );
 }
+/**
+ * A story playlist's grades and first cover climb, on the story board. No
+ * climb fixture: the grades alone. No grades: the colour cover.
+ */
+function storyCoverProps(uuid: string, boardType: string) {
+  return {
+    ...storyGradeProps(uuid, boardType),
+    ...playlistCoverRenderProps(
+      resolvePlaylistCoverRender(boardType, DISCOVER_STORY_COVER_CLIMBS[uuid]?.[0], STORY_COVER_BOARD),
+    ),
+  };
+}
+const STORY_HERO_GRADES = playlistCoverGradeProps(
+  'kilter',
+  { p10Difficulty: 13, p90Difficulty: 22, gradedClimbCount: 50 },
+  40,
+);
+const STORY_MOON_HERO_GRADES = playlistCoverGradeProps(
+  'moonboard',
+  { p10Difficulty: 18, p90Difficulty: 24, gradedClimbCount: 50 },
+  40,
+);
 const STORY_HERO_COVERS: PlaylistCoverRender[] = (DISCOVER_STORY_COVER_CLIMBS['crowd-favorites-40'] ?? []).flatMap(
   (climb) => {
     const render = resolvePlaylistCoverRender('kilter', climb, STORY_COVER_BOARD);
@@ -320,6 +372,7 @@ function DiscoverStory({ state = 'none' }: { state?: StoryState }) {
       covers={moon ? NO_COVERS : STORY_HERO_COVERS}
       onOpen={noop}
       onPlay={noop}
+      {...(moon ? STORY_MOON_HERO_GRADES : STORY_HERO_GRADES)}
     />
   );
   return (
