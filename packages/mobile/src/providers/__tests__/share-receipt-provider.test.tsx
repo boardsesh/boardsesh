@@ -217,6 +217,32 @@ it('does not duplicate completed native payloads', async () => {
   expect(copies).not.toHaveBeenCalled();
 });
 
+it('opens the picker again when the same link is shared after the first receipt cleared', async () => {
+  const link = 'https://www.instagram.com/reel/abc123/';
+  const rendered = await mountReceipt();
+  mocks.hasShare = true;
+  mocks.intent = { webUrl: link };
+  rendered.rerender();
+  await vi.waitFor(() => expect(rendered.result.current.pendingLink).toBe(link));
+  expect(mocks.reset).toHaveBeenCalledTimes(1);
+  // Closed without attaching: the native payload and the pending link are gone.
+  mocks.hasShare = false;
+  mocks.intent = {};
+  rendered.rerender();
+  await act(async () => {
+    await rendered.result.current.consumeLink(link);
+  });
+  expect(rendered.result.current.pendingLink).toBeNull();
+  const revision = rendered.result.current.revision;
+
+  mocks.hasShare = true;
+  mocks.intent = { webUrl: link };
+  rendered.rerender();
+  await vi.waitFor(() => expect(rendered.result.current.pendingLink).toBe(link));
+  expect(rendered.result.current.destination).toBe('beta');
+  expect(rendered.result.current.revision).toBe(revision + 1);
+});
+
 it('serializes rapid receipts without clearing the newer payload while the old save is pending', async () => {
   const firstSave = deferred();
   const originalSet = AsyncStorage.setItem.bind(AsyncStorage);

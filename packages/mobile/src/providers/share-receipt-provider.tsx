@@ -175,6 +175,12 @@ export function ShareReceiptProvider({ children }: { children: ReactNode }) {
   const clearNotice = useCallback(() => setNotice(null), []);
   const consumeBugNavigation = useCallback(() => setDestination((current) => (current === 'bug' ? null : current)), []);
 
+  // Deduplication covers the native receipt still pending, never a later share:
+  // once the payload is gone, the same link shared again is a new receipt.
+  useEffect(() => {
+    if (!hasShareIntent) processedSignatures.current.clear();
+  }, [hasShareIntent]);
+
   useEffect(() => {
     if (!hasShareIntent || !signature || receivingSignatures.current.has(signature)) return;
     if (processedSignatures.current.has(signature)) {
