@@ -83,7 +83,8 @@ jobs:
       - uses: voidzero-dev/setup-vp@v1
         with:
           node-version: '22.x'
-          cache: true
+          # Jobs holding Production secrets never restore a shared cache.
+          cache: false
       - run: vp install --frozen-lockfile
       - run: vp exec tsx scripts/mobile-ios-dev-testflight.ts env
       - id: gate
@@ -92,7 +93,8 @@ jobs:
   build:
     needs: gate
     if: needs.gate.outputs.should_build == 'true'
-    runs-on: macos-26
+    # SDK 58 needs Xcode 27, matching ios-testflight-rn.yml; macos-26 selects Xcode 26.
+    runs-on: xcode-27
     environment: Production
     timeout-minutes: 90
     outputs:
@@ -112,24 +114,26 @@ jobs:
       - uses: voidzero-dev/setup-vp@v1
         with:
           node-version: '22.x'
-          cache: true
+          # Jobs holding Production secrets never restore a shared cache.
+          cache: false
       - run: vp install --frozen-lockfile
       - run: vp exec tsx scripts/mobile-ios-dev-testflight.ts env
       - name: Generate Dev native project
         working-directory: packages/mobile
         run: vp exec expo prebuild --platform ios --clean --no-install
-      - uses: actions/cache@v4
-        with:
-          path: packages/mobile/ios/Pods
-          key: ${{ runner.os }}-pods-ios-dev-${{ needs.gate.outputs.fingerprint }}
       - name: Install CocoaPods
         working-directory: packages/mobile/ios
         run: pod install
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.4'
-          bundler-cache: true
           working-directory: fastlane
+      - name: Install fastlane gems
+        working-directory: fastlane
+        run: |
+          bundle config set --local path "$PWD/vendor/bundle"
+          bundle config set --local deployment true
+          bundle install --jobs 4
       - name: Prepare App Store Connect API key
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -240,7 +244,8 @@ jobs:
       - uses: voidzero-dev/setup-vp@v1
         with:
           node-version: '22.x'
-          cache: true
+          # Jobs holding Production secrets never restore a shared cache.
+          cache: false
       - run: vp install --frozen-lockfile
       - name: Wait for the exact internal build
         run: vp exec tsx scripts/mobile-ios-dev-testflight.ts wait

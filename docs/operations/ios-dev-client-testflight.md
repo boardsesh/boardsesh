@@ -19,7 +19,7 @@ Use the existing Boardsesh team (`9L3HKPZBH3`). Register these explicit App IDs:
 
 | App ID | Capabilities |
 | --- | --- |
-| `com.boardsesh.app.dev` | App Groups, Push Notifications, Sign in with Apple, HealthKit |
+| `com.boardsesh.app.dev` | App Groups, Push Notifications, Sign in with Apple, HealthKit, Hotspot Configuration |
 | `com.boardsesh.app.dev.widgets` | App Groups |
 | `com.boardsesh.app.dev.share-extension` | App Groups |
 
