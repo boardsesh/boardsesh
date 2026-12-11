@@ -185,6 +185,8 @@ Ad-hoc edits and direct feature requests don't trigger this workflow. If the use
 
 Read relevant `docs/` before working on the matching area; update docs when the system changes.
 
+Aggregate research evidence belongs in the private [`boardsesh/boardsesh-science`](https://github.com/boardsesh/boardsesh-science) repository under `evidence/`. Supporting documentation in this repository should link to those artifacts instead of committing copies here. Raw exports containing personally identifiable or account-level data, including pseudonymous activity records, must remain private and ignored; do not commit them to either repository.
+
 - `docs/backend/websocket-implementation.md` — WebSocket party session architecture
 - `docs/operations/user-media-storage.md` — the two Cloudflare R2 buckets behind avatars, gym images, beta thumbnails and user data exports: why R2 rather than Tigris, the named-bucket env contract, the no-ACL rule R2 forces, and the legacy `AWS_*` fallback (the finished Railway-bucket migration runbook is in git history)
 - `docs/data/boardsesh-grade.md` — Boardsesh grade: the data-science-backed universal climb grade (data sources + quirks, the empirical-Bayes model and every coefficient, validation gates, limitations, rejected alternatives, contributor roadmap)

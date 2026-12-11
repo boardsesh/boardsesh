@@ -2,7 +2,7 @@
 
 ## 1. Freeze the candidate before enrollment
 
-**21 November 2026 decision: HOLD.** This change supplies measurement and a repeatable decision tool. It does not enable automatic downloads. Receiving runtime/bundle identities, device measurements, mature candidate outcomes and blocking-issue dispositions have not been collected. The [example input](evidence/offline-bulk-validation-7989.example.json) is synthetic and can never authorize GO.
+**21 November 2026 decision: HOLD.** This change supplies measurement and a repeatable decision tool. It does not enable automatic downloads. Receiving runtime/bundle identities, device measurements, mature candidate outcomes and blocking-issue dispositions have not been collected. The [example input](https://github.com/boardsesh/boardsesh-science/blob/81e7d9818d4b05438f77ca6278b903980e0ae487/evidence/offline-bulk-validation-7989.example.json) is synthetic and can never authorize GO.
 
 Freeze a study input before the first enrolled request: `preregisteredAt`, fixed UTC `enrollmentStart` (inclusive) and `enrollmentEnd` (exclusive), and exact eligible release entries. Each entry names `platform` (`ios`, including iPadOS, or `android`), native version/build, runtime fingerprint, and either the OTA update ID or an immutable embedded-bundle identity. A version number alone does not establish eligibility. Store this manifest in a reviewed commit before adding outcomes. Stop enrollment at the declared cutoff; do not repeatedly peek and stop when confidence first passes. Observe through at least seven complete days after enrollment closes. Every declared receiving release needs fresh automatic production requests and fresh automatic device evidence; an untested runtime or bundle cannot inherit another release's GO.
 
@@ -32,7 +32,7 @@ The `devices` array contains **one consolidated entry per measured batch**, incl
 
 Run the following event extract against PostHog project **412845**, substituting the fixed preregistered boundaries. The first query deliberately reaches through the observation cutoff, so a request near enrollment end can receive its full seven days. Export exact query text, the filters object and returned aggregate rows as evidence. Queries and properties must be verified on the instrumented candidate before enrollment. Request-event arrival is not evidence for every unconsented or permanently silent client.
 
-Use this exact filter object with the `{filters}` query placeholder, matching the [21 November health audit](evidence/offline-download-cohorts-2026-11-21.json). Confirm the project's internal/test account definition was applied; `sourceFiltersVerified` must remain false otherwise. Missing OTA branch remains eligible at extraction, but a missing exact receiving bundle is excluded from the candidate and blocks its decision.
+Use this exact filter object with the `{filters}` query placeholder, matching the [21 November health audit](https://github.com/boardsesh/boardsesh-science/blob/81e7d9818d4b05438f77ca6278b903980e0ae487/evidence/offline-download-cohorts-2026-11-21.json). Confirm the project's internal/test account definition was applied; `sourceFiltersVerified` must remain false otherwise. Missing OTA branch remains eligible at extraction, but a missing exact receiving bundle is excluded from the candidate and blocks its decision.
 
 ```json
 {

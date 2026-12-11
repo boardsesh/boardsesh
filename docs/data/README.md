@@ -42,6 +42,8 @@ a production rollout or a physical-device result.
 | [Offline write delivery evidence](offline-write-delivery.md) | `offline-write-delivery.md` |
 | [Offline sync architecture](offline-sync.md) | `offline-sync.md` |
 | [Playlist grade summaries](playlist-grade-summaries.md) | `playlist-grade-summaries.md` |
+| [Recommendation and generated-playlist research](recommendation-research-2026-12-11.md) | `recommendation-research-2026-12-11.md` |
+| [First-log discovery evaluation](recommendation-discovery-followup-2026-12-12.md) | `recommendation-discovery-followup-2026-12-12.md` |
 | [Boardsesh-made cohort playlists](cohort-playlists.md) | `cohort-playlists.md` |
 | [New benchmarks ledger](new-benchmarks.md) | `new-benchmarks.md` |
 | [Similar climbs: the materialised neighbour index](similar-climbs.md) | `similar-climbs.md` |
