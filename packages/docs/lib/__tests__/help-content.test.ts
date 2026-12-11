@@ -88,6 +88,7 @@ describe('localized help and FAQ', () => {
       expect.arrayContaining(['climb-menu', 'playlists']),
     );
     expect(anchors(content('help/logbook', language))).toContain('beta-videos');
+    expect(anchors(content('help/fix-boards-and-gyms', language))).toContain('delete-gym');
   });
 
   it.each(DOCS_LANGUAGES)('%s names the current wall button when explaining how to stop driving', (language) => {
