@@ -189,8 +189,16 @@ const HERO_COVERS: PlaylistCoverRender[] = (DISCOVER_STORY_COVER_CLIMBS['crowd-f
 );
 const NO_COVERS: PlaylistCoverRender[] = [];
 
+/** One board's first recorded climb, as the hero's cover. */
+function heroCovers(boardType: string, fixture: string): PlaylistCoverRender[] {
+  const render = resolvePlaylistCoverRender(boardType, boardClimb(fixture), STORY_BOARDS[fixture].board);
+  return render ? [render] : [];
+}
+const ORIGINAL_HERO_COVERS = heroCovers('kilter', 'kilter-original-12x12');
+const MOONBOARD_HERO_COVERS = heroCovers('moonboard', 'moonboard-2024');
+
 /** One screen of the gallery each, so a shot shows every cover in it. */
-type GalleryPart = 'sizes' | 'boards' | 'detail' | 'heroes';
+type GalleryPart = 'sizes' | 'boards' | 'detail' | 'heroes' | 'heroBoards';
 
 function CoverGallery({ part }: { part: GalleryPart }) {
   const { systemColors } = useTheme();
@@ -267,6 +275,36 @@ function CoverGallery({ part }: { part: GalleryPart }) {
           />
         </View>
       ) : null}
+      {part === 'heroBoards' ? (
+        <View style={styles.heroes}>
+          <PlaylistHeroCard
+            title="Crowd Favorites"
+            eyebrow="Made by Boardsesh"
+            muted={{ grade: 'V4–V8', detail: '40°' }}
+            coverId="crowd-favorites-original-40"
+            mixKind="crowd-favorites"
+            covers={ORIGINAL_HERO_COVERS}
+            onOpen={noop}
+            onPlay={noop}
+            {...playlistCoverGradeProps('kilter', { p10Difficulty: 18, p90Difficulty: 24, gradedClimbCount: 40 }, 40)}
+          />
+          <PlaylistHeroCard
+            title="Fresh"
+            eyebrow="Made by Boardsesh"
+            muted={{ grade: 'V5–V9', detail: '40°' }}
+            coverId="fresh-moonboard-40"
+            mixKind="fresh"
+            covers={MOONBOARD_HERO_COVERS}
+            onOpen={noop}
+            onPlay={noop}
+            {...playlistCoverGradeProps(
+              'moonboard',
+              { p10Difficulty: 20, p90Difficulty: 26, gradedClimbCount: 40 },
+              40,
+            )}
+          />
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -297,6 +335,12 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       tab: 'discover',
       render: () => <CoverGallery part="heroes" />,
+    },
+    heroBoards: {
+      name: 'The pick on a 12x12 and a MoonBoard: the plate stands upright',
+      layout: 'fullscreen',
+      tab: 'discover',
+      render: () => <CoverGallery part="heroBoards" />,
     },
   },
 };

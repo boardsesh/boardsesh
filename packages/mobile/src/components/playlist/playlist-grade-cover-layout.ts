@@ -5,10 +5,11 @@
  * A grade cover is a diagonal gradient from the playlist's low grade colour to
  * its high one, a lockup top-left (the board's brand and angle, then the grade
  * range in big type) and one climb on a plate tilted 15°, bleeding off the
- * right edge. The plate never sits under the type: the range takes the largest
- * size that fits beside it, the plate slides right, the range wraps to two
- * lines, and only then does the plate shrink, to two thirds of the cover's
- * height at the least.
+ * right edge. The wide hero stands its plate upright instead, right-aligned and
+ * running off the bottom edge, so no wedge of empty ground shows under it. The
+ * plate never sits under the type: the range takes the largest size that fits
+ * beside it, the plate slides right, the range wraps to two lines, and only
+ * then does the plate shrink, to two thirds of the cover's height at the least.
  */
 
 /** One surface's type sizes and margin, in points. Fixed sizes: a cover is artwork, not text. */
@@ -21,15 +22,17 @@ export type GradeCoverSpec = {
   ladder: readonly number[];
   /** The playlist's emoji, top-right; 0 draws none. */
   emoji: number;
+  /** Tilted: turned 15° and floating, off the right edge. Upright: straight, off the bottom edge. */
+  plate: 'tilted' | 'upright';
 };
 
 export type GradeCoverSurface = 'card160' | 'card104' | 'detail' | 'hero';
 
 export const GRADE_COVER_SPECS: Readonly<Record<GradeCoverSurface, GradeCoverSpec>> = {
-  card104: { margin: 8, kicker: 8, ladder: [36, 28, 23], emoji: 12 },
-  card160: { margin: 12, kicker: 10, ladder: [56, 44, 36, 30], emoji: 16 },
-  detail: { margin: 16, kicker: 13, ladder: [84, 66, 54], emoji: 22 },
-  hero: { margin: 16, kicker: 13, ladder: [104, 82, 66], emoji: 0 },
+  card104: { margin: 8, kicker: 8, ladder: [36, 28, 23], emoji: 12, plate: 'tilted' },
+  card160: { margin: 12, kicker: 10, ladder: [56, 44, 36, 30], emoji: 16, plate: 'tilted' },
+  detail: { margin: 16, kicker: 13, ladder: [84, 66, 54], emoji: 22, plate: 'tilted' },
+  hero: { margin: 16, kicker: 13, ladder: [104, 82, 66], emoji: 0, plate: 'upright' },
 };
 
 /** The plate's turn, counter-clockwise on screen. */
@@ -54,6 +57,18 @@ const PLATE_BLEEDS: readonly (readonly number[])[] = [
  * still leaves the cover, so the plate keeps running off the edge.
  */
 const LIGHT_BLEEDS: readonly number[] = [0.125, 0.1, 0.075, 0.05, 0.025, 0];
+/** The upright plate's height as a share of the cover's, largest first. */
+export const GRADE_COVER_UPRIGHT_PLATE_SHARES = [0.92, 0.85, 0.78, 0.72, 0.66] as const;
+/** Where the upright plate's right edge sits first: in by the margin, half of it, then flush, as shares of the margin. */
+const UPRIGHT_RIGHT_INSETS: readonly number[] = [1, 0.5, 0];
+/** Tried only when the range fits beside no plate inside the cover, even stacked: how much of its width runs off the right edge. */
+const UPRIGHT_RIGHT_BLEEDS: readonly number[] = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3];
+/**
+ * How much of the upright plate's height runs off the bottom edge: a little,
+ * so its lower corners leave the cover, down to none (it sits on the edge) when
+ * a lit hold near the board's foot would be cut.
+ */
+const UPRIGHT_BOTTOM_BLEEDS: readonly number[] = [0.08, 0.04, 0];
 /** A lit hold stays this far inside the cover's visible edge, in points. */
 const LIGHT_INSET = 2;
 /**
@@ -146,8 +161,8 @@ type Point = { x: number; y: number };
 /** A lit hold on its board: its centre and radius as shares of the board's width and height. */
 export type CoverLight = { u: number; v: number; r: number };
 
-/** The plate's frame before it turns: a View this size, turned about its centre by `-angle`. */
-export type GradeCoverPlate = { left: number; top: number; width: number; height: number };
+/** The plate's frame before it turns: a View this size, turned about its centre by `-angle` degrees. */
+export type GradeCoverPlate = { left: number; top: number; width: number; height: number; angle: number };
 
 export type GradeCoverLayout = {
   fontSize: number;
@@ -265,6 +280,7 @@ export type GradeCoverLayoutInput = {
   /** The climb's lit holds, kept inside the visible part of the plate when any placement allows. */
   lights?: readonly CoverLight[] | null;
   hasEmoji: boolean;
+  /** A tilted plate's turn; an upright plate ignores it. */
   angle?: number;
 };
 
@@ -318,10 +334,11 @@ export function layoutGradeCover({
   const stacked: TextCandidate[] = range.stacked
     ? spec.ladder.map((fontSize) => ({ fontSize, lines: range.stacked ?? [] }))
     : [];
-  // The type alone fits the cover: inside the margins, and clear of the emoji.
+  // The type alone fits the cover: inside the margins, above the bottom edge, and clear of the emoji.
   const fitsAlone = (candidate: TextCandidate) => {
     const box = textBox(candidate);
     if (box.x + box.w > width - margin) return false;
+    if (box.y + box.h > height - margin / 2) return false;
     return !emojiBox || !quadsOverlap(boxCorners(box), boxCorners(emojiBox));
   };
   const fittingOneLine = oneLine.filter(fitsAlone);
@@ -337,49 +354,78 @@ export function layoutGradeCover({
   if (aspect === null || !(aspect > 0)) return { ...alone, plate: null };
 
   const fixed = [kickerBox, ...(emojiBox ? [emojiBox] : [])];
-  const radians = (angle * Math.PI) / 180;
+  const upright = spec.plate === 'upright';
+  const plateAngle = upright ? 0 : angle;
+  const radians = (plateAngle * Math.PI) / 180;
+  const shares: readonly number[] = upright ? GRADE_COVER_UPRIGHT_PLATE_SHARES : GRADE_COVER_PLATE_SHARES;
 
   const hasLights = Boolean(lights?.length);
-  // Every one-line size at every bleed before the range stacks.
-  const bleedPasses = hasLights ? [...PLATE_BLEEDS, LIGHT_BLEEDS] : PLATE_BLEEDS;
-  const groups = [fittingOneLine, fittingStacked].flatMap((candidates) =>
-    bleedPasses.map((bleeds) => ({ bleeds, candidates })),
-  );
+  // A pass is a run of plate centres, best first, for one plate size.
+  type Pass = (plateWidth: number, plateHeight: number, boxWidth: number) => Point[];
+  const passes: Pass[] = upright
+    ? // Right-aligned inside the cover first; off the right edge only when the range fits no other way.
+      [
+        UPRIGHT_RIGHT_INSETS.map((inset) => () => width - margin * inset),
+        UPRIGHT_RIGHT_BLEEDS.map((bleed) => (plateWidth: number) => width + plateWidth * bleed),
+      ].map(
+        (rights) => (plateWidth, plateHeight) =>
+          rights.flatMap((right) =>
+            UPRIGHT_BOTTOM_BLEEDS.map((bleed) => ({
+              x: right(plateWidth) - plateWidth / 2,
+              y: height + plateHeight * bleed - plateHeight / 2,
+            })),
+          ),
+      )
+    : (hasLights ? [...PLATE_BLEEDS, LIGHT_BLEEDS] : PLATE_BLEEDS).map(
+        (bleeds) => (_plateWidth, _plateHeight, boxWidth) =>
+          GRADE_COVER_PLATE_CENTRES.flatMap((centre) =>
+            bleeds.map((bleed) => ({ x: width + boxWidth * bleed - boxWidth / 2, y: height * centre })),
+          ),
+      );
+  // A tilted plate: every one-line size at every bleed before the range stacks.
+  // An upright plate: the range stacks before the plate leaves the cover's side.
+  const groups = upright
+    ? passes.flatMap((pass) => [fittingOneLine, fittingStacked].map((candidates) => ({ pass, candidates })))
+    : [fittingOneLine, fittingStacked].flatMap((candidates) => passes.map((pass) => ({ pass, candidates })));
   // With lit holds, the first placement that keeps them all in view; failing
   // that, the one that cuts the least off the worst of them. A later placement
   // has to win by LIGHT_GAIN, so a sliver doesn't cost the type its size.
   let best: { layout: GradeCoverLayout; overflow: number } | null = null;
-  for (const share of GRADE_COVER_PLATE_SHARES) {
+  for (const share of shares) {
     const plateHeight = height * share;
     const plateWidth = plateHeight * aspect;
     const boxWidth = plateWidth * Math.cos(radians) + plateHeight * Math.sin(radians);
-    for (const { bleeds, candidates } of groups) {
+    for (const { pass, candidates } of groups) {
+      const centres = pass(plateWidth, plateHeight, boxWidth);
       for (const candidate of candidates) {
         const obstacles = [...fixed, textBox(candidate)].map((box) =>
           boxCorners({ x: box.x - gap, y: box.y - gap, w: box.w + gap * 2, h: box.h + gap * 2 }),
         );
-        for (const centre of GRADE_COVER_PLATE_CENTRES) {
-          const cy = height * centre;
-          for (const bleed of bleeds) {
-            const cx = width + boxWidth * bleed - boxWidth / 2;
-            const quad = plateCorners(cx, cy, plateWidth, plateHeight, angle);
-            if (shareBelow(quad, height) > GRADE_COVER_MAX_BOTTOM_CLIP) continue;
-            if (obstacles.some((box) => quadsOverlap(quad, box))) continue;
-            const layout: GradeCoverLayout = {
-              ...candidate,
-              plate: { left: cx - plateWidth / 2, top: cy - plateHeight / 2, width: plateWidth, height: plateHeight },
-            };
-            if (!lights?.length) return layout;
-            const overflow = lightsOverflow(
-              lights,
-              { cx, cy, width: plateWidth, height: plateHeight },
-              angle,
-              width,
-              height,
-            );
-            if (overflow <= 0) return layout;
-            if (!best || overflow < best.overflow - LIGHT_GAIN) best = { layout, overflow };
-          }
+        for (const { x: cx, y: cy } of centres) {
+          const quad = plateCorners(cx, cy, plateWidth, plateHeight, plateAngle);
+          // A tilted plate floats; an upright one runs off the bottom edge on purpose.
+          if (!upright && shareBelow(quad, height) > GRADE_COVER_MAX_BOTTOM_CLIP) continue;
+          if (obstacles.some((box) => quadsOverlap(quad, box))) continue;
+          const layout: GradeCoverLayout = {
+            ...candidate,
+            plate: {
+              left: cx - plateWidth / 2,
+              top: cy - plateHeight / 2,
+              width: plateWidth,
+              height: plateHeight,
+              angle: plateAngle,
+            },
+          };
+          if (!lights?.length) return layout;
+          const overflow = lightsOverflow(
+            lights,
+            { cx, cy, width: plateWidth, height: plateHeight },
+            plateAngle,
+            width,
+            height,
+          );
+          if (overflow <= 0) return layout;
+          if (!best || overflow < best.overflow - LIGHT_GAIN) best = { layout, overflow };
         }
       }
     }

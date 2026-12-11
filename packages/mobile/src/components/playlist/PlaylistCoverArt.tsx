@@ -22,7 +22,6 @@ import {
 } from '../../lib/playlists/playlist-cover-board';
 import { coverBoardAspect, coverRenderBox } from './playlist-cover-layout';
 import {
-  GRADE_COVER_PLATE_ANGLE,
   GRADE_COVER_SPECS,
   GRADE_TILE_CORNER_INSET,
   GRADE_TILE_LETTER_SPACING,
@@ -300,13 +299,7 @@ function GradeCoverBody({ grade, render, surface, width, height, emoji, ground, 
   return (
     <>
       {render && layout.plate ? (
-        <TiltedPlate
-          render={render}
-          plate={layout.plate}
-          scale={height / 160}
-          ground={ground}
-          onArtError={onArtError}
-        />
+        <CoverPlate render={render} plate={layout.plate} scale={height / 160} ground={ground} onArtError={onArtError} />
       ) : null}
       <GradeLockup kicker={grade.kicker} layout={layout} spec={spec} width={width} hasEmoji={showEmoji} />
       {showEmoji && emoji ? (
@@ -329,7 +322,7 @@ function GradeCoverBody({ grade, render, surface, width, height, emoji, ground, 
   );
 }
 
-type TiltedPlateProps = {
+type CoverPlateProps = {
   render: PlaylistCoverRender;
   plate: GradeCoverPlate;
   /** The cover's height over 160: the shadow and corners scale with it. */
@@ -338,27 +331,38 @@ type TiltedPlateProps = {
   onArtError: (error: unknown) => void;
 };
 
-/** One climb on its board, on a plate turned 15° with a soft shadow under it. */
-const TiltedPlate = memo(function TiltedPlate({ render, plate, scale, ground, onArtError }: TiltedPlateProps) {
+/** One climb on its board, on a plate turned by its angle (15°, or upright on the hero) with a soft shadow under it. */
+const CoverPlate = memo(function CoverPlate({ render, plate, scale, ground, onArtError }: CoverPlateProps) {
   const box = useMemo(() => coverRenderBox(render, plate.width, plate.height), [render, plate.width, plate.height]);
   const radius = Math.max(3, Math.round(6 * scale));
+  // An upright plate stands on the cover's bottom edge: square bottom corners,
+  // so it reads as running off the edge even where it only touches it.
+  const upright = plate.angle === 0;
   const frame = useMemo(() => {
     // The shadow is drawn in the plate's own frame, so turn its offset back to
     // point straight down on screen.
     const drop = 6 * scale;
-    const radians = (GRADE_COVER_PLATE_ANGLE * Math.PI) / 180;
+    const radians = (plate.angle * Math.PI) / 180;
     return {
       left: plate.left,
       top: plate.top,
       width: plate.width,
       height: plate.height,
-      borderRadius: radius,
-      transform: [{ rotate: `${-GRADE_COVER_PLATE_ANGLE}deg` }],
+      ...(upright
+        ? {
+            borderTopLeftRadius: radius,
+            borderTopRightRadius: radius,
+            overflow: 'hidden' as const,
+            // The art is floored to whole points: sit it on the edge, not a hair above.
+            justifyContent: 'flex-end' as const,
+          }
+        : { borderRadius: radius }),
+      transform: [{ rotate: `${-plate.angle}deg` }],
       boxShadow: `${(-drop * Math.sin(radians)).toFixed(1)}px ${(drop * Math.cos(radians)).toFixed(1)}px ${Math.round(
         12 * scale,
       )}px rgba(0, 0, 0, 0.18)`,
     };
-  }, [plate, scale, radius]);
+  }, [plate, scale, radius, upright]);
   if (!box) return null;
   return (
     <View style={[styles.plate, frame]}>
@@ -370,7 +374,7 @@ const TiltedPlate = memo(function TiltedPlate({ render, plate, scale, ground, on
         sizeId={render.sizeId}
         setIds={render.setIds}
         size={box}
-        cornerRadius={radius}
+        cornerRadius={upright ? 0 : radius}
         placeholderColor={ground}
         renderWidth={LIST_RENDER_WIDTH_FLOOR}
         loadSprayWall={false}

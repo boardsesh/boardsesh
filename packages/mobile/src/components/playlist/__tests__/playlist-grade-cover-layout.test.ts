@@ -3,6 +3,7 @@ import {
   GRADE_COVER_MAX_BOTTOM_CLIP,
   GRADE_COVER_PLATE_ANGLE,
   GRADE_COVER_SPECS,
+  GRADE_COVER_UPRIGHT_PLATE_SHARES,
   GRADE_TILE_CORNER_SIZE,
   GRADE_TILE_TEXT_WIDTH,
   KICKER_LETTER_SPACING,
@@ -65,9 +66,12 @@ function plateQuad(layout: GradeCoverLayout) {
     plate.top + plate.height / 2,
     plate.width,
     plate.height,
-    GRADE_COVER_PLATE_ANGLE,
+    plate.angle,
   );
 }
+
+const TILTED: GradeCoverSurface[] = ['card104', 'card160', 'detail'];
+const SMALLEST_UPRIGHT_SHARE = GRADE_COVER_UPRIGHT_PLATE_SHARES[GRADE_COVER_UPRIGHT_PLATE_SHARES.length - 1];
 
 describe('gradeCoverRange', () => {
   it('joins two grades with an en dash and stacks them without one', () => {
@@ -92,7 +96,7 @@ describe('layoutGradeCover', () => {
   ].flatMap((range) => (range ? [range] : []));
 
   it('never puts the plate under the type, and never cuts more than 2% off its bottom', () => {
-    for (const surface of Object.keys(SIZES) as GradeCoverSurface[]) {
+    for (const surface of TILTED) {
       for (const aspect of [HOMEWALL_7X10, SQUARE_12X12]) {
         for (const range of ranges) {
           for (const hasEmoji of [false, true]) {
@@ -108,6 +112,7 @@ describe('layoutGradeCover', () => {
               hasEmoji,
             });
             expect(layout.plate, `${surface} ${aspect} ${range.line}`).not.toBeNull();
+            expect(layout.plate?.angle).toBe(GRADE_COVER_PLATE_ANGLE);
             const quad = plateQuad(layout);
             for (const box of textBoxes(surface, kicker, layout)) {
               expect(quadsOverlap(quad, corners(box)), `${surface} ${range.line}`).toBe(false);
@@ -117,6 +122,43 @@ describe('layoutGradeCover', () => {
             expect(layout.plate?.height ?? 0).toBeGreaterThanOrEqual(height * 0.66 - 0.01);
             // It bleeds off the right edge.
             expect(Math.max(...quad.map((point) => point.x))).toBeGreaterThan(width);
+          }
+        }
+      }
+    }
+  });
+
+  it('stands the hero’s plate upright on the bottom edge, right-aligned, clear of the type', () => {
+    const { width, height } = SIZES.hero;
+    for (const aspect of [HOMEWALL_7X10, SQUARE_12X12, 0.84]) {
+      for (const range of ranges) {
+        for (const kicker of ['KILTER 40°', 'MOONBOARD 40°']) {
+          const layout = layoutGradeCover({
+            width,
+            height,
+            spec: GRADE_COVER_SPECS.hero,
+            kicker,
+            range,
+            aspect,
+            hasEmoji: false,
+          });
+          const label = `${aspect} ${range.line}`;
+          const plate = layout.plate;
+          expect(plate, label).not.toBeNull();
+          if (!plate) continue;
+          expect(plate.angle, label).toBe(0);
+          // It touches or crosses the bottom edge: no ground shows under it.
+          expect(plate.top + plate.height, label).toBeGreaterThanOrEqual(height);
+          // Its top stays inside the cover.
+          expect(plate.top, label).toBeGreaterThanOrEqual(0);
+          // Right-aligned: its right edge sits on the margin's line or past it.
+          expect(plate.left + plate.width, label).toBeGreaterThanOrEqual(width - GRADE_COVER_SPECS.hero.margin);
+          expect(plate.height, label).toBeGreaterThanOrEqual(height * SMALLEST_UPRIGHT_SHARE - 0.01);
+          const quad = plateQuad(layout);
+          for (const box of textBoxes('hero', kicker, layout)) {
+            expect(quadsOverlap(quad, corners(box)), label).toBe(false);
+            // The type itself stays above the bottom edge.
+            expect(box.y + box.h, label).toBeLessThanOrEqual(height);
           }
         }
       }
@@ -173,7 +215,7 @@ describe('layoutGradeCover', () => {
     if (!plate) throw new Error('no plate');
     const cx = plate.left + plate.width / 2;
     const cy = plate.top + plate.height / 2;
-    const radians = (-GRADE_COVER_PLATE_ANGLE * Math.PI) / 180;
+    const radians = (-plate.angle * Math.PI) / 180;
     let worst = -Infinity;
     for (const light of lights) {
       const dx = (light.u - 0.5) * plate.width;

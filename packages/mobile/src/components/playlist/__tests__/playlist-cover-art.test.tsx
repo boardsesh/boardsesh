@@ -155,6 +155,17 @@ describe('PlaylistCoverArt, a graded list', () => {
     expect(styles).toContainEqual(expect.objectContaining({ transform: [{ rotate: '-15deg' }] }));
   });
 
+  it('stands the hero’s plate upright', () => {
+    const { container } = render(
+      <PlaylistCoverArt coverId="p1" color="#0000FF" surface="hero" width={370} {...GRADE_PROPS} {...COVER_PROPS} />,
+    );
+    expect(ctrl.thumbnails).toHaveLength(1);
+    const styles = [...container.querySelectorAll('[data-style]')].map((node) =>
+      JSON.parse(node.getAttribute('data-style') ?? '{}'),
+    );
+    expect(styles).toContainEqual(expect.objectContaining({ transform: [{ rotate: '0deg' }] }));
+  });
+
   it('leaves the emoji off a Boardsesh mix: its caption names it', () => {
     render(
       <PlaylistCoverArt
