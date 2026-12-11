@@ -12,7 +12,7 @@
 // binary built before the camera module shipped. Then this route explains that
 // the app needs updating instead of crashing.
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { useIsFocused, useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +23,7 @@ import { Text } from '../Text';
 import { loadBoardCodeCamera, type BoardCodeCamera } from '../../lib/board-code-scanner/camera-module';
 import { useRecheckOnForeground } from '../../lib/board-code-scanner/use-recheck-on-foreground';
 import { noteBoardFlowSecured } from '../../lib/boards/board-create-flow';
+import { reportHandledError } from '../../lib/error-reporting';
 import { hapticSuccess, hapticWarning } from '../../lib/haptics';
 import { openAppSettings } from '../../lib/open-app-settings';
 import { parseScannedBoardCode } from '../../lib/routing/scanned-board-code';
@@ -32,6 +33,14 @@ import { borderRadius, spacing } from '../../theme/tokens';
 
 /** Only QR codes: our links are printed and shown as QR, and fewer types scan faster. */
 const BARCODE_SETTINGS = { barcodeTypes: ['qr' as const] };
+
+/** How long "That code isn't a Boardsesh board" stays up. */
+export const REFUSED_CAPTION_MS = 2500;
+/**
+ * The pause before the camera looks again after a hand-off failed. Reopening
+ * at once would read the same code on the next frame and retry in a tight loop.
+ */
+export const HANDOFF_RETRY_MS = 2500;
 
 export function BoardCodeScannerScreen() {
   const { t } = useTranslation('boards');
@@ -67,8 +76,18 @@ function BoardCodeScanner({ camera }: { camera: BoardCodeCamera }) {
   const handledRef = useRef(false);
   const [handled, setHandled] = useState(false);
   // The last code refused, so holding the camera on it doesn't buzz every frame.
+  // It outlives the caption: the caption fades, the same code stays refused.
   const lastRefusedRef = useRef<string | null>(null);
   const [refused, setRefused] = useState(false);
+  const refusedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reopenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (refusedTimerRef.current) clearTimeout(refusedTimerRef.current);
+      if (reopenTimerRef.current) clearTimeout(reopenTimerRef.current);
+    },
+    [],
+  );
 
   const onBarcodeScanned = useCallback(
     ({ data }: { data: string }) => {
@@ -77,6 +96,11 @@ function BoardCodeScanner({ camera }: { camera: BoardCodeCamera }) {
       if (scanned.kind === 'not-boardsesh') {
         lastRefusedRef.current = data;
         setRefused(true);
+        if (refusedTimerRef.current) clearTimeout(refusedTimerRef.current);
+        refusedTimerRef.current = setTimeout(() => {
+          refusedTimerRef.current = null;
+          setRefused(false);
+        }, REFUSED_CAPTION_MS);
         hapticWarning();
         // Android reads the caption's live region; VoiceOver has none, so say it.
         if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('mobile.scanCode.notBoardsesh'));
@@ -92,11 +116,21 @@ function BoardCodeScanner({ camera }: { camera: BoardCodeCamera }) {
       // link opens: the board hand-off or the crew's join screen. Neither takes
       // the wizard's returnTo; each decides where the climber lands, as it does
       // for a link opened from the system camera.
-      if (scanned.kind === 'board') {
-        // A validated app path (scanned-board-code.ts); typed routes can't know that.
-        router.replace(scanned.href as Href);
-      } else {
-        router.replace({ pathname: '/join/[sessionId]', params: { sessionId: scanned.sessionId } });
+      try {
+        if (scanned.kind === 'board') {
+          // A validated app path (scanned-board-code.ts); typed routes can't know that.
+          router.replace(scanned.href as Href);
+        } else {
+          router.replace({ pathname: '/join/[sessionId]', params: { sessionId: scanned.sessionId } });
+        }
+      } catch (error) {
+        reportHandledError(error, { tags: { source: 'board-code-scanner', op: 'hand-off' } });
+        // The screen stayed, so the camera must look again, after a pause.
+        reopenTimerRef.current = setTimeout(() => {
+          reopenTimerRef.current = null;
+          handledRef.current = false;
+          setHandled(false);
+        }, HANDOFF_RETRY_MS);
       }
     },
     [router, t],
@@ -142,6 +176,7 @@ function BoardCodeScanner({ camera }: { camera: BoardCodeCamera }) {
           style={StyleSheet.absoluteFill}
           facing="back"
           mute
+          // iOS-only prop in expo-camera 58; Android stops the preview when router.replace unmounts this screen.
           active={isFocused && !handled}
           barcodeScannerSettings={BARCODE_SETTINGS}
           onBarcodeScanned={handled ? undefined : onBarcodeScanned}
