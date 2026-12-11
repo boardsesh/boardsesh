@@ -375,7 +375,9 @@ export function signInWithAppleWeb(_isRegistration = false): Promise<OAuthSignIn
   return signInWithProviderWeb('apple');
 }
 
-export type CredentialsSignInResult = ({ success: true } & Partial<VerifiedAuthResult>) | NativeAuthFailure;
+export type CredentialsSignInResult =
+  | ({ success: true } & Partial<VerifiedAuthResult>)
+  | (NativeAuthFailure & { retryAfterSeconds?: number });
 export type RegistrationResult =
   | ({ success: true; authenticated?: true } & Partial<VerifiedAuthResult>)
   | { success: true; authenticated: false; requiresVerification: true }
@@ -409,6 +411,15 @@ export async function signInWithCredentials(email: string, password: string): Pr
       }
     } catch {
       // Body wasn't JSON; fall back to the HTTP status string above.
+    }
+    if (response.status === 429) {
+      const delay = response.headers.get('Retry-After');
+      if (delay && /^\d+$/.test(delay)) {
+        const retryAfterSeconds = Number(delay);
+        if (Number.isSafeInteger(retryAfterSeconds) && retryAfterSeconds > 0) {
+          return { success: false, status: response.status, error: serverError, retryAfterSeconds };
+        }
+      }
     }
     return { success: false, status: response.status, error: serverError };
   }

@@ -233,8 +233,10 @@ A code gate is a constant or an assertion. No variable, flag or script option cl
 **The one that blocks `AUTH_ACCOUNT_GUESS_LIMIT_MODE=enforce`** (`ACCOUNT_GUESS_LIMIT_ENFORCE_BLOCKERS` in `packages/backend/src/auth/password-guess-limit.ts`). The backend refuses to start in `enforce` with `ACCOUNT_GUESS_LIMIT_ENFORCE_BLOCKED` while the list is not empty. It holds four gates.
 
 Password refusals preserve `Retry-After` up to 86,400 seconds, because the email
-counter has a UTC-day window. Other private credential commands keep their
-existing one-hour reply bound.
+counter has a UTC-day window. Native email sign-in shows this wait in the app’s
+language, rounding partial minutes up for waits of at least a minute. A response
+without a usable delay shows the generic retry message. Other private credential
+commands keep their existing one-hour reply bound.
 
 | Gate | What it waits for |
 | --- | --- |
