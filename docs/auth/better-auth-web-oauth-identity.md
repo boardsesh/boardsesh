@@ -20,8 +20,9 @@ Password and native mode selectors remain independent. Existing V2 command
 shapes and endpoints are unchanged. An invalid or unavailable enabled authority
 does not fall back to local identity writes.
 
-The configured Google, Apple and Facebook providers still authenticate through
-the installed public NextAuth handler. Only after its provider verification does
+The installed public NextAuth handler authenticates Google and Apple sign-ins.
+Released routes reject new Facebook sign-ins and callbacks. Existing Facebook
+identities and sessions remain readable. Only after its provider verification does
 the web delegate send provider/subject/profile assertions to the authenticated
 backend command. The private backend trusts that authenticated delegate; it does
 not independently re-run a vendor token exchange.
@@ -35,6 +36,38 @@ web email heuristics, account linking and identity/profile writes in this mode.
 Continuing credentials remain the existing NextAuth JWE and 30-day rolling
 session. No canonical source, fresh-age evidence, replacement session family or
 all-validator revocation authority is issued by these identity commands.
+
+## Pre-enforcement backend for legacy browser sign-in
+
+The backend also exposes private `intent` and `resolve` commands under
+`/api/internal/auth/current-store/pre-enforcement-web-oauth/v1`. The switch
+`CURRENT_STORE_PRE_ENFORCEMENT_WEB_OAUTH_MODE` defaults to `legacy`, which
+returns 404. Local qualification uses `backend-staging`, cutoff enforcement,
+mirroring off, SQL debug logging off, the private RPC secret and the legacy
+NextAuth actor key. It reuses the reviewed `private-registration-v1` database
+profile with its existing grants. The released web handler does not call it.
+
+The trusted www callback must verify the provider response and supply its
+verified-email assertion. The backend locks the manifest and provider subject.
+A returning subject keeps its stored user and profile, including when Apple
+omits email. For a new anonymous subject, the backend locks the normalized
+address shared with password registration. Only a verified claim for a free
+address creates a user, default profile and provider link. The new web account
+stores a null verification timestamp. An occupied address yields
+`email_conflict`. An admitted legacy session with an unknown subject yields
+`link_required`. A subject owned by the same user can continue the original
+login. A different owner's subject is denied. Account switching belongs to the
+session-issuing flow, which can revoke the presented session.
+
+The pre-enforcement intent has a distinct hash namespace and the legacy actor
+must match the recorded user, login lineage and generation. Resolve consumes
+the intent and creates the identity in one transaction. The mandatory versioned
+proof preserves an existing login's original age; an ordinary provider callback
+on its own produces unknown authentication time. Neither operation can issue a
+canonical session, create an explicit provider link to an existing account, or
+run once the manifest is enforced. Real provider qualification, ingress and
+credential-role qualification, a usable Settings/reauthentication path, and
+all eligible old writers remain rollout gates before adopting a web consumer.
 
 ## Decisions retained for review
 

@@ -18,9 +18,11 @@ import {
   authSecurityMutationEvents,
   authWebOAuthCommands,
   authWebOAuthIntents,
+  authSessionDenials,
 } from '@boardsesh/db/schema/auth';
 import {
   WEB_OAUTH_COMMAND_PATHS,
+  PRE_ENFORCEMENT_WEB_OAUTH_PATHS,
   WEB_OAUTH_PROTOCOL_VERSION,
   webOAuthReplySchema,
   webOAuthProtocolRejectionSchema,
@@ -28,7 +30,7 @@ import {
   type WebOAuthIntentCommand,
   type WebOAuthResolveCommand,
 } from '@boardsesh/auth-protocol';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { db } from '../../../db/client';
 import { setupWorkerDatabase } from '../../../__tests__/worker-db';
 import { handleCurrentStoreWebOAuth } from '../../../handlers/current-store-web-oauth';
@@ -54,6 +56,7 @@ const rpcSecret = randomBytes(32).toString('base64url');
 const role = `ba03_weboauth_${randomUUID().replaceAll('-', '')}`;
 const rolePassword = randomBytes(32).toString('hex');
 const allTables = [
+  authSessionDenials,
   users,
   accounts,
   userProfiles,
@@ -1047,5 +1050,172 @@ describe('backend-owned web OAuth identity over real private HTTP and nonowner P
       await admin(sql`ALTER TABLE ${accounts} DROP CONSTRAINT ${sql.identifier(name)}`);
     }
     expect(resolved(await post('resolve', resolveCommand(await intent(), { subject }))).createdUser).toBe(true);
+  });
+  describe('pre-enforcement identity-only commands on distinct private paths', () => {
+    const suiteMirrorMode = process.env.AUTH_IDENTITY_MIRROR;
+    const suiteCutoffMode = process.env.AUTH_CUTOFF_ENFORCEMENT;
+    const suiteCommandMode = process.env.CURRENT_STORE_PRE_ENFORCEMENT_WEB_OAUTH_MODE;
+    afterEach(() => {
+      // The outer fixture must revoke the same grants it installed in the mirror suite.
+      vi.stubEnv('AUTH_IDENTITY_MIRROR', suiteMirrorMode);
+      vi.stubEnv('AUTH_CUTOFF_ENFORCEMENT', suiteCutoffMode);
+      vi.stubEnv('CURRENT_STORE_PRE_ENFORCEMENT_WEB_OAUTH_MODE', suiteCommandMode);
+    });
+    beforeEach(async () => {
+      vi.stubEnv('CURRENT_STORE_PRE_ENFORCEMENT_WEB_OAUTH_MODE', 'backend-staging');
+      vi.stubEnv('AUTH_CUTOFF_ENFORCEMENT', 'enforce');
+      vi.stubEnv('AUTH_IDENTITY_MIRROR', 'off');
+      await db.delete(authEmailProjection);
+    });
+    const prePost = (op: 'intent' | 'resolve', body: unknown, origin = 0) =>
+      post(op, body, { origin, path: PRE_ENFORCEMENT_WEB_OAUTH_PATHS[op] });
+    async function start(provider: WebOAuthProvider = 'google', cookie: string | null = null) {
+      const binding = { provider, actorCookie: cookie, flow: randomBytes(32).toString('hex') };
+      expect(await prePost('intent', command('intent', binding))).toMatchObject({
+        status: 200,
+        body: { outcome: 'recorded' },
+      });
+      return binding;
+    }
+    function callback(
+      binding: WebOAuthIntentCommand['payload'],
+      fields: Partial<WebOAuthResolveCommand['payload']> = {},
+      emailVerified = true,
+    ) {
+      const body = resolveCommand(binding, fields);
+      return { ...body, credentialProofVersion: 1, payload: { ...body.payload, emailVerified } };
+    }
+    it.each([false, true])(
+      'creates only complete identities and retains the Apple subject without email (prepared=%s)',
+      async (prepared) => {
+        if (prepared)
+          await db.transaction((tx) => prepareProjectionUnderUsersTableLock(tx, { projectionId: randomUUID() }));
+        const subject = randomUUID();
+        const create = callback(await start('apple'), { subject, email: 'New-Sender@Example.test', image: 'initial' });
+        const first = resolved(await prePost('resolve', create));
+        expect(first).toMatchObject({
+          createdUser: true,
+          user: { email: 'new-sender@example.test', image: 'initial', emailVerified: null },
+          credentialProof: { userId: first.user.id, authenticatedAt: null, linkGuarded: false },
+        });
+        expect(first.webSession).toBeUndefined();
+        expect(await prePost('resolve', create)).toMatchObject({ status: 409, body: { code: 'replayed' } });
+        const returning = resolved(
+          await prePost(
+            'resolve',
+            callback(await start('apple'), { subject, email: null, image: 'changed' }, false),
+            1,
+          ),
+        );
+        expect(returning.user).toEqual(first.user);
+        expect(returning.createdUser).toBe(false);
+        expect(await counts()).toMatchObject({ users: 1, profiles: 1, accounts: 1, reservations: 0 });
+      },
+    );
+    it('refuses implicit email linking, unverifiable creation, and live-actor creation', async () => {
+      const owner = randomUUID();
+      await db.insert(users).values({ id: owner, email: '  Occupied@Example.test ', name: 'Climber' });
+      expect(await prePost('resolve', callback(await start(), { email: 'occupied@example.test' }))).toMatchObject({
+        status: 409,
+        body: { code: 'email_conflict' },
+      });
+      expect(await prePost('resolve', callback(await start(), { email: 'free@example.test' }, false))).toMatchObject({
+        status: 409,
+        body: { code: 'identity_unavailable' },
+      });
+      const actor = await actorCookie(owner);
+      expect(
+        await prePost('resolve', callback(await start('apple', actor), { email: 'new@example.test' })),
+      ).toMatchObject({ status: 409, body: { code: 'link_required' } });
+      expect(await counts()).toMatchObject({ users: 1, accounts: 0, profiles: 0, reservations: 0 });
+    });
+    it('rejects a changed SID and a denied original session, and preserves original age for an established subject', async () => {
+      const owner = randomUUID(),
+        subject = randomUUID(),
+        sid = randomUUID();
+      await db.insert(users).values({ id: owner, email: 'owner@example.test' });
+      await db
+        .insert(accounts)
+        .values({ userId: owner, type: 'oauth', provider: 'google', providerAccountId: subject });
+      const authTime = Math.floor(Date.now() / 1000) - 3600;
+      const actor = await publicJwt.encode({
+        secret: actorSecret,
+        token: { sub: owner, authSessionId: sid, auth_time: authTime, link_guarded: true },
+        maxAge: 3600,
+      });
+      const binding = await start('google', actor);
+      expect(
+        await prePost('resolve', callback({ ...binding, actorCookie: await actorCookie(owner) }, { subject })),
+      ).toMatchObject({ status: 409 });
+      const outcome = resolved(await prePost('resolve', callback(binding, { subject })));
+      expect(outcome.credentialProof).toMatchObject({
+        authSessionId: sid,
+        authenticatedAt: new Date(authTime * 1000).toISOString(),
+        linkGuarded: true,
+      });
+      const next = await start('google', actor);
+      await db
+        .insert(authSessionDenials)
+        .values({ sessionId: sid, userId: owner, expiresAt: new Date(Date.now() + 3600_000) });
+      expect(await prePost('resolve', callback(next, { subject }))).toMatchObject({ status: 409 });
+    });
+    it('serializes two subjects on a free address across independent servers', async () => {
+      const first = callback(await start(), { email: 'race@example.test' });
+      const second = callback(await start('apple'), { email: 'RACE@example.test' });
+      const results = await Promise.all([prePost('resolve', first), prePost('resolve', second, 1)]);
+      expect(results.map((result) => result.status).sort((left, right) => left - right)).toEqual([200, 409]);
+      expect(results.find((result) => result.status === 409)?.body).toMatchObject({ code: 'email_conflict' });
+      expect(await counts()).toMatchObject({ users: 1, accounts: 1, profiles: 1, reservations: 0 });
+    });
+    it('resolves simultaneous claims of one subject to one owner even with different emails', async () => {
+      const subject = randomUUID();
+      const first = callback(await start(), { subject, email: 'first@example.test' });
+      const second = callback(await start(), { subject, email: 'second@example.test' });
+      const replies = (await Promise.all([prePost('resolve', first), prePost('resolve', second, 1)])).map(resolved);
+      expect(replies.filter((reply) => reply.createdUser)).toHaveLength(1);
+      expect(replies[0].user).toEqual(replies[1].user);
+      expect(await counts()).toMatchObject({ users: 1, accounts: 1, profiles: 1, reservations: 0 });
+    });
+    it('keeps the intent unused and removes partial writes after a provider-insert failure', async () => {
+      const subject = 'synthetic-pre-enforcement-rollback';
+      const create = callback(await start(), { subject });
+      const before = await counts();
+      await admin(
+        sql`ALTER TABLE public.accounts ADD CONSTRAINT test_refuse_provider CHECK ("providerAccountId" <> 'synthetic-pre-enforcement-rollback')`,
+      );
+      try {
+        expect(await prePost('resolve', create)).toMatchObject({ status: 503 });
+        expect(await counts()).toEqual(before);
+        expect(await db.select({ consumed: authWebOAuthIntents.consumedAt }).from(authWebOAuthIntents)).toEqual([
+          { consumed: null },
+        ]);
+      } finally {
+        await admin(sql`ALTER TABLE public.accounts DROP CONSTRAINT test_refuse_provider`);
+      }
+      expect(await prePost('resolve', create)).toMatchObject({ status: 200 });
+    });
+    it('refuses disabled, browser-origin, stale, cross-family, canonical-session and post-enforcement commands', async () => {
+      const binding = await start();
+      const create = callback(binding);
+      expect(
+        await post('resolve', create, {
+          path: PRE_ENFORCEMENT_WEB_OAUTH_PATHS.resolve,
+          extraHeaders: { origin: 'https://example.test' },
+        }),
+      ).toMatchObject({ status: 401 });
+      expect(await prePost('resolve', { ...create, webSession: {} })).toMatchObject({ status: 400 });
+      expect(await prePost('resolve', { ...create, issuedAt: new Date(0).toISOString() })).toMatchObject({
+        status: 400,
+      });
+      await db.transaction(async (tx) => {
+        await prepareProjectionUnderUsersTableLock(tx, { projectionId: authority.expectedProjectionId });
+        await tx.update(authEmailProjection).set({ phase: 'enforced' });
+      });
+      expect(await post('resolve', resolveCommand(binding))).toMatchObject({ status: 409 });
+      expect(await prePost('resolve', create)).toMatchObject({ status: 503 });
+      vi.stubEnv('CURRENT_STORE_PRE_ENFORCEMENT_WEB_OAUTH_MODE', 'legacy');
+      expect(await prePost('resolve', create)).toMatchObject({ status: 404 });
+      expect(await counts()).toMatchObject({ users: 0, accounts: 0, profiles: 0 });
+    });
   });
 });

@@ -1,24 +1,17 @@
 import { readFirstPartySession } from '../authority/session-reader';
 import { readLockedWebSubjectState } from './web-credential-state';
 import { issueWebCredentialProof } from './web-credential-proof';
-import { createHash } from 'node:crypto';
-import { executeFirstRow, type DbInstance } from '@boardsesh/db/client';
-import { authSubjectCutoffs, authWebOAuthCommands, authWebOAuthIntents, users } from '@boardsesh/db/schema/auth';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { type DbInstance } from '@boardsesh/db/client';
+import { authWebOAuthIntents, users } from '@boardsesh/db/schema/auth';
+import { eq, sql } from 'drizzle-orm';
 import {
-  AUTH_COMMAND_FUTURE_SKEW_MS,
-  AUTH_COMMAND_MAX_AGE_MS,
-  AUTH_COMMAND_TIMEOUT_MS,
   WEB_OAUTH_GOOGLE_NONCE_DOMAIN,
   WEB_OAUTH_PROTOCOL_VERSION,
   providerSecurityMode,
   webOAuthProviderSchema,
-  webOAuthIntentReplySchema,
   webOAuthResolveReplySchema,
-  type WebOAuthCommand,
   type WebOAuthIntentCommand,
   type WebOAuthResolveCommand,
-  type WebOAuthResolveDenialCode,
   type WebOAuthIntentReply,
   type WebOAuthResolveReply,
   type WebOAuthSessionRequest,
@@ -28,11 +21,10 @@ import {
   captureExpectedAuthority,
   lockEnforcedProjection,
   lockProviderSubject,
-  lockSubjectRow,
   type CurrentStoreTransaction,
   type ExpectedCurrentStoreAuthority,
 } from './foundation-context';
-import { readNegativeWebOAuthActor, webOAuthActorStillValid, type NegativeWebOAuthActor } from './web-oauth-actor';
+import { webOAuthActorStillValid } from './web-oauth-actor';
 import { resolveReservedCurrentStoreOAuthIdentity } from './provider-oauth-identity';
 import { readIdentityAuthority, revalidateIdentityAuthority } from '../authority/router';
 import { bindIdentityAuthority } from '../authority/identity-authority';
@@ -47,81 +39,19 @@ import {
   googleReauthenticationDeadline,
 } from '../authority/provider-security-policy';
 
-export const WEB_OAUTH_INTENT_LIFETIME_MS = 15 * 60_000;
+export { WEB_OAUTH_INTENT_LIFETIME_MS } from './web-oauth-flow';
+import {
+  digest,
+  denied,
+  nowMilliseconds,
+  claim,
+  captureActor,
+  actorGeneration,
+  sameBinding,
+  insertWebOAuthIntent,
+  consumeWebOAuthIntent,
+} from './web-oauth-flow';
 type Unavailable = { readonly outcome: 'unavailable' };
-type Intent = typeof authWebOAuthIntents.$inferSelect;
-
-function digest(parts: readonly string[]) {
-  return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
-}
-function denied<
-  Operation extends 'intent' | 'resolve',
-  Code extends WebOAuthResolveDenialCode = 'identity_unavailable',
->(operation: Operation, requestId: string, code: Code = 'identity_unavailable' as Code) {
-  return {
-    webOAuthProtocolVersion: WEB_OAUTH_PROTOCOL_VERSION,
-    operation,
-    requestId,
-    outcome: 'denied',
-    code,
-  } as const;
-}
-async function nowMilliseconds(transaction: CurrentStoreTransaction) {
-  const row = await executeFirstRow<{ milliseconds: string | number }>(
-    transaction,
-    sql`SELECT floor(extract(epoch from clock_timestamp()) * 1000) AS milliseconds`,
-  );
-  const milliseconds = Number(row?.milliseconds);
-  if (!Number.isSafeInteger(milliseconds)) throw new Error('Web OAuth clock unavailable');
-  return milliseconds;
-}
-async function claim(
-  transaction: CurrentStoreTransaction,
-  command: Pick<WebOAuthCommand, 'issuedAt' | 'operation' | 'requestId'>,
-) {
-  const issuedAt = Date.parse(command.issuedAt);
-  assertFresh(issuedAt);
-  const inserted = await transaction
-    .insert(authWebOAuthCommands)
-    .values({
-      commandHash: digest(['web-oauth-command-v1', command.requestId.toLowerCase()]),
-      operation: command.operation,
-      issuedAt: new Date(issuedAt),
-      expiresAt: new Date(issuedAt + AUTH_COMMAND_MAX_AGE_MS + AUTH_COMMAND_FUTURE_SKEW_MS + AUTH_COMMAND_TIMEOUT_MS),
-    })
-    .onConflictDoNothing()
-    .returning({ commandHash: authWebOAuthCommands.commandHash });
-  return inserted.length === 1;
-}
-async function captureActor(cookie: string | null, secret: string) {
-  try {
-    return { actor: await readNegativeWebOAuthActor(cookie, secret), valid: true };
-  } catch {
-    return { actor: null, valid: false };
-  }
-}
-async function actorGeneration(transaction: CurrentStoreTransaction, actor: NegativeWebOAuthActor | null) {
-  if (!actor) return { valid: true, generation: null };
-  const user = await lockSubjectRow(transaction, actor.userId);
-  const [cutoff] = await transaction
-    .select()
-    .from(authSubjectCutoffs)
-    .where(eq(authSubjectCutoffs.userId, actor.userId))
-    .for('update');
-  return { valid: Boolean(user) && !cutoff?.deletedAt, generation: cutoff?.generation ?? 0 };
-}
-function sameBinding(before: Intent, after: Intent) {
-  return (
-    before.intentHash === after.intentHash &&
-    before.provider === after.provider &&
-    before.flowHash === after.flowHash &&
-    before.actorUserId === after.actorUserId &&
-    before.actorLineageHash === after.actorLineageHash &&
-    before.actorObservedGeneration === after.actorObservedGeneration &&
-    before.issuedAt.getTime() === after.issuedAt.getTime() &&
-    before.expiresAt.getTime() === after.expiresAt.getTime()
-  );
-}
 
 /**
  * A Google sign-in counts as fresh only with a signed `auth_time` the backend
@@ -183,31 +113,13 @@ export async function recordWebOAuthIntent(
       if (!captured.valid || !webOAuthActorStillValid(captured.actor)) return denied('intent', requestId);
       const actor = await actorGeneration(transaction, captured.actor);
       if (!actor.valid || !webOAuthActorStillValid(captured.actor)) return denied('intent', requestId);
-      const now = await nowMilliseconds(transaction);
-      const expiresAt = new Date(now + WEB_OAUTH_INTENT_LIFETIME_MS);
-      const inserted = await transaction
-        .insert(authWebOAuthIntents)
-        .values({
-          intentHash: digest(['web-oauth-intent-v1', provider, flow]),
-          provider,
-          flowHash: flow,
-          actorUserId: captured.actor?.userId ?? null,
-          actorLineageHash: captured.actor?.lineageHash ?? null,
-          actorObservedGeneration: actor.generation,
-          issuedAt: new Date(now),
-          expiresAt,
-        })
-        .onConflictDoNothing()
-        .returning({ intentHash: authWebOAuthIntents.intentHash });
-      if (inserted.length !== 1) return denied('intent', requestId, 'replayed');
-      return webOAuthIntentReplySchema.parse({
-        webOAuthProtocolVersion: WEB_OAUTH_PROTOCOL_VERSION,
-        operation: 'intent',
-        requestId,
-        outcome: 'recorded',
-        flow,
-        expiresAt: expiresAt.toISOString(),
-      });
+      return insertWebOAuthIntent(
+        transaction,
+        { requestId, provider, flow },
+        digest(['web-oauth-intent-v1', provider, flow]),
+        captured.actor,
+        actor.generation,
+      );
     };
     const result = await execute();
     // Every committing result, including denials and nonce conflicts, passes
@@ -407,18 +319,7 @@ export async function resolveWebOAuthIdentity(
       }
       if (ownedActorOnly && !(await claim(transaction, { requestId, issuedAt, operation: 'resolve' })))
         return denied('resolve', requestId, 'replayed');
-      const consumed = await transaction
-        .update(authWebOAuthIntents)
-        .set({ consumedAt: sql`clock_timestamp()` })
-        .where(
-          and(
-            eq(authWebOAuthIntents.intentHash, intentHash),
-            isNull(authWebOAuthIntents.consumedAt),
-            sql`${authWebOAuthIntents.expiresAt} > clock_timestamp()`,
-          ),
-        )
-        .returning({ intentHash: authWebOAuthIntents.intentHash });
-      if (consumed.length !== 1) return denied('resolve', requestId);
+      if (!(await consumeWebOAuthIntent(transaction, intentHash))) return denied('resolve', requestId);
       // Users rows in one pass, in id order, each at its final strength: the
       // provider's owner FOR UPDATE (identity resolution writes its rows) and
       // the presented account FOR UPDATE (its session is revoked). Crossed
