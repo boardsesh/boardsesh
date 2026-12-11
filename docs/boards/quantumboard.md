@@ -5,8 +5,9 @@ in Boardsesh, save drafts offline, and publish climbs to Boardsesh while online.
 The owner confirmed Quantum's permission to use its trademarks, release this
 proof of concept and publish catalogue snapshots on 2026-11-26.
 
-The design and unanswered API/controller questions are recorded in
-[#8179](https://github.com/boardsesh/boardsesh/pull/8179). Account linking, writes
+The sync design is in [board-manufacturer-sync.md](../integrations/board-manufacturer-sync.md),
+and the unanswered API and controller questions for eWalls are in
+[quantum-ewalls.md](../integrations/quantum-ewalls.md). Account linking, writes
 to eWalls, duplicate-climb display merging, Belay and phone-to-phone session
 control transfer remain follow-ups. Separate source climbs keep their identities
 and may appear separately in this proof of concept.
@@ -16,7 +17,9 @@ boards. Provider-specific acquisition, physical identity checks, drawing, and
 Bluetooth commands live behind adapters.
 
 The catalogue comes directly from eWalls. The implementation follows the
-[Android 2.6.5 API and Bluetooth research](https://github.com/boardsesh/boardsesh/pull/7926).
+Android 2.6.5 research from [#7926](https://github.com/boardsesh/boardsesh/pull/7926):
+the [API notes](../integrations/QUANTUM_API_SPEC.md) and the
+[Bluetooth protocol](../../packages/shared/quantum-ble-protocol/docs/QUANTUM_BLUETOOTH_PROTOCOL_SPEC.md).
 Personal account synchronization and outbound writes remain tracked in
 [#7921](https://github.com/boardsesh/boardsesh/issues/7921), under the
 [Quantum support epic](https://github.com/boardsesh/boardsesh/issues/7917).
