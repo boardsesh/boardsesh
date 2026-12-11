@@ -418,6 +418,10 @@ const sprayExposureSchema = readFileSync(
   new URL('../../../db/drizzle/0344_observe_spray_inventory.sql', import.meta.url),
   'utf8',
 );
+const consolidationSchema = readFileSync(
+  new URL('../../../db/drizzle/0369_account_consolidation.sql', import.meta.url),
+  'utf8',
+);
 
 export const schemaSQL = `
   DROP TABLE IF EXISTS logbook_snapshot_session_chunks;
@@ -2837,4 +2841,6 @@ CREATE INDEX "board_climb_events_chronological_idx" ON "board_climb_events" USIN
   ${gymDirectoryRepairActorRetentionSchema};
   DROP TABLE IF EXISTS board_benchmark_marks;
   ${benchmarkMarksSchema};
+  DROP TABLE IF EXISTS account_consolidation_batches, account_consolidation_members, account_consolidation_session_proofs, account_consolidation_tick_aliases, account_consolidation_import_aliases, account_consolidation_session_aliases, account_consolidation_group_audits;
+  ${consolidationSchema}
 `;

@@ -9,6 +9,15 @@ import {
 
 export const WEB_ROLE = 'boardsesh_web';
 export const quoteIdentifier = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
+/** Operator-written provenance; import/statistics readers use three alias tables. */
+const CONSOLIDATION_PROVENANCE_TABLES: readonly string[] = Object.freeze([
+  'account_consolidation_batches',
+  'account_consolidation_members',
+  'account_consolidation_tick_aliases',
+  'account_consolidation_import_aliases',
+  'account_consolidation_session_aliases',
+  'account_consolidation_group_audits',
+]);
 /** Partner state is served through backend APIs, never directly by the web database role. */
 export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
   'partner_developer_emails',
@@ -28,6 +37,12 @@ export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
   'partner_webhook_feed_state',
   'partner_webhook_debounce',
   'partner_webhook_endpoint_state',
+]);
+const WEB_UNREADABLE_IDENTITY_TABLES: readonly string[] = Object.freeze([
+  ...BACKEND_ONLY_PARTNER_TABLES,
+  'account_consolidation_batches',
+  'account_consolidation_session_aliases',
+  'account_consolidation_group_audits',
 ]);
 /** Identity tables outside the `auth_`/`oauth_` prefixes. The web role may read them, never write. */
 export const NAMED_IDENTITY_TABLES: readonly string[] = Object.freeze([
@@ -49,6 +64,7 @@ export const NAMED_IDENTITY_TABLES: readonly string[] = Object.freeze([
   // aurora_credentials as the trigger's owner, so a web write here would reach
   // a table the web may only read.
   'moonboard_import_jobs',
+  ...CONSOLIDATION_PROVENANCE_TABLES,
   ...BACKEND_ONLY_PARTNER_TABLES,
 ]);
 export function protectedIdentityTable(name: string): boolean {
@@ -150,7 +166,7 @@ export function fencePlan(catalog: FenceCatalog, options: { readonly ddlOwner?: 
       if (relation.name === SPRAY_EXPOSURE_EVENT_SEQUENCE) continue;
       // An identity table's own sequence stays closed: the web never inserts there.
       const identitySequence = !!relation.sequenceOwner && protectedIdentityTable(relation.sequenceOwner);
-      if (identitySequence && !BACKEND_ONLY_PARTNER_TABLES.includes(relation.sequenceOwner!))
+      if (identitySequence && !WEB_UNREADABLE_IDENTITY_TABLES.includes(relation.sequenceOwner!))
         rollback.push(`GRANT USAGE ON SEQUENCE ${target} TO ${role};`);
       else if (identitySequence) continue;
       else apply.push(`GRANT USAGE ON SEQUENCE ${target} TO ${role};`);
@@ -164,12 +180,13 @@ export function fencePlan(catalog: FenceCatalog, options: { readonly ddlOwner?: 
     const readable =
       relation.name !== 'auth_session' &&
       relation.name !== '__drizzle_migrations' &&
-      !BACKEND_ONLY_PARTNER_TABLES.includes(relation.name) &&
+      !WEB_UNREADABLE_IDENTITY_TABLES.includes(relation.name) &&
       !GYM_INVENTORY_PRIVATE_TABLES.includes(relation.name) &&
       ['r', 'p'].includes(relation.kind);
     if (readable) apply.push(`GRANT SELECT ON TABLE ${target} TO ${role};`);
     if (!identity && readable) apply.push(`GRANT INSERT, UPDATE, DELETE ON TABLE ${target} TO ${role};`);
-    if (identity && readable) rollback.push(`GRANT INSERT, UPDATE, DELETE ON TABLE ${target} TO ${role};`);
+    if (identity && readable && !CONSOLIDATION_PROVENANCE_TABLES.includes(relation.name))
+      rollback.push(`GRANT INSERT, UPDATE, DELETE ON TABLE ${target} TO ${role};`);
   }
   for (const routine of catalog.routines) {
     if (options.ddlOwner && catalog.routineOwners?.[routine] !== options.ddlOwner) continue;
@@ -370,7 +387,7 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
     if (relation.maintain) throw new Error('UNREVIEWED_MAINTAIN_PATH');
     if (
       (relation.name === 'auth_session' ||
-        BACKEND_ONLY_PARTNER_TABLES.includes(relation.name) ||
+        WEB_UNREADABLE_IDENTITY_TABLES.includes(relation.name) ||
         ['v', 'm', 'f'].includes(relation.kind)) &&
       relation.reads
     )
