@@ -1027,7 +1027,7 @@
       "geometryMissing": "Les positions LED ne sont pas encore prêtes pour ce bloc",
       "multiFrameUnsupported": "Les blocs à plusieurs séquences ne peuvent pas encore être allumés sur Quantum",
       "tooManyHolds": "Ce bloc dépasse la limite de 92 lumières de Boardsesh",
-      "actionFailed": "Impossible de mettre la board à jour. Réessayez.",
+      "actionFailed": "Impossible de mettre la board à jour. Réessaie.",
       "active": "Allumé sur le mur",
       "remove": "Éteindre mes lumières",
       "removeColor": "Éteindre mes lumières ({{color}})",
