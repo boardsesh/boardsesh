@@ -15,12 +15,6 @@ import { useAuth } from '../../../providers/auth-provider';
 import { useSyncIssuesSection } from '../root/use-sync-issues';
 import { buildAccountModel, type ProjectNewsEmailInput } from './account-model';
 
-/**
- * Screenshot mode never shows anything about supporting Boardsesh, and the
- * project news switch mentions it, so store captures leave it out.
- */
-const SCREENSHOT_MODE = process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1';
-
 export function AccountSettingsScreen() {
   const { t } = useTranslation('common');
   const { isAuthenticated } = useAuth();
@@ -32,7 +26,7 @@ export function AccountSettingsScreen() {
   const syncIssues = useSyncIssuesSection();
   const email = profile?.email ?? null;
 
-  const showProjectNews = isAuthenticated && !SCREENSHOT_MODE;
+  const showProjectNews = isAuthenticated;
   const projectNewsQuery = useProjectNewsEmailConsent(showProjectNews);
   const setProjectNews = useSetProjectNewsEmailConsent();
   const effectiveOffline = useConnectivityField(selectEffectiveOffline);

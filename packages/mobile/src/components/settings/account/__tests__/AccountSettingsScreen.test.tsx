@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 //
-// The screenshot-mode gate on the "Email me project news" switch. Its footer
-// mentions supporting Boardsesh, and store captures never show anything about
-// that, so the screen must hand the model no switch AND never ask the server
-// for the answer while EXPO_PUBLIC_SCREENSHOT_MODE is '1'. No store Maestro
-// flow opens Settings › Account, so this test is the only guard.
+// The sign-in gate on the "Email me project news" switch: a signed-out
+// climber gets no switch and the screen never asks the server for the answer.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement, type ComponentType } from 'react';
 import { cleanup, render, waitFor } from '@testing-library/react';
@@ -12,6 +9,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { MoreFormModel } from '../../../MoreForm.types';
 
 const state = vi.hoisted(() => ({
+  isAuthenticated: true,
   model: null as MoreFormModel | null,
   request: vi.fn(),
 }));
@@ -45,12 +43,10 @@ vi.mock('../../../../lib/haptics', () => ({ hapticLight: vi.fn(), hapticSelectio
 vi.mock('../../../../lib/settings-analytics', () => ({
   withSettingTracking: (model: MoreFormModel) => model,
 }));
-vi.mock('../../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
+vi.mock('../../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: state.isAuthenticated }) }));
 vi.mock('../../root/use-sync-issues', () => ({ useSyncIssuesSection: () => null }));
 
 async function renderScreen() {
-  // SCREENSHOT_MODE is read once at module load, so each case imports a fresh copy.
-  vi.resetModules();
   const { AccountSettingsScreen } = (await import('../AccountSettingsScreen')) as {
     AccountSettingsScreen: ComponentType;
   };
@@ -64,6 +60,7 @@ function sectionKeys(): string[] {
 
 describe('AccountSettingsScreen project news switch', () => {
   beforeEach(() => {
+    state.isAuthenticated = true;
     state.model = null;
     state.request.mockReset();
     state.request.mockResolvedValue({
@@ -73,11 +70,10 @@ describe('AccountSettingsScreen project news switch', () => {
 
   afterEach(() => {
     cleanup();
-    vi.unstubAllEnvs();
   });
 
-  it('leaves the switch out and never asks the server in screenshot mode', async () => {
-    vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '1');
+  it('leaves the switch out and never asks the server while signed out', async () => {
+    state.isAuthenticated = false;
     await renderScreen();
 
     expect(sectionKeys()).toContain('accountActions');
@@ -87,8 +83,7 @@ describe('AccountSettingsScreen project news switch', () => {
     expect(state.request).not.toHaveBeenCalled();
   });
 
-  it('shows the switch and loads the answer for a signed-in climber outside screenshot mode', async () => {
-    vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '');
+  it('shows the switch and loads the answer for a signed-in climber', async () => {
     await renderScreen();
 
     expect(sectionKeys()).toContain('projectNewsEmail');

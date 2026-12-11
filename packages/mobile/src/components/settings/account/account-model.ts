@@ -3,8 +3,7 @@ import type { SettingsTranslate } from '../root/settings-pages';
 import { buildSyncIssuesSection, type SyncIssuesSectionInput } from '../root/sync-issues-section';
 
 /**
- * The "Email me project news" switch. `null` hides the section: signed out,
- * or screenshot mode, which never shows anything about supporting Boardsesh.
+ * The "Email me project news" switch. `null` hides the section while signed out.
  */
 export type ProjectNewsEmailInput = {
   /** The answer on screen: the save in flight, else the account's, else off. */

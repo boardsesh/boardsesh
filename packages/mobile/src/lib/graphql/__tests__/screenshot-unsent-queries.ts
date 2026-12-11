@@ -85,8 +85,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetMyBoardSerialConfigs',
   'GetMyConnectedApps', // Only Settings › Connected apps; no capture flow opens it.
   'GetMyGyms',
-  // Settings › Account hides the project news switch in screenshot mode.
-  'GetMyProjectNewsEmailConsent',
+  'GetMyProjectNewsEmailConsent', // Only Settings › Account; no capture flow opens it.
   'GetMyRoles',
   'GetMySprayWallLifecycle',
   'GetMySprayWalls',

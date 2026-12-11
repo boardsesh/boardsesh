@@ -10,10 +10,9 @@ There is no bulk sender in this repo. Build one only against the rules below.
 ## What climbers see
 
 - **App:** Settings → Account → Email → "Email me project news". Off by
-  default. Hidden while signed out and in screenshot mode
-  (`EXPO_PUBLIC_SCREENSHOT_MODE=1`), because store captures never show
-  anything about supporting Boardsesh. Disabled offline: an answer is recorded
-  by the server when it lands, never queued.
+  default. Hidden while signed out. No store capture flow opens this page, so
+  the switch never reaches a store screenshot. Disabled offline: an answer is
+  recorded by the server when it lands, never queued.
 - **Website:** the same switch on `/settings`, below Analytics.
 - **Privacy policy:** `/privacy`, "What we collect", "Project news email", in
   all four locales.
