@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-10T22:35:59.647Z",
+  "generatedAt": "2026-12-11T09:02:04.107Z",
   "entries": [
+    {
+      "prNumber": 8524,
+      "category": "fixed",
+      "title": "Your MoonBoard copy keeps updating after a connection drop.",
+      "mergedAt": "2026-12-11T08:41:43Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8524",
+      "body": "Favourites and playlists arrive after a slow copy."
+    },
     {
       "prNumber": 8517,
       "category": "new",

@@ -4,6 +4,13 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-11
+
+### Fixed
+
+- Your MoonBoard copy keeps updating after a connection drop. ([#8524](https://github.com/boardsesh/boardsesh/pull/8524))
+  Favourites and playlists arrive after a slow copy.
+
 ## 2026-12-10
 
 ### New
