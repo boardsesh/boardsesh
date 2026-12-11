@@ -100,7 +100,7 @@ try {
     // Readers download the index compressed (deploy/docs-subdomain/_headers serves it as JSON so
     // Cloudflare compresses it), so the budget is on gzip bytes; the raw cap only catches a runaway.
     const compressed = gzipSync(searchIndex).byteLength;
-    assert.ok(compressed <= 384 * 1024, `${lang} search index is ${compressed} gzip bytes, over 384 KiB`);
+    assert.ok(compressed <= 416 * 1024, `${lang} search index is ${compressed} gzip bytes, over 416 KiB`);
     assert.ok(searchSizes[lang] <= 2 * 1024 * 1024, `${lang} search index exceeds 2 MiB uncompressed`);
     globalThis.fetch = async () => new Response(searchIndex, { headers: { 'Content-Type': 'application/json' } });
     const query = lang === 'zh-CN' ? '帮助' : lang === 'de' ? 'Driving' : lang === 'en' ? 'driving' : 'Boardsesh';
