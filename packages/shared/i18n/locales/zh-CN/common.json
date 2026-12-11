@@ -1369,5 +1369,23 @@
     "continue": "继续使用 Boardsesh",
     "formPending": "术语问卷还在准备中。你仍然可以在「设置 → 通用 → 帮助翻译」中参与改进。",
     "formDescription": "填写 Google 问卷，帮我们把攀岩术语翻得更地道。"
+  },
+  "feedbackAttachments": {
+    "addAria": "添加图片或录屏",
+    "removeAria": "移除 {{name}}",
+    "attachedCount_one": "已附加 {{count}} 个文件",
+    "attachedCount_other": "已附加 {{count}} 个文件",
+    "fileSize": "{{size}} MiB",
+    "publicWarning": "附加的图片和录屏会公开发布到 GitHub。提交前请检查其中是否包含隐私信息。",
+    "limits": "最多 4 个文件。每段录屏不超过 95 MiB。",
+    "unsupported": "请选择图片或 MP4、MOV、WebM 格式的录屏。",
+    "tooLarge": "这段录屏超过 95 MiB。请剪短后重新分享。",
+    "tooMany": "最多可附加 4 个文件，已保留前 4 个。",
+    "pickFailed": "无法读取此文件，请选择另一个。",
+    "uploadFailed": "无法上传文件，你的报告仍保留在这里，请重试。",
+    "saveFailed": "无法保存草稿。请保持此报告打开并重试。",
+    "cleanupFailed": "你的报告已提交。再次点按“发送”以清除此草稿。",
+    "missingDraft": "这份分享的报告已不可用，请重新分享文件。",
+    "receiveFailed": "无法附加分享的文件，请重新分享以重试。"
   }
 }

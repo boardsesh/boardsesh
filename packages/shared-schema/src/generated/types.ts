@@ -503,6 +503,7 @@ export type AppFeedbackReport = {
   needsReply: Scalars['Boolean']['output'];
   platform: Scalars['String']['output'];
   rating?: Maybe<Scalars['Int']['output']>;
+  recordingUrls: Array<Scalars['String']['output']>;
   releaseContext?: Maybe<ReleaseContext>;
   reporter?: Maybe<AppFeedbackReporter>;
   resolvedAt?: Maybe<Scalars['String']['output']>;
@@ -547,7 +548,7 @@ export type AppFeedbackStatusCounts = {
 };
 
 /**
- * Type filter for the admin feedback list. `bugs` = shake-bug/drawer-bug
+ * Type filter for the admin feedback list. `bugs` = shake-bug/drawer-bug/share-bug
  * sources, `ratings` = prompt/drawer-feedback sources, `all` = everything.
  */
 export type AppFeedbackTypeFilter = 'all' | 'bugs' | 'ratings';
@@ -14527,6 +14528,11 @@ export type SubmitAppFeedbackInput = {
   platform: Scalars['String']['input'];
   /** 1–5 star rating. Null for bug reports. */
   rating?: InputMaybe<Scalars['Int']['input']>;
+  /**
+   * Keys from POST /api/feedback-recordings. Bug reports allow four combined
+   * screenshots and recordings; excess recording keys are clipped.
+   */
+  recordingKeys?: InputMaybe<Array<Scalars['String']['input']>>;
   releaseContext?: InputMaybe<ReleaseContextInput>;
   /**
    * Object keys returned by `POST /api/feedback-screenshots`, at most
@@ -14539,7 +14545,7 @@ export type SubmitAppFeedbackInput = {
   sizeId?: InputMaybe<Scalars['Int']['input']>;
   /**
    * Where the feedback originated: 'prompt' | 'drawer-feedback' (rating flows)
-   * or 'shake-bug' | 'drawer-bug' (bug reports).
+   * or 'shake-bug' | 'drawer-bug' | 'share-bug' (bug reports).
    */
   source: Scalars['String']['input'];
 };
@@ -17587,6 +17593,7 @@ export type AppFeedbackReportResolvers<
   needsReply?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   platform?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   rating?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  recordingUrls?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   releaseContext?: Resolver<Maybe<ResolversTypes['ReleaseContext']>, ParentType, ContextType>;
   reporter?: Resolver<Maybe<ResolversTypes['AppFeedbackReporter']>, ParentType, ContextType>;
   resolvedAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;

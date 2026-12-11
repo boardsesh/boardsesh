@@ -43,6 +43,7 @@ import { DrawerHostProvider } from './providers/drawer-host-provider';
 import { BleControlSheetProvider } from './providers/ble-control-sheet-provider';
 import { DeepLinkProvider } from './providers/deep-link-provider';
 import { ShareTargetProvider } from './providers/share-target-provider';
+import { ShareReceiptProvider } from './providers/share-receipt-provider';
 import { TabBarHeightProvider } from './providers/tab-bar-height-provider';
 import { BottomChromeMetricsProvider } from './hooks/use-bottom-chrome-metrics';
 import { FeatureFlagsProvider, type FeatureFlags } from './providers/feature-flags-provider';
@@ -426,22 +427,23 @@ function RootLayout() {
                           {/* Applies Observe flags, then flushes persisted telemetry on
                           foreground transitions once PostHog resolves. Null render. */}
                           <ObserveRuntimeConfigSync />
-                          <AuthProvider onReady={onAuthReady}>
-                            <PartyProfileProvider>
-                              {integrationSmoke ? null : <ConsentGate />}
-                              {/* Stamps the active board's gym on every event. Null render. */}
-                              <AnalyticsGymProperties />
-                              {/* Records board opens, which order "Your boards". Null render. */}
-                              <BoardOpenRecorder />
-                              <ConnectionSettingsProvider>
-                                <ToastProvider>
-                                  <ClimbActionsDataWrapper>
-                                    <QueueSnackbarProvider>
-                                      <QueueProvider>
-                                        <BoardAdapterWrapper>
-                                          <PlaylistsAdapterWrapper>
-                                            <BoardProviderWrapper>
-                                              {/* BottomSheetModalProvider sits inside the board
+                          <ShareReceiptProvider>
+                            <AuthProvider onReady={onAuthReady}>
+                              <PartyProfileProvider>
+                                {integrationSmoke ? null : <ConsentGate />}
+                                {/* Stamps the active board's gym on every event. Null render. */}
+                                <AnalyticsGymProperties />
+                                {/* Records board opens, which order "Your boards". Null render. */}
+                                <BoardOpenRecorder />
+                                <ConnectionSettingsProvider>
+                                  <ToastProvider>
+                                    <ClimbActionsDataWrapper>
+                                      <QueueSnackbarProvider>
+                                        <QueueProvider>
+                                          <BoardAdapterWrapper>
+                                            <PlaylistsAdapterWrapper>
+                                              <BoardProviderWrapper>
+                                                {/* BottomSheetModalProvider sits inside the board
                                     providers (gorhom's BottomSheetModal portals
                                     PlayDrawer → QuickTickBar here, so the host
                                     must be able to see BoardAdapter/BoardProvider
@@ -452,7 +454,7 @@ function RootLayout() {
                                     exist before the picker mounts or gorhom
                                     throws "BottomSheetModalInternalContext
                                     cannot be null". */}
-                                              {/* Board presence ("now on the wall") owns the
+                                                {/* Board presence ("now on the wall") owns the
                                     connected boardId + the wall feed. Wraps
                                     BottomSheetModalProvider so gorhom-portaled
                                     sheets (PlayDrawer, BoardSheet) — which render
@@ -461,27 +463,27 @@ function RootLayout() {
                                     Also OUTSIDE BluetoothProviderWrapper /
                                     DrawerHostProvider so the BLE flow + Board sheet
                                     can use it. */}
-                                              <MobileBoardPresenceProvider>
-                                                {/* Serializes every native bottom-sheet present/dismiss so two
+                                                <MobileBoardPresenceProvider>
+                                                  {/* Serializes every native bottom-sheet present/dismiss so two
                                               never overlap on the same presenter — the iOS UIKit deadlock
                                               that froze the whole UI. Ancestor of every sheet (BLE, drawer
                                               host, user drawer). See sheet-presentation-provider.tsx. */}
-                                                <SheetPresentationProvider>
-                                                  <BottomSheetModalProvider>
-                                                    <BluetoothProviderWrapper>
-                                                      {/* Drives the Rogue workout timer paired to the active
+                                                  <SheetPresentationProvider>
+                                                    <BottomSheetModalProvider>
+                                                      <BluetoothProviderWrapper>
+                                                        {/* Drives the Rogue workout timer paired to the active
                                                   board. Inside BluetoothProviderWrapper so it can gate
                                                   on the board LED connection (only the wall driver owns
                                                   the timer). */}
-                                                      <RogueTimerProvider>
-                                                        {/* One BLE controls sheet (Re-light / Turn off /
+                                                        <RogueTimerProvider>
+                                                          {/* One BLE controls sheet (Re-light / Turn off /
                                                   Disconnect) shared by the play-drawer lightbulb and
                                                   the persistent bar's board control. Wraps
                                                   DrawerHostProvider (which renders PlayDrawer as a
                                                   sibling of its children) so both the drawer and the
                                                   bar descend from it. */}
-                                                        <BleControlSheetProvider>
-                                                          {/* Reads the bottom-chrome geometry inputs (insets, route,
+                                                          <BleControlSheetProvider>
+                                                            {/* Reads the bottom-chrome geometry inputs (insets, route,
                                                           variant, presence, native-bar capability) ONCE and shares the
                                                           memoized result with every consumer below. Mounted ABOVE
                                                           DrawerHostProvider because that provider renders the queue /
@@ -489,90 +491,98 @@ function RootLayout() {
                                                           siblings of its children; a lower mount left those snackbars
                                                           outside the context so useBottomChromeMetrics() threw and
                                                           white-screened every install that took the OTA. #2565. */}
-                                                          <BottomChromeMetricsProvider>
-                                                            <LogbookDeleteProvider>
-                                                              <DrawerHostProvider>
-                                                                <IntegrationSmokeBoundary>
-                                                                  <DeepLinkProvider>
-                                                                    <ShareTargetProvider>
-                                                                      <TabBarHeightProvider>
-                                                                        <UserDrawerProvider>
-                                                                          <NavigationScopePublisher />
-                                                                          <ThemedNavigation>
-                                                                            <RootNavigationStack
-                                                                            // Root scenes keep the opaque, theme-aware nav background so a dark
-                                                                            // backstop sits behind the tab screens (the tab stacks paint their own
-                                                                            // transparent content over it). glassStackScreenOptions' transparent
-                                                                            // contentStyle would expose the light window background at the top of the
-                                                                            // screen in dark mode, where the floating chrome leaves it uncovered.
-                                                                            // The header props still apply to root-level pushed screens (session, about).
-                                                                            >
-                                                                              <Stack.Screen
-                                                                                name="privacy-consent"
-                                                                                options={{
-                                                                                  presentation: 'transparentModal',
-                                                                                  headerShown: false,
-                                                                                  gestureEnabled: false,
-                                                                                  animation: 'none',
-                                                                                }}
-                                                                              />
-                                                                              <Stack.Screen name="index" />
-                                                                              <Stack.Screen name="(tabs)" />
-                                                                              <Stack.Screen
-                                                                                name="auth"
-                                                                                options={{
-                                                                                  headerShown: false,
-                                                                                  gestureEnabled: false,
-                                                                                }}
-                                                                              />
-                                                                              {/* Public climber profiles + climber search, pushed from any
+                                                            <BottomChromeMetricsProvider>
+                                                              <LogbookDeleteProvider>
+                                                                <DrawerHostProvider>
+                                                                  <IntegrationSmokeBoundary>
+                                                                    <DeepLinkProvider>
+                                                                      <ShareTargetProvider>
+                                                                        <TabBarHeightProvider>
+                                                                          <UserDrawerProvider>
+                                                                            <NavigationScopePublisher />
+                                                                            <ThemedNavigation>
+                                                                              <RootNavigationStack
+                                                                              // Root scenes keep the opaque, theme-aware nav background so a dark
+                                                                              // backstop sits behind the tab screens (the tab stacks paint their own
+                                                                              // transparent content over it). glassStackScreenOptions' transparent
+                                                                              // contentStyle would expose the light window background at the top of the
+                                                                              // screen in dark mode, where the floating chrome leaves it uncovered.
+                                                                              // The header props still apply to root-level pushed screens (session, about).
+                                                                              >
+                                                                                <Stack.Screen
+                                                                                  name="privacy-consent"
+                                                                                  options={{
+                                                                                    presentation: 'transparentModal',
+                                                                                    headerShown: false,
+                                                                                    gestureEnabled: false,
+                                                                                    animation: 'none',
+                                                                                  }}
+                                                                                />
+                                                                                <Stack.Screen name="index" />
+                                                                                <Stack.Screen name="(tabs)" />
+                                                                                <Stack.Screen
+                                                                                  name="auth"
+                                                                                  options={{
+                                                                                    headerShown: false,
+                                                                                    gestureEnabled: false,
+                                                                                  }}
+                                                                                />
+                                                                                {/* Public climber profiles + climber search, pushed from any
                                                           tab (tappable avatars, the Home search action). */}
-                                                                              <Stack.Screen name="users/[userId]/index" />
-                                                                              {/* A climber's full beta-video grid — the "See all" target of
+                                                                                <Stack.Screen name="users/[userId]/index" />
+                                                                                {/* A climber's full beta-video grid — the "See all" target of
                                                           the profile beta shelf. Sets its own solid header. */}
-                                                                              <Stack.Screen name="users/[userId]/beta" />
-                                                                              {/* A climber's public playlists from every board — the "See all" target of
+                                                                                <Stack.Screen name="users/[userId]/beta" />
+                                                                                {/* A climber's public playlists from every board — the "See all" target of
                                                                                   the profile Playlists shelf (#8387). Sets its own solid header. */}
-                                                                              <Stack.Screen name="users/[userId]/playlists" />
-                                                                              {/* The Logbook's setter picker, pushed from a profile's
+                                                                                <Stack.Screen name="users/[userId]/playlists" />
+                                                                                {/* The Logbook's setter picker, pushed from a profile's
                                                           Logbook filters. Mirrored into every tab's stack like
                                                           the profile itself. Sets its own solid header. */}
-                                                                              <Stack.Screen name="users/[userId]/logbook-setters" />
-                                                                              {/* Headerless push — hides the tab bar like the other pushed
+                                                                                <Stack.Screen name="users/[userId]/logbook-setters" />
+                                                                                {/* Headerless push — hides the tab bar like the other pushed
                                                           screens, with its own in-body search bar. NOT a modal: a native
                                                           modal presentation traps the root play drawer beneath it when a
                                                           climb is opened from a profile pushed off search. */}
-                                                                              <Stack.Screen
-                                                                                name="users/search"
-                                                                                options={{ headerShown: false }}
-                                                                              />
-                                                                              <Stack.Screen name="users/connections" />
-                                                                              {/* Settings and every one of its sub-pages — a
+                                                                                <Stack.Screen
+                                                                                  name="users/search"
+                                                                                  options={{ headerShown: false }}
+                                                                                />
+                                                                                <Stack.Screen name="users/connections" />
+                                                                                {/* Settings and every one of its sub-pages — a
                                                           destination of its own, pushed over the tabs like
                                                           about/changelog, NOT a branch of the You tab. It lived at
                                                           `(tabs)/profile/more`, where opening it left
                                                           `more` on the You tab's stack: the next tap on You reopened
                                                           Settings instead of the profile. app/settings/_layout.tsx
                                                           owns the headers for the whole stack. */}
-                                                                              <Stack.Screen
-                                                                                name="settings"
-                                                                                options={{ headerShown: false }}
-                                                                              />
-                                                                              <Stack.Screen
-                                                                                name="join/[sessionId]"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
-                                                                              />
-                                                                              <Stack.Screen
-                                                                                name="share-beta"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
-                                                                              />
-                                                                              {/* Board selection is a modal off the Climbs capsule /
+                                                                                <Stack.Screen
+                                                                                  name="settings"
+                                                                                  options={{ headerShown: false }}
+                                                                                />
+                                                                                <Stack.Screen
+                                                                                  name="join/[sessionId]"
+                                                                                  options={{
+                                                                                    presentation: 'modal',
+                                                                                    headerShown: false,
+                                                                                  }}
+                                                                                />
+                                                                                <Stack.Screen
+                                                                                  name="share-beta"
+                                                                                  options={{
+                                                                                    presentation: 'modal',
+                                                                                    headerShown: false,
+                                                                                  }}
+                                                                                />
+                                                                                <Stack.Screen
+                                                                                  name="share-bug"
+                                                                                  options={{
+                                                                                    presentation: 'modal',
+                                                                                    headerShown: false,
+                                                                                    gestureEnabled: false,
+                                                                                  }}
+                                                                                />
+                                                                                {/* Board selection is a modal off the Climbs capsule /
                                                       no-board CTA — board switching is rare, so it doesn't
                                                       earn a tab. Its own _layout owns the headers.
 
@@ -581,23 +591,23 @@ function RootLayout() {
                                                       root route with no `presentation` pushed from
                                                       inside it is presented as a second sheet
                                                       (docs/mobile/mobile-sheets-vs-routes.md). */}
-                                                                              <Stack.Screen
-                                                                                name="spray-led-fullscreen"
-                                                                                options={{
-                                                                                  presentation: 'transparentModal',
-                                                                                  headerShown: false,
-                                                                                  gestureEnabled: false,
-                                                                                  autoHideHomeIndicator: true,
-                                                                                }}
-                                                                              />
-                                                                              <Stack.Screen
-                                                                                name="boards"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
-                                                                              />
-                                                                              {/* The moderation feed — ONE root modal, not a copy in each
+                                                                                <Stack.Screen
+                                                                                  name="spray-led-fullscreen"
+                                                                                  options={{
+                                                                                    presentation: 'transparentModal',
+                                                                                    headerShown: false,
+                                                                                    gestureEnabled: false,
+                                                                                    autoHideHomeIndicator: true,
+                                                                                  }}
+                                                                                />
+                                                                                <Stack.Screen
+                                                                                  name="boards"
+                                                                                  options={{
+                                                                                    presentation: 'modal',
+                                                                                    headerShown: false,
+                                                                                  }}
+                                                                                />
+                                                                                {/* The moderation feed — ONE root modal, not a copy in each
                                                       tab stack. The play drawer's Community section links into
                                                       it, and /play is itself a root transparentModal, so a push
                                                       aimed at a tab stack lands BENEATH the player (dead tap,
@@ -606,21 +616,21 @@ function RootLayout() {
                                                       and the drawer all push the same route. app/moderation.tsx
                                                       titles itself on its own Stack.Screen, the way
                                                       about/changelog/scout do. */}
-                                                                              <Stack.Screen
-                                                                                name="moderation"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: true,
-                                                                                }}
-                                                                              />
-                                                                              <Stack.Screen
-                                                                                name="moderation/spray-walls"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: true,
-                                                                                }}
-                                                                              />
-                                                                              {/* The walkthrough, now reached only from Settings'
+                                                                                <Stack.Screen
+                                                                                  name="moderation"
+                                                                                  options={{
+                                                                                    presentation: 'modal',
+                                                                                    headerShown: true,
+                                                                                  }}
+                                                                                />
+                                                                                <Stack.Screen
+                                                                                  name="moderation/spray-walls"
+                                                                                  options={{
+                                                                                    presentation: 'modal',
+                                                                                    headerShown: true,
+                                                                                  }}
+                                                                                />
+                                                                                {/* The walkthrough, now reached only from Settings'
                                                       replay rows (OnboardingGate opens the first-board
                                                       picker at /boards instead, #5654). A full-screen cover
                                                       over the live tabs: transparentModal with the opaque
@@ -629,16 +639,16 @@ function RootLayout() {
                                                       docs/mobile/mobile-sheets-vs-routes.md). Gesture disabled
                                                       because each step's only way on is its own CTA, and
                                                       each swallows Android back too. */}
-                                                                              <Stack.Screen
-                                                                                name="onboarding"
-                                                                                options={{
-                                                                                  presentation: 'transparentModal',
-                                                                                  headerShown: false,
-                                                                                  gestureEnabled: false,
-                                                                                  animation: 'fade',
-                                                                                }}
-                                                                              />
-                                                                              {/* Full-screen "now playing" player. A modal VC so the
+                                                                                <Stack.Screen
+                                                                                  name="onboarding"
+                                                                                  options={{
+                                                                                    presentation: 'transparentModal',
+                                                                                    headerShown: false,
+                                                                                    gestureEnabled: false,
+                                                                                    animation: 'fade',
+                                                                                  }}
+                                                                                />
+                                                                                {/* Full-screen "now playing" player. A modal VC so the
                                                       sub-drawers / queue / share sheet opened from inside it stack
                                                       ABOVE it (the FullWindowOverlay it replaced sat in a higher
                                                       window, so native sheets rendered behind). transparentModal —
@@ -650,7 +660,7 @@ function RootLayout() {
                                                       opaque backing (see app/play.tsx) so the live tabs screen
                                                       doesn't show through the glass. Custom pull-down dismiss; covers
                                                       the tab bar. */}
-                                                                              {/* User drawer as a route, not an RN-core <Modal>. A
+                                                                                {/* User drawer as a route, not an RN-core <Modal>. A
                                                       single native presentation system, so it no longer
                                                       collides with the @expo/ui FeedbackSheet (the
                                                       dual-presentation freeze, issue #3211). transparentModal
@@ -659,169 +669,171 @@ function RootLayout() {
                                                       runs its OWN reanimated slide (app/user-drawer.tsx).
                                                       gestureEnabled off so the only dismiss is the panel's
                                                       own animated close (backdrop tap / a row). */}
-                                                                              {/* Crowdsourced QA (tester-only). Plain modals: each
+                                                                                {/* Crowdsourced QA (tester-only). Plain modals: each
                                                       screen paints its own header so it reads as a
                                                       self-contained prompt rather than a pushed settings
                                                       page, and a swipe-dismiss on the picker is a Skip. */}
-                                                                              <Stack.Screen
-                                                                                name="qa/pick"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
-                                                                              />
-                                                                              <Stack.Screen
-                                                                                name="qa/brief"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
-                                                                              />
-                                                                              {/* One-time "sends we lost are on their way" notice
+                                                                                <Stack.Screen
+                                                                                  name="qa/pick"
+                                                                                  options={{
+                                                                                    presentation: 'modal',
+                                                                                    headerShown: false,
+                                                                                  }}
+                                                                                />
+                                                                                <Stack.Screen
+                                                                                  name="qa/brief"
+                                                                                  options={{
+                                                                                    presentation: 'modal',
+                                                                                    headerShown: false,
+                                                                                  }}
+                                                                                />
+                                                                                {/* One-time "sends we lost are on their way" notice
                                                       (#5335). A plain modal, like the QA screens: it paints
                                                       its own body and a swipe-dismiss is a perfectly good
                                                       way to close it. */}
-                                                                              <Stack.Screen
-                                                                                name="send-recovery"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
-                                                                              />
-                                                                              {/* "Bring your MoonBoard logbook, favorites and lists over": the once-only
+                                                                                <Stack.Screen
+                                                                                  name="send-recovery"
+                                                                                  options={{
+                                                                                    presentation: 'modal',
+                                                                                    headerShown: false,
+                                                                                  }}
+                                                                                />
+                                                                                {/* "Bring your MoonBoard logbook, favorites and lists over": the once-only
                                                                               invite and the MoonBoard card in Connected apps both
                                                                               open it. A plain modal with its own top bar. */}
-                                                                              <Stack.Screen
-                                                                                name="moonboard-import"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
-                                                                              />
-                                                                              <Stack.Screen
-                                                                                name="account"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
-                                                                              />
-                                                                              <Stack.Screen
-                                                                                name="user-drawer"
-                                                                                options={{
-                                                                                  presentation: 'transparentModal',
-                                                                                  headerShown: false,
-                                                                                  gestureEnabled: false,
-                                                                                  animation: 'none',
-                                                                                }}
-                                                                              />
-                                                                              {/* The Wall display, the full-screen kiosk for an iPad
+                                                                                <Stack.Screen
+                                                                                  name="moonboard-import"
+                                                                                  options={{
+                                                                                    presentation: 'modal',
+                                                                                    headerShown: false,
+                                                                                  }}
+                                                                                />
+                                                                                <Stack.Screen
+                                                                                  name="account"
+                                                                                  options={{
+                                                                                    presentation: 'modal',
+                                                                                    headerShown: false,
+                                                                                  }}
+                                                                                />
+                                                                                <Stack.Screen
+                                                                                  name="user-drawer"
+                                                                                  options={{
+                                                                                    presentation: 'transparentModal',
+                                                                                    headerShown: false,
+                                                                                    gestureEnabled: false,
+                                                                                    animation: 'none',
+                                                                                  }}
+                                                                                />
+                                                                                {/* The Wall display, the full-screen kiosk for an iPad
                                                       mounted at the board (it replaced the iPad "On the Wall"
                                                       tab). transparentModal like the player, NOT
                                                       fullScreenModal (hard rule 2): it covers the sidebar, the
                                                       tab bar and the bottom accessory while they stay live
                                                       behind it, and paints its own opaque background. Its
                                                       Settings and profile pages push inside its own Stack. */}
-                                                                              <Stack.Screen
-                                                                                name="wall-display"
-                                                                                options={{
-                                                                                  presentation: 'transparentModal',
-                                                                                  headerShown: false,
-                                                                                  // Exit is the way out; a stray swipe at the wall
-                                                                                  // must not close the kiosk.
-                                                                                  gestureEnabled: false,
-                                                                                  animation: 'fade',
-                                                                                }}
-                                                                              />
-                                                                              <Stack.Screen
-                                                                                name="play"
-                                                                                options={{
-                                                                                  presentation: 'transparentModal',
-                                                                                  headerShown: false,
-                                                                                  // Native interactive dismiss OFF — it lives outside
-                                                                                  // RNGH so it couldn't negotiate with the board
-                                                                                  // swipe/pinch (only fired on the grabber). A custom
-                                                                                  // RNGH pull-down (use-drawer-dismiss-gesture) drives
-                                                                                  // dismissal from the whole surface instead.
-                                                                                  gestureEnabled: false,
-                                                                                  animation: getPlayerRouteAnimation(
-                                                                                    Platform.OS,
-                                                                                  ),
-                                                                                }}
-                                                                              />
-                                                                            </RootNavigationStack>
-                                                                          </ThemedNavigation>
-                                                                          <PersistentQueueBar />
-                                                                          {/* Opens the Android nav bar's hide-on-scroll gate and shows the bar again on every route change. Null render. */}
-                                                                          <TabBarVisibilityController />
-                                                                          <OfflineSyncBridge />
-                                                                          {/* Holds the screen awake while a board download the
+                                                                                <Stack.Screen
+                                                                                  name="wall-display"
+                                                                                  options={{
+                                                                                    presentation: 'transparentModal',
+                                                                                    headerShown: false,
+                                                                                    // Exit is the way out; a stray swipe at the wall
+                                                                                    // must not close the kiosk.
+                                                                                    gestureEnabled: false,
+                                                                                    animation: 'fade',
+                                                                                  }}
+                                                                                />
+                                                                                <Stack.Screen
+                                                                                  name="play"
+                                                                                  options={{
+                                                                                    presentation: 'transparentModal',
+                                                                                    headerShown: false,
+                                                                                    // Native interactive dismiss OFF — it lives outside
+                                                                                    // RNGH so it couldn't negotiate with the board
+                                                                                    // swipe/pinch (only fired on the grabber). A custom
+                                                                                    // RNGH pull-down (use-drawer-dismiss-gesture) drives
+                                                                                    // dismissal from the whole surface instead.
+                                                                                    gestureEnabled: false,
+                                                                                    animation: getPlayerRouteAnimation(
+                                                                                      Platform.OS,
+                                                                                    ),
+                                                                                  }}
+                                                                                />
+                                                                              </RootNavigationStack>
+                                                                            </ThemedNavigation>
+                                                                            <PersistentQueueBar />
+                                                                            {/* Opens the Android nav bar's hide-on-scroll gate and shows the bar again on every route change. Null render. */}
+                                                                            <TabBarVisibilityController />
+                                                                            <OfflineSyncBridge />
+                                                                            {/* Holds the screen awake while a board download the
                                                             climber started is running (#4310). Renders nothing
                                                             and re-renders only when the lock changes hands. */}
-                                                                          <OfflineDownloadKeepAwake />
-                                                                          <OwnedSprayWallsOfflinePin />
-                                                                          {/* Rest timer runtime (#5378): renders nothing, and mounts
+                                                                            <OfflineDownloadKeepAwake />
+                                                                            <OwnedSprayWallsOfflinePin />
+                                                                            {/* Rest timer runtime (#5378): renders nothing, and mounts
                                                             its queue/session subscriptions only once the flag is on
                                                             AND a climber has armed the timer. Sits inside
                                                             QueueProvider so it can advance the queue. */}
-                                                                          <RestTimerRuntime />
-                                                                          {/* Workout stages (#5379): renders nothing; follows the session
+                                                                            <RestTimerRuntime />
+                                                                            {/* Workout stages (#5379): renders nothing; follows the session
                                                                             and drops the stage map when that session ends. */}
-                                                                          <WorkoutRunSessionSync />
-                                                                          <IntegrationSessionSync />
-                                                                          {/* A crewmate's hold presence hasn't confirmed yet (#7017): renders
+                                                                            <WorkoutRunSessionSync />
+                                                                            <IntegrationSessionSync />
+                                                                            {/* A crewmate's hold presence hasn't confirmed yet (#7017): renders
                                                                             nothing; asks the feed to confirm it, and lets it go in 10 s. */}
-                                                                          <CrewHolderSuspicionSync />
-                                                                          {/* Driving the wall (#7113): renders nothing; ends the drive
+                                                                            <CrewHolderSuspicionSync />
+                                                                            {/* Driving the wall (#7113): renders nothing; ends the drive
                                                                             when the link drops, the session or board changes, or on sign-out. */}
-                                                                          <DriveModeWatcher />
-                                                                          {/* The climber's last pick (owner decision A): renders
+                                                                            <DriveModeWatcher />
+                                                                            {/* The climber's last pick (owner decision A): renders
                                                                             nothing; ends it when the queue's current, the board
                                                                             or the account changes. */}
-                                                                          <LastPickWatcher />
-                                                                          {/* One-time tip floating above the tab bar / accessory bar,
+                                                                            <LastPickWatcher />
+                                                                            {/* One-time tip floating above the tab bar / accessory bar,
                                                             mounted next to PersistentQueueBar so it watches climb
                                                             presence globally and overlays both the native (iOS 26) and
                                                             JS bottom-bar variants. */}
-                                                                          <AccessoryOnboardingTip />
-                                                                          {/* The rest-timer pill (#5378): a root overlay pinned at
+                                                                            <AccessoryOnboardingTip />
+                                                                            {/* The rest-timer pill (#5378): a root overlay pinned at
                                                             bottomChrome.restTimerBottom, the anchor the bottom-chrome
                                                             reserve is computed against. A sibling of the tip above for
                                                             the same reason — it must float over BOTH the iOS 26 UIKit
                                                             platter and the JS queue bar. It brings its own sheet; the
                                                             play drawer mounts a second copy so that sheet can present
                                                             above the /play modal. */}
-                                                                          <RootRestTimerPillHost />
-                                                                          {/* The one hinge observer (iPhone Duo): renders
+                                                                            <RootRestTimerPillHost />
+                                                                            {/* The one hinge observer (iPhone Duo): renders
                                                             nothing off the Duo's inner display. */}
-                                                                          <FoldHingeObserver />
-                                                                          {/* The one app-wide "we can't reach the server"
+                                                                            <FoldHingeObserver />
+                                                                            {/* The one app-wide "we can't reach the server"
                                                             banner (#4862). A root sibling like the tip above so
                                                             it survives navigation and floats over every route;
                                                             it publishes its own height so the bottom-chrome
                                                             geometry can lift the FABs and list tails clear of
                                                             it. Waits on the launch-ready context like
                                                             OnboardingGate, so it never paints over the splash. */}
-                                                                          <ConnectivityBanner />
-                                                                          <OfflineDownloadPill />
-                                                                          {integrationSmoke ? null : <OnboardingGate />}
-                                                                          {/* The connect-step test's (#5654) always-mounted half:
+                                                                            <ConnectivityBanner />
+                                                                            <OfflineDownloadPill />
+                                                                            {integrationSmoke ? null : (
+                                                                              <OnboardingGate />
+                                                                            )}
+                                                                            {/* The connect-step test's (#5654) always-mounted half:
                                                             binds its store to the signed-in account, records this
                                                             phone's first connect and shows the one-time
                                                             confirmation. Renders nothing. Inside the Bluetooth
                                                             and dialog providers, which it reads. */}
-                                                                          <FirstConnectHost />
-                                                                          {/* Asks a tester to try a PR preview (or shows what to
+                                                                            <FirstConnectHost />
+                                                                            {/* Asks a tester to try a PR preview (or shows what to
                                                             test on the one already running). No-op for everyone
                                                             else. A first run outranks it through the seen flag
                                                             it waits for, not through mount order. */}
-                                                                          {integrationSmoke ? null : <QaTesterGate />}
-                                                                          {/* Brings the OTA branch pin in line with the "Get updates
+                                                                            {integrationSmoke ? null : <QaTesterGate />}
+                                                                            {/* Brings the OTA branch pin in line with the "Get updates
                                                             early" choice once flags and branch surfing are ready: in
                                                             the background, after first interactions, never a reload.
                                                             No request when they already agree. Beside QaTesterGate
                                                             because it reads the signed-in profile too. Null render. */}
-                                                                          <EarlyUpdatesLaunchSync />
-                                                                          {/* Tells a climber the one-time #5335 recovery found sends
+                                                                            <EarlyUpdatesLaunchSync />
+                                                                            {/* Tells a climber the one-time #5335 recovery found sends
                                                             of theirs that never reached the server. Silent for
                                                             everyone else, which is almost everyone. It and
                                                             QaTesterGate run side by side, and neither outranks
@@ -835,67 +847,68 @@ function RootLayout() {
                                                             finishes inside one frame could still stack both
                                                             modals; that takes a tester with owed sends, and each
                                                             dismisses normally. */}
-                                                                          <SendRecoveryGate />
-                                                                          {/* Once-only MoonBoard logbook invite, behind the
+                                                                            <SendRecoveryGate />
+                                                                            {/* Once-only MoonBoard logbook invite, behind the
                                                                           moonboard-logbook-import flag. Stands down on the QA
                                                                           and recovery prompts' routes, and they on its. */}
-                                                                          <MoonBoardImportInviteGate />
-                                                                          {/* Polls a MoonBoard import that is under way with its
+                                                                            <MoonBoardImportInviteGate />
+                                                                            {/* Polls a MoonBoard import that is under way with its
                                                                           screen closed, so the logbook refreshes when it finishes.
                                                                           Idle (nothing under way in the cache), it asks nothing. */}
-                                                                          <MoonBoardImportStatusPoller />
-                                                                          {/* Tester-only diagnostic for the Android-16 edge-to-edge
+                                                                            <MoonBoardImportStatusPoller />
+                                                                            {/* Tester-only diagnostic for the Android-16 edge-to-edge
                                                             touch-dead bug; a root sibling (stays tappable while the
                                                             <Stack> hit-region is frozen). No-op unless built with
                                                             EXPO_PUBLIC_FREEZE_DEBUG=1. */}
-                                                                          <FreezeDebugOverlay />
-                                                                          {/* Live bottom-chrome geometry readout (dev / preview /
+                                                                            <FreezeDebugOverlay />
+                                                                            {/* Live bottom-chrome geometry readout (dev / preview /
                                                             pr-channel + settings toggle). Inside the metrics provider
                                                             so it reads the same derived values consumers position with. */}
-                                                                          <BottomChromeDebugOverlay />
-                                                                          {/* Root-sampled window inset for bottom-docked sheets —
+                                                                            <BottomChromeDebugOverlay />
+                                                                            {/* Root-sampled window inset for bottom-docked sheets —
                                                             here (outside the tabs) useSafeAreaInsets IS the window's. */}
-                                                                          <WindowInsetPublisher />
-                                                                          {/* The `sheet-keyboard-calibration` QA flag, published
+                                                                            <WindowInsetPublisher />
+                                                                            {/* The `sheet-keyboard-calibration` QA flag, published
                                                             for Sheet / ModalSheet (#5964); off, it draws nothing. */}
-                                                                          <SheetKeyboardCalibrationPublisher />
-                                                                        </UserDrawerProvider>
-                                                                      </TabBarHeightProvider>
-                                                                      <AnalyticsScreenTracker />
-                                                                      <ImageCacheTabSweeper />
-                                                                      <OtaUpdateTracker />
-                                                                      <LowPowerModeTracker />
-                                                                      <ThemeAnalyticsTracker />
-                                                                      <InstallReferrerTracker />
-                                                                      <AppleAdsAttributionTracker />
-                                                                      <KeychainNamespaceMigration />
-                                                                    </ShareTargetProvider>
-                                                                  </DeepLinkProvider>
-                                                                </IntegrationSmokeBoundary>
-                                                              </DrawerHostProvider>
-                                                            </LogbookDeleteProvider>
-                                                            {/* Carries the toast offset up to ToastProvider, whose
+                                                                            <SheetKeyboardCalibrationPublisher />
+                                                                          </UserDrawerProvider>
+                                                                        </TabBarHeightProvider>
+                                                                        <AnalyticsScreenTracker />
+                                                                        <ImageCacheTabSweeper />
+                                                                        <OtaUpdateTracker />
+                                                                        <LowPowerModeTracker />
+                                                                        <ThemeAnalyticsTracker />
+                                                                        <InstallReferrerTracker />
+                                                                        <AppleAdsAttributionTracker />
+                                                                        <KeychainNamespaceMigration />
+                                                                      </ShareTargetProvider>
+                                                                    </DeepLinkProvider>
+                                                                  </IntegrationSmokeBoundary>
+                                                                </DrawerHostProvider>
+                                                              </LogbookDeleteProvider>
+                                                              {/* Carries the toast offset up to ToastProvider, whose
                                                             overlay stays above BottomSheetModalProvider (so gorhom's
                                                             web portal host cannot paint over a toast). Must sit
                                                             inside BottomChromeMetricsProvider. Null render. */}
-                                                            <ToastOffsetPublisher />
-                                                          </BottomChromeMetricsProvider>
-                                                        </BleControlSheetProvider>
-                                                      </RogueTimerProvider>
-                                                    </BluetoothProviderWrapper>
-                                                  </BottomSheetModalProvider>
-                                                </SheetPresentationProvider>
-                                              </MobileBoardPresenceProvider>
-                                            </BoardProviderWrapper>
-                                          </PlaylistsAdapterWrapper>
-                                        </BoardAdapterWrapper>
-                                      </QueueProvider>
-                                    </QueueSnackbarProvider>
-                                  </ClimbActionsDataWrapper>
-                                </ToastProvider>
-                              </ConnectionSettingsProvider>
-                            </PartyProfileProvider>
-                          </AuthProvider>
+                                                              <ToastOffsetPublisher />
+                                                            </BottomChromeMetricsProvider>
+                                                          </BleControlSheetProvider>
+                                                        </RogueTimerProvider>
+                                                      </BluetoothProviderWrapper>
+                                                    </BottomSheetModalProvider>
+                                                  </SheetPresentationProvider>
+                                                </MobileBoardPresenceProvider>
+                                              </BoardProviderWrapper>
+                                            </PlaylistsAdapterWrapper>
+                                          </BoardAdapterWrapper>
+                                        </QueueProvider>
+                                      </QueueSnackbarProvider>
+                                    </ClimbActionsDataWrapper>
+                                  </ToastProvider>
+                                </ConnectionSettingsProvider>
+                              </PartyProfileProvider>
+                            </AuthProvider>
+                          </ShareReceiptProvider>
                         </FeatureFlagsProvider>
                       </DialogProvider>
                     </MaterialThemeProvider>

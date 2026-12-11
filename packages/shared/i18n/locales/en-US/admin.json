@@ -138,7 +138,9 @@
       "canaryYes": "Yes",
       "canaryNo": "No",
       "canaryUnknown": "Unknown",
-      "canaryCheckedAt": "Canary checked"
+      "canaryCheckedAt": "Canary checked",
+      "recordings": "Recordings",
+      "recordingLink": "Recording {{index}}"
     },
     "empty": "No feedback matches these filters.",
     "error": "Couldn't load feedback.",

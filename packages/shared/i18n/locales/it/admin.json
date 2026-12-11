@@ -100,7 +100,9 @@
       "canaryYes": "Sì",
       "canaryNo": "No",
       "canaryUnknown": "Sconosciuto",
-      "canaryCheckedAt": "Canary verificato"
+      "canaryCheckedAt": "Canary verificato",
+      "recordings": "Registrazioni",
+      "recordingLink": "Registrazione {{index}}"
     },
     "empty": "Nessun feedback corrisponde a questi filtri.",
     "error": "Impossibile caricare il feedback.",

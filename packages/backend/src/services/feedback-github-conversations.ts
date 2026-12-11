@@ -17,7 +17,7 @@ import { FEEDBACK_COMMENT_LOCK_SEED, FEEDBACK_ISSUE_LOCK_SEED } from './notifica
 export const FEEDBACK_GITHUB_COMMENT_QUEUE = 'feedback-github-comment';
 export const FEEDBACK_GITHUB_INBOUND_QUEUE = 'feedback-github-inbound';
 export const FEEDBACK_GITHUB_ISSUE_QUEUE = 'feedback-github-issue';
-const BUG_SOURCES = ['shake-bug', 'drawer-bug'];
+const BUG_SOURCES = ['shake-bug', 'drawer-bug', 'share-bug'];
 const commentSchema = z.object({
   id: z.number().int().positive().safe(),
   body: z.string().nullable(),

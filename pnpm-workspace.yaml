@@ -98,6 +98,7 @@ patchedDependencies:
   'postgres@3.4.9': packages/db/patches/postgres@3.4.9.patch
   'react-native-ble-plx@3.5.1': patches/react-native-ble-plx@3.5.1.patch
   next@16.4.6: packages/web/patches/next@16.4.6.patch
+  'expo-share-intent@9.0.0': patches/expo-share-intent@9.0.0.patch
 
 # pnpm blocks dependency lifecycle scripts unless they are listed here. Only
 # add a package after reviewing what its build script does.

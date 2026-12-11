@@ -138,7 +138,9 @@
       "canaryYes": "Oui",
       "canaryNo": "Non",
       "canaryUnknown": "Inconnu",
-      "canaryCheckedAt": "Canary vérifié"
+      "canaryCheckedAt": "Canary vérifié",
+      "recordings": "Enregistrements",
+      "recordingLink": "Enregistrement {{index}}"
     },
     "empty": "Aucun retour ne correspond à ces filtres.",
     "error": "Impossible de charger les retours.",
