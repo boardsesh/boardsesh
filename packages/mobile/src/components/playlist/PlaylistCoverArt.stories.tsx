@@ -244,7 +244,7 @@ function CoverGallery({ part }: { part: GalleryPart }) {
           <PlaylistHeroCard
             title="Crowd Favorites"
             eyebrow="Made by Boardsesh"
-            muted={{ grade: 'V1–V6', detail: '40°' }}
+            muted={{ grade: 'V4–V8', detail: '40°' }}
             coverId="crowd-favorites-40"
             mixKind="crowd-favorites"
             covers={HERO_COVERS}
