@@ -79,8 +79,7 @@ import { usePlaylistActivation } from '../../../src/lib/playlists/use-playlist-a
 import { usePlaylistRenderBoard } from '../../../src/lib/playlists/use-playlist-render-board';
 import { resolvePlaylistClimbRenderBoard } from '../../../src/lib/playlists/playlist-climb-render-board';
 import { usePlaylistDetailCover } from '../../../src/lib/playlists/playlist-detail-cover';
-import { playlistCoverGradeProps } from '../../../src/lib/playlists/playlist-cover-grade';
-import { generatedPlaylistDisplay } from '../../../src/lib/discover/discover-hub-model';
+import { playlistCoverAngle, playlistCoverGradeProps } from '../../../src/lib/playlists/playlist-cover-grade';
 import { recordPlaylistOpen } from '../../../src/lib/playlists/recents-store';
 import { reportHandledError } from '../../../src/lib/error-reporting';
 import { toQueueClimbs } from '../../../src/lib/climb-types';
@@ -1018,18 +1017,15 @@ export default function PlaylistDetail() {
     loading: (query.isLoading || metaLoading) && !climbsOffline.isBlocked,
   });
 
-  // The cover's grade band, and the angle a Boardsesh list's name ends with ("… @ 40°").
+  // The cover's grade band, and the angle a Boardsesh list's name ends with
+  // ("… @ 40°"), by the same rule as its Discover card.
   const playlistName = playlist?.name;
   const playlistBoardType = playlist?.boardType;
+  const playlistCreatorId = playlist?.creator?.userId;
   const gradeSummary = playlist?.gradeSummary;
   const coverGrade = useMemo(
-    () =>
-      playlistCoverGradeProps(
-        playlistBoardType,
-        gradeSummary,
-        playlistName ? generatedPlaylistDisplay(playlistName).angle : null,
-      ),
-    [playlistBoardType, gradeSummary, playlistName],
+    () => playlistCoverGradeProps(playlistBoardType, gradeSummary, playlistCoverAngle(playlistName, playlistCreatorId)),
+    [playlistBoardType, gradeSummary, playlistName, playlistCreatorId],
   );
 
   const hero = useMemo(

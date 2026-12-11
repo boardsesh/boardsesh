@@ -4,6 +4,7 @@ import { formatBoardDisplayName } from '@boardsesh/board-config';
 import type { PlaylistGradeSummary } from '@boardsesh/graphql/operations/playlists';
 import { formatGradeByDifficultyId, type GradeDisplayFormat } from '@boardsesh/play-view';
 import { gradeCoverStops } from '@boardsesh/playlist-covers';
+import { generatedPlaylistDisplay } from '../discover/discover-hub-model';
 import { gradeCoverRange, type GradeCoverRange } from '../../components/playlist/playlist-grade-cover-layout';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 
@@ -24,6 +25,27 @@ export type PlaylistCoverGradeProps = {
 };
 
 const NO_COVER_GRADE: PlaylistCoverGradeProps = {};
+
+/**
+ * The account that owns every list Boardsesh builds (`RECOMMENDATIONS_USER_ID`
+ * in `@boardsesh/db`; `refresh-recommendations` is the only writer of a
+ * generated list). Both a Discover card (`creatorId`) and the playlist screen
+ * (`creator.userId`) carry the owner, so both read the angle by the same rule.
+ */
+export const BOARDSESH_RECOMMENDATIONS_USER_ID = 'system-recommendations';
+
+/**
+ * The angle a cover's kicker prints: the "@ 40°" tail of a list Boardsesh built.
+ * A climber's own list says none, whatever its name ends with. One rule for the
+ * card and the playlist screen, so the two kickers always agree.
+ */
+export function playlistCoverAngle(
+  name: string | null | undefined,
+  creatorId: string | null | undefined,
+): number | null {
+  if (!name || creatorId !== BOARDSESH_RECOMMENDATIONS_USER_ID) return null;
+  return generatedPlaylistDisplay(name).angle;
+}
 
 /** Spread into a card: `<PlaylistCard {...playlistCoverGradeProps(playlist.boardType, playlist.gradeSummary)} />`. */
 export function playlistCoverGradeProps(

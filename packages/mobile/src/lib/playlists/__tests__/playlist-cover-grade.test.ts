@@ -5,7 +5,12 @@ import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v-grade' }) }));
 
-import { playlistCoverGrade, playlistCoverGradeProps } from '../playlist-cover-grade';
+import {
+  BOARDSESH_RECOMMENDATIONS_USER_ID,
+  playlistCoverAngle,
+  playlistCoverGrade,
+  playlistCoverGradeProps,
+} from '../playlist-cover-grade';
 
 // Kilter difficulty 16 is V3 (6A), 22 is V6 (7A), 23 is V7 (7A+), 24 is V8.
 describe('playlistCoverGradeProps', () => {
@@ -95,5 +100,36 @@ describe('playlistCoverGrade', () => {
         }
       }
     }
+  });
+});
+
+describe('playlistCoverAngle', () => {
+  const summary = { p10Difficulty: 16, p90Difficulty: 24, gradedClimbCount: 12 };
+  /** The kicker a Discover card (creatorId) and the playlist screen (creator.userId) print for one list. */
+  function kickers(list: { name: string; creatorId: string }) {
+    const card = playlistCoverGrade(
+      playlistCoverGradeProps('kilter', summary, playlistCoverAngle(list.name, list.creatorId)),
+      'v-grade',
+    );
+    const page = { name: list.name, creator: { userId: list.creatorId } };
+    const screen = playlistCoverGrade(
+      playlistCoverGradeProps('kilter', summary, playlistCoverAngle(page.name, page.creator.userId)),
+      'v-grade',
+    );
+    return [card?.kicker, screen?.kicker];
+  }
+
+  it('prints the angle of a list Boardsesh built, the same on its card and its screen', () => {
+    const list = {
+      name: 'Crowd Favorites · Kilter Original 12 x 12 @ 40°',
+      creatorId: BOARDSESH_RECOMMENDATIONS_USER_ID,
+    };
+    expect(kickers(list)).toEqual(['KILTER 40°', 'KILTER 40°']);
+  });
+
+  it('prints the brand alone for a climber’s list, whatever its name ends with', () => {
+    const list = { name: 'Board night @ 45°', creatorId: 'climber-1' };
+    expect(kickers(list)).toEqual(['KILTER', 'KILTER']);
+    expect(playlistCoverAngle(list.name, null)).toBeNull();
   });
 });
